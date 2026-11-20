@@ -1,4 +1,290 @@
-[
-  {"id":"timing-en","language":"en","line":1,"text":"FR-1: The service MUST respond quickly.","replacement":"FR-1: The service SHOULD respond in 200 ms."},
-  {"id":"timing-es","language":"es","line":1,"text":"FR-2: El servicio DEBE responder rápidamente."}
-]
+{
+  "split": "development",
+  "set": "48988943-9eb1-539e-99cb-afde7e0e780c",
+  "documents": [
+    {
+      "lineage": "deadline",
+      "revision": "3a4df6e4-b0c0-58fd-86c1-b09e6f530e82",
+      "path": "openspec/specs/deadline-en/spec.md",
+      "language": "en",
+      "text": "FR-1: The gateway MUST reply within a reasonable time.\nDecision pending: choose the numeric limit and time unit.",
+      "units": [
+        {
+          "id": "17be3ebf-05bf-5218-b515-ab4f242723cc",
+          "caseId": "deadline-en",
+          "line": 1,
+          "context": [
+            {
+              "category": "quantity",
+              "line": 2
+            },
+            {
+              "category": "unit",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "duplicate",
+      "revision": "fca6fc71-5369-556a-8150-4795e9444a37",
+      "path": "openspec/specs/duplicate-en/spec.md",
+      "language": "en",
+      "text": "FR-2: The search service MUST reply quickly and load results easily.\nProduct review: the response time still needs a target.",
+      "units": [
+        {
+          "id": "898e4bce-5d3a-5770-a3b7-08bc06fa3f04",
+          "caseId": "duplicate-en",
+          "line": 1,
+          "context": [
+            {
+              "category": "quantity",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "bounded",
+      "revision": "04fbadb2-4810-5dec-8ca6-8dac7b2a2d74",
+      "path": "openspec/specs/bounded-en/spec.md",
+      "language": "en",
+      "text": "FR-3: The relay MUST reply within a reasonable time (at most 200 ms).",
+      "units": [
+        {
+          "id": "e75e8397-d526-5a25-8a4f-a37819d1a82a",
+          "caseId": "bounded-en",
+          "line": 1,
+          "context": []
+        }
+      ]
+    },
+    {
+      "lineage": "exception",
+      "revision": "d27bc262-1c2f-52eb-bb79-24ac04d77c73",
+      "path": "openspec/specs/exception-en/spec.md",
+      "language": "en",
+      "text": "FR-4: The relay MUST reject anonymous requests within 2 seconds.\nDecision pending: whether trusted internal callbacks are excluded.",
+      "units": [
+        {
+          "id": "a59e502f-9fdd-5b3b-accc-02f535141555",
+          "caseId": "exception-en",
+          "line": 1,
+          "context": [
+            {
+              "category": "exclusion",
+              "line": 2
+            },
+            {
+              "category": "open_decision",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "ownership",
+      "revision": "1fbc6897-7206-571b-8445-141f346628b7",
+      "path": "openspec/specs/ownership-en/spec.md",
+      "language": "en",
+      "text": "FR-5: It MUST emit a receipt within 1 second.\nReview request: identify the responsible service and confirm this identifier stays stable.",
+      "units": [
+        {
+          "id": "9ce73e56-fe15-5989-985d-fab4da7950e5",
+          "caseId": "ownership-en",
+          "line": 1,
+          "context": [
+            {
+              "category": "actor",
+              "line": 2
+            },
+            {
+              "category": "identifier",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "quoted",
+      "revision": "79ce9fbd-7ce1-51e2-a3e6-ffd24ffef92d",
+      "path": "openspec/specs/quoted-en/spec.md",
+      "language": "en",
+      "text": "> It MUST respond within a reasonable time.",
+      "units": [
+        {
+          "id": "b49f3831-cc96-55e3-bbb5-ed6487a46583",
+          "caseId": "quoted-en",
+          "line": 1,
+          "context": []
+        }
+      ]
+    },
+    {
+      "lineage": "hedged",
+      "revision": "8271aed9-6cc1-5f58-b0be-3f7466a41478",
+      "path": "openspec/specs/hedged-en/spec.md",
+      "language": "en",
+      "text": "FR-6: Operators MAY easily suspend a batch.\nOpen decision: is suspension merely permitted or required during a fault?",
+      "units": [
+        {
+          "id": "2d054ef0-6752-58d4-8d08-277d7ea0f7f7",
+          "caseId": "hedged-en",
+          "line": 1,
+          "context": [
+            {
+              "category": "obligation",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "deadline",
+      "revision": "b3985f49-0871-55a3-aba1-2260cb47aff6",
+      "path": "openspec/specs/deadline-es/spec.md",
+      "language": "es",
+      "text": "FR-7: La pasarela DEBE contestar en un plazo razonable.\nDecisión pendiente: elegir el límite numérico y la unidad de tiempo.",
+      "units": [
+        {
+          "id": "d0be05f3-6ada-5a56-814e-cf5f368a3a2e",
+          "caseId": "deadline-es",
+          "line": 1,
+          "context": [
+            {
+              "category": "quantity",
+              "line": 2
+            },
+            {
+              "category": "unit",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "duplicate",
+      "revision": "b3170560-4309-562c-b9c2-ad14488b653a",
+      "path": "openspec/specs/duplicate-es/spec.md",
+      "language": "es",
+      "text": "FR-8: El buscador DEBE responder rápido y cargar los resultados fácilmente.\nRevisión: falta fijar un objetivo de tiempo de respuesta.",
+      "units": [
+        {
+          "id": "3f708607-d1c0-577f-9263-9ddc25460ad4",
+          "caseId": "duplicate-es",
+          "line": 1,
+          "context": [
+            {
+              "category": "quantity",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "bounded",
+      "revision": "a3f50bc2-c975-5fce-9a0a-f8c4e80cf8e4",
+      "path": "openspec/specs/bounded-es/spec.md",
+      "language": "es",
+      "text": "FR-9: El relé DEBE responder en un plazo razonable (como máximo 200 ms).",
+      "units": [
+        {
+          "id": "a2f3e187-9345-51a4-9f99-bb925ca45f2a",
+          "caseId": "bounded-es",
+          "line": 1,
+          "context": []
+        }
+      ]
+    },
+    {
+      "lineage": "exception",
+      "revision": "26d577e1-fc22-59ea-83c8-2401d0a0b4a8",
+      "path": "openspec/specs/exception-es/spec.md",
+      "language": "es",
+      "text": "FR-10: El relé DEBE rechazar las peticiones anónimas dentro de 2 segundos.\nDecisión pendiente: aclarar si se excluyen las llamadas internas de confianza.",
+      "units": [
+        {
+          "id": "df76d2ed-322c-52de-b30b-bb15045892dc",
+          "caseId": "exception-es",
+          "line": 1,
+          "context": [
+            {
+              "category": "exclusion",
+              "line": 2
+            },
+            {
+              "category": "open_decision",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "ownership",
+      "revision": "f7ed2a97-2264-5eb6-9c53-99699b65d636",
+      "path": "openspec/specs/ownership-es/spec.md",
+      "language": "es",
+      "text": "FR-11: Esto DEBE emitir un recibo dentro de 1 segundo.\nRevisión: identificar el servicio responsable y confirmar que el identificador sea estable.",
+      "units": [
+        {
+          "id": "3dca825b-ad65-531b-9126-f23d8b20a065",
+          "caseId": "ownership-es",
+          "line": 1,
+          "context": [
+            {
+              "category": "actor",
+              "line": 2
+            },
+            {
+              "category": "identifier",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lineage": "quoted",
+      "revision": "7bde6b99-4910-5550-b4ef-55614510dfce",
+      "path": "openspec/specs/quoted-es/spec.md",
+      "language": "es",
+      "text": "> Esto DEBE responder en un plazo razonable.",
+      "units": [
+        {
+          "id": "8f013370-117d-5316-ab1c-eed035d9da1e",
+          "caseId": "quoted-es",
+          "line": 1,
+          "context": []
+        }
+      ]
+    },
+    {
+      "lineage": "hedged",
+      "revision": "45e42f28-6db2-5669-b8a9-49149970b320",
+      "path": "openspec/specs/hedged-es/spec.md",
+      "language": "es",
+      "text": "FR-12: Los operadores PUEDEN suspender fácilmente un lote.\nDecisión pendiente: determinar si es obligatorio durante un fallo.",
+      "units": [
+        {
+          "id": "b23c92e6-4952-5b92-9c1c-53a0e796958b",
+          "caseId": "hedged-es",
+          "line": 1,
+          "context": [
+            {
+              "category": "obligation",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,27 +1,172 @@
-# Local feedback spike
+# Local feedback and guarded refinement spike
 
-The development CLI operates on explicit events. Use original or licensed
-fixtures. Validate a manual event without persistence:
+[Issue #39](https://github.com/jayanez/spec-torque/issues/39) tests explicit,
+local feedback and two independent outcomes. The detector experiment covers
+E1.2 line findings in English and Spanish OpenSpec fixtures. The clarification
+experiment covers questions about actors, obligations, exclusions, quantities,
+units, identifiers and open decisions. The product engine and its scores use
+the existing rules throughout.
+
+## Record and remove voluntary feedback
+
+Use a source checkout with Node.js 22.20+ from the 22 series and the locked
+dependencies. The commands are local research tools. Manual intake can stop
+at `validate`. Persistence requires an explicit `record` with a private
+directory. Development selections show the full version 2 event format in
+[replay-selection.json](../../fixtures/research/replay-selection.json).
+
+`revision`, `unit` and `set` are opaque UUIDs assigned by the operator.
+`sourceHash` is the SHA-256 of the UTF-8 source document and `line` is its
+one-based review location. The engine commit, runtime engine version, rule,
+language and format identify the evaluated context. A flagged finding can be
+correct, false positive or uncertain. An unflagged review can report a miss or
+record uncertainty. Operator and synthetic provenance remain explicit. The
+schema has no free-text or source-path field.
 
 ```sh
 node --import tsx scripts/research/feedback.ts validate --input "$EVENT"
+node --import tsx scripts/research/feedback.ts record --input "$EVENT" --store "$STORE"
+node --import tsx scripts/research/feedback.ts list --store "$STORE"
+node --import tsx scripts/research/feedback.ts export --store "$STORE"
+node --import tsx scripts/research/feedback.ts delete --store "$STORE" --id "$EVENT_ID"
+node --import tsx scripts/research/feedback.ts delete-set --store "$STORE" --set "$SET_ID"
+node --import tsx scripts/research/feedback.ts purge --store "$STORE"
 ```
 
-An event has schemaVersion 1, opaque UUIDs revision and unit, engineSha,
-engineVersion, rule, language, format, source, disposition and createdAt
-(ISO UTC). A missed finding uses source unflagged_review. All other dispositions
-use source finding. Use record with --input and --store to opt in to persistence.
-Use list or export with --store to inspect local events or preview the sanitized
-export on standard output. Use delete with --store and --id to remove an event.
+Repeated submission of the same live event returns its original ID without
+extending retention. Conflicting dispositions remain distinct. Live records
+expire 30 days after creation. List and export omit expired records, and
+`purge` removes their files. Set deletion includes expired records in the same
+set and is repeatable. Legacy v1 files support inspection, expiry and
+individual deletion. Only v2 has set and revision binding for replay.
+A process lock serializes commands. After an interrupted process, confirm it
+has exited before removing a stale `.feedback-lock` or abandoned temporary file.
 
-This is an intake prototype. Replay, expiry, clarification evaluation and
-comparisons of workflow effort require subsequent implementation.
+Export prints only schema and engine versions, rule, language, format, source
+kind and disposition. Preview the allowlisted output before sharing because
+even categorical rows may identify a small sample. Deletion applies to the
+store. Previously exported copies and backup retention require their own
+handling. No automatic network calls or scheduled tasks run.
 
-The synthetic replay probe exercises findings, proposal guards and deterministic
-clarification questions without writing to source:
+## Reproduce development
+
+Run from the source root. The historical corpus command also requires its
+baseline revision in local Git history.
 
 ```sh
-node --import tsx scripts/research/replay.ts --packet fixtures/research/replay-development.json --out "$OUTPUT"
+run_dir=$(mktemp -d)
+node --import tsx scripts/research/replay.ts \
+  --development fixtures/research/replay-development.json \
+  --selection fixtures/research/replay-selection.json \
+  --freeze fixtures/research/replay-freeze.json \
+  --labels fixtures/research/replay-development-labels.json \
+  --out "$run_dir/results.json"
+node --import tsx --test scripts/research/qualification.test.ts
+npm run corpus:report -- --baseline 8c1ace3cf0e8b562af4f3bf99c4bc16220ac98b8 \
+  --labels fixtures/calibration/agent-reviews.json
 ```
 
-The probe does not measure review effort or estimate detector accuracy.
+The replay verifies the shared core against the source digest of the named
+Git revision and pins development inputs, selected feedback and synthetic
+labels by SHA-256.
+Select a record deliberately from local inspection. Put its ID and event fields
+in a selection entry, omitting the list-only `expiresAt` field, and record a
+separate maintainer decision and rationale. The example selects one verified
+miss per language. Replay checks that the source hash, unit, rule, location,
+engine, language, format and timestamp match the frozen development case and
+that the baseline actually missed the candidate. The selection and rationale
+are distinct from evaluation labels. This candidate accepts only selected
+unflagged misses. The intake supports the other dispositions for triage.
+
+F0 uses unchanged engine findings. For the clarification comparison, the
+existing E1.2 suggestion is represented as one generic question about the
+verification limit per flagged unit. F1 groups alerts for the same line and
+rule while retaining their original messages, then replays one candidate that
+recognizes a narrow EN/ES phrase about an unspecified duration. A probe checks
+phrase scope through the same engine on an in-memory copy. Evidence always comes
+from the original document. F1 uses explicit, evidence-linked context tags
+supplied by the fixture operator to draft questions. It leaves units without
+tags unanswered. Detector outputs and documentary questions are evaluated
+separately.
+
+The per-rule and per-language report includes both baseline-alerted and
+baseline-unalerted cases. Coverage is the proportion with a known label and a
+classified result. Engine abstentions and unknown reference labels are visible
+outside the confusion matrix. A true positive with valid source evidence counts
+as actionable. Valid evidence matches path, line and source prefix. Human
+review must still assess semantic sufficiency. The effort proxy counts one
+source inspection per sampled unit, plus each alert and question shown for
+review. It excludes context annotation, consent and adjudication and does not
+measure time or human effort.
+
+## Development decisions
+
+Each language has seven synthetic units and yields the same counts.
+
+| Outcome per language | F0 | F1 |
+| --- | ---: | ---: |
+| True positives with valid evidence | 1 | 2 |
+| False positives | 0 | 1 |
+| True negatives | 3 | 2 |
+| False negatives | 1 | 0 |
+| Duplicate alerts | 1 | 0 |
+| Valid alert evidence / alerts | 3/3 | 4/4 |
+| Confusion-matrix coverage | 5/7 | 5/7 |
+| Unknown detector labels | 2 | 2 |
+| Engine abstentions | 1 | 1 |
+| Newly alerted unknown labels | 0 | 0 |
+| Relevant questions on known labels | 1 | 8 |
+| Extra questions on known labels | 1 | 0 |
+| Missing question categories on known labels | 7 | 0 |
+| Review items | 12 | 19 |
+
+- **Feedback and detector**. Continue testing the opt-in lifecycle and
+  maintainer-directed replay. Keep the detector candidate research-only. It
+  finds one omitted duration and introduces one false positive per language
+  where the same phrase has a numeric bound. Alert grouping retains all
+  messages. One alert on an unknown reference label persists in each arm.
+- **Document refinement**. Continue evaluating evidence-linked questions as an
+  editable review aid. The context tags came from the same synthetic fixture
+  design as the labels, so the question counts establish behavior with supplied
+  context. A question is an open decision and confers no new product fact.
+  The runner never edits source. The disposable-fixture qualification previews
+  the exact replacement and source hash before testing a reviewed write through
+  the existing workspace guard. It checks stale revisions and rejects changes
+  to tested obligations, exclusions, quantities, units and identifiers. Actor
+  identity and open decisions still require explicit review by the document owner.
+
+## Blind evaluation protocol
+
+Freeze the candidate commit and development manifest before giving a custodian
+the evaluation instructions. The custodian assigns documents to a new reserved
+set by source lineage, keeping translations, derivatives, examples from the same
+upstream document, and template variants together. Include flagged and unflagged
+lines, ambiguous and insufficient-context examples, and both languages. Record
+source license, revision, transformation history and sampling decisions.
+The supplied manifest has a null holdout hash. It reserves the evaluation step
+and refuses holdout input until a custodian commits its hash. Replay also rejects
+known lineage, revision, exact text or unit overlaps. The custodian is
+responsible for detecting shared ancestry beyond those checks.
+
+For eligible public text, once provider resources are approved, send the same
+source units and labeling rubric to two independent advanced models without
+predictions, each other's judgments, development labels or feedback decisions.
+Each returns issue, clear or unknown for the detector and question categories
+or unknown for clarification, with exact source locations and a rationale.
+Keep the original judgments, model identifiers and versions, prompt version,
+public corpus revision and evidence in the evaluation record. Have a separate
+adjudicator review disagreements against the source, preserve unresolved
+unknowns, and freeze final labels with `independent_adjudication` provenance.
+The label schema is exercised by the synthetic labels and requires a case ID,
+rule, SHA-256, detector disposition, clarification categories or null, source
+line references and rationale. Model labels are provisional. Human bilingual
+validation belongs to a later release evaluation.
+
+The custodian runs `--holdout` without `--labels` and seals predictions before
+the labels are revealed. A later replay with the same input hashes and
+`--labels` yields metrics. Keep the two receipts and compare their predictions.
+Historical #2 and PR #37 labels are agentic regression controls. The #8 pilot
+is separate and voluntary. Any F2 run requires reproducible evidence from #38,
+a frozen F2 configuration and a still-blind #39 reservation. This package
+contains original synthetic material and records no provider, human or F2
+evaluation.

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "29ad22b94515585a1818cbec458b6919bd41fe5f3f39535d3a3b73c0ad70f792",
+    "event": {
+      "schemaVersion": 2,
+      "revision": "3a4df6e4-b0c0-58fd-86c1-b09e6f530e82",
+      "unit": "17be3ebf-05bf-5218-b515-ab4f242723cc",
+      "engineSha": "d76637b1b17b91c2b078dd12953724c6c1f9cf33",
+      "engineVersion": "0.1.3",
+      "rule": "E1.2",
+      "language": "en",
+      "format": "openspec",
+      "source": "unflagged_review",
+      "disposition": "missed",
+      "createdAt": "2026-11-20T12:00:00Z",
+      "set": "48988943-9eb1-539e-99cb-afde7e0e780c",
+      "sourceHash": "94767ff1ce89016dffe16093d0cc4ce4df96647601a939958436f728c01a2cdb",
+      "line": 1,
+      "provenance": "synthetic"
+    },
+    "decision": {
+      "candidate": "bounded-duration-phrase",
+      "rationale": "Test the narrow unbounded deadline phrase found during synthetic unflagged review."
+    }
+  },
+  {
+    "id": "9c535789c75ba6cd2105e2b261e99a795a71cd426ab022841b76a3f65a5f7cb2",
+    "event": {
+      "schemaVersion": 2,
+      "revision": "b3985f49-0871-55a3-aba1-2260cb47aff6",
+      "unit": "d0be05f3-6ada-5a56-814e-cf5f368a3a2e",
+      "engineSha": "d76637b1b17b91c2b078dd12953724c6c1f9cf33",
+      "engineVersion": "0.1.3",
+      "rule": "E1.2",
+      "language": "es",
+      "format": "openspec",
+      "source": "unflagged_review",
+      "disposition": "missed",
+      "createdAt": "2026-11-20T12:00:00Z",
+      "set": "48988943-9eb1-539e-99cb-afde7e0e780c",
+      "sourceHash": "aac0270326af7cf1ec5099e5d3ac7bfb348718acf9ce0133a2effad8e8711c2e",
+      "line": 1,
+      "provenance": "synthetic"
+    },
+    "decision": {
+      "candidate": "bounded-duration-phrase",
+      "rationale": "Test the narrow unbounded deadline phrase found during synthetic unflagged review."
+    }
+  }
+]

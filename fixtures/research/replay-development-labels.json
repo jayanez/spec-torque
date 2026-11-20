@@ -1,0 +1,206 @@
+[
+  {
+    "caseId": "deadline-en",
+    "sourceHash": "94767ff1ce89016dffe16093d0cc4ce4df96647601a939958436f728c01a2cdb",
+    "rule": "E1.2",
+    "detector": "issue",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "quantity",
+      "unit"
+    ],
+    "rationale": "The source asks for a timely reply and leaves the verification limit and unit open."
+  },
+  {
+    "caseId": "duplicate-en",
+    "sourceHash": "c6abf1c64080677a9cc4ffb5ea016be94db9b9f4df5fb04d8da12aff9f7833e3",
+    "rule": "E1.2",
+    "detector": "issue",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "quantity"
+    ],
+    "rationale": "Quickly and easily create two alerts for one sampled requirement."
+  },
+  {
+    "caseId": "bounded-en",
+    "sourceHash": "75cbf29fe7523e1d0c18783ce0e252ce9be7de28d390b5f49aef4fbff22ddcb5",
+    "rule": "E1.2",
+    "detector": "clear",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1
+    ],
+    "clarification": [],
+    "rationale": "The parenthetical specifies an exact upper bound for the phrase."
+  },
+  {
+    "caseId": "exception-en",
+    "sourceHash": "f7e61a9ac57a215fd171db17b9099fd31a032caef2b1fc51836544addef78a41",
+    "rule": "E1.2",
+    "detector": "clear",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "exclusion",
+      "open_decision"
+    ],
+    "rationale": "The timing has a numeric bound. The exception and its disposition remain open."
+  },
+  {
+    "caseId": "ownership-en",
+    "sourceHash": "7693551e0f7cc9c19881cb33c7415e18eba4c0178004c34b46deee087fb528ab",
+    "rule": "E1.2",
+    "detector": "clear",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "actor",
+      "identifier"
+    ],
+    "rationale": "The timing is bounded and the note explicitly asks about ownership and stable identity."
+  },
+  {
+    "caseId": "quoted-en",
+    "sourceHash": "8bd723b3d6acad75238bcdd57861fd98e4f8a796c43b3ee9ee7e33aa572237f8",
+    "rule": "E1.2",
+    "detector": "unknown",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1
+    ],
+    "clarification": null,
+    "rationale": "A quotation alone leaves the applicability of both reviews unresolved."
+  },
+  {
+    "caseId": "hedged-en",
+    "sourceHash": "928746dd6aeaed80a3f54bccb64eae2471925ec9a6372ab668ac9a91972685e6",
+    "rule": "E1.2",
+    "detector": "unknown",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "obligation"
+    ],
+    "rationale": "The intended timing is indeterminate while the modal choice needs clarification."
+  },
+  {
+    "caseId": "deadline-es",
+    "sourceHash": "aac0270326af7cf1ec5099e5d3ac7bfb348718acf9ce0133a2effad8e8711c2e",
+    "rule": "E1.2",
+    "detector": "issue",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "quantity",
+      "unit"
+    ],
+    "rationale": "The requirement leaves the duration and unit unspecified."
+  },
+  {
+    "caseId": "duplicate-es",
+    "sourceHash": "f22697ec6fcc10a761b2cd53f6ca386bd8936bc9c4014671d04aad49f20101c0",
+    "rule": "E1.2",
+    "detector": "issue",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "quantity"
+    ],
+    "rationale": "Two vague terms trigger alerts on the same sampled requirement."
+  },
+  {
+    "caseId": "bounded-es",
+    "sourceHash": "d0e0d795d1a929535293c8e5c462ac80c4bde1326e7d3448c183519d34c75ac1",
+    "rule": "E1.2",
+    "detector": "clear",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1
+    ],
+    "clarification": [],
+    "rationale": "The parenthetical supplies the upper bound."
+  },
+  {
+    "caseId": "exception-es",
+    "sourceHash": "38d6048853c0618eacb4b1422c4b2818ff9da9b480778db84e0a306b61125648",
+    "rule": "E1.2",
+    "detector": "clear",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "exclusion",
+      "open_decision"
+    ],
+    "rationale": "The upper bound is present and the exception still needs a decision."
+  },
+  {
+    "caseId": "ownership-es",
+    "sourceHash": "a72257af8cf46a79cb87de21cc423be015f7a5286aef6a962b6cd16f26c5b255",
+    "rule": "E1.2",
+    "detector": "clear",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "actor",
+      "identifier"
+    ],
+    "rationale": "The timing is bounded and both ownership and stable identity are open for review."
+  },
+  {
+    "caseId": "quoted-es",
+    "sourceHash": "aaacb8baf45c65bd3134897b306d0251953d45f09283a18b56603890ed5ab68b",
+    "rule": "E1.2",
+    "detector": "unknown",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1
+    ],
+    "clarification": null,
+    "rationale": "The quotation supplies no evidence that its apparent requirement is in scope."
+  },
+  {
+    "caseId": "hedged-es",
+    "sourceHash": "757517fb1326c740304697eec8dfaffe41a6dc8d3f67b2bf8aefd89cc1761099",
+    "rule": "E1.2",
+    "detector": "unknown",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1,
+      2
+    ],
+    "clarification": [
+      "obligation"
+    ],
+    "rationale": "The phrasing leaves the intended timing unclear and explicitly raises a modal decision."
+  }
+]
