@@ -57,3 +57,22 @@ avoid committing to a full labeling run for this narrow C0 policy.
 Low-effort Luna is a workable provisional first pass when scope and
 evidence are explicit. Preserve independent sessions, verify each
 receipt and budget adjudication for ambiguity or incomplete context.
+
+## Disposition after the deterministic replay
+
+Stop the current C0/C1 integration candidate. The proposed shared engine
+correction at local commit `dd3e5313bb44e33e608877013eded3d257e6de2e`
+covers the two adjudicated month-list cases through deterministic
+April–May–June context. On both original MDN documents, analyzed as
+spec artifacts, engine 0.1.3 produced the spurious cue and an I1.2
+finding. Engine 0.1.4 removed both. With the resulting empty requirement
+sets, E1.2, E1.4, E2.1, I1.2 and I2.2 moved to unknown. The historical
+EN/ES corpus retained all 716 predictions. These are local regression
+results.
+
+Keep both #38 reserves unopened. The observed development gain is
+concentrated in the scoped pattern above. A future linguistic proposal
+needs a new failure pattern, an explicit deterministic comparator and
+the original [#38 continuation gates](https://github.com/jayanez/spec-torque/issues/38).
+F2 remains gated. The deterministic [#39](https://github.com/jayanez/spec-torque/issues/39)
+replay can collect and verify this class of feedback independently.
