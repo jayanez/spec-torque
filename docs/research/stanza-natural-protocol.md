@@ -70,6 +70,30 @@ fabricate labels or convert unresolved questions to negatives. The
 runner accepts the development split. An evaluation invocation must be
 versioned and reviewed before opening the reserve.
 
+### Annotation receipts
+
+Split the blind source by whole lineage. Every reviewer receives the same
+13 batches and the original annotation propositions. The manifest
+identifies each batch by its content hash. Keep each review in a separate
+directory, with one JSON receipt per batch. Give each receipt
+`packetSha256`, `reviewer`, `model` and an `annotations` array. Each
+annotation has `id`, `label`, `reason` and `evidence`. Evidence is an
+array of exact source excerpts, each with the one-based `line` and
+verbatim `quote`. Preserve a provider run record for each receipt.
+
+```sh
+python3 scripts/research/natural_annotations.py "$PILOT_JSON" split "$BATCHES"
+python3 scripts/research/natural_annotations.py "$PILOT_JSON" adjudication \
+  "$REVIEW_A" "$REVIEW_B" "$DISAGREEMENTS"
+python3 scripts/research/natural_annotations.py "$PILOT_JSON" join \
+  "$REVIEW_A" "$REVIEW_B" "$LAB_INPUT" --adjudicated "$REVIEW_C"
+```
+
+The dispute packet sends the adjudicator only paired disagreements and
+their source documents. The join operation requires both reviews for
+every target and third-review decisions for all conflicts. It rejects
+evidence excerpts that cannot be located on their cited line.
+
 ## Endpoint and sizing
 
 Freeze C0 versus B as primary and C1 versus B as descriptive. B and C
