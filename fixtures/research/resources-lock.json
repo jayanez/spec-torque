@@ -1,0 +1,570 @@
+{
+  "schemaVersion": 1,
+  "resourcesRevision": "bc9e4f548a8d0c4cfc1b4ec72cf8c08943fbeeb3",
+  "resourcesSha256": "a09dd4834c631e10dd5a91d68c8c7d3112a7cd5d43a7b656a557545feb07801b",
+  "models": [
+    {
+      "path": "en/tokenize/ewt_nocharlm.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-en/resolve/03960e981a2e7e86151a898a8e675d2026cecc73/models/tokenize/ewt_nocharlm.pt",
+      "sha256": "6ae118af27faac116dcd351b79b2a106d5ccfb56b59c835346347a328192981c",
+      "md5": "d0145aa1ac58887bd51fc56c017278fe",
+      "bytes": 644162
+    },
+    {
+      "path": "en/mwt/ewt.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-en/resolve/03960e981a2e7e86151a898a8e675d2026cecc73/models/mwt/ewt.pt",
+      "sha256": "731c21049ba6e5a1a4c3788ad029001c2a1dfa871dad61b7b3698a3b06a3d376",
+      "md5": "4315978c5d7002e179df725aee751ec5",
+      "bytes": 487533
+    },
+    {
+      "path": "en/pos/ewt_nocharlm.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-en/resolve/03960e981a2e7e86151a898a8e675d2026cecc73/models/pos/ewt_nocharlm.pt",
+      "sha256": "2637eaac91a5b0814717f8ebe9b0f70d16349e637299623945ed21ddd77b02a2",
+      "md5": "31da311072360b086165291e99b1358a",
+      "bytes": 22906290
+    },
+    {
+      "path": "en/lemma/ewt_nocharlm.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-en/resolve/03960e981a2e7e86151a898a8e675d2026cecc73/models/lemma/ewt_nocharlm.pt",
+      "sha256": "883ae9d88d190fd24ee3dc7e8c0b69e34dace68915cba95b8b1e0b252b45e3bc",
+      "md5": "6e05dfc22768b87fca86b95895d4deef",
+      "bytes": 2217356
+    },
+    {
+      "path": "en/depparse/ewt_nocharlm.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-en/resolve/03960e981a2e7e86151a898a8e675d2026cecc73/models/depparse/ewt_nocharlm.pt",
+      "sha256": "c30e330648c2ca340e0deb81324553df404b766ac49a1c4531d7572ac2a8d6c3",
+      "md5": "d4de2f2bfb1df4b508a66e036118aa5b",
+      "bytes": 106169083
+    },
+    {
+      "path": "en/pretrain/conll17.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-en/resolve/03960e981a2e7e86151a898a8e675d2026cecc73/models/pretrain/conll17.pt",
+      "sha256": "edde4c195f91ba45aab3f3a6254202011f284559da8a5ead5e62ce522f819c5e",
+      "md5": "c339580492002fb1f759537dfbc57fb2",
+      "bytes": 106701210
+    },
+    {
+      "path": "es/tokenize/ancora_nocharlm.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-es/resolve/d14af22f10ba89693231cacf1cbc073b5e56fe89/models/tokenize/ancora_nocharlm.pt",
+      "sha256": "a01efc3155794591baee08b6409c79613964daebcece71095a70ee7f2b6b9f8e",
+      "md5": "07bf01e24240080e9b8287e6710adaa2",
+      "bytes": 637538
+    },
+    {
+      "path": "es/mwt/ancora.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-es/resolve/d14af22f10ba89693231cacf1cbc073b5e56fe89/models/mwt/ancora.pt",
+      "sha256": "5566c593a3be8d3e377f49109b275ed03bfd0f6ea5f579421bad46160472f58a",
+      "md5": "9d4ec5cb1e9cb77a293ec81a73cb89c1",
+      "bytes": 605734
+    },
+    {
+      "path": "es/pos/ancora_nocharlm.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-es/resolve/d14af22f10ba89693231cacf1cbc073b5e56fe89/models/pos/ancora_nocharlm.pt",
+      "sha256": "bbbf3b503f5f8b22f844c3cf3d5534c35018ee404204c6ccbfe4c196964dbdbe",
+      "md5": "334eb5ea74ffc38e8939e7ca1f997636",
+      "bytes": 21927443
+    },
+    {
+      "path": "es/lemma/ancora_nocharlm.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-es/resolve/d14af22f10ba89693231cacf1cbc073b5e56fe89/models/lemma/ancora_nocharlm.pt",
+      "sha256": "a8ed66d134e1ea78b359fb313650442e8fb4d7c9a356d5e59626881c341b9ec5",
+      "md5": "cbd3c88c2bfec5d5e61f9c588912bfb2",
+      "bytes": 2441167
+    },
+    {
+      "path": "es/depparse/ancora_nocharlm.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-es/resolve/d14af22f10ba89693231cacf1cbc073b5e56fe89/models/depparse/ancora_nocharlm.pt",
+      "sha256": "1852a052a1c8d3edf7b548c35b078e6184ea4835210985440bff1504e3d32425",
+      "md5": "cf020412bc580173dd744f2b63d61173",
+      "bytes": 102744752
+    },
+    {
+      "path": "es/pretrain/conll17.pt",
+      "url": "https://huggingface.co/stanfordnlp/stanza-es/resolve/d14af22f10ba89693231cacf1cbc073b5e56fe89/models/pretrain/conll17.pt",
+      "sha256": "d0c4fbb5a061f5fcca8855efbae04358313a1f00526e1a744986f5180c80846b",
+      "md5": "887ad1bce166998e6733f6e0c5396c22",
+      "bytes": 106892748
+    }
+  ],
+  "wheels": [
+    {
+      "name": "anyio",
+      "version": "4.16.0",
+      "file": "anyio-4.16.0-py3-none-any.whl",
+      "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026",
+      "license": "MIT",
+      "licenseField": null,
+      "notices": [
+        "anyio-4.16.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "certifi",
+      "version": "2026.10.23",
+      "file": "certifi-2026.10.23-py3-none-any.whl",
+      "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
+      "license": "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
+      "licenseField": "MPL-2.0",
+      "notices": [
+        "certifi-2026.10.23.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.5.2",
+      "file": "charset_normalizer-3.5.2-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "849df64e889b2e17230d58410a03dba311a65b163508fd33679b2b737d4b7858",
+      "license": null,
+      "licenseField": "MIT",
+      "notices": [
+        "charset_normalizer-3.5.2.dist-info/licenses/",
+        "charset_normalizer-3.5.2.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "click",
+      "version": "8.5.1",
+      "file": "click-8.5.1-py3-none-any.whl",
+      "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+      "license": "BSD-3-Clause",
+      "licenseField": null,
+      "notices": [
+        "click-8.5.1.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6",
+      "file": "colorama-0.4.6-py2.py3-none-any.whl",
+      "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+      "license": "License :: OSI Approved :: BSD License",
+      "licenseField": null,
+      "notices": [
+        "colorama-0.4.6.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "emoji",
+      "version": "2.16.0",
+      "file": "emoji-2.16.0-py3-none-any.whl",
+      "sha256": "c4230d80640def9071599ff56b1b5950fe13a2a94c0da98c5deab12431b24330",
+      "license": "License :: OSI Approved :: BSD License",
+      "licenseField": null,
+      "notices": [
+        "emoji-2.16.0.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "filelock",
+      "version": "4.2.12",
+      "file": "filelock-4.2.12-py3-none-any.whl",
+      "sha256": "21decfec02f116ed4c954433cdb31f28c3b346b784543177b6d7059da2702ee9",
+      "license": "MIT",
+      "licenseField": null,
+      "notices": [
+        "filelock-4.2.12.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "fsspec",
+      "version": "2026.9.0",
+      "file": "fsspec-2026.9.0-py3-none-any.whl",
+      "sha256": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+      "license": "BSD-3-Clause",
+      "licenseField": null,
+      "notices": [
+        "fsspec-2026.9.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "file": "h11-0.16.0-py3-none-any.whl",
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "license": "License :: OSI Approved :: MIT License",
+      "licenseField": "MIT",
+      "notices": [
+        "h11-0.16.0.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "hf-xet",
+      "version": "1.8.0",
+      "file": "hf_xet-1.8.0-cp38-abi3-manylinux_2_28_aarch64.whl",
+      "sha256": "8800e3444770f2c630b361bc6d5c6ebb770b7830646cf632fbb79d0e5bbc9e7f",
+      "license": "Apache-2.0",
+      "licenseField": null,
+      "notices": [
+        "hf_xet-1.8.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "httpcore2",
+      "version": "2.16.2",
+      "file": "httpcore2-2.16.2-py3-none-any.whl",
+      "sha256": "16051ae2a42f776007543f32de9349a317b23d2cbb4e1456b4bac0e88b87419a",
+      "license": "BSD-3-Clause",
+      "licenseField": null,
+      "notices": [
+        "httpcore2-2.16.2.dist-info/licenses/LICENSE.md"
+      ]
+    },
+    {
+      "name": "httpx2",
+      "version": "2.16.2",
+      "file": "httpx2-2.16.2-py3-none-any.whl",
+      "sha256": "f05c13aade4c45dbf1c9060647a1058f0acad62398fad96e741269edb33d46f5",
+      "license": "BSD-3-Clause",
+      "licenseField": null,
+      "notices": [
+        "httpx2-2.16.2.dist-info/licenses/LICENSE.md"
+      ]
+    },
+    {
+      "name": "huggingface_hub",
+      "version": "2.4.0",
+      "file": "huggingface_hub-2.4.0-py3-none-any.whl",
+      "sha256": "42ecfd93ede47bdd333daebbf66a32d7bfe2e18752754fe4d2d4f98a0179d801",
+      "license": "License :: OSI Approved :: Apache Software License",
+      "licenseField": "Apache-2.0",
+      "notices": [
+        "huggingface_hub-2.4.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "idna",
+      "version": "3.20",
+      "file": "idna-3.20-py3-none-any.whl",
+      "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+      "license": "BSD-3-Clause",
+      "licenseField": null,
+      "notices": [
+        "idna-3.20.dist-info/licenses/LICENSE.md"
+      ]
+    },
+    {
+      "name": "Jinja2",
+      "version": "3.1.6",
+      "file": "jinja2-3.1.6-py3-none-any.whl",
+      "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+      "license": "License :: OSI Approved :: BSD License",
+      "licenseField": null,
+      "notices": [
+        "jinja2-3.1.6.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "MarkupSafe",
+      "version": "3.0.4",
+      "file": "markupsafe-3.0.4-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "7018d4af1cd272e847aa5917983ab5e83e4f6579f9dbfecd4a79c0ca80b144c2",
+      "license": "BSD-3-Clause",
+      "licenseField": null,
+      "notices": [
+        "markupsafe-3.0.4.dist-info/licenses/",
+        "markupsafe-3.0.4.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "mpmath",
+      "version": "1.3.0",
+      "file": "mpmath-1.3.0-py3-none-any.whl",
+      "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+      "license": "License :: OSI Approved :: BSD License",
+      "licenseField": "BSD",
+      "notices": [
+        "mpmath-1.3.0.dist-info/LICENSE"
+      ]
+    },
+    {
+      "name": "networkx",
+      "version": "3.7",
+      "file": "networkx-3.7-py3-none-any.whl",
+      "sha256": "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0",
+      "license": "BSD-3-Clause",
+      "licenseField": null,
+      "notices": [
+        "networkx-3.7.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.5",
+      "file": "numpy-2.5.5-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "ae2b8285d0b4eed24739c3ca9ec0fa424a0247489c01e1d5fe2815a599e11d33",
+      "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+      "licenseField": null,
+      "notices": [
+        "numpy-2.5.5.dist-info/licenses/",
+        "numpy-2.5.5.dist-info/licenses/LICENSE.txt",
+        "numpy-2.5.5.dist-info/licenses/numpy/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/include/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/libdivide/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/highway/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/multiarray/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/svml/",
+        "numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+        "numpy-2.5.5.dist-info/licenses/numpy/fft/",
+        "numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/",
+        "numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+        "numpy-2.5.5.dist-info/licenses/numpy/linalg/",
+        "numpy-2.5.5.dist-info/licenses/numpy/linalg/lapack_lite/",
+        "numpy-2.5.5.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+        "numpy-2.5.5.dist-info/licenses/numpy/ma/",
+        "numpy-2.5.5.dist-info/licenses/numpy/ma/LICENSE",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/",
+        "numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md"
+      ]
+    },
+    {
+      "name": "orjson",
+      "version": "3.13.0",
+      "file": "orjson-3.13.0-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+      "sha256": "b081f0e7b600ff24513dec4ca75507fa05e904607847e386e8310d5b7b96b6c7",
+      "license": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+      "licenseField": null,
+      "notices": [
+        "orjson-3.13.0.dist-info/licenses/LICENSE-APACHE",
+        "orjson-3.13.0.dist-info/licenses/LICENSE-MIT",
+        "orjson-3.13.0.dist-info/licenses/LICENSE-MPL-2.0"
+      ]
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "file": "packaging-26.3-py3-none-any.whl",
+      "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c",
+      "license": "Apache-2.0 OR BSD-2-Clause",
+      "licenseField": null,
+      "notices": [
+        "packaging-26.3.dist-info/licenses/LICENSE",
+        "packaging-26.3.dist-info/licenses/LICENSE.APACHE",
+        "packaging-26.3.dist-info/licenses/LICENSE.BSD"
+      ]
+    },
+    {
+      "name": "platformdirs",
+      "version": "4.14.8",
+      "file": "platformdirs-4.14.8-py3-none-any.whl",
+      "sha256": "1e34af590de4d978631b751eb2202f2fee4497537a17c1720b12fcf57b331392",
+      "license": "MIT",
+      "licenseField": null,
+      "notices": [
+        "platformdirs-4.14.8.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "protobuf",
+      "version": "7.36.2",
+      "file": "protobuf-7.36.2-cp310-abi3-manylinux2014_aarch64.whl",
+      "sha256": "e11e1f0180583a2af89db6a2ecd9e8dc40aa6d2988ca175bfd0e6d12ea72d74e",
+      "license": null,
+      "licenseField": "3-Clause BSD License",
+      "notices": [
+        "protobuf-7.36.2.dist-info/LICENSE"
+      ]
+    },
+    {
+      "name": "PyYAML",
+      "version": "6.0.3",
+      "file": "pyyaml-6.0.3-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "ee2922902c45ae8ccada2c5b501ab86c36525b883eff4255313a253a3160861c",
+      "license": "License :: OSI Approved :: MIT License",
+      "licenseField": "MIT",
+      "notices": [
+        "pyyaml-6.0.3.dist-info/licenses/",
+        "pyyaml-6.0.3.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "regex",
+      "version": "2026.11.19",
+      "file": "regex-2026.11.19-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "3c916c26a235d06a4dfe717c4dd618563e373a15d0dd86085e9c8d8b1d1abd70",
+      "license": "Apache-2.0 AND CNRI-Python",
+      "licenseField": null,
+      "notices": [
+        "regex-2026.11.19.dist-info/licenses/",
+        "regex-2026.11.19.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "requests",
+      "version": "2.34.2",
+      "file": "requests-2.34.2-py3-none-any.whl",
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+      "license": "License :: OSI Approved :: Apache Software License",
+      "licenseField": "Apache-2.0",
+      "notices": [
+        "requests-2.34.2.dist-info/licenses/LICENSE",
+        "requests-2.34.2.dist-info/licenses/NOTICE"
+      ]
+    },
+    {
+      "name": "setuptools",
+      "version": "84.2.1",
+      "file": "setuptools-84.2.1-py3-none-any.whl",
+      "sha256": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+      "license": "MIT",
+      "licenseField": null,
+      "notices": [
+        "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/licenses/LICENSE",
+        "setuptools/_vendor/jaraco_context-6.1.0.dist-info/licenses/LICENSE",
+        "setuptools/_vendor/jaraco_functools-4.4.0.dist-info/licenses/LICENSE",
+        "setuptools/_vendor/more_itertools-10.8.0.dist-info/licenses/LICENSE",
+        "setuptools/_vendor/packaging-26.3.dist-info/licenses/LICENSE",
+        "setuptools/_vendor/packaging-26.3.dist-info/licenses/LICENSE.APACHE",
+        "setuptools/_vendor/packaging-26.3.dist-info/licenses/LICENSE.BSD",
+        "setuptools/_vendor/platformdirs-4.4.0.dist-info/licenses/LICENSE",
+        "setuptools/_vendor/tomli-2.4.0.dist-info/licenses/LICENSE",
+        "setuptools/_vendor/wheel-0.46.3.dist-info/licenses/LICENSE.txt",
+        "setuptools/_vendor/zipp-3.23.0.dist-info/licenses/LICENSE",
+        "setuptools-84.2.1.dist-info/licenses/LICENSE",
+        "setuptools/_vendor/autocommand-2.2.2.dist-info/LICENSE",
+        "setuptools/_vendor/backports.tarfile-1.2.0.dist-info/LICENSE",
+        "setuptools/_vendor/jaraco.text-4.0.0.dist-info/LICENSE"
+      ]
+    },
+    {
+      "name": "stanza",
+      "version": "1.15.1",
+      "file": "stanza-1.15.1-py3-none-any.whl",
+      "sha256": "15e9fc15fb964d2edd1d880eb6923dcd8b25ec5b162863231ade9619a0d7b065",
+      "license": null,
+      "licenseField": "Apache License 2.0",
+      "notices": [
+        "stanza-1.15.1.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "sympy",
+      "version": "1.14.0",
+      "file": "sympy-1.14.0-py3-none-any.whl",
+      "sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+      "license": "License :: OSI Approved :: BSD License",
+      "licenseField": "BSD",
+      "notices": [
+        "sympy-1.14.0.dist-info/licenses/AUTHORS",
+        "sympy-1.14.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "termcolor",
+      "version": "3.3.0",
+      "file": "termcolor-3.3.0-py3-none-any.whl",
+      "sha256": "cf642efadaf0a8ebbbf4bc7a31cec2f9b5f21a9f726f4ccbb08192c9c26f43a5",
+      "license": "MIT",
+      "licenseField": null,
+      "notices": [
+        "termcolor-3.3.0.dist-info/licenses/COPYING.txt"
+      ]
+    },
+    {
+      "name": "torch",
+      "version": "2.10.0+cpu",
+      "file": "torch-2.10.0+cpu-cp313-cp313-manylinux_2_28_aarch64.whl",
+      "sha256": "e51994492cdb76edce29da88de3672a3022f9ef0ffd90345436948d4992be2c7",
+      "license": null,
+      "licenseField": "BSD-3-Clause",
+      "notices": [
+        "torch-2.10.0+cpu.dist-info/licenses/",
+        "torch-2.10.0+cpu.dist-info/licenses/LICENSE",
+        "torch-2.10.0+cpu.dist-info/licenses/NOTICE"
+      ]
+    },
+    {
+      "name": "tqdm",
+      "version": "4.70.1",
+      "file": "tqdm-4.70.1-py3-none-any.whl",
+      "sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73",
+      "license": null,
+      "licenseField": "MPL-2.0 AND MIT",
+      "notices": [
+        "tqdm-4.70.1.dist-info/licenses/LICENCE"
+      ]
+    },
+    {
+      "name": "truststore",
+      "version": "0.10.5",
+      "file": "truststore-0.10.5-py3-none-any.whl",
+      "sha256": "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c",
+      "license": "MIT",
+      "licenseField": null,
+      "notices": [
+        "truststore-0.10.5.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "file": "typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "license": "PSF-2.0",
+      "licenseField": null,
+      "notices": [
+        "typing_extensions-4.16.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "udapi",
+      "version": "0.5.2",
+      "file": "udapi-0.5.2-py3-none-any.whl",
+      "sha256": "d75939dbdb224b973acc88b9c8074fd864d7b98e05e084fef54e7f02297aa8a7",
+      "license": "GPL-3.0-or-later",
+      "licenseField": null,
+      "notices": [
+        "udapi-0.5.2.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "name": "udtools",
+      "version": "0.2.9",
+      "file": "udtools-0.2.9-py3-none-any.whl",
+      "sha256": "7d625edfba066c440923f1fbe59dc81c9f0bdbbcb3bddb7be6de5ef00da067d4",
+      "license": "GPL-2.0-or-later",
+      "licenseField": null,
+      "notices": [
+        "udtools-0.2.9.dist-info/licenses/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "urllib3",
+      "version": "2.8.0",
+      "file": "urllib3-2.8.0-py3-none-any.whl",
+      "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+      "license": "MIT",
+      "licenseField": null,
+      "notices": [
+        "urllib3-2.8.0.dist-info/licenses/LICENSE.txt"
+      ]
+    }
+  ]
+}

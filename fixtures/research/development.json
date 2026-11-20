@@ -1,7 +1,276 @@
 [
-  {"id":"calendar","group":"calendar","lang":"en","rule":"E1.4","text":"The May drill used crate 6.","reference":"negative"},
-  {"id":"permission","group":"permission","lang":"en","rule":"E1.4","text":"Operators may stop the drill.","reference":"positive"},
-  {"id":"duration","group":"duration","lang":"en","rule":"E1.2","text":"The service MUST respond in ≤ 250 milliseconds.","reference":"positive"},
-  {"id":"rate","group":"rate","lang":"es","rule":"E1.2","text":"El servicio DEBE emitir 6 avisos por hora como máximo.","reference":"positive"},
-  {"id":"possibility","group":"possibility","lang":"es","rule":"E1.4","text":"Las lecturas pueden variar.","reference":"unknown"}
+  {
+    "group": "calendar",
+    "lang": "en",
+    "path": "openspec/specs/calendar/spec.md",
+    "text": "The May drill used crate 6.\n",
+    "units": [
+      {
+        "id": "calendar",
+        "line": 1,
+        "rule": "E1.4",
+        "reference": "negative"
+      }
+    ]
+  },
+  {
+    "group": "permission",
+    "lang": "en",
+    "path": "openspec/specs/permission/spec.md",
+    "text": "Operators may stop the drill.\n",
+    "units": [
+      {
+        "id": "permission",
+        "line": 1,
+        "rule": "E1.4",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "duration",
+    "lang": "en",
+    "path": "openspec/specs/duration/spec.md",
+    "text": "The service MUST respond in ≤ 250 milliseconds.\n",
+    "units": [
+      {
+        "id": "duration",
+        "line": 1,
+        "rule": "E1.2",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "rate",
+    "lang": "es",
+    "path": "openspec/specs/rate/spec.md",
+    "text": "El servicio DEBE emitir 6 avisos por hora como máximo.\n",
+    "units": [
+      {
+        "id": "rate",
+        "line": 1,
+        "rule": "E1.2",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "possibility",
+    "lang": "es",
+    "path": "openspec/specs/possibility/spec.md",
+    "text": "Las lecturas pueden variar.\n",
+    "units": [
+      {
+        "id": "possibility",
+        "line": 1,
+        "rule": "E1.4",
+        "reference": "unknown"
+      }
+    ]
+  },
+  {
+    "group": "may-context",
+    "lang": "en",
+    "path": "openspec/specs/name/spec.md",
+    "text": "# Requirements\n\nMay Chen logged the fallback.\n\nREQ-9 Operators may stop the drill.\n",
+    "units": [
+      {
+        "id": "name",
+        "line": 3,
+        "rule": "E1.4",
+        "reference": "negative"
+      },
+      {
+        "id": "permission-lower",
+        "line": 5,
+        "rule": "E1.4",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "may-context",
+    "lang": "en",
+    "path": "openspec/specs/name-2/spec.md",
+    "text": "# Requirements\n\nThe update May reported was routine.\n",
+    "units": [
+      {
+        "id": "name-object",
+        "line": 3,
+        "rule": "E1.4",
+        "reference": "negative"
+      }
+    ]
+  },
+  {
+    "group": "ears",
+    "lang": "en",
+    "path": "openspec/specs/ears/spec.md",
+    "text": "# Requirements\n\nWhen a request expires, the gateway SHALL reject it.\n\n> When a request expires, the gateway SHALL reject it.\n\n````md\n```\nWhen a request expires, the gateway SHALL reject it.\n````\n\n## Examples\n\nWhen a request expires, the gateway SHALL reject it.\n",
+    "units": [
+      {
+        "id": "ears-active",
+        "line": 3,
+        "rule": "E1.2",
+        "reference": "positive"
+      },
+      {
+        "id": "ears-quote",
+        "line": 5,
+        "rule": "E1.2",
+        "reference": "negative"
+      },
+      {
+        "id": "ears-fence",
+        "line": 9,
+        "rule": "E1.2",
+        "reference": "negative"
+      },
+      {
+        "id": "ears-heading",
+        "line": 14,
+        "rule": "E1.2",
+        "reference": "negative"
+      }
+    ]
+  },
+  {
+    "group": "ears",
+    "lang": "en",
+    "path": "openspec/specs/ears-id/spec.md",
+    "text": "# Requirements\n\nREQ-2 When a request expires, the gateway SHALL reject it.\n",
+    "units": [
+      {
+        "id": "ears-id",
+        "line": 3,
+        "rule": "E1.2",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "unicode",
+    "lang": "es",
+    "path": "openspec/specs/unicode-nfc/spec.md",
+    "text": "﻿# Requisitos\r\n\r\n🙂 El operador DEBERÍA avisar al supervisor del turno.\r\n",
+    "units": [
+      {
+        "id": "unicode-nfc",
+        "line": 3,
+        "rule": "E1.4",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "unicode",
+    "lang": "es",
+    "path": "openspec/specs/unicode-nfd/spec.md",
+    "text": "# Requisitos\n\n🙂 El operador DEBERÍA avisar al supervisor del turno.\n",
+    "units": [
+      {
+        "id": "unicode-nfd",
+        "line": 3,
+        "rule": "E1.4",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "rate",
+    "lang": "es",
+    "path": "openspec/specs/rate-prefix/spec.md",
+    "text": "# Requisitos\n\nEl servicio DEBE emitir como máximo 6 avisos por hora.\n",
+    "units": [
+      {
+        "id": "rate-prefix",
+        "line": 3,
+        "rule": "E1.2",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "duration",
+    "lang": "en",
+    "path": "openspec/specs/duration-abbrev/spec.md",
+    "text": "# Requirements\n\nThe service MUST respond in ≤ 250 ms.\n",
+    "units": [
+      {
+        "id": "duration-abbrev",
+        "line": 3,
+        "rule": "E1.2",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "rate",
+    "lang": "es",
+    "path": "openspec/specs/rate-regional/spec.md",
+    "text": "# Requisitos\n\nEl servicio DEBE alertar en menos de 1,5 segundos.\n",
+    "units": [
+      {
+        "id": "decimal-comma",
+        "line": 3,
+        "rule": "E1.2",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "rate",
+    "lang": "es",
+    "path": "openspec/specs/rate-dot/spec.md",
+    "text": "# Requisitos\n\nEl servicio DEBE alertar en menos de 1.5 segundos.\n",
+    "units": [
+      {
+        "id": "decimal-point",
+        "line": 3,
+        "rule": "E1.2",
+        "reference": "positive"
+      }
+    ]
+  },
+  {
+    "group": "modal",
+    "lang": "en",
+    "path": "openspec/specs/modal/spec.md",
+    "text": "# Requirements\n\nREQ-1 The service SHOULD log retries.\nREQ-2 The service MUST NOT emit duplicates.\nREQ-3 The service MUST run API version 2.\n",
+    "units": [
+      {
+        "id": "recommendation",
+        "line": 3,
+        "rule": "E1.4",
+        "reference": "positive"
+      },
+      {
+        "id": "negative-obligation",
+        "line": 4,
+        "rule": "E1.4",
+        "reference": "positive"
+      },
+      {
+        "id": "version",
+        "line": 5,
+        "rule": "E1.2",
+        "reference": "negative"
+      }
+    ]
+  },
+  {
+    "group": "possibility",
+    "lang": "es",
+    "path": "openspec/specs/permission-es/spec.md",
+    "text": "# Requisitos\n\nLos operadores pueden cancelar la operación.\n",
+    "units": [
+      {
+        "id": "permission-es",
+        "line": 3,
+        "rule": "E1.4",
+        "reference": "positive"
+      }
+    ]
+  }
 ]
