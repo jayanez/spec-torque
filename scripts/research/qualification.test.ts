@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -65,9 +66,50 @@ test('frozen F0/F1 replay retains unknowns and reports both recovered and introd
   assert.ok(predictions.filter(row => row.caseId.startsWith('quoted-')).every(
     row => row.status === 'unknown' && !row.questions.length && !row.alerts.length));
   const holdout = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/research/replay.ts',
-    ...args, '--holdout', fixture + 'replay-development.json', '--out', join(root, 'blocked.json')], { encoding: 'utf8' });
+    ...args.slice(0, -2), '--holdout', fixture + 'replay-development.json', '--out', join(root, 'blocked.json')], { encoding: 'utf8' });
   assert.notEqual(holdout.status, 0);
   assert.match(holdout.stderr, /Holdout is unfrozen or overlaps development/u);
+});
+
+test('holdout fixture scoring verifies sealed predictions before reading labels', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'feedback-holdout-smoke-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const text = 'FR-80: The notifier MUST send the receipt within 15 seconds.\nReview request: name the responsible service.';
+  const holdout = JSON.stringify({ split: 'holdout', set: randomUUID(), documents: [{
+    lineage: 'holdout-protocol-smoke', revision: randomUUID(), language: 'en',
+    path: 'openspec/specs/holdout-protocol-smoke/spec.md', text,
+    units: [{ id: randomUUID(), caseId: 'receipt-smoke', line: 1, contextLines: [2] }],
+  }] });
+  const freeze = JSON.parse(await readFile(fixture + 'replay-freeze.json', 'utf8'));
+  const freezePath = join(root, 'freeze.json');
+  const packetPath = join(root, 'packet.json');
+  const receipt = join(root, 'receipt.json');
+  const labels = join(root, 'labels.json');
+  const result = join(root, 'result.json');
+  await writeFile(freezePath, JSON.stringify({ ...freeze, holdoutHash: await contentHash(holdout) }));
+  await writeFile(packetPath, holdout);
+
+  const args = ['--development', fixture + 'replay-development.json', '--selection', fixture + 'replay-selection.json',
+    '--freeze', freezePath, '--holdout', packetPath];
+  const reject = (...extra: string[]) => spawnSync(process.execPath,
+    ['--import', 'tsx', 'scripts/research/replay.ts', ...args, '--out', result, ...extra], { encoding: 'utf8' });
+  assert.match(reject('--labels', labels).stderr, /Scoring holdout labels requires/u);
+  run('replay', [...args, '--out', receipt]);
+  const predictions = await readFile(receipt, 'utf8');
+  const receiptHash = await contentHash(predictions);
+  assert.equal(JSON.parse(predictions).metrics, undefined);
+  assert.match(reject('--receipt', receipt, '--receipt-sha256', '0'.repeat(64), '--labels', labels).stderr,
+    /Sealed predictions do not match/u);
+  await writeFile(labels, JSON.stringify([{
+    caseId: 'receipt-smoke', sourceHash: await contentHash(text), rule: 'E1.2', detector: 'clear',
+    provenance: 'independent_adjudication', evidenceLines: [1, 2], clarification: ['actor'],
+    rationale: 'Fixture exercises receipt verification with a bounded deadline and an open ownership question.',
+  }]));
+  run('replay', [...args, '--out', result, '--receipt', receipt, '--receipt-sha256', receiptHash, '--labels', labels]);
+  const scored = JSON.parse(await readFile(result, 'utf8'));
+  assert.equal(scored.predictionReceiptHash, receiptHash);
+  assert.deepEqual(scored.predictions, JSON.parse(predictions).predictions);
+  assert.equal(scored.metrics[1].clarification.categories.find((item: { category: string }) => item.category === 'actor').relevant, 1);
 });
 
 test('a reviewed fixture edit is hash-bound and exercises the shared preservation checks', async t => {

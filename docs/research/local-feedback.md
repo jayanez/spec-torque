@@ -84,9 +84,10 @@ verification limit per flagged unit. F1 groups alerts for the same line and
 rule while retaining their original messages, then replays one candidate that
 recognizes a narrow EN/ES phrase about an unspecified duration. A probe checks
 phrase scope through the same engine on an in-memory copy. Evidence always comes
-from the original document. F1 uses explicit, evidence-linked context tags
-supplied by the fixture operator to draft questions. It leaves units without
-tags unanswered. Detector outputs and documentary questions are evaluated
+from the original document. F1 matches bilingual cues in source lines linked as context by the operator
+and drafts questions with the source evidence. The packet carries line
+locations and has no question-category field. F1 abstains when supplied
+context has no recognized cue. Detector outputs and documentary questions are evaluated
 separately.
 
 The per-rule and per-language report includes both baseline-alerted and
@@ -96,7 +97,7 @@ outside the confusion matrix. A true positive with valid source evidence counts
 as actionable. Valid evidence matches path, line and source prefix. Human
 review must still assess semantic sufficiency. The effort proxy counts one
 source inspection per sampled unit, plus each alert and question shown for
-review. It excludes context annotation, consent and adjudication and does not
+review. It excludes selecting context lines, consent and adjudication and does not
 measure time or human effort.
 
 ## Development decisions
@@ -126,9 +127,9 @@ Each language has seven synthetic units and yields the same counts.
   where the same phrase has a numeric bound. Alert grouping retains all
   messages. One alert on an unknown reference label persists in each arm.
 - **Document refinement**. Continue evaluating evidence-linked questions as an
-  editable review aid. The context tags came from the same synthetic fixture
-  design as the labels, so the question counts establish behavior with supplied
-  context. A question is an open decision and confers no new product fact.
+  editable review aid. The cue patterns were designed on the same synthetic
+  development examples, so the question counts establish behavior on
+  development only. A question is an open decision and confers no new product fact.
   The runner never edits source. The disposable-fixture qualification previews
   the exact replacement and source hash before testing a reviewed write through
   the existing workspace guard. It checks stale revisions and rejects changes
@@ -162,9 +163,13 @@ rule, SHA-256, detector disposition, clarification categories or null, source
 line references and rationale. Model labels are provisional. Human bilingual
 validation belongs to a later release evaluation.
 
-The custodian runs `--holdout` without `--labels` and seals predictions before
-the labels are revealed. A later replay with the same input hashes and
-`--labels` yields metrics. Keep the two receipts and compare their predictions.
+The custodian runs `--holdout` without `--labels`, selects the context lines
+before adjudication and seals the prediction receipt before labels are
+revealed. Record its SHA-256 independently. To score, use the same frozen
+inputs and add `--receipt "$BLIND_RECEIPT" --receipt-sha256 "$SEALED_SHA256"
+--labels "$ADJUDICATED_LABELS"` with a new output path. The runner verifies
+the receipt hash and byte-for-byte recomputed predictions before reading
+labels. Keep the blind receipt and resulting scored report.
 Historical #2 and PR #37 labels are agentic regression controls. The #8 pilot
 is separate and voluntary. Any F2 run requires reproducible evidence from #38,
 a frozen F2 configuration and a still-blind #39 reservation. This package

@@ -20,10 +20,7 @@ export const packetSchema = z.strictObject({
       id: uuid,
       caseId: slug,
       line: z.number().int().positive(),
-      context: z.array(z.strictObject({
-        category,
-        line: z.number().int().positive(),
-      })),
+      contextLines: z.array(z.number().int().positive()),
     })).min(1),
   })).min(1),
 });

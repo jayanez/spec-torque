@@ -2,17 +2,23 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { analyze, classifyArtifact, contentHash, ENGINE_VERSION, RUBRIC_VERSION } from '../../src/core.js';
 import type { Evidence } from '../../src/core.js';
-import { eventId, expiresAt } from './feedback-schema.js';
-import { question, type Question } from './clarifications.js';
+import { eventId, expiresAt, sha256 } from './feedback-schema.js';
+import { contextQuestions, question, type Question } from './clarifications.js';
 import { freezeSchema, labelsSchema, packetSchema, selectionSchema, type Packet } from './replay-schema.js';
 import { compare, type Prediction } from './replay-metrics.js';
 
 const { values } = parseArgs({ options: {
   development: { type: 'string' }, freeze: { type: 'string' }, selection: { type: 'string' },
   holdout: { type: 'string' }, labels: { type: 'string' }, out: { type: 'string' },
+  receipt: { type: 'string' }, 'receipt-sha256': { type: 'string' },
 } });
 if (!values.development || !values.freeze || !values.selection || !values.out) {
   throw new Error('Provide --development, --freeze, --selection and --out');
+}
+const receiptHash = values['receipt-sha256'] && sha256.parse(values['receipt-sha256']);
+const scoreHoldout = Boolean(values.holdout && values.labels);
+if (scoreHoldout !== Boolean(values.receipt) || scoreHoldout !== Boolean(receiptHash)) {
+  throw new Error('Scoring holdout labels requires --receipt and --receipt-sha256 from the blind prediction run');
 }
 const [freezeText, developmentText, selectionText] = await Promise.all(
   [values.freeze, values.development, values.selection].map(path => readFile(path, 'utf8')));
@@ -85,8 +91,7 @@ const predictions: Prediction[] = cases.flatMap(entry => {
       doc.language === 'en' ? 'Check whether the duration has an explicit bound.' : 'Comprueba si la duración tiene un límite explícito.',
     ] });
   }
-  const contextualQuestions = [...new Map(context.map(({ category, evidence }) =>
-    [category, question(doc.language, category, evidence)])).values()];
+  const contextualQuestions = contextQuestions(doc.language, context);
   const evidenceValid = (evidence: Evidence) => evidence.path === doc.path &&
     evidence.text === doc.text.split(/\r?\n/u)[evidence.line - 1]?.slice(0, 300) && evidence.text.length > 0;
   function prediction(arm: 'F0' | 'F1', alerts: typeof baseline, questions: Question[]): Prediction {
@@ -97,12 +102,26 @@ const predictions: Prediction[] = cases.flatMap(entry => {
   }
   return [prediction('F0', baseline, baselineQuestions), prediction('F1', improved, contextualQuestions)];
 });
-const labelText = values.labels && await readFile(values.labels, 'utf8');
-const labelsHash = labelText ? await contentHash(labelText) : null;
-if (labelText && !values.holdout && labelsHash !== freeze.developmentLabelsHash) {
+const receipt = {
+  version: 2, engineSha: freeze.engineSha, engineSourceHash: freeze.engineSourceHash,
+  engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION,
+  split: values.holdout ? 'holdout' : 'development', packetHash, selectionHash,
+  freezeHash: await contentHash(freezeText), candidateLanguages: [...candidateLanguages].sort(),
+  selectedErrors: selections, predictions,
+};
+const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
+if (values.receipt) {
+  const sealed = await readFile(values.receipt, 'utf8');
+  if (sealed !== json(receipt) || await contentHash(sealed) !== receiptHash) {
+    throw new Error('Sealed predictions do not match this replay and the recorded receipt hash');
+  }
+}
+const labelText = values.labels ? await readFile(values.labels, 'utf8') : null;
+const labelsHash = labelText !== null ? await contentHash(labelText) : null;
+if (labelText !== null && !values.holdout && labelsHash !== freeze.developmentLabelsHash) {
   throw new Error('Development labels do not match the freeze manifest');
 }
-const labels = labelText ? labelsSchema.parse(JSON.parse(labelText)) : null;
+const labels = labelText !== null ? labelsSchema.parse(JSON.parse(labelText)) : null;
 for (const label of labels ?? []) {
   const entry = cases.find(row => row.unit.caseId === label.caseId);
   const lines = entry?.doc.text.split(/\r?\n/u);
@@ -112,12 +131,9 @@ for (const label of labels ?? []) {
   }
 }
 const metrics = labels ? compare(predictions, labels) : null;
-await writeFile(values.out, JSON.stringify({
-  version: 2, engineSha: freeze.engineSha, engineSourceHash: freeze.engineSourceHash, engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION,
-  split: values.holdout ? 'holdout' : 'development', packetHash, selectionHash, labelsHash,
-  freezeHash: await contentHash(freezeText), candidateLanguages: [...candidateLanguages].sort(),
-  selectedErrors: selections, predictions, metrics,
-}, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+await writeFile(values.out, json(labels ? { ...receipt, labelsHash, metrics,
+  ...(receiptHash ? { predictionReceiptHash: receiptHash } : {}),
+} : receipt), { flag: 'wx', mode: 0o600 });
 
 async function inspect(packet: Packet) {
   const rows = [];
@@ -148,7 +164,7 @@ async function inspect(packet: Packet) {
         candidate: lines[unit.line - 1]?.replace(scopedPhrases[doc.language], '') !== lines[unit.line - 1] &&
           Boolean(probe?.findings.some(finding => finding.practiceId === rule &&
             finding.evidence.some(item => item.line === unit.line && item.path === doc.path))),
-        context: unit.context.map(({ line, category }) => ({ category, evidence: evidence(line) })),
+        context: unit.contextLines.map(evidence),
       });
     }
   }

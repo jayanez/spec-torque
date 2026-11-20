@@ -13,15 +13,8 @@
           "id": "17be3ebf-05bf-5218-b515-ab4f242723cc",
           "caseId": "deadline-en",
           "line": 1,
-          "context": [
-            {
-              "category": "quantity",
-              "line": 2
-            },
-            {
-              "category": "unit",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -37,11 +30,8 @@
           "id": "898e4bce-5d3a-5770-a3b7-08bc06fa3f04",
           "caseId": "duplicate-en",
           "line": 1,
-          "context": [
-            {
-              "category": "quantity",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -57,7 +47,7 @@
           "id": "e75e8397-d526-5a25-8a4f-a37819d1a82a",
           "caseId": "bounded-en",
           "line": 1,
-          "context": []
+          "contextLines": []
         }
       ]
     },
@@ -72,15 +62,8 @@
           "id": "a59e502f-9fdd-5b3b-accc-02f535141555",
           "caseId": "exception-en",
           "line": 1,
-          "context": [
-            {
-              "category": "exclusion",
-              "line": 2
-            },
-            {
-              "category": "open_decision",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -96,15 +79,8 @@
           "id": "9ce73e56-fe15-5989-985d-fab4da7950e5",
           "caseId": "ownership-en",
           "line": 1,
-          "context": [
-            {
-              "category": "actor",
-              "line": 2
-            },
-            {
-              "category": "identifier",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -120,7 +96,7 @@
           "id": "b49f3831-cc96-55e3-bbb5-ed6487a46583",
           "caseId": "quoted-en",
           "line": 1,
-          "context": []
+          "contextLines": []
         }
       ]
     },
@@ -135,11 +111,8 @@
           "id": "2d054ef0-6752-58d4-8d08-277d7ea0f7f7",
           "caseId": "hedged-en",
           "line": 1,
-          "context": [
-            {
-              "category": "obligation",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -155,15 +128,8 @@
           "id": "d0be05f3-6ada-5a56-814e-cf5f368a3a2e",
           "caseId": "deadline-es",
           "line": 1,
-          "context": [
-            {
-              "category": "quantity",
-              "line": 2
-            },
-            {
-              "category": "unit",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -179,11 +145,8 @@
           "id": "3f708607-d1c0-577f-9263-9ddc25460ad4",
           "caseId": "duplicate-es",
           "line": 1,
-          "context": [
-            {
-              "category": "quantity",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -199,7 +162,7 @@
           "id": "a2f3e187-9345-51a4-9f99-bb925ca45f2a",
           "caseId": "bounded-es",
           "line": 1,
-          "context": []
+          "contextLines": []
         }
       ]
     },
@@ -214,15 +177,8 @@
           "id": "df76d2ed-322c-52de-b30b-bb15045892dc",
           "caseId": "exception-es",
           "line": 1,
-          "context": [
-            {
-              "category": "exclusion",
-              "line": 2
-            },
-            {
-              "category": "open_decision",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -238,15 +194,8 @@
           "id": "3dca825b-ad65-531b-9126-f23d8b20a065",
           "caseId": "ownership-es",
           "line": 1,
-          "context": [
-            {
-              "category": "actor",
-              "line": 2
-            },
-            {
-              "category": "identifier",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
@@ -262,7 +211,7 @@
           "id": "8f013370-117d-5316-ab1c-eed035d9da1e",
           "caseId": "quoted-es",
           "line": 1,
-          "context": []
+          "contextLines": []
         }
       ]
     },
@@ -277,11 +226,8 @@
           "id": "b23c92e6-4952-5b92-9c1c-53a0e796958b",
           "caseId": "hedged-es",
           "line": 1,
-          "context": [
-            {
-              "category": "obligation",
-              "line": 2
-            }
+          "contextLines": [
+            2
           ]
         }
       ]
