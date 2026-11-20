@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "split": "opened_holdout",
+  "set": "adfd67db-9b1b-545a-90ed-db33ed003745",
+  "sourceLicense": "CC BY-SA 2.5 or later for MDN prose unless a page specifies otherwise",
+  "sampling": "Blind custodian selected line targets in four Web API topic lineages, grouping the two locales for each.",
+  "documents": [
+    {
+      "lineage": "mdn-web-api-geolocation",
+      "revision": "e725368d-5c01-5417-a919-9519e44a3b35",
+      "path": "openspec/specs/geolocation-en/spec.md",
+      "language": "en",
+      "units": [
+        {
+          "id": "a7ccb1b6-e28b-57c7-bb09-f8eb043fa4ee",
+          "caseId": "mdn-web-api-geolocation-en-line-15",
+          "line": 15,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "312fb161-a22c-5fcb-a065-0e8f5cc29bd4",
+          "caseId": "mdn-web-api-geolocation-en-line-26",
+          "line": 26,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "27b4631a-3b35-5c6f-bbe5-a74fc651590c",
+          "caseId": "mdn-web-api-geolocation-en-line-10",
+          "line": 10,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "3c567e95-e407-5019-ac17-e84b4f13d17d",
+          "caseId": "mdn-web-api-geolocation-en-line-14",
+          "line": 14,
+          "rule": "E1.4",
+          "contextLines": []
+        }
+      ],
+      "originalSourceUrl": "https://raw.githubusercontent.com/mdn/content/5f25f2ac2839bd19aa1e08345d4a4d4060e4a85c/files/en-us/web/api/geolocation/index.md",
+      "sourceRevision": "5f25f2ac2839bd19aa1e08345d4a4d4060e4a85c",
+      "sourceSha256": "234bbc7def4496bfe44054972df4253edd9c26fca85fe25ab52e245db1c6c023"
+    },
+    {
+      "lineage": "mdn-web-api-geolocation",
+      "revision": "e5a94c8f-5cbf-5796-8d9d-70a7ed6c7233",
+      "path": "openspec/specs/geolocation-es/spec.md",
+      "language": "es",
+      "units": [
+        {
+          "id": "cff0d9b7-827f-5833-be36-63d3faeb8a39",
+          "caseId": "mdn-web-api-geolocation-es-line-13",
+          "line": 13,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "f0c0e42f-1d25-5a3b-ab7c-422cf1712a6a",
+          "caseId": "mdn-web-api-geolocation-es-line-24",
+          "line": 24,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "f21736c9-655e-58c1-8ca5-9f37fd4fb885",
+          "caseId": "mdn-web-api-geolocation-es-line-8",
+          "line": 8,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "621bb85a-1928-56df-aca3-dd6918b6c358",
+          "caseId": "mdn-web-api-geolocation-es-line-12",
+          "line": 12,
+          "rule": "E1.4",
+          "contextLines": []
+        }
+      ],
+      "originalSourceUrl": "https://raw.githubusercontent.com/mdn/translated-content/5934477ad4f305d48a6719edfd85232cfc1f38cc/files/es/web/api/geolocation/index.md",
+      "sourceRevision": "5934477ad4f305d48a6719edfd85232cfc1f38cc",
+      "sourceSha256": "ae11a46e853418734ff7293ced42b2efbcad9d565d625e8f25f9e2a16255e9b3"
+    },
+    {
+      "lineage": "mdn-web-api-notification",
+      "revision": "8b0f6037-e332-551f-a004-408b7fc49b58",
+      "path": "openspec/specs/notification-en/spec.md",
+      "language": "en",
+      "units": [
+        {
+          "id": "7b957db2-a939-5cb9-8354-ecf3e1e74e16",
+          "caseId": "mdn-web-api-notification-en-line-75",
+          "line": 75,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "2bf862f7-421f-57f5-b5c5-4a7239db2515",
+          "caseId": "mdn-web-api-notification-en-line-57",
+          "line": 57,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "16d41767-99c4-56d5-962c-342d2bc285a3",
+          "caseId": "mdn-web-api-notification-en-line-10",
+          "line": 10,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "e9876aaa-5377-53bb-ab72-71b8bd884d92",
+          "caseId": "mdn-web-api-notification-en-line-103",
+          "line": 103,
+          "rule": "E1.4",
+          "contextLines": []
+        }
+      ],
+      "originalSourceUrl": "https://raw.githubusercontent.com/mdn/content/5f25f2ac2839bd19aa1e08345d4a4d4060e4a85c/files/en-us/web/api/notification/index.md",
+      "sourceRevision": "5f25f2ac2839bd19aa1e08345d4a4d4060e4a85c",
+      "sourceSha256": "3012e30c56e13a951c99619a6ea0cc77a4566d56f18c6ea9e48d5496f497c69d"
+    },
+    {
+      "lineage": "mdn-web-api-notification",
+      "revision": "aadeea89-eec0-50d0-95c3-1d9a438d4fa7",
+      "path": "openspec/specs/notification-es/spec.md",
+      "language": "es",
+      "units": [
+        {
+          "id": "d22fc095-de29-532d-b1b3-8812a3503130",
+          "caseId": "mdn-web-api-notification-es-line-107",
+          "line": 107,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "c44cd168-67cb-56ec-8ca0-14debf9d1de6",
+          "caseId": "mdn-web-api-notification-es-line-62",
+          "line": 62,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "1b6b73bd-e015-5dd5-9465-e7afd4f3db0b",
+          "caseId": "mdn-web-api-notification-es-line-8",
+          "line": 8,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "b6515e2f-2f68-5f24-934a-4b45cac047ad",
+          "caseId": "mdn-web-api-notification-es-line-122",
+          "line": 122,
+          "rule": "E1.4",
+          "contextLines": []
+        }
+      ],
+      "originalSourceUrl": "https://raw.githubusercontent.com/mdn/translated-content/5934477ad4f305d48a6719edfd85232cfc1f38cc/files/es/web/api/notification/index.md",
+      "sourceRevision": "5934477ad4f305d48a6719edfd85232cfc1f38cc",
+      "sourceSha256": "9e578e9cf01b557392f0dbe2c0d5aa155c0d74e0c058b70610a277ae0c904c7c"
+    },
+    {
+      "lineage": "mdn-web-api-serviceworker",
+      "revision": "14756a32-41e0-5b5b-abae-857fef1bc113",
+      "path": "openspec/specs/serviceworker-en/spec.md",
+      "language": "en",
+      "units": [
+        {
+          "id": "c5d56f78-79e6-5a35-a940-602412de476f",
+          "caseId": "mdn-web-api-serviceworker-en-line-26",
+          "line": 26,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "520505ef-947d-52f9-a7e7-f23de578edfe",
+          "caseId": "mdn-web-api-serviceworker-en-line-24",
+          "line": 24,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "93efbcc2-7ef4-52ed-9c89-bed8a7b7a301",
+          "caseId": "mdn-web-api-serviceworker-en-line-10",
+          "line": 10,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "c6a49e43-71a4-5f38-8df5-130f8c6e7327",
+          "caseId": "mdn-web-api-serviceworker-en-line-59",
+          "line": 59,
+          "rule": "E1.4",
+          "contextLines": []
+        }
+      ],
+      "originalSourceUrl": "https://raw.githubusercontent.com/mdn/content/5f25f2ac2839bd19aa1e08345d4a4d4060e4a85c/files/en-us/web/api/serviceworker/index.md",
+      "sourceRevision": "5f25f2ac2839bd19aa1e08345d4a4d4060e4a85c",
+      "sourceSha256": "871de89aacbaf933572c770cdfc030cbf2faa4c0eab005e93098dba379b73416"
+    },
+    {
+      "lineage": "mdn-web-api-serviceworker",
+      "revision": "cf0d9374-d400-5d06-8422-ff2ebd14ed85",
+      "path": "openspec/specs/serviceworker-es/spec.md",
+      "language": "es",
+      "units": [
+        {
+          "id": "1b19c81c-d6b1-578f-9089-e6c113c5931a",
+          "caseId": "mdn-web-api-serviceworker-es-line-26",
+          "line": 26,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "21911f50-b698-54f3-be39-0a93b6699e0d",
+          "caseId": "mdn-web-api-serviceworker-es-line-24",
+          "line": 24,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "e36e11a8-ebda-5e2a-9825-f8098f0a7db5",
+          "caseId": "mdn-web-api-serviceworker-es-line-10",
+          "line": 10,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "471f28fa-1ca9-55d2-9cf4-6dd7a53ffcf8",
+          "caseId": "mdn-web-api-serviceworker-es-line-59",
+          "line": 59,
+          "rule": "E1.4",
+          "contextLines": []
+        }
+      ],
+      "originalSourceUrl": "https://raw.githubusercontent.com/mdn/translated-content/5934477ad4f305d48a6719edfd85232cfc1f38cc/files/es/web/api/serviceworker/index.md",
+      "sourceRevision": "5934477ad4f305d48a6719edfd85232cfc1f38cc",
+      "sourceSha256": "97e6fb52848bf71920a3048fc203128351ff46c69ec16ac7118f4376a919a301"
+    },
+    {
+      "lineage": "mdn-web-api-fetch-api",
+      "revision": "f0ea0173-2e05-5ebb-aaf3-958c2fe68cc0",
+      "path": "openspec/specs/fetch-api-en/spec.md",
+      "language": "en",
+      "units": [
+        {
+          "id": "f00333de-2189-52b1-a3f0-762fcee31b38",
+          "caseId": "mdn-web-api-fetch-api-en-line-30",
+          "line": 30,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "de62eacf-9e2b-5b78-a42d-f411ac0d7606",
+          "caseId": "mdn-web-api-fetch-api-en-line-20",
+          "line": 20,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "d2daf2f3-d017-56a5-8c1e-aa68b16401ae",
+          "caseId": "mdn-web-api-fetch-api-en-line-12",
+          "line": 12,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "fa7f8e21-4f6c-58e6-bd3d-8cb9fed670af",
+          "caseId": "mdn-web-api-fetch-api-en-line-28",
+          "line": 28,
+          "rule": "E1.4",
+          "contextLines": []
+        }
+      ],
+      "originalSourceUrl": "https://raw.githubusercontent.com/mdn/content/5f25f2ac2839bd19aa1e08345d4a4d4060e4a85c/files/en-us/web/api/fetch_api/index.md",
+      "sourceRevision": "5f25f2ac2839bd19aa1e08345d4a4d4060e4a85c",
+      "sourceSha256": "53994e932f1a3ee9375f6af27309d3f64efdd0b6b5753dedd2c6ff71df06ecf1"
+    },
+    {
+      "lineage": "mdn-web-api-fetch-api",
+      "revision": "25aad762-3aa6-59a7-bc62-3c8c30f878b3",
+      "path": "openspec/specs/fetch-api-es/spec.md",
+      "language": "es",
+      "units": [
+        {
+          "id": "9c942e1b-670c-50b2-aa40-ec86eb00d6ba",
+          "caseId": "mdn-web-api-fetch-api-es-line-28",
+          "line": 28,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "2edd2cb2-79a4-593f-b1b4-af1743d11455",
+          "caseId": "mdn-web-api-fetch-api-es-line-17",
+          "line": 17,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "fe0166e2-15a5-5944-a82b-a68e87b6456b",
+          "caseId": "mdn-web-api-fetch-api-es-line-7",
+          "line": 7,
+          "rule": "E1.4",
+          "contextLines": []
+        },
+        {
+          "id": "dd90eb48-6dc9-5543-a00d-669b399691f5",
+          "caseId": "mdn-web-api-fetch-api-es-line-26",
+          "line": 26,
+          "rule": "E1.4",
+          "contextLines": []
+        }
+      ],
+      "originalSourceUrl": "https://raw.githubusercontent.com/mdn/translated-content/5934477ad4f305d48a6719edfd85232cfc1f38cc/files/es/web/api/fetch_api/index.md",
+      "sourceRevision": "5934477ad4f305d48a6719edfd85232cfc1f38cc",
+      "sourceSha256": "e3c2babc27c7962e702aec167bb64cf6a4de30206f0cf8f7442e84708fc71a58"
+    }
+  ],
+  "engineCommit": "d76637b1b17b91c2b078dd12953724c6c1f9cf33",
+  "candidateCommit": "dd3e5313bb44e33e608877013eded3d257e6de2e",
+  "replayCommit": "f7e4acf3aa768e88c6001d72c3f6ee4b9c292109",
+  "hashes": {
+    "holdout": "74fc6cb228972053ac2051050498628a2c8933bdf5744563ef5f9312e7559c9f",
+    "freeze": "3b41a8bdd3e83403650c1c4e61969017b5f9309118f5067d4750fc23cb9bbd6b",
+    "predictions": "d23c3290e7e36379cb1b7275f809b5a35587d647eb79ae8cce17b32e18248ab5",
+    "reviewA": "d69c5bfcaff610a96dc155bd9877f4b9d4984e5142c5dceefe501076f8653944",
+    "reviewB": "ce92863927476d488a6b6c1e0be75ef3ef46359a92b31b8cd63f278961a4eaf4",
+    "adjudication": "e4c562669851c6f54e3077211afe43f375bfc29bee379fc222272182c9c5b8a7",
+    "labels": "d58e6306deb63a79c077499bdd722c561f303dd035521e89a70bd5f3169ca572",
+    "scored": "549ea67e0a42d28d717ae9c8fbcb7bb29c8ef81afdda185c7a2e03bc3f710492"
+  },
+  "reviews": {
+    "model": "gpt-6-luna",
+    "effort": "low",
+    "units": 32,
+    "agreements": 25,
+    "adjudicated": 7,
+    "referenceCounts": {
+      "issue": 1,
+      "clear": 31,
+      "unknown": 0
+    }
+  },
+  "metrics": [
+    {
+      "group": "E1.4/en/F0",
+      "targets": 16,
+      "tp": 0,
+      "fp": 1,
+      "tn": 8,
+      "fn": 0,
+      "coverage": 0.5625,
+      "validAlerts": 1,
+      "positiveAbstentions": 0,
+      "negativeAbstentions": 7,
+      "reviewItems": 17
+    },
+    {
+      "group": "E1.4/en/F1",
+      "targets": 16,
+      "tp": 0,
+      "fp": 1,
+      "tn": 8,
+      "fn": 0,
+      "coverage": 0.5625,
+      "validAlerts": 1,
+      "positiveAbstentions": 0,
+      "negativeAbstentions": 7,
+      "reviewItems": 17
+    },
+    {
+      "group": "E1.4/es/F0",
+      "targets": 16,
+      "tp": 0,
+      "fp": 4,
+      "tn": 0,
+      "fn": 0,
+      "coverage": 0.25,
+      "validAlerts": 4,
+      "positiveAbstentions": 1,
+      "negativeAbstentions": 11,
+      "reviewItems": 20
+    },
+    {
+      "group": "E1.4/es/F1",
+      "targets": 16,
+      "tp": 0,
+      "fp": 4,
+      "tn": 0,
+      "fn": 0,
+      "coverage": 0.25,
+      "validAlerts": 4,
+      "positiveAbstentions": 1,
+      "negativeAbstentions": 11,
+      "reviewItems": 20
+    }
+  ]
+}

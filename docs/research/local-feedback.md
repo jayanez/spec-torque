@@ -212,3 +212,49 @@ Spanish case. F0 produces two false positives. F1 removes both, retaining
 one classified clear case and one abstention due to lack of admitted
 requirements. The permission keeps its valid evidence and the unresolved
 Spanish case stays unknown. The E1.2 duration candidate stays research-only.
+
+### First opened public reservation
+
+The blind custodian prepared 32 E1.4 targets from eight pinned MDN Web
+API documents in four EN/ES lineages. The research engine assigned
+these original documents the spec role and retained their bytes.
+The [provenance record](../../fixtures/research/replay-month-holdout-provenance.json)
+contains exact source references, targets and hashes of the packet,
+frozen inputs, sealed predictions, reviews and score. The raw source,
+reviews and reports are in local evidence storage. The original #38
+reservations stayed closed.
+
+Two independently prompted Luna Latest sessions at low effort agreed
+on 25 of 32 targets. A third Luna session adjudicated seven disputes
+using the original text. All three receipts passed the source quote
+validator. The resulting provisional labels contain one normative
+target and 31 clear targets. The selection is small and targets were
+deliberately drawn from several types of Markdown context. Agreement
+and measured coverage apply to this sample.
+
+| Language, per arm | Targets | TP | FP | TN | FN | Positive abstentions | Negative abstentions | Coverage | Review items |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| EN | 16 | 0 | 1 | 8 | 0 | 0 | 7 | 56.25% | 17 |
+| ES | 16 | 0 | 4 | 0 | 0 | 1 | 11 | 25% | 20 |
+
+F0 and F1 returned identical target evidence and statuses. The sole
+normative target was an abstention in both arms. All five alerts had
+valid original evidence spans. No new error appeared on this sample.
+This reservation verified the sealed replay and exposed existing lexical
+and admission limits. The case mix provides little evidence for the
+effect of the month rule beyond the known development pattern. Document
+clarification was outside this E1.4 reservation.
+
+- **Local intake and replay — proceed as a research workflow.** Explicit
+  submission, lookup, expiry, removal, redacted export and frozen replay
+  passed. Product rollout and operator usefulness require separate evidence.
+- **E1.4 month guard — proceed as a bounded product correction subject to
+  release checks.** Scope the claim to the reproduced cases and
+  regression results. Explore broader E1.4 failures as a distinct design.
+- **E1.2 detector — stop the current duration phrase candidate.** It
+  introduced known false positives in both languages during development.
+- **Document clarification — iterate.** The existing guarded preview
+  and source-hash tests passed. Semantic relevance and review effort
+  need a separate study with operator-selected clarification context.
+- **F2 — keep gated.** The current linguistic candidate lacked a
+  material incremental result over the deterministic control in #38.
