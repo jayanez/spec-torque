@@ -1,0 +1,7 @@
+[
+  {"id":"calendar","group":"calendar","lang":"en","rule":"E1.4","text":"The May drill used crate 6.","reference":"negative"},
+  {"id":"permission","group":"permission","lang":"en","rule":"E1.4","text":"Operators may stop the drill.","reference":"positive"},
+  {"id":"duration","group":"duration","lang":"en","rule":"E1.2","text":"The service MUST respond in ≤ 250 milliseconds.","reference":"positive"},
+  {"id":"rate","group":"rate","lang":"es","rule":"E1.2","text":"El servicio DEBE emitir 6 avisos por hora como máximo.","reference":"positive"},
+  {"id":"possibility","group":"possibility","lang":"es","rule":"E1.4","text":"Las lecturas pueden variar.","reference":"unknown"}
+]
