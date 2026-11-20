@@ -1,0 +1,14 @@
+{
+  "engineSha": "d76637b1b17b91c2b078dd12953724c6c1f9cf33",
+  "developmentHash": "784d3cb8b96bc7824a97c50400f11b0d2df147d78347a4aaddcef3f90c491f14",
+  "selectionHash": "1f72ab8b9989bfbafd55945bb70416e56c3c417082cee0ab5accae954ab2a44c",
+  "developmentLabelsHash": "a3a2c4370070f3bab415b9d2797d7156e88cd8e6645de8d436f7256eeaf0cdc2",
+  "replayAsOf": "2026-11-20T13:00:00Z",
+  "holdoutHash": null,
+  "engineSourceHash": "39a731fdce7bf72c83fdf220798092772ef4017ff86476612569724bdfb339a7",
+  "monthEnumerationEngine": {
+    "commit": "dd3e5313bb44e33e608877013eded3d257e6de2e",
+    "bundleHash": "e3b756d97ea17b8d377cf9c397e28617ff6d4c4c9ebd6d365b4f6bac512ea1ff",
+    "version": "0.1.4"
+  }
+}

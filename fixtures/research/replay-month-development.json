@@ -1,0 +1,61 @@
+{
+  "split": "development",
+  "set": "cb520267-3881-46fd-a127-b52c188bc8e9",
+  "documents": [
+    {
+      "lineage": "calendar-options",
+      "revision": "52f95566-d3a7-47da-b4b2-df5a885d6312",
+      "path": "openspec/specs/calendar-options/spec.md",
+      "language": "en",
+      "text": "Calendar options are `Apr`, `May`, `Jun`.\nFR-1: Operators may stop the calendar job.",
+      "units": [
+        {
+          "id": "a384c7bf-5abd-44be-8f69-749a3e7f2140",
+          "caseId": "month-list",
+          "rule": "E1.4",
+          "line": 1,
+          "contextLines": []
+        },
+        {
+          "id": "ec3e4696-604b-4a13-af56-094dbe95d86f",
+          "caseId": "operator-permission",
+          "rule": "E1.4",
+          "line": 2,
+          "contextLines": []
+        }
+      ]
+    },
+    {
+      "lineage": "quoted-context",
+      "revision": "f495da1b-70c5-4ac6-a035-bec882f2d3fd",
+      "path": "openspec/specs/quoted-context/spec.md",
+      "language": "es",
+      "text": "> Los operadores PUEDEN detener el proceso si falta contexto.",
+      "units": [
+        {
+          "id": "996b9221-fef5-4b2f-8e78-7e45a7766c56",
+          "caseId": "quoted-permission",
+          "rule": "E1.4",
+          "line": 1,
+          "contextLines": []
+        }
+      ]
+    },
+    {
+      "lineage": "month-list-only",
+      "revision": "cadaa1a5-0f80-427b-ac88-0f10dc414309",
+      "path": "openspec/specs/month-list-only/spec.md",
+      "language": "en",
+      "text": "Supported months: April, May, June.",
+      "units": [
+        {
+          "id": "1ccab4f0-ac3c-4a9c-a837-2b9c47ba2ffe",
+          "caseId": "month-list-only",
+          "rule": "E1.4",
+          "line": 1,
+          "contextLines": []
+        }
+      ]
+    }
+  ]
+}

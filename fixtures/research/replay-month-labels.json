@@ -1,0 +1,50 @@
+[
+  {
+    "caseId": "month-list",
+    "sourceHash": "c8a2b69a3a6760caac5ec8905b919c8daaff6bd24fc1cf54eb4e47919a7b5bc0",
+    "rule": "E1.4",
+    "detector": "clear",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1
+    ],
+    "clarification": null,
+    "rationale": "The quoted values enumerate consecutive calendar months."
+  },
+  {
+    "caseId": "operator-permission",
+    "sourceHash": "c8a2b69a3a6760caac5ec8905b919c8daaff6bd24fc1cf54eb4e47919a7b5bc0",
+    "rule": "E1.4",
+    "detector": "issue",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      2
+    ],
+    "clarification": null,
+    "rationale": "The explicit requirement grants operators permission to stop."
+  },
+  {
+    "caseId": "quoted-permission",
+    "sourceHash": "fea845d73719bbe46004b1561a237eae3e2513f24a9c355ce3f4e86068dc0d64",
+    "rule": "E1.4",
+    "detector": "unknown",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1
+    ],
+    "clarification": null,
+    "rationale": "The isolated quote has no surrounding context to establish applicability."
+  },
+  {
+    "caseId": "month-list-only",
+    "sourceHash": "787ee9f30211e5891861493c809f2e580b289da738cc1eb3a423da640233e7a7",
+    "rule": "E1.4",
+    "detector": "clear",
+    "provenance": "synthetic_development",
+    "evidenceLines": [
+      1
+    ],
+    "clarification": null,
+    "rationale": "The document only lists three consecutive calendar months."
+  }
+]

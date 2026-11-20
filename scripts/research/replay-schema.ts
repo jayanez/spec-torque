@@ -19,6 +19,7 @@ export const packetSchema = z.strictObject({
     units: z.array(z.strictObject({
       id: uuid,
       caseId: slug,
+      rule: z.literal('E1.4').optional(),
       line: z.number().int().positive(),
       contextLines: z.array(z.number().int().positive()),
     })).min(1),
@@ -30,7 +31,7 @@ export const selectionSchema = z.array(z.strictObject({
   id: sha256,
   event: eventV2,
   decision: z.strictObject({
-    candidate: z.literal('bounded-duration-phrase'),
+    candidate: z.enum(['bounded-duration-phrase', 'month-enumeration']),
     rationale: z.string().min(10),
   }),
 }));
@@ -43,6 +44,11 @@ export const freezeSchema = z.strictObject({
   developmentLabelsHash: sha256,
   replayAsOf: z.iso.datetime(),
   holdoutHash: sha256.nullable(),
+  monthEnumerationEngine: z.strictObject({
+    commit: gitSha,
+    bundleHash: sha256,
+    version: z.string().regex(/^\d+\.\d+\.\d+$/u),
+  }).optional(),
 });
 
 export const labelsSchema = z.array(z.strictObject({

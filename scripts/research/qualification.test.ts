@@ -142,3 +142,68 @@ test('a reviewed fixture edit is hash-bound and exercises the shared preservatio
     assert.equal(await readFile(file, 'utf8'), row.equivalents);
   }
 });
+
+test('selected E1.4 feedback replays against a frozen engine and remains removable locally', {
+  skip: process.env.SPECTORQUE_MONTH_REPLAY_BUNDLE ? false : 'Set SPECTORQUE_MONTH_REPLAY_BUNDLE to the frozen candidate core bundle',
+}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'feedback-month-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const store = join(root, 'store');
+  const selection = fixture + 'replay-month-selection.json';
+  const [selected] = JSON.parse(await readFile(selection, 'utf8'));
+  const live = eventV2.parse({ ...selected.event, createdAt: new Date().toISOString() });
+  const input = join(root, 'event.json');
+  await writeFile(input, JSON.stringify(live));
+  const feedback = (action: string, ...args: string[]) => run('feedback', [action, '--store', store, ...args]);
+  assert.equal(feedback('record', '--input', input).trim(), selected.id);
+  const [listed] = JSON.parse(feedback('list'));
+  assert.equal(listed.id, selected.id);
+  assert.equal(listed.sourceHash, selected.event.sourceHash);
+  assert.deepEqual(JSON.parse(feedback('export')), [{
+    schemaVersion: 2, engineVersion: '0.1.3', rule: 'E1.4', language: 'en', format: 'openspec',
+    source: 'finding', disposition: 'false_positive',
+  }]);
+
+  const args = ['--development', fixture + 'replay-month-development.json', '--selection', selection,
+    '--freeze', fixture + 'replay-month-freeze.json', '--labels', fixture + 'replay-month-labels.json'];
+  const output = join(root, 'results.json');
+  const bundle = process.env.SPECTORQUE_MONTH_REPLAY_BUNDLE!;
+  run('replay', [...args, '--month-engine', bundle, '--out', output]);
+  const results = JSON.parse(await readFile(output, 'utf8'));
+  assert.equal(results.selectedErrors[0].id, listed.id);
+  const rows: Prediction[] = results.predictions;
+  assert.deepEqual(rows.map(row => [row.caseId, row.arm, row.alerts.length, row.validAlerts, row.status]), [
+    ['month-list', 'F0', 1, 1, 'supported'], ['month-list', 'F1', 0, 0, 'supported'],
+    ['operator-permission', 'F0', 1, 1, 'supported'], ['operator-permission', 'F1', 1, 1, 'supported'],
+    ['quoted-permission', 'F0', 0, 0, 'unknown'], ['quoted-permission', 'F1', 0, 0, 'unknown'],
+    ['month-list-only', 'F0', 1, 1, 'supported'], ['month-list-only', 'F1', 0, 0, 'unknown'],
+  ]);
+
+  const wrongBundle = join(root, 'wrong.mjs');
+  await writeFile(wrongBundle, (await readFile(bundle, 'utf8')) + '\n');
+  const rejected = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/research/replay.ts',
+    ...args, '--month-engine', wrongBundle, '--out', join(root, 'rejected.json')], { encoding: 'utf8' });
+  assert.notEqual(rejected.status, 0);
+  assert.match(rejected.stderr, /bundle does not match the freeze manifest/u);
+
+  const changedSource = eventV2.parse({ ...selected.event, sourceHash: '0'.repeat(64) });
+  const wrongSelection = join(root, 'wrong-selection.json');
+  const wrongFreeze = join(root, 'wrong-freeze.json');
+  const selectionText = JSON.stringify([{ ...selected, event: changedSource, id: eventId(changedSource) }]);
+  const frozen = JSON.parse(await readFile(fixture + 'replay-month-freeze.json', 'utf8'));
+  await writeFile(wrongSelection, selectionText);
+  await writeFile(wrongFreeze, JSON.stringify({ ...frozen, selectionHash: await contentHash(selectionText) }));
+  const stale = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/research/replay.ts',
+    '--development', fixture + 'replay-month-development.json', '--selection', wrongSelection,
+    '--freeze', wrongFreeze, '--month-engine', bundle, '--out', join(root, 'stale.json')], { encoding: 'utf8' });
+  assert.notEqual(stale.status, 0);
+  assert.match(stale.stderr, /does not match a frozen, unexpired development target/u);
+
+  const expired = eventV2.parse({ ...live, unit: randomUUID(),
+    createdAt: new Date(Date.now() - retentionMs - 1000).toISOString() });
+  await writeFile(join(store, eventId(expired) + '.json'), JSON.stringify(expired));
+  assert.equal(JSON.parse(feedback('list')).length, 1);
+  assert.deepEqual(JSON.parse(feedback('purge')), { deleted: 1 });
+  feedback('delete', '--id', selected.id);
+  assert.deepEqual(await readdir(store), []);
+});

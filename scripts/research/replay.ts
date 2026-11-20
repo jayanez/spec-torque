@@ -10,7 +10,7 @@ import { compare, type Prediction } from './replay-metrics.js';
 const { values } = parseArgs({ options: {
   development: { type: 'string' }, freeze: { type: 'string' }, selection: { type: 'string' },
   holdout: { type: 'string' }, labels: { type: 'string' }, out: { type: 'string' },
-  receipt: { type: 'string' }, 'receipt-sha256': { type: 'string' },
+  'month-engine': { type: 'string' }, receipt: { type: 'string' }, 'receipt-sha256': { type: 'string' },
 } });
 if (!values.development || !values.freeze || !values.selection || !values.out) {
   throw new Error('Provide --development, --freeze, --selection and --out');
@@ -23,6 +23,21 @@ if (scoreHoldout !== Boolean(values.receipt) || scoreHoldout !== Boolean(receipt
 const [freezeText, developmentText, selectionText] = await Promise.all(
   [values.freeze, values.development, values.selection].map(path => readFile(path, 'utf8')));
 const freeze = freezeSchema.parse(JSON.parse(freezeText));
+const monthEngine = freeze.monthEnumerationEngine;
+if (Boolean(monthEngine) !== Boolean(values['month-engine'])) {
+  throw new Error('The month engine manifest and bundle must be supplied together');
+}
+let analyzeMonths: typeof analyze | undefined;
+if (monthEngine) {
+  const bundle = await readFile(values['month-engine']!, 'utf8');
+  if (await contentHash(bundle) !== monthEngine.bundleHash) throw new Error('Month engine bundle does not match the freeze manifest');
+  const candidate = await import('data:text/javascript;base64,' + Buffer.from(bundle).toString('base64'));
+  if (candidate.ENGINE_VERSION !== monthEngine.version || candidate.RUBRIC_VERSION !== RUBRIC_VERSION ||
+      typeof candidate.analyze !== 'function') {
+    throw new Error('Month engine could not be loaded with the frozen version and rubric');
+  }
+  analyzeMonths = candidate.analyze;
+}
 const sourceRoot = new URL('../../src/', import.meta.url);
 const sourcePaths = ['core.ts', ...(await readdir(new URL('core/', sourceRoot))).sort().map(name => 'core/' + name)];
 const sourceFiles = await Promise.all(sourcePaths.map(async path => {
@@ -44,25 +59,39 @@ const scopedPhrases = {
   en: /\bwithin a reasonable time\b/giu,
   es: /\ben un plazo razonable\b/giu,
 };
-const rule = 'E1.2';
+const durationRule = 'E1.2';
 const candidateLanguages = new Set<'en' | 'es'>();
 const developmentCases = await inspect(development);
+let monthSelected = false;
 const lineage = new Set(development.documents.map(doc => doc.lineage));
 const developmentUnits = new Set(developmentCases.map(row => row.unit.id));
-for (const { id, event } of selections) {
+for (const { id, event, decision } of selections) {
   const entry = developmentCases.find(row => row.unit.id === event.unit);
   if (!entry || eventId(event) !== id || event.set !== development.set ||
     event.revision !== entry.doc.revision || event.sourceHash !== entry.sourceHash ||
     event.engineSha !== freeze.engineSha || event.engineVersion !== ENGINE_VERSION ||
-    event.line !== entry.unit.line || event.rule !== rule || event.language !== entry.doc.language ||
-    event.format !== 'openspec' || event.source !== 'unflagged_review' || event.disposition !== 'missed' ||
-    entry.findings.length || !entry.candidate ||
+    event.line !== entry.unit.line || event.rule !== entry.rule || event.language !== entry.doc.language ||
+    event.format !== 'openspec' ||
     Date.parse(event.createdAt) > Date.parse(freeze.replayAsOf) || expiresAt(event) <= Date.parse(freeze.replayAsOf)) {
-    throw new Error('Selected feedback must reproduce an unflagged, unexpired development error');
+    throw new Error('Selected feedback does not match a frozen, unexpired development target');
   }
-  if (candidateLanguages.has(entry.doc.language)) throw new Error('Duplicate candidate selection for language');
-  candidateLanguages.add(entry.doc.language);
+  if (decision.candidate === 'month-enumeration') {
+    if (monthSelected || !monthEngine || entry.rule !== 'E1.4' || entry.doc.language !== 'en' ||
+        event.source !== 'finding' || event.disposition !== 'false_positive' ||
+        !entry.month?.before.length || entry.month.after.length || !entry.month.afterObservable) {
+      throw new Error('Month feedback must reproduce a false positive removed by the frozen candidate');
+    }
+    monthSelected = true;
+  } else {
+    if (entry.rule !== durationRule || event.source !== 'unflagged_review' || event.disposition !== 'missed' ||
+        entry.findings.length || !entry.candidate) {
+      throw new Error('Selected feedback must reproduce an unflagged, unexpired development error');
+    }
+    if (candidateLanguages.has(entry.doc.language)) throw new Error('Duplicate candidate selection for language');
+    candidateLanguages.add(entry.doc.language);
+  }
 }
+if (Boolean(monthEngine) !== monthSelected) throw new Error('Expected a verified month feedback selection');
 let packetHash = developmentHash;
 let cases = developmentCases;
 if (values.holdout) {
@@ -79,7 +108,17 @@ if (values.holdout) {
 }
 
 const predictions: Prediction[] = cases.flatMap(entry => {
-  const { doc, unit, sourceHash, findings, candidate, context, source, status } = entry;
+  const { doc, unit, rule, sourceHash, findings, candidate, context, source, status, month } = entry;
+  if (month) {
+    const cue = (arm: 'F0' | 'F1', evidence: Evidence[], cueStatus: string): Prediction => ({
+      caseId: unit.caseId, lineage: doc.lineage, language: doc.language, rule, sourceHash, status: cueStatus, arm,
+      alerts: evidence.map(item => ({ origin: 'engine', evidence: [item], messages: ['Normative wording signal.'] })),
+      questions: [], validAlerts: evidence.filter(item =>
+        item.path === source.path && item.line === source.line && item.text === source.text).length,
+      validQuestions: 0, reviewItems: 1 + evidence.length,
+    });
+    return [cue('F0', month.before, status), cue('F1', month.after, month.status)];
+  }
   const baseline = findings.map(finding => ({ origin: 'engine', evidence: finding.evidence, messages: [finding.message] }));
   const facts = { caseId: unit.caseId, lineage: doc.lineage, language: doc.language, rule, sourceHash, status };
   const baselineQuestions = baseline.length ? [question(doc.language, 'quantity', source)] : [];
@@ -107,6 +146,7 @@ const receipt = {
   engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION,
   split: values.holdout ? 'holdout' : 'development', packetHash, selectionHash,
   freezeHash: await contentHash(freezeText), candidateLanguages: [...candidateLanguages].sort(),
+  ...(monthEngine ? { monthEnumerationEngine: monthEngine } : {}),
   selectedErrors: selections, predictions,
 };
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
@@ -144,7 +184,9 @@ async function inspect(packet: Packet) {
     const artifact = classifyArtifact(doc.path, doc.text);
     const report = await analyze({ name: doc.lineage, artifacts: [artifact] });
     const sourceHash = report.artifacts[0].hash;
-    const status = report.practices.find(practice => practice.id === rule)!.status;
+    const durationStatus = report.practices.find(practice => practice.id === durationRule)!.status;
+    const monthReport = doc.units.some(unit => unit.rule === 'E1.4') && analyzeMonths
+      ? await analyzeMonths({ name: doc.lineage, artifacts: [artifact] }) : undefined;
     // The unchanged engine checks scope on a probe. Only evidence from the original source is reported.
     const probeText = doc.text.replace(scopedPhrases[doc.language], doc.language === 'en' ? 'quickly' : 'rápido');
     const probe = probeText === doc.text ? null : await analyze({ name: doc.lineage,
@@ -158,11 +200,28 @@ async function inspect(packet: Packet) {
       if (caseIds.has(unit.caseId) || unitIds.has(unit.id)) throw new Error('Duplicate replay unit');
       caseIds.add(unit.caseId);
       unitIds.add(unit.id);
-      const findings = report.findings.filter(finding => finding.practiceId === rule &&
+      const findings = report.findings.filter(finding => finding.practiceId === durationRule &&
         finding.evidence.some(item => item.line === unit.line && item.path === doc.path));
-      rows.push({ doc, unit, sourceHash, status, findings, source: evidence(unit.line),
+      const rule = unit.rule ?? durationRule;
+      let status: string = durationStatus;
+      let month: { before: Evidence[]; after: Evidence[]; status: string; afterObservable: boolean } | undefined;
+      if (rule === 'E1.4') {
+        if (!monthReport) throw new Error('E1.4 targets require a frozen month engine');
+        const signal = (assessment: typeof report) => {
+          const practice = assessment.practices.find(item => item.id === rule)!;
+          const hits = practice.evidence.filter(item => item.path === doc.path && item.line === unit.line);
+          // The report exposes at most four spans. Further hits may be unobserved.
+          const observable = hits.length > 0 || practice.evidence.length < 4;
+          return { hits, observable, status: observable ? practice.status : 'unknown' };
+        };
+        const before = signal(report);
+        const after = signal(monthReport);
+        status = before.status;
+        month = { before: before.hits, after: after.hits, status: after.status, afterObservable: after.observable };
+      }
+      rows.push({ doc, unit, rule, sourceHash, status, month, findings, source: evidence(unit.line),
         candidate: lines[unit.line - 1]?.replace(scopedPhrases[doc.language], '') !== lines[unit.line - 1] &&
-          Boolean(probe?.findings.some(finding => finding.practiceId === rule &&
+          Boolean(probe?.findings.some(finding => finding.practiceId === durationRule &&
             finding.evidence.some(item => item.line === unit.line && item.path === doc.path))),
         context: unit.contextLines.map(evidence),
       });

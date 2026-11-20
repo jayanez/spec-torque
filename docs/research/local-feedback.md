@@ -175,3 +175,40 @@ is separate and voluntary. Any F2 run requires reproducible evidence from #38,
 a frozen F2 configuration and a still-blind #39 reservation. This package
 contains original synthetic material and records no provider, human or F2
 evaluation.
+
+## E1.4 month enumeration replay
+
+A separate synthetic development packet selects a false-positive English
+modality cue. F0 uses the baseline shared engine. F1 uses the exact local
+candidate at `dd3e5313bb44e33e608877013eded3d257e6de2e` (engine 0.1.4).
+Build that revision on Node 22.20+ in the Node 22 series with the locked
+dependencies. Pass its `dist/core.js` as the frozen bundle:
+
+```sh
+run_dir=$(mktemp -d)
+node --import tsx scripts/research/replay.ts \
+  --development fixtures/research/replay-month-development.json \
+  --selection fixtures/research/replay-month-selection.json \
+  --freeze fixtures/research/replay-month-freeze.json \
+  --labels fixtures/research/replay-month-labels.json \
+  --month-engine "$CANDIDATE/dist/core.js" --out "$run_dir/results.json"
+SPECTORQUE_MONTH_REPLAY_BUNDLE="$CANDIDATE/dist/core.js" \
+  node --import tsx --test scripts/research/qualification.test.ts
+```
+
+The replay verifies the bundle hash, engine version and shared rubric
+before using candidate evidence. For E1.4, the `issue` label denotes a
+legitimate normative cue. Review and scoring treat a reported cue as an
+alert. Documentary clarification remains separate. The original source
+hash and evidence text are retained. If the report's four-span limit
+could hide the target, the replay abstains. An empty requirement set
+also remains unknown after a spurious signal is removed.
+
+The sibling feedback test records the same synthetic event in a private
+store, finds it by ID, checks the export allowlist, replays the selected
+source, purges an expired record and deletes the live record. The fixture
+covers two calendar lists, a real permission and an unresolved quoted
+Spanish case. F0 produces two false positives. F1 removes both, retaining
+one classified clear case and one abstention due to lack of admitted
+requirements. The permission keeps its valid evidence and the unresolved
+Spanish case stays unknown. The E1.2 duration candidate stays research-only.

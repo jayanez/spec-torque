@@ -1,0 +1,26 @@
+[
+  {
+    "id": "ff91fae54f7e2ff148274f7ddb22d1e610d35ae3e314c6992e8f696a1d40d3cd",
+    "event": {
+      "schemaVersion": 2,
+      "revision": "52f95566-d3a7-47da-b4b2-df5a885d6312",
+      "unit": "a384c7bf-5abd-44be-8f69-749a3e7f2140",
+      "engineSha": "d76637b1b17b91c2b078dd12953724c6c1f9cf33",
+      "engineVersion": "0.1.3",
+      "rule": "E1.4",
+      "language": "en",
+      "format": "openspec",
+      "source": "finding",
+      "disposition": "false_positive",
+      "createdAt": "2026-11-20T12:00:00.000Z",
+      "set": "cb520267-3881-46fd-a127-b52c188bc8e9",
+      "sourceHash": "c8a2b69a3a6760caac5ec8905b919c8daaff6bd24fc1cf54eb4e47919a7b5bc0",
+      "line": 1,
+      "provenance": "synthetic"
+    },
+    "decision": {
+      "candidate": "month-enumeration",
+      "rationale": "The list of months created a modality signal on a line with no obligation."
+    }
+  }
+]
