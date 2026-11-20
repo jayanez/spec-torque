@@ -1,0 +1,4 @@
+[
+  {"id":"timing-en","language":"en","line":1,"text":"FR-1: The service MUST respond quickly.","replacement":"FR-1: The service SHOULD respond in 200 ms."},
+  {"id":"timing-es","language":"es","line":1,"text":"FR-2: El servicio DEBE responder rápidamente."}
+]
