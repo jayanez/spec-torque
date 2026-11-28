@@ -255,6 +255,15 @@ class DevCacheTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 list(documents(ancestor / 'cache'))
 
+    def test_parent_traversal_is_rejected_before_opening_any_component(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            with patch.object(os, 'open') as open_file:
+                with self.assertRaisesRegex(ValueError, 'Parent traversal'):
+                    with directory(root / 'ancestor' / '..' / 'cache'):
+                        self.fail('unexpected directory')
+                open_file.assert_not_called()
+
     @unittest.skipIf(os.geteuid() == 0, 'root can read a search-only directory')
     def test_cache_root_is_accessible_through_a_search_only_ancestor(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -39,6 +39,8 @@ def matches(path, family):
 def directory(path, parent=None):
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     if parent is None:
+        if '..' in Path(path).parts:
+            raise ValueError('Parent traversal is not allowed in cache paths')
         absolute = Path(path).absolute()
         root, *components = absolute.parts
         search = getattr(os, 'O_SEARCH', getattr(os, 'O_PATH', os.O_RDONLY))
