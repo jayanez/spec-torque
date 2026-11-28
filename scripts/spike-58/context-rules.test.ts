@@ -46,11 +46,11 @@ test('a Spanish ID can be a lead even when the engine returns unknown', async ()
 });
 
 test('CLI reports a missing local download and rejects out-of-scope index entries', async () => {
-  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { mkdtemp, realpath, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { spawnSync } = await import('node:child_process');
-  const root = await mkdtemp(join(tmpdir(), 'spike58-context-'));
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'spike58-context-'));
   const source = {
     repository: 'github.com/kcalvelli/cairn', commit: '712dc76d47efd44f2affc5a07865cd26231ef3e6', license: 'MIT',
   };
@@ -60,9 +60,12 @@ test('CLI reports a missing local download and rejects out-of-scope index entrie
   };
   try {
     const missing = await run('openspec/specs/synthetic/spec.md');
-    assert.equal(missing.status, 0, missing.stderr);
+    assert.equal(missing.status, 1, missing.stderr);
     assert.equal(missing.stdout, '');
     assert.equal(JSON.parse(missing.stderr).coverage[0].skipped.length, 1);
+    await writeFile(join(root, 'index.json'), '[]');
+    const empty = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/spike-58/scan-context.ts', root], { encoding: 'utf8' });
+    assert.equal(empty.status, 0, empty.stderr);
     const excluded = await run('openspec/specs/synthetic/tasks.md');
     assert.notEqual(excluded.status, 0);
     assert.match(excluded.stderr, /unauthorized DEV sources/u);
@@ -136,11 +139,11 @@ test('later empty conditions are evaluated with their own outcome', () => {
 
 test('cached bytes must be the Git blob at the pinned path, even for an old index', async () => {
   const { createHash } = await import('node:crypto');
-  const { mkdir, mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { mkdir, mkdtemp, realpath, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { spawnSync } = await import('node:child_process');
-  const root = await mkdtemp(join(tmpdir(), 'spike58-blob-'));
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'spike58-blob-'));
   const repository = 'github.com/kcalvelli/cairn';
   const commit = '712dc76d47efd44f2affc5a07865cd26231ef3e6';
   const path = 'openspec/specs/synthetic/spec.md';

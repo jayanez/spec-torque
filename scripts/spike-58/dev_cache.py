@@ -40,10 +40,21 @@ def directory(path, parent=None):
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     if parent is None:
         absolute = Path(path).absolute()
-        # Let the kernel traverse the caller's ancestors with search permission.
-        # O_NOFOLLOW still applies at the cache root and to all relative opens.
-        path = absolute.parent.resolve(strict=True) / absolute.name
-    fd = os.open(path, flags, dir_fd=parent)
+        root, *components = absolute.parts
+        search = getattr(os, 'O_SEARCH', getattr(os, 'O_PATH', os.O_RDONLY))
+        ancestor_flags = search | os.O_DIRECTORY | os.O_NOFOLLOW
+        fd = os.open(root, ancestor_flags)
+        try:
+            for component in components[:-1]:
+                child = os.open(component, ancestor_flags, dir_fd=fd)
+                os.close(fd)
+                fd = child
+            child = os.open(components[-1] if components else '.', flags, dir_fd=fd)
+        finally:
+            os.close(fd)
+        fd = child
+    else:
+        fd = os.open(path, flags, dir_fd=parent)
     try:
         yield fd
     finally:

@@ -29,7 +29,7 @@ DOC = 'openspec/specs/synthetic/spec.md'
 class DevCacheTests(unittest.TestCase):
     def test_reader_accepts_legacy_indexes_and_rejects_untrusted_paths(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             repo = root / 'kcalvelli/cairn'
             repo.mkdir(parents=True)
             file = repo / '0.md'
@@ -53,7 +53,7 @@ class DevCacheTests(unittest.TestCase):
 
     def test_cache_writer_does_not_follow_or_overwrite_existing_files(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             target = root / 'target'
             target.write_text('preserve')
             (root / '0.md').symlink_to(target)
@@ -64,7 +64,7 @@ class DevCacheTests(unittest.TestCase):
 
     def test_cache_reader_closes_descriptor_if_stream_open_fails(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             (root / 'index.json').mkdir()
             (root / '0.md').write_bytes(b'example')
             with directory(root) as parent:
@@ -80,7 +80,7 @@ class DevCacheTests(unittest.TestCase):
                         os.fstat(fd)
 
     def test_truncated_download_is_recorded_for_that_document(self):
-        with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor() as pool, directory(temp) as fd:
+        with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor() as pool, directory(Path(temp).resolve()) as fd:
             def read(url, _):
                 if url.endswith(DOC):
                     raise IncompleteRead(b'a', 2)
@@ -91,15 +91,15 @@ class DevCacheTests(unittest.TestCase):
                                                    {'other': {'sha': git_blob(b'data')}}, [DOC, 'other'])
             self.assertIn('IncompleteRead', result['documents'][0]['error'])
             self.assertEqual(result['documents'][1]['local'], '1.md')
-            self.assertFalse((Path(temp) / '0.md').exists())
+            self.assertFalse((Path(temp).resolve() / '0.md').exists())
 
     def test_blob_mismatch_is_not_written(self):
-        with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor() as pool, directory(temp) as fd:
+        with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor() as pool, directory(Path(temp).resolve()) as fd:
             with patch.object(fetch_dev, 'read', return_value=b'bad bytes'):
                 result = fetch_dev.fetch_documents(PIN, pool, fd, {'truncated': False},
                                                    {DOC: {'sha': git_blob(b'intended')}}, [DOC])
             self.assertEqual(result['documents'], [{'path': DOC, 'error': 'Git blob mismatch for pinned path'}])
-            self.assertFalse((Path(temp) / '0.md').exists())
+            self.assertFalse((Path(temp).resolve() / '0.md').exists())
 
     def test_fetcher_never_records_paths_its_index_reader_rejects(self):
         paths = [DOC, 'openspec/specs/untrusted\\name/spec.md']
@@ -108,7 +108,7 @@ class DevCacheTests(unittest.TestCase):
             {'path': path, 'type': 'blob', 'mode': '100644', 'sha': git_blob(data)} for path in paths
         ]}
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             with patch.object(fetch_dev, 'read', side_effect=[json.dumps(tree).encode(), data]) as read:
                 fetch_dev.populate(root, [{**PIN, 'family': 'openspec'}])
             self.assertEqual(read.call_count, 2)
@@ -118,7 +118,7 @@ class DevCacheTests(unittest.TestCase):
 
     def test_new_generation_requires_a_blob_for_every_download(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             source = {**PIN, 'cacheGeneration': 'run-' + '0' * 32, 'documents': [{'path': DOC, 'local': '0.md'}]}
             for fields in ({}, {'gitBlob': 'invalid'}):
                 source['documents'] = [{'path': DOC, 'local': '0.md', **fields}]
@@ -128,14 +128,14 @@ class DevCacheTests(unittest.TestCase):
 
     def test_null_generation_is_rejected_before_path_resolution(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             (root / 'index.json').write_text(json.dumps([{**PIN, 'cacheGeneration': None}]))
             with self.assertRaisesRegex(ValueError, 'unauthorized DEV'):
                 list(documents(root))
 
     def test_invalid_tree_is_rejected_before_dispatching_downloads(self):
         tree = {'truncated': False, 'tree': [{'path': DOC, 'type': 'blob', 'mode': '100644'}]}
-        with tempfile.TemporaryDirectory() as temp, directory(temp) as fd:
+        with tempfile.TemporaryDirectory() as temp, directory(Path(temp).resolve()) as fd:
             with patch.object(fetch_dev, 'read', return_value=json.dumps(tree).encode()) as read, \
                  patch.object(fetch_dev, 'ThreadPoolExecutor') as executor:
                 with self.assertRaisesRegex(ValueError, 'invalid blob ID'):
@@ -157,7 +157,7 @@ class DevCacheTests(unittest.TestCase):
             pool.submit(worker)
             raise RuntimeError('unexpected failure collecting results')
 
-        with tempfile.TemporaryDirectory() as temp, directory(temp) as fd, ThreadPoolExecutor() as caller:
+        with tempfile.TemporaryDirectory() as temp, directory(Path(temp).resolve()) as fd, ThreadPoolExecutor() as caller:
             with patch.object(fetch_dev, 'read', return_value=b'{"tree":[]}'), \
                  patch.object(fetch_dev, 'fetch_documents', side_effect=fail_after_submit):
                 future = caller.submit(fetch_dev.fetch, {**PIN, 'family': 'openspec'}, fd)
@@ -169,11 +169,11 @@ class DevCacheTests(unittest.TestCase):
                     release.set()
                 with self.assertRaisesRegex(RuntimeError, 'unexpected failure'):
                     future.result(timeout=2)
-            self.assertEqual(observed, [(Path(temp) / 'kcalvelli/cairn').stat().st_ino])
+            self.assertEqual(observed, [(Path(temp).resolve() / 'kcalvelli/cairn').stat().st_ino])
 
     def test_new_cache_parent_is_synced_and_staging_cleanup_is_best_effort(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / 'new' / 'cache'
+            root = Path(temp).resolve() / 'new' / 'cache'
             synced = []
             fsync = os.fsync
 
@@ -185,14 +185,14 @@ class DevCacheTests(unittest.TestCase):
                  patch.object(fetch_dev.os, 'fsync', side_effect=note_sync), \
                  patch.object(fetch_dev.os, 'unlink', side_effect=PermissionError('staging only')):
                 fetch_dev.populate(root, [PIN])
-            self.assertIn(Path(temp).stat().st_ino, synced)
+            self.assertIn(Path(temp).resolve().stat().st_ino, synced)
             self.assertIn(root.parent.stat().st_ino, synced)
             self.assertIn(root.stat().st_ino, synced)
             self.assertEqual(list(documents(root)), [])
 
     def test_index_publication_recovers_after_interruption_and_respects_lock(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             with directory(root) as fd:
                 fcntl.flock(fd, fcntl.LOCK_EX)
                 with self.assertRaisesRegex(SystemExit, 'already running'):
@@ -216,7 +216,7 @@ class DevCacheTests(unittest.TestCase):
 
     def test_held_directory_cannot_be_redirected_by_replacing_its_path(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             trusted = root / 'trusted'
             trusted.mkdir()
             (trusted / '0.md').write_bytes(b'original')
@@ -232,10 +232,33 @@ class DevCacheTests(unittest.TestCase):
                 with directory(trusted):
                     self.fail('accepted symlink to a directory')
 
+    def test_ancestor_replacement_cannot_redirect_cache_open(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            ancestor = root / 'ancestor'
+            target = root / 'target'
+            (ancestor / 'cache').mkdir(parents=True)
+            (target / 'cache').mkdir(parents=True)
+            (ancestor / 'cache' / 'index.json').write_text('[]')
+            (target / 'cache' / 'index.json').write_text('invalid')
+            actual_open = os.open
+
+            def replace_then_open(path, *args, **kwargs):
+                fd = actual_open(path, *args, **kwargs)
+                if path == 'ancestor':
+                    ancestor.rename(root / 'old')
+                    ancestor.symlink_to(target, target_is_directory=True)
+                return fd
+
+            with patch.object(os, 'open', side_effect=replace_then_open):
+                self.assertEqual(list(documents(ancestor / 'cache')), [])
+            with self.assertRaises(OSError):
+                list(documents(ancestor / 'cache'))
+
     @unittest.skipIf(os.geteuid() == 0, 'root can read a search-only directory')
     def test_cache_root_is_accessible_through_a_search_only_ancestor(self):
         with tempfile.TemporaryDirectory() as temp:
-            ancestor = Path(temp) / 'search-only'
+            ancestor = Path(temp).resolve() / 'search-only'
             root = ancestor / 'cache'
             root.mkdir(parents=True)
             (root / 'index.json').write_text('[]')

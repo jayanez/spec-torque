@@ -89,6 +89,7 @@ for (const source of index) {
       }
       data = Buffer.from(record.data, 'base64');
     } catch (error) {
+      verificationFailed = true;
       ledger.skipped.push({ path: document.path, reason: String(error) });
       continue;
     }
