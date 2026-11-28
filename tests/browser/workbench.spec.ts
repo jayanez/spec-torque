@@ -719,6 +719,33 @@ test('the Spanish view translates the header, dimensions, practices, roles and c
   await expect(page.getByText('Plugin + visor integrado', { exact: true })).toBeVisible();
 });
 
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} the overview states the highest reachable total only when the assessment is complete`, async ({ page, workspace }) => {
+    // #134: the complete fixture without its glossary scores below its reachable maximum, so the two numbers differ.
+    await mkdir(join(workspace.root, 'specs/001-booking'), { recursive: true });
+    for (const name of ['spec.md', 'plan.md', 'tasks.md']) {
+      const text = await readFile(join('fixtures/en-complete/specs/booking', name), 'utf8');
+      await writeFile(join(workspace.root, 'specs/001-booking', name), text.replace(/## Glossary\n[^#]*/, ''));
+    }
+    await writeFeature(workspace.root, 'specs/002-draft', 'FR-001: The system MUST be fast.\n');
+    const binding = await bindWorkspace(workspace.root);
+    const complete = (await binding.assess('specs/001-booking')).assessment.summary;
+    const draft = (await binding.assess('specs/002-draft')).assessment.summary;
+    expect(complete.score).not.toBe(complete.reachable);
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    const overview = page.getByRole('region', { name: es ? 'Resumen de la evaluación' : 'Assessment overview' });
+    const reachable = overview.getByText(/^(highest reachable|máximo alcanzable):/i);
+    const scope = page.getByRole('combobox', { name: es ? 'Conjunto de documentos' : 'Artifact set' });
+    await scope.selectOption('specs/001-booking');
+    await expect(overview.getByText(`${complete.score}/${complete.maximum}`, { exact: true })).toBeVisible();
+    await expect(reachable).toHaveText(`${es ? 'Máximo alcanzable' : 'Highest reachable'}: ${complete.reachable}`);
+    await scope.selectOption('specs/002-draft');
+    await expect(overview.getByText(`—/${draft.maximum}`, { exact: true })).toBeVisible();
+    await expect(reachable).toHaveCount(0);
+  });
+}
+
 test('the language toggle keeps light-on-dark text on hover', async ({ page, workspace }) => {
   await page.goto(workspace.url);
   const toggle = page.getByRole('button', { name: 'Switch to Spanish', exact: true });
