@@ -1,6 +1,6 @@
 """Shared path validation and file access for the pinned DEV cache."""
 import base64
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import hashlib
 import json
 import os
@@ -44,15 +44,24 @@ def directory(path, parent=None):
         search = getattr(os, 'O_SEARCH', getattr(os, 'O_PATH', os.O_RDONLY))
         ancestor_flags = search | os.O_DIRECTORY | os.O_NOFOLLOW
         fd = os.open(root, ancestor_flags)
+        parts = components or ['.']
         try:
-            for component in components[:-1]:
-                child = os.open(component, ancestor_flags, dir_fd=fd)
-                os.close(fd)
+            for index, component in enumerate(parts):
+                open_flags = flags if index == len(parts) - 1 else ancestor_flags
+                child = os.open(component, open_flags, dir_fd=fd)
+                parent_fd, fd = fd, None
+                try:
+                    os.close(parent_fd)
+                except BaseException:
+                    with suppress(OSError):
+                        os.close(child)
+                    raise
                 fd = child
-            child = os.open(components[-1] if components else '.', flags, dir_fd=fd)
-        finally:
-            os.close(fd)
-        fd = child
+        except BaseException:
+            if fd is not None:
+                with suppress(OSError):
+                    os.close(fd)
+            raise
     else:
         fd = os.open(path, flags, dir_fd=parent)
     try:

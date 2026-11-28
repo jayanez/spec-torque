@@ -266,9 +266,41 @@ class DevCacheTests(unittest.TestCase):
             try:
                 with self.assertRaises(PermissionError):
                     list(ancestor.iterdir())
-                self.assertEqual(list(documents(root)), [])
+                if hasattr(os, 'O_SEARCH') or hasattr(os, 'O_PATH'):
+                    self.assertEqual(list(documents(root)), [])
+                else:
+                    with self.assertRaises(PermissionError):
+                        list(documents(root))
             finally:
                 ancestor.chmod(0o700)
+
+    def test_parent_close_failure_closes_child_without_retrying_parent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve() / 'cache'
+            root.mkdir()
+            real_open, real_close = os.open, os.close
+            opened, closed = [], []
+
+            def track_open(*args, **kwargs):
+                fd = real_open(*args, **kwargs)
+                opened.append(fd)
+                return fd
+
+            def fail_first_close(fd):
+                closed.append(fd)
+                real_close(fd)
+                if len(closed) == 1:
+                    raise OSError('injected close failure')
+
+            with patch.object(os, 'open', side_effect=track_open), \
+                 patch.object(os, 'close', side_effect=fail_first_close):
+                with self.assertRaisesRegex(OSError, 'injected close failure'):
+                    with directory(root):
+                        self.fail('unexpected directory')
+            self.assertEqual(closed, opened)
+            for fd in opened:
+                with self.assertRaises(OSError):
+                    os.fstat(fd)
 
     def test_bounded_http_read_rejects_short_body(self):
         body = io.BytesIO(b'short')
