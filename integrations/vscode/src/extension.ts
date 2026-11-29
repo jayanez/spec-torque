@@ -13,7 +13,11 @@ interface FeatureList { total: number; features: { id: string; layout: boolean }
 function listFeatures(cli: string, root: string, value?: string): Promise<FeatureList> {
   return new Promise((done, fail) => execFile(process.execPath, [cli, ...featureArgs(root, value)],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true, timeout: 60_000, maxBuffer: 64 * 1024 * 1024 },
-    (error, stdout, stderr) => error ? fail(new Error(String(stderr).trim() || error.message)) : done(JSON.parse(stdout))));
+    (error, stdout, stderr) => {
+      if (error) return fail(new Error(String(stderr).trim() || error.message));
+      // A throw inside this callback would leave the promise, and the scope picker, waiting forever.
+      try { done(JSON.parse(stdout)); } catch (cause) { fail(new Error('The feature list could not be read.', { cause })); }
+    }));
 }
 
 type Pick = vscode.QuickPickItem & { value: string };

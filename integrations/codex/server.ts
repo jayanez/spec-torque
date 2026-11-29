@@ -57,8 +57,10 @@ server.registerTool('open_spectorque', {
     return { isError: true, content: [{ type: 'text', text: (error as Error).message }] };
   }
   requested = { feature: feature ?? null, changed: Boolean(changed), ...(base ? { base } : {}) };
-  // A scope that cannot be read fails here, where the host shows it, not only inside the viewer. The
-  // scope is still stored, so a viewer the host renders anyway names the same cause, never another scope.
+  // A scope that cannot be indexed or resolved (feature, base, git, configuration, depth) fails here,
+  // where the host shows it; this reads no document, so the read limit and the 1 MB limit are named by
+  // the viewer's assessment. The scope is still stored, so a viewer the host renders anyway names the
+  // same cause, never another scope.
   try { await workspace.check({ feature: requested.feature, ...changedRequest(changed, base) }); } catch (error) {
     return failure('open_spectorque', error, 'The viewer was not opened, because the requested scope cannot be read');
   }
@@ -104,7 +106,9 @@ server.registerTool('preview_refinement', {
     };
   } catch (error) {
     if (error instanceof ScopeError) return failure('preview_refinement', error, 'The change could not be previewed');
-    // A rejected wording or a stale assessment is the expected outcome of a preview, not a fault to log.
+    // A stale assessment is expected. Anything else (usually a rejected wording) is logged locally,
+    // since its text may carry paths, and the viewer keeps its wording hint.
+    if (!(error instanceof StaleAssessmentError)) console.error('SpecTorque preview_refinement:', error);
     return { isError: true, content: [{ type: 'text', text: 'The change could not be previewed.' }], _meta: { stale: error instanceof StaleAssessmentError } };
   }
 });

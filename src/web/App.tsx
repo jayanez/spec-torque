@@ -118,10 +118,12 @@ export function App() {
   useEffect(() => { void connectLocal().then(setLocal); }, []);
   useEffect(() => {
     let cancelled = false;
+    // Read now: a later load changes the ref before this analysis resolves.
+    const local = localRead.current;
     void analyze(scoped).then(report => {
       if (cancelled) return;
       setResult({ input: scoped, report });
-      setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, local: localRead.current, demo: sample && !artifactsDirty }]);
+      setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, local, demo: sample && !artifactsDirty }]);
     }).catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty]);

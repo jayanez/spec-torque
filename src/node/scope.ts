@@ -69,7 +69,9 @@ function parseScopeConfig(raw: unknown): ScopeConfig {
   const problems: string[] = [];
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ScopeError('config', `Invalid ${CONFIG_FILE}: root: expected an object`);
   const value = raw as Record<string, unknown>;
-  for (const key of Object.keys(value)) if (key !== 'include' && key !== 'submodules') problems.push(`${key}: unrecognized key`);
+  // Key names are repository text that hosts may show to a model, so they are counted, not repeated.
+  const unknown = Object.keys(value).filter(key => key !== 'include' && key !== 'submodules').length;
+  if (unknown) problems.push(`${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: include, submodules)`);
   const include = value.include ?? [];
   if (!Array.isArray(include) || include.length > 50) problems.push('include: expected at most 50 glob strings');
   else include.forEach((glob, i) => {
@@ -91,7 +93,7 @@ export async function loadScopeConfig(root: string): Promise<ScopeConfig> {
   if (info.size > 65_536) throw new ScopeError('config', `${CONFIG_FILE} exceeds 64 KB.`);
   let raw: unknown;
   const text = await readFile(file, 'utf8').catch(cause => { throw new ScopeError('config', `${CONFIG_FILE} cannot be read.`, { cause }); });
-  try { raw = JSON.parse(text); } catch { throw new ScopeError('config', `${CONFIG_FILE} is not valid JSON.`); }
+  try { raw = JSON.parse(text); } catch (cause) { throw new ScopeError('config', `${CONFIG_FILE} is not valid JSON.`, { cause }); }
   return parseScopeConfig(raw);
 }
 
