@@ -56,12 +56,12 @@ server.registerTool('open_spectorque', {
   try { checkScopeRequest({ feature, changed, base }); } catch (error) {
     return { isError: true, content: [{ type: 'text', text: (error as Error).message }] };
   }
-  // A scope that cannot be read fails here, where the host shows it, not only inside the viewer.
-  // The open keeps the scope the viewer last opened on.
-  try { await workspace.check({ feature: feature ?? null, ...changedRequest(changed, base) }); } catch (error) {
+  requested = { feature: feature ?? null, changed: Boolean(changed), ...(base ? { base } : {}) };
+  // A scope that cannot be read fails here, where the host shows it, not only inside the viewer. The
+  // scope is still stored, so a viewer the host renders anyway names the same cause, never another scope.
+  try { await workspace.check({ feature: requested.feature, ...changedRequest(changed, base) }); } catch (error) {
     return failure('open_spectorque', error, 'The viewer was not opened, because the requested scope cannot be read');
   }
-  requested = { feature: feature ?? null, changed: Boolean(changed), ...(base ? { base } : {}) };
   return { content: [{ type: 'text', text: 'SpecTorque viewer opened.' }] };
 });
 

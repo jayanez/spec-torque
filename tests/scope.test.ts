@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { changedFeatures, hasFeature, indexWorkspace, loadScopeConfig, resolveImplicitRoot, ScopeError } from '../src/node/scope.js';
@@ -227,6 +227,8 @@ test('invalid configuration, deep nesting and oversized files are scope errors w
     await assert.rejects(indexWorkspace(root), cause('config'));
     await put(root, '.spectorque.json', '{');
     await assert.rejects(indexWorkspace(root), cause('config'));
+    await chmod(join(root, '.spectorque.json'), 0o000);
+    await assert.rejects(indexWorkspace(root), (error: Error) => cause('config')(error) && error.cause instanceof Error);
     await unlink(join(root, '.spectorque.json'));
     await put(root, 'specs/001-feature/spec.md', spec('big') + 'x'.repeat(1_000_001));
     await assert.rejects(readScope(await indexWorkspace(root), { feature: 'specs/001-feature' }), cause('size'));

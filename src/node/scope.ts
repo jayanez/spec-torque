@@ -90,7 +90,7 @@ export async function loadScopeConfig(root: string): Promise<ScopeConfig> {
   if (!info.isFile()) throw new ScopeError('config', `${CONFIG_FILE} must be a regular file.`);
   if (info.size > 65_536) throw new ScopeError('config', `${CONFIG_FILE} exceeds 64 KB.`);
   let raw: unknown;
-  const text = await readFile(file, 'utf8');
+  const text = await readFile(file, 'utf8').catch(cause => { throw new ScopeError('config', `${CONFIG_FILE} cannot be read.`, { cause }); });
   try { raw = JSON.parse(text); } catch { throw new ScopeError('config', `${CONFIG_FILE} is not valid JSON.`); }
   return parseScopeConfig(raw);
 }

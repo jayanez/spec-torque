@@ -162,10 +162,10 @@ test('the Codex server names why a scope could not be assessed, without the work
     assert.match(unbased.text, /base/);
     assert.equal((await scopeFailure(server, { changed: true, base: 'no-such-branch' }, dirs)).reason, 'base');
     assert.equal((await scopeFailure(outside, { changed: true }, dirs)).reason, 'git');
-    // A failed open keeps the scope the viewer last opened on.
+    // A viewer rendered after a failed open names the same cause, never the scope opened before.
     await server.call('open_spectorque', { feature: 'specs/001-a' });
     await server.call('open_spectorque', { feature: 'specs/009-missing' });
-    assert.equal((await server.call('assess_worktree', { feature: null, initial: true }))._meta.assessmentView.feature, 'specs/001-a');
+    assert.equal((await server.call('assess_worktree', { feature: null, initial: true }))._meta?.scopeError, 'feature');
   } finally { server.close(); outside.close(); await rm(root, { recursive: true, force: true }); await rm(plain, { recursive: true, force: true }); }
 });
 
