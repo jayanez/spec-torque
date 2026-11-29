@@ -12,9 +12,13 @@ interface AssessmentView {
   total: number;
   /** Whether the feature list is narrowed to features changed on the branch. */
   changed: boolean;
+  /** The base revision the changed set was read against, when the viewer was opened with one. */
+  base?: string;
   assessment: Assessment | null;
 }
 type LoadedView = AssessmentView & { assessment: Assessment };
+// Without a feature, a changed view assesses every changed feature; previews and packets name that set.
+const changedSet = (view: AssessmentView) => view.changed && view.feature === null ? { changed: true, ...(view.base ? { base: view.base } : {}) } : {};
 const SHOWN = 12;
 // Select values besides a feature ID: '' for All documents (or the feature prompt), and the branch's changes.
 const CHANGED = ':changed';
@@ -116,7 +120,7 @@ function refinement(view: LoadedView, finding: Finding) {
     try {
       const result = await request('tools/call', {
         name: 'preview_refinement',
-        arguments: { feature: view.feature, revision: view.assessment.id, findingId: finding.id, replacement: input.value },
+        arguments: { feature: view.feature, changed: 'changed' in changedSet(view), revision: view.assessment.id, findingId: finding.id, replacement: input.value },
       }) as { isError?: boolean; _meta?: { proposal?: PatchProposal; stale?: boolean } };
       if (result?._meta?.stale) {
         feedback.textContent = label('The assessment changed. Refresh before reviewing this edit.', 'La evaluación cambió. Actualiza antes de revisar este cambio.');
@@ -132,7 +136,7 @@ function refinement(view: LoadedView, finding: Finding) {
       const packet = element('textarea');
       packet.readOnly = true;
       packet.rows = 3;
-      packet.value = JSON.stringify({ root: view.root, feature: view.feature, revision: view.assessment.id, findingId: finding.id, proposal });
+      packet.value = JSON.stringify({ root: view.root, feature: view.feature, ...changedSet(view), revision: view.assessment.id, findingId: finding.id, proposal });
       const packetField = element('label', label('Review data', 'Datos de revisión'));
       packetField.append(packet);
       transfer.append(
@@ -166,6 +170,7 @@ function exportControls(view: LoadedView) {
   packet.value = JSON.stringify({
     root: view.root,
     feature: view.feature,
+    ...changedSet(view),
     revision: view.assessment.id,
     createdAt: view.assessment.createdAt,
   });
@@ -214,9 +219,7 @@ function draw(view: AssessmentView) {
 
   if (!view.assessment) {
     report.replaceChildren(element('p', view.changed
-      ? (view.features.length
-        ? label(view.features.length + ' features changed on this branch. Choose one.', view.features.length + ' funcionalidades cambiadas en esta rama. Elige una.')
-        : label('No feature changed on this branch.', 'Ninguna funcionalidad cambió en esta rama.'))
+      ? label('No feature changed on this branch.', 'Ninguna funcionalidad cambió en esta rama.')
       : label('This worktree has ' + view.total + ' documents, more than ' + READ_LIMIT + ' assessed at once. Choose a feature.',
         'Este worktree tiene ' + view.total + ' documentos, más de ' + READ_LIMIT + ' a la vez. Elige una funcionalidad.')));
     return;

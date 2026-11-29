@@ -1,4 +1,4 @@
-import { ALL, CHANGED, DISCLAIMER, dimensionsLine, featureLabel, findingCard, replacementLabel, scopeLabel, scopeValue, summaryLine, titleLine, valueScope, workbenchUrl } from './text.js';
+import { ALL, CHANGED, DISCLAIMER, dimensionsLine, featureLabel, findingCard, replacementLabel, scopeArgs, scopeLabel, scopeValue, summaryLine, titleLine, valueScope, workbenchScope, workbenchUrl } from './text.js';
 
 const PANE = 'spectorque';
 const SHOWN = 12;
@@ -30,8 +30,6 @@ async function run($, args, cwd) {
 }
 // Each refresh starts a generation; results from a superseded one are discarded.
 let generation = 0;
-const scopeArgs = value => value.kind === 'feature' ? ['--feature', value.id] : value.kind === 'path' ? ['--path', value.path]
-  : value.kind === 'changed' ? ['--changed', ...(value.base ? ['--base', value.base] : [])] : [];
 // The CLI reports the shared read limit with the index.
 const fits = () => index && index.total <= index.limit;
 const storeKey = () => 'scope:' + index.root;
@@ -93,9 +91,10 @@ async function openWorkbench($) {
   $.ui.invalidate('ui.render');
   const root = index?.root ?? await $.session.cwd();
   if (workbench !== current) return;
-  const feature = scope?.kind === 'feature' ? scope.id : null;
-  const handle = $.process.spawn({ argv: ['node', cli, 'serve', '--root', root, '--port', '0', ...(feature ? ['--feature', feature] : [])], cwd: root });
-  Object.assign(current, { handle, root, feature });
+  // The workbench opens on a feature or the changed set; a folder or everything opens the whole work tree.
+  const opened = workbenchScope(scope);
+  const handle = $.process.spawn({ argv: ['node', cli, 'serve', '--root', root, '--port', '0', ...scopeArgs(opened)], cwd: root });
+  Object.assign(current, { handle, root, opensOn: opened.kind === 'all' ? null : scopeLabel(opened) });
   let output = '';
   try {
     for (;;) {
@@ -236,7 +235,7 @@ export function register(on) {
       // Without a label the address is the link text, drawn once on every surface (a terminal adds the URL after a label).
       children.push(Box({ flexDirection: 'row', columnGap: 1, children: [Text({ children: ['Workbench:'] }), Link({ key: 'workbench-link', href: workbenchUrl(workbench.url) })] }));
       // Its own line: beside the link it would wrap into narrow columns on the terminal.
-      const details = [workbench.copied ? 'Address copied to the clipboard' : 'Could not copy the address; use the link', ...(workbench.feature ? ['Opens on ' + workbench.feature] : [])];
+      const details = [workbench.copied ? 'Address copied to the clipboard' : 'Could not copy the address; use the link', ...(workbench.opensOn ? ['Opens on ' + workbench.opensOn] : [])];
       if (details.length) children.push(Text({ dimColor: true, children: [details.join(' · ')] }));
     }
     if (workbenchNote) children.push(Text({ children: [workbenchNote] }));

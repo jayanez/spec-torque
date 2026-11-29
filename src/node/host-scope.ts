@@ -44,6 +44,11 @@ export function scopeArgs(scope: HostScope): string[] {
     : scope.kind === 'changed' ? ['--changed', ...(scope.base ? ['--base', scope.base] : [])] : [];
 }
 
+/** The part of a host scope the workbench opens on: a feature or the changed set; folders and everything open the whole work tree. */
+export function workbenchScope(scope: HostScope | undefined): HostScope {
+  return scope?.kind === 'feature' || scope?.kind === 'changed' ? scope : { kind: 'all' };
+}
+
 export function scopeLabel(scope: HostScope | undefined): string {
   if (!scope) return 'not selected';
   return scope.kind === 'all' ? LABELS.allDocuments : scope.kind === 'feature' ? scope.id

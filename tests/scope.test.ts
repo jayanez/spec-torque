@@ -169,7 +169,10 @@ test('the Codex binding offers features without an unscoped read on large worktr
     await git(root, 'switch', '-qc', 'work');
     await put(root, 'specs/002-feature/plan.md', '# Plan\nChanged FR-001.\n');
     const changed = await binding.assess(null, { changed: true, base: 'main' });
-    assert.equal(changed.feature, 'specs/002-feature');
-    assert.ok(changed.assessment);
+    // The changed set is read as a set, without an unscoped read of the large worktree.
+    assert.equal(changed.feature, null);
+    assert.deepEqual(changed.features, ['specs/002-feature']);
+    assert.ok(changed.assessment?.artifacts.some(a => a.path.startsWith('specs/002-feature/')));
+    assert.ok(!changed.assessment?.artifacts.some(a => /^specs\/00[13]/.test(a.path)));
   } finally { await rm(root, { recursive: true, force: true }); }
 });

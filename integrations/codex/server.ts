@@ -42,13 +42,14 @@ server.registerTool('assess_worktree', {
   annotations,
   _meta: { ui: { visibility: ['app'] } },
 }, async ({ feature, initial, changed }) => {
+  const isChanged = initial ? requested.changed : Boolean(changed);
   try {
     const assessmentView = initial
       ? await workspace.assess(requested.feature, { changed: requested.changed, base: requested.base })
       : await workspace.assess(feature, { changed: Boolean(changed), base: changed ? requested.base : undefined });
     return {
       content: [{ type: 'text', text: assessmentView.assessment ? 'Local assessment available in the viewer.' : 'Choose a feature in the viewer.' }],
-      _meta: { assessmentView: { ...assessmentView, changed: initial ? requested.changed : Boolean(changed) } },
+      _meta: { assessmentView: { ...assessmentView, changed: isChanged, ...(isChanged && requested.base ? { base: requested.base } : {}) } },
     };
   } catch {
     return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed.' }] };
@@ -59,6 +60,7 @@ server.registerTool('preview_refinement', {
   description: 'Validate a proposed line replacement against the current local assessment.',
   inputSchema: z.object({
     feature: z.string().max(4096).nullable(),
+    changed: z.boolean().optional(),
     revision: z.string().regex(/^[a-f0-9]{64}$/),
     findingId: z.string().max(4096),
     replacement: z.string().max(20_000),
@@ -67,7 +69,8 @@ server.registerTool('preview_refinement', {
   _meta: { ui: { visibility: ['app'] } },
 }, async input => {
   try {
-    const proposal = await workspace.propose(input);
+    // A changed-set assessment is read against the base the viewer was opened with.
+    const proposal = await workspace.propose({ ...input, ...(input.changed && requested.base ? { base: requested.base } : {}) });
     return {
       content: [{ type: 'text', text: 'Review preview available in the viewer.' }],
       _meta: { proposal },

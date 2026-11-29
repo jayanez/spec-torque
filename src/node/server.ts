@@ -15,12 +15,13 @@ import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
 import { bindWorkspace } from './scoped-review.js';
-import { parseSet, builderSchema, proposalSchema, rewriteSchema, scopedExportSchema } from './schemas.js';
+import { parseSet, builderSchema, proposalSchema, rewriteSchema, scopedExportSchema, scopedSelection } from './schemas.js';
 const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 class RequestTooLarge extends Error {}
 const scopedReviewSchema = z.object({
   root: z.string().min(1).max(32768),
   feature: z.string().max(4096).nullable(),
+  ...scopedSelection,
   revision: z.string().regex(/^[a-f0-9]{64}$/),
   findingId: z.string().min(1).max(4096),
   proposal: proposalSchema,

@@ -3,6 +3,11 @@ import { build } from 'esbuild';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { analyze } from '../../src/core/analyze.js';
+import { readScope } from '../../src/node/workspace.js';
+import { indexWorkspace } from '../../src/node/scope.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
 import { dimensionsLine, findingCard, summaryLine } from '../../src/core/presentation.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
@@ -85,5 +90,59 @@ for (const locale of ['en-US', 'es-ES']) test(`${locale} Codex viewer shows the 
     const score = `${complete.score}/${complete.maximum} (${es ? 'máximo alcanzable' : 'highest reachable'} ${complete.reachable}) · `;
     await expect(viewer.getByText(score)).toBeVisible();
     await expect(viewer.getByText(es ? /highest reachable/i : /máximo alcanzable/i)).toHaveCount(0);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('Codex viewer assesses every feature changed on the branch and hands that set to the workbench', async ({ page }) => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-viewer-changed-'));
+  const git = (...args: string[]) => promisify(execFile)('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: root });
+  try {
+    await git('init', '-q');
+    for (const id of ['specs/001-a', 'specs/002-b']) {
+      await mkdir(join(root, id), { recursive: true });
+      await writeFile(join(root, id, 'spec.md'), '# Spec\n\n- FR-001: The system MUST be fast.\n');
+    }
+    await git('add', '-A'); await git('commit', '-qm', 'base');
+    await git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    await git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+    // 001-a is edited and 003-c is new; 002-b does not change.
+    await writeFile(join(root, 'specs/001-a/spec.md'), '# Spec\n\n- FR-001: The system MUST respond as needed.\n');
+    await mkdir(join(root, 'specs/003-c'), { recursive: true });
+    await writeFile(join(root, 'specs/003-c/spec.md'), '# Spec\n\n- FR-001: The system MUST refund as needed.\n');
+    const binding = await bindWorkspace(root);
+    const expected = await analyze(await readScope(await indexWorkspace(root), { changed: true }));
+    await page.exposeFunction('callTool', async (name: string, args: { feature: string | null; changed?: boolean; revision: string; findingId: string; replacement: string }) => name === 'assess_worktree'
+      ? { _meta: { assessmentView: { ...await binding.assess(args.feature, { changed: args.changed }), changed: Boolean(args.changed) } } }
+      : { _meta: { proposal: await binding.propose(args) } });
+    await page.setContent('<iframe id="viewer" style="width:900px;height:900px"></iframe>');
+    await page.evaluate(html => {
+      const frame = document.querySelector('iframe')!;
+      addEventListener('message', async event => {
+        const message = event.data;
+        const reply = (result: unknown) => frame.contentWindow!.postMessage({ jsonrpc: '2.0', id: message.id, result }, '*');
+        if (message.method === 'ui/initialize') reply({ protocolVersion: '2026-01-26', hostContext: { locale: 'en-US' } });
+        if (message.method === 'tools/call') reply(await (window as unknown as { callTool: (name: string, args: unknown) => Promise<unknown> }).callTool(message.params.name, message.params.arguments));
+      });
+      frame.srcdoc = html;
+    }, await viewerHtml());
+    const viewer = page.frameLocator('#viewer');
+    const scope = viewer.getByRole('combobox', { name: 'Select scope' });
+    await expect(scope.locator('option')).toHaveCount(5);
+    await scope.selectOption({ label: 'Changed on this branch' });
+    // The selector lists the changed features, and the report covers both of them at once.
+    await expect(scope.locator('option')).toHaveText(['All documents', 'Changed on this branch', 'specs/001-a', 'specs/003-c']);
+    await expect(scope).toHaveValue(':changed');
+    await expect(viewer.getByText(summaryLine(expected), { exact: true })).toBeVisible();
+    await viewer.getByText('Export in local workbench').click();
+    const exported = JSON.parse(await viewer.getByRole('textbox', { name: 'Export selection' }).inputValue());
+    expect(exported).toMatchObject({ feature: null, changed: true, revision: expected.id });
+    // A preview reads the same changed set, so the assessment revision still matches.
+    await viewer.getByText('Preview a change').first().click();
+    const replacement = viewer.getByRole('textbox', { name: /Proposed replacement for line/ });
+    await replacement.fill((await replacement.inputValue()).replace('as needed', '[NEEDS CLARIFICATION: define when]'));
+    await viewer.getByRole('button', { name: 'Review change' }).click();
+    await expect(viewer.getByText('Preview ready. The file is unchanged.')).toBeVisible();
+    await viewer.getByText('Review in local workbench').click();
+    expect(JSON.parse(await viewer.getByRole('textbox', { name: 'Review data' }).inputValue())).toMatchObject({ feature: null, changed: true, revision: expected.id });
   } finally { await rm(root, { recursive: true, force: true }); }
 });

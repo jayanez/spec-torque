@@ -31,10 +31,14 @@ export const scopeValue = value => !value ? undefined : value.kind === 'feature'
 export const valueScope = value => value === 'all' ? { kind: 'all' } : value === 'changed' ? { kind: 'changed' }
   : value.startsWith('c:') ? { kind: 'changed', base: value.slice(2) } : value.startsWith('p:') ? { kind: 'path', path: value.slice(2) }
   : { kind: 'feature', id: value.slice(2) };
+// CLI scope options, and the part of a scope the workbench opens on, as in host-scope.ts.
+export const scopeArgs = value => value.kind === 'feature' ? ['--feature', value.id] : value.kind === 'path' ? ['--path', value.path]
+  : value.kind === 'changed' ? ['--changed', ...(value.base ? ['--base', value.base] : [])] : [];
+export const workbenchScope = value => value?.kind === 'feature' || value?.kind === 'changed' ? value : { kind: 'all' };
 export const replacementLabel = line => 'Proposed replacement for line ' + line;
 export function workbenchUrl(url) {
   const parsed = new URL(url);
   if (parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') parsed.hostname = 'localhost';
   return parsed.toString();
 }
-export const workbenchLine = (url, feature) => 'Workbench: ' + workbenchUrl(url) + (feature ? ' — opens on ' + feature : '');
+export const workbenchLine = (url, opensOn) => 'Workbench: ' + workbenchUrl(url) + (opensOn ? ' — opens on ' + opensOn : '');
