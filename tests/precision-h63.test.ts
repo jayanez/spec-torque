@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import { analyze, classifyArtifact } from '../src/core.js';
+
+// H63 (#63), pre-registration only: the twins and the intake record are frozen before any candidate exists
+// (docs/precision-h63.md). The engine is unchanged, so the comparator outcome is pinned here. Rebasing onto a new
+// comparator (98b, #94) re-runs this test; a failure means the pre-registration must be revalidated by amendment.
+const outcome = z.strictObject({ status: z.strictObject({ 'E3.3': z.enum(['missing', 'partial']) }), evidence: z.strictObject({ 'E3.3': z.array(z.number().int().positive()).max(4) }) });
+const twins = z.strictObject({ version: z.literal(1), description: z.string(), cases: z.array(z.strictObject({
+  id: z.string().regex(/^[a-z0-9-]+-(?:en|es)$/u), construct: z.enum(['target', 'counterexample', 'control']), language: z.enum(['en', 'es']),
+  files: z.record(z.string(), z.array(z.string())), findings: z.array(z.string()), ...outcome.shape, baseline: outcome, note: z.string().min(1),
+})) }).parse(JSON.parse(readFileSync(new URL('../fixtures/precision/h63-pairs.json', import.meta.url), 'utf8'))).cases;
+const sources = z.strictObject({ version: z.literal(1), recordedAt: z.string(), purpose: z.string(), rule: z.string(), sources: z.array(z.strictObject({
+  kind: z.enum(['intake', 'corroborating']), language: z.enum(['en', 'es']), repository: z.string().regex(/^github\.com\/[\w.-]+\/[\w.-]+$/u),
+  commit: z.string().regex(/^[a-f0-9]{40}$/u), path: z.string().min(1), lines: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+  license: z.enum(['MIT', 'Apache-2.0']), sha256: z.string().regex(/^[a-f0-9]{64}$/u), observed: z.string().min(1), predicted: z.string().regex(/^(?:counted|not counted): /u),
+})) }).parse(JSON.parse(readFileSync(new URL('../fixtures/precision/h63-dev-sources.json', import.meta.url), 'utf8'))).sources;
+
+type Twin = (typeof twins)[number];
+const keyOf = (f: { practiceId: string; message: string; evidence: { path: string; line: number }[] }) => `${f.practiceId}|${f.evidence[0]?.path}|${f.evidence[0]?.line}|${f.message}`;
+const run = async (twin: Twin) => {
+  const a = await analyze({ name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n')) });
+  const e33 = a.practices.find(p => p.id === 'E3.3')!;
+  return { status: { 'E3.3': e33.status }, evidence: { 'E3.3': e33.evidence.map(e => e.line) }, findings: a.findings.map(keyOf).sort() };
+};
+const stem = (id: string) => id.replace(/-(?:en|es)$/u, '');
+
+test('every H63 twin meets its comparator outcome and its pinned findings', async () => {
+  for (const twin of twins) {
+    const got = await run(twin);
+    assert.deepEqual({ status: got.status, evidence: got.evidence }, twin.baseline, twin.id);
+    assert.deepEqual(got.findings, [...twin.findings].sort(), twin.id);
+  }
+});
+
+test('H63 twins: EN/ES pairs, only targets move, and only missing to partial or by appended evidence', () => {
+  const pairs = new Map<string, Twin[]>();
+  for (const twin of twins) pairs.set(stem(twin.id), [...(pairs.get(stem(twin.id)) ?? []), twin]);
+  for (const [id, pair] of pairs) {
+    assert.deepEqual(pair.map(t => t.language).sort(), ['en', 'es'], id);
+    assert.equal(new Set(pair.map(t => JSON.stringify([t.construct, t.status, t.evidence, t.baseline]))).size, 1, `${id}: EN and ES pin the same outcome`);
+  }
+  for (const twin of twins) {
+    const moves = JSON.stringify({ status: twin.status, evidence: twin.evidence }) !== JSON.stringify(twin.baseline);
+    assert.equal(moves, twin.construct === 'target', twin.id);
+    if (!moves) continue;
+    const [before, after] = [twin.baseline.evidence['E3.3'], twin.evidence['E3.3']];
+    assert.equal(twin.status['E3.3'], 'partial', twin.id);
+    assert.deepEqual(after.slice(0, before.length), before, `${twin.id}: earlier evidence keeps its place`);
+    assert.ok(after.length > before.length, `${twin.id}: evidence is appended`);
+  }
+  // The counterexample families #63 asks for, each with its twin.
+  for (const family of ['empty-heading', 'generic-heading', 'normal-scenario', 'neighbouring-sections', 'fenced-example', 'quoted-template', 'non-observable']) {
+    assert.equal(pairs.get(family)?.[0].construct, 'counterexample', family);
+  }
+});
+
+test('H63 intake record: pinned locators, licences and the hashes quoted in #63', () => {
+  const intake = Object.fromEntries(sources.filter(s => s.kind === 'intake').map(s => [s.language, s.sha256]));
+  assert.deepEqual(intake, { en: '80337b80d4a8973b681c553d85aecaf4dd655152dc7037f1e90ae634a7c239e2', es: '2e876515a900c7f0337aeba257797f663759ea433aff95ff997d4b9caf7d4e72' });
+  assert.equal(new Set(sources.map(s => s.repository)).size, 2, 'two lineages');
+  for (const s of sources) assert.ok(s.lines[0] <= s.lines[1], s.path);
+  // No third-party text enters the twins: no intake path or distinctive intake term appears in them.
+  const text = JSON.stringify(twins);
+  for (const term of ['syncthing', 'NixOS', 'anime', 'cairn', 'APP_CONFIG']) assert.ok(!text.toLowerCase().includes(term.toLowerCase()), term);
+});
+
+// The candidate does not exist yet. With SPECTORQUE_H63_CANDIDATE=1 this test shows the red state: it fails on exactly the
+// targets. The candidate commit removes the flag, and this test replaces the comparator pin above (listed in the pre-registration).
+test('the H63 candidate meets every twin', { skip: process.env.SPECTORQUE_H63_CANDIDATE === '1' ? false : 'no H63 candidate yet (pre-registration)' }, async () => {
+  const unmet: string[] = [];
+  for (const twin of twins) {
+    const got = await run(twin);
+    if (JSON.stringify({ status: got.status, evidence: got.evidence }) !== JSON.stringify({ status: twin.status, evidence: twin.evidence })) unmet.push(twin.id);
+  }
+  assert.deepEqual(unmet, []);
+});
