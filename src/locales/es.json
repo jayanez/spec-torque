@@ -50,6 +50,7 @@
       "proposalRejected": "Propuesta rechazada.",
       "historyTitle": "Evolución del análisis",
       "historyIntro": "Historial de esta sesión. Las comparaciones usan la misma rúbrica; un cambio de puntuación no demuestra una mejora del software.",
+      "historyChanged": "Cambiado en esta rama",
       "export": "Exportar",
       "heading": "Entiende dónde tendrá que adivinar tu agente",
       "newSpec": "Nueva spec",

@@ -50,6 +50,7 @@
       "proposalRejected": "Proposal rejected.",
       "historyTitle": "Assessment history",
       "historyIntro": "This session only. Comparisons use the same rubric; a score change does not establish better software.",
+      "historyChanged": "Changed on this branch",
       "export": "Export",
       "heading": "Find where your agent would have to guess",
       "newSpec": "New specification",

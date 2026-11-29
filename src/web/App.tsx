@@ -12,11 +12,12 @@ import { artifactArchive } from './archive.js';
 import { Builder } from './Builder.js';
 import { Connect } from './Connect.js';
 import { Radar } from './Radar.js';
-import { SourcePanel, type ImportKind } from './SourcePanel.js';
+import { CHANGED, SourcePanel, type ImportKind } from './SourcePanel.js';
 import { ReviewPanel } from './ReviewPanel.js';
 
 // `demo` marks an unedited sample: kept as the baseline for a sample edit, but not listed in History.
-type HistoryEntry = { report: Assessment; scope: string | null; demo: boolean };
+// `scope` is the feature narrowed in memory; `local` is the local scope the set was read with (see SourcePanel).
+type HistoryEntry = { report: Assessment; scope: string | null; local: string | null; demo: boolean };
 // A loaded set opens on the specification of its first listed feature (known layouts first),
 // not on an instruction file that sorts first by path.
 // Within the feature, a file named spec.md comes before other spec-role files.
@@ -37,6 +38,8 @@ export function App() {
   const panels = usePanelLayout();
   const detailPanel = useRef<HTMLElement>(null);
   const initialSet = useRef(set);
+  // The local scope the current set was read with, recorded with each assessment in history.
+  const localRead = useRef<string | null>(null);
   const [finding, setFinding] = useState<Finding>(); const [filter, setFilter] = useState('all');
   const [view, setView] = useState<'findings' | 'checklist' | 'traceability' | 'questions'>('findings');
   const [local, setLocal] = useState(false); const [disk, setDisk] = useState(false); const [error, setError] = useState('');
@@ -118,14 +121,15 @@ export function App() {
     void analyze(scoped).then(report => {
       if (cancelled) return;
       setResult({ input: scoped, report });
-      setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, demo: sample && !artifactsDirty }]);
+      setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, local: localRead.current, demo: sample && !artifactsDirty }]);
     }).catch(e => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty]);
-  function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false): boolean {
+  function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false, localScope: string | null = null): boolean {
     if (operation.current || currentSet.current !== set || (auto && !untouched())) return false;
     const current = loadState.current;
     if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(t(current.language, 'ui.app.confirmDiscardLoad'))) return false;
+    localRead.current = localScope;
     setUndo([]); replaceSet(next); setSaved(kind === 'draft' ? undefined : next);
     setDisk(kind === 'workspace'); setSample(kind === 'sample'); setSelected(firstSource(next.artifacts));
     setFinding(undefined); setProposalDirty(false); setReviewContext(context => context + 1);
@@ -225,7 +229,7 @@ export function App() {
     {error && <div className="notice error" role="alert">{error}<button onClick={() => setError('')}>{t(language, 'ui.app.dismiss')}</button></div>}
     <p className="sr-only" role="status">{assessment ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
-    {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map(({ report: a, scope }, i) => <div className="history-row" key={a.id + i}><strong>{a.name}{scope ? ' · ' + scope : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>)}</main> : tab === 'connect' ? <Connect language={language} /> : null}
+    {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map(({ report: a, scope, local }, i) => { const named = scope ?? (local === CHANGED ? t(language, 'ui.app.historyChanged') : local); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={setError}/><main className="analysis">
       <div className="page-heading"><h1 className="panel-title">{t(language, 'ui.app.heading')}</h1><button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button></div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
