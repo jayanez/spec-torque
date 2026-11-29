@@ -18,7 +18,8 @@ interface AssessmentView {
 }
 type LoadedView = AssessmentView & { assessment: Assessment };
 // Without a feature, a changed view assesses every changed feature; previews and packets name that set.
-const changedSet = (view: AssessmentView) => view.changed && view.feature === null ? { changed: true, ...(view.base ? { base: view.base } : {}) } : {};
+const readsChanged = (view: AssessmentView) => view.changed && view.feature === null;
+const changedPacket = (view: AssessmentView) => readsChanged(view) ? { changed: true, ...(view.base ? { base: view.base } : {}) } : {};
 const SHOWN = 12;
 // Select values besides a feature ID: '' for All documents (or the feature prompt), and the branch's changes.
 const CHANGED = ':changed';
@@ -120,7 +121,7 @@ function refinement(view: LoadedView, finding: Finding) {
     try {
       const result = await request('tools/call', {
         name: 'preview_refinement',
-        arguments: { feature: view.feature, changed: 'changed' in changedSet(view), revision: view.assessment.id, findingId: finding.id, replacement: input.value },
+        arguments: { feature: view.feature, changed: readsChanged(view), revision: view.assessment.id, findingId: finding.id, replacement: input.value },
       }) as { isError?: boolean; _meta?: { proposal?: PatchProposal; stale?: boolean } };
       if (result?._meta?.stale) {
         feedback.textContent = label('The assessment changed. Refresh before reviewing this edit.', 'La evaluación cambió. Actualiza antes de revisar este cambio.');
@@ -136,7 +137,7 @@ function refinement(view: LoadedView, finding: Finding) {
       const packet = element('textarea');
       packet.readOnly = true;
       packet.rows = 3;
-      packet.value = JSON.stringify({ root: view.root, feature: view.feature, ...changedSet(view), revision: view.assessment.id, findingId: finding.id, proposal });
+      packet.value = JSON.stringify({ root: view.root, feature: view.feature, ...changedPacket(view), revision: view.assessment.id, findingId: finding.id, proposal });
       const packetField = element('label', label('Review data', 'Datos de revisión'));
       packetField.append(packet);
       transfer.append(
@@ -170,7 +171,7 @@ function exportControls(view: LoadedView) {
   packet.value = JSON.stringify({
     root: view.root,
     feature: view.feature,
-    ...changedSet(view),
+    ...changedPacket(view),
     revision: view.assessment.id,
     createdAt: view.assessment.createdAt,
   });

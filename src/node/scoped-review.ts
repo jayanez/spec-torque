@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { analyze } from '../core/analyze.js';
 import { createProposal } from '../core/refine.js';
 import { checkScopeRequest, discoverWorkspace, readScope, readWorkspaceArtifactBytes } from './workspace.js';
-import { changedFeatures, indexWorkspace } from './scope.js';
+import { changedFeatures, indexWorkspace, type WorkspaceIndex } from './scope.js';
 import { zipArtifactBytes } from '../web/archive.js';
 import type { Assessment, PatchProposal } from '../core/types.js';
 
@@ -25,11 +25,12 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
   const root = await realpath(configuredRoot);
   if (!(await stat(root)).isDirectory()) throw new Error('The configured worktree is not a directory.');
 
-  async function load({ feature, changed, base }: Selection) {
-    checkScopeRequest({ feature, changed, base });
-    const index = await indexWorkspace(root);
+  async function load(selection: Selection, index?: WorkspaceIndex) {
+    checkScopeRequest(selection);
+    index ??= await indexWorkspace(root);
+    const { feature } = selection;
     if (feature !== null && !index.features.some(item => item.id === feature)) throw new Error('The selected feature is unavailable. Refresh the workspace.');
-    const scope = changed ? await readScope(index, { changed, base }) : await discoverWorkspace(root, { feature }, index);
+    const scope = selection.changed ? await readScope(index, selection) : await discoverWorkspace(root, { feature }, index);
     return { scope, assessment: await analyze(scope) };
   }
 
@@ -43,11 +44,14 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
   async function assess(feature: string | null, options?: AssessOptions): Promise<AssessmentView<Assessment | null>>;
   async function assess(feature: string | null, options: AssessOptions = {}): Promise<AssessmentView<Assessment | null>> {
     const index = await indexWorkspace(root);
-    let features = index.features.map(item => item.id);
-    if (options.changed) features = await changedFeatures(index, options.base);
-    if (feature === null && (options.changed ? !features.length : index.entries.length > MAX_UNSCOPED)) return { root, feature, features, total: index.entries.length, assessment: null };
-    const { assessment } = await load(feature === null && options.changed ? { feature, changed: true, base: options.base } : { feature });
-    return { root, feature, features, total: index.entries.length, assessment };
+    const features = options.changed ? await changedFeatures(index, options.base) : index.features.map(item => item.id);
+    const view = { root, feature, features, total: index.entries.length };
+    if (feature === null && (options.changed ? !features.length : index.entries.length > MAX_UNSCOPED)) return { ...view, assessment: null };
+    // The changed set read from the features listed above, so git runs once per assessment.
+    const assessment = feature === null && options.changed
+      ? await analyze(await discoverWorkspace(root, { features }, index))
+      : (await load({ feature }, index)).assessment;
+    return { ...view, assessment };
   }
 
   async function propose(input: ReviewInput) {

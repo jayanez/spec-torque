@@ -4,6 +4,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { bindWorkspace, StaleAssessmentError } from '../../src/node/scoped-review.js';
+import { scopeRequest } from '../../src/node/host-scope.js';
 
 const workspace = await bindWorkspace(process.env.SPECTORQUE_ROOT);
 const uri = 'ui://spectorque/viewer.html';
@@ -21,6 +22,8 @@ server.registerResource('SpecTorque viewer', uri, { mimeType }, async () => ({
 
 // The scope asked for when the viewer was opened; the viewer's first assessment uses it.
 let requested: { feature: string | null; changed: boolean; base?: string } = { feature: null, changed: false };
+// A changed-set read always uses the base the viewer was opened with.
+const changedRequest = (changed: boolean) => changed ? scopeRequest({ kind: 'changed', base: requested.base }) : {};
 
 server.registerTool('open_spectorque', {
   description: 'Open the SpecTorque viewer for the configured local worktree. Optionally open it on one feature (for example specs/001-booking) or on the features changed on the current branch.',
@@ -44,12 +47,10 @@ server.registerTool('assess_worktree', {
 }, async ({ feature, initial, changed }) => {
   const isChanged = initial ? requested.changed : Boolean(changed);
   try {
-    const assessmentView = initial
-      ? await workspace.assess(requested.feature, { changed: requested.changed, base: requested.base })
-      : await workspace.assess(feature, { changed: Boolean(changed), base: changed ? requested.base : undefined });
+    const assessmentView = await workspace.assess(initial ? requested.feature : feature, changedRequest(isChanged));
     return {
       content: [{ type: 'text', text: assessmentView.assessment ? 'Local assessment available in the viewer.' : 'Choose a feature in the viewer.' }],
-      _meta: { assessmentView: { ...assessmentView, changed: isChanged, ...(isChanged && requested.base ? { base: requested.base } : {}) } },
+      _meta: { assessmentView: { ...assessmentView, changed: isChanged, ...changedRequest(isChanged) } },
     };
   } catch {
     return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed.' }] };
@@ -69,8 +70,7 @@ server.registerTool('preview_refinement', {
   _meta: { ui: { visibility: ['app'] } },
 }, async input => {
   try {
-    // A changed-set assessment is read against the base the viewer was opened with.
-    const proposal = await workspace.propose({ ...input, ...(input.changed && requested.base ? { base: requested.base } : {}) });
+    const proposal = await workspace.propose({ ...input, ...changedRequest(Boolean(input.changed)) });
     return {
       content: [{ type: 'text', text: 'Review preview available in the viewer.' }],
       _meta: { proposal },
