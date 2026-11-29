@@ -680,6 +680,29 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await expect(alert).toHaveText('Workspace read failed on the server.Cerrar');
   await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(alert).toHaveCount(0);
+  // A failure without usable server text, even a body that is not JSON, names a generic failure.
+  await page.unroute('**/api/workspace');
+  await page.route('**/api/workspace', route => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }));
+  await page.getByRole('button', { name: 'Recargar proyecto local', exact: true }).click();
+  await expect(alert).toHaveText('La operación falló.Cerrar');
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(alert).toHaveText('Operation failed.Dismiss');
+});
+
+test('an error raised while applying a reviewed change follows a language switch', async ({ page, workspace }) => {
+  await writeFile(join(workspace.root, 'spec.md'), 'FR-001: The system MUST be fast.');
+  await page.goto(workspace.url);
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The system MUST be fast.');
+  await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
+  await page.getByRole('textbox', { name: 'Proposed replacement' }).fill('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
+  await page.getByRole('button', { name: 'Review difference', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Write this change to the local workspace' }).check();
+  await page.route('**/api/apply', route => route.abort('connectionrefused'));
+  await page.getByRole('button', { name: 'Accept change', exact: true }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('The local workbench is not reachable.');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toContainText('No se puede conectar con el workbench local.');
 });
 
 test('the local feature picker filters by keyboard and loads the chosen feature', async ({ page, workspace }) => {

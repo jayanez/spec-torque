@@ -18,10 +18,14 @@ export async function api<T>(path: string, input?: unknown): Promise<T> {
   } catch {
     throw new WorkbenchUnavailableError();
   }
-  const value = await response.json();
-  // The server's own error text is canonical and shown verbatim; only the fallback is interface text.
-  if (!response.ok) throw value.error ? new Error(value.error) : new InterfaceError('ui.connection.failed');
-  return value as T;
+  if (!response.ok) {
+    // The server's own error text is canonical and shown verbatim. Without it (no text, or a body that
+    // is not JSON, such as a proxy page) the interface names the failure instead of a parser message.
+    const value: unknown = await response.json().catch(() => undefined);
+    const error = (value as { error?: unknown } | null | undefined)?.error;
+    throw typeof error === 'string' && error.trim() ? new Error(error) : new InterfaceError('ui.common.operationFailed');
+  }
+  return await response.json() as T;
 }
 export function download(name: string, content: string | ArrayBuffer, type = 'text/plain') {
   const url = URL.createObjectURL(new Blob([content], { type })); const link = document.createElement('a');

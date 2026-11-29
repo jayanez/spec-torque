@@ -14,7 +14,11 @@ export type ErrorMessage = { key: MessageKey; params?: Params } | { verbatim: st
 
 export function errorMessage(error: unknown): ErrorMessage {
   if (error instanceof InterfaceError) return { key: error.key, params: error.params };
-  return { verbatim: error instanceof Error ? error.message : String(error) };
+  const text = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  if (text.trim()) return { verbatim: text };
+  // Nothing usable to show: name the failure rather than raise a blank banner, and keep the cause for debugging.
+  console.error(error);
+  return { key: 'ui.common.operationFailed' };
 }
 
 export function errorText(language: Language, message: ErrorMessage): string {
