@@ -2,7 +2,7 @@ import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from
 import { resolve, relative, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { classifyArtifact, contentHash, inFeatureScope, inPathScope, isFrameworkTemplate, READ_LIMIT, TEMPLATES_NOT_ANALYZED } from '../core/artifacts.js';
-import { changedFeatures, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
+import { changedFeatures, hasFeature, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import type { Artifact, ArtifactSet, PatchProposal } from '../core/types.js';
 function lexicalPath(root: string, path: string): string {
@@ -43,7 +43,7 @@ export async function discoverWorkspace(root: string, scope: DiscoveryScope = {}
   const artifacts: Artifact[] = [];
   for (const entry of selected) {
     const full = join(workspace.root, entry.path);
-    if ((await stat(full)).size > 1_000_000) throw new Error(`Artifact exceeds 1 MB: ${basename(entry.path)}`);
+    if ((await stat(full)).size > 1_000_000) throw new ScopeError('size', `Artifact exceeds 1 MB: ${basename(entry.path)}`);
     artifacts.push(classifyArtifact(entry.path, await readFile(full, 'utf8')));
   }
   return { name: workspace.name, artifacts };
@@ -56,9 +56,9 @@ export function checkScopeRequest(request: ScopeRequest): void {
   if (request.base !== undefined && !request.changed) throw new Error('A base revision requires changed.');
 }
 
-/** Rejects a feature ID that names no active (non-instruction) artifact in the index. */
+/** Rejects a feature ID that is not a selectable feature (see hasFeature). */
 export function checkFeature(index: WorkspaceIndex, feature: string): void {
-  if (!index.entries.some(a => a.featureId === feature && a.role !== 'instructions')) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
+  if (!hasFeature(index, feature)) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
 }
 
 /**

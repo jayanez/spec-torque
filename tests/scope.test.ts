@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { changedFeatures, indexWorkspace, loadScopeConfig, resolveImplicitRoot, ScopeError } from '../src/node/scope.js';
+import { changedFeatures, hasFeature, indexWorkspace, loadScopeConfig, resolveImplicitRoot, ScopeError } from '../src/node/scope.js';
 import { discoverWorkspace, readScope } from '../src/node/workspace.js';
 import { analyze, selectFeature } from '../src/core.js';
 
@@ -198,4 +198,45 @@ test('a read above the document limit is a scope error, so hosts can name it', a
     for (let i = 0; i <= 500; i++) await put(root, `specs/${String(i).padStart(3, '0')}-f/spec.md`, spec(String(i)));
     await assert.rejects(readScope(await indexWorkspace(root)), (error: Error) => error instanceof ScopeError && error.reason === 'limit' && /More than 500/.test(error.message));
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// #146: one rule for whether a feature exists, the one every feature list uses: a non-archived spec.
+test('a feature exists only with an active specification, for every read and host alike', async () => {
+  const root = await repository(1);
+  try {
+    await put(root, 'specs/002-plan-only/plan.md', '# Plan\nImplements FR-001.\n');
+    await put(root, 'specs/archive/003-old/spec.md', spec('old'));
+    const index = await indexWorkspace(root);
+    assert.equal(hasFeature(index, 'specs/001-feature'), true);
+    for (const id of ['specs/002-plan-only', 'specs/archive/003-old', 'missing']) {
+      assert.equal(hasFeature(index, id), false, id);
+      await assert.rejects(readScope(index, { feature: id }), (error: Error) => error instanceof ScopeError && error.reason === 'feature', id);
+    }
+    // A plan without a specification is still read as a folder.
+    assert.deepEqual((await readScope(index, { paths: ['specs/002-plan-only'] })).artifacts.map(a => a.path).filter(p => p.startsWith('specs/')), ['specs/002-plan-only/plan.md']);
+    await assert.rejects(cli(root, 'serve', '--root', root, '--port', '0', '--feature', 'specs/002-plan-only'), (e: any) => /Unknown feature: specs\/002-plan-only/.test(e.stderr));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// #146: configuration, nesting depth and the 1 MB file limit are named causes, with path-free messages.
+test('invalid configuration, deep nesting and oversized files are scope errors with their cause', async () => {
+  const root = await repository(1);
+  const cause = (reason: string) => (error: Error) => error instanceof ScopeError && error.reason === reason && !error.message.includes(root);
+  try {
+    await put(root, '.spectorque.json', JSON.stringify({ root: '/' }));
+    await assert.rejects(indexWorkspace(root), cause('config'));
+    await put(root, '.spectorque.json', '{');
+    await assert.rejects(indexWorkspace(root), cause('config'));
+    await unlink(join(root, '.spectorque.json'));
+    await put(root, 'specs/001-feature/spec.md', spec('big') + 'x'.repeat(1_000_001));
+    await assert.rejects(readScope(await indexWorkspace(root), { feature: 'specs/001-feature' }), cause('size'));
+    await put(root, 'specs/001-feature/spec.md', spec('ok'));
+    await put(root, Array.from({ length: 13 }, (_, i) => 'd' + i).join('/') + '/spec.md', spec('deep'));
+    await assert.rejects(indexWorkspace(root), cause('depth'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+  const walk = await mkdtemp(join(tmpdir(), 'spectorque-depth-'));
+  try {
+    await put(walk, Array.from({ length: 14 }, (_, i) => 'd' + i).join('/') + '/spec.md', spec('deep'));
+    await assert.rejects(indexWorkspace(walk), (error: Error) => error instanceof ScopeError && error.reason === 'depth' && !error.message.includes(walk));
+  } finally { await rm(walk, { recursive: true, force: true }); }
 });
