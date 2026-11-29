@@ -51,6 +51,12 @@ export async function discoverWorkspace(root: string, scope: DiscoveryScope = {}
 }
 export interface ScopeRequest { feature?: string | null; paths?: string[]; changed?: boolean; base?: string }
 
+/** Rejects a request that combines scopes, or names a base revision without changed. */
+export function checkScopeRequest(request: ScopeRequest): void {
+  if ([(request.feature ?? null) !== null, Boolean(request.paths?.length), Boolean(request.changed)].filter(Boolean).length > 1) throw new Error('Use only one of feature, paths or changed.');
+  if (request.base !== undefined && !request.changed) throw new Error('A base revision requires changed.');
+}
+
 /**
  * Turns invocation modifiers into a read. Modifiers only narrow: one of feature, paths or changed;
  * otherwise the index focus (a subfolder cwd) or the whole boundary.
@@ -58,8 +64,7 @@ export interface ScopeRequest { feature?: string | null; paths?: string[]; chang
 export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {}): Promise<ArtifactSet> {
   const feature = request.feature ?? null;
   const paths = request.paths?.length ? request.paths : undefined;
-  if ([feature !== null, Boolean(paths), Boolean(request.changed)].filter(Boolean).length > 1) throw new Error('Use only one of feature, paths or changed.');
-  if (request.base !== undefined && !request.changed) throw new Error('A base revision requires changed.');
+  checkScopeRequest(request);
   if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
   // H92 (#92): an explicit scope inside a framework template folder would read nothing; say why.
   const focus = feature === null && !paths && !request.changed ? index.focus : null;

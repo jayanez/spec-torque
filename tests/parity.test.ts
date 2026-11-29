@@ -139,7 +139,7 @@ test('"Changed on this branch" reads the same documents in VS Code as in the CLI
 });
 
 test('the workbench rejects a preselection that combines a feature with the changed set', async () => {
-  await assert.rejects(startServer('.', 0, { feature: 'specs/001-a', changed: true }), /Use only one of feature or changed/);
+  await assert.rejects(startServer('.', 0, { feature: 'specs/001-a', changed: true }), /Use only one of feature, paths or changed/);
   await assert.rejects(startServer('.', 0, { base: 'develop' }), /A base revision requires changed/);
 });
 

@@ -1,4 +1,4 @@
-import { scopeChoices, type ScopeSource } from '../../../src/node/host-scope.js';
+import { choiceScope, scopeArgs, scopeChoices, type ScopeSource } from '../../../src/node/host-scope.js';
 
 export interface ScopeItem { label: string; value: string; category: string; description?: string }
 
@@ -17,5 +17,5 @@ export function scopeItems(index: ScopeSource, remembered: string | undefined): 
 
 /** `serve` arguments that open the workbench on a choice value: everything, one feature, or the changed set. */
 export function serveArgs(root: string, value: string): string[] {
-  return ['serve', '--root', root, '--port', '0', ...value === 'changed' ? ['--changed'] : value.startsWith('f:') ? ['--feature', value.slice(2)] : []];
+  return ['serve', '--root', root, '--port', '0', ...scopeArgs(choiceScope(value))];
 }

@@ -38,6 +38,12 @@ export function scopeRequest(scope: HostScope): ScopeRequest {
     : scope.kind === 'changed' ? { changed: true, ...(scope.base ? { base: scope.base } : {}) } : {};
 }
 
+/** CLI scope options for a host scope: `--feature`, `--path` or `--changed [--base]`; none for everything. */
+export function scopeArgs(scope: HostScope): string[] {
+  return scope.kind === 'feature' ? ['--feature', scope.id] : scope.kind === 'path' ? ['--path', scope.path]
+    : scope.kind === 'changed' ? ['--changed', ...(scope.base ? ['--base', scope.base] : [])] : [];
+}
+
 export function scopeLabel(scope: HostScope | undefined): string {
   if (!scope) return 'not selected';
   return scope.kind === 'all' ? LABELS.allDocuments : scope.kind === 'feature' ? scope.id

@@ -1,11 +1,11 @@
 import * as vscode from 'vscode';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { LABELS } from '../../../src/core/presentation.js';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium, type Browser, type Frame } from 'playwright';
+import { LABELS } from '../../../src/core/presentation.js';
 import { indexWorkspace } from '../../../src/node/scope.js';
 import { readScope } from '../../../src/node/workspace.js';
 
