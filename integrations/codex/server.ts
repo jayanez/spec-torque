@@ -28,6 +28,21 @@ server.registerResource('SpecTorque viewer', uri, { mimeType }, async () => ({
 let requested: { feature: string | null; changed: boolean; base?: string } = { feature: null, changed: false };
 const changedRequest = (changed: boolean | undefined, base: string | undefined) => changed ? scopeRequest({ kind: 'changed', base }) : {};
 
+/**
+ * A scope error names its cause with only IDs, revisions and file names, so it is shown with the
+ * reason the viewer translates. Any other error (file system, git output) may carry absolute paths:
+ * it stays in the local server log and the result keeps the generic text.
+ */
+function failure(tool: string, error: unknown, text: string, meta: Record<string, unknown> = {}) {
+  if (error instanceof ScopeError) {
+    // The underlying git or file-system error, when there is one, is logged like any other.
+    if (error.cause) console.error(`SpecTorque ${tool}:`, error.cause);
+    return { isError: true, content: [{ type: 'text' as const, text: text + ': ' + error.message }], _meta: { ...meta, scopeError: error.reason } };
+  }
+  console.error(`SpecTorque ${tool}:`, error);
+  return { isError: true, content: [{ type: 'text' as const, text: text + '.' }], _meta: meta };
+}
+
 server.registerTool('open_spectorque', {
   description: 'Open the SpecTorque viewer for the configured local worktree. Optionally open it on one feature (for example specs/001-booking) or on the features changed on the current branch.',
   inputSchema: z.object({
@@ -40,6 +55,11 @@ server.registerTool('open_spectorque', {
 }, async ({ feature, changed, base }) => {
   try { checkScopeRequest({ feature, changed, base }); } catch (error) {
     return { isError: true, content: [{ type: 'text', text: (error as Error).message }] };
+  }
+  // A scope that cannot be read fails here, where the host shows it, not only inside the viewer.
+  // The open keeps the scope the viewer last opened on.
+  try { await workspace.check({ feature: feature ?? null, ...changedRequest(changed, base) }); } catch (error) {
+    return failure('open_spectorque', error, 'The viewer was not opened, because the requested scope cannot be read');
   }
   requested = { feature: feature ?? null, changed: Boolean(changed), ...(base ? { base } : {}) };
   return { content: [{ type: 'text', text: 'SpecTorque viewer opened.' }] };
@@ -60,15 +80,7 @@ server.registerTool('assess_worktree', {
       _meta: { assessmentView: { ...assessmentView, changed: isChanged, ...request } },
     };
   } catch (error) {
-    // A scope error names its cause with only the IDs and revisions given, so it is shown. Any other
-    // error (file system, git output) may carry absolute paths: it stays in the local server log.
-    if (error instanceof ScopeError) {
-      // The underlying git or file-system error, when there is one, is logged like any other.
-      if (error.cause) console.error('SpecTorque assess_worktree:', error.cause);
-      return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed: ' + error.message }], _meta: { scopeError: error.reason } };
-    }
-    console.error('SpecTorque assess_worktree:', error);
-    return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed.' }] };
+    return failure('assess_worktree', error, 'The requested scope could not be assessed');
   }
 });
 
@@ -91,11 +103,9 @@ server.registerTool('preview_refinement', {
       _meta: { proposal },
     };
   } catch (error) {
-    return {
-      isError: true,
-      content: [{ type: 'text', text: 'The change could not be previewed.' }],
-      _meta: { stale: error instanceof StaleAssessmentError },
-    };
+    if (error instanceof ScopeError) return failure('preview_refinement', error, 'The change could not be previewed', { stale: false });
+    // A rejected wording or a stale assessment is the expected outcome of a preview, not a fault to log.
+    return { isError: true, content: [{ type: 'text', text: 'The change could not be previewed.' }], _meta: { stale: error instanceof StaleAssessmentError } };
   }
 });
 

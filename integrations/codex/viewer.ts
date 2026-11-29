@@ -117,11 +117,13 @@ function refinement(view: LoadedView, finding: Finding) {
     diff.replaceChildren();
     feedback.hidden = false;
     feedback.textContent = label('Validating replacement…', 'Validando el texto…');
+    let cause: unknown;
     try {
       const result = await request('tools/call', {
         name: 'preview_refinement',
         arguments: { feature: view.feature, ...changedPacket(view), revision: view.assessment.id, findingId: finding.id, replacement: input.value },
-      }) as { isError?: boolean; _meta?: { proposal?: PatchProposal; stale?: boolean } };
+      }) as { isError?: boolean; _meta?: { proposal?: PatchProposal; stale?: boolean; scopeError?: unknown } };
+      cause = result?._meta?.scopeError;
       if (result?._meta?.stale) {
         feedback.textContent = label('The assessment changed. Refresh before reviewing this edit.', 'La evaluación cambió. Actualiza antes de revisar este cambio.');
         return;
@@ -152,7 +154,8 @@ function refinement(view: LoadedView, finding: Finding) {
       );
       feedback.textContent = label('Preview ready. The file is unchanged.', 'Vista previa lista. El archivo sigue intacto.');
     } catch {
-      feedback.textContent = label('Could not preview this wording. Check that the replacement preserves the requirement.', 'No se pudo previsualizar el texto. Comprueba que el cambio conserva el requisito.');
+      // A scope that can no longer be read is named; otherwise the wording itself was rejected.
+      feedback.textContent = label(...(failureCause(cause) ?? ['Could not preview this wording. Check that the replacement preserves the requirement.', 'No se pudo previsualizar el texto. Comprueba que el cambio conserva el requisito.']));
     } finally {
       input.disabled = false;
       preview.disabled = false;
@@ -316,9 +319,12 @@ const FAILURES: Record<string, [string, string]> = {
     'La rama base falta o no se puede usar: no hay origin/HEAD, la revisión no es válida o no comparte historial con esta rama. Actualiza para ver las funcionalidades, o vuelve a abrir el visor con otra base, por ejemplo $spec-view changed develop.'],
   limit: ['This scope has more than ' + READ_LIMIT + ' documents. Choose a smaller scope or refresh.', 'Este alcance tiene más de ' + READ_LIMIT + ' documentos. Elige un alcance menor o actualiza.'],
   feature: ['The selected feature is not in this worktree. Refresh to list the features.', 'La funcionalidad seleccionada no está en este worktree. Actualiza para ver las funcionalidades.'],
+  config: ['The worktree configuration in .spectorque.json is invalid. Fix it, then refresh.', 'La configuración del worktree en .spectorque.json no es válida. Corrígela y actualiza.'],
+  depth: ['The worktree has folders nested too deeply to read. Move the documents higher, then refresh.', 'El worktree tiene carpetas anidadas a demasiada profundidad para leerlas. Sube los documentos de nivel y actualiza.'],
+  size: ['This scope contains a document larger than 1 MB, which is not read. Choose another scope or refresh.', 'Este alcance contiene un documento de más de 1 MB, que no se lee. Elige otro alcance o actualiza.'],
 };
-const failureText = (cause: unknown) => label(...(typeof cause === 'string' && Object.hasOwn(FAILURES, cause) ? FAILURES[cause]
-  : ['Could not load the assessment. Select a scope or refresh.', 'No se pudo cargar la evaluación. Selecciona un alcance o actualiza.'] as [string, string]));
+const failureCause = (cause: unknown) => typeof cause === 'string' && Object.hasOwn(FAILURES, cause) ? FAILURES[cause] : undefined;
+const failureText = (cause: unknown) => label(...(failureCause(cause) ?? ['Could not load the assessment. Select a scope or refresh.', 'No se pudo cargar la evaluación. Selecciona un alcance o actualiza.']));
 
 async function load(selected: string | null, initial = false) {
   scope.disabled = true;

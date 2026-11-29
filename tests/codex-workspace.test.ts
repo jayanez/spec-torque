@@ -120,6 +120,28 @@ test('the Codex server reads the changed set against the base the viewer carries
   } finally { server.close(); await rm(root, { recursive: true, force: true }); }
 });
 
+type ScopeArgs = { feature?: string; changed?: boolean; base?: string };
+/**
+ * A scope the Codex server cannot read fails in every tool that takes it (#146): opening the viewer,
+ * assessing and previewing a change name the same cause, and none of them shows a worktree path.
+ */
+async function scopeFailure(server: Awaited<ReturnType<typeof codexServer>>, args: ScopeArgs, paths: string[]) {
+  const selection = { feature: args.feature ?? null, ...(args.changed ? { changed: true } : {}), ...(args.base ? { base: args.base } : {}) };
+  const results = [
+    await server.call('open_spectorque', args),
+    await server.call('assess_worktree', selection),
+    await server.call('preview_refinement', { ...selection, revision: '0'.repeat(64), findingId: 'x', replacement: 'y' }),
+  ];
+  for (const result of results) {
+    assert.equal(result.isError, true, JSON.stringify(result));
+    for (const path of paths) assert.ok(!result.content[0].text.includes(path), result.content[0].text);
+  }
+  const [open, assess, preview] = results;
+  assert.equal(assess._meta?.scopeError, open._meta?.scopeError);
+  assert.equal(preview._meta?.scopeError, open._meta?.scopeError);
+  return { reason: open._meta?.scopeError, text: open.content[0].text };
+}
+
 test('the Codex server names why a scope could not be assessed, without the worktree path', async () => {
   const root = await mkdtemp(join(tmpdir(), 'spectorque-codex-causes-'));
   const plain = await mkdtemp(join(tmpdir(), 'spectorque-codex-plain-'));
@@ -129,24 +151,48 @@ test('the Codex server names why a scope could not be assessed, without the work
   await git('add', '-A'); await git('commit', '-qm', 'base');
   const server = await codexServer(root);
   const outside = await codexServer(plain);
-  const failure = async (target: typeof server, args: unknown) => {
-    await target.call('open_spectorque', args);
-    const result = await target.call('assess_worktree', { feature: null, initial: true });
-    assert.equal(result.isError, true);
-    for (const dir of [root, plain]) assert.ok(!result.content[0].text.includes(dir), result.content[0].text);
-    return { reason: result._meta?.scopeError, text: result.content[0].text };
-  };
+  const dirs = [root, plain];
   try {
-    const unknown = await failure(server, { feature: 'specs/009-missing' });
+    const unknown = await scopeFailure(server, { feature: 'specs/009-missing' }, dirs);
     assert.equal(unknown.reason, 'feature');
     assert.match(unknown.text, /specs\/009-missing/);
     // No origin/HEAD and no base: the cause is the base, with a form that works.
-    const unbased = await failure(server, { changed: true });
+    const unbased = await scopeFailure(server, { changed: true }, dirs);
     assert.equal(unbased.reason, 'base');
     assert.match(unbased.text, /base/);
-    assert.equal((await failure(server, { changed: true, base: 'no-such-branch' })).reason, 'base');
-    assert.equal((await failure(outside, { changed: true })).reason, 'git');
+    assert.equal((await scopeFailure(server, { changed: true, base: 'no-such-branch' }, dirs)).reason, 'base');
+    assert.equal((await scopeFailure(outside, { changed: true }, dirs)).reason, 'git');
+    // A failed open keeps the scope the viewer last opened on.
+    await server.call('open_spectorque', { feature: 'specs/001-a' });
+    await server.call('open_spectorque', { feature: 'specs/009-missing' });
+    assert.equal((await server.call('assess_worktree', { feature: null, initial: true }))._meta.assessmentView.feature, 'specs/001-a');
   } finally { server.close(); outside.close(); await rm(root, { recursive: true, force: true }); await rm(plain, { recursive: true, force: true }); }
+});
+
+test('the Codex server names configuration, nesting and file-size causes, without the worktree path', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-codex-more-'));
+  const spec = '# Spec\n\n- FR-001: The system MUST be fast.\n';
+  await mkdir(join(root, 'specs/001-a'), { recursive: true });
+  await writeFile(join(root, 'specs/001-a/spec.md'), spec);
+  const server = await codexServer(root);
+  try {
+    await writeFile(join(root, '.spectorque.json'), JSON.stringify({ root: '/' }));
+    const config = await scopeFailure(server, {}, [root]);
+    assert.equal(config.reason, 'config');
+    assert.match(config.text, /\.spectorque\.json/);
+    await rm(join(root, '.spectorque.json'));
+    const deep = join(root, ...Array.from({ length: 14 }, (_, i) => 'd' + i));
+    await mkdir(deep, { recursive: true });
+    await writeFile(join(deep, 'spec.md'), spec);
+    assert.equal((await scopeFailure(server, {}, [root])).reason, 'depth');
+    await rm(join(root, 'd0'), { recursive: true, force: true });
+    await writeFile(join(root, 'specs/001-a/spec.md'), spec + 'x'.repeat(1_000_001));
+    // Opening reads no content, so the oversized file is named when the viewer assesses it.
+    assert.equal((await server.call('open_spectorque', { feature: 'specs/001-a' })).isError, undefined);
+    const size = await server.call('assess_worktree', { feature: 'specs/001-a' });
+    assert.equal(size._meta?.scopeError, 'size');
+    assert.ok(!size.content[0].text.includes(root), size.content[0].text);
+  } finally { server.close(); await rm(root, { recursive: true, force: true }); }
 });
 
 test('the Codex server keeps other errors generic and logs them locally, since they can carry paths', async () => {
