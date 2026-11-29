@@ -3,6 +3,7 @@ import { t } from '../core/i18n.js';
 import type { Assessment, Language } from '../core/types.js';
 import { api, connectLocal, download, downloadZip, WorkbenchUnavailableError } from './api.js';
 import { browserLanguage, LanguageToggle } from './LanguageToggle.js';
+import { pasted } from './ScopedReview.js';
 
 export function ScopedExport() {
   const [source, setSource] = useState('');
@@ -14,7 +15,7 @@ export function ScopedExport() {
     setBusy(true);
     setMessage('');
     try {
-      const selection = JSON.parse(source);
+      const selection = pasted(source, t(language, 'ui.scopedExport.invalid')) as { revision: string };
       if (!await connectLocal()) throw new WorkbenchUnavailableError();
       const value = await api<{ assessment?: Assessment; archive?: string }>('scoped-export', { selection, format });
       const name = 'spectorque-' + selection.revision.slice(0, 12);

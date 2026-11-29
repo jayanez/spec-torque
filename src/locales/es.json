@@ -185,7 +185,8 @@
       "before": "Antes",
       "after": "Después",
       "reject": "Rechazar cambio",
-      "approve": "Aprobar y escribir en disco"
+      "approve": "Aprobar y escribir en disco",
+      "invalid": "Los datos de revisión no son válidos. Vuelve a copiarlos desde el visor de Codex. No se escribió ningún archivo."
     },
     "scopedExport": {
       "unavailable": "Exportación no disponible.",
@@ -195,7 +196,8 @@
       "title": "Exportar una evaluación de Codex",
       "input": "Selección de exportación del visor de Codex",
       "json": "Descargar JSON",
-      "zip": "Descargar ZIP"
+      "zip": "Descargar ZIP",
+      "invalid": "La selección de exportación no es válida. Vuelve a copiarla desde el visor de Codex."
     },
     "source": {
       "tooManyFiles": "Importa como máximo 500 archivos Markdown.",

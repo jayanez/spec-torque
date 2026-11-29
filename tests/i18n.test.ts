@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import en from '../src/locales/en.json' with { type: 'json' };
@@ -35,6 +36,10 @@ async function webSources() {
 test('every locale has the same keys as en.json', () => {
   const reference = [...leaves(en).keys()].sort();
   for (const [name, tree] of Object.entries(locales)) assert.deepEqual([...leaves(tree).keys()].sort(), reference, name);
+});
+
+test('no message is empty', () => {
+  for (const [name, tree] of Object.entries(locales)) for (const [key, text] of leaves(tree)) assert.notEqual(text.trim(), '', `${name}: ${key}`);
 });
 
 test('every key has the same placeholders in every locale', () => {
@@ -89,6 +94,21 @@ test('t interpolates parameters and selects plural forms with Intl.PluralRules',
   assert.equal(t('es', 'ui.common.findings', { count: 1 }), '1 hallazgo');
   assert.equal(t('es', 'ui.common.findings', { count: 0 }), '0 hallazgos');
   assert.equal(t('es', 'ui.app.title'), 'Banco de trabajo de especificaciones');
+});
+
+test('a count parameter also fills a message without plural forms, and only own parameters count', () => {
+  assert.equal(t('en', 'ui.app.reachable', { value: 3, count: 3 }), 'Highest reachable: 3');
+  assert.throws(() => t('en', 'ui.panels.expand', {} as never), /name/);
+  assert.throws(() => t('en', 'ui.panels.expand', Object.create({ name: 'inherited' })), /name/);
+});
+
+test('outside node --test a missing key or parameter stays visible instead of throwing', () => {
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const script = "import { label, t } from './src/core/i18n.ts';" +
+    "console.log(JSON.stringify([label('es', 'role', 'unknown'), t('es', 'ui.panels.expand'), t('es', 'ui.app.title')]));";
+  const out = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { env, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(out), ['role.unknown', 'Expandir {{name}}', 'Banco de trabajo de especificaciones']);
 });
 
 test('a missing key or parameter throws under test instead of falling back silently', () => {

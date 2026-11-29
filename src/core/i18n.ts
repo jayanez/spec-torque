@@ -17,7 +17,13 @@ export type Params = Record<string, string | number>;
 const catalogs: Record<Language, Tree> = { en, es };
 const plurals = new Map<Language, Intl.PluralRules>();
 // Under `node --test` a missing key or parameter is a failure, not a silent English fallback.
+// Elsewhere the gap stays visible (the key or the `{{name}}` placeholder) and is reported once.
 const strict = typeof process !== 'undefined' && Boolean(process.env?.NODE_TEST_CONTEXT);
+const reported = new Set<string>();
+function missing(problem: string): void {
+  if (strict) throw new Error(problem);
+  if (!reported.has(problem)) { reported.add(problem); console.warn(`SpecTorque: ${problem}`); }
+}
 
 function find(tree: Tree, key: string): string | undefined {
   let node: string | Tree | undefined = tree;
@@ -30,18 +36,23 @@ function lookup(locale: Language, key: string, count: unknown): string | undefin
   if (typeof count !== 'number') return find(tree, key);
   let rules = plurals.get(locale);
   if (!rules) plurals.set(locale, rules = new Intl.PluralRules(locale));
-  return find(tree, `${key}_${rules.select(count)}`) ?? find(tree, `${key}_other`);
+  // A message without plural forms may still use {{count}}.
+  return find(tree, `${key}_${rules.select(count)}`) ?? find(tree, `${key}_other`) ?? find(tree, key);
 }
 
 function translate(locale: Language, key: string, params: Params = {}): string {
-  const text = lookup(locale, key, params.count) ?? lookup('en', key, params.count);
+  let text = lookup(locale, key, params.count);
+  if (text === undefined && locale !== 'en') {
+    text = lookup('en', key, params.count);
+    if (text !== undefined) missing(`Missing ${locale} message: ${key}`);
+  }
   if (text === undefined) {
-    if (strict) throw new Error(find(en, `${key}_other`) === undefined ? `Missing message: ${key}` : `Missing parameter count for message ${key}`);
+    missing(find(en, `${key}_other`) === undefined ? `Missing message: ${key}` : `Missing parameter count for message ${key}`);
     return key;
   }
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (placeholder, name: string) => {
-    if (name in params) return String(params[name]);
-    if (strict) throw new Error(`Missing parameter ${name} for message ${key}`);
+    if (Object.hasOwn(params, name)) return String(params[name]);
+    missing(`Missing parameter ${name} for message ${key}`);
     return placeholder;
   });
 }

@@ -12,6 +12,11 @@ interface Review {
   proposal: PatchProposal;
 }
 
+/** The pasted handoff data; text that is not JSON fails with `invalid`, not the parser's English message. */
+export function pasted(source: string, invalid: string): unknown {
+  try { return JSON.parse(source); } catch { throw new Error(invalid); }
+}
+
 export function ScopedReview() {
   const [source, setSource] = useState('');
   const [review, setReview] = useState<Review>();
@@ -36,7 +41,7 @@ export function ScopedReview() {
     setMessage('');
     try {
       if (!await connectLocal()) throw new WorkbenchUnavailableError();
-      setReview(await api<Review>('scoped-review', JSON.parse(source)));
+      setReview(await api<Review>('scoped-review', pasted(source, t(language, 'ui.scopedReview.invalid'))));
     } catch (error) {
       setMessage(failure(error, t(language, 'ui.scopedReview.reviewFailed')));
     } finally {

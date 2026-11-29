@@ -185,7 +185,8 @@
       "before": "Before",
       "after": "After",
       "reject": "Reject change",
-      "approve": "Approve and write to disk"
+      "approve": "Approve and write to disk",
+      "invalid": "The review data is not valid. Copy it again from the Codex viewer. No file was written."
     },
     "scopedExport": {
       "unavailable": "Export unavailable.",
@@ -195,7 +196,8 @@
       "title": "Export a Codex assessment",
       "input": "Export selection from the Codex viewer",
       "json": "Download JSON",
-      "zip": "Download ZIP"
+      "zip": "Download ZIP",
+      "invalid": "The export selection is not valid. Copy it again from the Codex viewer."
     },
     "source": {
       "tooManyFiles": "Import at most 500 Markdown files.",

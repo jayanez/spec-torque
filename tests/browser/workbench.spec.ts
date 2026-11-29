@@ -747,13 +747,22 @@ const englishChrome = async () => {
     return out;
   };
   const [en, es] = await Promise.all(['en', 'es'].map(async name => leaves(JSON.parse(await readFile(`src/locales/${name}.json`, 'utf8')))));
-  return [...new Set(Object.entries(en).filter(([key, text]) => key.startsWith('ui.') && es[key] !== text && !text.includes('{{')).map(([, text]) => text))];
+  // A message with placeholders matches as a pattern; it is English only if the Spanish pattern does not also match.
+  const pattern = (text: string) => new RegExp('^' + text.split(/\{\{\s*\w+\s*\}\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?') + '$');
+  const messages = Object.entries(en).filter(([key, text]) => key.startsWith('ui.') && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
+  return (text: string) => /\{\{\s*\w+\s*\}\}/.test(text) || messages.some(([english, spanish]) => english.test(text) && !spanish.test(text));
 };
+// Every visible text node and labelling attribute outside document content (file text, evidence, engine findings).
 const chromeTexts = (page: import('@playwright/test').Page) => page.evaluate(() => {
+  const content = '.finding, blockquote, textarea, pre, code, .file-list strong, .finding-meta';
   const texts: string[] = [];
-  for (const node of document.querySelectorAll<HTMLElement>('button:not(.finding), label > span, h1, h2, h3, summary, option, small, .pill, .fine, .muted, p, strong, [aria-label], [placeholder], [title]')) {
-    if (node.closest('.finding, blockquote, .file-list strong')) continue;
-    if (node.offsetParent !== null || node.tagName === 'OPTION') texts.push(node.innerText?.trim() ?? '');
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest(content) || (parent.offsetParent === null && !parent.closest('option, .sr-only'))) continue;
+    texts.push(node.textContent?.replace(/^[\s·↓◉]+/, '').trim() ?? '');
+  }
+  for (const node of document.querySelectorAll<HTMLElement>('[aria-label], [placeholder], [title]')) {
     for (const name of ['aria-label', 'placeholder', 'title']) { const value = node.getAttribute(name); if (value) texts.push(value.trim()); }
   }
   return [...new Set(texts.filter(Boolean))];
@@ -762,7 +771,7 @@ const chromeTexts = (page: import('@playwright/test').Page) => page.evaluate(() 
 test('the Spanish view shows no English interface text on any tab', async ({ page, workspace }) => {
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\nFR-002: See FR-009.\n[NEEDS CLARIFICATION: owner?]\n');
   await writeFeature(workspace.root, 'specs/002-second', 'FR-001: The second system MUST respond as needed.\n');
-  const english = await englishChrome();
+  const isEnglish = await englishChrome();
   await page.goto(workspace.url);
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).not.toHaveValue('');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
@@ -776,7 +785,7 @@ test('the Spanish view shows no English interface text on any tab', async ({ pag
   await page.getByRole('button', { name: 'Crear una spec', exact: true }).click();
   for (let step = 0; step < 4; step++) { await collect(); if (step < 3) await page.getByRole('button', { name: 'Siguiente', exact: true }).click(); }
   for (const tab of ['Evolución', 'Conectar agentes']) { await page.getByRole('button', { name: tab, exact: true }).click(); await collect(); }
-  expect([...seen].filter(text => english.includes(text))).toEqual([]);
+  expect([...seen].filter(isEnglish)).toEqual([]);
 });
 
 for (const es of [false, true]) {
