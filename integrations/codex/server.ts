@@ -63,6 +63,8 @@ server.registerTool('assess_worktree', {
     // A scope error names its cause with only the IDs and revisions given, so it is shown. Any other
     // error (file system, git output) may carry absolute paths: it stays in the local server log.
     if (error instanceof ScopeError) {
+      // The underlying git or file-system error, when there is one, is logged like any other.
+      if (error.cause) console.error('SpecTorque assess_worktree:', error.cause);
       return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed: ' + error.message }], _meta: { scopeError: error.reason } };
     }
     console.error('SpecTorque assess_worktree:', error);

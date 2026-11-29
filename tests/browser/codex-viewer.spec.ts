@@ -158,10 +158,11 @@ test('Codex viewer assesses every feature changed on the branch and hands that s
 test('Codex viewer names why the scope could not be assessed', async ({ page }) => {
   const causes: [string | undefined, RegExp, RegExp][] = [
     ['git', /needs a git work tree/, /necesita un work tree de git/],
-    ['base', /\$spec-view changed develop/, /\$spec-view changed develop/],
+    ['base', /missing or unusable.*\$spec-view changed develop/, /falta o no se puede usar.*\$spec-view changed develop/],
     ['limit', /more than 500 documents/, /más de 500 documentos/],
     ['feature', /feature is not in this worktree/, /funcionalidad seleccionada no está/],
     [undefined, /Could not load the assessment/, /No se pudo cargar la evaluación/],
+    ['constructor', /Could not load the assessment/, /No se pudo cargar la evaluación/],
   ];
   const html = await viewerHtml();
   for (const locale of ['en-US', 'es-ES']) for (const [reason, en, es] of causes) {

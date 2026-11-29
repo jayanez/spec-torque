@@ -19,6 +19,8 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
   const [localInfo, setLocalInfo] = useState<LocalInfo>();
   // The loaded local scope: undefined before a load, null for the whole work tree, CHANGED, else a feature ID.
   const [localScope, setLocalScope] = useState<string | null>();
+  // Set once the server's preselected feature fails to read (removed from disk), so Reload reads what is left instead.
+  const preselectionGone = useRef(false);
   async function files(list: FileList | null) {
     if (!list?.length) return;
     // FileList is live: the input is reset while File.text() is still pending.
@@ -44,6 +46,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     // Only the latest local load may replace the artifacts; an earlier, slower one is dropped.
     const request = ++localRequest.current;
     let info: LocalInfo | undefined;
+    let target: string | null | undefined;
     try {
       info = await api<LocalInfo>('features');
       if (request !== localRequest.current) return;
@@ -51,7 +54,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       if (auto && (info.total === 0 || !canAutoLoad())) { setLocalInfo(info); return; }
       // The whole tree is read only while it fits; otherwise fall back to the preselection or the picker.
       const whole = fitsReadLimit(info) ? null : undefined;
-      const target = choice === null ? whole : choice !== undefined ? choice : info.changed ? CHANGED : info.preselected ?? whole;
+      target = choice === null ? whole : choice !== undefined ? choice : info.changed ? CHANGED : (preselectionGone.current ? null : info.preselected) ?? whole;
       if (target === undefined) { setLocalInfo(info); setLocalScope(undefined); return; }
       const loaded = await api<ArtifactSet>(target === CHANGED ? 'workspace?changed=1' : target ? 'workspace?feature=' + encodeURIComponent(target) : 'workspace');
       if (request !== localRequest.current) return;
@@ -61,6 +64,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     } catch (e) {
       if (request !== localRequest.current) return;
       if (info) setLocalInfo(info);
+      if (choice === undefined && info?.preselected && target === info.preselected) preselectionGone.current = true;
       onError((e as Error).message);
     }
   }

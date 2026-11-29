@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyArtifact, contentHash } from '../src/core/artifacts.js';
+import { classifyArtifact, contentHash, samePaths } from '../src/core/artifacts.js';
 import { analyze, reachableTotal } from '../src/core/analyze.js';
 import { PRACTICES } from '../src/core/catalog.js';
 import { createProposal, applyProposal } from '../src/core/refine.js';
@@ -210,4 +210,13 @@ test('the reachable maximum is 20/30 for a full scope and follows non-applicabil
   const e12 = PRACTICES.find(p => p.id === 'E1.2')!;
   delete e12.supportable;
   try { await assert.rejects(analyze({ name: 'unmarked', artifacts: [spec] }), /E1\.2 reported supported but is not marked supportable/); } finally { e12.supportable = true; }
+});
+
+test('samePaths holds only for the same documents in the same order', () => {
+  const set = (...paths: string[]) => ({ artifacts: paths.map(path => ({ path })) });
+  assert.equal(samePaths(set('a.md', 'b.md'), set('a.md', 'b.md')), true);
+  assert.equal(samePaths(set(), set()), true);
+  assert.equal(samePaths(set('a.md', 'b.md'), set('b.md', 'a.md')), false);
+  assert.equal(samePaths(set('a.md'), set('a.md', 'b.md')), false);
+  assert.equal(samePaths(set('a.md', 'b.md'), set('a.md')), false);
 });

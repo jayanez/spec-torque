@@ -148,7 +148,7 @@ test('changed narrows to features touched on the branch, including uncommitted e
     await assert.rejects(changedFeatures(index), (error: Error) => error instanceof ScopeError && error.reason === 'base' &&
       error.message.includes('--changed --base develop') && error.message.includes('/spectorque --changed develop') && /\bbase\b.*MCP/.test(error.message) && !error.message.includes('--changed='));
     await assert.rejects(changedFeatures(index, '--output=x'), (error: Error) => error instanceof ScopeError && error.reason === 'base');
-    await assert.rejects(changedFeatures(index, 'no-such-branch'), (error: Error) => error instanceof ScopeError && error.reason === 'base');
+    await assert.rejects(changedFeatures(index, 'no-such-branch'), (error: Error) => error instanceof ScopeError && error.reason === 'base' && error.cause instanceof Error);
     await assert.rejects(changedFeatures(index, '--output=x'), /Invalid base/);
     const set = await readScope(index, { changed: true, base: 'main' });
     assert.ok(!set.artifacts.some(a => a.featureId === 'specs/001-feature'));

@@ -312,8 +312,8 @@ function observeSize() {
 // Why the server could not assess the scope, by the cause it names (ScopeError reason), in [English, Spanish].
 const FAILURES: Record<string, [string, string]> = {
   git: ['Changed on this branch needs a git work tree. Refresh to list the features.', 'Cambiado en esta rama necesita un work tree de git. Actualiza para ver las funcionalidades.'],
-  base: ['No base branch to compare with. Refresh to list the features, or reopen the viewer with a base, for example $spec-view changed develop.',
-    'No hay rama base con la que comparar. Actualiza para ver las funcionalidades, o vuelve a abrir el visor con una base, por ejemplo $spec-view changed develop.'],
+  base: ['The base branch is missing or unusable: no origin/HEAD, an invalid revision, or no history shared with this branch. Refresh to list the features, or reopen the viewer with another base, for example $spec-view changed develop.',
+    'La rama base falta o no se puede usar: no hay origin/HEAD, la revisión no es válida o no comparte historial con esta rama. Actualiza para ver las funcionalidades, o vuelve a abrir el visor con otra base, por ejemplo $spec-view changed develop.'],
   limit: ['This scope has more than ' + READ_LIMIT + ' documents. Choose a smaller scope or refresh.', 'Este alcance tiene más de ' + READ_LIMIT + ' documentos. Elige un alcance menor o actualiza.'],
   feature: ['The selected feature is not in this worktree. Refresh to list the features.', 'La funcionalidad seleccionada no está en este worktree. Actualiza para ver las funcionalidades.'],
 };

@@ -887,3 +887,16 @@ test('the previous assessment comes from the same documents, never from another 
     await expect(page.getByText(/^Previous assessment:/)).toBeVisible();
   });
 });
+
+test('a preselected feature removed from disk is reported once, and Reload reads what is left', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await served(workspace.root, 'specs/002-second', async url => {
+    await rm(join(workspace.root, 'specs/002-second'), { recursive: true });
+    await page.goto(url);
+    await expect(page.getByRole('alert')).toContainText('specs/002-second is no longer in this work tree');
+    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByTitle('specs/001-first/spec.md')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});

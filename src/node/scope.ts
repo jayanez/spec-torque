@@ -25,7 +25,7 @@ export interface WorkspaceIndex {
  * never absolute paths, so hosts may show them.
  */
 export class ScopeError extends Error {
-  constructor(readonly reason: 'git' | 'base' | 'limit' | 'feature', message: string) { super(message); }
+  constructor(readonly reason: 'git' | 'base' | 'limit' | 'feature', message: string, options?: ErrorOptions) { super(message, options); }
 }
 
 const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -156,7 +156,7 @@ export async function changedPaths(root: string, base?: string): Promise<string[
     target = remoteHead;
   }
   if (!/^[\w./@^~-]+$/.test(target) || target.startsWith('-')) throw new ScopeError('base', 'Invalid base revision.');
-  const mergeBase = (await git(root, ['merge-base', 'HEAD', target]).catch(() => { throw new ScopeError('base', `Cannot find a merge-base with ${target}. Name another base branch.`); })).trim();
+  const mergeBase = (await git(root, ['merge-base', 'HEAD', target]).catch(cause => { throw new ScopeError('base', `Cannot find a merge-base with ${target}. Name another base branch.`, { cause }); })).trim();
   const changed = new Set([
     ...lines0(await git(root, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', '--relative', mergeBase, '--', '.'])),
     ...lines0(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.'])),
