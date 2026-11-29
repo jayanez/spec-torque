@@ -8,6 +8,8 @@ import { missingAnswers } from '../src/web/Builder.js';
 import { buildArtifacts } from '../src/core/builder.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import type { BuilderAnswers } from '../src/core/types.js';
+import { errorBody } from '../src/node/server.js';
+import { ScopeError } from '../src/node/scope.js';
 
 test('an interface error is kept as its key and rendered in the language of each render', () => {
   const message = errorMessage(new InterfaceError('ui.source.notMarkdown'));
@@ -85,4 +87,13 @@ test('the builder requires exactly the answers the engine requires', () => {
     try { buildArtifacts(answers); } catch { engineRefuses = true; }
     assert.equal(missingAnswers(answers), engineRefuses, JSON.stringify(change));
   }
+});
+
+test('the server keeps archive refusals in English and names their code as the reason', () => {
+  for (const code of ['unsafePath', 'duplicatePath', 'tooLarge'] as const) {
+    const error = new ArchiveError(code);
+    assert.deepEqual(errorBody(error), { error: error.message, reason: code });
+  }
+  assert.deepEqual(errorBody(new ScopeError('feature', 'Unknown feature: x.')), { error: 'Unknown feature: x.', reason: 'feature' });
+  assert.deepEqual(errorBody(new Error('Plain.')), { error: 'Plain.' });
 });
