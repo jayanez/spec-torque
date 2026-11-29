@@ -471,7 +471,7 @@ test('large local workspaces read nothing on connect and load one feature at a t
 });
 
 async function served(root: string, feature: string | null, run: (url: string) => Promise<void>) {
-  const { server, url } = await startServer(root, 0, feature);
+  const { server, url } = await startServer(root, 0, feature === null ? {} : { feature });
   try { await run(url); }
   finally { await new Promise<void>((done, reject) => { server.close(e => e ? reject(e) : done()); server.closeAllConnections(); }); }
 }

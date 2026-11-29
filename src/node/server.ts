@@ -10,7 +10,7 @@ import { analyze } from '../core/analyze.js';
 import { buildArtifacts } from '../core/builder.js';
 import { createProposal, applyProposal } from '../core/refine.js';
 import { indexWorkspace } from './scope.js';
-import { discoverWorkspace, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
+import { discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
@@ -30,7 +30,12 @@ async function body(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) { size += chunk.length; if (size > 6_000_000) throw new RequestTooLarge('Request exceeds 6 MB.'); chunks.push(Buffer.from(chunk)); }
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
 }
-export async function startServer(root: string, requestedPort = 4317, preselected: string | null = null) {
+/** What the workbench opens on: one feature, the features changed on the branch, or (empty) the whole work tree. */
+export interface Preselection { feature?: string; changed?: boolean; base?: string }
+export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}) {
+  if (preselected.feature !== undefined && preselected.changed) throw new Error('Use only one of feature or changed.');
+  if (preselected.base !== undefined && !preselected.changed) throw new Error('A base revision requires changed.');
+  const changed = Boolean(preselected.changed);
   const token = randomBytes(32).toString('hex');
   const builtWeb = new URL('../web-dist/', import.meta.url);
   const webRoot = resolve(fileURLToPath(existsSync(new URL('index.html', builtWeb)) ? builtWeb : new URL('../../web-dist/', import.meta.url)));
@@ -53,11 +58,17 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
         if (req.method === 'GET' && url.pathname === '/api/features') {
           const index = await indexWorkspace(root);
-          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: preselected !== null && index.features.some(f => f.id === preselected) ? preselected : null }); return;
+          const feature = preselected.feature;
+          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: feature !== undefined && index.features.some(f => f.id === feature) ? feature : null, changed }); return;
         }
         if (req.method === 'GET' && url.pathname === '/api/workspace') {
           const feature = url.searchParams.get('feature');
           const index = await indexWorkspace(root);
+          // The changed set is the one the server was started for, against its base; a client cannot pick a revision.
+          if (url.searchParams.has('changed')) {
+            if (feature !== null) { send(400, { error: 'Use only one of feature or changed.' }); return; }
+            send(200, await readScope(index, { changed: true, base: preselected.base })); return;
+          }
           if (feature !== null && !index.entries.some(a => a.featureId === feature && a.role !== 'instructions')) { send(400, { error: 'The selected feature is unavailable. Refresh the workspace.' }); return; }
           send(200, await discoverWorkspace(root, feature === null ? {} : { feature }, index)); return;
         }

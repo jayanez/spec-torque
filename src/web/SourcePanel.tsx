@@ -8,14 +8,16 @@ import { FeatureCombobox } from './FeatureCombobox.js';
 import { roleLabel } from './i18n.js';
 import { PanelResizer, PanelToggle, type PanelLayout } from './Panels.js';
 const WHOLE_TREE = '*';
-interface LocalInfo { total: number; features: FeatureSummary[]; preselected: string | null }
+// The changed set as a local scope; a NUL never occurs in a feature ID.
+const CHANGED = '\0changed';
+interface LocalInfo { total: number; features: FeatureSummary[]; preselected: string | null; changed: boolean }
 export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample';
 export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (text: string) => void }) {
   const es = language === 'es'; const input = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
   const collapsed = panels.layout.left.collapsed;
   const [repo, setRepo] = useState(''); const localRequest = useRef(0); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(false); const [text, setText] = useState('');
   const [localInfo, setLocalInfo] = useState<LocalInfo>();
-  // The loaded local scope: undefined before a load, null for the whole work tree, else a feature ID.
+  // The loaded local scope: undefined before a load, null for the whole work tree, CHANGED, else a feature ID.
   const [localScope, setLocalScope] = useState<string | null>();
   async function files(list: FileList | null) {
     if (!list?.length) return;
@@ -36,8 +38,8 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     } catch (e) { onError((e as Error).message); }
   }
   // Large workspaces load one feature at a time; the index itself never reads document content.
-  // Without a choice, this reads what the server was started for: its preselected feature, or the
-  // whole work tree when it fits one read. Above the limit it reads nothing and offers the picker.
+  // Without a choice, this reads what the server was started for: its preselected feature or changed
+  // set, or the whole work tree when it fits one read. Above the limit it reads nothing and offers the picker.
   async function loadLocal(choice?: string | null, auto = false) {
     // Only the latest local load may replace the artifacts; an earlier, slower one is dropped.
     const request = ++localRequest.current;
@@ -49,9 +51,9 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       if (auto && (info.total === 0 || !canAutoLoad())) { setLocalInfo(info); return; }
       // The whole tree is read only while it fits; otherwise fall back to the preselection or the picker.
       const whole = fitsReadLimit(info) ? null : undefined;
-      const target = choice === null ? whole : choice !== undefined ? choice : info.preselected ?? whole;
+      const target = choice === null ? whole : choice !== undefined ? choice : info.changed ? CHANGED : info.preselected ?? whole;
       if (target === undefined) { setLocalInfo(info); setLocalScope(undefined); return; }
-      const loaded = await api<ArtifactSet>(target ? 'workspace?feature=' + encodeURIComponent(target) : 'workspace');
+      const loaded = await api<ArtifactSet>(target === CHANGED ? 'workspace?changed=1' : target ? 'workspace?feature=' + encodeURIComponent(target) : 'workspace');
       if (request !== localRequest.current) return;
       // The picker updates with the load, so it never flashes while a read is in flight.
       setLocalInfo(info);
