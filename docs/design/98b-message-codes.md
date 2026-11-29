@@ -48,16 +48,18 @@ These are all seven `add(...)` sites in `analyze.ts`. The param values are exact
 
 ### Practice reasons (`src/core/analyze.ts`, `PracticeResult.reason`)
 
-| Code | Status | Params | English text (canonical) |
+| Code | Chosen when | Params | English text (canonical) |
 |---|---|---|---|
-| `reason.not-applicable` | not_applicable | `reason`: the caller's text | `{{reason}}` (the same value in every locale: user text is never translated) |
-| `reason.select-one-feature` | unknown | none | `Select one feature to assess companion-document completeness and cross-artifact consistency.` |
-| `reason.missing-roles` | unknown | `roles`: a list of `Role` ids | `Not assessed: supply {{roles}} artifacts.` |
-| `reason.check-satisfied` | supported | none | `The deterministic check is satisfied; semantic review may still find gaps.` |
-| `reason.signals-found` | partial | none | `Textual signals found. Presence does not establish completeness or correctness.` |
-| `reason.no-evidence` | missing | none | `No evidence found by this check in the supplied artifacts.` |
+| `reason.not-applicable` | the caller marked the practice not applicable | `reason`: the caller's text | `{{reason}}` (the same value in every locale: user text is never translated) |
+| `reason.select-one-feature` | several features, companion practice (unknown) | none | `Select one feature to assess companion-document completeness and cross-artifact consistency.` |
+| `reason.missing-roles` | a required role is absent, or nothing is active (unknown) | `roles`: a list of `Role` ids | `Not assessed: supply {{roles}} artifacts.` |
+| `reason.check-satisfied` | a special check returned `supported` | none | `The deterministic check is satisfied; semantic review may still find gaps.` |
+| `reason.signals-found` | otherwise, when the check returned any hits | none | `Textual signals found. Presence does not establish completeness or correctness.` |
+| `reason.no-evidence` | otherwise | none | `No evidence found by this check in the supplied artifacts.` |
 
-`roles` is the only list param. Presentation renders each id through the existing `role.*` labels and joins them with `', '`. The English `role.*` values equal the ids (`spec`, `plan`, `tasks`, `instructions`, `context`), so English output is unchanged. Spanish gets `especificación, tareas`.
+The last three follow the hits, not the status, exactly as `analyze.ts` does today. C1.2, for example, returns `missing` with hits when there are no spec requirements, and its reason is `reason.signals-found`. The implementation must keep that selection rule and must not derive the code from the status.
+
+`roles` is the only list param. One `render(locale, code, params)` function, used both by the engine for the stored English and by presentation, formats it before calling `t`: it renders each id through the existing `role.*` labels and joins them with `', '`. The English `role.*` values equal the ids (`spec`, `plan`, `tasks`, `instructions`, `context`), so English output is unchanged. Spanish gets `especificación, tareas`. Passing the array straight to `t` would not work: `t` uses `String(value)`, which gives `plan,tasks` without the space. A golden case with two missing roles guards this.
 
 The `|| 'source'` fallback in today's `missingRoles.join(', ') || 'source'` is unreachable. With no active artifacts, the role set is empty, so `missingRoles` equals `def.roles`, which is never empty. The implementation should drop the fallback, and a test should pin the empty-scope reason.
 
@@ -138,7 +140,7 @@ Each surface gets the same bytes:
 
 **Why assessment ids do not change.** `Assessment.id` is `contentHash(JSON.stringify(artifacts.map(a => [a.path, a.hash])) + JSON.stringify(options))` (`analyze.ts`). Its only inputs are artifact paths, content hashes and `AnalyzeOptions` (`{ notApplicable? }`). Codes and params are outputs of the same rule evaluation, never inputs. The language is never an analysis option. Locale enters only after `analyze` returns, in `presentation(locale)` and `markdownReport(a, locale)`, so the same set always hashes to the same id. 98b must not add `language` to `AnalyzeOptions`. A test pins `AnalyzeOptions` to `notApplicable`, and checks that one assessment renders to an English and a Spanish report with the same `Revision:` id.
 
-**Older assessments.** An assessment produced before 98b has no `code`. Presentation then renders its stored `message` / `suggestion` / `reason` verbatim in every locale, without an error, because such an assessment is still a valid record. Archived precision comparator engines produce these.
+**Older and newer assessments.** An assessment produced before 98b has no `code`. Archived precision comparator engines produce these. An assessment from a later engine, or pasted handoff data, can carry a code this build does not know. In both cases presentation renders the stored `message` / `suggestion` / `reason` verbatim in every locale, without an error, because the record is still valid. It checks that the catalog has the key before calling `t`, so neither the raw key nor a strict-mode throw can appear. A test covers both cases.
 
 ## 3. Locale-aware `presentation.ts`
 
@@ -169,7 +171,8 @@ How each host picks the locale. 98b wires only the two hosts that already know t
 `buildArtifacts` produces specification text that the engine then analyses. Its document strings move to `document.*`: headings, clarification prompts, the open-questions fallback, plan and tasks lines, and the definition of done. They are read with `t(a.language, …)`. The generated `spec.md`, `plan.md` and `tasks.md` must be byte-identical in both languages. A golden test enforces it: `fixtures/builder-en.json` plus an equivalent Spanish answers fixture, with the outputs captured from engine `0.1.21` in the first 98b commit, before any refactor.
 
 The Spanish documents keep today's mixed text, so the catalog reproduces it rather than fixing it:
-- the five `unresolved` entries are English in both languages (`[NEEDS CLARIFICATION: Acceptance outcomes]`, …), and use the English marker;
+- every clarification marker is the English `[NEEDS CLARIFICATION: …]`, including the `question()` fallbacks and the plan and tasks placeholders, so the `document.*` values must not use `PENDIENTE DE ACLARAR`;
+- the five `unresolved` entry labels are English text in both languages (`Acceptance outcomes`, …);
 - `— Plan`, `[Plan](plan.md)` and `Schema: spectorque-1` are the same in both.
 
 Translating them changes generated bytes, though no rule reads the marker's contents. That is Q3, a separate change.
@@ -216,9 +219,14 @@ The JSON assessment is the canonical record. A translated report is a reading ai
 5. **`tests/clarify.test.ts`** passes unchanged in both languages. It also passes with a finding that has a `code` and `params` but a `message` that no longer matches the old regex, which proves the parse is gone.
 6. **Corpus and replay.**
    - `npm run corpus:report -- --baseline <pre-98b develop commit> --labels fixtures/calibration/agent-reviews.json` reports **0 prediction changes**.
-   - `npm run precision:replay` against the same comparator reports 0 finding changes. Its key, `practiceId|path|line|message` (`scripts/precision/replay.ts`), includes the message, so this proves byte-identity across the corpus, not only on the fixtures.
-   - The precision scripts keep their message-based keys (`replay.ts`, `scope-judge.ts`, `definitions.ts`, `verification.ts`, `scenario-judge.ts`, and the `corpus-report.ts` duplicate check). Archived comparator engines older than 98b have no codes. A script may switch to codes once every comparator it replays is at or after 98b.
-   - `scenario-judge.ts` treats a `schemaVersion` difference as a violation. That only matters for the 98b replay itself, whose comparator is `1.0`.
+   - `npm run precision:replay -- synthetic --baseline <pre-98b commit>` and `npm run precision:replay -- scan --baseline <pre-98b commit> --roots <roots.json>` report 0 finding changes. The replay key, `practiceId|path|line|message` (`scripts/precision/replay.ts`), includes the message, so this proves byte-identity across the corpus, not only on the fixtures.
+   - Scripts that read English message text keep doing so:
+     - keys: `replay.ts`, `scope-judge.ts`, `definitions.ts`, `verification.ts`, `scenario-judge.ts`;
+     - prefix checks: `definitions-packet.ts`, `heading-judge.ts`, the `corpus-report.ts` duplicate check;
+     - rendering or matching: `rehearsal.ts`, `qualify-codex.mjs`, `qualify-pi.mjs`, `qualify-pi-terminal.mjs`, `pilot-demo.mjs`, `capture-docs.mjs`.
+
+     They keep working because the text is unchanged. Archived comparator engines older than 98b have no codes. A script may switch to codes once every comparator it replays is at or after 98b.
+   - `scenario-judge.ts` deep-compares whole practices and assessments, and it treats a `schemaVersion` difference as a violation. Across the 98b boundary, the new fields and the schema version would each count as a change. This only matters for the 98b replay itself, whose comparator is `1.0`. There, the judge ignores `code`, `params`, `reasonCode`, `reasonParams` and `schemaVersion`. Alternatively, the 98b proof relies on message keys alone.
 7. **Browser.** The 98a scan of the Spanish view currently allows engine English. It now fails on any finding message, practice reason, suggestion or decision card left in English, across Chromium and WebKit at 375, 768 and 1280.
 8. **Release gates.** `npm run check` and `npm run package:integrations`, as `AGENTS.md` requires.
 
