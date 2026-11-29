@@ -6,6 +6,7 @@ import en from '../src/locales/en.json' with { type: 'json' };
 import es from '../src/locales/es.json' with { type: 'json' };
 import { label, t } from '../src/core/i18n.js';
 import { DIMENSIONS, PRACTICES } from '../src/core/catalog.js';
+import { TEMPLATES_NOT_ANALYZED } from '../src/core/artifacts.js';
 
 type Tree = { [key: string]: string | Tree };
 const locales: Record<string, Tree> = { en, es };
@@ -47,7 +48,7 @@ test('every plural key has an _other form and only valid plural suffixes', () =>
   for (const key of keys.filter(k => PLURAL.test(k))) assert.ok(keys.includes(base(key) + '_other'), key);
 });
 
-test('dimension, practice, status and role keys match the engine catalog exactly', () => {
+test('dimension, practice, status and role keys, and shared English text, match the engine', () => {
   const keys = [...leaves(en).keys()];
   const group = (prefix: string) => keys.filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length)).sort();
   assert.deepEqual(group('dimension.'), DIMENSIONS.map(([id]) => id).sort());
@@ -57,6 +58,7 @@ test('dimension, practice, status and role keys match the engine catalog exactly
   // English display names are the engine's canonical titles, so the two cannot drift.
   for (const [id, title] of DIMENSIONS) assert.equal(label('en', 'dimension', id), title);
   for (const p of PRACTICES) assert.equal(label('en', 'practice', p.id), p.title);
+  assert.equal(t('en', 'ui.source.templatesNotAnalyzed'), TEMPLATES_NOT_ANALYZED);
 });
 
 test('every other key is used in src/web, and no key is unused', async () => {

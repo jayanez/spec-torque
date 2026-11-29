@@ -6,7 +6,7 @@ import { api, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
 import { listFeatures, selectFeature } from '../core/artifacts.js';
 import { LanguageToggle, otherLanguage } from './LanguageToggle.js';
-import { label, t } from '../core/i18n.js';
+import { label, t, type MessageKey } from '../core/i18n.js';
 import { PanelResizer, PanelToggle, usePanelLayout } from './Panels.js';
 import { artifactArchive } from './archive.js';
 import { Builder } from './Builder.js';
@@ -40,7 +40,8 @@ export function App() {
   const [finding, setFinding] = useState<Finding>(); const [filter, setFilter] = useState('all');
   const [view, setView] = useState<'findings' | 'checklist' | 'traceability' | 'questions'>('findings');
   const [local, setLocal] = useState(false); const [disk, setDisk] = useState(false); const [error, setError] = useState('');
-  const [status, setStatus] = useState('');
+  // A message key, so the announced status follows a later language change.
+  const [status, setStatus] = useState<MessageKey>();
   const [undo, setUndo] = useState<{ set: ArtifactSet; diskUndo?: { id: string; path: string } }[]>([]);
   const [feature, setFeature] = useState<string | null>(null);
   const [saved, setSaved] = useState<ArtifactSet | undefined>(set);
@@ -128,7 +129,7 @@ export function App() {
     setUndo([]); replaceSet(next); setSaved(kind === 'draft' ? undefined : next);
     setDisk(kind === 'workspace'); setSample(kind === 'sample'); setSelected(firstSource(next.artifacts));
     setFinding(undefined); setProposalDirty(false); setReviewContext(context => context + 1);
-    setFeature(null); setError(''); setStatus(t(current.language, 'ui.app.loaded'));
+    setFeature(null); setError(''); setStatus('ui.app.loaded');
     if (!auto) setTab('analyze');
     return true;
   }
@@ -146,7 +147,7 @@ export function App() {
     setFeature(next);
     setSelected(artifacts.some(item => item.path === selected) ? selected : firstSource(artifacts));
     setFinding(undefined);
-    setStatus(t(language, 'ui.app.scopeUpdated'));
+    setStatus('ui.app.scopeUpdated');
   }
   // Reveal the evidence line as part of the selection commit. A deferred timer could move
   // focus after the user starts typing elsewhere and replace that line without review.
@@ -175,7 +176,7 @@ export function App() {
       if (undoId) markWritten(p.path, content);
       replaceSet({ ...initial, artifacts: initial.artifacts.map(a => a.path === p.path ? classifyArtifact(a.path, content) : a) });
       setError(''); setFocusAfterMutation(true);
-      setFinding(undefined); setStatus(t(language, 'ui.app.accepted'));
+      setFinding(undefined); setStatus('ui.app.accepted');
     });
   }
   async function undoLast() {
@@ -192,14 +193,14 @@ export function App() {
       const artifacts = selectFeature(entry.set, feature).artifacts;
       replaceSet(entry.set); setSelected(artifacts.some(item => item.path === selected) ? selected : artifacts[0]?.path ?? '');
       setUndo(h => h.slice(0, -1)); setFinding(undefined); setError(''); setFocusAfterMutation(true);
-      setStatus(t(language, 'ui.app.undone'));
+      setStatus('ui.app.undone');
     }); } catch (e) { setError((e as Error).message); setFocusAfterMutation(true); }
   }
   async function saveNew() {
     try { await exclusive(async initial => {
       await api('save', { set: initial, approved: true });
       if (currentSet.current !== initial) throw new Error(t(language, 'ui.app.savedReload'));
-      setSaved(initial); setDisk(true); setError(''); setStatus(t(language, 'ui.app.saved'));
+      setSaved(initial); setDisk(true); setError(''); setStatus('ui.app.saved');
     }); } catch (e) { setError((e as Error).message); }
   }
   function edit(content: string) {
@@ -222,7 +223,7 @@ export function App() {
     <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onToggle={() => setLanguage(otherLanguage(language))}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
     <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <button disabled={pending && id === 'build'} key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{t(language, key)}</button>)}<span className="version">{version}</span></nav>
     {error && <div className="notice error" role="alert">{error}<button onClick={() => setError('')}>{t(language, 'ui.app.dismiss')}</button></div>}
-    <p className="sr-only" role="status">{assessment ? status : !error && t(language, 'ui.app.analyzing')}</p>
+    <p className="sr-only" role="status">{assessment ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
     {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map(({ report: a, scope }, i) => <div className="history-row" key={a.id + i}><strong>{a.name}{scope ? ' · ' + scope : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>)}</main> : tab === 'connect' ? <Connect language={language} /> : null}
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={setError}/><main className="analysis">
@@ -236,7 +237,7 @@ export function App() {
       {view === 'findings' ? <div className="findings-list">{findings.length ? findings.map(f => <button disabled={pending} className={'finding ' + (finding?.id === f.id ? 'selected' : '')} key={f.id} onClick={() => pickFinding(f)}><span className={'severity ' + f.severity}>{f.severity === 'error' ? '!' : '◐'}</span><div><span className="finding-meta">{f.practiceId} · {f.evidence[0]?.path}:{f.evidence[0]?.line}</span><strong>{f.message}</strong><p>{f.suggestion}</p></div><span className="open-arrow">↗</span></button>) : <p className="empty">{t(language, 'ui.app.noFindings')}</p>}</div> : view === 'checklist' ? <div className="checklist">{assessment.practices.map(p => <details key={p.id}><summary><span className={'status-dot ' + p.status}/><strong>{p.id}</strong> {label(language, 'practice', p.id)}<small>{label(language, 'status', p.status)}</small></summary><p>{p.reason}</p>{p.evidence.map(e => <blockquote key={e.path + e.line}>{e.path}:{e.line}<br/>{e.text}</blockquote>)}<p>{p.suggestion}</p></details>)}</div> : view === 'questions' ? <div className="findings-list">{assessment.decisions.length ? assessment.decisions.map((e, i) => <button disabled={pending} className="finding" key={e.path + e.line} onClick={() => pickFinding({ id: 'decision-' + i, practiceId: 'P2.5', dimension: 'P2', severity: 'info', message: 'Unresolved product decision', suggestion: 'Record the explicit product decision. Use the source editor to enter new approved values.', evidence: [e], source: 'rule' })}><div><span className="finding-meta">{e.path}:{e.line}</span><strong>{e.text}</strong></div></button>) : <p className="empty">{t(language, 'ui.app.noDecisions')}</p>}</div> : <div className="trace-list">{assessment.traceability.length ? assessment.traceability.map((link, i) => <p key={i}><span className={'pill ' + (link.resolved ? '' : 'warning')}>{t(language, link.resolved ? 'ui.app.linked' : 'ui.app.unresolved')}</span> {link.from}:{link.evidence.line} → <strong>{link.to}</strong></p>) : <p>{t(language, 'ui.app.noReferences')}</p>}<p className="fine">{t(language, 'ui.app.linkNote')}</p></div>}
       {previous && <p className="fine">{t(language, 'ui.app.previous')}: {previous.summary.score === null ? incomplete.toLowerCase() : previous.summary.score + '/' + previous.summary.maximum} · {findingCount(previous.findings.length)} · {previous.id.slice(0, 8)} · {t(language, 'ui.app.rubric', { version: previous.rubricVersion })}</p>}
       </>}
-    </main><aside ref={detailPanel} className={'detail-panel' + (panels.layout.right.collapsed ? ' collapsed' : '')}><div className="panel-header"><h2 className="panel-title" ref={sourceHeading} tabIndex={-1}>{t(language, 'ui.common.sourceText')}</h2><span className="pill">{t(language, disk ? 'ui.common.workspace' : 'ui.app.inMemory')}</span><PanelToggle side="right" panels={panels} language={language} controls="source-panel-body"/></div><div className="panel-body" id="source-panel-body" hidden={panels.layout.right.collapsed}><section className="editor-panel"><p className="fine">{selected || t(language, 'ui.app.selectArtifact')}</p><textarea disabled={pending} readOnly={!artifact} ref={editor} aria-label={t(language, 'ui.app.editor')} spellCheck={false} value={artifact?.content ?? ''} onChange={e => edit(e.target.value)} rows={15}/><p className="fine">{t(language, 'ui.app.directEdits')}</p></section><fieldset disabled={pending} className="mutation-controls"><ReviewPanel key={reviewContext} active={tab === 'analyze'} onDraftChange={setProposalDirty} onReject={() => setStatus(t(language, 'ui.app.proposalRejected'))} artifact={artifact} finding={selectedFinding} clarification={clarification} local={local} disk={disk} language={language} onApply={accept} onError={setError}/></fieldset></div><PanelResizer side="right" panels={panels} language={language} panel={() => detailPanel.current}/></aside></div>
+    </main><aside ref={detailPanel} className={'detail-panel' + (panels.layout.right.collapsed ? ' collapsed' : '')}><div className="panel-header"><h2 className="panel-title" ref={sourceHeading} tabIndex={-1}>{t(language, 'ui.common.sourceText')}</h2><span className="pill">{t(language, disk ? 'ui.common.workspace' : 'ui.app.inMemory')}</span><PanelToggle side="right" panels={panels} language={language} controls="source-panel-body"/></div><div className="panel-body" id="source-panel-body" hidden={panels.layout.right.collapsed}><section className="editor-panel"><p className="fine">{selected || t(language, 'ui.app.selectArtifact')}</p><textarea disabled={pending} readOnly={!artifact} ref={editor} aria-label={t(language, 'ui.app.editor')} spellCheck={false} value={artifact?.content ?? ''} onChange={e => edit(e.target.value)} rows={15}/><p className="fine">{t(language, 'ui.app.directEdits')}</p></section><fieldset disabled={pending} className="mutation-controls"><ReviewPanel key={reviewContext} active={tab === 'analyze'} onDraftChange={setProposalDirty} onReject={() => setStatus('ui.app.proposalRejected')} artifact={artifact} finding={selectedFinding} clarification={clarification} local={local} disk={disk} language={language} onApply={accept} onError={setError}/></fieldset></div><PanelResizer side="right" panels={panels} language={language} panel={() => detailPanel.current}/></aside></div>
     <footer>SpecTorque · Apache-2.0 <span>{t(language, 'ui.app.footer')}</span></footer>
   </div>;
 }

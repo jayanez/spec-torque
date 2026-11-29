@@ -739,6 +739,46 @@ test('the Spanish view translates the header, dimensions, practices, roles and c
   await expect(page.getByText('Plugin + visor integrado', { exact: true })).toBeVisible();
 });
 
+// #98a: interface text the Spanish view must not show. English catalog strings that differ in Spanish
+// and have no placeholders; matched exactly against interface elements, so engine prose and file text are ignored.
+const englishChrome = async () => {
+  const leaves = (tree: object, out: Record<string, string> = {}, prefix = ''): Record<string, string> => {
+    for (const [key, value] of Object.entries(tree)) typeof value === 'string' ? out[prefix + key] = value : leaves(value, out, prefix + key + '.');
+    return out;
+  };
+  const [en, es] = await Promise.all(['en', 'es'].map(async name => leaves(JSON.parse(await readFile(`src/locales/${name}.json`, 'utf8')))));
+  return [...new Set(Object.entries(en).filter(([key, text]) => key.startsWith('ui.') && es[key] !== text && !text.includes('{{')).map(([, text]) => text))];
+};
+const chromeTexts = (page: import('@playwright/test').Page) => page.evaluate(() => {
+  const texts: string[] = [];
+  for (const node of document.querySelectorAll<HTMLElement>('button:not(.finding), label > span, h1, h2, h3, summary, option, small, .pill, .fine, .muted, p, strong, [aria-label], [placeholder], [title]')) {
+    if (node.closest('.finding, blockquote, .file-list strong')) continue;
+    if (node.offsetParent !== null || node.tagName === 'OPTION') texts.push(node.innerText?.trim() ?? '');
+    for (const name of ['aria-label', 'placeholder', 'title']) { const value = node.getAttribute(name); if (value) texts.push(value.trim()); }
+  }
+  return [...new Set(texts.filter(Boolean))];
+});
+
+test('the Spanish view shows no English interface text on any tab', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\nFR-002: See FR-009.\n[NEEDS CLARIFICATION: owner?]\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-001: The second system MUST respond as needed.\n');
+  const english = await englishChrome();
+  await page.goto(workspace.url);
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).not.toHaveValue('');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  const seen = new Set<string>();
+  const collect = async () => { for (const text of await chromeTexts(page)) seen.add(text); };
+  await collect();
+  await page.locator('.finding').first().click();
+  await page.getByText('Asistencia de un modelo', { exact: true }).click();
+  await collect();
+  for (const view of ['40 prácticas', 'Trazabilidad', 'Decisiones']) { await page.getByRole('button', { name: view, exact: true }).click(); await collect(); }
+  await page.getByRole('button', { name: 'Crear una spec', exact: true }).click();
+  for (let step = 0; step < 4; step++) { await collect(); if (step < 3) await page.getByRole('button', { name: 'Siguiente', exact: true }).click(); }
+  for (const tab of ['Evolución', 'Conectar agentes']) { await page.getByRole('button', { name: tab, exact: true }).click(); await collect(); }
+  expect([...seen].filter(text => english.includes(text))).toEqual([]);
+});
+
 for (const es of [false, true]) {
   test(`${es ? 'ES' : 'EN'} the overview states the highest reachable total only when the assessment is complete`, async ({ page, workspace }) => {
     // #134: the complete fixture without its glossary scores below its reachable maximum, so the two numbers differ.
