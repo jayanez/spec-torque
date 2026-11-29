@@ -33,7 +33,9 @@ for (const name of ['.claude-plugin/plugin.json', '.mcp.json', 'hooks/hooks.json
 assert.ok(!Object.keys(files).some(name => name.startsWith('tests/')), 'Tests must not be packaged.');
 // Fail on an unusable client before creating any directory.
 const version = (await run(executable, ['--version'])).stdout.trim();
-const scratch = await mkdtemp(join(tmpdir(), 'spectorque-claude-'));
+// The canonical path, so the client's working directory and the trust key below are the
+// same string: Windows runners report TEMP in 8.3 form (RUNNER~1), which realpath expands.
+const scratch = await realpath(await mkdtemp(join(tmpdir(), 'spectorque-claude-')));
 await mkdir('.spec-torque', { recursive: true });
 const output = await mkdtemp(resolve('.spec-torque/claude-'));
 // SPECTORQUE_CLAUDE_ISOLATED=1 (CI) uses a fresh profile with a dummy API key and a
@@ -79,18 +81,20 @@ async function trust(workspace) {
   config.projects[await realpath(workspace)] = { hasTrustDialogAccepted: true };
   await writeFile(configFile, JSON.stringify(config));
 }
-const evidence = { zip: relative(process.cwd(), zip), sha256, claude: version, node: process.version, platform: `${process.platform}/${process.arch}`, osRelease: release(), profile: isolated ? 'isolated' : 'operator', modelPrompts: 0, cases: [] };
+const evidence = { zip: relative(process.cwd(), zip), sha256, claude: version, node: process.version, platform: `${process.platform}/${process.arch}`, osRelease: release(), profile: isolated ? 'isolated' : 'operator', modelPrompts: 0, cases: [], trustDialogs: [] };
 const record = (name, details = {}) => { evidence.cases.push({ name, ...details }); console.log('✓ ' + name); };
 
 const cols = 186, rows = 48;
+// The trust dialog also draws a ❯ cursor, so it is recognised by its header as well as its option.
+const trustPrompt = /Accessing workspace|Quick safety check|trust this folder/i, trustYes = /❯\s*(?:\d+\.\s*)?Yes, I trust this folder/;
 // Pane text wraps at narrow widths, so plain markers are compared without whitespace.
 const matches = (view, marker) => typeof marker === 'string' ? view.replace(/\s+/g, '').includes(marker.replace(/\s+/g, '')) : marker.test(view);
 async function session(name, workspace, args, exercise, sessionEnv = env) {
   await trust(workspace);
   const screen = new Terminal({ cols, rows, scrollback: 0, allowProposedApi: true });
   const client = pty.spawn(executable, args, { cwd: workspace, env: sessionEnv, name: 'xterm-256color', cols, rows });
-  let exited = false;
-  const exit = new Promise(done => client.onExit(() => { exited = true; done(); }));
+  let exited = false, exitStatus = '';
+  const exit = new Promise(done => client.onExit(({ exitCode, signal }) => { exited = true; exitStatus = `exit code ${exitCode}, signal ${signal || 'none'}`; done(); }));
   client.onData(data => screen.write(data));
   const frames = [];
   const text = () => Array.from({ length: rows }, (_, row) => screen.buffer.active.getLine(row)?.translateToString(true) ?? '').join('\n');
@@ -110,7 +114,11 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
     await delay(400);
     assert.ok(!matches(pane(), marker), `${name}: unexpected ${marker}`);
   }
-  async function key(input, wait = 200) { assert.ok(!exited, name + ': Claude Code exited'); client.write(input); await delay(wait); }
+  async function key(input, wait = 200) {
+    if (exited) assert.fail(`${name}: Claude Code exited (${exitStatus})\n${text()}`);
+    client.write(input);
+    await delay(wait);
+  }
   // A focused Button renders in inverse video; a focused Input shows its submit hint.
   function focused(label) {
     for (let row = 0; row < rows; row++) {
@@ -138,9 +146,30 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
     await see('After: ' + replacement);
   }
   try {
-    await delay(3000);
-    for (let i = 0; i < 40 && !/❯|trust this folder/i.test(text()); i++) await delay(250);
-    if (/trust this folder/i.test(text())) { await key('\x1b[B'); await key('\r', 2500); }
+    // Ready means the prompt or the trust dialog, stable across a short settle so a frame
+    // split across pty chunks is not mistaken for the prompt.
+    const ready = async () => {
+      if (trustPrompt.test(text())) return true;
+      if (!/❯/.test(text())) return false;
+      await delay(1000);
+      return /❯/.test(text());
+    };
+    // Generous, because a cold client on a hosted Windows runner can take tens of seconds.
+    let started = false;
+    for (const deadline = Date.now() + 60_000; Date.now() < deadline && !exited && !(started = await ready());) await delay(250);
+    if (!started) assert.fail(`${name}: Claude Code showed neither its prompt nor the trust dialog${exited ? ` (${exitStatus})` : ''}\n${text()}`);
+    if (trustPrompt.test(text())) {
+      // The isolated profile pre-accepts trust, so a dialog there means the key no longer matches.
+      if (isolated) assert.fail(`${name}: Claude Code asked for workspace trust that the isolated profile pre-accepted\n${text()}`);
+      // In the operator profile, "No, exit" is the default and an arrow sent before the dialog
+      // takes input is lost, so confirm only once the cursor is seen on "Yes".
+      evidence.trustDialogs.push(name);
+      for (let i = 0; i < 20 && !trustYes.test(text()); i++) await key('\x1b[B', 250);
+      assert.match(text(), trustYes, `${name}: could not select "Yes, I trust this folder"\n${text()}`);
+      await key('\r', 500);
+      for (let i = 0; i < 40 && !exited && trustPrompt.test(text()); i++) await delay(250);
+      assert.ok(!exited && !trustPrompt.test(text()), `${name}: the trust dialog did not close${exited ? ` (${exitStatus})` : ''}\n${text()}`);
+    }
     return await exercise({ see, absent, key, press, focus, propose, pane, text, frames });
   } finally {
     frames.push(text());
@@ -467,7 +496,7 @@ try {
   await writeFile(join(output, 'evidence.json'), JSON.stringify(evidence, null, 2));
   // Evidence and terminal frames stay in the output directory; the scratch copies do not.
   await rm(scratch, { recursive: true, force: true, maxRetries: 3 }).catch(error => console.warn('Scratch cleanup failed: ' + error.message));
-  console.log(JSON.stringify({ result: evidence.result, sha256, claude: version, profile: evidence.profile, cases: evidence.cases.length, network: evidence.network, output, error: evidence.error?.split('\n').slice(0, 6).join('\n') }, null, 2));
+  console.log(JSON.stringify({ result: evidence.result, sha256, claude: version, profile: evidence.profile, cases: evidence.cases.length, trustDialogs: evidence.trustDialogs, network: evidence.network, output, error: evidence.error?.split('\n').slice(0, 6).join('\n') }, null, 2));
   // Pseudo-terminal and child handles can outlive their sessions on Windows; the
   // evidence is written, so end explicitly with the recorded status.
   process.exit(process.exitCode ?? 0);
