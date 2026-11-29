@@ -1,0 +1,22 @@
+import { t, type MessageKey, type Params } from '../core/i18n.js';
+import type { Language } from '../core/types.js';
+
+/** An error the interface raises, kept as a message key so a banner already shown follows a language change. */
+export class InterfaceError extends Error {
+  constructor(readonly key: MessageKey, readonly params?: Params) {
+    super(t('en', key, params));
+    this.name = 'InterfaceError';
+  }
+}
+
+/** A banner message: interface text as a key, or text from the server or engine shown verbatim. */
+export type ErrorMessage = { key: MessageKey; params?: Params } | { verbatim: string };
+
+export function errorMessage(error: unknown): ErrorMessage {
+  if (error instanceof InterfaceError) return { key: error.key, params: error.params };
+  return { verbatim: error instanceof Error ? error.message : String(error) };
+}
+
+export function errorText(language: Language, message: ErrorMessage): string {
+  return 'key' in message ? t(language, message.key, message.params) : message.verbatim;
+}
