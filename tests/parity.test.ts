@@ -11,6 +11,7 @@ import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLa
 import * as pane from '../integrations/claude/hooks/text.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
 import { startServer } from '../src/node/server.js';
+import { serveArgs } from '../integrations/vscode/src/scope-items.js';
 
 const exec = promisify(execFile);
 const tsx = import.meta.resolve('tsx');
@@ -18,7 +19,7 @@ const git = (cwd: string, ...args: string[]) => exec('git', ['-c', 'user.name=t'
 async function put(root: string, path: string, content: string) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), content); }
 const withoutTime = ({ createdAt: _, ...rest }: { createdAt: string }) => rest;
 
-async function mcpAnalyze(cwd: string, feature: string) {
+async function mcpAnalyze(cwd: string, scope: { feature: string } | { changed: true }) {
   const child = spawn(process.execPath, ['--import', tsx, resolve('src/mcp.ts')], { cwd, env: { ...process.env, SPECTORQUE_ROOT: '' }, stdio: ['pipe', 'pipe', 'pipe'] });
   try {
     const lines = createInterface({ input: child.stdout });
@@ -29,7 +30,7 @@ async function mcpAnalyze(cwd: string, feature: string) {
     await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'parity', version: '1' } });
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     const index = JSON.parse((await request('tools/call', { name: 'discover_specs', arguments: { index: true } })).result.content[0].text);
-    const assessment = JSON.parse((await request('tools/call', { name: 'analyze_specs', arguments: { feature } })).result.content[0].text);
+    const assessment = JSON.parse((await request('tools/call', { name: 'analyze_specs', arguments: scope })).result.content[0].text);
     return { features: index.features.map((f: { id: string }) => f.id), assessment };
   } finally { child.kill(); }
 }
@@ -67,7 +68,7 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
     assert.deepEqual(withoutTime(cli), expected);
 
     // Generic MCP hosts.
-    const mcp = await mcpAnalyze(root, feature);
+    const mcp = await mcpAnalyze(root, { feature });
     assert.deepEqual(mcp.features, features);
     assert.deepEqual(withoutTime(mcp.assessment), expected);
 
@@ -77,17 +78,91 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
     assert.deepEqual(withoutTime(codex.assessment as any), expected);
 
     // The common workbench, used by VS Code and every host handoff.
-    const { server, url } = await startServer(root, 0, feature);
+    const { server, url } = await startServer(root, 0, { feature });
     try {
       const token = (await (await fetch(url + '/api/session')).json()).token;
       const headers = { 'X-SpecTorque-Token': token };
       const listed = await (await fetch(url + '/api/features', { headers })).json();
       assert.deepEqual(listed.features.map((f: { id: string }) => f.id), features);
       assert.equal(listed.preselected, feature);
+      assert.equal(listed.changed, false);
       const set = await (await fetch(url + '/api/workspace?feature=' + encodeURIComponent(feature), { headers })).json();
       assert.deepEqual(withoutTime(await analyze(set) as any), expected);
     } finally { server.close(); server.closeAllConnections(); }
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('"Changed on this branch" reads the same documents in VS Code as in the CLI, MCP, OpenCode and Pi', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-parity-changed-'));
+  try {
+    await git(root, 'init', '-q');
+    await put(root, 'AGENTS.md', '# Agents\nRequirements use FR IDs.\n');
+    for (const id of ['001-booking', '002-payments']) await put(root, `specs/${id}/spec.md`, `# ${id}\n\n- FR-001: The system MUST be fast.\n`);
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'base');
+    // The default upstream branch, as a clone records it, without a network remote.
+    await git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    await git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+    // Two features change on the branch (one edited, one new); 002-payments does not.
+    await put(root, 'specs/001-booking/spec.md', '# 001-booking\n\n- FR-001: The system MUST respond within 2 seconds.\n');
+    await put(root, 'specs/003-refunds/spec.md', '# 003-refunds\n\n- FR-001: The system MUST refund as needed.\n');
+
+    // OpenCode and Pi read the changed set through the shared host index.
+    const expectedSet = await readScope(await hostIndex(root), scopeRequest({ kind: 'changed' }));
+    const paths = expectedSet.artifacts.map(a => a.path);
+    assert.ok(paths.includes('specs/001-booking/spec.md') && paths.includes('specs/003-refunds/spec.md'));
+    assert.ok(!paths.includes('specs/002-payments/spec.md'));
+    const expected: any = withoutTime(await analyze(expectedSet) as any);
+
+    // The Claude pane and scripts use the CLI's --changed.
+    const cli = JSON.parse((await exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'analyze', root, '--changed', '--json'])).stdout);
+    assert.deepEqual(withoutTime(cli), expected);
+    assert.deepEqual(withoutTime((await mcpAnalyze(root, { changed: true })).assessment), expected);
+
+    // VS Code starts the workbench with the arguments for its "Changed on this branch" choice.
+    const child = spawn(process.execPath, ['--import', tsx, resolve('src/cli.ts'), ...serveArgs(root, 'changed')], { stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      const url = await new Promise<string>((done, fail) => {
+        let text = '';
+        child.stdout.on('data', chunk => { text += chunk; const match = text.match(/SpecTorque workbench: (http:\/\/127\.0\.0\.1:\d+)/); if (match) done(match[1]); });
+        child.once('exit', code => fail(new Error('serve exited with ' + code)));
+      });
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const headers = { 'X-SpecTorque-Token': token };
+      const listed = await (await fetch(url + '/api/features', { headers })).json();
+      assert.equal(listed.preselected, null);
+      assert.equal(listed.changed, true);
+      const set = await (await fetch(url + '/api/workspace?changed=1', { headers })).json();
+      assert.deepEqual(set.artifacts.map((a: { path: string }) => a.path), paths);
+      assert.deepEqual(withoutTime(await analyze(set) as any), expected);
+      // A request cannot combine the changed set with a feature, or choose its own base revision.
+      const mixed = await fetch(url + '/api/workspace?changed=1&feature=specs/002-payments', { headers });
+      assert.equal(mixed.status, 400);
+      assert.match((await mixed.json()).error, /Use only one of feature, paths or changed/);
+      const rebased = await (await fetch(url + '/api/workspace?changed=1&base=HEAD', { headers })).json();
+      assert.deepEqual(rebased.artifacts.map((a: { path: string }) => a.path), paths);
+      // Only the value 1 selects the changed set.
+      const whole = await (await fetch(url + '/api/workspace?changed=0', { headers })).json();
+      assert.ok(whole.artifacts.some((a: { path: string }) => a.path === 'specs/002-payments/spec.md'));
+    } finally { child.kill(); }
+    // The server reads the changed set against the base it was started with.
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'branch');
+    const { server, url } = await startServer(root, 0, { changed: true, base: 'HEAD' });
+    try {
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const reply = await fetch(url + '/api/workspace?changed=1', { headers: { 'X-SpecTorque-Token': token } });
+      assert.equal(reply.status, 400);
+      assert.match((await reply.json()).error, /No feature changed on this branch/);
+    } finally { server.close(); server.closeAllConnections(); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('the workbench rejects a preselection that combines a feature with the changed set', async () => {
+  await assert.rejects(startServer('.', 0, { feature: 'specs/001-a', changed: true }), /Use only one of feature, paths or changed/);
+  await assert.rejects(startServer('.', 0, { base: 'develop' }), /A base revision requires changed/);
+  // serve --changed checks git and the base when it starts, not on the first browser read.
+  const outside = await mkdtemp(join(tmpdir(), 'spectorque-not-git-'));
+  try { await assert.rejects(startServer(outside, 0, { changed: true }), /--changed needs a git work tree/); }
+  finally { await rm(outside, { recursive: true, force: true }); }
 });
 
 test('the Claude pane text matches the shared presentation helpers', async () => {

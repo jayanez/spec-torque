@@ -9,8 +9,8 @@ import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
 import { buildArtifacts } from '../core/builder.js';
 import { createProposal, applyProposal } from '../core/refine.js';
-import { indexWorkspace } from './scope.js';
-import { discoverWorkspace, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
+import { changedPaths, indexWorkspace } from './scope.js';
+import { checkScopeRequest, type ScopeRequest, discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
@@ -30,7 +30,14 @@ async function body(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) { size += chunk.length; if (size > 6_000_000) throw new RequestTooLarge('Request exceeds 6 MB.'); chunks.push(Buffer.from(chunk)); }
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
 }
-export async function startServer(root: string, requestedPort = 4317, preselected: string | null = null) {
+/** What the workbench opens on: one feature, the features changed on the branch, or (empty) the whole work tree. */
+export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
+export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}) {
+  checkScopeRequest(preselected);
+  const changed = Boolean(preselected.changed);
+  // Fail at start, not on the first browser read, without git or a usable base. An empty set is not
+  // an error here: the branch can still change while the server runs.
+  if (changed) await changedPaths(root, preselected.base);
   const token = randomBytes(32).toString('hex');
   const builtWeb = new URL('../web-dist/', import.meta.url);
   const webRoot = resolve(fileURLToPath(existsSync(new URL('index.html', builtWeb)) ? builtWeb : new URL('../../web-dist/', import.meta.url)));
@@ -53,11 +60,17 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
         if (req.method === 'GET' && url.pathname === '/api/features') {
           const index = await indexWorkspace(root);
-          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: preselected !== null && index.features.some(f => f.id === preselected) ? preselected : null }); return;
+          const feature = preselected.feature ?? null;
+          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: feature !== null && index.features.some(f => f.id === feature) ? feature : null, changed }); return;
         }
         if (req.method === 'GET' && url.pathname === '/api/workspace') {
           const feature = url.searchParams.get('feature');
           const index = await indexWorkspace(root);
+          // The changed set is the one the server was started for, against its base; a client cannot pick a revision.
+          if (url.searchParams.get('changed') === '1') {
+            checkScopeRequest({ feature, changed: true });
+            send(200, await readScope(index, { changed: true, base: preselected.base })); return;
+          }
           if (feature !== null && !index.entries.some(a => a.featureId === feature && a.role !== 'instructions')) { send(400, { error: 'The selected feature is unavailable. Refresh the workspace.' }); return; }
           send(200, await discoverWorkspace(root, feature === null ? {} : { feature }, index)); return;
         }

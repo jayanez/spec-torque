@@ -11,7 +11,7 @@ export const dimensionLines = (a: Assessment) => a.dimensions.map(d => `${d.id.p
 export function terminalSummary(a: Assessment): string[] {
   return [titleLine(PRODUCT_VERSION, a.name), summaryLine(a), '', ...dimensionLines(a), '', ...a.findings.slice(0, 12).map((f, i) => `${findingChoice(a, i)} · ${f.message}`)];
 }
-export async function openWorkbench(root: string, feature: string | null = null) { return startServer(root, 0, feature); }
+export async function openWorkbench(root: string, feature: string | null = null) { return startServer(root, 0, feature === null ? {} : { feature }); }
 export { analyze } from './core/analyze.js';
 export { contentHash, listFeatures, selectFeature } from './core/artifacts.js';
 export { createProposal } from './core/refine.js';

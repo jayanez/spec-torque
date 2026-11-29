@@ -88,10 +88,20 @@ test('VS Code lists the remembered scope first, marked current, with the shared 
   const { scopeItems } = await import('../integrations/vscode/src/scope-items.js');
   const listing = { total: 12, features: [{ id: 'specs/001-a', layout: true }, { id: 'specs/066-b', layout: true }, { id: 'docs/notes', layout: false }] };
   assert.deepEqual(scopeItems(listing, undefined).map(i => [i.label, i.description]), [['All documents', undefined], ['Changed on this branch', 'Features changed since the default branch'], ['specs/001-a', undefined], ['specs/066-b', undefined], ['Other · docs/notes', undefined]]);
-  const remembered = scopeItems(listing, 'specs/066-b');
+  const remembered = scopeItems(listing, 'f:specs/066-b');
   assert.deepEqual([remembered[0].label, remembered[0].value, remembered[0].description], ['specs/066-b', 'f:specs/066-b', 'current']);
   assert.equal(remembered.filter(i => i.value === 'f:specs/066-b').length, 1);
-  assert.deepEqual(scopeItems(listing, null)[0], { label: 'All documents', value: 'all', category: 'Scope', description: 'current' });
+  assert.deepEqual(scopeItems(listing, 'all')[0], { label: 'All documents', value: 'all', category: 'Scope', description: 'current' });
+  // The changed set is a scope of its own, so it can be the remembered one.
+  assert.deepEqual(scopeItems(listing, 'changed')[0], { label: 'Changed on this branch', value: 'changed', category: 'Scope', description: 'current' });
   // Above the read limit there is no All documents entry, so a remembered "all" marks nothing.
-  assert.equal(scopeItems({ ...listing, total: 900 }, null).some(i => i.description === 'current'), false);
+  assert.equal(scopeItems({ ...listing, total: 900 }, 'all').some(i => i.description === 'current'), false);
+});
+
+test('VS Code starts the workbench on the chosen scope: everything, one feature, or the changed set', async () => {
+  const { serveArgs } = await import('../integrations/vscode/src/scope-items.js');
+  const base = ['serve', '--root', '/r', '--port', '0'];
+  assert.deepEqual(serveArgs('/r', 'all'), base);
+  assert.deepEqual(serveArgs('/r', 'f:specs/001-a'), [...base, '--feature', 'specs/001-a']);
+  assert.deepEqual(serveArgs('/r', 'changed'), [...base, '--changed']);
 });
