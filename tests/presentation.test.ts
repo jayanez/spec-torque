@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze, classifyArtifact } from '../src/core.js';
-import { DISCLAIMER, findingCard, findingChoice, summaryLine, titleLine, workbenchLine, workbenchUrl } from '../src/core/presentation.js';
+import { DISCLAIMER, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine, workbenchUrl } from '../src/core/presentation.js';
 import { choiceScope, scopeChoices, scopeValue, terminalSummary, type HostScope } from '../src/integration.js';
 import { listFeatures } from '../src/core/artifacts.js';
 import { markdownReport } from '../src/core/report.js';
+import { spanishLine } from '../integrations/codex/spanish.js';
+import * as pane from '../integrations/claude/hooks/text.js';
 
 const sample = () => analyze({ name: 'Sample', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] });
 
@@ -15,6 +17,20 @@ test('summaryLine uses the summary maximum, singular counts and the engine versi
   assert.equal(summaryLine(one), `12/30 (highest reachable 20) · 1 finding · 1 open decision · engine ${a.engineVersion}`);
   // #125: the Markdown report states the reachable maximum next to the score.
   assert.match(markdownReport(one), /^Score: 12\/30 · highest reachable for this scope: 20$/m);
+});
+
+// #134: the Codex viewer translates the shared English score text with regular expressions. If either side
+// changes its wording, the Spanish view would silently show English; this pins both shared copies to the translation.
+test('the Codex viewer Spanish text matches the shared English score text', async () => {
+  const a = await sample();
+  const scored = { ...a, summary: { ...a.summary, score: 12 } }, incomplete = { ...a, summary: { ...a.summary, score: null } };
+  for (const text of [scoreText, pane.scoreText]) {
+    assert.equal(spanishLine(text(scored)), '12/30 (máximo alcanzable 20)');
+    assert.equal(spanishLine(text(incomplete)), 'Evaluación incompleta');
+  }
+  for (const line of [summaryLine, pane.summaryLine]) {
+    assert.equal(spanishLine(line({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 decisiones pendientes · motor ${a.engineVersion}`);
+  }
 });
 
 test('findingCard labels the position, practice, severity, location, evidence and fix', async () => {
