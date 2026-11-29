@@ -1,3 +1,4 @@
+import { ArchiveError, isArchiveErrorCode } from './archive.js';
 import { InterfaceError } from './errors.js';
 
 let session: string | undefined;
@@ -25,11 +26,12 @@ export async function api<T>(path: string, input?: unknown): Promise<T> {
   if (!response.ok) {
     // The server's own error text is canonical and shown verbatim, with its scope-error cause. Without it
     // (no text, or a body that is not JSON, such as a proxy page) the interface names the failure instead.
+    // An archive refusal carries its code, which the interface translates.
     const value = await response.json().catch(() => undefined) as { error?: unknown; reason?: unknown } | null | undefined;
     const error = value?.error;
-    throw typeof error === 'string' && error.trim()
-      ? new ApiError(error, typeof value?.reason === 'string' ? value.reason : undefined)
-      : new InterfaceError('ui.common.operationFailed');
+    const reason = typeof value?.reason === 'string' ? value.reason : undefined;
+    if (typeof error !== 'string' || !error.trim()) throw new InterfaceError('ui.common.operationFailed');
+    throw isArchiveErrorCode(reason) ? new ArchiveError(reason) : new ApiError(error, reason);
   }
   return await response.json() as T;
 }

@@ -15,6 +15,7 @@ import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
 import { bindWorkspace } from './scoped-review.js';
+import { ArchiveError } from '../web/archive.js';
 import { parseSet, builderSchema, proposalSchema, rewriteSchema, scopedExportSchema, scopedSelection } from './schemas.js';
 const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 class RequestTooLarge extends Error {}
@@ -141,8 +142,10 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       res.end(req.method === 'HEAD' ? undefined : content);
     } catch (error) {
       const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
-      // A scope error also names its cause, so the workbench can act on it rather than on the wording.
-      send(error instanceof RequestTooLarge ? 413 : (error as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 400, { error: message, ...(error instanceof ScopeError ? { reason: error.reason } : {}) });
+      // A scope or archive error also names its cause as a stable code, so the workbench can act on it
+      // or translate it rather than depend on the English wording.
+      const reason = error instanceof ScopeError ? error.reason : error instanceof ArchiveError ? error.code : undefined;
+      send(error instanceof RequestTooLarge ? 413 : (error as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 400, { error: message, ...(reason ? { reason } : {}) });
     }
   });
   await new Promise<void>((resolveListen, reject) => { server.once('error', reject); server.listen(requestedPort, '127.0.0.1', () => { server.off('error', reject); resolveListen(); }); });

@@ -1,8 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { t } from '../src/core/i18n.js';
-import { WorkbenchUnavailableError } from '../src/web/api.js';
+import { ApiError, api, connectLocal, WorkbenchUnavailableError } from '../src/web/api.js';
+import { ArchiveError, artifactArchive } from '../src/web/archive.js';
 import { errorMessage, errorText, InterfaceError } from '../src/web/errors.js';
+import { missingAnswers } from '../src/web/Builder.js';
+import { buildArtifacts } from '../src/core/builder.js';
+import { classifyArtifact } from '../src/core/artifacts.js';
+import type { BuilderAnswers } from '../src/core/types.js';
 
 test('an interface error is kept as its key and rendered in the language of each render', () => {
   const message = errorMessage(new InterfaceError('ui.source.notMarkdown'));
@@ -37,4 +42,50 @@ test('an error without usable text names a generic failure instead of a blank ba
   // The cause is kept for debugging.
   assert.deepEqual(logged.mock.calls.map(call => call.arguments[0]), values);
   assert.deepEqual(errorMessage('plain text'), { verbatim: 'plain text' });
+});
+
+test('an error without usable text can name a more specific failure', context => {
+  context.mock.method(console, 'error', () => {});
+  assert.deepEqual(errorMessage(new Error(), 'ui.scopedReview.saveFailed'), { key: 'ui.scopedReview.saveFailed' });
+  assert.deepEqual(errorMessage(new Error('Server text.'), 'ui.scopedReview.saveFailed'), { verbatim: 'Server text.' });
+});
+
+test('an archive refusal keeps its English message and is translated by its code', () => {
+  let refused: unknown;
+  try { artifactArchive({ name: 'large', artifacts: [classifyArtifact('spec.md', 'a'.repeat(20_000_001))] }); } catch (error) { refused = error; }
+  assert.ok(refused instanceof ArchiveError);
+  assert.equal(refused.code, 'tooLarge');
+  assert.equal(refused.message, 'Artifact archive exceeds 20 MB. Export one feature at a time.');
+  for (const code of ['unsafePath', 'duplicatePath', 'tooLarge'] as const) {
+    const message = errorMessage(new ArchiveError(code));
+    assert.deepEqual(message, { key: `ui.archive.${code}` });
+    assert.equal(errorText('en', message), new ArchiveError(code).message);
+    assert.notEqual(errorText('es', message), errorText('en', message));
+  }
+});
+
+test('a server error naming an archive code becomes an archive error; other reasons stay server errors', async context => {
+  const replies = [
+    Response.json({ token: 't' }),
+    Response.json({ error: 'Artifact archive exceeds 20 MB. Export one feature at a time.', reason: 'tooLarge' }, { status: 400 }),
+    Response.json({ error: 'The selected feature is unavailable.', reason: 'feature' }, { status: 400 }),
+    Response.json({ error: 'Inherited name.', reason: 'toString' }, { status: 400 }),
+  ];
+  context.mock.method(globalThis, 'fetch', async () => replies.shift());
+  assert.equal(await connectLocal(), true);
+  await assert.rejects(api('scoped-export', {}), (error: unknown) => error instanceof ArchiveError && error.code === 'tooLarge');
+  await assert.rejects(api('workspace'), (error: unknown) => error instanceof ApiError && error.reason === 'feature');
+  await assert.rejects(api('workspace'), (error: unknown) => error instanceof ApiError && error.message === 'Inherited name.');
+});
+
+test('the builder requires exactly the answers the engine requires', () => {
+  const base: BuilderAnswers = { name: 'Bookings', purpose: 'Book a room.', actors: '', behavior: 'Record the booking.', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', language: 'en' };
+  const cases: Partial<BuilderAnswers>[] = [{}, { name: ' ' }, { purpose: '\n' }, { behavior: '' }, { behavior: '-' }, { behavior: '- \n* ' },
+    { behavior: '\n\n- x' }, { behavior: '-x' }, { behavior: '+ item' }, { behavior: '**' }, { behavior: ' - ' }, { behavior: '\t' }];
+  for (const change of cases) {
+    const answers = { ...base, ...change };
+    let engineRefuses = false;
+    try { buildArtifacts(answers); } catch { engineRefuses = true; }
+    assert.equal(missingAnswers(answers), engineRefuses, JSON.stringify(change));
+  }
 });

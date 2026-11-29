@@ -705,6 +705,117 @@ test('an error raised while applying a reviewed change follows a language switch
   await expect(alert).toContainText('No se puede conectar con el workbench local.');
 });
 
+test('review and export page messages follow a language switch, and server text stays verbatim', async ({ page, workspace }) => {
+  const toSpanish = page.getByRole('button', { name: 'Switch to Spanish', exact: true });
+  const toEnglish = page.getByRole('button', { name: 'Cambiar a inglés', exact: true });
+  const status = page.getByRole('status');
+  await page.goto(workspace.url + '/?review=1');
+  const input = page.getByRole('textbox');
+  const verify = page.getByRole('button', { name: 'Verify review', exact: true });
+  // Pasted data that is not JSON.
+  await input.fill('not json');
+  await verify.click();
+  await expect(status).toHaveText('The review data is not valid. Copy it again from the Codex viewer. No file was written.');
+  await toSpanish.click();
+  await expect(status).toHaveText('Los datos de revisión no son válidos. Vuelve a copiarlos desde el visor de Codex. No se escribió ningún archivo.');
+  await toEnglish.click();
+  // An unreachable workbench, in this page's own wording.
+  await page.route('**/api/scoped-review', route => route.abort('connectionrefused'));
+  await input.fill('{}');
+  await verify.click();
+  await expect(status).toContainText('The local workbench is not reachable. Restart it');
+  await toSpanish.click();
+  await expect(status).toContainText('No se puede conectar con el workbench local. Reinícialo');
+  await expect(status).toContainText('?review=1');
+  await toEnglish.click();
+  await page.unroute('**/api/scoped-review');
+  // A status the page announces itself.
+  const proposal = { id: 'p', path: 'spec.md', line: 1, original: 'Before text', replacement: 'After text', baseHash: 'x', reason: 'r', source: 'host' };
+  await page.route('**/api/scoped-review', route => route.fulfill({ json: { root: '/r', feature: null, revision: 'abc', findingId: 'f', proposal } }));
+  await input.fill('{}');
+  await verify.click();
+  await page.getByRole('button', { name: 'Reject change', exact: true }).click();
+  await expect(status).toHaveText('Change rejected. No file was written.');
+  await toSpanish.click();
+  await expect(status).toHaveText('Cambio rechazado. No se escribió ningún archivo.');
+  await toEnglish.click();
+  await page.unroute('**/api/scoped-review');
+  // Server text is canonical and stays as sent.
+  await page.route('**/api/scoped-review', route => route.fulfill({ status: 400, json: { error: 'The proposal differs from the current worktree review.' } }));
+  await input.fill('{}');
+  await verify.click();
+  await expect(status).toHaveText('The proposal differs from the current worktree review.');
+  await toSpanish.click();
+  await expect(status).toHaveText('The proposal differs from the current worktree review.');
+
+  await page.goto(workspace.url + '/?export=1');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await page.getByRole('textbox').fill('not json');
+  await page.getByRole('button', { name: 'Descargar JSON', exact: true }).click();
+  await expect(status).toHaveText('La selección de exportación no es válida. Vuelve a copiarla desde el visor de Codex.');
+  await toEnglish.click();
+  await expect(status).toHaveText('The export selection is not valid. Copy it again from the Codex viewer.');
+  await page.route('**/api/scoped-export', route => route.abort('connectionrefused'));
+  await page.getByRole('textbox').fill('{"revision":"abc"}');
+  await page.getByRole('button', { name: 'Download JSON', exact: true }).click();
+  await expect(status).toContainText('?export=1');
+  await expect(status).toContainText('The local workbench is not reachable. Restart it');
+  await toSpanish.click();
+  await expect(status).toContainText('No se puede conectar con el workbench local. Reinícialo');
+});
+
+test('export errors follow a language switch in the workbench and on the export page', async ({ page, workspace }) => {
+  // Each document is under the 1 MB read limit, but together they exceed the 20 MB archive limit.
+  const filler = ('x'.repeat(998) + '\n').repeat(990);
+  for (let i = 1; i <= 6; i++) {
+    const folder = join(workspace.root, 'specs', `00${i}-part`);
+    await mkdir(folder, { recursive: true });
+    for (const name of ['spec.md', 'plan.md', 'tasks.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\nFR-00${i}: The system MUST be fast.\n\n${filler}`);
+  }
+  const tooLarge = 'Artifact archive exceeds 20 MB. Export one feature at a time.';
+  const tooLargeEs = 'Los documentos superan los 20 MB. Exporta una funcionalidad cada vez.';
+  await page.goto(workspace.url);
+  // Wait for the workspace itself, not the sample shown before it loads.
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/^# spec\.md\n\nFR-001/);
+  await page.getByRole('button', { name: '↓ Artifacts', exact: true }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveText(tooLarge + 'Dismiss');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toHaveText(tooLargeEs + 'Cerrar');
+
+  const view = await bindWorkspace(workspace.root).then(binding => binding.assess(null));
+  await page.goto(workspace.url + '/?export=1');
+  await page.getByRole('textbox').fill(JSON.stringify({ root: view.root, feature: view.feature, revision: view.assessment!.id, createdAt: view.assessment!.createdAt }));
+  await page.getByRole('button', { name: 'Download ZIP', exact: true }).click();
+  const status = page.getByRole('status');
+  await expect(status).toHaveText(tooLarge);
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(status).toHaveText(tooLargeEs);
+});
+
+test('the builder error follows a language switch', async ({ page, workspace }) => {
+  await page.goto(workspace.url);
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  for (let step = 0; step < 3; step++) await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
+  const alert = page.locator('.builder').getByRole('alert');
+  await expect(alert).toHaveText('Provide a name, purpose and at least one behavior.');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toHaveText('Indica nombre, objetivo y al menos un comportamiento.');
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(alert).toHaveText('Provide a name, purpose and at least one behavior.');
+  // A behavior line holding only a list marker is not a behavior.
+  await page.getByRole('button', { name: '1. Purpose', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Project name' }).fill('Bookings');
+  await page.getByRole('textbox', { name: 'What problem does it solve?' }).fill('Book a room.');
+  await page.getByRole('button', { name: '2. Behavior', exact: true }).click();
+  await page.getByRole('textbox', { name: 'What must it do?' }).fill('-\n* ');
+  await page.getByRole('button', { name: '4. Verification', exact: true }).click();
+  await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toHaveText('Indica nombre, objetivo y al menos un comportamiento.');
+});
+
 test('the local feature picker filters by keyboard and loads the chosen feature', async ({ page, workspace }) => {
   for (let i = 1; i <= 90; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);
   for (let i = 1; i <= 90; i++) for (const name of ['plan.md', 'tasks.md', 'design.md', 'research-plan.md', 'data-model.md']) await writeFile(join(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, name), '# Notes\n');

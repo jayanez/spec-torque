@@ -6,7 +6,7 @@ import { inFeatureScope } from '../core/artifacts.js';
 import { createProposal } from '../core/refine.js';
 import { checkScopeRequest, discoverWorkspace, readWorkspaceArtifactBytes } from './workspace.js';
 import { changedFeatures, hasFeature, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
-import { zipArtifactBytes } from '../web/archive.js';
+import { ARCHIVE_LIMIT, ArchiveError, zipArtifactBytes } from '../web/archive.js';
 import type { Assessment, PatchProposal } from '../core/types.js';
 
 interface AssessOptions { changed?: boolean; base?: string }
@@ -97,7 +97,7 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
         if (!bytes.equals(Buffer.from(decoded))) throw new Error('An artifact is not valid UTF-8.');
         if (decoded !== artifact.content) throw new StaleAssessmentError('An artifact changed. Refresh before exporting.');
         size += bytes.length;
-        if (size > 20_000_000) throw new Error('Artifact archive exceeds 20 MB. Export one feature at a time.');
+        if (size > ARCHIVE_LIMIT) throw new ArchiveError('tooLarge');
         files.push({ path: artifact.path, bytes });
       }
       return { archive: Buffer.from(zipArtifactBytes(files)).toString('base64') };
