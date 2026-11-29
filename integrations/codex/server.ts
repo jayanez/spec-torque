@@ -4,7 +4,9 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { bindWorkspace, StaleAssessmentError } from '../../src/node/scoped-review.js';
+import { scopedSelection } from '../../src/node/schemas.js';
 import { scopeRequest } from '../../src/node/host-scope.js';
+import { checkScopeRequest } from '../../src/node/workspace.js';
 
 const workspace = await bindWorkspace(process.env.SPECTORQUE_ROOT);
 const uri = 'ui://spectorque/viewer.html';
@@ -20,10 +22,10 @@ server.registerResource('SpecTorque viewer', uri, { mimeType }, async () => ({
   }],
 }));
 
-// The scope asked for when the viewer was opened; the viewer's first assessment uses it.
+// The scope asked for when the viewer was opened; the viewer's first assessment uses it. Later reads
+// carry the base the viewer received, so opening another viewer does not change an open one.
 let requested: { feature: string | null; changed: boolean; base?: string } = { feature: null, changed: false };
-// A changed-set read always uses the base the viewer was opened with.
-const changedRequest = (changed: boolean) => changed ? scopeRequest({ kind: 'changed', base: requested.base }) : {};
+const changedRequest = (changed: boolean | undefined, base: string | undefined) => changed ? scopeRequest({ kind: 'changed', base }) : {};
 
 server.registerTool('open_spectorque', {
   description: 'Open the SpecTorque viewer for the configured local worktree. Optionally open it on one feature (for example specs/001-booking) or on the features changed on the current branch.',
@@ -35,22 +37,26 @@ server.registerTool('open_spectorque', {
   annotations,
   _meta: { ui: { resourceUri: uri }, 'openai/ui': { entrypoints: [{ type: 'thread' }] } },
 }, async ({ feature, changed, base }) => {
+  try { checkScopeRequest({ feature, changed, base }); } catch (error) {
+    return { isError: true, content: [{ type: 'text', text: (error as Error).message }] };
+  }
   requested = { feature: feature ?? null, changed: Boolean(changed), ...(base ? { base } : {}) };
   return { content: [{ type: 'text', text: 'SpecTorque viewer opened.' }] };
 });
 
 server.registerTool('assess_worktree', {
   description: 'Load a local assessment into the SpecTorque viewer.',
-  inputSchema: z.object({ feature: z.string().max(4096).nullable(), initial: z.boolean().optional(), changed: z.boolean().optional() }),
+  inputSchema: z.object({ feature: z.string().max(4096).nullable(), initial: z.boolean().optional(), ...scopedSelection }),
   annotations,
   _meta: { ui: { visibility: ['app'] } },
-}, async ({ feature, initial, changed }) => {
+}, async ({ feature, initial, changed, base }) => {
   const isChanged = initial ? requested.changed : Boolean(changed);
+  const request = changedRequest(isChanged, initial ? requested.base : base);
   try {
-    const assessmentView = await workspace.assess(initial ? requested.feature : feature, changedRequest(isChanged));
+    const assessmentView = await workspace.assess(initial ? requested.feature : feature, request);
     return {
       content: [{ type: 'text', text: assessmentView.assessment ? 'Local assessment available in the viewer.' : 'Choose a feature in the viewer.' }],
-      _meta: { assessmentView: { ...assessmentView, changed: isChanged, ...changedRequest(isChanged) } },
+      _meta: { assessmentView: { ...assessmentView, changed: isChanged, ...request } },
     };
   } catch {
     return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed.' }] };
@@ -61,7 +67,7 @@ server.registerTool('preview_refinement', {
   description: 'Validate a proposed line replacement against the current local assessment.',
   inputSchema: z.object({
     feature: z.string().max(4096).nullable(),
-    changed: z.boolean().optional(),
+    ...scopedSelection,
     revision: z.string().regex(/^[a-f0-9]{64}$/),
     findingId: z.string().max(4096),
     replacement: z.string().max(20_000),
@@ -70,7 +76,7 @@ server.registerTool('preview_refinement', {
   _meta: { ui: { visibility: ['app'] } },
 }, async input => {
   try {
-    const proposal = await workspace.propose({ ...input, ...changedRequest(Boolean(input.changed)) });
+    const proposal = await workspace.propose({ ...input, ...changedRequest(input.changed, input.base) });
     return {
       content: [{ type: 'text', text: 'Review preview available in the viewer.' }],
       _meta: { proposal },

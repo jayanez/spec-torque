@@ -144,5 +144,13 @@ test('Codex viewer assesses every feature changed on the branch and hands that s
     await expect(viewer.getByText('Preview ready. The file is unchanged.')).toBeVisible();
     await viewer.getByText('Review in local workbench').click();
     expect(JSON.parse(await viewer.getByRole('textbox', { name: 'Review data' }).inputValue())).toMatchObject({ feature: null, changed: true, revision: expected.id });
+    // Narrowed to one changed feature, the packets name that feature alone, as the workbench requires.
+    await scope.selectOption('specs/001-a');
+    await expect(scope).toHaveValue('specs/001-a');
+    await expect(scope.locator('option')).toHaveText(['All documents', 'Changed on this branch', 'specs/001-a', 'specs/003-c']);
+    await viewer.getByText('Export in local workbench').click();
+    const narrowed = JSON.parse(await viewer.getByRole('textbox', { name: 'Export selection' }).inputValue());
+    expect(narrowed.feature).toBe('specs/001-a');
+    expect(narrowed).not.toHaveProperty('changed');
   } finally { await rm(root, { recursive: true, force: true }); }
 });

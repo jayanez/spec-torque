@@ -18,8 +18,7 @@ interface AssessmentView {
 }
 type LoadedView = AssessmentView & { assessment: Assessment };
 // Without a feature, a changed view assesses every changed feature; previews and packets name that set.
-const readsChanged = (view: AssessmentView) => view.changed && view.feature === null;
-const changedPacket = (view: AssessmentView) => readsChanged(view) ? { changed: true, ...(view.base ? { base: view.base } : {}) } : {};
+const changedPacket = (view: AssessmentView) => view.changed && view.feature === null ? { changed: true, ...(view.base ? { base: view.base } : {}) } : {};
 const SHOWN = 12;
 // Select values besides a feature ID: '' for All documents (or the feature prompt), and the branch's changes.
 const CHANGED = ':changed';
@@ -121,7 +120,7 @@ function refinement(view: LoadedView, finding: Finding) {
     try {
       const result = await request('tools/call', {
         name: 'preview_refinement',
-        arguments: { feature: view.feature, changed: readsChanged(view), revision: view.assessment.id, findingId: finding.id, replacement: input.value },
+        arguments: { feature: view.feature, ...changedPacket(view), revision: view.assessment.id, findingId: finding.id, replacement: input.value },
       }) as { isError?: boolean; _meta?: { proposal?: PatchProposal; stale?: boolean } };
       if (result?._meta?.stale) {
         feedback.textContent = label('The assessment changed. Refresh before reviewing this edit.', 'La evaluación cambió. Actualiza antes de revisar este cambio.');
@@ -220,7 +219,10 @@ function draw(view: AssessmentView) {
 
   if (!view.assessment) {
     report.replaceChildren(element('p', view.changed
-      ? label('No feature changed on this branch.', 'Ninguna funcionalidad cambió en esta rama.')
+      ? (view.features.length
+        ? label('The ' + view.features.length + ' features changed on this branch have more than ' + READ_LIMIT + ' documents. Choose one.',
+          'Las ' + view.features.length + ' funcionalidades cambiadas en esta rama tienen más de ' + READ_LIMIT + ' documentos. Elige una.')
+        : label('No feature changed on this branch.', 'Ninguna funcionalidad cambió en esta rama.'))
       : label('This worktree has ' + view.total + ' documents, more than ' + READ_LIMIT + ' assessed at once. Choose a feature.',
         'Este worktree tiene ' + view.total + ' documentos, más de ' + READ_LIMIT + ' a la vez. Elige una funcionalidad.')));
     return;
@@ -314,7 +316,7 @@ async function load(selected: string | null, initial = false) {
   status.classList.remove('screen-reader-only');
   status.textContent = label('Assessing local documents…', 'Analizando documentos locales…');
   try {
-    const result = await request('tools/call', { name: 'assess_worktree', arguments: initial ? { feature: null, initial: true } : { feature: selected, changed: changedMode } }) as {
+    const result = await request('tools/call', { name: 'assess_worktree', arguments: initial ? { feature: null, initial: true } : { feature: selected, changed: changedMode, ...(changedMode && current?.base ? { base: current.base } : {}) } }) as {
       isError?: boolean;
       _meta?: { assessmentView?: AssessmentView };
     };

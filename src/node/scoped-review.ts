@@ -2,8 +2,9 @@ import { isAbsolute } from 'node:path';
 import { realpath, stat } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { analyze } from '../core/analyze.js';
+import { inFeatureScope } from '../core/artifacts.js';
 import { createProposal } from '../core/refine.js';
-import { checkScopeRequest, discoverWorkspace, readScope, readWorkspaceArtifactBytes } from './workspace.js';
+import { checkScopeRequest, discoverWorkspace, readWorkspaceArtifactBytes } from './workspace.js';
 import { changedFeatures, indexWorkspace, type WorkspaceIndex } from './scope.js';
 import { zipArtifactBytes } from '../web/archive.js';
 import type { Assessment, PatchProposal } from '../core/types.js';
@@ -30,15 +31,21 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
     index ??= await indexWorkspace(root);
     const { feature } = selection;
     if (feature !== null && !index.features.some(item => item.id === feature)) throw new Error('The selected feature is unavailable. Refresh the workspace.');
-    const scope = selection.changed ? await readScope(index, selection) : await discoverWorkspace(root, { feature }, index);
+    let scope;
+    if (selection.changed) {
+      // A review or export of a changed set that has since emptied is stale, not broken.
+      const features = await changedFeatures(index, selection.base);
+      if (!features.length) throw new StaleAssessmentError('No feature changed on this branch. Refresh.');
+      scope = await discoverWorkspace(root, { features }, index);
+    } else scope = await discoverWorkspace(root, { feature }, index);
     return { scope, assessment: await analyze(scope) };
   }
 
   /**
    * Assesses one feature, every feature changed on the branch (`changed` without a feature), or
    * the whole worktree when it fits the read limit. With `changed`, the feature list narrows to
-   * features touched on the branch. A worktree too large for an unscoped read, or a branch with no
-   * changed feature, returns its features without an assessment, so a viewer can ask for one.
+   * features touched on the branch. A worktree or changed set too large for one read, or a branch
+   * with no changed feature, returns its features without an assessment, so a viewer can ask for one.
    */
   async function assess(feature: string, options?: AssessOptions): Promise<AssessmentView<Assessment>>;
   async function assess(feature: string | null, options?: AssessOptions): Promise<AssessmentView<Assessment | null>>;
@@ -46,7 +53,8 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
     const index = await indexWorkspace(root);
     const features = options.changed ? await changedFeatures(index, options.base) : index.features.map(item => item.id);
     const view = { root, feature, features, total: index.entries.length };
-    if (feature === null && (options.changed ? !features.length : index.entries.length > MAX_UNSCOPED)) return { ...view, assessment: null };
+    const unscoped = options.changed ? index.entries.filter(entry => features.some(id => inFeatureScope(entry, id))).length : index.entries.length;
+    if (feature === null && ((options.changed && !features.length) || unscoped > MAX_UNSCOPED)) return { ...view, assessment: null };
     // The changed set read from the features listed above, so git runs once per assessment.
     const assessment = feature === null && options.changed
       ? await analyze(await discoverWorkspace(root, { features }, index))
