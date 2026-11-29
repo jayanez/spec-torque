@@ -74,11 +74,16 @@ if (isolated) {
   });
 }
 Object.assign(env, { TERM: 'xterm-256color', COLORTERM: 'truecolor' });
-// Pre-accept workspace trust in the isolated profile, as documented for ~/.claude.json.
+// Pre-accept workspace trust in the isolated profile, as documented for ~/.claude.json: the key is
+// the folder the client starts in. Its exact spelling on Windows is undocumented, so both the
+// native and the forward-slash form are written; a mismatch fails the session and reports the key
+// the client saved (see session()).
+const projects = async () => JSON.parse(await readFile(configFile, 'utf8')).projects;
 async function trust(workspace) {
   if (!isolated) return;
   const config = JSON.parse(await readFile(configFile, 'utf8'));
-  config.projects[await realpath(workspace)] = { hasTrustDialogAccepted: true };
+  const path = await realpath(workspace);
+  for (const key of new Set([path, path.replaceAll('\\', '/')])) config.projects[key] = { hasTrustDialogAccepted: true };
   await writeFile(configFile, JSON.stringify(config));
 }
 const evidence = { zip: relative(process.cwd(), zip), sha256, claude: version, node: process.version, platform: `${process.platform}/${process.arch}`, osRelease: release(), profile: isolated ? 'isolated' : 'operator', modelPrompts: 0, cases: [], trustDialogs: [] };
@@ -159,16 +164,26 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
     for (const deadline = Date.now() + 60_000; Date.now() < deadline && !exited && !(started = await ready());) await delay(250);
     if (!started) assert.fail(`${name}: Claude Code showed neither its prompt nor the trust dialog${exited ? ` (${exitStatus})` : ''}\n${text()}`);
     if (trustPrompt.test(text())) {
-      // The isolated profile pre-accepts trust, so a dialog there means the key no longer matches.
-      if (isolated) assert.fail(`${name}: Claude Code asked for workspace trust that the isolated profile pre-accepted\n${text()}`);
-      // In the operator profile, "No, exit" is the default and an arrow sent before the dialog
-      // takes input is lost, so confirm only once the cursor is seen on "Yes".
+      // "No, exit" is the default and an arrow sent before the dialog takes input is lost,
+      // so confirm only once the cursor is seen on "Yes".
+      const dialog = text(), before = isolated ? Object.keys(await projects()) : [];
       evidence.trustDialogs.push(name);
       for (let i = 0; i < 20 && !trustYes.test(text()); i++) await key('\x1b[B', 250);
       assert.match(text(), trustYes, `${name}: could not select "Yes, I trust this folder"\n${text()}`);
       await key('\r', 500);
       for (let i = 0; i < 40 && !exited && trustPrompt.test(text()); i++) await delay(250);
       assert.ok(!exited && !trustPrompt.test(text()), `${name}: the trust dialog did not close${exited ? ` (${exitStatus})` : ''}\n${text()}`);
+      // The isolated profile pre-accepted trust, so the dialog means the key does not match.
+      // Fail, naming the key the client saved once trust was accepted.
+      if (isolated) {
+        let saved = [];
+        for (let i = 0; i < 20; i++) {
+          saved = Object.keys(await projects()).filter(key => !before.includes(key));
+          if (saved.length) break;
+          await delay(250);
+        }
+        assert.fail(`${name}: Claude Code asked for workspace trust that the isolated profile pre-accepted.\nPre-accepted: ${JSON.stringify(before)}\nSaved by the client: ${JSON.stringify(saved)}\n${dialog}`);
+      }
     }
     return await exercise({ see, absent, key, press, focus, propose, pane, text, frames });
   } finally {
