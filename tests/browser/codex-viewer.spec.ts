@@ -154,3 +154,28 @@ test('Codex viewer assesses every feature changed on the branch and hands that s
     expect(narrowed).not.toHaveProperty('changed');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test('Codex viewer names why the scope could not be assessed', async ({ page }) => {
+  const causes: [string | undefined, RegExp, RegExp][] = [
+    ['git', /needs a git work tree/, /necesita un work tree de git/],
+    ['base', /\$spec-view changed develop/, /\$spec-view changed develop/],
+    ['limit', /more than 500 documents/, /más de 500 documentos/],
+    ['feature', /feature is not in this worktree/, /funcionalidad seleccionada no está/],
+    [undefined, /Could not load the assessment/, /No se pudo cargar la evaluación/],
+  ];
+  const html = await viewerHtml();
+  for (const locale of ['en-US', 'es-ES']) for (const [reason, en, es] of causes) {
+    await page.setContent('<iframe id="viewer" style="width:900px;height:600px"></iframe>');
+    await page.evaluate(({ html, locale, reason }) => {
+      const frame = document.querySelector('iframe')!;
+      addEventListener('message', event => {
+        const message = event.data;
+        const reply = (result: unknown) => frame.contentWindow!.postMessage({ jsonrpc: '2.0', id: message.id, result }, '*');
+        if (message.method === 'ui/initialize') reply({ protocolVersion: '2026-01-26', hostContext: { locale } });
+        if (message.method === 'tools/call') reply({ isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed.' }], ...(reason ? { _meta: { scopeError: reason } } : {}) });
+      });
+      frame.srcdoc = html;
+    }, { html, locale, reason });
+    await expect(page.frameLocator('#viewer').locator('#status')).toHaveText(locale === 'es-ES' ? es : en);
+  }
+});

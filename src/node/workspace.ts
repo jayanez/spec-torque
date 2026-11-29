@@ -1,8 +1,8 @@
 import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, relative, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { classifyArtifact, contentHash, inFeatureScope, inPathScope, isFrameworkTemplate, TEMPLATES_NOT_ANALYZED } from '../core/artifacts.js';
-import { changedFeatures, indexWorkspace, type WorkspaceIndex } from './scope.js';
+import { classifyArtifact, contentHash, inFeatureScope, inPathScope, isFrameworkTemplate, READ_LIMIT, TEMPLATES_NOT_ANALYZED } from '../core/artifacts.js';
+import { changedFeatures, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import type { Artifact, ArtifactSet, PatchProposal } from '../core/types.js';
 function lexicalPath(root: string, path: string): string {
@@ -28,7 +28,6 @@ export interface DiscoveryScope {
   /** Root-relative folder or file prefixes (plus ancestor instructions). */
   paths?: string[];
 }
-const MAX_ARTIFACTS = 500;
 
 /** Reads the selected scope of a workspace. Discovery of the boundary itself never reads content. */
 export async function discoverWorkspace(root: string, scope: DiscoveryScope = {}, index?: WorkspaceIndex): Promise<ArtifactSet> {
@@ -38,8 +37,8 @@ export async function discoverWorkspace(root: string, scope: DiscoveryScope = {}
     (feature === null || inFeatureScope(entry, feature)) &&
     (!features || features.some(id => inFeatureScope(entry, id))) &&
     (!paths || inPathScope(entry, paths)));
-  if (selected.length > MAX_ARTIFACTS) {
-    throw new Error(`More than ${MAX_ARTIFACTS} artifacts in this scope (${selected.length}, ${workspace.features.length} features). Select a feature with --feature, or narrow with --path or --changed.`);
+  if (selected.length > READ_LIMIT) {
+    throw new ScopeError('limit', `More than ${READ_LIMIT} artifacts in this scope (${selected.length}, ${workspace.features.length} features). Select a feature with --feature, or narrow with --path or --changed.`);
   }
   const artifacts: Artifact[] = [];
   for (const entry of selected) {
@@ -57,6 +56,11 @@ export function checkScopeRequest(request: ScopeRequest): void {
   if (request.base !== undefined && !request.changed) throw new Error('A base revision requires changed.');
 }
 
+/** Rejects a feature ID that names no active (non-instruction) artifact in the index. */
+export function checkFeature(index: WorkspaceIndex, feature: string): void {
+  if (!index.entries.some(a => a.featureId === feature && a.role !== 'instructions')) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
+}
+
 /**
  * Turns invocation modifiers into a read. Modifiers only narrow: one of feature, paths or changed;
  * otherwise the index focus (a subfolder cwd) or the whole boundary.
@@ -71,7 +75,7 @@ export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {
   const template = [feature, ...(paths ?? []), focus].find(p => p && isFrameworkTemplate(p));
   if (template) throw new Error(`${template} is a template folder. ${TEMPLATES_NOT_ANALYZED}`);
   if (feature !== null) {
-    if (!index.entries.some(a => a.featureId === feature && a.role !== 'instructions')) throw new Error(`Unknown feature: ${feature}`);
+    checkFeature(index, feature);
     return discoverWorkspace(index.root, { feature }, index);
   }
   if (paths) return discoverWorkspace(index.root, { paths }, index);

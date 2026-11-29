@@ -1,4 +1,4 @@
-import { contentHash } from './artifacts.js';
+import { contentHash, samePaths } from './artifacts.js';
 import type { Artifact, ArtifactSet, Assessment, Evidence, Language } from './types.js';
 
 const reasons = {
@@ -124,8 +124,7 @@ export async function clarifyE12(
   const finding = assessment.findings.find(f => f.id === findingId && f.practiceId === 'E1.2');
   const anchor = finding?.evidence[0];
   const artifact = anchor && set.artifacts.find(a => a.path === anchor.path);
-  if (!anchor || !artifact || artifact.archived || set.artifacts.length !== assessment.artifacts.length ||
-      !set.artifacts.every((a, i) => a.path === assessment.artifacts[i].path)) return;
+  if (!anchor || !artifact || artifact.archived || !samePaths(set, assessment)) return;
 
   const scope = set.artifacts.filter(a => a.featureId === artifact.featureId && !a.archived);
   const snapshot = new Map(assessment.artifacts.map(a => [a.path, a]));

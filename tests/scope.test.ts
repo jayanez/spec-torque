@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { changedFeatures, indexWorkspace, loadScopeConfig, resolveImplicitRoot } from '../src/node/scope.js';
+import { changedFeatures, indexWorkspace, loadScopeConfig, resolveImplicitRoot, ScopeError } from '../src/node/scope.js';
 import { discoverWorkspace, readScope } from '../src/node/workspace.js';
 import { analyze, selectFeature } from '../src/core.js';
 
@@ -144,13 +144,17 @@ test('changed narrows to features touched on the branch, including uncommitted e
     await put(root, 'AGENTS.md', '# Agents\nChanged.\n');
     const index = await indexWorkspace(root);
     assert.deepEqual(await changedFeatures(index, 'main'), ['specs/002-feature', 'specs/003-feature']);
-    await assert.rejects(changedFeatures(index), /explicit base/);
+    // The advice names a form each surface accepts: --changed is a flag, so the CLI takes --base.
+    await assert.rejects(changedFeatures(index), (error: Error) => error instanceof ScopeError && error.reason === 'base' &&
+      error.message.includes('--changed --base develop') && error.message.includes('/spectorque --changed develop') && /\bbase\b.*MCP/.test(error.message) && !error.message.includes('--changed='));
+    await assert.rejects(changedFeatures(index, '--output=x'), (error: Error) => error instanceof ScopeError && error.reason === 'base');
+    await assert.rejects(changedFeatures(index, 'no-such-branch'), (error: Error) => error instanceof ScopeError && error.reason === 'base');
     await assert.rejects(changedFeatures(index, '--output=x'), /Invalid base/);
     const set = await readScope(index, { changed: true, base: 'main' });
     assert.ok(!set.artifacts.some(a => a.featureId === 'specs/001-feature'));
     await assert.rejects(readScope(index, { feature: 'specs/001-feature', changed: true }), /only one/);
     await assert.rejects(readScope(index, { paths: ['../x'] }), /relative/);
-    await assert.rejects(readScope(index, { feature: 'missing' }), /Unknown feature: missing/);
+    await assert.rejects(readScope(index, { feature: 'missing' }), (error: Error) => error instanceof ScopeError && error.reason === 'feature' && /Unknown feature: missing/.test(error.message));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -185,5 +189,13 @@ test('the Codex binding offers features without an unscoped read on large worktr
     const large = await binding.assess(null, { changed: true, base: 'main' });
     assert.deepEqual(large.features, ['specs/002-feature', 'specs/003-big']);
     assert.equal(large.assessment, null);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a read above the document limit is a scope error, so hosts can name it', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-limit-'));
+  try {
+    for (let i = 0; i <= 500; i++) await put(root, `specs/${String(i).padStart(3, '0')}-f/spec.md`, spec(String(i)));
+    await assert.rejects(readScope(await indexWorkspace(root)), (error: Error) => error instanceof ScopeError && error.reason === 'limit' && /More than 500/.test(error.message));
   } finally { await rm(root, { recursive: true, force: true }); }
 });

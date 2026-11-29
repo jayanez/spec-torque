@@ -107,6 +107,10 @@ export function selectFeature(set: ArtifactSet, feature: string | null): Artifac
   return { ...set, artifacts: set.artifacts.filter(artifact => inFeatureScope(artifact, feature)) };
 }
 
+/** Whether two artifact lists (sets or assessments) name the same documents in the same order. */
+export const samePaths = (a: { artifacts: readonly { path: string }[] }, b: { artifacts: readonly { path: string }[] }) =>
+  a.artifacts.length === b.artifacts.length && a.artifacts.every((item, i) => item.path === b.artifacts[i].path);
+
 /** Documents read at once. Larger work trees are read one feature (or folder) at a time. */
 export const READ_LIMIT = 500;
 /** Whether a whole work tree fits one read: an index with its entries, or a host's document total. */

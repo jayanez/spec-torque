@@ -10,7 +10,7 @@ import { analyze } from '../core/analyze.js';
 import { buildArtifacts } from '../core/builder.js';
 import { createProposal, applyProposal } from '../core/refine.js';
 import { changedPaths, indexWorkspace } from './scope.js';
-import { checkScopeRequest, type ScopeRequest, discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
+import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
@@ -36,8 +36,9 @@ export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
 export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}) {
   checkScopeRequest(preselected);
   const changed = Boolean(preselected.changed);
-  // Fail at start, not on the first browser read, without git or a usable base. An empty set is not
-  // an error here: the branch can still change while the server runs.
+  // Fail at start, not on the first browser read, for an unknown feature or without git or a usable
+  // base. An empty changed set is not an error here: the branch can still change while the server runs.
+  if (preselected.feature != null) checkFeature(await indexWorkspace(root), preselected.feature);
   if (changed) await changedPaths(root, preselected.base);
   const token = randomBytes(32).toString('hex');
   const builtWeb = new URL('../web-dist/', import.meta.url);
@@ -61,8 +62,8 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
         if (req.method === 'GET' && url.pathname === '/api/features') {
           const index = await indexWorkspace(root);
-          const feature = preselected.feature ?? null;
-          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: feature !== null && index.features.some(f => f.id === feature) ? feature : null, changed }); return;
+          // A preselected feature that has since vanished stays named, so its read fails visibly instead of widening to the whole tree.
+          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: preselected.feature ?? null, changed }); return;
         }
         if (req.method === 'GET' && url.pathname === '/api/workspace') {
           const feature = url.searchParams.get('feature');

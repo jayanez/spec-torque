@@ -205,6 +205,27 @@ test('the workbench rejects a preselection that combines a feature with the chan
   finally { await rm(outside, { recursive: true, force: true }); }
 });
 
+test('serve --feature rejects an unknown feature at start, and the workbench never widens a vanished one', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-preselect-'));
+  try {
+    await put(root, 'specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n');
+    await put(root, 'specs/002-b/spec.md', '# B\n\n- FR-001: The system MUST be fast.\n');
+    await assert.rejects(startServer(root, 0, { feature: 'specs/003-missing' }), /Unknown feature: specs\/003-missing\. List the feature IDs with spectorque features/);
+    // A feature removed while the server runs is reported, not replaced by the whole work tree.
+    const { server, url } = await startServer(root, 0, { feature: 'specs/002-b' });
+    try {
+      await rm(join(root, 'specs/002-b'), { recursive: true });
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const headers = { 'X-SpecTorque-Token': token };
+      const listed = await (await fetch(url + '/api/features', { headers })).json();
+      assert.equal(listed.preselected, 'specs/002-b');
+      const read = await fetch(url + '/api/workspace?feature=specs%2F002-b', { headers });
+      assert.equal(read.status, 400);
+      assert.match((await read.json()).error, /unavailable/);
+    } finally { server.close(); server.closeAllConnections(); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test('the Claude pane text matches the shared presentation helpers', async () => {
   const set = { name: 'Parity', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] };
   const assessment = await analyze(set);

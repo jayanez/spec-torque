@@ -117,3 +117,32 @@ test('the Codex server reads the changed set against the base the viewer carries
     assert.equal((await server.call('assess_worktree', { feature: null, changed: true })).isError, true);
   } finally { server.close(); await rm(root, { recursive: true, force: true }); }
 });
+
+test('the Codex server names why a scope could not be assessed, without the worktree path', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-codex-causes-'));
+  const plain = await mkdtemp(join(tmpdir(), 'spectorque-codex-plain-'));
+  const git = (...args: string[]) => promisify(execFile)('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: root });
+  await git('init', '-q');
+  for (const dir of [root, plain]) { await mkdir(join(dir, 'specs/001-a'), { recursive: true }); await writeFile(join(dir, 'specs/001-a/spec.md'), '# Spec\n\n- FR-001: The system MUST be fast.\n'); }
+  await git('add', '-A'); await git('commit', '-qm', 'base');
+  const server = await codexServer(root);
+  const outside = await codexServer(plain);
+  const failure = async (target: typeof server, args: unknown) => {
+    await target.call('open_spectorque', args);
+    const result = await target.call('assess_worktree', { feature: null, initial: true });
+    assert.equal(result.isError, true);
+    for (const dir of [root, plain]) assert.ok(!result.content[0].text.includes(dir), result.content[0].text);
+    return { reason: result._meta?.scopeError, text: result.content[0].text };
+  };
+  try {
+    const unknown = await failure(server, { feature: 'specs/009-missing' });
+    assert.equal(unknown.reason, 'feature');
+    assert.match(unknown.text, /specs\/009-missing/);
+    // No origin/HEAD and no base: the cause is the base, with a form that works.
+    const unbased = await failure(server, { changed: true });
+    assert.equal(unbased.reason, 'base');
+    assert.match(unbased.text, /base/);
+    assert.equal((await failure(server, { changed: true, base: 'no-such-branch' })).reason, 'base');
+    assert.equal((await failure(outside, { changed: true })).reason, 'git');
+  } finally { server.close(); outside.close(); await rm(root, { recursive: true, force: true }); await rm(plain, { recursive: true, force: true }); }
+});

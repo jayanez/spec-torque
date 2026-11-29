@@ -7,6 +7,7 @@ import { bindWorkspace, StaleAssessmentError } from '../../src/node/scoped-revie
 import { scopedSelection } from '../../src/node/schemas.js';
 import { scopeRequest } from '../../src/node/host-scope.js';
 import { checkScopeRequest } from '../../src/node/workspace.js';
+import { ScopeError } from '../../src/node/scope.js';
 
 const workspace = await bindWorkspace(process.env.SPECTORQUE_ROOT);
 const uri = 'ui://spectorque/viewer.html';
@@ -58,7 +59,13 @@ server.registerTool('assess_worktree', {
       content: [{ type: 'text', text: assessmentView.assessment ? 'Local assessment available in the viewer.' : 'Choose a feature in the viewer.' }],
       _meta: { assessmentView: { ...assessmentView, changed: isChanged, ...request } },
     };
-  } catch {
+  } catch (error) {
+    // A scope error names its cause with only the IDs and revisions given, so it is shown. Any other
+    // error (file system, git output) may carry absolute paths: it stays in the local server log.
+    if (error instanceof ScopeError) {
+      return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed: ' + error.message }], _meta: { scopeError: error.reason } };
+    }
+    console.error('SpecTorque assess_worktree:', error);
     return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed.' }] };
   }
 });

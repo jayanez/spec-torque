@@ -5,7 +5,7 @@ import { analyze } from '../core/analyze.js';
 import { inFeatureScope } from '../core/artifacts.js';
 import { createProposal } from '../core/refine.js';
 import { checkScopeRequest, discoverWorkspace, readWorkspaceArtifactBytes } from './workspace.js';
-import { changedFeatures, indexWorkspace, type WorkspaceIndex } from './scope.js';
+import { changedFeatures, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
 import { zipArtifactBytes } from '../web/archive.js';
 import type { Assessment, PatchProposal } from '../core/types.js';
 
@@ -30,7 +30,7 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
     checkScopeRequest(selection);
     index ??= await indexWorkspace(root);
     const { feature } = selection;
-    if (feature !== null && !index.features.some(item => item.id === feature)) throw new Error('The selected feature is unavailable. Refresh the workspace.');
+    if (feature !== null && !index.features.some(item => item.id === feature)) throw new ScopeError('feature', `The selected feature is unavailable: ${feature}. Refresh the workspace.`);
     let scope;
     if (selection.changed) {
       // A review or export of a changed set that has since emptied is stale, not broken.

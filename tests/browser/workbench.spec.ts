@@ -868,3 +868,22 @@ test('a sample is named in the view language, and its first edit compares with t
   // Only the edit is listed: the unedited sample is a baseline, not the user's work.
   await expect(page.locator('.history-row')).toHaveCount(1);
 });
+
+test('the previous assessment comes from the same documents, never from another local scope', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST respond as needed.\n');
+  await served(workspace.root, 'specs/001-first', async url => {
+    await page.goto(url);
+    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    const picker = page.getByRole('combobox', { name: 'Local workspace feature' });
+    await picker.fill('002');
+    await page.getByRole('option', { name: 'specs/002-second', exact: true }).click();
+    await expect(page.getByTitle('specs/002-second/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText(/^Engine \d+\.\d+\.\d+ · Rubric /)).toBeAttached();
+    await expect(page.getByText(/^Previous assessment:/)).toHaveCount(0);
+    // The same feature read again after an edit on disk compares with its own earlier assessment.
+    await writeFile(join(workspace.root, 'specs/002-second/spec.md'), 'FR-002: The second system MUST respond within 2 seconds.\n');
+    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByText(/^Previous assessment:/)).toBeVisible();
+  });
+});
