@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 — 2026-11-30
+
+Product version 0.3.1, engine 0.1.21, rubric `epic-heuristic-1`. Published as a prerelease (npm `next`, VS Code Marketplace pre-release, GitHub pre-release) for the pilot in #8, until the [stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) passes. The engine moved from 0.1.16 (0.3.0) to 0.1.21 through the engine entries below, which shipped as internal `develop` versions; the rubric is unchanged.
 
 - Workbench review, export and builder messages (#147, follow-up to #143): the `?review=1` and `?export=1` pages and the **Build a spec** error now follow a language switch, as the main error banner does since #143. Their messages are kept as catalog keys (invalid pasted data, an unreachable workbench, a rejected or saved change, a requested download) and re-rendered in the new language; server text stays verbatim. Artifact export refusals (an unsafe or duplicate path, an archive over 20 MB) now carry a stable code: the local server still answers in English and sends the code as the error's `reason`, and the workbench shows the refusal in English or Spanish, from the **Artifacts** download and from `?export=1`. The builder checks its required answers (a name, a purpose and one behavior) itself, so its message changes language too; the engine keeps the same check for every other caller. No engine change: engine and product versions unchanged (0.1.21, 0.3.0).
 
