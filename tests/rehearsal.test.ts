@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { calibrationItems, checkRenderings, leaked, liveItems, load, order, packet, page, presentationId, seed, type Attempt } from '../scripts/precision/rehearsal.js';
-import { RUN3_PROTOCOL_SHA256 } from '../scripts/precision/calibration/protocol.mjs';
+import { RUN_PROTOCOL_SHA256 } from '../scripts/precision/calibration/protocol.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const loaded = await load(root, 'live');
@@ -145,5 +145,16 @@ test('run-3 calibration items: 96 and 48, new, and refused until the run-3 freez
   const earlier = new Set([...loaded.calibration.items, ...loaded.calibration.reserve,
     ...byDefault.calibrationRun2.items, ...byDefault.calibrationRun2.reserve].map(sig));
   assert.ok([...run3.calibrationRun3!.items, ...run3.calibrationRun3!.reserve].every(i => !earlier.has(sig(i))));
-  if (RUN3_PROTOCOL_SHA256 === null) assert.throws(() => packet(run3, 'calibration-run3', 'R1', 1, cal), /not frozen/);
+  // Exercise both freeze states whatever is pinned now, then restore the pin.
+  const pinned = RUN_PROTOCOL_SHA256[3];
+  try {
+    RUN_PROTOCOL_SHA256[3] = null;
+    assert.throws(() => packet(run3, 'calibration-run3', 'R1', 1, cal), /not frozen/);
+    RUN_PROTOCOL_SHA256[3] = 'f'.repeat(64);
+    const p = packet(run3, 'calibration-run3', 'R1', 1, cal);
+    assert.equal(p.runProtocolSha256, 'f'.repeat(64));
+    assert.equal(p.seed, seed('f'.repeat(64), 'calibration-run3', 'R1', 1));
+  } finally {
+    RUN_PROTOCOL_SHA256[3] = pinned;
+  }
 });

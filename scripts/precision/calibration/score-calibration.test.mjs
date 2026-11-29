@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, existsSync, writeFileSync, appendFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bindKeys, checkPopulation, evaluate, kappa, kappaPasses, labelsOf, majority, parseRun, readSealed, seal,
+import { bindKeys, checkPopulation, checkReviewerModels, evaluate, fixtureVersion, kappa, kappaPasses, labelsOf, majority, parseRun, readSealed, seal,
   spanVerified, stripQuotes, unverifiedYes, RUNS } from './score-calibration.mjs';
-import { checkResumeClient, classifyR1, classifyR2, clientVersion, codexHeader, inspectImage, SCREEN_IMAGE, loadRecords, material, minimalEnv, nextAttempt, wellFormed } from './run-reviewer.mjs';
-import { FROZEN_PROTOCOL_SHA256, ITEM_COUNT, PROMPT_SHA256, RUN2_PROTOCOL_SHA256, RUN3_PROTOCOL_SHA256, orderKey, packetProblems, runOf, seedFor, sha256 } from './protocol.mjs';
+import { checkResumeClient, r2For, PINS, SCREEN_CANDIDATES, classifyR1, classifyR2, clientVersion, codexHeader, inspectImage, SCREEN_IMAGE, loadRecords, material, minimalEnv, nextAttempt, wellFormed } from './run-reviewer.mjs';
+import { FROZEN_PROTOCOL_SHA256, ITEM_COUNT, PHASES, PROMPT_SHA256, RUN2_PROTOCOL_SHA256, RUN_PROTOCOL_SHA256, orderKey, packetProblems, runOf, seedFor, sha256 } from './protocol.mjs';
 
 const edit = { action: 'edit', scope: 'target line', text: 'X MUST refresh within 500 ms.', note: null };
 const rec = obj => ({ final: true, wellFormed: true, raw: JSON.stringify(obj) });
@@ -254,9 +254,70 @@ test('run-3 phases: live prompt unchanged, seeds wait for the run-3 freeze', asy
   assert.equal(PROMPT_SHA256['calibration-run3'], PROMPT_SHA256.live, 'run 3 calibrates the live prompt');
   assert.deepEqual([runOf('calibration'), runOf('live'), runOf('reserve-run2'), runOf('calibration-run3')], [1, 1, 2, 3]);
   assert.equal(ITEM_COUNT['calibration-run3'], 96);
+  // Every phase names its run: an unsuffixed phase is run 1, a suffixed one has a seed base in RUN_PROTOCOL_SHA256.
+  for (const phase of PHASES) {
+    const n = runOf(phase);
+    assert.ok(n === 1 ? !/-run\d+$/.test(phase) : phase.endsWith(`-run${n}`), phase);
+    assert.ok(n in RUN_PROTOCOL_SHA256, phase);
+  }
+  // Exercise both freeze states whatever is pinned now, then restore the pin.
+  const pinned = RUN_PROTOCOL_SHA256[3];
   const p = { phase: 'calibration-run3', reviewer: 'R1', run: 1, seed: 'x', protocolSha256: FROZEN_PROTOCOL_SHA256,
     runProtocolSha256: 'y', prompt: '', items: [] };
-  if (RUN3_PROTOCOL_SHA256 === null) assert.ok(packetProblems(p).some(m => /run 3 is not frozen/.test(m)));
+  try {
+    RUN_PROTOCOL_SHA256[3] = null;
+    assert.ok(packetProblems(p).some(m => /run 3 is not frozen/.test(m)));
+    RUN_PROTOCOL_SHA256[3] = 'f'.repeat(64);
+    assert.ok(packetProblems(p).some(m => /not built from the frozen run-3 pre-registration/.test(m)));
+    assert.ok(!packetProblems({ ...p, runProtocolSha256: 'f'.repeat(64) }).some(m => /run-3|run 3/.test(m)));
+    assert.notEqual(seedFor('calibration-run3', 'R1', 1), seedFor('calibration-run2', 'R1', 1));
+  } finally {
+    RUN_PROTOCOL_SHA256[3] = pinned;
+  }
+});
+
+test('fixture version per phase matches the committed fixtures', () => {
+  assert.deepEqual(PHASES.filter(p => p !== 'live').map(fixtureVersion), ['e12-calibration/1', 'e12-calibration/1',
+    'e12-calibration-run2/1', 'e12-calibration-run2/1', 'e12-calibration-run3/1', 'e12-calibration-run3/1']);
+  for (const [file, phase] of [['calibration', 'calibration'], ['calibration-run2', 'reserve-run2'], ['calibration-run3', 'reserve-run3']]) {
+    const fixture = JSON.parse(readFileSync(new URL(`../../../tests/fixtures/e12/${file}.json`, import.meta.url), 'utf8'));
+    assert.equal(fixture.version, fixtureVersion(phase), file);
+  }
+});
+
+test('R2 selection: run 3 uses only the pinned candidate and never a screening one', () => {
+  const luna = 'gpt-6-luna:high';
+  assert.throws(() => r2For('R2', 'calibration-run3', undefined, null), /RUN3_R2 is not pinned/);
+  assert.throws(() => r2For('R2', 'reserve-run3', luna, luna), /--screen is for exploratory/);
+  assert.equal(r2For('R2', 'calibration-run3', undefined, luna), SCREEN_CANDIDATES[luna]);
+  assert.equal(r2For('R2', 'reserve-run2', luna, null), SCREEN_CANDIDATES[luna]);
+  assert.equal(r2For('R2', 'calibration-run2', undefined, luna), null);
+  assert.equal(r2For('R1', 'calibration-run3', undefined, null), null);
+});
+
+test('scoring refuses runs whose reviewer models differ or, in run 3, are not the pinned R2', () => {
+  const luna = 'gpt-6-luna:high', astra = 'gpt-6.2-astra:medium';
+  const models = (r2 = ['gpt-6-luna']) => Object.fromEntries(RUNS.map(r => [r, r.startsWith('R1') ? ['claude-sonnet-5-5'] : r2]));
+  assert.doesNotThrow(() => checkReviewerModels(models(), 'calibration-run2', null));
+  assert.doesNotThrow(() => checkReviewerModels(models(), 'calibration-run3', luna));
+  assert.throws(() => checkReviewerModels({ ...models(), 'R2-run3': ['gpt-6.2-astra'] }, 'calibration-run3', luna), /expected one model/);
+  assert.throws(() => checkReviewerModels(models(), 'reserve-run3', astra), /expected the pinned gpt-6.2-astra/);
+  assert.throws(() => checkReviewerModels(models(), 'calibration-run3', null), /not pinned/);
+  assert.throws(() => checkReviewerModels({ ...models(), 'R1-run2': ['claude-other'] }, 'calibration', null), /R1: runs name/);
+});
+
+test('resume refuses records from another model or R2 effort', () => {
+  const image = `sha256:${'a'.repeat(64)}`, version = 'codex-cli 0.170.0';
+  const rec = { reviewer: 'R2', image, clientVersion: version, imagePinnedById: true, model: 'gpt-6-luna', meta: { effort: 'high' } };
+  const luna = SCREEN_CANDIDATES['gpt-6-luna:high'];
+  assert.doesNotThrow(() => checkResumeClient([rec], 'raw', 'R2', version, image, luna));
+  assert.throws(() => checkResumeClient([rec], 'raw', 'R2', version, image, SCREEN_CANDIDATES['gpt-6.2-astra:medium']), /other than gpt-6.2-astra/);
+  assert.throws(() => checkResumeClient([rec], 'raw', 'R2', version, image, PINS.R2), /model or effort/);
+  assert.doesNotThrow(() => checkResumeClient([{ image: null, clientVersion: 'x', model: PINS.R1.model }], 'raw', 'R1', 'x', null, PINS.R1));
+});
+
+test('an unreadable done.json names its run', () => {
+  assert.throws(() => parseRun('R2-run2', Buffer.from(''), Buffer.from('{"raw'), { items: [] }, 'x'), /R2-run2: done.json is not valid JSON/);
 });
 
 test('R2 verifies the client in the resolved screening image without pulling or using the network', () => {

@@ -41,6 +41,20 @@ export const SCREEN_CANDIDATES = { 'gpt-6-luna:high': { model: 'gpt-6-luna', eff
  */
 export const RUN3_R2 = null;
 
+/**
+ * Model and effort R2 runs with for this packet: the screening candidate, the pinned run-3 candidate, or null for
+ * the default PINS.R2. Refuses --screen on a gated run-3 packet and run-3 R2 calls until RUN3_R2 is pinned.
+ */
+export function r2For(reviewer, phase, screenKey, run3R2 = RUN3_R2) {
+  if (reviewer !== 'R2') return null;
+  if (runOf(phase) === 3) {
+    if (screenKey) throw new Error('--screen is for exploratory runs; run-3 packets use the pinned RUN3_R2.');
+    if (!SCREEN_CANDIDATES[run3R2]) throw new Error('Run 3 is not frozen: RUN3_R2 is not pinned.');
+    return SCREEN_CANDIDATES[run3R2];
+  }
+  return screenKey ? SCREEN_CANDIDATES[screenKey] : null;
+}
+
 /** Serialises one item with the names and order the prompt uses. */
 export function material(item) {
   const r = item.response;
@@ -103,7 +117,7 @@ export function inspectImage(tag, spawn = spawnSync) {
   const p = spawn('docker', ['image', 'inspect', tag, '--format', '{{.Id}}'], { encoding: 'utf8' });
   const id = p.stdout?.trim();
   if (p.status !== 0 || !/^sha256:[a-f0-9]{64}$/.test(id ?? '')) {
-    const detail = p.status === 0 ? 'missing or invalid image ID' : probeFailure(p);
+    const detail = p.status === 0 ? `missing or invalid image ID (got "${id ?? ''}")` : probeFailure(p);
     throw new Error(`Cannot resolve Docker image ${tag}: ${detail}.`);
   }
   return id;
@@ -155,7 +169,9 @@ export function loadRecords(rawFile, validate = () => {}) {
       if (i === lines.length - 1) {
         // Torn final line from an interrupted append: drop it; the call it recorded is redone.
         validate(records);
-        truncateSync(rawFile, bytes.lastIndexOf(0x0a) + 1);
+        const keep = bytes.lastIndexOf(0x0a) + 1;
+        console.error(`${rawFile}: dropping a torn final record on line ${i + 1} (${bytes.length - keep} bytes, sha256 ${sha256(bytes.subarray(keep))}); its call is redone.`);
+        truncateSync(rawFile, keep);
         return records;
       }
       throw new Error(`${rawFile}: corrupt record on line ${i + 1}.`);
@@ -166,13 +182,16 @@ export function loadRecords(rawFile, validate = () => {}) {
   return records;
 }
 
-/** Refuses to mix records whose executed clients cannot be matched to this run. */
-export function checkResumeClient(records, rawFile, reviewer, version, image) {
+/** Refuses to mix records whose executed clients, models or (for R2) efforts cannot be matched to this run. */
+export function checkResumeClient(records, rawFile, reviewer, version, image, pins = null) {
   if (reviewer === 'R2' && records.some(r => r.imagePinnedById !== true)) {
     throw new Error(`${rawFile} contains legacy R2 records without verified image pinning. Preserve them for independent verification; use a separate directory for a new run.`);
   }
   if (records.some(r => r.image !== image || r.clientVersion !== version)) {
     throw new Error(`${rawFile} belongs to a different client version or image. Restore the recorded client and image before resuming.`);
+  }
+  if (pins && records.some(r => r.model !== pins.model || (reviewer === 'R2' && r.meta?.effort !== pins.effort))) {
+    throw new Error(`${rawFile} holds records from a model or effort other than ${pins.model} at ${pins.effort}; use a separate directory.`);
   }
 }
 
@@ -206,10 +225,7 @@ function main() {
     if (problems.length) throw new Error(`Packet rejected: ${problems.join('; ')}.`);
   } else if (packet.reviewer !== reviewer) throw new Error(`Packet is for ${packet.reviewer}, not ${reviewer}.`);
   // Run 3 replaces R2's model and effort with the pinned candidate; it is a gated run, not a screening one.
-  const run3 = reviewer === 'R2' && runOf(packet.phase) === 3;
-  if (run3 && values.screen) throw new Error('--screen is for exploratory runs; run-3 packets use the pinned RUN3_R2.');
-  if (run3 && !SCREEN_CANDIDATES[RUN3_R2]) throw new Error('Run 3 is not frozen: RUN3_R2 is not pinned.');
-  const r2 = screen ?? (run3 ? SCREEN_CANDIDATES[RUN3_R2] : null);
+  const r2 = r2For(reviewer, packet.phase, values.screen);
   const out = resolve(values.out);
   mkdirSync(out, { recursive: true });
   const lockFile = join(out, '.lock');
@@ -233,7 +249,7 @@ function main() {
     if (records.some(r => Boolean(r.dryRun) !== dry)) throw new Error(`${rawFile} mixes dry and official records; use a separate directory.`);
     if (records.some(r => (r.screen ?? null) !== (values.screen ?? null))) throw new Error(`${rawFile} mixes screening and other records; use a separate directory.`);
     if (records.some(r => r.packetSha256 !== packetSha || r.reviewer !== reviewer)) throw new Error(`${rawFile} belongs to a different packet or reviewer.`);
-    checkResumeClient(records, rawFile, reviewer, version, image);
+    checkResumeClient(records, rawFile, reviewer, version, image, reviewer === 'R2' ? (r2 ?? PINS.R2) : PINS.R1);
   });
   const items = dry ? packet.items.slice(0, 2) : packet.items;
   const promptSha = sha256(packet.prompt);
@@ -277,7 +293,7 @@ function main() {
     const finals = loadRecords(rawFile).filter(r => r.final);
     const ids = new Set(finals.map(r => r.id));
     if (finals.length !== items.length || ids.size !== items.length || !items.every(i => ids.has(i.id))) throw new Error('Run incomplete or inconsistent: expected exactly one final record per packet item.');
-    const summary = { reviewer, screen: values.screen ?? undefined, phase: packet.phase, run, packet: resolve(values.packet), packetSha256: packetSha, promptSha256: promptSha,
+    const summary = { reviewer, screen: values.screen ?? undefined, r2: r2 ?? undefined, phase: packet.phase, run, packet: resolve(values.packet), packetSha256: packetSha, promptSha256: promptSha,
       clientVersion: version, image, items: items.length, malformed: finals.filter(r => !r.wellFormed).length,
       retried: finals.filter(r => r.attempt === 2).length, rawSha256: sha256(body), finishedAt: new Date().toISOString() };
     writeFileSync(`${doneFile}.tmp`, JSON.stringify(summary, null, 2) + '\n');

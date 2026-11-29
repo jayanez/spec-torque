@@ -14,7 +14,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ITEM_COUNT, LABELS, LANGUAGES, packetProblems, PHASES, RUNS, runOf, sha256 } from './protocol.mjs';
+import { ITEM_COUNT, LABELS, LANGUAGES, packetProblems, PHASES, REVIEWERS, RUNS, runOf, sha256 } from './protocol.mjs';
+import { RUN3_R2, SCREEN_CANDIDATES } from './run-reviewer.mjs';
 
 export { RUNS, LABELS };
 export const GATES = { kappa: 0.80, accuracy: 0.90, instability: 0.10, undefinedKappaAgreement: 0.90 };
@@ -127,7 +128,9 @@ export const verifySeal = results => { readSealed(results); };
 // ---------------------------------------------------------------- runs and population
 
 function checkedDone(run, rawBytes, doneBytes) {
-  const done = JSON.parse(doneBytes.toString('utf8'));
+  let done;
+  try { done = JSON.parse(doneBytes.toString('utf8')); }
+  catch (e) { throw new Error(`${run}: done.json is not valid JSON: ${e.message}`); }
   if (done?.rawSha256 !== sha256(rawBytes)) throw new Error(`${run}: raw.jsonl does not match done.json.`);
   return done;
 }
@@ -160,6 +163,25 @@ export function parseRun(run, rawBytes, doneBytes, packet, packetSha) {
     retried: finals.filter(r => r.attempt === 2).length, transportFailures: lines.reduce((s, r) => s + (r.transportFailures ?? 0), 0),
     models: [...new Set(finals.map(r => r.model))] };
   return { records: new Map(finals.map(r => [r.id, r])), stats };
+}
+
+/** Fixture version that holds the keys for a phase. */
+export const fixtureVersion = phase => (runOf(phase) === 1 ? 'e12-calibration/1' : `e12-calibration-run${runOf(phase)}/1`);
+
+/**
+ * Each reviewer's three runs must come from one model; in run 3, R2's must be the pinned RUN3_R2 candidate.
+ * `models` maps each run (R1-run1 …) to the models its final records name.
+ */
+export function checkReviewerModels(models, phase, run3R2 = RUN3_R2) {
+  for (const reviewer of REVIEWERS) {
+    const seen = new Set(RUNS.filter(r => r.startsWith(reviewer)).flatMap(r => models[r]));
+    if (seen.size !== 1) throw new Error(`${reviewer}: runs name ${seen.size ? [...seen].join(', ') : 'no model'}, expected one model.`);
+    if (reviewer === 'R2' && runOf(phase) === 3) {
+      const pinned = SCREEN_CANDIDATES[run3R2]?.model;
+      if (!pinned) throw new Error('Run 3 is not frozen: RUN3_R2 is not pinned.');
+      if (!seen.has(pinned)) throw new Error(`R2: run-3 records name ${[...seen][0]}, expected the pinned ${pinned}.`);
+    }
+  }
 }
 
 /** The six packets must follow the protocol and share one population: same IDs and identical item material. */
@@ -269,11 +291,11 @@ function main() {
   }
   checkPopulation(packets, values.phase);
   const parsed = Object.fromEntries(RUNS.map(run => [run, parseRun(run, sealed[`${run}/raw.jsonl`], sealed[`${run}/done.json`], packets[run], packetShas[run])]));
+  checkReviewerModels(Object.fromEntries(RUNS.map(run => [run, parsed[run].stats.models])), values.phase);
   // Keys and the item map are read only after the seal, packets and runs are verified.
   const map = JSON.parse(readFileSync(join(values.packets, 'operator', 'item-map.json'), 'utf8'));
   const fixture = JSON.parse(readFileSync(values.fixture, 'utf8'));
-  const n = runOf(values.phase);
-  const expectedFixture = n === 1 ? 'e12-calibration/1' : `e12-calibration-run${n}/1`;
+  const expectedFixture = fixtureVersion(values.phase);
   if (fixture.version !== expectedFixture) throw new Error(`Fixture ${fixture.version} does not match phase ${values.phase}.`);
   const items = bindKeys(packets['R1-run1'].items, map, values.phase.startsWith('calibration') ? fixture.items : fixture.reserve);
   const runs = Object.fromEntries(RUNS.map(run => [run, parsed[run].records]));
