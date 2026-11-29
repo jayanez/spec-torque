@@ -208,7 +208,35 @@ test('the Codex server keeps other errors generic and logs them locally, since t
     assert.equal(result.isError, true);
     assert.equal(result.content[0].text, 'The requested scope could not be assessed.');
     assert.equal(result._meta?.scopeError, undefined);
+    // Opening reads the file system too, so its other errors stay generic as well.
+    const open = await server.call('open_spectorque', { feature: 'specs/001-a' });
+    assert.equal(open.isError, true);
+    assert.equal(open.content[0].text, 'The viewer was not opened, because the requested scope cannot be read.');
+    assert.equal(open._meta?.scopeError, undefined);
     await new Promise(done => setTimeout(done, 100));
     assert.match(server.stderr(), /SpecTorque assess_worktree:/);
+    assert.match(server.stderr(), /SpecTorque open_spectorque:/);
+  } finally { server.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test('the Codex preview tells a stale assessment from a rejected wording, and neither is a scope error', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-codex-preview-'));
+  await mkdir(join(root, 'specs/001-a'), { recursive: true });
+  await writeFile(join(root, 'specs/001-a/spec.md'), '# Spec\n\n- FR-001: The system MUST be fast.\n');
+  const server = await codexServer(root);
+  try {
+    const view = (await server.call('assess_worktree', { feature: 'specs/001-a' }))._meta.assessmentView;
+    const finding = view.assessment.findings.find((f: { evidence: { text: string }[] }) => f.evidence[0]?.text.includes('fast'));
+    const preview = (revision: string, replacement: string) => server.call('preview_refinement', { feature: 'specs/001-a', revision, findingId: finding.id, replacement });
+    const stale = await preview('0'.repeat(64), '- FR-001: The system MUST respond within 2 seconds.');
+    assert.equal(stale.isError, true);
+    assert.equal(stale._meta.stale, true);
+    assert.equal(stale._meta.scopeError, undefined);
+    // Dropping the requirement ID is rejected by the preservation checks.
+    const rejected = await preview(view.assessment.id, 'The system MUST respond within 2 seconds.');
+    assert.equal(rejected.isError, true);
+    assert.equal(rejected._meta.stale, false);
+    assert.equal(rejected._meta.scopeError, undefined);
+    assert.equal(rejected.content[0].text, 'The change could not be previewed.');
   } finally { server.close(); await rm(root, { recursive: true, force: true }); }
 });

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { changedFeatures, hasFeature, indexWorkspace, loadScopeConfig, resolveImplicitRoot, ScopeError } from '../src/node/scope.js';
 import { discoverWorkspace, readScope } from '../src/node/workspace.js';
+import { startServer } from '../src/node/server.js';
 import { analyze, selectFeature } from '../src/core.js';
 
 const exec = promisify(execFile);
@@ -215,6 +216,17 @@ test('a feature exists only with an active specification, for every read and hos
     // A plan without a specification is still read as a folder.
     assert.deepEqual((await readScope(index, { paths: ['specs/002-plan-only'] })).artifacts.map(a => a.path).filter(p => p.startsWith('specs/')), ['specs/002-plan-only/plan.md']);
     await assert.rejects(cli(root, 'serve', '--root', root, '--port', '0', '--feature', 'specs/002-plan-only'), (e: any) => /Unknown feature: specs\/002-plan-only/.test(e.stderr));
+    // A running workbench applies the same rule to a feature it reads later.
+    const { server, url, token } = await startServer(root, 0);
+    try {
+      for (const id of ['specs/002-plan-only', 'specs/archive/003-old']) {
+        const response = await fetch(url + '/api/workspace?feature=' + encodeURIComponent(id), { headers: { 'X-SpecTorque-Token': token } });
+        assert.equal(response.status, 400, id);
+        const body = await response.json();
+        assert.equal(body.reason, 'feature', id);
+        assert.match(body.error, /no longer in this work tree/);
+      }
+    } finally { await new Promise<void>(done => { server.close(() => done()); server.closeAllConnections(); }); }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -230,8 +242,12 @@ test('invalid configuration, deep nesting and oversized files are scope errors w
     await assert.rejects(indexWorkspace(root), (error: Error) => cause('config')(error) && !error.message.includes('Ignore') && /include, submodules/.test(error.message));
     await put(root, '.spectorque.json', '{');
     await assert.rejects(indexWorkspace(root), (error: Error) => cause('config')(error) && error.cause instanceof SyntaxError);
-    await chmod(join(root, '.spectorque.json'), 0o000);
-    await assert.rejects(indexWorkspace(root), (error: Error) => cause('config')(error) && error.cause instanceof Error);
+    // Windows has no unreadable mode, and root reads any file.
+    if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+      await chmod(join(root, '.spectorque.json'), 0o000);
+      await assert.rejects(indexWorkspace(root), (error: Error) => cause('config')(error) && error.cause instanceof Error);
+      await chmod(join(root, '.spectorque.json'), 0o600);
+    }
     await unlink(join(root, '.spectorque.json'));
     await put(root, 'specs/001-feature/spec.md', spec('big') + 'x'.repeat(1_000_001));
     await assert.rejects(readScope(await indexWorkspace(root), { feature: 'specs/001-feature' }), cause('size'));
