@@ -87,13 +87,17 @@ test('scope choices keep a current folder or based branch scope selectable', () 
 test('VS Code lists the remembered scope first, marked current, with the shared labels', async () => {
   const { scopeItems } = await import('../integrations/vscode/src/scope-items.js');
   const listing = { total: 12, features: [{ id: 'specs/001-a', layout: true }, { id: 'specs/066-b', layout: true }, { id: 'docs/notes', layout: false }] };
-  assert.deepEqual(scopeItems(listing, undefined).map(i => [i.label, i.description]), [['All documents', undefined], ['Changed on this branch', 'Features changed since the default branch'], ['specs/001-a', undefined], ['specs/066-b', undefined], ['Other · docs/notes', undefined]]);
+  assert.deepEqual(scopeItems(listing, undefined).map(i => [i.label, i.description]), [['All documents', undefined], ['Changed on this branch', 'Features changed since the default branch'], ['Changed on this branch, against another base…', 'Name the base branch, as --changed <base> does'], ['specs/001-a', undefined], ['specs/066-b', undefined], ['Other · docs/notes', undefined]]);
   const remembered = scopeItems(listing, 'f:specs/066-b');
   assert.deepEqual([remembered[0].label, remembered[0].value, remembered[0].description], ['specs/066-b', 'f:specs/066-b', 'current']);
   assert.equal(remembered.filter(i => i.value === 'f:specs/066-b').length, 1);
   assert.deepEqual(scopeItems(listing, 'all')[0], { label: 'All documents', value: 'all', category: 'Scope', description: 'current' });
   // The changed set is a scope of its own, so it can be the remembered one.
   assert.deepEqual(scopeItems(listing, 'changed')[0], { label: 'Changed on this branch', value: 'changed', category: 'Scope', description: 'current' });
+  // #146: a changed set against a named base is remembered and listed like the other scopes.
+  const based = scopeItems(listing, 'c:develop');
+  assert.deepEqual(based[0], { label: 'Changed on this branch (vs develop)', value: 'c:develop', category: 'Scope', description: 'current' });
+  assert.equal(based.filter(i => i.value === 'c:develop').length, 1);
   // Above the read limit there is no All documents entry, so a remembered "all" marks nothing.
   assert.equal(scopeItems({ ...listing, total: 900 }, 'all').some(i => i.description === 'current'), false);
 });
@@ -104,4 +108,14 @@ test('VS Code starts the workbench on the chosen scope: everything, one feature,
   assert.deepEqual(serveArgs('/r', 'all'), base);
   assert.deepEqual(serveArgs('/r', 'f:specs/001-a'), [...base, '--feature', 'specs/001-a']);
   assert.deepEqual(serveArgs('/r', 'changed'), [...base, '--changed']);
+  assert.deepEqual(serveArgs('/r', 'c:develop'), [...base, '--changed', '--base', 'develop']);
+});
+
+test('VS Code lists features for the chosen scope, with the base a changed set names (#146)', async () => {
+  const { featureArgs, OTHER_BASE } = await import('../integrations/vscode/src/scope-items.js');
+  assert.deepEqual(featureArgs('/r'), ['features', '/r', '--json']);
+  assert.deepEqual(featureArgs('/r', 'changed'), ['features', '/r', '--json', '--changed']);
+  assert.deepEqual(featureArgs('/r', 'c:develop'), ['features', '/r', '--json', '--changed', '--base', 'develop']);
+  assert.deepEqual(featureArgs('/r', 'f:specs/001-a'), ['features', '/r', '--json']);
+  assert.equal(OTHER_BASE + 'develop', 'c:develop');
 });
