@@ -283,28 +283,33 @@ output: raw labels, adjudications and bounds are published separately.
   content, through the REST code search API in search order:
   - EN: `"#### Scenario:" "**THEN**" path:openspec/specs`, `"### Scenario:" "THEN" filename:spec.md`;
   - ES: `"#### Escenario:" filename:spec.md`, `"**CUANDO**" "**ENTONCES**" filename:spec.md`,
-    `"#### Scenario:" "**ENTONCES**"`.
+    `"#### Scenario:" "**ENTONCES**"`, `"### Escenario:" filename:spec.md`,
+    `"**DADO**" "**ENTONCES**" filename:spec.md`, `"Escenario:" "ENTONCES" path:specs`.
 
-  The queries carry no cue word, so selection is not tuned to the rule.
+  The queries carry no cue word, so selection is not tuned to the rule. The last three ES queries
+  widen the Spanish selection (owner decision 2). They are fixed here and never adjusted after any
+  result is seen.
 - **Eligibility.** Public, non-fork, not archived, MIT or Apache-2.0. One repository per owner.
   Each is pinned to its default-branch head SHA.
 - **Exclusions.** Every repository and owner in `fixtures/precision/*-sources.json` (including
   `h63-dev-sources.json` and `r52-dev-sources.json`), every root of the development data, and the
   pilot repository owner.
-- **Size.** Up to 300 repositories per language. The list is committed in
-  `fixtures/precision/h63-sources.json`.
+- **Size.** Up to 300 English and 600 Spanish repositories, taken in query order and then search
+  order. The list is committed in `fixtures/precision/h63-sources.json`.
 - **Opening.** The set is opened once. If either language has fewer than 100 lineages with an
-  entering hit, its bound fails. Spanish receives no weaker control
+  entering hit, its bound fails and H63 stops: the selection is not widened again. The wider
+  Spanish selection adds data, not a weaker control; Spanish keeps the same bound and lineage floor
   ([constitution](../CONSTITUTION.md) §9).
 - **Packet.** Built by `scripts/precision/exceptional-packet.ts`. It holds no engine output, key or
   hypothesis. Draw seed 42064 for B, 42065 for M.
 
 ## Labeling and adjudication
 
-- **Labelers.** Two reviewers who did not write the rule. Each labels every item independently and
-  blind to engine output, the key, this hypothesis and the other's labels. Each reads every item in
-  full and quotes its last line, which is checked against the packet.
-- **Adjudication.** A third, independent adjudicator resolves every disagreement and every
+- **Labelers.** Two new agent sessions that did not write the rule, as in #52 (owner decision 5).
+  Each labels every item independently and blind to engine output, the key, this hypothesis and
+  the other's labels. Each reads every item in full and quotes its last line, which is checked
+  against the packet.
+- **Adjudication.** A third, independent agent session resolves every disagreement and every
   `unknown`, blind in the same way. The author never labels or adjudicates.
 - **Audit.** The owner audits a sample.
 - **Reporting.** EN and ES are reported separately.
@@ -369,20 +374,20 @@ boundary the comparator already carries codes, so no field is ignored.
   (`[--port <n>]`), including inside code spans. A step containing any of these does not count.
 - Observability is a closed deny list plus a length floor, not a semantic judgment. An outcome
   such as `THEN it fails` (2 words) is not counted, and an unlisted vague outcome is counted.
-- The labelers may be agent sessions of one model family, as in #52. That is a known limit unless
-  the owner requires other reviewers.
+- The labelers and the adjudicator are agent sessions that may share one model family, as in #52.
+  The owner accepted this as a known limit; the owner's sample audit is the only human check.
 
-## Open questions for the owner
+## Owner decisions (2026-11-29)
 
-1. **Limit.** Is ≤10% per language right for the false-signal bounds? E3.3 can only reach
-   `partial`, and the acceptance bound in the precision process is 10%. Or should the limit be
-   ≤5%? At 100 lineages that allows at most 1 false signal.
-2. **Spanish power.** Earlier Spanish fresh sets held 3 or 4 repositories per query. If the ES set
-   has fewer than 100 lineages with an entering hit, B-ES fails and H63 stops (§9). Is that the
-   intended outcome, or should the selection widen before the candidate, with different queries or
-   more than 300 repositories?
-3. **Misses.** Report-only (proposed), or a gated bound?
-4. **Evidence line.** The scenario heading (proposed: it names the case and is one stable line per
-   scenario), or the outcome step?
-5. **Reviewers.** Are two new agent sessions plus an independent agent adjudicator acceptable as
-   "reviewers other than the author", as in #52? Or should the labelers be people?
+The owner settled the five open questions before any source was chosen. Each is already applied
+in the sections above.
+
+1. **Limit.** ≤10% per language for B-EN and B-ES. E3.3 can only reach `partial`, and 10% is the
+   acceptance bound in the precision process.
+2. **Spanish power.** The Spanish selection widens now, before the candidate: three more ES
+   queries and a cap of 600 Spanish repositories (English stays at 300). If Spanish still has
+   fewer than 100 lineages with an entering hit, B-ES fails and H63 stops (§9).
+3. **Misses.** M-EN and M-ES are reported with their bounds and are not gated.
+4. **Evidence line.** The scenario heading: it names the case and is one stable line per scenario.
+5. **Reviewers.** Two new agent sessions label and an independent agent session adjudicates, as in
+   #52. The owner audits a sample. The shared model family is a known limit.
