@@ -4,6 +4,7 @@ import { label, t } from '../core/i18n.js';
 import type { Artifact, ArtifactSet, Language } from '../core/types.js';
 import type { FeatureSummary } from '../core/artifacts.js';
 import { api, ApiError } from './api.js';
+import { InterfaceError } from './errors.js';
 import { sampleSet } from './samples.js';
 import { FeatureCombobox } from './FeatureCombobox.js';
 import { PanelResizer, PanelToggle, type PanelLayout } from './Panels.js';
@@ -12,7 +13,7 @@ const WHOLE_TREE = '*';
 const CHANGED = '\0changed';
 interface LocalInfo { total: number; features: FeatureSummary[]; preselected: string | null; changed: boolean }
 export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample';
-export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (text: string) => void }) {
+export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void }) {
   const input = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
   const collapsed = panels.layout.left.collapsed;
   const [repo, setRepo] = useState(''); const localRequest = useRef(0); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(false); const [text, setText] = useState('');
@@ -27,18 +28,18 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     // FileList is live: the input is reset while File.text() is still pending.
     const selectedFiles = Array.from(list);
     try {
-      if (selectedFiles.length > 500) throw new Error(t(language, 'ui.source.tooManyFiles'));
+      if (selectedFiles.length > 500) throw new InterfaceError('ui.source.tooManyFiles');
       const artifacts: Artifact[] = [];
       for (const f of selectedFiles) {
-        if (f.size > 1_000_000 || !f.name.endsWith('.md')) throw new Error(t(language, 'ui.source.notMarkdown'));
+        if (f.size > 1_000_000 || !f.name.endsWith('.md')) throw new InterfaceError('ui.source.notMarkdown');
         // H92 (#92): an imported folder drops framework templates, as workspace discovery does.
         const path = f.webkitRelativePath || f.name;
         if (!isFrameworkTemplate(path)) artifacts.push(classifyArtifact(path, await f.text()));
       }
-      if (!artifacts.length) throw new Error(t(language, 'ui.source.onlyTemplates'));
-      if (new Set(artifacts.map(a => a.path)).size !== artifacts.length) throw new Error(t(language, 'ui.source.duplicateNames'));
+      if (!artifacts.length) throw new InterfaceError('ui.source.onlyTemplates');
+      if (new Set(artifacts.map(a => a.path)).size !== artifacts.length) throw new InterfaceError('ui.source.duplicateNames');
       onLoad({ name: selectedFiles[0].name, artifacts });
-    } catch (e) { onError((e as Error).message); }
+    } catch (e) { onError(e); }
   }
   // Large workspaces load one feature at a time; the index itself never reads document content.
   // Without a choice, this reads what the server was started for: its preselected feature or changed
@@ -66,7 +67,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       if (request !== localRequest.current) return;
       if (info) setLocalInfo(info);
       if (choice === undefined && info?.preselected && target === info.preselected && e instanceof ApiError && e.reason === 'feature') preselectionGone.current = true;
-      onError((e as Error).message);
+      onError(e);
     }
   }
   useEffect(() => { if (local) void loadLocal(undefined, true); }, [local]);
@@ -74,7 +75,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
   // The whole work tree is narrowed in memory with "Artifact set"; otherwise this picker reads another scope.
   const picker = local && localInfo && localInfo.features.length > 1 && localScope !== null;
   const fits = !!localInfo && fitsReadLimit(localInfo);
-  async function remote() { setBusy(true); try { onLoad(await api<ArtifactSet>('github', { source: repo })); } catch (e) { onError((e as Error).message); } finally { setBusy(false); } }
+  async function remote() { setBusy(true); try { onLoad(await api<ArtifactSet>('github', { source: repo })); } catch (e) { onError(e); } finally { setBusy(false); } }
   return <aside ref={aside} className={'source-panel' + (collapsed ? ' collapsed' : '')}>
     <div className="panel-header"><h2 className="panel-title">{t(language, 'ui.common.artifacts')}</h2><PanelToggle side="left" panels={panels} language={language} controls="artifacts-panel-body"/></div>
     {/* Only the content is disabled while an operation is pending; the panel can still collapse. */}

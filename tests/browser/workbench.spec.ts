@@ -653,6 +653,58 @@ test('the language toggle names the other language in the current one', async ({
   }
 });
 
+test('an error banner follows a language switch, and server text stays verbatim', async ({ page, workspace }) => {
+  await page.goto(workspace.url);
+  await expect(page.getByText('Local workspace connected')).toBeAttached();
+  // An error the interface raises is re-rendered in the new language, both ways.
+  await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveText('Use Markdown files smaller than 1 MB.Dismiss');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toHaveText('Usa archivos Markdown de menos de 1 MB.Cerrar');
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(alert).toHaveText('Use Markdown files smaller than 1 MB.Dismiss');
+  // So is a connection failure the interface detects itself.
+  await page.route('**/api/workspace', route => route.abort('connectionrefused'));
+  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await expect(alert).toContainText('The local workbench is not reachable.');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toContainText('No se puede conectar con el workbench local.');
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await page.unroute('**/api/workspace');
+  // Text the server sends is canonical: only the interface around it changes language.
+  await page.route('**/api/workspace', route => route.fulfill({ status: 500, json: { error: 'Workspace read failed on the server.' } }));
+  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await expect(alert).toHaveText('Workspace read failed on the server.Dismiss');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toHaveText('Workspace read failed on the server.Cerrar');
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(alert).toHaveCount(0);
+  // A failure without usable server text, even a body that is not JSON, names a generic failure.
+  await page.unroute('**/api/workspace');
+  await page.route('**/api/workspace', route => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }));
+  await page.getByRole('button', { name: 'Recargar proyecto local', exact: true }).click();
+  await expect(alert).toHaveText('La operación falló.Cerrar');
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(alert).toHaveText('Operation failed.Dismiss');
+});
+
+test('an error raised while applying a reviewed change follows a language switch', async ({ page, workspace }) => {
+  await writeFile(join(workspace.root, 'spec.md'), 'FR-001: The system MUST be fast.');
+  await page.goto(workspace.url);
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The system MUST be fast.');
+  await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
+  await page.getByRole('textbox', { name: 'Proposed replacement' }).fill('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
+  await page.getByRole('button', { name: 'Review difference', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Write this change to the local workspace' }).check();
+  await page.route('**/api/apply', route => route.abort('connectionrefused'));
+  await page.getByRole('button', { name: 'Accept change', exact: true }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('The local workbench is not reachable.');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toContainText('No se puede conectar con el workbench local.');
+});
+
 test('the local feature picker filters by keyboard and loads the chosen feature', async ({ page, workspace }) => {
   for (let i = 1; i <= 90; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);
   for (let i = 1; i <= 90; i++) for (const name of ['plan.md', 'tasks.md', 'design.md', 'research-plan.md', 'data-model.md']) await writeFile(join(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, name), '# Notes\n');
