@@ -19,8 +19,9 @@ export const flagged = (text: string) => /\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b
 // Rule 2: the engine's normative modal set (src/core/analyze.ts), every occurrence, in any case.
 const modal = /(?<![\p{L}\p{N}\p{M}_])(?:MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE)(?![\p{L}\p{N}\p{M}_])/giu;
 // Rule 4: the statement starts after quote and list markers, a checkbox, an opening ** or __, and an
-// optional requirement ID with one optional :, ., em dash, en dash or hyphen and an optional closing ** or __.
-const prefix = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*(?:(?:FR|NFR|REQ|R)-\d+(?!\.\d)\b\s*[:.—–-]?\s*(?:\*\*|__)?\s*)?/iu;
+// optional requirement ID with an optional closing ** or __ and one optional :, ., em dash, en dash or
+// hyphen on either side of it (`**REQ-001:**`, `**FR-001**:`, `REQ-001 —`).
+const prefix = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*(?:(?:FR|NFR|REQ|R)-\d+(?!\.\d)\b\s*(?:[:.—–-]\s*(?:\*\*|__)?|(?:\*\*|__)\s*[:.—–-]?|)\s*)?/iu;
 const determiner = String.raw`(?:the|a|an|any|all|every|each|no|our|its|their|el|la|los|las|un|una|unos|unas|cada|todo|toda|todos|todas|cualquier|ningún|ninguna|su|sus)`;
 const word = String.raw`(?:[\p{L}\p{N}][\p{L}\p{N}\p{M}'’-]*|\x60[^\x60\s]+\x60)`;
 const item = String.raw`(?:${determiner}\s+)?${word}(?:\s+${word}){0,2}`;
@@ -53,8 +54,9 @@ if (process.argv[2] === 'scan') {
   let hits = 0;
   for (const file of files) {
     // String literals hold escaped newlines, so split on both forms and trim JSON and JS quoting.
+    // Backticks are kept: a line may start or end with a code span.
     for (const piece of readFileSync(file, 'utf8').split(/\\n|\n/u)) {
-      const text = piece.replace(/^[\s"'`,[]+|[\s"'`,\]]+$/gu, '');
+      const text = piece.replace(/^[\s"',[]+|[\s"',\]]+$/gu, '');
       if (flagged(text) && exempt(text)) { hits++; console.log(`${file}: ${text.slice(0, 160)}`); }
     }
   }

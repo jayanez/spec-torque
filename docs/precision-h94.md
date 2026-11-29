@@ -87,8 +87,9 @@ same text without markers.
    (`MUST NOT enter any image or exported config`).
 4. **The subject is the whole statement before the modal, and it is a noun list.** The statement
    starts after any blockquote markers, a list marker, a checkbox, an opening `**` or `__`, and an
-   optional `FR`/`NFR`/`REQ`/`R` ID with one optional `:`, `.`, em dash, en dash or hyphen and an
-   optional closing `**` or `__`. A Spanish `no` or `nunca` right before the modal belongs to the
+   optional `FR`/`NFR`/`REQ`/`R` ID with an optional closing `**` or `__` and one optional `:`, `.`,
+   em dash, en dash or hyphen on either side of it (`**REQ-001:**`, `**FR-001**:`, `REQ-001 —`).
+   A Spanish `no` or `nunca` right before the modal belongs to the
    modal. What remains must be two or more items joined by `,`, `and`, `or`, `y`, `o`, `e` or `u`
    (a comma may precede the conjunction). Each item has an optional determiner (closed list: `the a an
    any all every each no our its their el la los las un una unos unas cada todo toda todos todas
@@ -161,9 +162,9 @@ An *exempt line* is a line that 0.1.21 flags for E2.1 and that the policy exempt
 
 ## Gates (all must hold to proceed)
 
-1. **Twins.** The H94 twins in `fixtures/precision/h94-pairs.json` (42 EN/ES, committed with this
+1. **Twins.** The H94 twins in `fixtures/precision/h94-pairs.json` (44 EN/ES, committed with this
    page) are met by the candidate. The baseline meets the 30 counterexamples and controls and
-   fails exactly the 12 targets, each by one E2.1 finding. Every earlier suite (H3 and later, with
+   fails exactly the 14 targets, each by one E2.1 finding. Every earlier suite (H3 and later, with
    its own replay, as listed in the H52c-a gate 1 row) and every test is unchanged. The minimal
    pairs change 0 rows.
 2. **History.** The 716 historical predictions are unchanged
@@ -204,9 +205,14 @@ They are selected after the 98b rebase and before the candidate, without reading
 The selection uses the REST code search API, in search order, up to 4 repositories per query:
 - `"tokens and secrets MUST" filename:spec.md`
 - `"and backups MUST" filename:spec.md`
-- `"and" "MUST NOT" filename:spec.md path:specs`
-- `"and" "SHALL" path:openspec filename:spec.md`
-- `"y" "NO DEBE" filename:spec.md`
+- `"and logs MUST NOT" filename:spec.md`
+- `"and keys SHALL" path:openspec`
+- `"y cada" "DEBE" filename:spec.md`
+
+Every query is a phrase with its conjunction inside it, because code search does not handle a
+quoted single letter or a lone common word reliably. A query that returns fewer than 4 eligible
+repositories is recorded as short and is not replaced (as for H52b), so the Spanish power is
+reported as measured.
 
 Each repository is public, non-fork, not archived, and MIT or Apache-2.0. Excluded: every
 repository and owner in `fixtures/precision/*-sources.json`, every one of the earlier roots (gate 3),
@@ -230,22 +236,22 @@ node --import tsx scripts/precision/e21-judge.ts --baseline <baseline> --candida
 ```
 
 On `ea001ef` the first command passes (3 tests, the H94 expectations skipped). The flagged run fails
-on exactly the 12 targets. `verification.ts synthetic` with `ea001ef` as both arms meets 30 of 42,
-the unmet IDs being the 12 targets. The verification replay keys findings by
+on exactly the 14 targets. `verification.ts synthetic` with `ea001ef` as both arms meets 30 of 44,
+the unmet IDs being the 14 targets. The verification replay keys findings by
 `practice|path|line`, so the 98b message codes do not affect it. Both arms are at or after 98b, so
 the 98b boundary notes for `scenario-judge.ts` do not apply. When the candidate lands, the flagged
 test replaces the baseline pin and the skip is removed.
 
 ## Twins
 
-`fixtures/precision/h94-pairs.json`: 42 cases, 21 EN/ES pairs of the same construct, in the
+`fixtures/precision/h94-pairs.json`: 44 cases, 22 EN/ES pairs of the same construct, in the
 `verification.ts` layout. Each pins the E2.1 status and the complete list of findings.
 Most counterexamples reuse a target's subject (`Credentials and tokens`, `Exports and backups`,
 `cada … y cada …`) and break one rule.
 
 | Construct | Cases (EN and ES each) | Baseline | H94 |
 |---|---|---|---|
-| Targets | issue case; lowercase modal; multi-word items; `or` in the predicate; plan line (finding only); one target next to a two-modal line (E2.1 `missing` → `partial`) | E2.1 finding on the target line | no finding; E2.1 `supported` (or `partial`) |
+| Targets | issue case; the Spec Kit form `**FR-008**:`; lowercase modal; multi-word items; `or` in the predicate; plan line (finding only); one target next to a two-modal line (E2.1 `missing` → `partial`) | E2.1 finding on the target line | no finding; E2.1 `supported` (or `partial`) |
 | Counterexamples | several modals (coordinated and singular subject); several predicates; list of actions; mixed subjects (component and thing); coordinated actors; two conditions; semicolon; bold label before the subject; hard-wrapped continuation; scenario keyword; comma before the only conjunction | E2.1 finding | unchanged |
 | Controls | the singular form from #94; a modal E2.1 does not match (`SHOULD`; Spanish `DEBEN`); list of actions with a singular subject | no finding | unchanged |
 

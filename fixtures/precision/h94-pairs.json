@@ -155,6 +155,44 @@
       "note": "Spanish twin: o after the modal is still one predicate."
     },
     {
+      "id": "bold-id-colon-en",
+      "construct": "coordinated-subject",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **FR-008**: API keys and signing keys MUST NOT appear in error messages."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "The Spec Kit template form: the colon follows the closing bold."
+    },
+    {
+      "id": "bold-id-colon-es",
+      "construct": "coordinated-subject",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **FR-008**: Cada clave de API y cada clave de firma NO DEBE aparecer en los mensajes de error."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Spanish twin of the Spec Kit template form."
+    },
+    {
       "id": "plan-line-en",
       "construct": "coordinated-subject",
       "language": "en",

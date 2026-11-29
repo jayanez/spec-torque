@@ -7,7 +7,7 @@ import { exempt, flagged } from '../scripts/precision/e21-policy.js';
 // H94 (#94), pre-registered and not yet built: a coordinated noun-list subject with one modal and one
 // predicate is one obligation for E2.1. The twins are the future failing tests. Until the candidate
 // lands, the always-on test pins the baseline (it fails exactly the targets, by one E2.1 finding each);
-// SPECTORQUE_H94_TESTS=1 runs the H94 expectations, which fail on the 12 targets today.
+// SPECTORQUE_H94_TESTS=1 runs the H94 expectations, which fail on the 14 targets today.
 type Twin = { id: string; construct: 'coordinated-subject' | 'counterexample' | 'control'; language: 'en' | 'es'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/precision/h94-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] };
 const run = async (twin: Twin) => {
@@ -38,6 +38,8 @@ test('the baseline meets every counterexample and control and fails each target 
       assert.deepEqual(findings, [...twin.findings].sort(), twin.id);
       continue;
     }
+    // The status moves except where the target line is not a spec line (plan-line-*).
+    assert.equal(JSON.stringify(status) === JSON.stringify(twin.expected), twin.id.startsWith('plan-line-'), twin.id);
     const extra = findings.filter(k => !twin.findings.includes(k));
     assert.equal(extra.length, 1, twin.id);
     assert.match(extra[0], /^E2\.1\|/u, twin.id);
@@ -52,8 +54,11 @@ test('the frozen reference policy exempts exactly the target lines, with rule 7 
       const { path, line, text } = finding.evidence[0];
       assert.equal(flagged(text), true, twin.id);
       const target = !twin.findings.includes(`E2.1|${path}|${line}`);
-      // Rule 7: a hard-wrapped continuation keeps its finding, whatever its text alone would say.
-      const continuation = /^\s/u.test(text) && twin.files[path][line - 2]?.trim() !== '';
+      // Rule 7: a hard-wrapped continuation keeps its finding, whatever its text alone would say. This
+      // mirrors the engine's H5a test for the twins: an indented line after a text line that is not
+      // itself a block start (list marker, heading, table, quote, fence).
+      const previous = twin.files[path][line - 2] ?? '';
+      const continuation = previous.trim() !== '' && !/^\s*(?:#|\||>|```|~~~)/u.test(previous) && !/^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/u.test(text);
       assert.equal(exempt(text) && !continuation, target, `${twin.id}: ${text}`);
       if (twin.construct === 'counterexample' && twin.id.startsWith('continuation-')) assert.equal(exempt(text) && continuation, true, twin.id);
     }
