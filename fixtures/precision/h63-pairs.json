@@ -413,6 +413,70 @@
       "note": "E3.3 is already partial from a lexical hit; the scenario heading is appended after it."
     },
     {
+      "id": "colon-in-markup-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Tokens",
+          "",
+          "#### **Scenario:** Expired token",
+          "- **WHEN:** a request carries an expired token",
+          "- **THEN:** the API returns 401 and the body names the token"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The colon sits inside the bold markup of the heading and the steps."
+    },
+    {
+      "id": "colon-in-markup-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Tokens",
+          "",
+          "#### **Escenario:** Token caducado",
+          "- **CUANDO:** una petición lleva un token caducado",
+          "- **ENTONCES:** la API devuelve 401 y el cuerpo nombra el token"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The colon sits inside the bold markup of the heading and the steps."
+    },
+    {
       "id": "empty-heading-en",
       "construct": "counterexample",
       "language": "en",

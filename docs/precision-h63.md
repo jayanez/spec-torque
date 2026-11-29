@@ -40,8 +40,9 @@ adds no catalog key in either locale. If an amendment ever adds a finding, the f
    `PRACTICES` pattern and roles, the same generic hit filter (heading look-ahead,
    `NEEDS CLARIFICATION`, minimum length), the `relevant` filter (role and validation scope), the
    4-item evidence cap and the reason selection.
-3. Run `npm run corpus:report -- --baseline <B63>` with HEAD at B63, then the
-   [716 check](#commands). It must report `716 0`.
+3. With HEAD at B63, run `npm run corpus:report -- --baseline ea001ef` and the
+   [716 check](#commands). It must report `716 0`, which shows that 98b, #130 and #94 left the
+   historical predictions unchanged.
 4. Record B63, its engine version and the results in Amendment H63-0. If any step differs, the
    amendment records the change, and every affected definition, prediction or twin is updated and
    committed before the candidate. Any status that differs then needs an owner decision.
@@ -85,14 +86,16 @@ ignores case.
 
 - **Scenario heading.** A Markdown heading outside a fence (`#` to `######`, then a space), whose
   text after optional `**`, `__`, `*` or `_` markup is `Scenario` or `Escenario`, optionally
-  followed by a number or an uppercase ID (`2`, `SC-001`). Then come optional closing markup, a
-  colon and a **title** that contains at least one letter. `Scenario Outline:` is not a scenario
+  followed by a number or an uppercase ID (`2`, `SC-001`). Then comes a colon, before or after the
+  optional closing markup (`Scenario:`, `**Scenario**:`, `**Scenario:**`), and a **title** that
+  contains at least one letter. `Scenario Outline:` is not a scenario
   heading, and neither is a heading with an empty title (`#### Scenario:`).
 - **Scenario section.** The lines after a scenario heading, up to the next heading of any level
   outside a fence, or the end of the document.
 - **Step.** A section line that is outside a fence and does not start with `>`. Its form is: an
-  optional list marker (`-`, `*`, `+`, `1.`, `1)`), optional emphasis markup, a keyword, optional
-  closing markup, an optional `:` or `,`, then whitespace and a **rest**. The keyword may use any
+  optional list marker (`-`, `*`, `+`, `1.`, `1)`), optional emphasis markup, a keyword, and an
+  optional `:` or `,` before or after the optional closing markup (`**WHEN**`, `**WHEN:**`,
+  `**WHEN**:`). Then come whitespace and a **rest**. The keyword may use any
   case when the line has a list marker or markup. On a bare line it must be uppercase.
   - *Condition keywords:* `GIVEN`, `WHEN`, `DADO`, `DADA`, `DADOS`, `DADAS`, `CUANDO`.
   - *Outcome keywords:* `THEN`, `ENTONCES`.
@@ -193,7 +196,7 @@ An *entering hit* is a scenario heading that the policy adds and B63 does not li
    - Only the E3 dimension score and the total can change, and only upward. They may also stay the
      same, through rounding.
 5. *Pilot:* nothing outside prediction 4. Counts only are reported.
-6. *Twins:* the candidate meets all 42 twins. B63 meets exactly the 30 that are not targets.
+6. *Twins:* the candidate meets all 44 twins. B63 meets exactly the 30 that are not targets.
 
 ## Errors, slices and limits
 
@@ -202,9 +205,15 @@ An *entering hit* is a scenario heading that the policy adds and B63 does not li
 - **Lineage.** One per project. Forks, clones, renamed copies and archived or active copies of one
   scenario share a lineage. Two projects with distinct owners and their own authored scenarios are
   two lineages, even when they share a scaffold.
-- **Language slice.** An item is Spanish when its title, the counted condition and the counted
-  outcome hold more Spanish than English function words. The rule is H3 rule 7, with the lists
-  above. On a tie, the keyword language decides. EN and ES are reported and gated separately.
+- **Language slice.** An item's text is its title plus the rest of every condition step without a
+  placeholder and of every observable outcome in its section. The item is Spanish when that text
+  holds more whole-word Spanish function words than English ones, which is H3 rule 7 with these
+  closed lists:
+  - English: `the an of to is are and with for on by from its it this that be not`;
+  - Spanish: `el la los las un una de del que es son y con para por se su al lo`.
+
+  Words used in both languages (`a`, `no`, `o`, `en`) are left out. On a tie, the language of the
+  first condition keyword decides. EN and ES are reported and gated separately.
 - **Proposition labeled.** *This section documents an exceptional scenario: invalid input, failure,
   absence, a limit or another non-normal condition. It states that condition and an outcome a
   tester could observe.* The labels are `positive`, `negative` and `unknown`.
@@ -226,10 +235,10 @@ output: raw labels, adjudications and bounds are published separately.
 
 ## Gate (all must hold to proceed)
 
-1. **Synthetic.** `fixtures/precision/h63-pairs.json` holds 42 EN/ES twins, committed with this
+1. **Synthetic.** `fixtures/precision/h63-pairs.json` holds 44 EN/ES twins, committed with this
    pre-registration:
-   - 12 targets: heading cue, condition cue, plain Gherkin, modal outcome, plan role and appended
-     evidence;
+   - 14 targets: heading cue, condition cue, plain Gherkin, colon inside markup, modal outcome,
+     plan role and appended evidence;
    - 24 counterexamples: empty heading, generic heading, normal scenario, neighbouring sections,
      cue in the parent heading, fenced example, quoted template, placeholder template,
      non-observable outcome, vague outcome, archived document and quickstart;
@@ -258,7 +267,8 @@ output: raw labels, adjudications and bounds are published separately.
   lists, and only through an amendment committed with its reason before the next round runs. The
   author may inspect DEV freely. After each round the author records the judge result, the counts
   per language, and a DEV sample: one entering hit per lineage, up to 100 per language, seed 42063,
-  with author notes. Author notes are never labels.
+  with author notes. Author notes are never labels. They can trigger the early stop below, and they
+  never count toward passing a gate.
 - **Early stop.** After the last round used, if the judge shows any violation, or if the DEV sample
   shows more than 4 false-signal lineages in either language, the test set is never opened. H63
   stops.
@@ -301,8 +311,9 @@ output: raw labels, adjudications and bounds are published separately.
 
 ## Synthetic twins
 
-The 42 twins are original text written for this hypothesis. They contain no third-party text,
-which a test checks. Each twin pins:
+The 44 twins are original text written for this hypothesis. They contain no third-party text. The
+test checks this two ways: against the SHA-256 of every cited intake line (`passageLineSha256`,
+which stores hashes, never text) and against a few distinctive intake terms. Each twin pins:
 - `status` and `evidence`: the E3.3 candidate outcome (line numbers as shown);
 - `baseline`: the comparator outcome, checked today against 0.1.21;
 - `findings`: every finding both engines must report, predicted unchanged and taken from 0.1.21.
@@ -313,9 +324,9 @@ which a test checks. Each twin pins:
   appended evidence;
 - the intake record holds its locators, licences and the two hashes from #63;
 - with `SPECTORQUE_H63_CANDIDATE=1`, the candidate meets every twin. Today this fails on exactly
-  the 12 targets, which is the red state.
+  the 14 targets, which is the red state.
 
-A throwaway prototype of the definitions above, run only on the twins, reproduced all 42 pinned
+A throwaway prototype of the definitions above, run only on the twins, reproduced all 44 pinned
 outcomes. It is not committed, and it is not the candidate.
 
 ## Commands
@@ -351,6 +362,11 @@ boundary the comparator already carries codes, so no field is ignored.
 - A negated cue (`WHEN the name is not invalid`) still counts. So does a cue in a generic title
   that also has a content word (`Scenario: Error page layout`). The fresh labels measure their
   natural rate.
+- A bare step line must use an uppercase keyword, so Gherkin text with Title-case keywords and no
+  list marker or markup (`When the session expires`) is not read. This mirrors H3 rule 5.
+- The placeholder test also matches some text that is not a placeholder: generics
+  (`List<String>`), HTML tags (`<br>`), reference links (`[text][ref]`) and bracketed CLI syntax
+  (`[--port <n>]`), including inside code spans. A step containing any of these does not count.
 - Observability is a closed deny list plus a length floor, not a semantic judgment. An outcome
   such as `THEN it fails` (2 words) is not counted, and an unlisted vague outcome is counted.
 - The labelers may be agent sessions of one model family, as in #52. That is a known limit unless

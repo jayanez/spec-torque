@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { analyze, classifyArtifact } from '../src/core.js';
@@ -16,6 +17,7 @@ const sources = z.strictObject({ version: z.literal(1), recordedAt: z.string(), 
   kind: z.enum(['intake', 'corroborating']), language: z.enum(['en', 'es']), repository: z.string().regex(/^github\.com\/[\w.-]+\/[\w.-]+$/u),
   commit: z.string().regex(/^[a-f0-9]{40}$/u), path: z.string().min(1), lines: z.tuple([z.number().int().positive(), z.number().int().positive()]),
   license: z.enum(['MIT', 'Apache-2.0']), sha256: z.string().regex(/^[a-f0-9]{64}$/u), observed: z.string().min(1), predicted: z.string().regex(/^(?:counted|not counted): /u),
+  passageLineSha256: z.array(z.string().regex(/^[a-f0-9]{64}$/u)).min(1),
 })) }).parse(JSON.parse(readFileSync(new URL('../fixtures/precision/h63-dev-sources.json', import.meta.url), 'utf8'))).sources;
 
 type Twin = (typeof twins)[number];
@@ -61,8 +63,16 @@ test('H63 intake record: pinned locators, licences and the hashes quoted in #63'
   const intake = Object.fromEntries(sources.filter(s => s.kind === 'intake').map(s => [s.language, s.sha256]));
   assert.deepEqual(intake, { en: '80337b80d4a8973b681c553d85aecaf4dd655152dc7037f1e90ae634a7c239e2', es: '2e876515a900c7f0337aeba257797f663759ea433aff95ff997d4b9caf7d4e72' });
   assert.equal(new Set(sources.map(s => s.repository)).size, 2, 'two lineages');
-  for (const s of sources) assert.ok(s.lines[0] <= s.lines[1], s.path);
-  // No third-party text enters the twins: no intake path or distinctive intake term appears in them.
+  for (const s of sources) {
+    assert.ok(s.lines[0] <= s.lines[1], s.path);
+    assert.equal(s.passageLineSha256.length, s.lines[1] - s.lines[0] + 1, `${s.path}: one hash per cited line`);
+  }
+  // No third-party text enters the twins: no non-blank twin line equals a cited line, and no distinctive intake term appears.
+  const cited = new Set(sources.flatMap(s => s.passageLineSha256));
+  for (const twin of twins) for (const [path, lines] of Object.entries(twin.files)) for (const line of lines) {
+    const normalized = line.normalize('NFC').trimEnd();
+    if (normalized) assert.ok(!cited.has(createHash('sha256').update(normalized).digest('hex')), `${twin.id} ${path}: ${line}`);
+  }
   const text = JSON.stringify(twins);
   for (const term of ['syncthing', 'NixOS', 'anime', 'cairn', 'APP_CONFIG']) assert.ok(!text.toLowerCase().includes(term.toLowerCase()), term);
 });
