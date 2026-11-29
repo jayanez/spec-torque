@@ -23,7 +23,10 @@ export function ScopedExport() {
       const name = 'spectorque-' + selection.revision.slice(0, 12);
       if (value.assessment) download(name + '.json', JSON.stringify(value.assessment, null, 2), 'application/json');
       else if (typeof value.archive === 'string') downloadZip(name + '.zip', value.archive);
-      else throw new InterfaceError('ui.scopedExport.unavailable');
+      else {
+        console.error('SpecTorque: unexpected scoped-export response', value);
+        throw new InterfaceError('ui.scopedExport.unavailable');
+      }
       setMessage({ key: 'ui.scopedExport.requested' });
     } catch (error) {
       setMessage(handoffFailure(error, 'ui.scopedExport.unreachable', 'ui.scopedExport.failed'));

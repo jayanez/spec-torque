@@ -2,12 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { t } from '../src/core/i18n.js';
 import { ApiError, api, connectLocal, WorkbenchUnavailableError } from '../src/web/api.js';
-import { ArchiveError, artifactArchive } from '../src/web/archive.js';
+import { ArchiveError, artifactArchive, type ArchiveErrorCode } from '../src/web/archive.js';
 import { errorMessage, errorText, InterfaceError } from '../src/web/errors.js';
 import { missingAnswers } from '../src/web/Builder.js';
 import { buildArtifacts } from '../src/core/builder.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import type { BuilderAnswers } from '../src/core/types.js';
+import { z } from 'zod';
 import { errorBody } from '../src/node/server.js';
 import { ScopeError } from '../src/node/scope.js';
 
@@ -96,4 +97,11 @@ test('the server keeps archive refusals in English and names their code as the r
   }
   assert.deepEqual(errorBody(new ScopeError('feature', 'Unknown feature: x.')), { error: 'Unknown feature: x.', reason: 'feature' });
   assert.deepEqual(errorBody(new Error('Plain.')), { error: 'Plain.' });
+  assert.deepEqual(errorBody(null), { error: 'Operation failed.' });
+  // Validation details and file-system codes stay on the server.
+  assert.deepEqual(errorBody(new z.ZodError([])), { error: 'Invalid request parameters.' });
+  assert.deepEqual(errorBody(Object.assign(new Error('ENOENT: /abs/path'), { code: 'ENOENT' })), { error: 'File not found. Build the dashboard first with npm run build.' });
+  // Both causes travel in the same field, so they must never share a code.
+  const disjoint: Extract<ScopeError['reason'], ArchiveErrorCode> extends never ? true : false = true;
+  assert.equal(disjoint, true);
 });

@@ -30,7 +30,11 @@ export async function api<T>(path: string, input?: unknown): Promise<T> {
     const value = await response.json().catch(() => undefined) as { error?: unknown; reason?: unknown } | null | undefined;
     const error = value?.error;
     const reason = typeof value?.reason === 'string' ? value.reason : undefined;
-    if (typeof error !== 'string' || !error.trim()) throw new InterfaceError('ui.common.operationFailed');
+    if (typeof error !== 'string' || !error.trim()) {
+      // Nothing usable to show: keep what the server sent for debugging.
+      console.error(`SpecTorque: ${path} failed with ${response.status}`, value);
+      throw new InterfaceError('ui.common.operationFailed');
+    }
     throw isArchiveErrorCode(reason) ? new ArchiveError(reason) : new ApiError(error, reason);
   }
   return await response.json() as T;

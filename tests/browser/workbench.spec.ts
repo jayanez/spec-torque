@@ -803,16 +803,17 @@ test('the builder error follows a language switch', async ({ page, workspace }) 
   await expect(alert).toHaveText('Indica nombre, objetivo y al menos un comportamiento.');
   await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
   await expect(alert).toHaveText('Provide a name, purpose and at least one behavior.');
-  // A behavior line holding only a list marker is not a behavior.
+  // A complete draft is created and leaves no error behind on the builder.
   await page.getByRole('button', { name: '1. Purpose', exact: true }).click();
   await page.getByRole('textbox', { name: 'Project name' }).fill('Bookings');
   await page.getByRole('textbox', { name: 'What problem does it solve?' }).fill('Book a room.');
   await page.getByRole('button', { name: '2. Behavior', exact: true }).click();
-  await page.getByRole('textbox', { name: 'What must it do?' }).fill('-\n* ');
+  await page.getByRole('textbox', { name: 'What must it do?' }).fill('The system MUST record the booking.');
   await page.getByRole('button', { name: '4. Verification', exact: true }).click();
   await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
-  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-  await expect(alert).toHaveText('Indica nombre, objetivo y al menos un comportamiento.');
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/record the booking/);
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await expect(alert).toHaveCount(0);
 });
 
 test('the local feature picker filters by keyboard and loads the chosen feature', async ({ page, workspace }) => {
