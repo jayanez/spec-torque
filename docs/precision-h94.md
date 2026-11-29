@@ -1,0 +1,287 @@
+# Pre-registered hypothesis H94: coordinated subjects in E2.1 (#94)
+
+Tracking: [#94](https://github.com/jayanez/spec-torque/issues/94). Method:
+[precision replay](precision-replay.md) (#39). Results will go to
+[precision decisions](precision-decisions.md).
+
+**Status: pre-registered on 2026-11-29. Nothing is built or measured on natural sources.** The
+candidate is not built until three things have happened: the owner answers the adjudication question
+(Q1), the stable release (2026-12-11) is out, and this page is revalidated on the baseline below.
+This page lives in its own file because #63 is pre-registered at the same time. When the
+hypothesis is measured, this section moves into [precision replay](precision-replay.md) unchanged,
+and its outcome goes into [precision decisions](precision-decisions.md).
+
+## Baseline engine
+
+The comparator is **`develop` after #98 part 98b (message codes) is merged**. The design is
+`docs/design/98b-message-codes.md` on branch `claude/design-98b-message-codes-d97b52`. Under its
+Q1 proposal, 98b keeps `ENGINE_VERSION` at 0.1.21 and changes `schemaVersion` to `'1.1'`. If
+another change that touches the engine is ordered before #94 (#130 is next in the queue), the
+comparator is `develop` after that change too. The SHA is recorded in Amendment H94-1. The
+candidate takes the next patch version: 0.1.22 if the baseline is still 0.1.21.
+
+This page was written against engine 0.1.21 at `ea001ef` (before 98b). After the rebase onto the
+baseline, and before the candidate exists, it is revalidated:
+1. `npx tsx --test tests/precision-h94.test.ts` still passes. The baseline meets every
+   counterexample and control, and fails each target by exactly one E2.1 finding.
+2. `node --import tsx scripts/precision/e21-policy.ts scan` still reports 0 lines (prediction 1).
+3. The E2.1 line rule and the status predicate are byte-identical to 0.1.21. 98b changes no rule;
+   if anything did change, H94 is re-derived from scratch rather than amended.
+4. Amendment H94-1 records the comparator SHA, the fresh sources and the judge commit, all before
+   the candidate.
+
+**Message codes.** After 98b every finding carries a code. H94 only narrows when the existing
+`E2.1.compound-obligation` fires. It keeps that code, its English message
+(`This statement may contain independent obligations.`), its suggestion and its Spanish entry. It
+adds no code and no catalog entry. A candidate that needs a different diagnosis is not H94: it needs
+a new code with EN and ES entries (98b design, "Order with #94 and #63") and a new pre-registration.
+
+## Adjudication question (owner, before anything else)
+
+> **Q1. Is a coordinated subject with one modal verb and one predicate a single obligation?**
+> Example: `Credentials, tokens and secrets MUST NOT enter any image or exported config.`
+
+- **If yes:** H94 runs as written. The answer goes into the labeling guide (below), so labelers
+  judge the lines the policy exempts against that answer, not against a fresh reading of the
+  practice.
+- **If no:** each listed item is its own obligation, so the 0.1.21 finding is right. H94 is not
+  run and nothing is built. #94 is closed with this reason. A wording change that tells writers they
+  do not have to use the singular form would be a separate change to the message code.
+
+The engine's own framing points both ways. The E2.1 fix text says to split independent obligations
+"while keeping conditions of the same obligation together". The labeling proposition for E2.1
+(`scripts/precision/verification-packet.ts`) asks whether the obligations "could fail separately",
+and one listed item can fail while the others hold. That is why the owner decides this before
+labels are drawn.
+
+## Development data
+
+- The #8 pilot probe in #94, engine 0.1.9 at `4a05951`: the plural form is flagged and the singular
+  `A credential, token or secret …` is not. The repository holds no instance, because the plural
+  form was rejected during the refinement. It is a probe, not a measured count.
+- Probes on 0.1.21 at `ea001ef` made while writing this page, which became the twins below. Two of
+  them are worth stating here:
+  - **Spanish plural.** The E2.1 rule matches `MUST`, `SHALL` and `DEBE` only, through an ASCII
+    `\b`. `DEBEN`, `DEBERÁ` and `DEBERÁN` never match, so the natural Spanish plural
+    (`Las credenciales, los tokens y los secretos NO DEBEN …`) is never flagged by 0.1.21, and
+    neither is a Spanish plural line with two obligations. Spanish targets therefore use the
+    distributive `cada …`, which agrees with the singular `DEBE`. Closing this recall gap would add
+    findings, so it is outside H94 (Q4).
+  - **Actions after one modal.** `The service MUST validate, store and forward the order.` is not
+    flagged by 0.1.21, because no `and` comes before the modal.
+- Nothing from the 137 earlier roots, the 15 H52c fresh roots, the 16 H52c-a fresh roots or the
+  pilot repository was read for this page.
+
+## Policy
+
+One change to E2.1, nothing else. A line that 0.1.21 flags (`and` or `y` before `MUST`, `SHALL` or
+`DEBE`, in any case, on the text with `[NEEDS CLARIFICATION: …]` markers removed) is no longer
+reported, and counts as atomic for the E2.1 status, when all seven rules hold. The rules read that
+same text without markers.
+1. **No semicolon.** The line has no `;`.
+2. **One modal.** The line has exactly one token from the engine's normative modal set (`MUST`,
+   `SHALL`, `SHOULD`, `MAY`, `DEBE`, `DEBEN`, `DEBERÁ`, `DEBERÁN`, `DEBERÍA`, `DEBERÍAN`, `PUEDE`,
+   `PUEDEN`), counted over every occurrence and in any case. `MUST NOT` and `NO DEBE` count once.
+3. **One predicate.** No `and` or `y` word follows the modal. `or`, `o`, `ni` and commas may follow,
+   because an alternative or a list of objects is still one predicate
+   (`MUST NOT enter any image or exported config`).
+4. **The subject is the whole statement before the modal, and it is a noun list.** The statement
+   starts after any blockquote markers, a list marker, a checkbox, an opening `**` or `__`, and an
+   optional `FR`/`NFR`/`REQ`/`R` ID with one optional `:`, `.`, em dash, en dash or hyphen and an
+   optional closing `**` or `__`. A Spanish `no` or `nunca` right before the modal belongs to the
+   modal. What remains must be two or more items joined by `,`, `and`, `or`, `y`, `o`, `e` or `u`
+   (a comma may precede the conjunction). Each item has an optional determiner (closed list: `the a an
+   any all every each no our its their el la los las un una unos unas cada todo toda todos todas
+   cualquier ningún ninguna su sus`) and then one to three words. A word is a letter or digit
+   followed by letters, digits, marks, apostrophes or hyphens, or a backtick code span without
+   spaces. A two-item subject must not contain a comma: in `A, and B` the comma signals two
+   clauses, not a list.
+5. **No clause word.** No word of an item is a connective, pronoun, auxiliary or clause opener
+   (closed list: `and or nor y o e u ni when if while after before unless once until then where
+   which that who whose given it they them we you he she this these those there here is are was were
+   has have be been esto eso ello él ella ellos ellas nosotros se cuando si mientras después antes
+   salvo hasta entonces donde que quien cuyo cuya dado es son está están fue ha han`). Scenario
+   keywords (`THEN`, `ENTONCES`, `AND`, `Y`) are therefore never part of a list.
+6. **No responsible party.** No word of an item is an actor or component noun (closed list,
+   singular and plural, in any case: EN `user visitor actor customer client server service system
+   application backend frontend worker gateway module component operator administrator admin
+   developer maintainer reviewer owner engineer author contributor approver auditor analyst team`;
+   ES `usuario/a visitante actor cliente servidor servicio sistema aplicación módulo componente
+   operador/a administrador/a desarrollador/a mantenedor/a revisor/a propietario/a dueño/a
+   ingeniero/a autor/a colaborador/a aprobador/a auditor/a analista equipo`). Parties that act each
+   carry their own obligation, and each can be assigned and verified on its own. This is the
+   "mixed subjects" case.
+7. **Not a continuation.** The line is not a hard-wrapped continuation (the engine's H5a
+   `continuation` flag). The subject of a continuation starts on an earlier line.
+
+Every rule only keeps findings: when a rule fails, 0.1.21 behavior stands. The status predicate
+keeps its `;` cue. A line now passes it when 0.1.21 passes it or the line is exempt, so status and
+findings stay consistent. `scripts/precision/e21-policy.ts` holds rules 1–6 as a reference
+predicate. It is not engine code: the judge and the twin test use it to check the candidate
+independently. The candidate implements the rules in `src/core/analyze.ts`.
+
+## Derivation
+
+Before writing the predictions, every use of E2.1 in `src/core/` was traced at `ea001ef`:
+- **The line finding** (`analyze.ts`, the `add('E2.1', …)` call) runs on every admitted
+  requirement line, in spec, plan and tasks documents, but not on checklist or quickstart lines
+  (H7a, H6a).
+- **The status** (`evaluateSpecial`, `ratio`) counts spec requirement lines only: `unknown` with
+  none, `supported` when every one passes, `partial` when some do, `missing` when none does. The
+  evidence is the first four passing lines. The reason follows the status and the hits.
+- **Scores.** E2 is the mean credit of E2.1–E2.5 and is monotone in each status, so the E2 score and
+  the total can only rise. `reachable` depends on applicability, not on status, and does not change.
+- **No other consumer.** Neither the clarifier (`clarify.ts`), the decisions, traceability,
+  admission nor any other practice reads E2.1 findings or status. The corpus report scores E1.2,
+  E1.4, I1.2 duplicates and I2.3 resolution only.
+
+## Predictions
+
+An *exempt line* is a line that 0.1.21 flags for E2.1 and that the policy exempts.
+1. **Historical and earlier controls.** The 716 historical predictions do not change, because no
+   corpus rule reads E2.1. The minimal pairs and every earlier twin suite and test do not change.
+   This was checked with a scan made before the candidate (`e21-policy.ts scan`: 296 files in
+   `fixtures/`, `tests/` and `integrations/`, 0 lines). Two near-misses in the H5 and H5a twins
+   (`an episode, and it MUST stop recording …`, `un episodio, y DEBE dejar de grabar …`) are wrapped
+   continuation lines. They are excluded three times over: by rule 7, by `it` and `y` in rule 5, and
+   by the two-item comma rule.
+2. A feature none of whose active documents has an exempt line is identical in both engines.
+3. Otherwise:
+   - **Findings.** Only E2.1 findings are removed, each on an exempt line. Nothing is added, and
+     every other finding stays identical (code, message, suggestion, severity, evidence).
+   - **E2.1 status** moves only `missing` → `partial`, `missing` → `supported` or `partial` →
+     `supported`, and only when an exempt line is a spec requirement line. `unknown` stays.
+   - **E2.1 evidence and reason** change only together with a passing exempt spec line. The reason
+     and its code stay the ones the engine derives from status and hits.
+   - **Scores.** Only the E2 dimension score and the total change, and they only rise.
+   - Nothing else changes: other practices, decisions, traceability, artifact sets, `reachable`,
+     and the name, schema and rubric versions.
+4. **Pilot** (development data, counts only): nothing outside prediction 3. The removed findings
+   are counted. The issue suggests few or none, since the plural form was rejected there.
+
+## Gates (all must hold to proceed)
+
+1. **Twins.** The H94 twins in `fixtures/precision/h94-pairs.json` (42 EN/ES, committed with this
+   page) are met by the candidate. The baseline meets the 30 counterexamples and controls and
+   fails exactly the 12 targets, each by one E2.1 finding. Every earlier suite (H3 and later, with
+   its own replay, as listed in the H52c-a gate 1 row) and every test is unchanged. The minimal
+   pairs change 0 rows.
+2. **History.** The 716 historical predictions are unchanged
+   (`npm run corpus:report -- --baseline <baseline>`).
+3. **Earlier roots.** On the 137 earlier roots, the 15 H52c fresh roots and the 16 H52c-a fresh
+   roots, a judge frozen before the candidate (`scripts/precision/e21-judge.ts`) finds 0 items
+   outside predictions 2 and 3, per feature. The judge uses `e21-policy.ts` for rules 1–6 and the
+   H5a continuation rule for rule 7. A feature over the 500-document limit is listed, not dropped
+   silently.
+4. **Fresh set and adjudication.** The same holds on a new fresh public set. The removed E2.1
+   findings (all of them, or 100 drawn with seed 42094, deduplicated by line text) are labeled
+   blind by two new agent sessions that read every item in full. **Threshold:** a removed finding
+   passes only when both labelers agree the finding was wrong (`negative`). A `positive`, any
+   disagreement or an `unknown` fails it. At most 2 may fail, or at most 5% when there are more than
+   40 items. The owner may change the threshold only before labels are drawn. No finding is
+   predicted to be added; if any is, every one is labeled and judged in the same way.
+5. **Evidence.** No evidence becomes invalid: every changed E2.1 evidence item and every removed
+   finding cites a line the judge found exempt, at its path and line.
+
+## Adjudication proposition
+
+"This line states two or more independent obligations of this feature: different actions,
+different modal verbs, different responsible parties, or a second statement." The labeling guide
+adds the owner's answer to Q1: one action under one modal, applied to a list of things, is **one**
+obligation, even though each listed thing could be checked on its own. Labels are `positive` (the
+removed finding was right), `negative` and `unknown`. The guide goes into
+[the adjudication guide](precision-adjudication.md) as an `H94` section, after the 98b rebase.
+
+## Stop rule
+
+If a gate fails, H94 stops, is recorded and is reverted. `ENGINE_VERSION` stays at the baseline.
+The owner then decides between a narrowed, pre-registered H94a (new fresh set, new labelers) and
+stopping. If the owner answers Q1 "no", H94 does not start.
+
+## Fresh sources
+
+They are selected after the 98b rebase and before the candidate, without reading any file content.
+The selection uses the REST code search API, in search order, up to 4 repositories per query:
+- `"tokens and secrets MUST" filename:spec.md`
+- `"and backups MUST" filename:spec.md`
+- `"and" "MUST NOT" filename:spec.md path:specs`
+- `"and" "SHALL" path:openspec filename:spec.md`
+- `"y" "NO DEBE" filename:spec.md`
+
+Each repository is public, non-fork, not archived, and MIT or Apache-2.0. Excluded: every
+repository and owner in `fixtures/precision/*-sources.json`, every one of the earlier roots (gate 3),
+and the pilot repository owner. One repository per owner, each pinned to its default-branch head
+SHA. The list is committed in `fixtures/precision/h94-sources.json`.
+
+## Replay
+
+`<baseline>` is the comparator SHA from Amendment H94-1. The replay reads committed engine sources
+of both revisions (`git archive`), so the candidate is committed first.
+
+```sh
+npx tsx --test tests/precision-h94.test.ts
+SPECTORQUE_H94_TESTS=1 npx tsx --test tests/precision-h94.test.ts
+node --import tsx scripts/precision/e21-policy.ts scan
+node --import tsx scripts/precision/verification.ts synthetic --baseline <baseline> --candidate HEAD --fixture fixtures/precision/h94-pairs.json
+node --import tsx scripts/precision/replay.ts synthetic --baseline <baseline> --candidate HEAD
+npm run corpus:report -- --baseline <baseline>
+node --import tsx scripts/precision/verification.ts scan --baseline <baseline> --candidate HEAD --roots <roots.json> --out <operator-dir>
+node --import tsx scripts/precision/e21-judge.ts --baseline <baseline> --candidate HEAD --roots <roots.json> --out <operator-dir>
+```
+
+On `ea001ef` the first command passes (3 tests, the H94 expectations skipped). The flagged run fails
+on exactly the 12 targets. `verification.ts synthetic` with `ea001ef` as both arms meets 30 of 42,
+the unmet IDs being the 12 targets. The verification replay keys findings by
+`practice|path|line`, so the 98b message codes do not affect it. Both arms are at or after 98b, so
+the 98b boundary notes for `scenario-judge.ts` do not apply. When the candidate lands, the flagged
+test replaces the baseline pin and the skip is removed.
+
+## Twins
+
+`fixtures/precision/h94-pairs.json`: 42 cases, 21 EN/ES pairs of the same construct, in the
+`verification.ts` layout. Each pins the E2.1 status and the complete list of findings.
+Most counterexamples reuse a target's subject (`Credentials and tokens`, `Exports and backups`,
+`cada … y cada …`) and break one rule.
+
+| Construct | Cases (EN and ES each) | Baseline | H94 |
+|---|---|---|---|
+| Targets | issue case; lowercase modal; multi-word items; `or` in the predicate; plan line (finding only); one target next to a two-modal line (E2.1 `missing` → `partial`) | E2.1 finding on the target line | no finding; E2.1 `supported` (or `partial`) |
+| Counterexamples | several modals (coordinated and singular subject); several predicates; list of actions; mixed subjects (component and thing); coordinated actors; two conditions; semicolon; bold label before the subject; hard-wrapped continuation; scenario keyword; comma before the only conjunction | E2.1 finding | unchanged |
+| Controls | the singular form from #94; a modal E2.1 does not match (`SHOULD`; Spanish `DEBEN`); list of actions with a singular subject | no finding | unchanged |
+
+## Known limits (counterfactual)
+
+- **Clauses without a marker word** can pass as a list. Example: `Uploads fail and retries MUST be
+  logged.` ("uploads fail" is two words, with no word from rule 5 or 6). Gate 4 measures the
+  natural rate.
+- **Errs towards keeping the finding.** These all keep the 0.1.21 finding:
+  - items of more than three words after the determiner
+    (`Personal access tokens for CI and deploy keys MUST …`);
+  - lists that name a party word used as a modifier (`Client secrets and tokens …`);
+  - `and` in an object list after the modal (`MUST encrypt names and addresses`);
+  - scenario steps;
+  - bold labels;
+  - continuations;
+  - two conditions (`When … and …, the service MUST …`), although the practice's own fix keeps
+    conditions with their obligation.
+- **Asymmetry.** A list of actions is flagged with a coordinated subject and not with a singular
+  one, because 0.1.21 never flags a one-modal action list. H94 does not change that (Q3).
+- **Recall gaps H94 does not touch.** The Spanish `DEBEN`, `DEBERÁ` and `DEBERÁN`, the modals
+  `SHOULD` and `MAY`, and the Spanish `e` (before *i*/*hi*) as the only conjunction (Q4).
+- **The responsible-party list is closed.** A party it lacks (`the scheduler and the queue MUST …`)
+  reads as a list of things.
+
+## Open questions for the owner
+
+1. **Q1, adjudication.** Is a coordinated subject with one modal and one predicate a single
+   obligation? H94 runs only on a yes.
+2. **Q2, mixed subjects.** Should coordinated responsible parties (`The client and the server MUST
+   …`, `Users and administrators MUST …`) stay flagged, as the policy keeps them? And is the closed
+   party list acceptable, or should it reuse only the engine's actor words (which omit `client`,
+   `server`, `service` and `system`)?
+3. **Q3, action lists.** Keep the asymmetry above, or open a separate hypothesis that flags a list
+   of actions after one modal whatever the subject? That one would add findings.
+4. **Q4, recall gaps.** Open a separate issue for the E2.1 modal set (Spanish plural and future
+   forms)? It would add findings in Spanish specs.
+5. **Q5, threshold and labelers.** Confirm gate 4 (two new Sonnet sessions; at most 2 fail, or 5%
+   over 40). Both labelers would again be one model family.

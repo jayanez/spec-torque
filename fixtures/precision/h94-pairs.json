@@ -1,0 +1,872 @@
+{
+  "version": 1,
+  "description": "H94 synthetic twins (#94): coordinated noun-list subjects with one modal and one predicate for E2.1, with counterexamples and controls. Constructed before the H94 candidate from the frozen policy; not independent labels. construct: coordinated-subject twins are the targets (the baseline reports E2.1 on the target line, H94 does not); counterexample and control twins are identical in both engines. findings is the complete expected list under H94 (practice|path|line).",
+  "cases": [
+    {
+      "id": "issue-case-en",
+      "construct": "coordinated-subject",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **REQ-001:** Credentials, tokens and secrets MUST NOT enter any image or exported config."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "The #94 probe: a coordinated noun list, one modal, one predicate. One prohibition."
+    },
+    {
+      "id": "issue-case-es",
+      "construct": "coordinated-subject",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **REQ-001:** Cada credencial, token y secreto NO DEBE entrar en ninguna imagen ni configuración exportada."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Spanish twin. Distributive cada keeps the singular DEBE that 0.1.21 matches; the negation NO before the modal is not part of the subject."
+    },
+    {
+      "id": "lowercase-modal-en",
+      "construct": "coordinated-subject",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-002: Exports and backups must be encrypted at rest."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Plain ID label and a lowercase modal, which both engines count."
+    },
+    {
+      "id": "lowercase-modal-es",
+      "construct": "coordinated-subject",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-002: Cada exportación y cada copia debe cifrarse en reposo."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Spanish twin with a lowercase debe."
+    },
+    {
+      "id": "multiword-items-en",
+      "construct": "coordinated-subject",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-003: The audit log and the error log SHALL keep entries for 90 days."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Items of a determiner and two words."
+    },
+    {
+      "id": "multiword-items-es",
+      "construct": "coordinated-subject",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-003: Cada registro de auditoría y cada registro de errores DEBE conservar las entradas 90 días."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Items of a determiner and three words."
+    },
+    {
+      "id": "or-in-predicate-en",
+      "construct": "coordinated-subject",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-004: Session tokens and refresh tokens MUST expire after 24 hours or at sign-out."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "An alternative (or) after the modal is still one predicate."
+    },
+    {
+      "id": "or-in-predicate-es",
+      "construct": "coordinated-subject",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-004: Cada token de sesión y cada token de refresco DEBE caducar a las 24 horas o al cerrar la sesión."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Spanish twin: o after the modal is still one predicate."
+    },
+    {
+      "id": "plan-line-en",
+      "construct": "coordinated-subject",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-005: The build MUST pin every base image by digest."
+        ],
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "- Credentials and tokens MUST NOT be written to the build log."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "E2.1 findings also run on plan requirement lines; the status counts spec lines only, so only the finding changes."
+    },
+    {
+      "id": "plan-line-es",
+      "construct": "coordinated-subject",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-005: La compilación DEBE fijar cada imagen base por su resumen."
+        ],
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "- Cada credencial y cada token NO DEBE escribirse en el registro de compilación."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Spanish twin of the plan line."
+    },
+    {
+      "id": "mixed-status-en",
+      "construct": "coordinated-subject",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-006: Exports and backups MUST be encrypted at rest.",
+          "- REQ-007: The service MUST validate the token and MUST log every failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "partial"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|6"
+      ],
+      "note": "One target and one counterexample: E2.1 moves from missing to partial."
+    },
+    {
+      "id": "mixed-status-es",
+      "construct": "coordinated-subject",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-006: Cada exportación y cada copia DEBE cifrarse en reposo.",
+          "- REQ-007: El servicio DEBE validar el token y DEBE registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "partial"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|6"
+      ],
+      "note": "Spanish twin: E2.1 moves from missing to partial."
+    },
+    {
+      "id": "several-modals-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-011: Credentials and tokens MUST NOT be logged and SHOULD be hashed."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Coordinated subject but two modals: two obligations."
+    },
+    {
+      "id": "several-modals-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-011: Cada credencial y cada token NO DEBE registrarse y DEBERÍA cifrarse."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin: two modals."
+    },
+    {
+      "id": "several-modals-singular-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-012: The service MUST validate the token and MUST log every failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "The classic E2.1 case, unchanged."
+    },
+    {
+      "id": "several-modals-singular-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-012: El servicio DEBE validar el token y DEBE registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin of the classic case."
+    },
+    {
+      "id": "several-predicates-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-013: Exports and backups MUST be encrypted and be deleted after 30 days."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Twin of lowercase-modal-en: and after the modal joins two predicates."
+    },
+    {
+      "id": "several-predicates-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-013: Cada exportación y cada copia DEBE cifrarse y borrarse a los 30 días."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin: y after the modal joins two predicates."
+    },
+    {
+      "id": "action-list-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-014: Credentials and tokens MUST be rotated, revoked and audited."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "A list of actions after the modal."
+    },
+    {
+      "id": "action-list-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-014: Cada credencial y cada token DEBE rotarse, revocarse y auditarse."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin: a list of actions."
+    },
+    {
+      "id": "mixed-subjects-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-015: The service and its audit log MUST record every sign-in."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "A component and a thing: the component carries its own obligation."
+    },
+    {
+      "id": "mixed-subjects-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-015: Cada servicio y su registro de auditoría DEBE anotar cada inicio de sesión."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin: a component and a thing."
+    },
+    {
+      "id": "coordinated-actors-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-016: The client and the server MUST retry failed requests."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Two responsible parties, each with its own obligation."
+    },
+    {
+      "id": "coordinated-actors-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-016: Cada cliente y cada servidor DEBE reintentar las peticiones fallidas."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin: two responsible parties."
+    },
+    {
+      "id": "clause-condition-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-017: When the session expires and the user returns, the service MUST ask for the password again."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "The and joins two conditions, not a noun list. Kept (whether conditions should count is out of scope)."
+    },
+    {
+      "id": "clause-condition-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-017: Cuando la sesión caduca y el usuario vuelve, el servicio DEBE pedir de nuevo la contraseña."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin: two conditions."
+    },
+    {
+      "id": "semicolon-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-018: Exports and backups MUST be encrypted; retention is 30 days."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "A semicolon may separate a second statement, so the line is kept."
+    },
+    {
+      "id": "semicolon-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-018: Cada exportación y cada copia DEBE cifrarse; la retención es de 30 días."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin with a semicolon."
+    },
+    {
+      "id": "label-with-and-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **REQ-019 Search and export**: Reports and exports MUST include the tenant name."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "A bold label before the subject is not a noun list, so the line is kept (conservative)."
+    },
+    {
+      "id": "label-with-and-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **REQ-019 Búsqueda y exportación**: Cada informe y cada exportación DEBE incluir el nombre del inquilino."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin with a label."
+    },
+    {
+      "id": "continuation-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-020: The export job keeps every run, and its",
+          "  manifests and archives MUST be signed."
+        ]
+      },
+      "expected": {
+        "E2.1": "partial"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|6"
+      ],
+      "note": "The flagged line is a hard-wrapped continuation; its subject starts on the line before, so the line is kept."
+    },
+    {
+      "id": "continuation-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-020: El proceso de exportación conserva cada ejecución, y cada",
+          "  manifiesto y cada archivo DEBE firmarse."
+        ]
+      },
+      "expected": {
+        "E2.1": "partial"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|6"
+      ],
+      "note": "Spanish twin of the continuation."
+    },
+    {
+      "id": "scenario-step-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- THEN exports and backups MUST be encrypted at rest."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5",
+        "I1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A scenario keyword before the subject is not a noun list, so the step is kept (conservative)."
+    },
+    {
+      "id": "scenario-step-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- ENTONCES cada exportación y cada copia DEBE cifrarse en reposo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5",
+        "I1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin of the scenario step."
+    },
+    {
+      "id": "clause-comma-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-023: The export finishes, and every archive MUST be signed."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "A comma before the only conjunction joins two clauses, not a two-item list."
+    },
+    {
+      "id": "clause-comma-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-023: La exportación termina, y cada archivo DEBE firmarse."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Spanish twin: a comma before the only conjunction."
+    },
+    {
+      "id": "singular-form-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **REQ-001:** A credential, token or secret MUST NOT enter any image or exported config."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "The #94 control: the singular form has no and before the modal."
+    },
+    {
+      "id": "singular-form-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **REQ-001:** Una credencial, un token o un secreto NO DEBE entrar en ninguna imagen ni configuración exportada."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Spanish twin of the control."
+    },
+    {
+      "id": "unmatched-modal-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-021: Credentials, tokens and secrets SHOULD stay out of any image."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "E2.1 matches only MUST, SHALL and DEBE; SHOULD is not checked in either engine."
+    },
+    {
+      "id": "unmatched-modal-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-021: Las credenciales, los tokens y los secretos NO DEBEN entrar en ninguna imagen."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "The plural DEBEN is not matched by the 0.1.21 E2.1 pattern, so the natural Spanish plural is never flagged (recall gap, outside H94)."
+    },
+    {
+      "id": "action-list-singular-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-022: The service MUST validate, store and forward the order."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "A list of actions with no and before the modal is not flagged in either engine."
+    },
+    {
+      "id": "action-list-singular-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-022: El servicio DEBE validar, guardar y reenviar el pedido."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Spanish twin of the unflagged list of actions."
+    }
+  ]
+}
