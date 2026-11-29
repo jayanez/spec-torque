@@ -6,7 +6,8 @@
       "allDocuments": "Todos los documentos",
       "artifacts": "Documentos",
       "sourceText": "Texto fuente",
-      "workspace": "Proyecto"
+      "workspace": "Proyecto",
+      "operationFailed": "La operación falló."
     },
     "language": {
       "switch": "Cambiar a inglés",
@@ -199,6 +200,10 @@
       "json": "Descargar JSON",
       "zip": "Descargar ZIP",
       "invalid": "La selección de exportación no es válida. Vuelve a copiarla desde el visor de Codex."
+    },
+    "connection": {
+      "notStarted": "Inicia el workbench local para usar esta conexión: npm start.",
+      "unreachable": "No se puede conectar con el workbench local. Reinícialo, abre la dirección que muestra y vuelve a intentarlo."
     },
     "source": {
       "tooManyFiles": "Importa como máximo 500 archivos Markdown.",
