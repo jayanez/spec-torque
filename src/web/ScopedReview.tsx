@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { t } from '../core/i18n.js';
 import type { Language, PatchProposal } from '../core/types.js';
 import { api, connectLocal, WorkbenchUnavailableError } from './api.js';
-import { browserLanguage, LanguageToggle, otherLanguage } from './LanguageToggle.js';
+import { browserLanguage, LanguageToggle } from './LanguageToggle.js';
 
 interface Review {
   root: string;
@@ -61,7 +61,7 @@ export function ScopedReview() {
   }
 
   return <main style={{ maxWidth: '48rem', margin: '2rem auto', padding: '0 1rem' }}>
-    <LanguageToggle language={language} onToggle={() => setLanguage(otherLanguage(language))}/>
+    <LanguageToggle language={language} onChange={setLanguage}/>
     <h1>{t(language, 'ui.scopedReview.title')}</h1>
     <label className="field">
       <span>{t(language, 'ui.scopedReview.input')}</span>

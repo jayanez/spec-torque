@@ -2,7 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Clarification } from '../core/clarify.js';
 import type { Artifact, Finding, PatchProposal, Language } from '../core/types.js';
 import { createProposal } from '../core/refine.js';
-import { t } from '../core/i18n.js';
+import { t, type MessageKey } from '../core/i18n.js';
+const clarificationHeading: Record<Clarification['kind'], MessageKey> = {
+  question: 'ui.review.clarificationQuestion', review: 'ui.review.reviewNeeded', abstain: 'ui.review.noClarification',
+};
 import { api, download } from './api.js';
 export function ReviewPanel({ artifact, finding, clarification, local, disk, language, active, onApply, onError, onReject, onDraftChange }: {
   artifact?: Artifact;
@@ -61,8 +64,7 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
     {!finding || !artifact ? <p>{t(language, 'ui.review.selectFinding')}</p> : <>
       <p className="fine">{artifact.path}:{line}</p><blockquote>{original}</blockquote><p>{finding.suggestion}</p>
       <div aria-live="polite">{clarification && <div className="clarification">
-        <h3>{t(language, clarification.kind === 'question' ? 'ui.review.clarificationQuestion'
-          : clarification.kind === 'review' ? 'ui.review.reviewNeeded' : 'ui.review.noClarification')}</h3>
+        <h3>{t(language, clarificationHeading[clarification.kind])}</h3>
         {clarification.kind === 'question' && <p><strong>{clarification.question}</strong></p>}
         <p>{clarification.reason}</p>
         {clarification.evidence.filter(e => e.path !== artifact.path || e.line !== line).map(e =>

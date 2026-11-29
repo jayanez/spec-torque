@@ -9,8 +9,6 @@ export const browserLanguage = (): Language => navigator.language.toLowerCase().
  * Spanish). The button carries that language itself, so label and accessible name stay consistent on
  * pages that do not set the document language.
  */
-export function LanguageToggle({ language, onToggle, className }: { language: Language; onToggle: () => void; className?: string }) {
-  return <button type="button" className={className} lang={language} aria-label={t(language, 'ui.language.switch')} onClick={onToggle}>{t(language, 'ui.language.other')}</button>;
+export function LanguageToggle({ language, onChange, className }: { language: Language; onChange: (next: Language) => void; className?: string }) {
+  return <button type="button" className={className} lang={language} aria-label={t(language, 'ui.language.switch')} onClick={() => onChange(language === 'en' ? 'es' : 'en')}>{t(language, 'ui.language.other')}</button>;
 }
-
-export const otherLanguage = (language: Language): Language => language === 'en' ? 'es' : 'en';

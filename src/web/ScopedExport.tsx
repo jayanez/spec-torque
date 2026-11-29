@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { t } from '../core/i18n.js';
 import type { Assessment, Language } from '../core/types.js';
 import { api, connectLocal, download, downloadZip, WorkbenchUnavailableError } from './api.js';
-import { browserLanguage, LanguageToggle, otherLanguage } from './LanguageToggle.js';
+import { browserLanguage, LanguageToggle } from './LanguageToggle.js';
 
 export function ScopedExport() {
   const [source, setSource] = useState('');
@@ -32,7 +32,7 @@ export function ScopedExport() {
   }
 
   return <main style={{ maxWidth: '48rem', margin: '2rem auto', padding: '0 1rem' }}>
-    <LanguageToggle language={language} onToggle={() => setLanguage(otherLanguage(language))}/>
+    <LanguageToggle language={language} onChange={setLanguage}/>
     <h1>{t(language, 'ui.scopedExport.title')}</h1>
     <label className="field">
       <span>{t(language, 'ui.scopedExport.input')}</span>

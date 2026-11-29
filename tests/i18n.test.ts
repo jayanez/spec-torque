@@ -7,6 +7,7 @@ import es from '../src/locales/es.json' with { type: 'json' };
 import { label, t } from '../src/core/i18n.js';
 import { DIMENSIONS, PRACTICES } from '../src/core/catalog.js';
 import { TEMPLATES_NOT_ANALYZED } from '../src/core/artifacts.js';
+import { featureLabel, LABELS } from '../src/core/presentation.js';
 
 type Tree = { [key: string]: string | Tree };
 const locales: Record<string, Tree> = { en, es };
@@ -43,7 +44,7 @@ test('every key has the same placeholders in every locale', () => {
   }
 });
 
-test('every plural key has an _other form and only valid plural suffixes', () => {
+test('every plural key has an _other form', () => {
   const keys = [...leaves(en).keys()];
   for (const key of keys.filter(k => PLURAL.test(k))) assert.ok(keys.includes(base(key) + '_other'), key);
 });
@@ -58,7 +59,10 @@ test('dimension, practice, status and role keys, and shared English text, match 
   // English display names are the engine's canonical titles, so the two cannot drift.
   for (const [id, title] of DIMENSIONS) assert.equal(label('en', 'dimension', id), title);
   for (const p of PRACTICES) assert.equal(label('en', 'practice', p.id), p.title);
-  assert.equal(t('en', 'ui.source.templatesNotAnalyzed'), TEMPLATES_NOT_ANALYZED);
+  assert.ok(t('en', 'ui.source.onlyTemplates').endsWith(' ' + TEMPLATES_NOT_ANALYZED));
+  // The workbench and the host adapters name the same scope controls the same way.
+  assert.equal(t('en', 'ui.common.allDocuments'), LABELS.allDocuments);
+  assert.equal(t('en', 'ui.source.otherFeature', { id: 'x' }), featureLabel({ id: 'x', layout: false }));
 });
 
 test('every other key is used in src/web, and no key is unused', async () => {
@@ -69,11 +73,13 @@ test('every other key is used in src/web, and no key is unused', async () => {
   assert.deepEqual(unused, []);
 });
 
-test('src/web has no inline language ternaries and no separate dictionary', async () => {
+test('src/web has no inline language choices and no separate dictionary', async () => {
   const sources = await webSources();
   assert.equal(sources.some(f => f.name === 'i18n.ts'), false, 'src/web/i18n.ts is folded into the catalogs');
-  const offenders = sources.flatMap(f => f.text.split('\n').map((line, i) => ({ at: `${f.name}:${i + 1}`, line })))
-    .filter(({ line }) => /\bes\s*\?/.test(line) || /=== 'es' \?/.test(line));
+  // Only the toggle picks a language, and the samples pick their document text; everything else renders through t().
+  const offenders = sources.filter(f => !['LanguageToggle.tsx', 'samples.ts'].includes(f.name))
+    .flatMap(f => f.text.split('\n').map((line, i) => ({ at: `${f.name}:${i + 1}`, line })))
+    .filter(({ line }) => /\bes\s*\?|'es'/.test(line));
   assert.deepEqual(offenders.map(o => o.at), []);
 });
 

@@ -32,7 +32,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
         const path = f.webkitRelativePath || f.name;
         if (!isFrameworkTemplate(path)) artifacts.push(classifyArtifact(path, await f.text()));
       }
-      if (!artifacts.length) throw new Error(t(language, 'ui.source.onlyTemplates', { reason: t(language, 'ui.source.templatesNotAnalyzed') }));
+      if (!artifacts.length) throw new Error(t(language, 'ui.source.onlyTemplates'));
       if (new Set(artifacts.map(a => a.path)).size !== artifacts.length) throw new Error(t(language, 'ui.source.duplicateNames'));
       onLoad({ name: selectedFiles[0].name, artifacts });
     } catch (e) { onError((e as Error).message); }
@@ -87,7 +87,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     {!local && <p className="fine">{t(language, 'ui.source.startServer')}</p>}
     <div className="file-heading"><strong>{t(language, 'ui.source.files', { count: set.artifacts.length })}</strong><span>{t(language, 'ui.source.formats', { count: new Set(set.artifacts.map(a => a.framework)).size })}</span></div>
     <div className="file-list">{set.artifacts.map(a => <button key={a.path} title={a.path} aria-pressed={selected === a.path} className={selected === a.path ? 'selected' : ''} onClick={() => onSelect(a.path)}><span className="file-icon">{a.role === 'tasks' ? '☑' : a.role === 'plan' ? '◇' : '≡'}</span><span><strong>{a.path.split('/').at(-1)}</strong><small>{label(language, 'role', a.role)} · {a.framework}{a.archived && ' · ' + t(language, 'ui.source.archived')}</small></span></button>)}</div>
-    <details className="samples"><summary>{t(language, 'ui.source.samples')}</summary><button onClick={() => onLoad(sampleSet(false, language === 'es'), 'sample')}>{t(language, 'ui.source.ambiguousDraft')}</button><button onClick={() => onLoad(sampleSet(true), 'sample')}>{t(language, 'ui.source.fullSample')}</button></details>
+    <details className="samples"><summary>{t(language, 'ui.source.samples')}</summary><button onClick={() => onLoad(sampleSet(false, language), 'sample')}>{t(language, 'ui.source.ambiguousDraft')}</button><button onClick={() => onLoad(sampleSet(true), 'sample')}>{t(language, 'ui.source.fullSample')}</button></details>
     <p className="privacy-note">◉ {t(language, 'ui.source.privacy')}</p></fieldset>
     <PanelResizer side="left" panels={panels} language={language} panel={() => aside.current}/>
   </aside>;
