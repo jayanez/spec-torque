@@ -10,6 +10,10 @@ export class WorkbenchUnavailableError extends InterfaceError {
     this.name = 'WorkbenchUnavailableError';
   }
 }
+/** An error the server reported; `reason` is its scope-error cause when it names one (see ScopeError). */
+export class ApiError extends Error {
+  constructor(message: string, readonly reason?: string) { super(message); }
+}
 export async function api<T>(path: string, input?: unknown): Promise<T> {
   if (!session) throw new InterfaceError('ui.connection.notStarted');
   let response: Response;
@@ -19,11 +23,13 @@ export async function api<T>(path: string, input?: unknown): Promise<T> {
     throw new WorkbenchUnavailableError();
   }
   if (!response.ok) {
-    // The server's own error text is canonical and shown verbatim. Without it (no text, or a body that
-    // is not JSON, such as a proxy page) the interface names the failure instead of a parser message.
-    const value: unknown = await response.json().catch(() => undefined);
-    const error = (value as { error?: unknown } | null | undefined)?.error;
-    throw typeof error === 'string' && error.trim() ? new Error(error) : new InterfaceError('ui.common.operationFailed');
+    // The server's own error text is canonical and shown verbatim, with its scope-error cause. Without it
+    // (no text, or a body that is not JSON, such as a proxy page) the interface names the failure instead.
+    const value = await response.json().catch(() => undefined) as { error?: unknown; reason?: unknown } | null | undefined;
+    const error = value?.error;
+    throw typeof error === 'string' && error.trim()
+      ? new ApiError(error, typeof value?.reason === 'string' ? value.reason : undefined)
+      : new InterfaceError('ui.common.operationFailed');
   }
   return await response.json() as T;
 }

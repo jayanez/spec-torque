@@ -4,7 +4,7 @@ import type { Clarification } from '../core.js';
 import type { ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
 import { api, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
-import { listFeatures, selectFeature } from '../core/artifacts.js';
+import { listFeatures, samePaths, selectFeature } from '../core/artifacts.js';
 import { LanguageToggle } from './LanguageToggle.js';
 import { label, t, type MessageKey } from '../core/i18n.js';
 import { PanelResizer, PanelToggle, usePanelLayout } from './Panels.js';
@@ -216,8 +216,8 @@ export function App() {
   const findings = assessment?.findings.filter(f => filter === 'all' || f.severity === filter) ?? [];
   // The same selectable features as every host: active features that contain a specification.
   const features = listFeatures(set.artifacts).map(f => f.id);
-  // Compare only with an earlier assessment of the same set and scope.
-  const previous = assessment && history.filter(h => h.report.name === assessment.name && h.scope === feature && h.report.id !== assessment.id).at(-1)?.report;
+  // Compare only with an earlier assessment of the same documents: local scopes of one work tree share its name.
+  const previous = assessment && history.filter(h => h.report.name === assessment.name && h.scope === feature && h.report.id !== assessment.id && samePaths(h.report, assessment)).at(-1)?.report;
   // Built-in samples are named in the view's language; the user's sets keep their own names.
   const displayName = sample ? sampleName(set.name, language) : set.name;
   const version = assessment ? t(language, 'ui.app.versions', { engine: assessment.engineVersion, rubric: assessment.rubricVersion }) : t(language, 'ui.app.heuristic');

@@ -152,7 +152,7 @@ Answer guided questions to turn a project brief into a spec, plan and tasks.
 <details>
 <summary><strong>History</strong></summary>
 
-Revisit earlier assessments, check their revision and rubric version, and export the report you need.
+Revisit earlier assessments, check their revision and rubric version, and export the report you need. The analysis view compares an assessment only with an earlier one of the same documents, so another feature or the changed set of the same work tree is never shown as its previous assessment.
 
 [![Assessment history showing revisions and rubric versions](docs/assets/workbench/history.jpg)](docs/assets/workbench/history.jpg)
 

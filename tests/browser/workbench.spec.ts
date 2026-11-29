@@ -920,3 +920,55 @@ test('a sample is named in the view language, and its first edit compares with t
   // Only the edit is listed: the unedited sample is a baseline, not the user's work.
   await expect(page.locator('.history-row')).toHaveCount(1);
 });
+
+test('the previous assessment comes from the same documents, never from another local scope', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST respond as needed.\n');
+  await served(workspace.root, 'specs/001-first', async url => {
+    await page.goto(url);
+    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    const picker = page.getByRole('combobox', { name: 'Local workspace feature' });
+    await picker.fill('002');
+    await page.getByRole('option', { name: 'specs/002-second', exact: true }).click();
+    await expect(page.getByTitle('specs/002-second/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText(/^Engine \d+\.\d+\.\d+ · Rubric /)).toBeAttached();
+    await expect(page.getByText(/^Previous assessment:/)).toHaveCount(0);
+    // The same feature read again after an edit on disk compares with its own earlier assessment.
+    await writeFile(join(workspace.root, 'specs/002-second/spec.md'), 'FR-002: The second system MUST respond within 2 seconds.\n');
+    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByText(/^Previous assessment:/)).toBeVisible();
+  });
+});
+
+test('a preselected feature removed from disk is reported once, and Reload reads what is left', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await served(workspace.root, 'specs/002-second', async url => {
+    await rm(join(workspace.root, 'specs/002-second'), { recursive: true });
+    await page.goto(url);
+    await expect(page.getByRole('alert')).toContainText('specs/002-second is no longer in this work tree');
+    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByTitle('specs/001-first/spec.md')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});
+
+test('a failed read of the preselected feature keeps the preselection for Reload', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await served(workspace.root, 'specs/002-second', async url => {
+    // The first read never reaches the server, the second fails on the server; neither says the feature is gone.
+    let reads = 0;
+    await page.route('**/api/workspace?feature=*', route => ++reads === 1 ? route.abort()
+      : reads === 2 ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Temporary failure.' }) }) : route.continue());
+    await page.goto(url);
+    await expect(page.getByRole('alert')).toContainText('not reachable');
+    const reload = page.getByRole('button', { name: 'Reload local workspace', exact: true });
+    await reload.click();
+    await expect(page.getByRole('alert')).toContainText('Temporary failure.');
+    await reload.click();
+    await expect(page.getByTitle('specs/002-second/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveCount(0);
+    expect(reads).toBe(3);
+  });
+});

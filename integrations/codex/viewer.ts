@@ -309,17 +309,30 @@ function observeSize() {
   }).observe(main);
 }
 
+// Why the server could not assess the scope, by the cause it names (ScopeError reason), in [English, Spanish].
+const FAILURES: Record<string, [string, string]> = {
+  git: ['Changed on this branch needs a git work tree. Refresh to list the features.', 'Cambiado en esta rama necesita un work tree de git. Actualiza para ver las funcionalidades.'],
+  base: ['The base branch is missing or unusable: no origin/HEAD, an invalid revision, or no history shared with this branch. Refresh to list the features, or reopen the viewer with another base, for example $spec-view changed develop.',
+    'La rama base falta o no se puede usar: no hay origin/HEAD, la revisión no es válida o no comparte historial con esta rama. Actualiza para ver las funcionalidades, o vuelve a abrir el visor con otra base, por ejemplo $spec-view changed develop.'],
+  limit: ['This scope has more than ' + READ_LIMIT + ' documents. Choose a smaller scope or refresh.', 'Este alcance tiene más de ' + READ_LIMIT + ' documentos. Elige un alcance menor o actualiza.'],
+  feature: ['The selected feature is not in this worktree. Refresh to list the features.', 'La funcionalidad seleccionada no está en este worktree. Actualiza para ver las funcionalidades.'],
+};
+const failureText = (cause: unknown) => label(...(typeof cause === 'string' && Object.hasOwn(FAILURES, cause) ? FAILURES[cause]
+  : ['Could not load the assessment. Select a scope or refresh.', 'No se pudo cargar la evaluación. Selecciona un alcance o actualiza.'] as [string, string]));
+
 async function load(selected: string | null, initial = false) {
   scope.disabled = true;
   refresh.disabled = true;
   report.replaceChildren();
   status.classList.remove('screen-reader-only');
   status.textContent = label('Assessing local documents…', 'Analizando documentos locales…');
+  let cause: unknown;
   try {
     const result = await request('tools/call', { name: 'assess_worktree', arguments: initial ? { feature: null, initial: true } : { feature: selected, changed: changedMode, ...(changedMode && current?.base ? { base: current.base } : {}) } }) as {
       isError?: boolean;
-      _meta?: { assessmentView?: AssessmentView };
+      _meta?: { assessmentView?: AssessmentView; scopeError?: unknown };
     };
+    cause = result?._meta?.scopeError;
     const view = result?._meta?.assessmentView;
     if (result?.isError || !view || typeof view.root !== 'string' || !Array.isArray(view.features) || typeof view.total !== 'number' || (view.assessment !== null && typeof view.assessment?.id !== 'string')) throw new Error('Invalid assessment response');
     draw(view);
@@ -327,7 +340,7 @@ async function load(selected: string | null, initial = false) {
     status.textContent = view.assessment ? label('Assessment loaded.', 'Evaluación cargada.') : label('Choose a feature to assess.', 'Elige una funcionalidad para analizar.');
   } catch {
     scope.value = feature ?? '';
-    status.textContent = label('Could not load the assessment. Select a scope or refresh.', 'No se pudo cargar la evaluación. Selecciona un alcance o actualiza.');
+    status.textContent = failureText(cause);
   } finally {
     scope.disabled = false;
     refresh.disabled = false;

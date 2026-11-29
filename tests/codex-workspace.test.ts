@@ -85,7 +85,9 @@ async function codexServer(root: string) {
   const call = (name: string, args: unknown) => new Promise<any>(done => { replies.set(++id, done); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }) + '\n'); });
   await new Promise<any>(done => { replies.set(0, done); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } } }) + '\n'); });
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
-  return { call, close: () => child.kill() };
+  let stderr = '';
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  return { call, close: () => child.kill(), stderr: () => stderr };
 }
 
 test('the Codex server reads the changed set against the base the viewer carries', async () => {
@@ -115,5 +117,52 @@ test('the Codex server reads the changed set against the base the viewer carries
     assert.equal(preview._meta.proposal.path, 'specs/002-b/spec.md');
     // Without the base there is no default branch to compare with.
     assert.equal((await server.call('assess_worktree', { feature: null, changed: true })).isError, true);
+  } finally { server.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test('the Codex server names why a scope could not be assessed, without the worktree path', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-codex-causes-'));
+  const plain = await mkdtemp(join(tmpdir(), 'spectorque-codex-plain-'));
+  const git = (...args: string[]) => promisify(execFile)('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: root });
+  await git('init', '-q');
+  for (const dir of [root, plain]) { await mkdir(join(dir, 'specs/001-a'), { recursive: true }); await writeFile(join(dir, 'specs/001-a/spec.md'), '# Spec\n\n- FR-001: The system MUST be fast.\n'); }
+  await git('add', '-A'); await git('commit', '-qm', 'base');
+  const server = await codexServer(root);
+  const outside = await codexServer(plain);
+  const failure = async (target: typeof server, args: unknown) => {
+    await target.call('open_spectorque', args);
+    const result = await target.call('assess_worktree', { feature: null, initial: true });
+    assert.equal(result.isError, true);
+    for (const dir of [root, plain]) assert.ok(!result.content[0].text.includes(dir), result.content[0].text);
+    return { reason: result._meta?.scopeError, text: result.content[0].text };
+  };
+  try {
+    const unknown = await failure(server, { feature: 'specs/009-missing' });
+    assert.equal(unknown.reason, 'feature');
+    assert.match(unknown.text, /specs\/009-missing/);
+    // No origin/HEAD and no base: the cause is the base, with a form that works.
+    const unbased = await failure(server, { changed: true });
+    assert.equal(unbased.reason, 'base');
+    assert.match(unbased.text, /base/);
+    assert.equal((await failure(server, { changed: true, base: 'no-such-branch' })).reason, 'base');
+    assert.equal((await failure(outside, { changed: true })).reason, 'git');
+  } finally { server.close(); outside.close(); await rm(root, { recursive: true, force: true }); await rm(plain, { recursive: true, force: true }); }
+});
+
+test('the Codex server keeps other errors generic and logs them locally, since they can carry paths', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-codex-generic-'));
+  await mkdir(join(root, 'specs/001-a'), { recursive: true });
+  await writeFile(join(root, 'specs/001-a/spec.md'), '# Spec\n\n- FR-001: The system MUST be fast.\n');
+  const server = await codexServer(root);
+  try {
+    await server.call('open_spectorque', {});
+    // The bound worktree disappears: indexing fails with a file-system error that names the absolute path.
+    await rm(root, { recursive: true, force: true });
+    const result = await server.call('assess_worktree', { feature: null, initial: true });
+    assert.equal(result.isError, true);
+    assert.equal(result.content[0].text, 'The requested scope could not be assessed.');
+    assert.equal(result._meta?.scopeError, undefined);
+    await new Promise(done => setTimeout(done, 100));
+    assert.match(server.stderr(), /SpecTorque assess_worktree:/);
   } finally { server.close(); await rm(root, { recursive: true, force: true }); }
 });
