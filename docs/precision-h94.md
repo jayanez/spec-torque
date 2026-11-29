@@ -5,8 +5,10 @@ Tracking: [#94](https://github.com/jayanez/spec-torque/issues/94). Method:
 [precision decisions](precision-decisions.md).
 
 **Status: pre-registered on 2026-11-29. Nothing is built or measured on natural sources.** The
-candidate is not built until three things have happened: the owner answers the adjudication question
-(Q1), the stable release (2026-12-11) is out, and this page is revalidated on the baseline below.
+owner answered the adjudication question and the other open questions the same day (see
+[owner decisions](#owner-decisions-2026-11-29)). The candidate is not built until two more things
+have happened: the stable release (2026-12-11) is out, and this page is revalidated on the baseline
+below.
 This page lives in its own file because #63 is pre-registered at the same time. When the
 hypothesis is measured, this section moves into [precision replay](precision-replay.md) unchanged,
 and its outcome goes into [precision decisions](precision-decisions.md).
@@ -27,8 +29,8 @@ baseline, and before the candidate exists, it is revalidated:
 2. `node --import tsx scripts/precision/e21-policy.ts scan` still reports 0 lines (prediction 1).
 3. The E2.1 line rule and the status predicate are byte-identical to 0.1.21. 98b changes no rule;
    if anything did change, H94 is re-derived from scratch rather than amended.
-4. Amendment H94-1 records the comparator SHA, the fresh sources and the judge commit, all before
-   the candidate.
+4. Amendment H94-1 records the comparator SHA, the fresh sources, the judge commit and the packet
+   option (see the [labeling guide](#labeling-guide)), all before the candidate.
 
 **Message codes.** After 98b every finding carries a code. H94 only narrows when the existing
 `E2.1.compound-obligation` fires. It keeps that code, its English message
@@ -40,6 +42,8 @@ a new code with EN and ES entries (98b design, "Order with #94 and #63") and a n
 
 > **Q1. Is a coordinated subject with one modal verb and one predicate a single obligation?**
 > Example: `Credentials, tokens and secrets MUST NOT enter any image or exported config.`
+
+**Owner decision (2026-11-29): yes.** It is one obligation, so H94 runs as written.
 
 - **If yes:** H94 runs as written. The answer goes into the labeling guide (below), so labelers
   judge the lines the policy exempts against that answer, not against a fresh reading of the
@@ -66,7 +70,8 @@ labels are drawn.
     (`Las credenciales, los tokens y los secretos NO DEBEN …`) is never flagged by 0.1.21, and
     neither is a Spanish plural line with two obligations. Spanish targets therefore use the
     distributive `cada …`, which agrees with the singular `DEBE`. Closing this recall gap would add
-    findings, so it is outside H94 (Q4).
+    findings, so it is outside H94
+    ([#152](https://github.com/jayanez/spec-torque/issues/152)).
   - **Actions after one modal.** `The service MUST validate, store and forward the order.` is not
     flagged by 0.1.21, because no `and` comes before the modal.
 - Nothing from the 137 earlier roots, the 15 H52c fresh roots, the 16 H52c-a fresh roots or the
@@ -190,8 +195,8 @@ An *exempt line* is a line that 0.1.21 flags for E2.1 and that the policy exempt
 different modal verbs, different responsible parties, or a second statement." The labeling guide
 adds the owner's answer to Q1: one action under one modal, applied to a list of things, is **one**
 obligation, even though each listed thing could be checked on its own. Labels are `positive` (the
-removed finding was right), `negative` and `unknown`. The guide goes into
-[the adjudication guide](precision-adjudication.md) as an `H94` section, after the 98b rebase.
+removed finding was right), `negative` and `unknown`. The full protocol is in the
+[labeling guide](#labeling-guide) below.
 
 ## Stop rule
 
@@ -271,23 +276,60 @@ Most counterexamples reuse a target's subject (`Credentials and tokens`, `Export
   - two conditions (`When … and …, the service MUST …`), although the practice's own fix keeps
     conditions with their obligation.
 - **Asymmetry.** A list of actions is flagged with a coordinated subject and not with a singular
-  one, because 0.1.21 never flags a one-modal action list. H94 does not change that (Q3).
+  one, because 0.1.21 never flags a one-modal action list. H94 does not change that (owner
+  decision Q3).
 - **Recall gaps H94 does not touch.** The Spanish `DEBEN`, `DEBERÁ` and `DEBERÁN`, the modals
-  `SHOULD` and `MAY`, and the Spanish `e` (before *i*/*hi*) as the only conjunction (Q4).
+  `SHOULD` and `MAY`, and the Spanish `e` (before *i*/*hi*) as the only conjunction
+  ([#152](https://github.com/jayanez/spec-torque/issues/152)).
 - **The responsible-party list is closed.** A party it lacks (`the scheduler and the queue MUST …`)
   reads as a list of things.
 
-## Open questions for the owner
+## Labeling guide
 
-1. **Q1, adjudication.** Is a coordinated subject with one modal and one predicate a single
-   obligation? H94 runs only on a yes.
-2. **Q2, mixed subjects.** Should coordinated responsible parties (`The client and the server MUST
-   …`, `Users and administrators MUST …`) stay flagged, as the policy keeps them? And is the closed
-   party list acceptable, or should it reuse only the engine's actor words (which omit `client`,
-   `server`, `service` and `system`)?
-3. **Q3, action lists.** Keep the asymmetry above, or open a separate hypothesis that flags a list
-   of actions after one modal whatever the subject? That one would add findings.
-4. **Q4, recall gaps.** Open a separate issue for the E2.1 modal set (Spanish plural and future
-   forms)? It would add findings in Spanish specs.
-5. **Q5, threshold and labelers.** Confirm gate 4 (two new Sonnet sessions; at most 2 fail, or 5%
-   over 40). Both labelers would again be one model family.
+This section moves into [the adjudication guide](precision-adjudication.md) as `H94: coordinated
+subjects (#94)` together with the rest of this page. Until then it lives here, so that it does not
+conflict with the #63 pre-registration.
+
+H94 removes E2.1 findings and adds none.
+
+**Packet.** It is built from the H94 fresh-set scan (`verification.ts scan` detail). It holds every
+removed E2.1 finding, deduplicated by line text, or 100 of them drawn with seed 42094 when there
+are more. Each item has four lines of context on each side. `key.json` holds the engine output and
+is not opened by reviewers. `scripts/precision/subject-packet.ts` reads only E1.3 today. Before the
+candidate it gets a practice option, a proposition option and a guide option, and its H85 output
+must stay byte-identical. This change is part of Amendment H94-1.
+
+**Proposition.** "This line states two or more independent obligations of this feature: different
+actions, different modal verbs, different responsible parties, or a second statement." The
+reviewers also read the owner's rule (Q1, 2026-11-29):
+- One action under one modal verb, applied to a list of things, is **one** obligation, even though
+  each listed thing could be checked on its own. `Credentials, tokens and secrets MUST NOT enter any
+  image` is one obligation.
+- Different actors or components that each must act are separate obligations (Q2). So are two
+  actions, two modal verbs, a condition clause or a second sentence.
+
+**Labels.** `positive` (the finding was right: the line holds independent obligations), `negative`
+(one obligation) and `unknown`, each with a one-line reason grounded in the supplied text.
+
+**Reviewers.** Two new, independent Sonnet sessions, as in H52c-a. They read every item in full.
+They do not see engine output, the key, this page's predictions, implementation diffs or each
+other's labels.
+
+**Threshold** (Q5, confirmed 2026-11-29). A removed finding passes only when both reviewers label
+it `negative`. At most 2 items may fail, or at most 5% when there are more than 40.
+
+## Owner decisions (2026-11-29)
+
+1. **Q1, adjudication: yes.** A coordinated subject with one modal and one predicate is one
+   obligation. H94 runs.
+2. **Q2, mixed subjects: kept flagged, with the closed list.** Coordinated actors or components
+   (`The client and the server MUST …`, `Users and administrators MUST …`) keep their finding.
+   Rule 6 uses the closed list above, not only the engine's actor words.
+3. **Q3, action lists: accepted as a known limit.** The asymmetry stays documented, and no
+   hypothesis is opened for it.
+4. **Q4, recall gap: a separate issue, after H94.**
+   [#152](https://github.com/jayanez/spec-torque/issues/152) covers the Spanish modals `DEBEN`,
+   `DEBERÁ` and `DEBERÁN`, and the Spanish `e`. It adds findings, so it is queued after H94 with its
+   own pre-registration.
+5. **Q5, gate 4: as pre-registered.** Two new Sonnet sessions, seed 42094, at most 2 failures or 5%
+   above 40 items. The single model family remains a known limit.
