@@ -10,10 +10,10 @@ import { FeatureCombobox } from './FeatureCombobox.js';
 import { PanelResizer, PanelToggle, type PanelLayout } from './Panels.js';
 const WHOLE_TREE = '*';
 // The changed set as a local scope; a NUL never occurs in a feature ID.
-const CHANGED = '\0changed';
+export const CHANGED = '\0changed';
 interface LocalInfo { total: number; features: FeatureSummary[]; preselected: string | null; changed: boolean }
 export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample';
-export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void }) {
+export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void }) {
   const input = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
   const collapsed = panels.layout.left.collapsed;
   const [repo, setRepo] = useState(''); const localRequest = useRef(0); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(false); const [text, setText] = useState('');
@@ -62,7 +62,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       if (request !== localRequest.current) return;
       // The picker updates with the load, so it never flashes while a read is in flight.
       setLocalInfo(info);
-      if (onLoad(loaded, 'workspace', auto)) setLocalScope(target);
+      if (onLoad(loaded, 'workspace', auto, target)) setLocalScope(target);
     } catch (e) {
       if (request !== localRequest.current) return;
       if (info) setLocalInfo(info);

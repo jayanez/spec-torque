@@ -16,7 +16,7 @@ Open the viewer with the `open_spectorque` tool of the `spectorque-workspace` MC
 - `changed` or `changed <base>`: call it with `changed: true`, and `base` when a revision is given. This covers features touched on the current branch, including uncommitted edits. Without a base the viewer compares against the remote default branch (`origin/HEAD`): if `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` fails, do not call the tool yet. Ask which base to use (for example `origin/develop`, or `HEAD` for uncommitted edits only).
 - No scope given: call `open_spectorque` with no arguments. The viewer lists the features and waits for a choice in a large work tree.
 
-The tool answers "opened" even for a feature or base that does not exist; the viewer then shows why it cannot assess that scope. So before calling, check that a feature ID is an existing folder or ID in the work tree and that a base resolves (`git rev-parse --verify --quiet '<base>^{commit}'`). If either fails, ask the user instead of calling.
+The tool refuses a scope it cannot read and opens nothing: an unknown feature (a feature needs a specification), an unusable base, no git work tree, an invalid `.spectorque.json` or folders nested too deeply. Its error text names the cause without paths. Show that text to the user and ask how to continue instead of retrying with a guessed scope.
 
 Use one scope at a time. Do not run a separate review: the viewer assesses locally and shows the findings.
 

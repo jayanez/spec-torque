@@ -3,26 +3,31 @@ import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { fitsReadLimit } from '../../../src/core/artifacts.js';
 import { LABELS, workbenchLine, workbenchUrl } from '../../../src/core/presentation.js';
-import { choiceScope, scopeLabel } from '../../../src/node/host-scope.js';
-import { scopeItems, serveArgs } from './scope-items.js';
+import { choiceScope, scopeLabel, scopeValue } from '../../../src/node/host-scope.js';
+import { featureArgs, OTHER_BASE, scopeItems, serveArgs } from './scope-items.js';
 
 let active: { root: string; scope: string; panel: vscode.WebviewPanel } | undefined;
 interface FeatureList { total: number; features: { id: string; layout: boolean }[] }
 
-/** Lists the work tree's features through the shared index, without reading document content. */
-function listFeatures(cli: string, root: string, changed: boolean): Promise<FeatureList> {
-  return new Promise((done, fail) => execFile(process.execPath, [cli, 'features', root, '--json', ...(changed ? ['--changed'] : [])],
+/** Lists the features of a choice value (all of them, or a changed set) through the shared index, without reading document content. */
+function listFeatures(cli: string, root: string, value?: string): Promise<FeatureList> {
+  return new Promise((done, fail) => execFile(process.execPath, [cli, ...featureArgs(root, value)],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true, timeout: 60_000, maxBuffer: 64 * 1024 * 1024 },
-    (error, stdout, stderr) => error ? fail(new Error(String(stderr).trim() || error.message)) : done(JSON.parse(stdout))));
+    (error, stdout, stderr) => {
+      if (error) return fail(new Error(String(stderr).trim() || error.message));
+      // A throw inside this callback would leave the promise, and the scope picker, waiting forever.
+      try { done(JSON.parse(stdout)); } catch (cause) { fail(new Error('The feature list could not be read.', { cause })); }
+    }));
 }
 
 type Pick = vscode.QuickPickItem & { value: string };
 /**
  * Asks for a scope and returns its choice value: `all` when everything fits, `f:<feature>`, or
- * `changed` for every feature changed on this branch, read together as `--changed` does.
+ * `changed` (or `c:<base>`, against a named base) for every feature changed on this branch, read
+ * together as `--changed [base]` does.
  */
 async function chooseScope(context: vscode.ExtensionContext, cli: string, root: string): Promise<string | undefined> {
-  const index = await listFeatures(cli, root, false);
+  const index = await listFeatures(cli, root);
   if (index.features.length < 2 && fitsReadLimit(index)) return 'all';
   const key = 'spectorque.scope:' + root;
   // The shared choices, remembered scope first, with a separator wherever the category changes.
@@ -30,12 +35,19 @@ async function chooseScope(context: vscode.ExtensionContext, cli: string, root: 
     at > 0 && all[at - 1].category !== category ? [{ label: category, kind: vscode.QuickPickItemKind.Separator, value: '' }, item] : [item]);
   const picked = await vscode.window.showQuickPick(items, { title: 'SpecTorque · ' + LABELS.selectScope, placeHolder: 'Filter ' + index.features.length + ' features', matchOnDescription: true });
   if (!picked) return undefined;
-  if (picked.value === 'changed' && !(await listFeatures(cli, root, true)).features.length) {
+  let value = picked.value;
+  if (value === OTHER_BASE) {
+    // The CLI validates the revision, so an unusable base is reported like any other listing error.
+    const base = (await vscode.window.showInputBox({ title: 'SpecTorque · ' + LABELS.changed, prompt: 'Base branch or revision to compare this branch with', placeHolder: 'develop', ignoreFocusOut: true }))?.trim();
+    if (!base) return undefined;
+    value = scopeValue({ kind: 'changed', base });
+  }
+  if (choiceScope(value).kind === 'changed' && !(await listFeatures(cli, root, value)).features.length) {
     void vscode.window.showInformationMessage('No feature changed on this branch.');
     return undefined;
   }
-  await context.workspaceState.update(key, picked.value);
-  return picked.value;
+  await context.workspaceState.update(key, value);
+  return value;
 }
 
 export function activate(context: vscode.ExtensionContext) {

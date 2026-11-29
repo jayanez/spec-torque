@@ -22,6 +22,14 @@ async function workbenchFrame(browser: Browser, except = ''): Promise<Frame | un
   return undefined;
 }
 
+/** The workbench's listed files, once they match `expected` or after 15 s. */
+async function listedFiles(frame: Frame, expected: string[]): Promise<(string | null)[]> {
+  const listed = () => frame.locator('.file-list button').evaluateAll(buttons => buttons.map(b => b.getAttribute('title')));
+  const deadline = Date.now() + 15_000;
+  while (JSON.stringify(await listed()) !== JSON.stringify(expected) && Date.now() < deadline) await new Promise(done => setTimeout(done, 100));
+  return listed();
+}
+
 export async function run() {
   const extension = vscode.extensions.getExtension('jayanez.spectorque');
   if (process.env.SPECTORQUE_RESTRICTED === '1') {
@@ -115,12 +123,22 @@ export async function run() {
     await Promise.race([review, new Promise((_, fail) => setTimeout(() => fail(new Error('"Changed on this branch" asked for one feature instead of opening the changed set.')), 10_000))]);
     const changed = await workbenchFrame(browser, url);
     assert.ok(changed, 'The changed set opens in a new workbench.');
-    const listed = () => changed.locator('.file-list button').evaluateAll(buttons => buttons.map(b => b.getAttribute('title')));
-    const listDeadline = Date.now() + 15_000;
-    while (JSON.stringify(await listed()) !== JSON.stringify(expected) && Date.now() < listDeadline) await new Promise(done => setTimeout(done, 100));
-    assert.deepEqual(await listed(), expected, 'VS Code reads the same documents as --changed.');
+    assert.deepEqual(await listedFiles(changed, expected), expected, 'VS Code reads the same documents as --changed.');
     assert.ok(vscode.window.tabGroups.all.flatMap(g => g.tabs).some(tab => tab.label === 'SpecTorque · ' + LABELS.changed));
     await changed.page().screenshot({ path: join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'webview-changed.png') });
-    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, node: process.version, platform: process.platform, installedVsix: extension.extensionPath.includes('extensions'), codexSidebarVersion: codexVersion ?? null, panelRendered: true, changedSet: true, rejected: true, applied: true, exported: true, singletonPanel: true, serverStopped: true, limits: 'Installed VSIX in an isolated trusted extension test host. Optional Codex coexistence activates its isolated sidebar without submitting a turn; it establishes no authenticated workflow. Other OS remain unqualified.' }, null, 2));
+    // #146: the changed set against a named base, as --changed <base> does in the other hosts.
+    const based = vscode.commands.executeCommand('spectorque.review');
+    await pick.fill('another base');
+    await workbench.locator('.quick-input-widget .monaco-list-row', { hasText: 'against another base' }).first().waitFor();
+    await pick.press('Enter');
+    await workbench.locator('.quick-input-widget', { hasText: 'Base branch or revision' }).waitFor();
+    await pick.fill('main');
+    await pick.press('Enter');
+    await Promise.race([based, new Promise((_, fail) => setTimeout(() => fail(new Error('The named base did not open the changed set.')), 10_000))]);
+    const basedFrame = await workbenchFrame(browser, new URL(changed.url()).origin);
+    assert.ok(basedFrame, 'The changed set against the named base opens in a new workbench.');
+    assert.deepEqual(await listedFiles(basedFrame, expected), expected, 'VS Code reads the same documents as --changed --base main.');
+    assert.ok(vscode.window.tabGroups.all.flatMap(g => g.tabs).some(tab => tab.label === 'SpecTorque · ' + LABELS.changed + ' (vs main)'));
+    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, node: process.version, platform: process.platform, installedVsix: extension.extensionPath.includes('extensions'), codexSidebarVersion: codexVersion ?? null, panelRendered: true, changedSet: true, changedBase: true, rejected: true, applied: true, exported: true, singletonPanel: true, serverStopped: true, limits: 'Installed VSIX in an isolated trusted extension test host. Optional Codex coexistence activates its isolated sidebar without submitting a turn; it establishes no authenticated workflow. Other OS remain unqualified.' }, null, 2));
   } finally { await browser.close(); }
 }

@@ -5,7 +5,7 @@ import { analyze } from '../core/analyze.js';
 import { inFeatureScope } from '../core/artifacts.js';
 import { createProposal } from '../core/refine.js';
 import { checkScopeRequest, discoverWorkspace, readWorkspaceArtifactBytes } from './workspace.js';
-import { changedFeatures, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
+import { changedFeatures, hasFeature, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
 import { zipArtifactBytes } from '../web/archive.js';
 import type { Assessment, PatchProposal } from '../core/types.js';
 
@@ -26,18 +26,23 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
   const root = await realpath(configuredRoot);
   if (!(await stat(root)).isDirectory()) throw new Error('The configured worktree is not a directory.');
 
-  async function load(selection: Selection, index?: WorkspaceIndex) {
+  /**
+   * Rejects a selection that cannot be read before any content is: combined modifiers, an unknown
+   * feature, or (changed) no usable base. Returns the index and, for changed, the changed features.
+   */
+  async function resolveSelection(selection: Selection, index?: WorkspaceIndex) {
     checkScopeRequest(selection);
     index ??= await indexWorkspace(root);
     const { feature } = selection;
-    if (feature !== null && !index.features.some(item => item.id === feature)) throw new ScopeError('feature', `The selected feature is unavailable: ${feature}. Refresh the workspace.`);
-    let scope;
-    if (selection.changed) {
-      // A review or export of a changed set that has since emptied is stale, not broken.
-      const features = await changedFeatures(index, selection.base);
-      if (!features.length) throw new StaleAssessmentError('No feature changed on this branch. Refresh.');
-      scope = await discoverWorkspace(root, { features }, index);
-    } else scope = await discoverWorkspace(root, { feature }, index);
+    if (feature !== null && !hasFeature(index.features, feature)) throw new ScopeError('feature', `The selected feature is unavailable: ${feature}. Refresh the workspace.`);
+    return { index, changed: selection.changed ? await changedFeatures(index, selection.base) : undefined };
+  }
+
+  async function load(selection: Selection, known?: WorkspaceIndex) {
+    const { index, changed } = await resolveSelection(selection, known);
+    // A review or export of a changed set that has since emptied is stale, not broken.
+    if (changed && !changed.length) throw new StaleAssessmentError('No feature changed on this branch. Refresh.');
+    const scope = await discoverWorkspace(root, changed ? { features: changed } : { feature: selection.feature }, index);
     return { scope, assessment: await analyze(scope) };
   }
 
@@ -50,8 +55,10 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
   async function assess(feature: string, options?: AssessOptions): Promise<AssessmentView<Assessment>>;
   async function assess(feature: string | null, options?: AssessOptions): Promise<AssessmentView<Assessment | null>>;
   async function assess(feature: string | null, options: AssessOptions = {}): Promise<AssessmentView<Assessment | null>> {
-    const index = await indexWorkspace(root);
-    const features = options.changed ? await changedFeatures(index, options.base) : index.features.map(item => item.id);
+    // A feature may be read in changed mode (the viewer's list narrows to changed features), so the
+    // changed set and the feature are checked apart; load checks the feature.
+    const { index, changed } = await resolveSelection({ feature: null, ...options });
+    const features = changed ?? index.features.map(item => item.id);
     const view = { root, feature, features, total: index.entries.length };
     const unscoped = options.changed ? index.entries.filter(entry => features.some(id => inFeatureScope(entry, id))).length : index.entries.length;
     if (feature === null && ((options.changed && !features.length) || unscoped > MAX_UNSCOPED)) return { ...view, assessment: null };
@@ -74,6 +81,8 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
 
   return {
     assess,
+    /** Checks that a selection can be read, as opening a viewer on it requires; reads no document content. */
+    async check(selection: Selection) { await resolveSelection(selection); },
     async exportScope(selection: ScopedExport, format: 'json' | 'zip') {
       if (selection.root !== root) throw new Error('The export belongs to another worktree.');
       const { scope, assessment } = await load(selection);

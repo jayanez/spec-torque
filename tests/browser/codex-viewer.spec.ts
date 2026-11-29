@@ -161,6 +161,9 @@ test('Codex viewer names why the scope could not be assessed', async ({ page }) 
     ['base', /missing or unusable.*\$spec-view changed develop/, /falta o no se puede usar.*\$spec-view changed develop/],
     ['limit', /more than 500 documents/, /más de 500 documentos/],
     ['feature', /feature is not in this worktree/, /funcionalidad seleccionada no está/],
+    ['config', /\.spectorque\.json is invalid/, /\.spectorque\.json no es válida/],
+    ['depth', /folders nested too deeply/, /carpetas anidadas a demasiada profundidad/],
+    ['size', /document larger than 1 MB/, /documento de más de 1 MB/],
     [undefined, /Could not load the assessment/, /No se pudo cargar la evaluación/],
     ['constructor', /Could not load the assessment/, /No se pudo cargar la evaluación/],
   ];
@@ -179,4 +182,37 @@ test('Codex viewer names why the scope could not be assessed', async ({ page }) 
     }, { html, locale, reason });
     await expect(page.frameLocator('#viewer').locator('#status')).toHaveText(locale === 'es-ES' ? es : en);
   }
+});
+
+// #146: a preview that fails because the scope can no longer be read says why, instead of a wording hint.
+test('Codex viewer names the scope cause when a preview fails', async ({ page }) => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-viewer-preview-'));
+  try {
+    await mkdir(join(root, 'specs/001-a'), { recursive: true });
+    await writeFile(join(root, 'specs/001-a/spec.md'), '# Spec\n\n- FR-001: The system MUST be fast.\n');
+    const binding = await bindWorkspace(root);
+    const view = await binding.assess('specs/001-a');
+    for (const locale of ['en-US', 'es-ES']) for (const [reason, en, es] of [
+      ['feature', /feature is not in this worktree/, /funcionalidad seleccionada no está/],
+      [undefined, /Could not preview this wording/, /No se pudo previsualizar el texto/],
+    ] as [string | undefined, RegExp, RegExp][]) {
+      await page.setContent('<iframe id="viewer" style="width:900px;height:900px"></iframe>');
+      await page.evaluate(({ html, locale, reason, view }) => {
+        const frame = document.querySelector('iframe')!;
+        addEventListener('message', event => {
+          const message = event.data;
+          const reply = (result: unknown) => frame.contentWindow!.postMessage({ jsonrpc: '2.0', id: message.id, result }, '*');
+          if (message.method === 'ui/initialize') reply({ protocolVersion: '2026-01-26', hostContext: { locale } });
+          if (message.method === 'tools/call' && message.params.name === 'assess_worktree') reply({ _meta: { assessmentView: { ...view, changed: false } } });
+          if (message.method === 'tools/call' && message.params.name === 'preview_refinement') reply({ isError: true, content: [{ type: 'text', text: 'The change could not be previewed.' }], ...(reason ? { _meta: { scopeError: reason } } : {}) });
+        });
+        frame.srcdoc = html;
+      }, { html: await viewerHtml(), locale, reason, view });
+      const viewer = page.frameLocator('#viewer');
+      await viewer.locator('summary', { hasText: locale === 'es-ES' ? 'Previsualizar un cambio' : 'Preview a change' }).first().click();
+      await viewer.locator('textarea').first().fill('- FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
+      await viewer.getByRole('button', { name: locale === 'es-ES' ? 'Revisar cambio' : 'Review change' }).first().click();
+      await expect(viewer.locator('details [role="status"]').first()).toHaveText(locale === 'es-ES' ? es : en);
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

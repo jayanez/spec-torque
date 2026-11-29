@@ -940,6 +940,28 @@ test('the previous assessment comes from the same documents, never from another 
   });
 });
 
+// #146: local scopes share the work-tree name, so each history row names the scope it read.
+test('history rows name the local scope each assessment read', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: workspace.root });
+  git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'base');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST respond within 2 seconds.\n');
+  await served(workspace.root, { changed: true, base: 'HEAD' }, async url => {
+    await page.goto(url);
+    await expect(page.getByTitle('specs/002-second/spec.md')).toBeAttached();
+    const picker = page.getByRole('combobox', { name: 'Local workspace feature' });
+    await picker.fill('001');
+    await page.getByRole('option', { name: 'specs/001-first', exact: true }).click();
+    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const name = basename(workspace.root);
+    await expect(page.locator('.history-row strong')).toHaveText([name + ' · Changed on this branch', name + ' · specs/001-first']);
+    await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    await expect(page.locator('.history-row strong').first()).toHaveText(name + ' · Cambiado en esta rama');
+  });
+});
+
 test('a preselected feature removed from disk is reported once, and Reload reads what is left', async ({ page, workspace }) => {
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
   await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
