@@ -664,6 +664,14 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await expect(alert).toHaveText('Usa archivos Markdown de menos de 1 MB.Cerrar');
   await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
   await expect(alert).toHaveText('Use Markdown files smaller than 1 MB.Dismiss');
+  // So is a connection failure the interface detects itself.
+  await page.route('**/api/workspace', route => route.abort('connectionrefused'));
+  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await expect(alert).toContainText('The local workbench is not reachable.');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+  await expect(alert).toContainText('No se puede conectar con el workbench local.');
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await page.unroute('**/api/workspace');
   // Text the server sends is canonical: only the interface around it changes language.
   await page.route('**/api/workspace', route => route.fulfill({ status: 500, json: { error: 'Workspace read failed on the server.' } }));
   await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();

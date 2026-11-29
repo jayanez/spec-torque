@@ -9,7 +9,7 @@ export class InterfaceError extends Error {
   }
 }
 
-/** A banner message: interface text as a key, or text from the server or engine shown verbatim. */
+/** A banner message: interface text as a key, or any other error's text (server, engine) shown verbatim. */
 export type ErrorMessage = { key: MessageKey; params?: Params } | { verbatim: string };
 
 export function errorMessage(error: unknown): ErrorMessage {
