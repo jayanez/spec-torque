@@ -19,6 +19,15 @@ export interface WorkspaceIndex {
   features: FeatureSummary[];
 }
 
+/**
+ * A scope that cannot be read, by cause: no git work tree, an unusable base revision, more documents
+ * than one read takes, or an unknown feature. Messages carry only IDs and revisions the caller gave,
+ * never absolute paths, so hosts may show them.
+ */
+export class ScopeError extends Error {
+  constructor(readonly reason: 'git' | 'base' | 'limit' | 'feature', message: string, options?: ErrorOptions) { super(message, options); }
+}
+
 const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 // Git runs without a shell, without repository-configured filesystem monitors and without
@@ -139,15 +148,15 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
  * plus uncommitted and untracked changes. `base` defaults to the remote default branch.
  */
 export async function changedPaths(root: string, base?: string): Promise<string[]> {
-  if (!await gitWorkTree(root)) throw new Error('--changed needs a git work tree.');
+  if (!await gitWorkTree(root)) throw new ScopeError('git', '--changed needs a git work tree.');
   let target = base;
   if (!target) {
     const remoteHead = await git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).then(s => s.trim(), () => '');
-    if (!remoteHead) throw new Error('No default upstream branch found. Pass an explicit base, for example --changed=develop.');
+    if (!remoteHead) throw new ScopeError('base', 'No default upstream branch found. Name a base branch: --changed --base develop on the CLI, base in MCP tools, or /spectorque --changed develop in host commands.');
     target = remoteHead;
   }
-  if (!/^[\w./@^~-]+$/.test(target) || target.startsWith('-')) throw new Error('Invalid base revision.');
-  const mergeBase = (await git(root, ['merge-base', 'HEAD', target]).catch(() => { throw new Error(`Cannot find a merge-base with ${target}. Pass an explicit base.`); })).trim();
+  if (!/^[\w./@^~-]+$/.test(target) || target.startsWith('-')) throw new ScopeError('base', 'Invalid base revision.');
+  const mergeBase = (await git(root, ['merge-base', 'HEAD', target]).catch(cause => { throw new ScopeError('base', `Cannot find a merge-base with ${target}. Name another base branch.`, { cause }); })).trim();
   const changed = new Set([
     ...lines0(await git(root, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', '--relative', mergeBase, '--', '.'])),
     ...lines0(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.'])),
