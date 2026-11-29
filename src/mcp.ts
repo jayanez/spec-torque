@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { analyze, buildArtifacts, createProposal, markdownReport, refinementPrompt } from './core.js';
 import { readScope, readWorkspaceArtifact } from './node/workspace.js';
 import { indexWorkspace, resolveImplicitRoot } from './node/scope.js';
-import { parseSet, builderSchema } from './node/schemas.js';
+import { parseSet, builderSchema, scopedSelection } from './node/schemas.js';
 // An explicit SPECTORQUE_ROOT is used as given; otherwise the work tree of the host's project folder.
 const { root, focus } = process.env.SPECTORQUE_ROOT ? { root: resolve(process.env.SPECTORQUE_ROOT), focus: null }
   : await resolveImplicitRoot(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
@@ -20,8 +20,8 @@ function register(name: string, description: string, inputSchema: z.ZodObject, h
 const scope = {
   feature: z.string().max(4096).optional().describe('Feature ID from discover_specs index:true, e.g. specs/001-booking.'),
   paths: z.array(z.string().max(4096)).max(50).optional().describe('Workspace-relative folder or file prefixes.'),
-  changed: z.boolean().optional().describe('Only features changed on the current branch, including uncommitted edits.'),
-  base: z.string().max(200).optional().describe('Base revision for changed; defaults to the remote default branch.'),
+  changed: scopedSelection.changed.describe('Only features changed on the current branch, including uncommitted edits.'),
+  base: scopedSelection.base.describe('Base revision for changed; defaults to the remote default branch.'),
 };
 type ScopeInput = { feature?: string; paths?: string[]; changed?: boolean; base?: string };
 const read = async (input: ScopeInput) => readScope(await indexWorkspace(root, focus), input);

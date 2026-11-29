@@ -21,8 +21,9 @@ The home screen displays the summary in a dialog. With the panel focused,
 press **s** to select a feature, **e** to inspect its source evidence, **r** to
 review a proposed line change, **w** to get the common workbench URL, or **q**
 to close the panel. `/spectorque-review` also opens the review flow. The
-workbench binds to local loopback. Load the workspace and select the scope
-shown in the terminal before exporting. Reconnect and rerun `/spectorque`
+workbench binds to local loopback and opens on the panel's feature, or on every
+changed feature together for **Changed on this branch**; a folder scope opens the
+whole work tree. Reconnect and rerun `/spectorque`
 if the session becomes unavailable.
 
 The package contains the TUI entry, shared runtime and web assets. The TUI

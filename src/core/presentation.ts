@@ -69,5 +69,5 @@ export function workbenchUrl(url: string): string {
   return parsed.toString();
 }
 
-/** "Workbench: http://localhost:PORT/ — opens on <feature>". */
-export const workbenchLine = (url: string, feature?: string | null) => `Workbench: ${workbenchUrl(url)}` + (feature ? ` — opens on ${feature}` : '');
+/** "Workbench: http://localhost:PORT/ — opens on <feature or changed set>". */
+export const workbenchLine = (url: string, opensOn?: string | null) => `Workbench: ${workbenchUrl(url)}` + (opensOn ? ` — opens on ${opensOn}` : '');

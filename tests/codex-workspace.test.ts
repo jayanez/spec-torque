@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { unzipSync } from 'fflate';
 import { bindWorkspace } from '../src/node/scoped-review.js';
@@ -71,4 +74,46 @@ test('Codex scopes the review to its configured root and rejects stale proposals
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+// The Codex MCP server over stdio, as Codex Desktop starts it for a bound worktree.
+async function codexServer(root: string) {
+  const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('integrations/codex/server.ts')], { env: { ...process.env, SPECTORQUE_ROOT: root }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const replies = new Map<number, (value: any) => void>();
+  createInterface({ input: child.stdout }).on('line', line => { const message = JSON.parse(line); replies.get(message.id)?.(message.result); });
+  let id = 0;
+  const call = (name: string, args: unknown) => new Promise<any>(done => { replies.set(++id, done); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }) + '\n'); });
+  await new Promise<any>(done => { replies.set(0, done); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } } }) + '\n'); });
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+  return { call, close: () => child.kill() };
+}
+
+test('the Codex server reads the changed set against the base the viewer carries', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-codex-changed-'));
+  const git = (...args: string[]) => promisify(execFile)('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: root });
+  const server = await codexServer(root);
+  try {
+    await git('init', '-q');
+    for (const id of ['specs/001-a', 'specs/002-b']) { await mkdir(join(root, id), { recursive: true }); await writeFile(join(root, id, 'spec.md'), '# Spec\n\n- FR-001: The system MUST be fast.\n'); }
+    await git('add', '-A'); await git('commit', '-qm', 'base');
+    // No origin/HEAD: the changed set needs the explicit base.
+    await git('switch', '-qc', 'work');
+    await writeFile(join(root, 'specs/002-b/spec.md'), '# Spec\n\n- FR-001: The system MUST refund as needed.\n');
+    assert.match((await server.call('open_spectorque', { base: 'main' })).content[0].text, /A base revision requires changed/);
+    await server.call('open_spectorque', { changed: true, base: 'main' });
+    const opened = (await server.call('assess_worktree', { feature: null, initial: true }))._meta.assessmentView;
+    assert.equal(opened.base, 'main');
+    assert.deepEqual(opened.features, ['specs/002-b']);
+    const finding = opened.assessment.findings.find((f: { evidence: { text: string }[] }) => f.evidence[0]?.text.includes('as needed'));
+    assert.ok(finding);
+    // Later reads use the base the viewer sends, not whatever a later open stored.
+    await server.call('open_spectorque', {});
+    const again = (await server.call('assess_worktree', { feature: null, changed: true, base: 'main' }))._meta.assessmentView;
+    assert.equal(again.assessment.id, opened.assessment.id);
+    const replacement = finding.evidence[0].text.replace('as needed', '[NEEDS CLARIFICATION: define when]');
+    const preview = await server.call('preview_refinement', { feature: null, changed: true, base: 'main', revision: opened.assessment.id, findingId: finding.id, replacement });
+    assert.equal(preview._meta.proposal.path, 'specs/002-b/spec.md');
+    // Without the base there is no default branch to compare with.
+    assert.equal((await server.call('assess_worktree', { feature: null, changed: true })).isError, true);
+  } finally { server.close(); await rm(root, { recursive: true, force: true }); }
 });

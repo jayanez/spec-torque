@@ -4,7 +4,7 @@ import { createEffect, createMemo, createRoot, createSignal, For, Show } from 's
 import { spawn } from 'node:child_process';
 import {
   analyze, applyWorkspaceProposal, choiceScope, contentHash, createProposal, defaultScope, fitsReadLimit, hostIndex, openWorkbench,
-  parseScopeArgs, readScope, readWorkspaceArtifact, scopeChoices, scopeLabel, scopeRequest, scopeValue, terminalSummary,
+  parseScopeArgs, readScope, readWorkspaceArtifact, scopeChoices, scopeLabel, scopeRequest, scopeValue, terminalSummary, workbenchScope,
   DISCLAIMER, LABELS, PRODUCT_VERSION, findingCard, replacementLabel, titleLine, workbenchLine, workbenchUrl,
   type ArtifactSet, type Assessment, type Evidence, type Finding, type HostScope, type WorkspaceIndex,
 } from './runtime/integration.js';
@@ -42,7 +42,7 @@ export default Plugin.define({
     let scope: HostScope | undefined;
     let index: WorkspaceIndex | undefined;
     let disposed = false;
-    let workbench: { root: string; feature: string | null; opened: Awaited<ReturnType<typeof openWorkbench>> } | undefined;
+    let workbench: { root: string; value: string; opensOn: string | null; opened: Awaited<ReturnType<typeof openWorkbench>> } | undefined;
 
     function closeWorkbench() {
       if (!workbench) return;
@@ -224,22 +224,24 @@ export default Plugin.define({
       const root = (await hostIndex(await rootFor(location))).root;
       if (!current(location, request)) return;
       if (root !== view.root) throw new Error('OpenCode workspace changed. Run /spectorque to analyze again.');
-      const feature = view.scope.kind === 'feature' ? view.scope.id : null;
-      // The workbench opens on the feature it was started for, so a new feature needs a new server.
-      if (workbench?.root !== root || workbench.feature !== feature || !workbench.opened.server.listening) {
+      // The workbench opens on the feature or changed set it was started for, so another scope needs a new
+      // server. A folder or everything opens the whole work tree.
+      const target = workbenchScope(view.scope);
+      const value = scopeValue(target);
+      if (workbench?.root !== root || workbench.value !== value || !workbench.opened.server.listening) {
         closeWorkbench();
-        const opened: Awaited<ReturnType<typeof openWorkbench>> = await openWorkbench(root, feature);
+        const opened: Awaited<ReturnType<typeof openWorkbench>> = await openWorkbench(root, target);
         if (!current(location, request)) {
           opened.server.close();
           return;
         }
-        workbench = { root, opened, feature };
+        workbench = { root, opened, value, opensOn: target.kind === 'all' ? null : scopeLabel(target) };
         setWorkbenchUrl(workbenchUrl(opened.url));
       }
       // A read-only alert: the address is shown, not edited. Press o in the panel to open it.
       await context.ui.dialog.alert({
         title: 'SpecTorque · Common workbench',
-        message: workbenchLine(workbench.opened.url, workbench.feature) + '\nPress o in the panel to open it in your browser.',
+        message: workbenchLine(workbench.opened.url, workbench.opensOn) + '\nPress o in the panel to open it in your browser.',
       });
     });
 
@@ -267,7 +269,7 @@ export default Plugin.define({
           }</For>
           <Show when={view.index.features.length > 1}><text>s Select scope</text></Show>
           <text>e Inspect evidence · r Review change · w Common workbench</text>
-          <Show when={workbenchUrl()}>{url => <text>{workbenchLine(url(), workbench?.feature)} · o Open in browser</text>}</Show>
+          <Show when={workbenchUrl()}>{url => <text>{workbenchLine(url(), workbench?.opensOn)} · o Open in browser</text>}</Show>
         </>; }}</Show>
         <text>q Close panel</text>
         <text>{DISCLAIMER}</text>

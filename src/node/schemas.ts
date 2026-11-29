@@ -7,9 +7,12 @@ export const proposalSchema = z.object({ id: z.string().min(1), path: z.string()
 export const rewriteSchema = z.object({ document: documentSchema, line: z.number().int().positive(), context: z.string().max(12000).default(''), language: z.enum(['en', 'es']).default('en'), provider: z.object({ kind: z.enum(['ollama', 'openai']), model: z.string().min(1).max(200), apiKey: z.string().max(1000).optional() }) });
 export function parseSet(input: unknown) { const value = setSchema.parse(input); return { name: value.name, artifacts: value.artifacts.map(a => classifyArtifact(a.path, a.content)) }; }
 
+/** The changed set and its base revision, as MCP scopes and Codex viewer packets name them. */
+export const scopedSelection = { changed: z.boolean().optional(), base: z.string().max(200).optional() };
 export const scopedExportSchema = z.object({
   root: z.string().min(1).max(32768),
   feature: z.string().max(4096).nullable(),
+  ...scopedSelection,
   revision: z.string().regex(/^[a-f0-9]{64}$/),
   createdAt: z.iso.datetime(),
 });

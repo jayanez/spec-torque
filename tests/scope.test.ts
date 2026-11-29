@@ -155,7 +155,7 @@ test('changed narrows to features touched on the branch, including uncommitted e
 });
 
 test('the Codex binding offers features without an unscoped read on large worktrees and narrows to changed features', async () => {
-  const { bindWorkspace } = await import('../src/node/scoped-review.js');
+  const { bindWorkspace, StaleAssessmentError } = await import('../src/node/scoped-review.js');
   const root = await repository(2);
   try {
     for (let i = 0; i < 520; i++) await put(root, `specs/003-big/notes/${i}-spec.md`, spec(String(i)));
@@ -169,7 +169,21 @@ test('the Codex binding offers features without an unscoped read on large worktr
     await git(root, 'switch', '-qc', 'work');
     await put(root, 'specs/002-feature/plan.md', '# Plan\nChanged FR-001.\n');
     const changed = await binding.assess(null, { changed: true, base: 'main' });
-    assert.equal(changed.feature, 'specs/002-feature');
-    assert.ok(changed.assessment);
+    // The changed set is read as a set, without an unscoped read of the large worktree.
+    assert.equal(changed.feature, null);
+    assert.deepEqual(changed.features, ['specs/002-feature']);
+    assert.ok(changed.assessment?.artifacts.some(a => a.path.startsWith('specs/002-feature/')));
+    assert.ok(!changed.assessment?.artifacts.some(a => /^specs\/00[13]/.test(a.path)));
+    // A branch whose changes are undone has no changed set: the list is empty, and a review of the old set is stale.
+    const before = changed.assessment!;
+    await git(root, 'checkout', '--', 'specs/002-feature/plan.md');
+    assert.deepEqual(await binding.assess(null, { changed: true, base: 'main' }), { root: changed.root, feature: null, features: [], total: changed.total, assessment: null });
+    await assert.rejects(binding.exportScope({ root: changed.root, feature: null, changed: true, base: 'main', revision: before.id, createdAt: before.createdAt }, 'json'), StaleAssessmentError);
+    await put(root, 'specs/002-feature/plan.md', '# Plan\nChanged FR-001.\n');
+    // A changed set above the read limit lists its features without a read, so a viewer can narrow to one.
+    await put(root, 'specs/003-big/notes/0-spec.md', spec('edited'));
+    const large = await binding.assess(null, { changed: true, base: 'main' });
+    assert.deepEqual(large.features, ['specs/002-feature', 'specs/003-big']);
+    assert.equal(large.assessment, null);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

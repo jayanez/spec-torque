@@ -334,6 +334,34 @@ test('the workbench line names the feature the workbench opens on', async ($, on
   await ui.unmount();
 });
 
+test('the workbench opens on the changed scope the pane shows', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(report('specs/payments')) : fail('unexpected'));
+  const spawned: string[][] = [];
+  on('ui.copy', () => ({ value: undefined }));
+  on('process.spawn', async function* (_: unknown, e: { argv: string[] }) { spawned.push(e.argv); yield READY; await new Promise(() => {}); });
+  await $.command.run({ command: 'spectorque', args: '--changed develop' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await ui.press({ key: 'workbench' });
+  expect(spawned[0].slice(2)).toEqual(['serve', '--root', '/sample', '--port', '0', '--changed', '--base', 'develop']);
+  expect(await ui.find({ type: 'Text', text: 'Address copied to the clipboard · Opens on Changed on this branch (vs develop)' })).toBeDefined();
+  await ui.press({ key: 'workbench' });
+  await ui.unmount();
+});
+
+test('a folder scope opens the workbench on the whole work tree', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(report('docs/specs')) : fail('unexpected'));
+  const spawned: string[][] = [];
+  on('ui.copy', () => ({ value: undefined }));
+  on('process.spawn', async function* (_: unknown, e: { argv: string[] }) { spawned.push(e.argv); yield READY; await new Promise(() => {}); });
+  await $.command.run({ command: 'spectorque', args: 'docs/specs' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await ui.press({ key: 'workbench' });
+  expect(spawned[0].slice(2)).toEqual(['serve', '--root', '/sample', '--port', '0']);
+  expect(await ui.find({ type: 'Text', text: 'Address copied to the clipboard' })).toBeDefined();
+  await ui.press({ key: 'workbench' });
+  await ui.unmount();
+});
+
 test('the workbench line says so when the address could not be copied', async ($, on) => {
   stubHost(on, emptyReport);
   on('ui.copy', () => { throw new Error('clipboard unavailable'); });

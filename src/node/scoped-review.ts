@@ -2,18 +2,21 @@ import { isAbsolute } from 'node:path';
 import { realpath, stat } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { analyze } from '../core/analyze.js';
+import { inFeatureScope } from '../core/artifacts.js';
 import { createProposal } from '../core/refine.js';
-import { discoverWorkspace, readWorkspaceArtifactBytes } from './workspace.js';
-import { changedFeatures, indexWorkspace } from './scope.js';
+import { checkScopeRequest, discoverWorkspace, readWorkspaceArtifactBytes } from './workspace.js';
+import { changedFeatures, indexWorkspace, type WorkspaceIndex } from './scope.js';
 import { zipArtifactBytes } from '../web/archive.js';
 import type { Assessment, PatchProposal } from '../core/types.js';
 
 interface AssessOptions { changed?: boolean; base?: string }
 interface AssessmentView<T> { root: string; feature: string | null; features: string[]; total: number; assessment: T }
 
-interface ReviewInput { feature: string | null; revision: string; findingId: string; replacement: string }
-interface ScopedExport { root: string; feature: string | null; revision: string; createdAt: string }
-interface ScopedReview { root: string; feature: string | null; revision: string; findingId: string; proposal: PatchProposal }
+/** What an assessment read: one feature, the features changed on the branch, or (neither) the whole worktree. */
+interface Selection { feature: string | null; changed?: boolean; base?: string }
+interface ReviewInput extends Selection { revision: string; findingId: string; replacement: string }
+interface ScopedExport extends Selection { root: string; revision: string; createdAt: string }
+interface ScopedReview extends Selection { root: string; revision: string; findingId: string; proposal: PatchProposal }
 
 export class StaleAssessmentError extends Error {}
 const MAX_UNSCOPED = 500;
@@ -23,35 +26,44 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
   const root = await realpath(configuredRoot);
   if (!(await stat(root)).isDirectory()) throw new Error('The configured worktree is not a directory.');
 
-  async function load(feature: string | null) {
-    const index = await indexWorkspace(root);
-    const features = index.features.map(item => item.id);
-    if (feature !== null && !features.includes(feature)) throw new Error('The selected feature is unavailable. Refresh the workspace.');
-    const scope = await discoverWorkspace(root, { feature }, index);
-    return { scope, assessment: await analyze(scope), features };
+  async function load(selection: Selection, index?: WorkspaceIndex) {
+    checkScopeRequest(selection);
+    index ??= await indexWorkspace(root);
+    const { feature } = selection;
+    if (feature !== null && !index.features.some(item => item.id === feature)) throw new Error('The selected feature is unavailable. Refresh the workspace.');
+    let scope;
+    if (selection.changed) {
+      // A review or export of a changed set that has since emptied is stale, not broken.
+      const features = await changedFeatures(index, selection.base);
+      if (!features.length) throw new StaleAssessmentError('No feature changed on this branch. Refresh.');
+      scope = await discoverWorkspace(root, { features }, index);
+    } else scope = await discoverWorkspace(root, { feature }, index);
+    return { scope, assessment: await analyze(scope) };
   }
 
   /**
-   * Assesses one feature, or the whole worktree when it fits the read limit. With `changed`,
-   * the feature list narrows to features touched on the branch. A worktree too large for an
-   * unscoped read returns its features without an assessment, so a viewer can ask for one.
+   * Assesses one feature, every feature changed on the branch (`changed` without a feature), or
+   * the whole worktree when it fits the read limit. With `changed`, the feature list narrows to
+   * features touched on the branch. A worktree or changed set too large for one read, or a branch
+   * with no changed feature, returns its features without an assessment, so a viewer can ask for one.
    */
   async function assess(feature: string, options?: AssessOptions): Promise<AssessmentView<Assessment>>;
   async function assess(feature: string | null, options?: AssessOptions): Promise<AssessmentView<Assessment | null>>;
   async function assess(feature: string | null, options: AssessOptions = {}): Promise<AssessmentView<Assessment | null>> {
     const index = await indexWorkspace(root);
-    let features = index.features.map(item => item.id);
-    if (options.changed) {
-      features = await changedFeatures(index, options.base);
-      if (feature === null && features.length === 1) feature = features[0];
-    }
-    if (feature === null && (options.changed || index.entries.length > MAX_UNSCOPED)) return { root, feature, features, total: index.entries.length, assessment: null };
-    const { assessment } = await load(feature);
-    return { root, feature, features, total: index.entries.length, assessment };
+    const features = options.changed ? await changedFeatures(index, options.base) : index.features.map(item => item.id);
+    const view = { root, feature, features, total: index.entries.length };
+    const unscoped = options.changed ? index.entries.filter(entry => features.some(id => inFeatureScope(entry, id))).length : index.entries.length;
+    if (feature === null && ((options.changed && !features.length) || unscoped > MAX_UNSCOPED)) return { ...view, assessment: null };
+    // The changed set read from the features listed above, so git runs once per assessment.
+    const assessment = feature === null && options.changed
+      ? await analyze(await discoverWorkspace(root, { features }, index))
+      : (await load({ feature }, index)).assessment;
+    return { ...view, assessment };
   }
 
   async function propose(input: ReviewInput) {
-    const { scope, assessment } = await load(input.feature);
+    const { scope, assessment } = await load(input);
     if (assessment.id !== input.revision) throw new StaleAssessmentError('The assessment is stale. Refresh and select the finding again.');
     const finding = assessment.findings.find(item => item.id === input.findingId);
     const evidence = finding?.evidence[0];
@@ -64,7 +76,7 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
     assess,
     async exportScope(selection: ScopedExport, format: 'json' | 'zip') {
       if (selection.root !== root) throw new Error('The export belongs to another worktree.');
-      const { scope, assessment } = await load(selection.feature);
+      const { scope, assessment } = await load(selection);
       if (assessment.id !== selection.revision) throw new StaleAssessmentError('The assessment is stale. Refresh before exporting.');
       if (format === 'json') return { assessment: { ...assessment, createdAt: selection.createdAt } };
 
