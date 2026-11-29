@@ -221,7 +221,10 @@ test('serve --feature rejects an unknown feature at start, and the workbench nev
       assert.equal(listed.preselected, 'specs/002-b');
       const read = await fetch(url + '/api/workspace?feature=specs%2F002-b', { headers });
       assert.equal(read.status, 400);
-      assert.match((await read.json()).error, /specs\/002-b is no longer in this work tree/);
+      const rejected = await read.json();
+      assert.match(rejected.error, /specs\/002-b is no longer in this work tree/);
+      // The cause is machine-readable, so the workbench can tell a removed feature from a failed request.
+      assert.equal(rejected.reason, 'feature');
     } finally { server.close(); server.closeAllConnections(); }
   } finally { await rm(root, { recursive: true, force: true }); }
 });

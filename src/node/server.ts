@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
 import { buildArtifacts } from '../core/builder.js';
 import { createProposal, applyProposal } from '../core/refine.js';
-import { changedPaths, indexWorkspace } from './scope.js';
+import { changedPaths, indexWorkspace, ScopeError } from './scope.js';
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
@@ -73,7 +73,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
             checkScopeRequest({ feature, changed: true });
             send(200, await readScope(index, { changed: true, base: preselected.base })); return;
           }
-          if (feature !== null && !index.entries.some(a => a.featureId === feature && a.role !== 'instructions')) { send(400, { error: `${feature} is no longer in this work tree. Choose another feature or reload the workspace.` }); return; }
+          if (feature !== null && !index.entries.some(a => a.featureId === feature && a.role !== 'instructions')) { throw new ScopeError('feature', `${feature} is no longer in this work tree. Choose another feature or reload the workspace.`); }
           send(200, await discoverWorkspace(root, feature === null ? {} : { feature }, index)); return;
         }
         if (req.method !== 'POST') { send(405, { error: 'Method not allowed.' }); return; }
@@ -141,7 +141,8 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       res.end(req.method === 'HEAD' ? undefined : content);
     } catch (error) {
       const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
-      send(error instanceof RequestTooLarge ? 413 : (error as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 400, { error: message });
+      // A scope error also names its cause, so the workbench can act on it rather than on the wording.
+      send(error instanceof RequestTooLarge ? 413 : (error as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 400, { error: message, ...(error instanceof ScopeError ? { reason: error.reason } : {}) });
     }
   });
   await new Promise<void>((resolveListen, reject) => { server.once('error', reject); server.listen(requestedPort, '127.0.0.1', () => { server.off('error', reject); resolveListen(); }); });

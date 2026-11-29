@@ -8,6 +8,10 @@ export class WorkbenchUnavailableError extends Error {
     this.name = 'WorkbenchUnavailableError';
   }
 }
+/** An error the server reported; `reason` is its scope-error cause when it names one (see ScopeError). */
+export class ApiError extends Error {
+  constructor(message: string, readonly reason?: string) { super(message); }
+}
 export async function api<T>(path: string, input?: unknown): Promise<T> {
   if (!session) throw new Error('Start the local workbench to use this connection: npm start.');
   let response: Response;
@@ -17,7 +21,7 @@ export async function api<T>(path: string, input?: unknown): Promise<T> {
     throw new WorkbenchUnavailableError();
   }
   const value = await response.json();
-  if (!response.ok) throw new Error(value.error || 'Operation failed.');
+  if (!response.ok) throw new ApiError(value.error || 'Operation failed.', typeof value.reason === 'string' ? value.reason : undefined);
   return value as T;
 }
 export function download(name: string, content: string | ArrayBuffer, type = 'text/plain') {

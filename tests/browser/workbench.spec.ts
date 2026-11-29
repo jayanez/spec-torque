@@ -900,3 +900,23 @@ test('a preselected feature removed from disk is reported once, and Reload reads
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });
+
+test('a failed read of the preselected feature keeps the preselection for Reload', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await served(workspace.root, 'specs/002-second', async url => {
+    // The first read never reaches the server, the second fails on the server; neither says the feature is gone.
+    let reads = 0;
+    await page.route('**/api/workspace?feature=*', route => ++reads === 1 ? route.abort()
+      : reads === 2 ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Temporary failure.' }) }) : route.continue());
+    await page.goto(url);
+    await expect(page.getByRole('alert')).toContainText('not reachable');
+    const reload = page.getByRole('button', { name: 'Reload local workspace', exact: true });
+    await reload.click();
+    await expect(page.getByRole('alert')).toContainText('Temporary failure.');
+    await reload.click();
+    await expect(page.getByTitle('specs/002-second/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveCount(0);
+    expect(reads).toBe(3);
+  });
+});

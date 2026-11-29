@@ -3,7 +3,7 @@ import { classifyArtifact, fitsReadLimit, isFrameworkTemplate, listFeatures, REA
 import { label, t } from '../core/i18n.js';
 import type { Artifact, ArtifactSet, Language } from '../core/types.js';
 import type { FeatureSummary } from '../core/artifacts.js';
-import { api } from './api.js';
+import { api, ApiError } from './api.js';
 import { sampleSet } from './samples.js';
 import { FeatureCombobox } from './FeatureCombobox.js';
 import { PanelResizer, PanelToggle, type PanelLayout } from './Panels.js';
@@ -19,7 +19,8 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
   const [localInfo, setLocalInfo] = useState<LocalInfo>();
   // The loaded local scope: undefined before a load, null for the whole work tree, CHANGED, else a feature ID.
   const [localScope, setLocalScope] = useState<string | null>();
-  // Set once the server's preselected feature fails to read (removed from disk), so Reload reads what is left instead.
+  // Set once the server reports its preselected feature gone from disk, so Reload reads what is left instead.
+  // Any other failure (no connection, a server error) keeps the preselection for the next Reload.
   const preselectionGone = useRef(false);
   async function files(list: FileList | null) {
     if (!list?.length) return;
@@ -64,7 +65,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     } catch (e) {
       if (request !== localRequest.current) return;
       if (info) setLocalInfo(info);
-      if (choice === undefined && info?.preselected && target === info.preselected) preselectionGone.current = true;
+      if (choice === undefined && info?.preselected && target === info.preselected && e instanceof ApiError && e.reason === 'feature') preselectionGone.current = true;
       onError((e as Error).message);
     }
   }
