@@ -51,11 +51,8 @@ test('an error without usable text can name a more specific failure', context =>
 });
 
 test('an archive refusal keeps its English message and is translated by its code', () => {
-  let refused: unknown;
-  try { artifactArchive({ name: 'large', artifacts: [classifyArtifact('spec.md', 'a'.repeat(20_000_001))] }); } catch (error) { refused = error; }
-  assert.ok(refused instanceof ArchiveError);
-  assert.equal(refused.code, 'tooLarge');
-  assert.equal(refused.message, 'Artifact archive exceeds 20 MB. Export one feature at a time.');
+  assert.throws(() => artifactArchive({ name: 'large', artifacts: [classifyArtifact('spec.md', 'a'.repeat(20_000_001))] }),
+    (error: unknown) => error instanceof ArchiveError && error.code === 'tooLarge' && error.message === 'Artifact archive exceeds 20 MB. Export one feature at a time.');
   for (const code of ['unsafePath', 'duplicatePath', 'tooLarge'] as const) {
     const message = errorMessage(new ArchiveError(code));
     assert.deepEqual(message, { key: `ui.archive.${code}` });

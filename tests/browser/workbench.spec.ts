@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -712,6 +712,9 @@ test('review and export page messages follow a language switch, and server text 
   await page.goto(workspace.url + '/?review=1');
   const input = page.getByRole('textbox');
   const verify = page.getByRole('button', { name: 'Verify review', exact: true });
+  // Each verification below gets the server reply set just before it.
+  let reply: (route: Route) => Promise<void> = route => route.continue();
+  await page.route('**/api/scoped-review', route => reply(route));
   // Pasted data that is not JSON.
   await input.fill('not json');
   await verify.click();
@@ -720,7 +723,7 @@ test('review and export page messages follow a language switch, and server text 
   await expect(status).toHaveText('Los datos de revisión no son válidos. Vuelve a copiarlos desde el visor de Codex. No se escribió ningún archivo.');
   await toEnglish.click();
   // An unreachable workbench, in this page's own wording.
-  await page.route('**/api/scoped-review', route => route.abort('connectionrefused'));
+  reply = route => route.abort('connectionrefused');
   await input.fill('{}');
   await verify.click();
   await expect(status).toContainText('The local workbench is not reachable. Restart it');
@@ -728,10 +731,9 @@ test('review and export page messages follow a language switch, and server text 
   await expect(status).toContainText('No se puede conectar con el workbench local. Reinícialo');
   await expect(status).toContainText('?review=1');
   await toEnglish.click();
-  await page.unroute('**/api/scoped-review');
   // A status the page announces itself.
   const proposal = { id: 'p', path: 'spec.md', line: 1, original: 'Before text', replacement: 'After text', baseHash: 'x', reason: 'r', source: 'host' };
-  await page.route('**/api/scoped-review', route => route.fulfill({ json: { root: '/r', feature: null, revision: 'abc', findingId: 'f', proposal } }));
+  reply = route => route.fulfill({ json: { root: '/r', feature: null, revision: 'abc', findingId: 'f', proposal } });
   await input.fill('{}');
   await verify.click();
   await page.getByRole('button', { name: 'Reject change', exact: true }).click();
@@ -739,9 +741,8 @@ test('review and export page messages follow a language switch, and server text 
   await toSpanish.click();
   await expect(status).toHaveText('Cambio rechazado. No se escribió ningún archivo.');
   await toEnglish.click();
-  await page.unroute('**/api/scoped-review');
   // Server text is canonical and stays as sent.
-  await page.route('**/api/scoped-review', route => route.fulfill({ status: 400, json: { error: 'The proposal differs from the current worktree review.' } }));
+  reply = route => route.fulfill({ status: 400, json: { error: 'The proposal differs from the current worktree review.' } });
   await input.fill('{}');
   await verify.click();
   await expect(status).toHaveText('The proposal differs from the current worktree review.');
@@ -765,13 +766,11 @@ test('review and export page messages follow a language switch, and server text 
 });
 
 test('export errors follow a language switch in the workbench and on the export page', async ({ page, workspace }) => {
-  // Each document is under the 1 MB read limit, but together they exceed the 20 MB archive limit.
+  // Each document is under the 1 MB read limit, but the 21 together exceed the 20 MB archive limit.
   const filler = ('x'.repeat(998) + '\n').repeat(990);
-  for (let i = 1; i <= 6; i++) {
-    const folder = join(workspace.root, 'specs', `00${i}-part`);
-    await mkdir(folder, { recursive: true });
-    for (const name of ['spec.md', 'plan.md', 'tasks.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\nFR-00${i}: The system MUST be fast.\n\n${filler}`);
-  }
+  const documents = [1, 2, 3, 4, 5, 6].flatMap(i => ['spec.md', 'plan.md', 'tasks.md', 'design.md'].map(name => ({ i, name }))).slice(0, 21);
+  await Promise.all([1, 2, 3, 4, 5, 6].map(i => mkdir(join(workspace.root, 'specs', `00${i}-part`), { recursive: true })));
+  await Promise.all(documents.map(({ i, name }) => writeFile(join(workspace.root, 'specs', `00${i}-part`, name), `# ${name}\n\nFR-00${i}: The system MUST be fast.\n\n${filler}`)));
   const tooLarge = 'Artifact archive exceeds 20 MB. Export one feature at a time.';
   const tooLargeEs = 'Los documentos superan los 20 MB. Exporta una funcionalidad cada vez.';
   await page.goto(workspace.url);
