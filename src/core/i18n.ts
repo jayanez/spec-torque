@@ -1,0 +1,53 @@
+import en from '../locales/en.json' with { type: 'json' };
+import es from '../locales/es.json' with { type: 'json' };
+import type { Language } from './types.js';
+
+// Display text for the interface, one catalog per locale in i18next JSON v4 syntax (`{{name}}`
+// placeholders, `_one`/`_other` plural keys), so a later move to i18next needs no rewrite. en.json is
+// the source of truth; tests/i18n.test.ts keeps every locale on its keys and placeholders.
+// Presentation only: assessments, reports and exports keep the canonical English text.
+
+type Tree = { [key: string]: string | Tree };
+type Leaves<T, P extends string = ''> = { [K in keyof T & string]: T[K] extends string ? `${P}${K}` : Leaves<T[K], `${P}${K}.`> }[keyof T & string];
+type StripPlural<S> = S extends `${infer Base}_${'zero' | 'one' | 'two' | 'few' | 'many' | 'other'}` ? Base : S;
+/** A message key of en.json; plural keys are named without their `_one`/`_other` suffix. */
+export type MessageKey = StripPlural<Leaves<typeof en>>;
+export type Params = Record<string, string | number>;
+
+const catalogs: Record<Language, Tree> = { en, es };
+const plurals = new Map<Language, Intl.PluralRules>();
+// Under `node --test` a missing key or parameter is a failure, not a silent English fallback.
+const strict = typeof process !== 'undefined' && Boolean(process.env?.NODE_TEST_CONTEXT);
+
+function find(tree: Tree, key: string): string | undefined {
+  let node: string | Tree | undefined = tree;
+  for (const part of key.split('.')) node = typeof node === 'object' ? node[part] : undefined;
+  return typeof node === 'string' ? node : undefined;
+}
+
+function lookup(locale: Language, key: string, count: unknown): string | undefined {
+  const tree = catalogs[locale];
+  if (typeof count !== 'number') return find(tree, key);
+  let rules = plurals.get(locale);
+  if (!rules) plurals.set(locale, rules = new Intl.PluralRules(locale));
+  return find(tree, `${key}_${rules.select(count)}`) ?? find(tree, `${key}_other`);
+}
+
+function translate(locale: Language, key: string, params: Params = {}): string {
+  const text = lookup(locale, key, params.count) ?? lookup('en', key, params.count);
+  if (text === undefined) {
+    if (strict) throw new Error(find(en, `${key}_other`) === undefined ? `Missing message: ${key}` : `Missing parameter count for message ${key}`);
+    return key;
+  }
+  return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (placeholder, name: string) => {
+    if (name in params) return String(params[name]);
+    if (strict) throw new Error(`Missing parameter ${name} for message ${key}`);
+    return placeholder;
+  });
+}
+
+/** The interface text for `key` in `locale`, with `{{name}}` placeholders filled from `params`. */
+export const t = (locale: Language, key: MessageKey, params?: Params): string => translate(locale, key, params);
+
+/** The display name of an engine dimension, practice, practice status or artifact role. */
+export const label = (locale: Language, kind: 'dimension' | 'practice' | 'status' | 'role', id: string): string => translate(locale, `${kind}.${id}`);

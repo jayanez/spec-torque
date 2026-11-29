@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { t } from '../core/i18n.js';
+import type { Language } from '../core/types.js';
 
 export type Side = 'left' | 'right';
 interface PanelState { width?: number; collapsed: boolean }
@@ -48,20 +50,19 @@ export function usePanelLayout() {
 }
 export type PanelLayout = ReturnType<typeof usePanelLayout>;
 
-const names = (side: Side, es: boolean) => side === 'left' ? (es ? 'Documentos' : 'Artifacts') : (es ? 'Texto fuente' : 'Source text');
+const names = (side: Side, language: Language) => t(language, side === 'left' ? 'ui.common.artifacts' : 'ui.common.sourceText');
 
 /** Collapses or expands one side panel. */
-export function PanelToggle({ side, panels, es, controls }: { side: Side; panels: PanelLayout; es: boolean; controls: string }) {
+export function PanelToggle({ side, panels, language, controls }: { side: Side; panels: PanelLayout; language: Language; controls: string }) {
   const collapsed = panels.layout[side].collapsed;
-  const name = names(side, es);
-  const label = collapsed ? (es ? 'Expandir ' : 'Expand ') + name : (es ? 'Contraer ' : 'Collapse ') + name;
+  const label = t(language, collapsed ? 'ui.panels.expand' : 'ui.panels.collapse', { name: names(side, language) });
   // The arrow points the way the panel will move.
   const arrow = (side === 'left') === collapsed ? '›' : '‹';
   return <button type="button" className="panel-toggle" aria-expanded={!collapsed} aria-controls={controls} aria-label={label} title={label} onClick={() => panels.toggle(side)}>{arrow}</button>;
 }
 
 /** A keyboard- and pointer-operable separator on a panel's inner edge. */
-export function PanelResizer({ side, panels, es, panel }: { side: Side; panels: PanelLayout; es: boolean; panel: () => HTMLElement | null }) {
+export function PanelResizer({ side, panels, language, panel }: { side: Side; panels: PanelLayout; language: Language; panel: () => HTMLElement | null }) {
   const drag = useRef<{ x: number; width: number; frame?: number; next?: number } | undefined>(undefined);
   // The drawn width, measured after layout: during render the panel may still have its previous size.
   const [measured, setMeasured] = useState<number>();
@@ -93,7 +94,7 @@ export function PanelResizer({ side, panels, es, panel }: { side: Side; panels: 
     current.frame ??= requestAnimationFrame(() => { current.frame = undefined; if (current.next !== undefined) panels.resize(side, current.next); });
   }
   return <div role="separator" tabIndex={0} aria-orientation="vertical" className={'panel-resizer ' + side}
-    aria-label={(es ? 'Cambiar el ancho de ' : 'Resize ') + names(side, es)}
+    aria-label={t(language, 'ui.panels.resize', { name: names(side, language) })}
     aria-valuemin={LIMITS[side].min} aria-valuemax={maxWidth(side)} aria-valuenow={Math.min(maxWidth(side), Math.round(current()))}
     onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = undefined; }} onPointerCancel={() => { drag.current = undefined; }}/>;
 }
