@@ -34,21 +34,15 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
     checkScopeRequest(selection);
     index ??= await indexWorkspace(root);
     const { feature } = selection;
-    if (feature !== null && !hasFeature(index, feature)) throw new ScopeError('feature', `The selected feature is unavailable: ${feature}. Refresh the workspace.`);
+    if (feature !== null && !hasFeature(index.features, feature)) throw new ScopeError('feature', `The selected feature is unavailable: ${feature}. Refresh the workspace.`);
     return { index, changed: selection.changed ? await changedFeatures(index, selection.base) : undefined };
   }
 
-  async function load(selection: Selection, index?: WorkspaceIndex) {
-    const { feature } = selection;
-    const resolved = await resolveSelection(selection, index);
-    index = resolved.index;
-    let scope;
-    if (resolved.changed) {
-      // A review or export of a changed set that has since emptied is stale, not broken.
-      const features = resolved.changed;
-      if (!features.length) throw new StaleAssessmentError('No feature changed on this branch. Refresh.');
-      scope = await discoverWorkspace(root, { features }, index);
-    } else scope = await discoverWorkspace(root, { feature }, index);
+  async function load(selection: Selection, known?: WorkspaceIndex) {
+    const { index, changed } = await resolveSelection(selection, known);
+    // A review or export of a changed set that has since emptied is stale, not broken.
+    if (changed && !changed.length) throw new StaleAssessmentError('No feature changed on this branch. Refresh.');
+    const scope = await discoverWorkspace(root, changed ? { features: changed } : { feature: selection.feature }, index);
     return { scope, assessment: await analyze(scope) };
   }
 

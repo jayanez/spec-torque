@@ -30,7 +30,7 @@ export class ScopeError extends Error {
 }
 
 /** Whether a feature ID names a selectable feature: one with an active (non-archived) specification, as every feature list shows. */
-export const hasFeature = (index: Pick<WorkspaceIndex, 'features'>, id: string) => index.features.some(feature => feature.id === id);
+export const hasFeature = (features: readonly { id: string }[], id: string) => features.some(feature => feature.id === id);
 
 const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 

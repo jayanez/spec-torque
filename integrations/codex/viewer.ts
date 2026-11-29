@@ -155,7 +155,7 @@ function refinement(view: LoadedView, finding: Finding) {
       feedback.textContent = label('Preview ready. The file is unchanged.', 'Vista previa lista. El archivo sigue intacto.');
     } catch {
       // A scope that can no longer be read is named; otherwise the wording itself was rejected.
-      feedback.textContent = label(...(failureCause(cause) ?? ['Could not preview this wording. Check that the replacement preserves the requirement.', 'No se pudo previsualizar el texto. Comprueba que el cambio conserva el requisito.']));
+      feedback.textContent = failureText(cause, ['Could not preview this wording. Check that the replacement preserves the requirement.', 'No se pudo previsualizar el texto. Comprueba que el cambio conserva el requisito.']);
     } finally {
       input.disabled = false;
       preview.disabled = false;
@@ -323,8 +323,9 @@ const FAILURES: Record<string, [string, string]> = {
   depth: ['The worktree has folders nested too deeply to read. Move the documents higher, then refresh.', 'El worktree tiene carpetas anidadas a demasiada profundidad para leerlas. Sube los documentos de nivel y actualiza.'],
   size: ['This scope contains a document larger than 1 MB, which is not read. Choose another scope or refresh.', 'Este alcance contiene un documento de más de 1 MB, que no se lee. Elige otro alcance o actualiza.'],
 };
-const failureCause = (cause: unknown) => typeof cause === 'string' && Object.hasOwn(FAILURES, cause) ? FAILURES[cause] : undefined;
-const failureText = (cause: unknown) => label(...(failureCause(cause) ?? ['Could not load the assessment. Select a scope or refresh.', 'No se pudo cargar la evaluación. Selecciona un alcance o actualiza.']));
+const LOAD_FAILED: [string, string] = ['Could not load the assessment. Select a scope or refresh.', 'No se pudo cargar la evaluación. Selecciona un alcance o actualiza.'];
+/** The text for a scope cause the server named, else the fallback. */
+const failureText = (cause: unknown, fallback = LOAD_FAILED) => label(...(typeof cause === 'string' && Object.hasOwn(FAILURES, cause) ? FAILURES[cause] : fallback));
 
 async function load(selected: string | null, initial = false) {
   scope.disabled = true;

@@ -207,9 +207,9 @@ test('a feature exists only with an active specification, for every read and hos
     await put(root, 'specs/002-plan-only/plan.md', '# Plan\nImplements FR-001.\n');
     await put(root, 'specs/archive/003-old/spec.md', spec('old'));
     const index = await indexWorkspace(root);
-    assert.equal(hasFeature(index, 'specs/001-feature'), true);
+    assert.equal(hasFeature(index.features, 'specs/001-feature'), true);
     for (const id of ['specs/002-plan-only', 'specs/archive/003-old', 'missing']) {
-      assert.equal(hasFeature(index, id), false, id);
+      assert.equal(hasFeature(index.features, id), false, id);
       await assert.rejects(readScope(index, { feature: id }), (error: Error) => error instanceof ScopeError && error.reason === 'feature', id);
     }
     // A plan without a specification is still read as a folder.

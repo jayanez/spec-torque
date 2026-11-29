@@ -103,7 +103,7 @@ server.registerTool('preview_refinement', {
       _meta: { proposal },
     };
   } catch (error) {
-    if (error instanceof ScopeError) return failure('preview_refinement', error, 'The change could not be previewed', { stale: false });
+    if (error instanceof ScopeError) return failure('preview_refinement', error, 'The change could not be previewed');
     // A rejected wording or a stale assessment is the expected outcome of a preview, not a fault to log.
     return { isError: true, content: [{ type: 'text', text: 'The change could not be previewed.' }], _meta: { stale: error instanceof StaleAssessmentError } };
   }

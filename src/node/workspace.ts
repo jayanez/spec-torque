@@ -58,7 +58,7 @@ export function checkScopeRequest(request: ScopeRequest): void {
 
 /** Rejects a feature ID that is not a selectable feature (see hasFeature). */
 export function checkFeature(index: WorkspaceIndex, feature: string): void {
-  if (!hasFeature(index, feature)) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
+  if (!hasFeature(index.features, feature)) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
 }
 
 /**

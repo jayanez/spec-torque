@@ -3,7 +3,7 @@ import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { fitsReadLimit } from '../../../src/core/artifacts.js';
 import { LABELS, workbenchLine, workbenchUrl } from '../../../src/core/presentation.js';
-import { choiceScope, scopeLabel } from '../../../src/node/host-scope.js';
+import { choiceScope, scopeLabel, scopeValue } from '../../../src/node/host-scope.js';
 import { featureArgs, OTHER_BASE, scopeItems, serveArgs } from './scope-items.js';
 
 let active: { root: string; scope: string; panel: vscode.WebviewPanel } | undefined;
@@ -36,7 +36,7 @@ async function chooseScope(context: vscode.ExtensionContext, cli: string, root: 
     // The CLI validates the revision, so an unusable base is reported like any other listing error.
     const base = (await vscode.window.showInputBox({ title: 'SpecTorque · ' + LABELS.changed, prompt: 'Base branch or revision to compare this branch with', placeHolder: 'develop', ignoreFocusOut: true }))?.trim();
     if (!base) return undefined;
-    value = OTHER_BASE + base;
+    value = scopeValue({ kind: 'changed', base });
   }
   if (choiceScope(value).kind === 'changed' && !(await listFeatures(cli, root, value)).features.length) {
     void vscode.window.showInformationMessage('No feature changed on this branch.');

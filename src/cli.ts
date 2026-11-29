@@ -69,7 +69,7 @@ async function main() {
     discovered = await readScope(index, { feature, paths: values.path, changed: values.changed, base: values.base });
   }
   // The same rule as every feature list: a feature exists when it has an active specification.
-  if (feature !== null && !hasFeature({ features: listFeatures(discovered.artifacts) }, feature)) throw new Error(`Unknown feature: ${feature}`);
+  if (feature !== null && !hasFeature(listFeatures(discovered.artifacts), feature)) throw new Error(`Unknown feature: ${feature}`);
   const set = selectFeature(discovered, feature);
   if (command === 'discover') { console.log(values.json ? JSON.stringify(set, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
   const result = await analyze(set);

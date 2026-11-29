@@ -117,5 +117,5 @@ test('VS Code lists features for the chosen scope, with the base a changed set n
   assert.deepEqual(featureArgs('/r', 'changed'), ['features', '/r', '--json', '--changed']);
   assert.deepEqual(featureArgs('/r', 'c:develop'), ['features', '/r', '--json', '--changed', '--base', 'develop']);
   assert.deepEqual(featureArgs('/r', 'f:specs/001-a'), ['features', '/r', '--json']);
-  assert.equal(OTHER_BASE + 'develop', 'c:develop');
+  assert.equal(OTHER_BASE, 'c:');
 });

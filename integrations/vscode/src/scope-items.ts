@@ -2,7 +2,7 @@ import { choiceScope, scopeArgs, scopeChoices, type ScopeSource } from '../../..
 
 export interface ScopeItem { label: string; value: string; category: string; description?: string }
 
-/** The choice value prefix of a changed set against a named base (`c:<base>`); alone, it asks for the base. */
+/** The choice value that asks for a base; the answer becomes `scopeValue({ kind: 'changed', base })`. */
 export const OTHER_BASE = 'c:';
 
 /**
