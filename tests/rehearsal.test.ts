@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { calibrationItems, checkRenderings, leaked, liveItems, load, order, packet, page, presentationId, seed, type Attempt } from '../scripts/precision/rehearsal.js';
+import { RUN3_PROTOCOL_SHA256 } from '../scripts/precision/calibration/protocol.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const loaded = await load(root, 'live');
@@ -123,7 +124,6 @@ test('run-2 calibration packets: 96 and 48 items, seeded from the run-2 pre-regi
 });
 
 test('run-3 calibration items: 96 and 48, new, and refused until the run-3 freeze is pinned', async () => {
-  const { calibrationItems, packet, RUN3_FROZEN_SHA256 } = await import('../scripts/precision/rehearsal.js');
   assert.equal(loaded.calibrationRun3, null, 'the explicit live phase excludes run 3');
   const run3 = await load(root, 'calibration-run3');
   assert.equal(run3.calibrationRun2, null, 'the explicit run-3 phase excludes run 2');
@@ -145,5 +145,5 @@ test('run-3 calibration items: 96 and 48, new, and refused until the run-3 freez
   const earlier = new Set([...loaded.calibration.items, ...loaded.calibration.reserve,
     ...byDefault.calibrationRun2.items, ...byDefault.calibrationRun2.reserve].map(sig));
   assert.ok([...run3.calibrationRun3!.items, ...run3.calibrationRun3!.reserve].every(i => !earlier.has(sig(i))));
-  if (RUN3_FROZEN_SHA256 === null) assert.throws(() => packet(run3, 'calibration-run3', 'R1', 1, cal), /not frozen/);
+  if (RUN3_PROTOCOL_SHA256 === null) assert.throws(() => packet(run3, 'calibration-run3', 'R1', 1, cal), /not frozen/);
 });

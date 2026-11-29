@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { bindKeys, checkPopulation, evaluate, kappa, kappaPasses, labelsOf, majority, parseRun, readSealed, seal,
   spanVerified, stripQuotes, unverifiedYes, RUNS } from './score-calibration.mjs';
 import { checkResumeClient, classifyR1, classifyR2, clientVersion, codexHeader, inspectImage, SCREEN_IMAGE, loadRecords, material, minimalEnv, nextAttempt, wellFormed } from './run-reviewer.mjs';
-import { FROZEN_PROTOCOL_SHA256, PROMPT_SHA256, RUN2_PROTOCOL_SHA256, orderKey, packetProblems, seedFor, sha256 } from './protocol.mjs';
+import { FROZEN_PROTOCOL_SHA256, ITEM_COUNT, PROMPT_SHA256, RUN2_PROTOCOL_SHA256, RUN3_PROTOCOL_SHA256, orderKey, packetProblems, runOf, seedFor, sha256 } from './protocol.mjs';
 
 const edit = { action: 'edit', scope: 'target line', text: 'X MUST refresh within 500 ms.', note: null };
 const rec = obj => ({ final: true, wellFormed: true, raw: JSON.stringify(obj) });
@@ -251,7 +251,6 @@ test('exploratory screening runs never enter a gated score', () => {
 });
 
 test('run-3 phases: live prompt unchanged, seeds wait for the run-3 freeze', async () => {
-  const { runOf, RUN3_PROTOCOL_SHA256, ITEM_COUNT } = await import('./protocol.mjs');
   assert.equal(PROMPT_SHA256['calibration-run3'], PROMPT_SHA256.live, 'run 3 calibrates the live prompt');
   assert.deepEqual([runOf('calibration'), runOf('live'), runOf('reserve-run2'), runOf('calibration-run3')], [1, 1, 2, 3]);
   assert.equal(ITEM_COUNT['calibration-run3'], 96);

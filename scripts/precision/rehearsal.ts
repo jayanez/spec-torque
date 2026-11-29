@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { FROZEN_PROTOCOL_SHA256, runOf, RUN2_PROTOCOL_SHA256, RUN3_PROTOCOL_SHA256, type Phase } from './calibration/protocol.mjs';
+import { FROZEN_PROTOCOL_SHA256, runOf, RUN2_PROTOCOL_SHA256, RUN_PROTOCOL_SHA256, type Phase } from './calibration/protocol.mjs';
 import { analyze, classifyArtifact, clarifyE12 } from '../../src/core.js';
 
 export const PROTOCOL = 'docs/clarification-actionability.md';
@@ -35,11 +35,6 @@ export const RUN2_PROMPT_SHA256 = '2ac88d84b776f336bbfd16f69badea2598663d4717b79
 export const RUN2_REVISED_PROMPT_SHA256 = 'c5a28aecbf6fc09ce8b9d50279cd9a23b746cdb3054e6618e167f9a340ed7464';
 /** LF SHA-256 of the run-2 pre-registration at its freeze (cc53307); run-2 seeds derive from it, not from the amended file. */
 export const RUN2_FROZEN_SHA256 = RUN2_PROTOCOL_SHA256;
-/**
- * LF SHA-256 of the run-3 pre-registration at its freeze. Null until the maintainer confirms the freeze in #65;
- * run-3 packets are refused while it is null.
- */
-export const RUN3_FROZEN_SHA256: string | null = RUN3_PROTOCOL_SHA256;
 const FIXTURES = 'tests/fixtures/e12';
 
 export const sha256 = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
@@ -240,9 +235,9 @@ ${clarification}</body></html>
 
 // ---------------------------------------------------------------- packets
 
-export { runOf };
 export type { Phase } from './calibration/protocol.mjs';
-const RUN_DOCS = { 2: { doc: RUN2_PROTOCOL, frozen: RUN2_FROZEN_SHA256 }, 3: { doc: RUN3_PROTOCOL, frozen: RUN3_FROZEN_SHA256 } } as const;
+/** Pre-registration of each later run; its frozen hash (RUN_PROTOCOL_SHA256, null until the freeze) seeds that run's packets. */
+const RUN_DOCS = { 2: RUN2_PROTOCOL, 3: RUN3_PROTOCOL } as const;
 export type Reviewer = 'R1' | 'R2';
 
 export const seed = (protocolSha256: string, phase: Phase, reviewer: Reviewer, run: number) =>
@@ -339,7 +334,7 @@ export function packet(loaded: Loaded, phase: Phase, reviewer: Reviewer, run: nu
   if (![1, 2, 3].includes(run)) throw new Error('Run must be 1, 2 or 3.');
   const n = runOf(phase);
   if (n !== 1) {
-    const { doc, frozen } = RUN_DOCS[n];
+    const doc = RUN_DOCS[n], frozen = RUN_PROTOCOL_SHA256[n];
     if (!(n === 2 ? loaded.run2ProtocolSha256 : loaded.run3ProtocolSha256)) throw new Error(`${doc} is missing.`);
     if (!frozen) throw new Error(`Run ${n} is not frozen: its pre-registration hash is not pinned.`);
     const s = seed(frozen, phase, reviewer, run);

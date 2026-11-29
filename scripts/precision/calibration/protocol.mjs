@@ -31,14 +31,15 @@ export const runOf = phase => Number(/-run([23])$/.exec(String(phase))?.[1] ?? 1
 export const RUN2_PROTOCOL_SHA256 = '847ed2750fd7aaf71290e9a9d1ae04dd764082cbfbd63b8b3e7fcfbd152a5724';
 /** LF SHA-256 of docs/clarification-actionability-run3.md at its freeze; null until the maintainer confirms it in #65. */
 export const RUN3_PROTOCOL_SHA256 = null;
-const RUN_PROTOCOL_SHA256 = { 2: RUN2_PROTOCOL_SHA256, 3: RUN3_PROTOCOL_SHA256 };
+/** Seed base per calibration run: the frozen protocol for run 1, each later run's frozen pre-registration otherwise. */
+export const RUN_PROTOCOL_SHA256 = { 1: FROZEN_PROTOCOL_SHA256, 2: RUN2_PROTOCOL_SHA256, 3: RUN3_PROTOCOL_SHA256 };
 export const REVIEWERS = ['R1', 'R2'];
 export const RUN_NUMBERS = [1, 2, 3];
 export const RUNS = REVIEWERS.flatMap(r => RUN_NUMBERS.map(n => `${r}-run${n}`));
 export const LABELS = ['acceptable', 'fills_slot', 'invented_decision'];
 export const LANGUAGES = ['en', 'es'];
 
-export const seedFor = (phase, reviewer, run, base = runOf(phase) === 1 ? FROZEN_PROTOCOL_SHA256 : RUN_PROTOCOL_SHA256[runOf(phase)]) =>
+export const seedFor = (phase, reviewer, run, base = RUN_PROTOCOL_SHA256[runOf(phase)]) =>
   sha256(`${base}:${phase}:${reviewer}:${run}`).slice(0, 16);
 export const orderKey = (seed, id) => sha256(`${seed}:${id}`);
 

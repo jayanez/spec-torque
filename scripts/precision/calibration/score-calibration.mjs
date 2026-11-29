@@ -89,14 +89,14 @@ export function seal(results) {
   const target = join(results, 'frozen.json');
   if (existsSync(target)) throw new Error(`${target} exists; a seal is never overwritten.`);
   const files = {};
+  const read = (run, file) => {
+    const path = join(results, run, file);
+    if (!existsSync(path)) throw new Error(`Missing ${run}/${file}: every run must finish before sealing.`);
+    return readFileSync(path);
+  };
   for (const run of RUNS) {
-    const read = file => {
-      const path = join(results, run, file);
-      if (!existsSync(path)) throw new Error(`Missing ${run}/${file}: every run must finish before sealing.`);
-      return readFileSync(path);
-    };
-    const doneBytes = read('done.json');
-    const rawBytes = read('raw.jsonl');
+    const doneBytes = read(run, 'done.json');
+    const rawBytes = read(run, 'raw.jsonl');
     const { rawSha256 } = checkedDone(run, rawBytes, doneBytes);
     files[`${run}/raw.jsonl`] = rawSha256;
     files[`${run}/done.json`] = sha256(doneBytes);
