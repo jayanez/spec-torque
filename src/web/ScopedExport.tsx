@@ -1,49 +1,49 @@
 import { useState } from 'react';
-import type { Assessment } from '../core/types.js';
+import { t } from '../core/i18n.js';
+import type { Assessment, Language } from '../core/types.js';
 import { api, connectLocal, download, downloadZip, WorkbenchUnavailableError } from './api.js';
-import { LanguageToggle } from './LanguageToggle.js';
+import { browserLanguage, LanguageToggle } from './LanguageToggle.js';
+import { pasted } from './ScopedReview.js';
 
 export function ScopedExport() {
   const [source, setSource] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [es, setSpanish] = useState(() => navigator.language.toLowerCase().startsWith('es'));
-  const t = (en: string, spanish: string) => es ? spanish : en;
+  const [language, setLanguage] = useState<Language>(browserLanguage);
 
   async function exportSelection(format: 'json' | 'zip') {
     setBusy(true);
     setMessage('');
     try {
-      const selection = JSON.parse(source);
+      const selection = pasted(source, t(language, 'ui.scopedExport.invalid')) as { revision: string };
       if (!await connectLocal()) throw new WorkbenchUnavailableError();
       const value = await api<{ assessment?: Assessment; archive?: string }>('scoped-export', { selection, format });
       const name = 'spectorque-' + selection.revision.slice(0, 12);
       if (value.assessment) download(name + '.json', JSON.stringify(value.assessment, null, 2), 'application/json');
       else if (typeof value.archive === 'string') downloadZip(name + '.zip', value.archive);
-      else throw new Error(t('Export unavailable.', 'Exportación no disponible.'));
-      setMessage(t('Download requested.', 'Descarga solicitada.'));
+      else throw new Error(t(language, 'ui.scopedExport.unavailable'));
+      setMessage(t(language, 'ui.scopedExport.requested'));
     } catch (error) {
       setMessage(error instanceof WorkbenchUnavailableError
-        ? t('The local workbench is not reachable. Restart it, open the address it prints with ?export=1 and paste the export selection again.',
-          'No se puede conectar con el workbench local. Reinícialo, abre la dirección que muestra con ?export=1 y vuelve a pegar la selección de exportación.')
-        : error instanceof Error ? error.message : t('Export failed.', 'Falló la exportación.'));
+        ? t(language, 'ui.scopedExport.unreachable')
+        : error instanceof Error ? error.message : t(language, 'ui.scopedExport.failed'));
     } finally {
       setBusy(false);
     }
   }
 
   return <main style={{ maxWidth: '48rem', margin: '2rem auto', padding: '0 1rem' }}>
-    <LanguageToggle es={es} onToggle={() => setSpanish(!es)}/>
-    <h1>{t('Export a Codex assessment', 'Exportar una evaluación de Codex')}</h1>
+    <LanguageToggle language={language} onChange={setLanguage}/>
+    <h1>{t(language, 'ui.scopedExport.title')}</h1>
     <label className="field">
-      <span>{t('Export selection from the Codex viewer', 'Selección de exportación del visor de Codex')}</span>
+      <span>{t(language, 'ui.scopedExport.input')}</span>
       <textarea rows={4} value={source} disabled={busy} onChange={event => {
         setSource(event.target.value);
         setMessage('');
       }}/>
     </label>
-    <button type="button" disabled={busy || !source.trim()} onClick={() => void exportSelection('json')}>{t('Download JSON', 'Descargar JSON')}</button>{' '}
-    <button type="button" disabled={busy || !source.trim()} onClick={() => void exportSelection('zip')}>{t('Download ZIP', 'Descargar ZIP')}</button>
+    <button type="button" disabled={busy || !source.trim()} onClick={() => void exportSelection('json')}>{t(language, 'ui.scopedExport.json')}</button>{' '}
+    <button type="button" disabled={busy || !source.trim()} onClick={() => void exportSelection('zip')}>{t(language, 'ui.scopedExport.zip')}</button>
     <p role="status">{message}</p>
   </main>;
 }
