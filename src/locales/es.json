@@ -124,7 +124,8 @@
       "timeoutHint": "Concreta qué ocurre ante un timeout y quién decide los reintentos.",
       "back": "Anterior",
       "continue": "Siguiente",
-      "create": "Crear y analizar borrador"
+      "create": "Crear y analizar borrador",
+      "required": "Indica nombre, objetivo y al menos un comportamiento."
     },
     "review": {
       "title": "Refinar con evidencia",
@@ -204,6 +205,11 @@
     "connection": {
       "notStarted": "Inicia el workbench local para usar esta conexión: npm start.",
       "unreachable": "No se puede conectar con el workbench local. Reinícialo, abre la dirección que muestra y vuelve a intentarlo."
+    },
+    "archive": {
+      "unsafePath": "La ruta de un documento no es segura para exportarla.",
+      "duplicatePath": "Dos documentos tendrían la misma ruta en un sistema de archivos portátil.",
+      "tooLarge": "Los documentos superan los 20 MB. Exporta una funcionalidad cada vez."
     },
     "source": {
       "tooManyFiles": "Importa como máximo 500 archivos Markdown.",
