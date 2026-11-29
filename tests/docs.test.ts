@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { ENGINE_VERSION, RUBRIC_VERSION, reachableTotal } from '../src/core/analyze.js';
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
-const markdown = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', ...readdirSync('docs').filter(f => f.endsWith('.md')).map(f => 'docs/' + f),
+const markdown = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', ...readdirSync('docs').filter(f => f.endsWith('.md')).map(f => 'docs/' + f), ...readdirSync('docs/design').filter(f => f.endsWith('.md')).map(f => 'docs/design/' + f),
   'docs/assets/README.md', ...['claude', 'codex', 'opencode', 'pi', 'vscode'].map(h => `integrations/${h}/README.md`)];
 // Documents that describe the current release; qualification records are historical and exempt.
 const CURRENT = ['README.md', 'docs/releases.md', 'docs/integrations.md', 'docs/es.md', ...['claude', 'codex', 'opencode', 'pi', 'vscode'].map(h => `integrations/${h}/README.md`)];

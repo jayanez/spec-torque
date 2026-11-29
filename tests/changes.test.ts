@@ -1,6 +1,7 @@
 // Change report (#130): `readChanges` / `compareChanges`, CLI `spectorque changes` and MCP `verify_changes`.
 // Contract: docs/design/130-change-report.md. The module does not exist yet, so the suite is skipped unless
-// SPECTORQUE_CHANGES_TESTS=1; then every case fails because src/core/changes.ts is missing:
+// SPECTORQUE_CHANGES_TESTS=1. Then every engine case fails because src/core/changes.ts is missing, and the CLI/MCP
+// case fails earlier with `Unknown command: changes`:
 //   SPECTORQUE_CHANGES_TESTS=1 npx tsx --test tests/changes.test.ts
 // When the module lands: import `compareChanges`, `CHANGE_LIMIT` and `readChanges` statically, take the types
 // from src/core/types.ts, and delete the local declarations, `api()` and the flag.
@@ -183,6 +184,14 @@ async function repository(language: Language = 'en') {
   for (const [path, content] of Object.entries(FILES[language])) await put(root, path, content);
   const base = await commit(root, 'baseline');
   return { root, base };
+}
+/** Adds files to the work tree (or appends lines with `+` keys) and commits them as a new base. */
+async function extend(root: string, files: Record<string, string>) {
+  for (const [key, content] of Object.entries(files)) {
+    if (key.startsWith('+')) await writeFile(join(root, key.slice(1)), await readFile(join(root, key.slice(1)), 'utf8') + content);
+    else await put(root, key, content);
+  }
+  return commit(root, 'extend base');
 }
 async function withRepository(language: Language, fn: (repo: { root: string; base: string }) => Promise<void>) {
   const repo = await repository(language);
@@ -420,6 +429,106 @@ pending('the English fixture and its Spanish twin give the same report positions
   assert.deepEqual(results.en.added.map(a => a[0]), ['E2.1']);
 });
 
+// ---- Ownership, families and citation forms (design rules the Done-when cases do not reach) ----
+
+const NFR = `${BOOKING}/nfr-spec.md`;
+/** A base with heading definitions (NFR-001, REQ-001) and a plan line citing FR-004 before it exists. */
+const headingBase = (root: string) => extend(root, {
+  [NFR]: '# Non-functional requirements\n\n### NFR-001 Availability\n\nThe service MUST be available 99.9% of the month.\n\n### REQ-001 Audit\n\nEvery export MUST be logged.\n',
+  ['+' + PLAN]: 'Operations cover NFR-001 and REQ-001.\nArchiving follows FR-004.\n',
+});
+
+pending('a heading definition owns its body: a body edit modifies it and its unchanged heading line is a check', async () => {
+  await withRepository('en', async ({ root }) => {
+    const base = await headingBase(root);
+    await edit(root, [NFR, '99.9% of the month', '99.95% of the month']);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions.map(d => [d.id, d.kind, d.base?.path, d.base?.line, d.head?.line]), [['NFR-001', 'modified', NFR, 3, 3]]);
+    const owned = result.definitions[0].head!.text;
+    assert.equal(owned[0], '### NFR-001 Availability');
+    assert.ok(owned.includes('The service MUST be available 99.95% of the month.'));
+    assert.ok(!owned.includes('### REQ-001 Audit'), 'a heading of the same level ends the definition');
+    // The plan line cites REQ-001 too, which did not change.
+    assert.deepEqual(positions(result.checks), [at(NFR, 3, [direct('NFR-001')]), at(PLAN, 7, [direct('NFR-001')])]);
+  });
+});
+
+pending('a new definition is added, and an unchanged line that already cited it is a check', async () => {
+  await withRepository('en', async ({ root }) => {
+    const base = await headingBase(root);
+    const reminder = '- FR-003: The system MUST send a reminder 24 hours before a booking.\n';
+    await edit(root, [SPEC, reminder, reminder + '- FR-004: The system MUST archive bookings after one year.\n']);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions, [{ id: 'FR-004', feature: BOOKING, kind: 'added', base: null, head: { path: SPEC, line: 8, text: ['- FR-004: The system MUST archive bookings after one year.'] } }]);
+    assert.deepEqual(positions(result.checks), [at(PLAN, 8, [direct('FR-004')])]);
+    assert.equal(result.lines.changed, 1, 'the lines below the insertion only moved');
+  });
+});
+
+pending('an edit to an indented continuation line modifies the definition that owns it', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, [TASKS, '  - Dependencies: T001', '  - Dependencies: T001, T003']);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions, [{
+      id: 'T002', feature: BOOKING, kind: 'modified',
+      base: { path: TASKS, line: 4, text: ['- [ ] T002 Implement the CSV export (FR-002).', '  - Dependencies: T001'] },
+      head: { path: TASKS, line: 4, text: ['- [ ] T002 Implement the CSV export (FR-002).', '  - Dependencies: T001, T003'] },
+    }]);
+    assert.deepEqual(result.checks, [], 'no unchanged line cites T002');
+  });
+});
+
+pending('range and qualifier forms: dots, bare en dash, hyphen, own SPEC-<n>, and a number that is not a range', async () => {
+  await withRepository('en', async ({ root }) => {
+    const base = await extend(root, { ['+' + PLAN]: [
+      'Booking flow covers FR-001..FR-003.',      // 7
+      'Export flow covers FR-001–003.',           // 8
+      'Delivery order: T001-T003.',               // 9
+      'Scale FR-001 to 3 nodes.',                 // 10: not a range, cites FR-001 only
+      'This feature, SPEC-001 FR-002, is local.', // 11: its own SPEC number, so direct
+    ].join('\n') + '\n' });
+    await edit(root, EDITS.fr002.en);
+    await edit(root, [TASKS, 'T002 Implement the CSV export (FR-002).', 'T002 Implement the CSV and JSON export (FR-002).']);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions.map(d => [d.id, d.kind]), [['FR-002', 'modified'], ['T002', 'modified']]);
+    const range = (id: string): Citation => ({ id, feature: BOOKING, form: 'range' });
+    assert.deepEqual(positions(result.checks), [
+      at(PLAN, 4, [direct('FR-002')]),
+      at(PLAN, 7, [range('FR-002')]),
+      at(PLAN, 8, [range('FR-002')]),
+      at(PLAN, 9, [range('T002')]),
+      at(PLAN, 11, [direct('FR-002')]),
+    ]);
+  });
+});
+
+pending('a SPEC-<n> qualifier shared by two features in scope cites each feature whose ID changed', async () => {
+  await withRepository('en', async ({ root }) => {
+    const BILLING = 'billing/specs/002-billing';
+    const base = await extend(root, { [`${BILLING}/spec.md`]: '# Billing\n\n- FR-001: The system MUST issue an invoice for each payment.\n' });
+    await edit(root, EDITS.payments.en);
+    await edit(root, [`${BILLING}/spec.md`, 'issue an invoice', 'issue a signed invoice']);
+    const result = await report(root, { base, paths: ['specs', 'billing'] });
+    assert.deepEqual(result.checks, [{ path: PLAN, line: 6, text: 'Refunds reuse SPEC-002 FR-001.', cites: [
+      { id: 'FR-001', feature: BILLING, form: 'qualified' },
+      { id: 'FR-001', feature: PAYMENTS, form: 'qualified' },
+    ] }]);
+  });
+});
+
+pending('a renamed document keeps its unchanged lines, so its citations are still checks', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    const RENAMED = `${BOOKING}/tasks-v2.md`;
+    await put(root, RENAMED, FILES.en[TASKS]);
+    await unlink(join(root, TASKS));
+    await edit(root, EDITS.fr002.en);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions.map(d => [d.id, d.kind]), [['FR-002', 'modified']], 'task definitions moved with the same text');
+    assert.deepEqual(positions(result.checks), [at(PLAN, 4, [direct('FR-002')]), at(RENAMED, 4, [direct('FR-002')])]);
+    assert.equal(result.lines.changed, 1);
+  });
+});
+
 // ---- Constraints (#130) ----
 
 pending('a base side over 1 MB per document or 500 documents is refused, naming the base', async () => {
@@ -484,5 +593,10 @@ pending('CLI JSON and the MCP verify_changes result are equal, and verify_change
     assert.notEqual(call.result.isError, true, call.result.content?.[0]?.text);
     assert.deepEqual(JSON.parse(call.result.content[0].text), fromCli);
     assert.deepEqual(call.result.structuredContent, { result: fromCli });
+    // Errors: the same path-free scope message on both surfaces.
+    const refused = await request('tools/call', { name: 'verify_changes', arguments: { base: 'HEAD;rm', feature: BOOKING } });
+    assert.equal(refused.result.isError, true);
+    assert.equal(refused.result.content[0].text, 'Invalid base revision.');
+    await assert.rejects(cli(root, 'changes', root, '--base', 'HEAD;rm', '--feature', BOOKING), (error: any) => error.code === 1 && error.stderr.trim() === 'Invalid base revision.');
   });
 });

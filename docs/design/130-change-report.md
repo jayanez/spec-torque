@@ -103,9 +103,9 @@ These mirror the spike's method, which the go decision measured.
 
 ### Unchanged and changed lines
 
-A line in the work tree is **unchanged** if, for its file, the same text exists at the base. The match is a multiset per path: each base line can match one work-tree line. Every other line in the work tree is **changed**.
+A line in the work tree is **unchanged** if the same text exists at the base in a document of the same feature (`featureId`). The match is a multiset per feature: each base line can match one work-tree line. Every other line in the work tree is **changed**. Matching per feature rather than per path keeps a renamed or split document from turning every line it holds into a changed line, which would silently drop the checks it contains.
 
-This is intentionally not a line diff. Lines that only moved are unchanged, so moving a block produces no checks and no definition changes. The spike measured changed lines with `difflib.SequenceMatcher`, which counts a moved block as changed, so this method can only give fewer changed lines. How far the two differ on the spike's histories has not been measured (see [open question 3](#open-questions-for-the-owner)).
+This is intentionally not a line diff. Lines that only moved, within a document or between documents of one feature, are unchanged, so moving a block produces no checks and no definition changes. The spike measured changed lines with `difflib.SequenceMatcher`, which counts a moved block as changed, so this method can only give fewer changed lines. How far the two differ on the spike's histories has not been measured (see [open question 3](#open-questions-for-the-owner)).
 
 ### Checks
 
@@ -116,7 +116,7 @@ A check is an unchanged work-tree line that cites at least one changed ID: one t
   - The forms are `X-001 to X-003`, its Spanish twin `X-001 a X-003`, `X-001..X-003`, `X-001–X-003`, `X-001-X-003`, and the bare second number `X-001..003` or `X-001–003`, which needs the same digit width. The word forms need the family prefix on both ends. The spike read only `to`; without `a`, a Spanish specification would get fewer checks than its English twin (constitution §9).
   - The endpoints count as direct.
   - A range spans at most 200 IDs. `SC-002 to 95%` is not a range.
-- **`qualified`**: the ID is qualified by another specification (`SPEC-<n>` before it, as `references.ts` `qualifierOf` reads it). It resolves to the feature in scope whose folder number is `n` (`isOwnSpec`). When `n` is the line's own feature, the citation is `direct`.
+- **`qualified`**: the ID is qualified by another specification (`SPEC-<n>` before it, as `references.ts` `qualifierOf` reads it). It resolves to the feature in scope whose folder number is `n` (`isOwnSpec`). When `n` is the line's own feature, the citation is `direct`. When several features in scope share the number (for example two spec roots in one repository), the line cites each of them that has the ID changed, one citation per feature. That is deterministic and errs toward one more question rather than a missed one.
 
 A qualified citation whose target feature is **not in scope** cannot be verified. When that feature has a changed document since the base (`changedOutside`, from the path-only `changedPaths`, nothing read), the unchanged citing line is listed in `outOfScope`, with `feature` set to that feature's ID and `form: 'qualified'`, not in `checks`. The gap is then visible rather than silent, and a report with no change anywhere stays empty. A citation of an unchanged feature outside the scope is not listed. A hyphen namespace such as `VPC-REQ-01` names no feature folder, so it is neither a check nor out of scope.
 
@@ -130,7 +130,7 @@ The match is a multiset: if the work tree has three findings with one key and th
 
 `added` lists work-tree findings and `removed` lists base findings, each as the complete `Finding`, in `analyze` order. Both sides are analyzed by the **current** engine, so the delta reflects text changes, never rule changes.
 
-Renaming a file changes the evidence path, so its findings show as both removed and added. Renames are rare in specifications (none in the spike's 21 pairs), and the limit statement mentions them.
+Renaming a file changes the evidence path, so its findings show as both removed and added. Its lines and definitions are unaffected (they are matched per feature). Renames are rare in specifications (none in the spike's 21 pairs), and the limit statement mentions them.
 
 ### Line counts
 
@@ -174,7 +174,7 @@ export interface ChangeReport {
 - **`uncommitted`** is `true` when a tracked document in scope differs from `HEAD`, or when an untracked document in scope exists (`git diff --name-only HEAD -- <scope>` plus `ls-files --others --exclude-standard`). It tells a reviewer that the work-tree side cannot be named by a commit.
 - **The limit statement** is one fixed English sentence, in the output every time:
 
-  > Textual dependencies only: unchanged text that cites no changed ID is not verified. Only FR-, NFR-, REQ-, SC- and T IDs are read; other families (for example OD-, NC-, US) produce no checks, and a specification whose tasks cite no requirement IDs gets no checks beyond its changed lines. Renamed files count as removed and added.
+  > Textual dependencies only: unchanged text that cites no changed ID is not verified. Only FR-, NFR-, REQ-, SC- and T IDs are read; other families (for example OD-, NC-, US) produce no checks, and a specification whose tasks cite no requirement IDs gets no checks beyond its changed lines. Findings of a renamed file show as removed and added.
 
   It is in English for now, like findings. When engine message codes land ([#98](https://github.com/jayanez/spec-torque/issues/98), part b), it gets a code like any other engine message.
 
@@ -238,7 +238,7 @@ One consequence needs the owner (open question 1). After release, editing `chang
 
 ## Running the tests
 
-`tests/changes.test.ts` covers every case in #130's "Done when", plus the per-side limits and CLI/MCP equality.
+`tests/changes.test.ts` covers every case in #130's "Done when". It also covers heading definitions, continuation lines, added definitions, the NFR- and REQ- families, the range and qualifier forms, renamed documents, the per-side limits, the MCP error path and CLI/MCP equality.
 
 The suite is **skipped by default**, so `npm run check` stays green on this branch and on `develop`. It loads the module under test with a dynamic import of a computed path, so `tsc --noEmit` does not resolve the missing file. The API it expects is declared at the top of the file, from this page.
 
@@ -248,7 +248,7 @@ Run it red:
 SPECTORQUE_CHANGES_TESTS=1 npx tsx --test tests/changes.test.ts
 ```
 
-Today every engine case fails with `ERR_MODULE_NOT_FOUND` for `src/core/changes.ts`. The CLI case fails with `Unknown command: changes`, and the MCP case with a missing `verify_changes` tool. When the module lands, replace the dynamic loader with static imports from `src/core/changes.ts` and `src/node/workspace.ts`, delete the local type declarations and the flag, and the suite becomes part of `npm test`.
+Today every engine case fails with `ERR_MODULE_NOT_FOUND` for `src/core/changes.ts`. The CLI/MCP case fails earlier, with `Unknown command: changes`; after the CLI lands it fails on the missing `verify_changes` tool. When the module lands, replace the dynamic loader with static imports from `src/core/changes.ts` and `src/node/workspace.ts`, delete the local type declarations and the flag, and the suite becomes part of `npm test`.
 
 ## Open questions for the owner
 
