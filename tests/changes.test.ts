@@ -1,0 +1,488 @@
+// Change report (#130): `readChanges` / `compareChanges`, CLI `spectorque changes` and MCP `verify_changes`.
+// Contract: docs/design/130-change-report.md. The module does not exist yet, so the suite is skipped unless
+// SPECTORQUE_CHANGES_TESTS=1; then every case fails because src/core/changes.ts is missing:
+//   SPECTORQUE_CHANGES_TESTS=1 npx tsx --test tests/changes.test.ts
+// When the module lands: import `compareChanges`, `CHANGE_LIMIT` and `readChanges` statically, take the types
+// from src/core/types.ts, and delete the local declarations, `api()` and the flag.
+import test, { type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { promisify } from 'node:util';
+import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { indexWorkspace, ScopeError, type WorkspaceIndex } from '../src/node/scope.js';
+import { classifyArtifact } from '../src/core/artifacts.js';
+import type { ArtifactSet, Finding } from '../src/core/types.js';
+
+const ENABLED = process.env.SPECTORQUE_CHANGES_TESTS === '1';
+const skip = ENABLED ? false : 'change report not implemented yet (#130); run with SPECTORQUE_CHANGES_TESTS=1';
+const pending = (name: string, fn: (t: TestContext) => Promise<void>) => test(name, { skip }, fn);
+
+// ---- Expected contract (docs/design/130-change-report.md, "Report shape") ----
+type DefinitionChangeKind = 'added' | 'removed' | 'modified';
+interface DefinitionSide { path: string; line: number; text: string[] }
+interface DefinitionChange { id: string; feature: string; kind: DefinitionChangeKind; base: DefinitionSide | null; head: DefinitionSide | null }
+type CitationForm = 'direct' | 'range' | 'qualified';
+interface Citation { id: string; feature: string; form: CitationForm }
+interface ChangeCheck { path: string; line: number; text: string; cites: Citation[] }
+interface ChangeReport {
+  schemaVersion: '1.0';
+  base: { requested: string; commit: string; assessment: string };
+  head: { assessment: string; uncommitted: boolean };
+  engineVersion: string; rubricVersion: string;
+  scope: { features: string[]; paths: string[] | null };
+  definitions: DefinitionChange[];
+  checks: ChangeCheck[];
+  outOfScope: ChangeCheck[];
+  findings: { added: Finding[]; removed: Finding[] };
+  lines: { total: number; changed: number; impacted: number };
+  limit: string;
+}
+interface ChangeRequest { base: string; feature?: string | null; paths?: string[] }
+interface ChangeContext { base: { requested: string; commit: string }; uncommitted: boolean; scope: ChangeReport['scope']; changedOutside: string[] }
+interface ChangesApi {
+  compareChanges(base: ArtifactSet, head: ArtifactSet, context: ChangeContext): Promise<ChangeReport>;
+  CHANGE_LIMIT: string;
+  readChanges(index: WorkspaceIndex, request: ChangeRequest): Promise<ChangeReport>;
+}
+
+// Computed specifiers keep `tsc --noEmit` from resolving modules that do not exist yet.
+const modules = { core: new URL('../src/core/changes.ts', import.meta.url).href, workspace: new URL('../src/node/workspace.ts', import.meta.url).href };
+let loaded: Promise<ChangesApi> | undefined;
+function api(): Promise<ChangesApi> {
+  loaded ??= (async () => {
+    const core = await import(modules.core);
+    const workspace = await import(modules.workspace);
+    assert.equal(typeof workspace.readChanges, 'function', 'readChanges is not exported by src/node/workspace.ts (#130)');
+    return { compareChanges: core.compareChanges, CHANGE_LIMIT: core.CHANGE_LIMIT, readChanges: workspace.readChanges };
+  })();
+  return loaded;
+}
+
+// ---- Fixtures: one feature (spec, plan, tasks, validation plan) plus a second spec for SPEC-002 citations ----
+const exec = promisify(execFile);
+const git = (cwd: string, ...args: string[]) => exec('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd });
+const cli = (cwd: string, ...args: string[]) => exec(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('src/cli.ts'), ...args], { cwd });
+const BOOKING = 'specs/001-booking';
+const PAYMENTS = 'specs/002-payments';
+const SPEC = `${BOOKING}/spec.md`, PLAN = `${BOOKING}/plan.md`, TASKS = `${BOOKING}/tasks.md`, VALIDATION = `${BOOKING}/validation-plan.md`;
+
+type Language = 'en' | 'es';
+// Twin fixtures: same IDs on the same lines, so every report position matches across languages.
+const FILES: Record<Language, Record<string, string>> = {
+  en: {
+    [SPEC]: [
+      '# Room booking', '', '## Requirements', '',
+      '- FR-001: The system MUST be fast.',
+      '- FR-002: The system MUST export bookings as CSV.',
+      '- FR-003: The system MUST send a reminder 24 hours before a booking.',
+      '', '## Success criteria', '',
+      '- SC-001: 95% of bookings are confirmed within 2 seconds.',
+      '- SC-002: An export of 1,000 bookings completes within 10 seconds.',
+      '- SC-003: 99% of reminders are delivered.',
+    ].join('\n') + '\n',
+    [PLAN]: [
+      '# Plan', '',
+      'The booking service implements FR-001 and FR-003.',
+      'The export module implements FR-002.',
+      'Success is measured by SC-001 to SC-003.',
+      'Refunds reuse SPEC-002 FR-001.',
+    ].join('\n') + '\n',
+    [TASKS]: [
+      '# Tasks', '',
+      '- [ ] T001 Implement booking confirmation (FR-001).',
+      '- [ ] T002 Implement the CSV export (FR-002).',
+      '  - Dependencies: T001',
+      '- [ ] T003 Implement reminders (FR-003).',
+    ].join('\n') + '\n',
+    [VALIDATION]: [
+      '# Validation plan', '',
+      '| ID | Check | Test |', '|---|---|---|',
+      '| FR-001 | Confirmation latency | tests/booking.test.ts |',
+      '| SC-002 | Export duration | tests/export.test.ts |',
+    ].join('\n') + '\n',
+    [`${PAYMENTS}/spec.md`]: '# Payments\n\n- FR-001: The system MUST charge the card when a booking is confirmed.\n',
+  },
+  es: {
+    [SPEC]: [
+      '# Reserva de salas', '', '## Requisitos', '',
+      '- FR-001: El sistema DEBE ser rápido.',
+      '- FR-002: El sistema DEBE exportar las reservas en CSV.',
+      '- FR-003: El sistema DEBE enviar un recordatorio 24 horas antes de una reserva.',
+      '', '## Criterios de éxito', '',
+      '- SC-001: El 95% de las reservas se confirma en menos de 2 segundos.',
+      '- SC-002: Una exportación de 1.000 reservas termina en menos de 10 segundos.',
+      '- SC-003: Se entrega el 99% de los recordatorios.',
+    ].join('\n') + '\n',
+    [PLAN]: [
+      '# Plan', '',
+      'El servicio de reservas implementa FR-001 y FR-003.',
+      'El módulo de exportación implementa FR-002.',
+      'El éxito se mide con SC-001 a SC-003.',
+      'Los reembolsos reutilizan SPEC-002 FR-001.',
+    ].join('\n') + '\n',
+    [TASKS]: [
+      '# Tareas', '',
+      '- [ ] T001 Implementar la confirmación de reservas (FR-001).',
+      '- [ ] T002 Implementar la exportación CSV (FR-002).',
+      '  - Dependencias: T001',
+      '- [ ] T003 Implementar los recordatorios (FR-003).',
+    ].join('\n') + '\n',
+    [VALIDATION]: [
+      '# Plan de validación', '',
+      '| ID | Comprobación | Prueba |', '|---|---|---|',
+      '| FR-001 | Latencia de confirmación | tests/booking.test.ts |',
+      '| SC-002 | Duración de la exportación | tests/export.test.ts |',
+    ].join('\n') + '\n',
+    [`${PAYMENTS}/spec.md`]: '# Pagos\n\n- FR-001: El sistema DEBE cobrar la tarjeta cuando se confirma una reserva.\n',
+  },
+};
+const fixtureLines = (language: Language, path: string) => FILES[language][path].split('\n').slice(0, -1);
+
+// One edit per case, written for both languages. [file, from, to]
+type Edit = [string, string, string];
+const EDITS: Record<string, Record<Language, Edit>> = {
+  fr002: {
+    en: [SPEC, '- FR-002: The system MUST export bookings as CSV.', '- FR-002: The system MUST export bookings as CSV or JSON.'],
+    es: [SPEC, '- FR-002: El sistema DEBE exportar las reservas en CSV.', '- FR-002: El sistema DEBE exportar las reservas en CSV o JSON.'],
+  },
+  sc002: {
+    en: [SPEC, 'completes within 10 seconds.', 'completes within 5 seconds.'],
+    es: [SPEC, 'termina en menos de 10 segundos.', 'termina en menos de 5 segundos.'],
+  },
+  t001: {
+    en: [TASKS, 'T001 Implement booking confirmation (FR-001).', 'T001 Implement booking confirmation and its audit entry (FR-001).'],
+    es: [TASKS, 'T001 Implementar la confirmación de reservas (FR-001).', 'T001 Implementar la confirmación de reservas y su registro de auditoría (FR-001).'],
+  },
+  // Removes the E1.2 finding on "fast"/"rápido" and adds an E2.1 finding (two obligations on one line).
+  fix: {
+    en: [SPEC, '- FR-001: The system MUST be fast.', '- FR-001: The system MUST confirm a booking within 2 seconds and the system MUST email a receipt.'],
+    es: [SPEC, '- FR-001: El sistema DEBE ser rápido.', '- FR-001: El sistema DEBE confirmar una reserva en menos de 2 segundos y el sistema DEBE enviar un recibo.'],
+  },
+  payments: {
+    en: [`${PAYMENTS}/spec.md`, 'charge the card when', 'charge the card and record the receipt when'],
+    es: [`${PAYMENTS}/spec.md`, 'cobrar la tarjeta cuando', 'cobrar la tarjeta y registrar el recibo cuando'],
+  },
+};
+
+async function put(root: string, path: string, content: string) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), content); }
+/** Replaces exact text and fails if it is absent, so a fixture typo cannot turn an edit into a no-op. */
+async function edit(root: string, [path, from, to]: Edit) {
+  const text = await readFile(join(root, path), 'utf8');
+  assert.ok(text.includes(from), `fixture edit not found in ${path}: ${from}`);
+  await writeFile(join(root, path), text.replace(from, to));
+}
+async function commit(root: string, message: string) { await git(root, 'add', '-A'); await git(root, 'commit', '-qm', message); return (await git(root, 'rev-parse', 'HEAD')).stdout.trim(); }
+
+/** A git work tree holding the fixture at a baseline commit. */
+async function repository(language: Language = 'en') {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-changes-'));
+  await git(root, 'init', '-q');
+  for (const [path, content] of Object.entries(FILES[language])) await put(root, path, content);
+  const base = await commit(root, 'baseline');
+  return { root, base };
+}
+async function withRepository(language: Language, fn: (repo: { root: string; base: string }) => Promise<void>) {
+  const repo = await repository(language);
+  try { await fn(repo); } finally { await rm(repo.root, { recursive: true, force: true }); }
+}
+async function report(root: string, request: ChangeRequest) {
+  const { readChanges } = await api();
+  return readChanges(await indexWorkspace(root), request);
+}
+const at = (path: string, line: number, cites: Citation[]) => ({ path, line, cites });
+const positions = (checks: ChangeCheck[]) => checks.map(({ path, line, cites }) => ({ path, line, cites }));
+const direct = (id: string, feature = BOOKING): Citation => ({ id, feature, form: 'direct' });
+
+// ---- Done when (#130) ----
+
+pending('a changed definition turns each untouched line that cites it into a check', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.fr002.en);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions, [{
+      id: 'FR-002', feature: BOOKING, kind: 'modified',
+      base: { path: SPEC, line: 6, text: ['- FR-002: The system MUST export bookings as CSV.'] },
+      head: { path: SPEC, line: 6, text: ['- FR-002: The system MUST export bookings as CSV or JSON.'] },
+    }]);
+    assert.deepEqual(result.checks, [
+      { path: PLAN, line: 4, text: 'The export module implements FR-002.', cites: [direct('FR-002')] },
+      { path: TASKS, line: 4, text: '- [ ] T002 Implement the CSV export (FR-002).', cites: [direct('FR-002')] },
+    ]);
+    assert.deepEqual(result.lines, { total: 31, changed: 1, impacted: 2 });
+    const { CHANGE_LIMIT } = await api();
+    assert.equal(result.limit, CHANGE_LIMIT);
+    assert.match(result.limit, /unchanged text that cites no changed ID is not verified/);
+  });
+});
+
+pending('renumbering reports the reused ID as modified, the vanished ID as removed, and checks citations of both', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    // FR-002 is deleted and FR-003 takes its number; plan and tasks are not touched.
+    const spec = await readFile(join(root, SPEC), 'utf8');
+    await writeFile(join(root, SPEC), spec
+      .replace('- FR-002: The system MUST export bookings as CSV.\n', '')
+      .replace('- FR-003: The system MUST send', '- FR-002: The system MUST send'));
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions.map(d => [d.id, d.kind, d.base?.line ?? null, d.head?.line ?? null]), [['FR-002', 'modified', 6, 6], ['FR-003', 'removed', 7, null]]);
+    assert.deepEqual(result.definitions[0].head?.text, ['- FR-002: The system MUST send a reminder 24 hours before a booking.']);
+    assert.deepEqual(positions(result.checks), [
+      at(PLAN, 3, [direct('FR-003')]),
+      at(PLAN, 4, [direct('FR-002')]),
+      at(TASKS, 4, [direct('FR-002')]),
+      at(TASKS, 6, [direct('FR-003')]),
+    ]);
+  });
+});
+
+pending('a range that contains a changed ID is a check citing only that ID, as a range', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.sc002.en);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions.map(d => [d.id, d.kind]), [['SC-002', 'modified']]);
+    const range = result.checks.find(c => c.path === PLAN);
+    assert.deepEqual(range, { path: PLAN, line: 5, text: 'Success is measured by SC-001 to SC-003.', cites: [{ id: 'SC-002', feature: BOOKING, form: 'range' }] });
+  });
+});
+
+pending('a cross-spec citation is a qualified check when its target feature is in scope', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.payments.en);
+    const result = await report(root, { base, paths: ['specs'] });
+    assert.deepEqual(result.scope, { features: [BOOKING, PAYMENTS], paths: ['specs'] });
+    assert.deepEqual(result.definitions.map(d => [d.feature, d.id, d.kind]), [[PAYMENTS, 'FR-001', 'modified']]);
+    // Only the qualified line: the booking feature's own FR-001 did not change.
+    assert.deepEqual(result.checks, [{ path: PLAN, line: 6, text: 'Refunds reuse SPEC-002 FR-001.', cites: [{ id: 'FR-001', feature: PAYMENTS, form: 'qualified' }] }]);
+    assert.deepEqual(result.outOfScope, []);
+  });
+});
+
+pending('a cross-spec citation of a changed feature outside the scope is listed as out of scope, not as a check', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.payments.en);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.scope, { features: [BOOKING], paths: null });
+    assert.deepEqual(result.definitions, []);
+    assert.deepEqual(result.checks, []);
+    assert.deepEqual(result.outOfScope, [{ path: PLAN, line: 6, text: 'Refunds reuse SPEC-002 FR-001.', cites: [{ id: 'FR-001', feature: PAYMENTS, form: 'qualified' }] }]);
+  });
+});
+
+pending('without feature or paths, the scope is the features changed since the base', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.payments.en);
+    const result = await report(root, { base });
+    assert.deepEqual(result.scope, { features: [PAYMENTS], paths: null });
+    assert.deepEqual(result.definitions.map(d => [d.feature, d.id, d.kind]), [[PAYMENTS, 'FR-001', 'modified']]);
+  });
+});
+
+pending('a Dependencies field that cites a changed task is a check', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.t001.en);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions.map(d => [d.id, d.kind, d.base?.path, d.base?.line]), [['T001', 'modified', TASKS, 3]]);
+    // The field is an indented line of T002, which did not change, so it is a check of T001.
+    assert.deepEqual(result.checks, [{ path: TASKS, line: 5, text: '  - Dependencies: T001', cites: [direct('T001')] }]);
+  });
+});
+
+pending('a validation-plan table row that cites a changed ID is a check', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.sc002.en);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(positions(result.checks), [at(PLAN, 5, [{ id: 'SC-002', feature: BOOKING, form: 'range' }]), at(VALIDATION, 6, [direct('SC-002')])]);
+    assert.equal(result.checks[1].text, '| SC-002 | Export duration | tests/export.test.ts |');
+  });
+});
+
+pending('a fix that adds a finding reports it as added and the fixed one as removed, matched without finding IDs', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.fix.en);
+    const result = await report(root, { base, feature: BOOKING });
+    const [, before, after] = EDITS.fix.en;
+    assert.deepEqual(result.findings.added.map(f => [f.practiceId, f.evidence[0].path, f.evidence[0].line, f.evidence[0].text]), [['E2.1', SPEC, 5, after]]);
+    assert.deepEqual(result.findings.removed.map(f => [f.practiceId, f.evidence[0].path, f.evidence[0].line, f.evidence[0].text]), [['E1.2', SPEC, 5, before]]);
+    // SPEC-002 FR-001 names the payments requirement, which did not change: not a check.
+    assert.deepEqual(positions(result.checks), [at(PLAN, 3, [direct('FR-001')]), at(TASKS, 3, [direct('FR-001')]), at(VALIDATION, 5, [direct('FR-001')])]);
+  });
+});
+
+pending('lines that only moved change no definition, need no check and move no finding', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    const spec = fixtureLines('en', SPEC);
+    [spec[4], spec[6]] = [spec[6], spec[4]];
+    await writeFile(join(root, SPEC), spec.join('\n') + '\n');
+    const plan = fixtureLines('en', PLAN);
+    [plan[2], plan[3]] = [plan[3], plan[2]];
+    await writeFile(join(root, PLAN), plan.join('\n') + '\n');
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions, []);
+    assert.deepEqual(result.checks, []);
+    assert.deepEqual(result.findings, { added: [], removed: [] });
+    assert.deepEqual(result.lines, { total: 31, changed: 0, impacted: 0 });
+    assert.notEqual(result.base.assessment, result.head.assessment, 'the text did change, so the assessments differ');
+  });
+});
+
+pending('no change at all gives an empty report and equal assessment IDs', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    const scoped = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(scoped.definitions, []);
+    assert.deepEqual(scoped.checks, []);
+    assert.deepEqual(scoped.outOfScope, []);
+    assert.deepEqual(scoped.findings, { added: [], removed: [] });
+    assert.deepEqual(scoped.lines, { total: 31, changed: 0, impacted: 0 });
+    assert.equal(scoped.base.assessment, scoped.head.assessment);
+    assert.equal(scoped.head.uncommitted, false);
+    // Unlike readScope({ changed: true }), no changed feature is an answer, not an error.
+    const everything = await report(root, { base });
+    assert.deepEqual(everything.scope, { features: [], paths: null });
+    assert.deepEqual([everything.definitions, everything.checks], [[], []]);
+    assert.equal(everything.base.assessment, everything.head.assessment);
+  });
+});
+
+pending('an uncommitted edit is compared from disk and marked uncommitted; once committed it is not', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.fr002.en);
+    const dirty = await report(root, { base: 'HEAD', feature: BOOKING });
+    assert.deepEqual(dirty.base, { requested: 'HEAD', commit: base, assessment: dirty.base.assessment });
+    assert.equal(dirty.head.uncommitted, true);
+    assert.deepEqual(dirty.definitions.map(d => [d.id, d.kind]), [['FR-002', 'modified']]);
+    await commit(root, 'export formats');
+    const clean = await report(root, { base, feature: BOOKING });
+    assert.equal(clean.head.uncommitted, false);
+    assert.deepEqual(clean.definitions, dirty.definitions);
+    assert.equal(clean.head.assessment, dirty.head.assessment, 'same text on disk, same assessment');
+  });
+});
+
+pending('an untracked document in scope marks the work tree as uncommitted', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await put(root, `${BOOKING}/data-model.md`, '# Data model\n\nA booking has a room and a time.\n');
+    const result = await report(root, { base, feature: BOOKING });
+    assert.equal(result.head.uncommitted, true);
+    assert.deepEqual(result.definitions, []);
+  });
+});
+
+pending('an invalid, unknown or unrelated base is a base error that names no path', async () => {
+  await withRepository('en', async ({ root }) => {
+    await git(root, 'checkout', '-q', '--orphan', 'elsewhere');
+    await git(root, 'rm', '-rq', '--cached', '.');
+    await put(root, 'other.md', '# Other\n');
+    await git(root, 'add', 'other.md');
+    await git(root, 'commit', '-qm', 'unrelated');
+    const unrelated = (await git(root, 'rev-parse', 'HEAD')).stdout.trim();
+    await git(root, 'checkout', '-qf', 'main');
+    await git(root, 'clean', '-fdq');
+    for (const base of ['-x', 'HEAD;rm', '--output=x', '0'.repeat(40), 'no-such-branch', unrelated]) {
+      await assert.rejects(report(root, { base, feature: BOOKING }), (error: any) => {
+        assert.ok(error instanceof ScopeError, `${base}: ${error}`);
+        assert.equal(error.reason, 'base', base);
+        assert.ok(!error.message.includes(root), `${base}: message names a path`);
+        return true;
+      });
+    }
+  });
+});
+
+pending('outside a git work tree the change report is a git error', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-changes-walk-'));
+  try {
+    for (const [path, content] of Object.entries(FILES.en)) await put(root, path, content);
+    await assert.rejects(report(root, { base: 'HEAD', feature: BOOKING }), (error: any) => error instanceof ScopeError && error.reason === 'git');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+pending('the English fixture and its Spanish twin give the same report positions', async () => {
+  const project = (result: ChangeReport) => ({
+    definitions: result.definitions.map(d => [d.feature, d.id, d.kind, d.base?.path, d.base?.line, d.head?.path, d.head?.line]),
+    checks: positions(result.checks), outOfScope: positions(result.outOfScope), lines: result.lines,
+    added: result.findings.added.map(f => [f.practiceId, f.evidence[0].path, f.evidence[0].line]),
+    removed: result.findings.removed.map(f => [f.practiceId, f.evidence[0].path, f.evidence[0].line]),
+  });
+  const results: Record<Language, ReturnType<typeof project>> = {} as never;
+  for (const language of ['en', 'es'] as const) {
+    await withRepository(language, async ({ root, base }) => {
+      for (const name of ['fr002', 'sc002', 't001', 'fix', 'payments']) await edit(root, EDITS[name][language]);
+      results[language] = project(await report(root, { base, feature: BOOKING }));
+    });
+  }
+  assert.deepEqual(results.es, results.en);
+  // Not trivially equal: the shared projection covers definitions, every citation form and the finding delta.
+  assert.deepEqual(results.en.definitions.map(d => d[1]), ['FR-001', 'FR-002', 'SC-002', 'T001']);
+  assert.ok(results.en.checks.some(c => c.cites.some(x => x.form === 'range')), 'the Spanish "SC-001 a SC-003" must read as a range');
+  assert.equal(results.en.outOfScope.length, 1);
+  assert.deepEqual(results.en.added.map(a => a[0]), ['E2.1']);
+});
+
+// ---- Constraints (#130) ----
+
+pending('a base side over 1 MB per document or 500 documents is refused, naming the base', async () => {
+  await withRepository('en', async ({ root }) => {
+    await put(root, `${BOOKING}/big-spec.md`, '# Big\n' + 'x'.repeat(1_000_001) + '\n');
+    const large = await commit(root, 'large document');
+    await unlink(join(root, `${BOOKING}/big-spec.md`));
+    await assert.rejects(report(root, { base: large, feature: BOOKING }), (error: any) => error instanceof ScopeError && error.reason === 'size' && /at base/.test(error.message) && error.message.includes('big-spec.md') && !error.message.includes(root));
+    await commit(root, 'remove large document');
+    for (let i = 0; i < 500; i++) await put(root, `${BOOKING}/notes/spec-${String(i).padStart(3, '0')}.md`, `# Note ${i}\n`);
+    const many = await commit(root, 'many documents');
+    await rm(join(root, `${BOOKING}/notes`), { recursive: true });
+    await assert.rejects(report(root, { base: many, feature: BOOKING }), (error: any) => error instanceof ScopeError && error.reason === 'limit' && /at base/.test(error.message));
+  });
+});
+
+pending('feature and paths cannot be combined', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await assert.rejects(report(root, { base, feature: BOOKING, paths: ['specs'] }), /Use only one of feature, paths/);
+  });
+});
+
+pending('the core comparison is pure: it runs on artifact sets without git and gives the same report', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.fr002.en);
+    const viaGit = await report(root, { base, feature: BOOKING });
+    const { compareChanges } = await api();
+    const set = (files: Record<string, string>): ArtifactSet => ({ name: 'booking', artifacts: Object.entries(files).filter(([path]) => path.startsWith(BOOKING + '/')).sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, content]) => classifyArtifact(path, content)) });
+    const headFiles = { ...FILES.en, [SPEC]: await readFile(join(root, SPEC), 'utf8') };
+    const pure = await compareChanges(set(FILES.en), set(headFiles), { base: { requested: base, commit: base }, uncommitted: true, scope: { features: [BOOKING], paths: null }, changedOutside: [] });
+    assert.deepEqual(pure, viaGit);
+  });
+});
+
+pending('CLI JSON and the MCP verify_changes result are equal, and verify_changes is the seventh read-only tool', async t => {
+  await withRepository('en', async ({ root, base }) => {
+    for (const name of ['fr002', 'fix', 'payments']) await edit(root, EDITS[name].en);
+    const fromCli = JSON.parse((await cli(root, 'changes', root, '--base', base, '--feature', BOOKING, '--json')).stdout);
+    assert.deepEqual(fromCli, await report(root, { base, feature: BOOKING }));
+    const text = (await cli(root, 'changes', root, '--base', base, '--feature', BOOKING)).stdout;
+    assert.match(text, /^Definitions changed: 2$/m);
+    assert.ok(text.includes(fromCli.limit), 'the text output states the limit');
+
+    const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('src/mcp.ts')], { env: { ...process.env, SPECTORQUE_ROOT: root }, stdio: ['pipe', 'pipe', 'pipe'] });
+    t.after(() => { child.kill(); });
+    let id = 0;
+    const waiting = new Map<number, (message: any) => void>();
+    createInterface({ input: child.stdout }).on('line', line => { const message = JSON.parse(line); waiting.get(message.id)?.(message); waiting.delete(message.id); });
+    const request = (method: string, params: unknown) => new Promise<any>((done, fail) => {
+      const requestId = ++id;
+      const timer = setTimeout(() => fail(new Error(`MCP ${method} timed out`)), 15_000);
+      waiting.set(requestId, message => { clearTimeout(timer); done(message); });
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: requestId, method, params }) + '\n');
+    });
+    await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'spectorque-test', version: '1' } });
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+    const tools = (await request('tools/list', {})).result.tools;
+    assert.equal(tools.length, 7);
+    const tool = tools.find((x: any) => x.name === 'verify_changes');
+    assert.deepEqual(tool?.annotations, { readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+    const call = await request('tools/call', { name: 'verify_changes', arguments: { base, feature: BOOKING } });
+    assert.notEqual(call.result.isError, true, call.result.content?.[0]?.text);
+    assert.deepEqual(JSON.parse(call.result.content[0].text), fromCli);
+    assert.deepEqual(call.result.structuredContent, { result: fromCli });
+  });
+});
