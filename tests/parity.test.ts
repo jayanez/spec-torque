@@ -134,13 +134,35 @@ test('"Changed on this branch" reads the same documents in VS Code as in the CLI
       const set = await (await fetch(url + '/api/workspace?changed=1', { headers })).json();
       assert.deepEqual(set.artifacts.map((a: { path: string }) => a.path), paths);
       assert.deepEqual(withoutTime(await analyze(set) as any), expected);
+      // A request cannot combine the changed set with a feature, or choose its own base revision.
+      const mixed = await fetch(url + '/api/workspace?changed=1&feature=specs/002-payments', { headers });
+      assert.equal(mixed.status, 400);
+      assert.match((await mixed.json()).error, /Use only one of feature, paths or changed/);
+      const rebased = await (await fetch(url + '/api/workspace?changed=1&base=HEAD', { headers })).json();
+      assert.deepEqual(rebased.artifacts.map((a: { path: string }) => a.path), paths);
+      // Only the value 1 selects the changed set.
+      const whole = await (await fetch(url + '/api/workspace?changed=0', { headers })).json();
+      assert.ok(whole.artifacts.some((a: { path: string }) => a.path === 'specs/002-payments/spec.md'));
     } finally { child.kill(); }
+    // The server reads the changed set against the base it was started with.
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'branch');
+    const { server, url } = await startServer(root, 0, { changed: true, base: 'HEAD' });
+    try {
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const reply = await fetch(url + '/api/workspace?changed=1', { headers: { 'X-SpecTorque-Token': token } });
+      assert.equal(reply.status, 400);
+      assert.match((await reply.json()).error, /No feature changed on this branch/);
+    } finally { server.close(); server.closeAllConnections(); }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('the workbench rejects a preselection that combines a feature with the changed set', async () => {
   await assert.rejects(startServer('.', 0, { feature: 'specs/001-a', changed: true }), /Use only one of feature, paths or changed/);
   await assert.rejects(startServer('.', 0, { base: 'develop' }), /A base revision requires changed/);
+  // serve --changed checks git and the base when it starts, not on the first browser read.
+  const outside = await mkdtemp(join(tmpdir(), 'spectorque-not-git-'));
+  try { await assert.rejects(startServer(outside, 0, { changed: true }), /--changed needs a git work tree/); }
+  finally { await rm(outside, { recursive: true, force: true }); }
 });
 
 test('the Claude pane text matches the shared presentation helpers', async () => {

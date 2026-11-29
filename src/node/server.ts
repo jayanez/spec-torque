@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
 import { buildArtifacts } from '../core/builder.js';
 import { createProposal, applyProposal } from '../core/refine.js';
-import { indexWorkspace } from './scope.js';
+import { changedPaths, indexWorkspace } from './scope.js';
 import { checkScopeRequest, type ScopeRequest, discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
@@ -35,6 +35,9 @@ export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
 export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}) {
   checkScopeRequest(preselected);
   const changed = Boolean(preselected.changed);
+  // Fail at start, not on the first browser read, without git or a usable base. An empty set is not
+  // an error here: the branch can still change while the server runs.
+  if (changed) await changedPaths(root, preselected.base);
   const token = randomBytes(32).toString('hex');
   const builtWeb = new URL('../web-dist/', import.meta.url);
   const webRoot = resolve(fileURLToPath(existsSync(new URL('index.html', builtWeb)) ? builtWeb : new URL('../../web-dist/', import.meta.url)));
@@ -64,7 +67,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
           const feature = url.searchParams.get('feature');
           const index = await indexWorkspace(root);
           // The changed set is the one the server was started for, against its base; a client cannot pick a revision.
-          if (url.searchParams.has('changed')) {
+          if (url.searchParams.get('changed') === '1') {
             checkScopeRequest({ feature, changed: true });
             send(200, await readScope(index, { changed: true, base: preselected.base })); return;
           }

@@ -1,13 +1,13 @@
 import { test as base, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { unzipSync, strFromU8 } from 'fflate';
-import { startServer } from '../../src/node/server.js';
+import { startServer, type Preselection } from '../../src/node/server.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
 import { badgeSvg, markdownReport } from '../../src/core/report.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
@@ -470,8 +470,8 @@ test('large local workspaces read nothing on connect and load one feature at a t
   await expect(page.getByTitle('specs/042-feature/spec.md')).toHaveAttribute('aria-pressed', 'true');
 });
 
-async function served(root: string, feature: string | null, run: (url: string) => Promise<void>) {
-  const { server, url } = await startServer(root, 0, feature === null ? {} : { feature });
+async function served(root: string, preselected: string | null | Preselection, run: (url: string) => Promise<void>) {
+  const { server, url } = await startServer(root, 0, preselected === null ? {} : typeof preselected === 'string' ? { feature: preselected } : preselected);
   try { await run(url); }
   finally { await new Promise<void>((done, reject) => { server.close(e => e ? reject(e) : done()); server.closeAllConnections(); }); }
 }
@@ -493,6 +493,26 @@ test('serve --feature opens that feature on connect without a separate artifact 
     await expect(page.getByRole('combobox', { name: 'Artifact set' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Save as new files' })).toHaveCount(0);
     await expect(page.getByText(/^Engine \d+\.\d+\.\d+ · Rubric /)).toBeAttached();
+  });
+});
+
+test('serve --changed opens every changed feature together and Reload reads the same set', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: workspace.root });
+  git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'base');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST respond within 2 seconds.\n');
+  await writeFeature(workspace.root, 'specs/003-third', 'FR-003: The third system MUST be fast.\n');
+  await served(workspace.root, { changed: true, base: 'HEAD' }, async url => {
+    await page.goto(url);
+    const files = page.locator('.file-list button');
+    const listed = ['specs/002-second/spec.md', 'specs/003-third/spec.md'];
+    await expect(files).toHaveCount(2);
+    expect(await files.evaluateAll(buttons => buttons.map(b => b.getAttribute('title')))).toEqual(listed);
+    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Artifacts loaded.' })).toBeAttached();
+    expect(await files.evaluateAll(buttons => buttons.map(b => b.getAttribute('title')))).toEqual(listed);
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });
 
