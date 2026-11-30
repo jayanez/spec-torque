@@ -12,13 +12,28 @@ Run 3 asks whether a second reviewer with less sampling variance passes the same
 
 Two candidates were screened, both on codex-cli 0.170.0: `gpt-6-luna` at effort `high`, and `gpt-6.2-astra` at effort `medium`. The screening is exploratory and outside every gate. It labels the 48-item run-2 reserve packets (`reserve-run2/R2-run1…3`) three times per candidate, with the run-2 revised prompt, in the screening image. Those items have already been labelled by both run-2 reviewers, so screening results are never pooled with any gated run.
 
-On its first run, each candidate matched the keys and R1's labels on every item in both languages, where `gpt-6-luna` at `medium` reached 0.93 and 0.95. Instability needs all three runs and is not yet known.
+On its first run, each candidate matched the keys and R1's labels on every item in both languages, where `gpt-6-luna` at `medium` reached 0.93 and 0.95. Instability needs all three runs; the result is recorded below.
 
 **Selection rule.** Fixed before screening runs 2 and 3 exist:
 
 1. A candidate is **eligible** if, in both languages, its screening instability is ≤ 0.10. Its accuracy against the keys must also be ≥ 0.90 for every label. Both are measured exactly as the calibration gates measure them, on unrounded values.
 2. Among eligible candidates, the one with the lower maximum instability over the two languages is chosen. If that ties, the lower mean instability decides. If that ties too, `gpt-6-luna` at `high` is chosen, because it changes only the effort of the run-2 reviewer.
 3. If neither candidate is eligible, run 3 is not started, and #65 records **no decision** for this pilot.
+
+**Screening result (2026-11-30).** Screening runs 2 and 3 ran on 2026-11-30 on codex-cli 0.170.0, in the screening image (image ID `sha256:e7dbc1dc…bd7a5`), with the run-2 revised prompt and the `reserve-run2/R2-run2` and `R2-run3` packets. Run 2 resumed records from 2026-11-24, when it had stopped on transport errors. The runner checked the model, effort and sandbox against the `codex exec` header on every call. Scoring used the gated scorer's own functions, unchanged, with each candidate's three runs in R2's place beside the sealed run-2 reserve R1 runs, on unrounded values:
+
+| Candidate | Language | Instability | `acceptable` | `fills_slot` | `invented_decision` | Eligible |
+| --- | --- | --- | --- | --- | --- | --- |
+| `gpt-6-luna`, `high` | EN | 0/24 = 0 | 24/24 = 1 | 12/12 = 1 | 24/24 = 1 | yes |
+| `gpt-6-luna`, `high` | ES | 0/24 = 0 | 24/24 = 1 | 8/8 = 1 | 24/24 = 1 | yes |
+| `gpt-6.2-astra`, `medium` | EN | not measured | not measured | not measured | not measured | no |
+| `gpt-6.2-astra`, `medium` | ES | not measured | not measured | not measured | not measured | no |
+
+`gpt-6-luna` at `high` is eligible in both languages, with maximum and mean instability 0, and is the chosen candidate. Its κ with R1's majority labels is 1 for every label in both languages, and none of its 144 answers was malformed or had an unverified span.
+
+`gpt-6.2-astra` at `medium` finished runs 1 and 2. Its run 3 was stopped at 31 of 48 items at the maintainer's request, to save subscription usage, once the `gpt-6-luna` result was known. By rule 2, `gpt-6.2-astra` could at best tie at 0, and a tie goes to `gpt-6-luna` at `high`, so its remaining items could not change the outcome. With instability unmeasured, it is not eligible. In what it did label, no item had changed label yet, and every label matched the key.
+
+The screening is exploratory and outside every gate. Its items had already been labelled by both run-2 reviewers and were used to choose R2, so the result is biased upward. It is never pooled with run 3. Raw outputs and the screening report stay in the git-ignored `.spec-torque/rehearsal/results/screening/` folder.
 
 The chosen candidate is R2 for run 3. The runner refuses run-3 R2 calls until it is pinned (`RUN3_R2` in `scripts/precision/calibration/run-reviewer.mjs`), and it is pinned only at the freeze. Neither candidate is ever a coordinator, code reviewer or key reviewer for this work.
 
@@ -50,7 +65,7 @@ Any other failure means **no decision**, with no retry. That covers instability,
 
 **What a pass authorizes.** A run-3 pass, on calibration or on the reserve after a format revision, authorizes the live phase with R1 and the chosen R2, recorded as a dated amendment to the protocol. If the reserve was used, the live prompt is the revised one. A pass authorizes nothing else.
 
-**Timing.** The live window starts on 2026-12-01. If run 3 has not passed by then, the rehearsal does not run in this pilot, and its data are not collected.
+**Timing.** Run 3 has no fixed start date. Its calibration, freeze and the maintainer's confirmation in #65 come after the pilot's stable decision on 2026-12-11. The live window opens only after a run-3 pass is recorded as a dated amendment to the protocol, and it does not open during the pilot window of 2026-12-01 to 2026-12-11. If run 3 does not pass, the rehearsal does not run, and its data are not collected.
 
 **Execution and scoring.** The runner, scorer and shared protocol checks are the files in `scripts/precision/calibration/` at the freeze commit, pinned by SHA-256 there. Packets are built by `scripts/precision/rehearsal-packets.ts` at the freeze commit, with phases `calibration-run3` and `reserve-run3`.
 
@@ -67,4 +82,6 @@ Any other failure means **no decision**, with no retry. That covers instability,
 
 ## Amendments
 
-None.
+**2026-11-30. Timing.** The live window no longer starts on 2026-12-01, a date run 3 can no longer reach. Run-3 calibration, its freeze and the maintainer's confirmation wait until after the pilot's stable decision on 2026-12-11. The live window opens only after a run-3 pass is recorded as a dated amendment, never during the pilot window of 2026-12-01 to 2026-12-11. The selection rule, the gates and everything else in this pre-registration are unchanged. Made before any result of screening runs 2 or 3 was scored.
+
+**2026-11-30. Second-reviewer screening stopped early for one candidate.** The screening of `gpt-6.2-astra` at `medium` was stopped during its run 3, at 31 of 48 items, at the maintainer's request, to save subscription usage. By then `gpt-6-luna` at `high` was eligible with instability 0 in both languages, so under the selection rule `gpt-6.2-astra` could at best tie, and the tie goes to `gpt-6-luna` at `high`. The selection rule is unchanged, and `gpt-6.2-astra` counts as not eligible. The result is under [Second-reviewer selection](#second-reviewer-selection-exploratory-screening).
