@@ -7,7 +7,8 @@ import { resolve, join } from 'node:path';
 import { startServer } from '../src/node/server.ts';
 
 const repository = resolve(import.meta.dirname, '..');
-const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false'];
+// No background maintenance or gc after the commit: its lock files would race with the no-writes snapshot.
+const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(repository, '.spec-torque/browsers');
 const { chromium, expect } = await import('@playwright/test');
 const executable = process.env.CODEX_EXECUTABLE ?? 'codex';

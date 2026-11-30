@@ -215,7 +215,8 @@ async function openPane(ui) {
   await ui.key('\r', 1500);
   await ui.see(/open decisions|Analysis failed/);
 }
-const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false'];
+// No background maintenance or gc after the commit: its lock files would race with the no-writes snapshot.
+const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
 async function snapshot(root) {
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
   const result = {};
