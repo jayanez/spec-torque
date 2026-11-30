@@ -50,7 +50,7 @@ Any other failure means **no decision**, with no retry. That covers instability,
 
 **What a pass authorizes.** A run-3 pass, on calibration or on the reserve after a format revision, authorizes the live phase with R1 and the chosen R2, recorded as a dated amendment to the protocol. If the reserve was used, the live prompt is the revised one. A pass authorizes nothing else.
 
-**Timing.** The live window starts on 2026-12-01. If run 3 has not passed by then, the rehearsal does not run in this pilot, and its data are not collected.
+**Timing.** Run 3 has no fixed start date. Its calibration, freeze and the maintainer's confirmation in #65 come after the pilot's stable decision on 2026-12-11. The live window opens only after a run-3 pass is recorded as a dated amendment to the protocol, and it does not open during the pilot window of 2026-12-01 to 2026-12-11. If run 3 does not pass, the rehearsal does not run, and its data are not collected.
 
 **Execution and scoring.** The runner, scorer and shared protocol checks are the files in `scripts/precision/calibration/` at the freeze commit, pinned by SHA-256 there. Packets are built by `scripts/precision/rehearsal-packets.ts` at the freeze commit, with phases `calibration-run3` and `reserve-run3`.
 
@@ -67,4 +67,4 @@ Any other failure means **no decision**, with no retry. That covers instability,
 
 ## Amendments
 
-None.
+**2026-11-30. Timing.** The live window no longer starts on 2026-12-01, a date run 3 can no longer reach. Run-3 calibration, its freeze and the maintainer's confirmation wait until after the pilot's stable decision on 2026-12-11. The live window opens only after a run-3 pass is recorded as a dated amendment, never during the pilot window of 2026-12-01 to 2026-12-11. The selection rule, the gates and everything else in this pre-registration are unchanged. Made before any result of screening runs 2 or 3 was scored.
