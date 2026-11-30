@@ -192,41 +192,49 @@ export async function resolveBase(root: string, requested: string): Promise<Reso
 /** Root-relative paths that differ from HEAD on disk, plus untracked paths: the work-tree side cannot be named by a commit. */
 export const uncommittedPaths = (root: string) => pathsChangedSince(root, 'HEAD');
 
-/** A document in a commit: its path classification, blob ID and size in bytes. */
-export interface RevisionEntry extends PathClassification { blob: string; size: number }
+/** A document in a commit: its path classification and blob ID. */
+export interface RevisionEntry extends PathClassification { blob: string }
 export interface RevisionIndex extends WorkspaceIndex { commit: string; entries: RevisionEntry[] }
 
 /**
  * Lists a commit's Markdown candidates below the root with the work-tree filters (candidate names, fixed exclusions,
  * framework templates, depth). Only blobs: a submodule (gitlink) is never crossed and a symbolic link never followed.
- * Nothing is read; sizes come from the tree. `.spectorque.json` widens only the work tree, whose ignored files no commit holds.
+ * Nothing is read, so a partial clone fetches no blob here. `.spectorque.json` widens only the work tree, whose ignored
+ * files no commit holds.
  */
 export async function indexRevision(root: string, commit: string): Promise<RevisionIndex> {
   const entries: RevisionEntry[] = [];
-  for (const record of lines0(await git(root, ['ls-tree', '-r', '-z', '-l', commit, '--', '.']))) {
+  for (const record of lines0(await git(root, ['ls-tree', '-r', '-z', commit, '--', '.']))) {
     const tab = record.indexOf('\t');
-    const [mode, type, blob, size] = record.slice(0, tab).split(/\s+/);
+    const [mode, type, blob] = record.slice(0, tab).split(' ');
     const path = record.slice(tab + 1);
     if (type !== 'blob' || mode === '120000' || !isSpecCandidate(path, true) || excludedPath(path)) continue;
     if (path.split('/').length - 1 > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH} at base ${commit.slice(0, 7)}; choose a smaller workspace.`);
-    entries.push({ ...classifyPath(path), blob, size: Number(size) });
+    entries.push({ ...classifyPath(path), blob });
   }
   if (entries.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
   entries.sort((a, b) => byCodePoint(a.path, b.path));
   return { root, name: basename(root), mode: 'git', focus: null, commit, entries, features: listFeatures(entries) };
 }
 
-/** Reads selected documents of a commit with `git cat-file blob`, which applies no textconv, smudge or external filter. */
+/** Runs `task` on every item, 16 at a time, keeping their order. */
+async function batched<T, R>(items: T[], task: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += 16) results.push(...await Promise.all(items.slice(i, i + 16).map(task)));
+  return results;
+}
+
+/**
+ * Reads selected documents of a commit under the read limits: the count first, then every size (`cat-file -s`) before
+ * any content. `git cat-file blob` applies no textconv, smudge or external filter.
+ */
 export async function readRevision(root: string, commit: string, selected: RevisionEntry[]): Promise<{ path: string; content: string }[]> {
   const at = `at base ${commit.slice(0, 7)}`;
   if (selected.length > READ_LIMIT) throw new ScopeError('limit', `More than ${READ_LIMIT} artifacts in this scope ${at} (${selected.length}). Select a feature with --feature, or narrow with --path.`);
-  const large = selected.find(entry => entry.size > 1_000_000);
+  const sizes = await batched(selected, async entry => Number((await git(root, ['cat-file', '-s', entry.blob])).trim()));
+  const large = selected.find((_, i) => !(sizes[i] <= 1_000_000));
   if (large) throw new ScopeError('size', `Artifact exceeds 1 MB ${at}: ${basename(large.path)}`);
-  const documents: { path: string; content: string }[] = [];
-  for (let i = 0; i < selected.length; i += 16) {
-    documents.push(...await Promise.all(selected.slice(i, i + 16).map(async entry => ({ path: entry.path, content: await git(root, ['cat-file', 'blob', entry.blob]) }))));
-  }
-  return documents;
+  return batched(selected, async entry => ({ path: entry.path, content: await git(root, ['cat-file', 'blob', entry.blob]) }));
 }
 
 /** Features with at least one changed non-instruction artifact. */
