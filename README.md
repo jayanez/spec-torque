@@ -45,7 +45,7 @@ From the root of a git repository that holds your specs (Node.js 22.20+):
 npx -y spectorque serve --root .
 ```
 
-It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the six read-only tools instead, add the MCP server in one line:
+It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the seven read-only tools instead, add the MCP server in one line:
 
 ```bash
 claude mcp add spectorque -- npx -y spectorque mcp
@@ -70,7 +70,7 @@ SpecTorque 0.3.1 is a **prerelease**, published on the `next` channel until the 
 | **ThinkRail** (runs Pi) | Install the Pi package `pi-spectorque` from ThinkRail's extensions, or run the Pi command above | `/spectorque` in a trusted project |
 | **VS Code** | Extensions view → search **SpecTorque** → *Switch to Pre-Release*, or `code --install-extension jayanez.spectorque --pre-release` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | The VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*); the Open VSX listing follows once the `jayanez` namespace is approved. Installable, not yet qualified | Same command |
-| **Any MCP client** | `npx -y spectorque@0.3.1 mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Six read-only tools |
+| **Any MCP client** | `npx -y spectorque@0.3.1 mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Seven read-only tools |
 | **Browser workbench / CLI** | `npx -y spectorque@0.3.1 serve --root .` | Open the printed loopback URL |
 
 **Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0). The Pi and ThinkRail galleries list `pi-spectorque` from npm. Open VSX follows once its namespace is approved.
@@ -281,13 +281,15 @@ The basic workflow runs locally without an account, a model, a GPU or telemetry.
 
 ## Browser, CLI and coding agents
 
-The workbench, CLI and six read-only MCP tools share the same analysis engine. Integrations and portable skills cover Claude Code, Codex, OpenCode, Pi and ThinkRail, and the VS Code extension installs in Cursor, Windsurf and VSCodium from its VSIX (Open VSX once the namespace is approved); they are not yet qualified. See the [native panels](#native-panels) and check the tested routes and versions before installing. [Integration guides](docs/integrations.md) · [Compatibility matrix](docs/compatibility.md)
+The workbench, CLI and seven read-only MCP tools share the same analysis engine. Integrations and portable skills cover Claude Code, Codex, OpenCode, Pi and ThinkRail, and the VS Code extension installs in Cursor, Windsurf and VSCodium from its VSIX (Open VSX once the namespace is approved); they are not yet qualified. See the [native panels](#native-panels) and check the tested routes and versions before installing. [Integration guides](docs/integrations.md) · [Compatibility matrix](docs/compatibility.md)
 
 ```sh
 node dist/cli.js analyze fixtures/en-complete --json
 node dist/cli.js create --answers fixtures/builder-en.json
 node dist/cli.js mcp
 ```
+
+**What changed since a revision.** `spectorque changes --base <rev> [--feature id | --path prefix…] [--json]` (MCP `verify_changes`) compares a scope of the work tree with the merge-base of `HEAD` and `<rev>`. It lists the requirement and task definitions that changed (`FR-`, `NFR-`, `REQ-`, `SC-`, `T`), each unchanged line that still cites one of them as a yes/no check, and the findings that appeared or disappeared. It checks textual citations only and judges nothing; the output says so every time. Without a scope it reads the whole work tree when that fits one read. [How it works](docs/architecture.md#change-report)
 
 For CI, opt into policies such as `--require-complete`, `--fail-on-open` or `--min 18`. Choose a minimum at or below the reachable 20; a higher one can never pass. An unknown total fails the minimum-score check. Use `npm run check` and `npm run package:integrations` to verify a source checkout.
 

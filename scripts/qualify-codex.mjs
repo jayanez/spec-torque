@@ -7,6 +7,7 @@ import { resolve, join } from 'node:path';
 import { startServer } from '../src/node/server.ts';
 
 const repository = resolve(import.meta.dirname, '..');
+const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false'];
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(repository, '.spec-torque/browsers');
 const { chromium, expect } = await import('@playwright/test');
 const executable = process.env.CODEX_EXECUTABLE ?? 'codex';
@@ -23,6 +24,8 @@ try {
     const root = join(run, language), home = join(run, `${language}-home`);
     await mkdir(root); await mkdir(home);
     await cp(join(repository, `fixtures/${language}-draft`), root, { recursive: true });
+    // A committed work tree of its own, so verify_changes has a base revision (#130).
+    for (const args of [['init', '-q'], ['add', '-A'], ['commit', '-qm', 'qualification baseline']]) execFileSync('git', [...GIT_IDENTITY, ...args], { cwd: root });
     await mkdir(join(root, '.agents'));
     await cp(join(repository, 'skills'), join(root, '.agents/skills'), { recursive: true });
     await mkdir(join(root, '.codex'));
@@ -59,7 +62,7 @@ try {
       const { thread } = await request('thread/start', { cwd: root, ephemeral: true, modelProvider: 'offline', model: 'offline' });
       const inventory = await request('mcpServerStatus/list', { threadId: thread.id });
       const tools = Object.keys(inventory.data.find(s => s.name === 'spectorque').tools);
-      assert.equal(tools.length, 6);
+      assert.equal(tools.length, 7);
       const call = async (tool, args = {}, expectError = false) => {
         const result = await request('mcpServer/tool/call', { threadId: thread.id, server: 'spectorque', tool, arguments: args });
         assert.equal(Boolean(result.isError), expectError, JSON.stringify(result.content));
@@ -98,6 +101,10 @@ try {
       assert.notEqual(after.id, before.id);
       assert.ok(after.decisions.some(d => d.path === evidence.path && d.line === evidence.line));
       assert.match(await call('export_report'), /SpecTorque/);
+      const changes = await call('verify_changes', { base: 'HEAD' });
+      assert.equal(changes.head.assessment, after.id);
+      assert.equal(changes.head.uncommitted, true, 'the applied change is not committed');
+      assert.ok(changes.lines.changed >= 1 && changes.findings.removed.some(f => f.evidence[0].text === evidence.text), 'the applied change is a changed line and its finding is gone');
       await call('refinement_context', { path: '../escape.md', line: 1, language }, true);
       await call('create_specs', { name: 'Original booking example', purpose: 'Book a room', actors: 'Visitors', behavior: language === 'en' ? 'The system MUST support booking.' : 'El sistema DEBE permitir reservas.', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', language });
       results.push({ language, client: client.userAgent, skills: projectSkills, tools, evidence: { path: evidence.path, line: evidence.line }, before: before.id, after: after.id, proposalDoesNotWrite: true, rejectionDoesNotWrite: true, workbenchApply: true, exportedReport: true });
