@@ -1868,3 +1868,41 @@ line; 5 change (findings only, no status), 0 items outside the predictions.
 power is one query (4 repositories).
 
 **Decision.** Propose H52c-a (engine 0.1.21) for merge.
+
+### H153: Spec Kit command prompts are not discovered — **pre-registered**
+
+Tracking: [#153](https://github.com/jayanez/spec-torque/issues/153). Found in the 0.3.1 pilot
+rehearsal (#8): a Spec Kit preset's agent command files (`.specify/presets/<name>/commands/speckit.*.md`,
+and a copy kept elsewhere) are admitted, listed and counted towards the 500-document limit. H92a
+already excludes framework templates; command prompts are its recorded known limit.
+- Rule: a file whose name is `speckit.<command>.md` (any further dot segments, so `.prompt.md` and
+  `.agent.md` too; any case, any folder) is framework scaffolding, like an H92a template:
+  `isFrameworkTemplate` is true, so it is not a discovery candidate in either mode, the workbench
+  folder import drops it and an explicit `--path`, `--feature`, focus or GitHub tree URL naming it
+  fails with a reason. A single selected file is still read. The name, not the folder, decides,
+  because Spec Kit writes the same prompts into each agent's own folder (`.claude/commands/`,
+  `.github/prompts/`, `.github/agents/`, `.windsurf/workflows/`, a `--commands-dir` of the
+  user's choice) and presets and extensions ship them under `commands/`.
+- Counterexamples that stay: specs whose names look like commands without being one
+  (`specs/014-speckit.plan/spec.md`, `docs/speckit-plan.md`, `docs/my-speckit.plan.md`,
+  `speckit.md`, `specs/002-comandos-speckit/especificacion.md`) and other files in command folders
+  (`.claude/commands/plan.md`).
+- Twins, committed with this entry and before the candidate: 15 excluded and 14 kept paths
+  (`fixtures/precision/h153-paths.json`, EN and ES names), and 4 EN/ES scope twins, two with a
+  preset and two counterexamples (`fixtures/precision/h153-scopes.json`).
+- Comparator: engine 0.1.21 (`develop`, `1546266`). Candidate: engine 0.1.22.
+
+**Predictions.**
+1. Path twins: every excluded path is a non-candidate in both modes and every kept path a
+   candidate (0.1.21 meets all 29 as candidates); every H92 path twin and H92a scope twin is unchanged.
+2. Scope twins: the candidate discovers exactly the listed documents; the scope judge of H92a
+   (prediction 5, with command files in the place of templates) reports 0 breaks.
+3. Minimal pairs (`precision:replay synthetic`): 0 rows changed.
+4. 716 historical predictions (`corpus:report`): 0 changed (no corpus file is named `speckit.*.md`).
+5. Pilot repository and one other local Spec Kit repository (development data, counts only,
+   `scripts/precision/discovery.ts`): the paths removed are exactly their tracked `speckit.*.md`
+   files (10 and 4), none added; a feature leaving the list holds only such files; common features
+   are identical; 0 items outside prediction 2's judge in the compared scopes.
+
+Not run, and stated as limits in the decision: the earlier-roots scan (no roots file in this
+environment) and a fresh public set with blind labels (no model calls in this run).
