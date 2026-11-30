@@ -4,17 +4,21 @@
  * before any 98b change); tests/golden.test.ts requires every later commit to reproduce it.
  */
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { analyze, buildArtifacts, clarifyE12, classifyArtifact, markdownReport } from '../src/core.js';
 import { dimensionsLine, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine } from '../src/core/presentation.js';
 import { dimensionLines, terminalSummary } from '../src/integration.js';
 import type { ArtifactSet, Assessment, BuilderAnswers } from '../src/core/types.js';
 
-const root = new URL('..', import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: on Windows the pathname is `/D:/…`, which `join` turns into `D:\\D:\\…`.
+const root = fileURLToPath(new URL('..', import.meta.url));
+// A Windows checkout may convert the fixtures to CRLF (core.autocrlf); the golden outputs were captured from LF text.
+const lf = (text: string) => text.replaceAll('\r\n', '\n');
 async function folder(name: string): Promise<ArtifactSet> {
   const base = join(root, 'fixtures', name);
-  const paths = (await readdir(base, { recursive: true, withFileTypes: true })).filter(e => e.isFile()).map(e => join(e.parentPath, e.name).slice(base.length + 1)).sort();
-  return { name, artifacts: await Promise.all(paths.map(async p => classifyArtifact(p, await readFile(join(base, p), 'utf8')))) };
+  const paths = (await readdir(base, { recursive: true, withFileTypes: true })).filter(e => e.isFile()).map(e => relative(base, join(e.parentPath, e.name)).replaceAll('\\', '/')).sort();
+  return { name, artifacts: await Promise.all(paths.map(async p => classifyArtifact(p, lf(await readFile(join(base, p), 'utf8'))))) };
 }
 
 /**
