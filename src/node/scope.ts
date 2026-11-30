@@ -52,6 +52,9 @@ export async function gitWorkTree(directory: string): Promise<{ toplevel: string
   } catch { return null; }
 }
 
+/** Whether a git executable runs at all: tells "git is not available" apart from "not a work tree". */
+export const gitAvailable = () => git(process.cwd(), ['--version']).then(() => true, () => false);
+
 /**
  * Implicit root: the toplevel of the work tree that contains `cwd`, focused on `cwd` when it is
  * a subfolder. Outside git the root is `cwd` itself. Explicit roots never go through here.

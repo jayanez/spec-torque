@@ -9,6 +9,7 @@ import { mkdtemp, mkdir, readFile, rm, symlink, unlink, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { existsSync } from 'node:fs';
 import { indexWorkspace, ScopeError } from '../src/node/scope.js';
 import { readChanges, type ChangeRequest } from '../src/node/workspace.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
@@ -634,6 +635,17 @@ test('base errors say why: an unknown revision, and a shallow clone without the 
       await git(shallow, 'fetch', '-q', '--depth', '1', 'origin', base);
       await assert.rejects(report(shallow, { base }), (error: any) => error instanceof ScopeError && error.reason === 'base' && /shallow clone/.test(error.message));
     } finally { await rm(shallow, { recursive: true, force: true }); }
+  });
+});
+
+test('without git on PATH the change report says git is missing, not that the folder is no work tree', async t => {
+  // The Windows qualification failure on #161: the server ran with a PATH that held no git.
+  const nodeDir = dirname(process.execPath);
+  if (['git', 'git.exe'].some(name => existsSync(join(nodeDir, name)))) return t.skip('git sits beside node, so PATH cannot exclude it');
+  await withRepository('en', async ({ root, base }) => {
+    await assert.rejects(
+      exec(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('src/cli.ts'), 'changes', root, '--base', base], { env: { ...process.env, PATH: nodeDir } }),
+      (error: any) => error.code === 1 && error.stderr.trim() === 'A change report needs git, and no git executable was found on PATH.');
   });
 });
 

@@ -2,7 +2,7 @@ import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from
 import { resolve, relative, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, listFeatures, notAnalyzedReason, READ_LIMIT, type PathClassification } from '../core/artifacts.js';
-import { changedFeatures, comparablePaths, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, type WorkspaceIndex } from './scope.js';
+import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import { compareChanges } from '../core/changes.js';
 import type { Artifact, ArtifactSet, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
@@ -110,7 +110,9 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
   const paths = request.paths?.length ? request.paths : undefined;
   checkScopeRequest({ feature, paths });
   checkExplicitScope(feature, paths, null);
-  if (index.mode !== 'git') throw new ScopeError('git', 'A change report needs a git work tree.');
+  if (index.mode !== 'git') {
+    throw new ScopeError('git', await gitAvailable() ? 'A change report needs a git work tree.' : 'A change report needs git, and no git executable was found on PATH.');
+  }
   const base = { requested: request.base, commit: await mergeBase(index.root, request.base) };
   // Only paths a commit can hold and the work tree shows are compared on both sides (see comparablePaths).
   const comparable = await comparablePaths(index.root);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { appendFile, chmod, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -46,6 +47,10 @@ const boundary = process.env.SPECTORQUE_CLAUDE_NETWORK ?? (isolated ? 'none enfo
 const systemDirs = process.platform === 'win32'
   ? [join(process.env.SystemRoot ?? 'C:\\Windows', 'System32'), process.env.SystemRoot ?? 'C:\\Windows']
   : ['/usr/bin', '/bin'];
+// verify_changes reads git (#130). On Windows, Git for Windows is outside the system directories, so the controlled
+// PATH also gets the directory of the git that this script resolves from the operator's PATH.
+const gitDir = (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean)
+  .find(dir => (process.platform === 'win32' ? ['git.exe', 'git.cmd'] : ['git']).some(name => existsSync(join(dir, name))));
 const requests = [];
 let trap, configFile;
 // Child sessions must not inherit this process's own Claude Code session markers.
@@ -66,7 +71,7 @@ if (isolated) {
   // A controlled PATH: this Node.js, the client's own directory and system directories only.
   const separator = process.platform === 'win32' ? ';' : ':';
   Object.assign(env, {
-    PATH: [dirname(process.execPath), dirname(await realpath(executable)), ...systemDirs].join(separator),
+    PATH: [dirname(process.execPath), dirname(await realpath(executable)), ...systemDirs, ...(gitDir && !systemDirs.includes(gitDir) ? [gitDir] : [])].join(separator),
     HOME: home, USERPROFILE: home, APPDATA: join(home, 'roaming'), LOCALAPPDATA: join(home, 'local'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
     CLAUDE_CONFIG_DIR: config, ANTHROPIC_API_KEY: key, ANTHROPIC_BASE_URL: endpoint,
     HTTP_PROXY: endpoint, HTTPS_PROXY: endpoint, ALL_PROXY: endpoint, NO_PROXY: '127.0.0.1,localhost',
