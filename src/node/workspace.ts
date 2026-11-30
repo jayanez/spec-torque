@@ -1,8 +1,8 @@
 import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, relative, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { classifyArtifact, classifyPath, contentHash, inFeatureScope, inPathScope, isFrameworkTemplate, isSpecCandidate, listFeatures, notAnalyzedReason, READ_LIMIT, type PathClassification } from '../core/artifacts.js';
-import { changedFeatures, excludedPath, hasFeature, indexRevision, indexWorkspace, pathsChangedSince, readRevision, resolveBase, ScopeError, uncommittedPaths, type WorkspaceIndex } from './scope.js';
+import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, listFeatures, notAnalyzedReason, READ_LIMIT, type PathClassification } from '../core/artifacts.js';
+import { changedFeatures, comparablePaths, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import { compareChanges } from '../core/changes.js';
 import type { Artifact, ArtifactSet, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
@@ -41,9 +41,9 @@ export async function discoverWorkspace(root: string, scope: DiscoveryScope = {}
 }
 
 /** Reads selected work-tree entries under the read limits: 500 documents, 1 MB each. */
-async function readEntries(workspace: WorkspaceIndex, selected: PathClassification[]): Promise<ArtifactSet> {
+async function readEntries(workspace: WorkspaceIndex, selected: PathClassification[], narrow = '--path or --changed'): Promise<ArtifactSet> {
   if (selected.length > READ_LIMIT) {
-    throw new ScopeError('limit', `More than ${READ_LIMIT} artifacts in this scope (${selected.length}, ${workspace.features.length} features). Select a feature with --feature, or narrow with --path or --changed.`);
+    throw new ScopeError('limit', `More than ${READ_LIMIT} artifacts in this scope (${selected.length}, ${workspace.features.length} features). Select a feature with --feature, or narrow with ${narrow}.`);
   }
   const artifacts: Artifact[] = [];
   for (const entry of selected) {
@@ -66,10 +66,6 @@ export function checkFeature(index: WorkspaceIndex, feature: string): void {
   if (!hasFeature(index.features, feature)) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
 }
 
-/**
- * Turns invocation modifiers into a read. Modifiers only narrow: one of feature, paths or changed;
- * otherwise the index focus (a subfolder cwd) or the whole boundary.
- */
 /** Rejects paths outside the workspace and an explicit scope that names framework scaffolding. */
 function checkExplicitScope(feature: string | null, paths: string[] | undefined, focus: string | null): void {
   if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
@@ -78,6 +74,10 @@ function checkExplicitScope(feature: string | null, paths: string[] | undefined,
   if (template) throw new Error(notAnalyzedReason(template));
 }
 
+/**
+ * Turns invocation modifiers into a read. Modifiers only narrow: one of feature, paths or changed;
+ * otherwise the index focus (a subfolder cwd) or the whole boundary.
+ */
 export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {}): Promise<ArtifactSet> {
   const feature = request.feature ?? null;
   const paths = request.paths?.length ? request.paths : undefined;
@@ -107,37 +107,52 @@ export interface ChangeRequest { base: string; feature?: string | null; paths?: 
  */
 export async function readChanges(index: WorkspaceIndex, request: ChangeRequest): Promise<ChangeReport> {
   const feature = request.feature ?? null;
-  const paths = request.paths?.length ? request.paths : null;
-  checkScopeRequest({ feature, paths: paths ?? undefined });
-  checkExplicitScope(feature, paths ?? undefined, null);
+  const paths = request.paths?.length ? request.paths : undefined;
+  checkScopeRequest({ feature, paths });
+  checkExplicitScope(feature, paths, null);
   if (index.mode !== 'git') throw new ScopeError('git', 'A change report needs a git work tree.');
-  const base = await resolveBase(index.root, request.base);
+  const base = { requested: request.base, commit: await mergeBase(index.root, request.base) };
+  // Only paths a commit can hold and the work tree shows are compared on both sides (see comparablePaths).
+  const comparable = await comparablePaths(index.root);
+  const head = { ...index, entries: index.entries.filter(entry => comparable.committable.has(entry.path)) };
   const revision = await indexRevision(index.root, base.commit);
-  const candidate = (path: string) => isSpecCandidate(path, true) && !excludedPath(path) && !isFrameworkTemplate(path);
-  const known = new Set([...index.features, ...revision.features].map(f => f.id));
+  revision.entries = revision.entries.filter(entry => !comparable.sparse.has(entry.path));
+  const candidate = (path: string) => isIndexedPath(path) && !isFrameworkTemplate(path) && !comparable.sparse.has(path);
   const changedSince = (await pathsChangedSince(index.root, base.commit)).filter(candidate).map(path => classifyPath(path));
-  const changed = [...new Set(changedSince.filter(e => e.role !== 'instructions' && known.has(e.featureId)).map(e => e.featureId))].sort(byCodePoint);
+  const changed = [...new Set(changedSince.filter(entry => entry.role !== 'instructions').map(entry => entry.featureId))].sort(byCodePoint);
+
   let mode: ChangeScope['mode'];
   let selects: (entry: PathClassification) => boolean;
   if (feature !== null) {
-    if (!hasFeature(index.features, feature) && !hasFeature(revision.features, feature)) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
-    [mode, selects] = ['feature', entry => inFeatureScope(entry, feature)];
-  } else if (paths) [mode, selects] = ['paths', entry => inPathScope(entry, paths)];
-  else if (index.entries.length <= READ_LIMIT && revision.entries.length <= READ_LIMIT) [mode, selects] = ['all', () => true];
-  else [mode, selects] = ['changed', entry => changed.some(id => inFeatureScope(entry, id))];
-  const baseEntries = revision.entries.filter(selects);
-  const headSet = await readEntries(index, index.entries.filter(selects));
-  const baseSet: ArtifactSet = { name: index.name, artifacts: (await readRevision(index.root, base.commit, baseEntries)).map(d => classifyArtifact(d.path, d.content)) };
-  const features = feature !== null ? [feature] : mode === 'changed' ? changed
-    : [...new Set([...listFeatures(headSet.artifacts), ...listFeatures(baseSet.artifacts)].map(f => f.id))].sort(byCodePoint);
-  const uncommitted = (await uncommittedPaths(index.root)).some(path => candidate(path) && selects(classifyPath(path)));
+    if (!hasFeature(revision.features, feature)) checkFeature(index, feature);
+    mode = 'feature'; selects = entry => inFeatureScope(entry, feature);
+  } else if (paths) {
+    mode = 'paths'; selects = entry => inPathScope(entry, paths);
+  } else if (fitsReadLimit(head) && fitsReadLimit(revision)) {
+    mode = 'all'; selects = () => true;
+  } else {
+    mode = 'changed'; selects = entry => changed.some(id => inFeatureScope(entry, id));
+  }
+  const headSet = await readEntries(head, head.entries.filter(selects), '--path');
+  const baseSet = await readRevision(index.root, index.name, base.commit, revision.entries.filter(selects));
+
+  let features: string[];
+  switch (mode) {
+    case 'feature': features = [feature!]; break;
+    case 'changed': features = changed; break;
+    default: features = [...new Set([...listFeatures(headSet.artifacts), ...listFeatures(baseSet.artifacts)].map(f => f.id))].sort(byCodePoint);
+  }
+  // Paths can select part of a feature: its other documents may cite a changed ID and are not read.
+  const allEntries = [...head.entries, ...revision.entries].filter(entry => entry.role !== 'instructions');
+  const partial = mode === 'paths' ? [...new Set(allEntries.filter(entry => !selects(entry) && features.includes(entry.featureId)).map(entry => entry.featureId))].sort(byCodePoint) : [];
+  const uncommitted = (await pathsChangedSince(index.root, 'HEAD')).some(path => candidate(path) && selects(classifyPath(path)));
   return compareChanges(baseSet, headSet, {
     base, uncommitted,
-    scope: { mode, features, paths },
+    scope: { mode, features, paths: paths ?? null },
     changedOutside: changed.filter(id => !features.includes(id)),
+    partial,
   });
 }
-const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export async function readWorkspaceArtifactBytes(root: string, path: string): Promise<Buffer> {
   const target = await resolveArtifactPath(root, path);

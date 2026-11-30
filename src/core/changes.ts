@@ -6,14 +6,16 @@
  * says, so a change to it bumps `ENGINE_VERSION`, like a rule change in `analyze.ts` (docs/releases.md).
  */
 import { analyze, ENGINE_VERSION, RUBRIC_VERSION } from './analyze.js';
-import { isReviewChecklist } from './artifacts.js';
+import { byCodePoint, isReviewChecklist } from './artifacts.js';
 import { isOwnSpec, qualifierOf, textBefore } from './references.js';
-import type { Artifact, ArtifactSet, ChangeCheck, ChangeContext, ChangeReport, Citation, CitationForm, DefinitionChange, DefinitionSide, Finding } from './types.js';
+import type { Artifact, ArtifactSet, ChangeCheck, ChangeContext, ChangeReport, ChangeScope, Citation, CitationForm, DefinitionChange, DefinitionChangeKind, DefinitionSide, Finding } from './types.js';
 
 /** The limit statement every report carries. */
 export const CHANGE_LIMIT = 'Textual dependencies only: unchanged text that cites no changed ID is not verified. Only FR-, NFR-, REQ-, SC- and T IDs are read; other families (for example OD-, NC-, US) produce no checks, and a specification whose tasks cite no requirement IDs gets no checks beyond its changed lines. Spec Kit checklists are review context: their lines are neither counted nor checked. Findings of a renamed file show as removed and added.';
 /** Added to the limit when the default scope could not read the whole work tree. */
 export const CHANGED_ONLY_LIMIT = 'The work tree has more than 500 documents on one side, so only the features changed since the base were read: a SPEC-<n> citation of them from an unchanged feature is not verified. Name the citing features with --feature or --path (feature or paths in MCP) to check them.';
+/** Added to the limit when `paths` selects only part of some features. */
+export const partialLimit = (features: readonly string[]) => `The paths read only part of ${features.join(', ')}: unchanged lines in the other documents of ${features.length === 1 ? 'that feature' : 'those features'} are not verified.`;
 
 // ---- ID grammar (fixed, #127). Deliberately not analyze.ts `requirementId`: upper case, SC- and T, no R-. ----
 const FAMILIES = ['FR', 'NFR', 'REQ', 'SC', 'T'];
@@ -35,7 +37,6 @@ const headingPattern = /^ {0,3}(#{1,6})[ \t]/;
 const fencePattern = /^ {0,3}(```|~~~)/;
 const continuationPattern = /^[ \t]+\S/;
 
-const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const familyOf = (id: string) => (id.startsWith('T') ? 'T' : id.slice(0, id.indexOf('-')));
 const compareIds = (a: string, b: string) => FAMILIES.indexOf(familyOf(a)) - FAMILIES.indexOf(familyOf(b)) || Number(a.replace(/^\D+/, '')) - Number(b.replace(/^\D+/, '')) || byCodePoint(a, b);
 const key = (feature: string, id: string) => `${feature}\0${id}`;
@@ -89,7 +90,10 @@ function definitionChanges(base: ArtifactSet, head: ArtifactSet): DefinitionChan
   for (const k of new Set([...before.keys(), ...after.keys()])) {
     const [feature, id] = k.split('\0');
     const b = before.get(k) ?? null, h = after.get(k) ?? null;
-    const kind = !b ? 'added' : !h ? 'removed' : b.text.join('\n') !== h.text.join('\n') ? 'modified' : null;
+    let kind: DefinitionChangeKind | null = null;
+    if (!b) kind = 'added';
+    else if (!h) kind = 'removed';
+    else if (b.text.join('\n') !== h.text.join('\n')) kind = 'modified';
     if (kind) changes.push({ id, feature, kind, base: b, head: h });
   }
   return changes.sort((a, b) => byCodePoint(a.feature, b.feature) || compareIds(a.id, b.id));
@@ -203,24 +207,38 @@ export async function compareChanges(base: ArtifactSet, head: ArtifactSet, conte
     outOfScope: outOfScope.sort(byPosition),
     findings: { added: unmatched(after.findings, before.findings), removed: unmatched(before.findings, after.findings) },
     lines,
-    limit: context.scope.mode === 'changed' ? `${CHANGE_LIMIT} ${CHANGED_ONLY_LIMIT}` : CHANGE_LIMIT,
+    limit: [CHANGE_LIMIT, ...(context.scope.mode === 'changed' ? [CHANGED_ONLY_LIMIT] : []), ...(context.partial.length ? [partialLimit(context.partial)] : [])].join(' '),
   };
 }
 
 /** The share of work-tree lines left to read: changed lines plus checks, over all lines. */
 export const reviewShare = (report: Pick<ChangeReport, 'lines'>) => report.lines.total ? (report.lines.changed + report.lines.impacted) / report.lines.total : 0;
 
-const citationText = (citation: Citation) => citation.id + (citation.form === 'range' ? ' (range)' : citation.form === 'qualified' ? ` in ${citation.feature}` : '');
+function citationText(citation: Citation): string {
+  switch (citation.form) {
+    case 'range': return `${citation.id} (range)`;
+    case 'qualified': return `${citation.id} in ${citation.feature}`;
+    default: return citation.id;
+  }
+}
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+function scopeLabel({ mode, features, paths }: ChangeScope): string {
+  switch (mode) {
+    case 'feature': return `feature ${features[0]}`;
+    case 'paths': return `paths ${paths?.join(', ')} · ${plural(features.length, 'feature')}`;
+    case 'all': return `whole work tree · ${plural(features.length, 'feature')}`;
+    default: return `changed features only · ${plural(features.length, 'feature')}`;
+  }
+}
 
 /** Terminal text for a change report, computed only from the report. */
 export function changeReportText(report: ChangeReport): string[] {
   const position = (item: { path: string; line: number }) => `${item.path}:${item.line}`;
   const check = (item: ChangeCheck) => `  ${position(item)}  cites ${item.cites.map(citationText).join(', ')}`;
   const finding = (sign: string) => (f: Finding) => `  ${sign} ${f.practiceId}  ${position(f.evidence[0])}  ${f.message}`;
-  const { mode, features, paths } = report.scope;
   return [
     `Base: ${report.base.requested} (merge-base ${report.base.commit.slice(0, 12)}) · work tree${report.head.uncommitted ? ' with uncommitted changes' : ''}`,
-    `Scope: ${mode === 'feature' ? `feature ${features[0]}` : `${mode === 'paths' ? `paths ${paths?.join(', ')}` : mode === 'all' ? 'whole work tree' : 'changed features only'} · ${features.length} ${features.length === 1 ? 'feature' : 'features'}`} · engine ${report.engineVersion}`,
+    `Scope: ${scopeLabel(report.scope)} · engine ${report.engineVersion}`,
     `Definitions changed: ${report.definitions.length}`,
     ...report.definitions.map(d => `  ${d.id}  ${d.kind}  ${position((d.head ?? d.base)!)}`),
     `Checks: ${report.checks.length}`,

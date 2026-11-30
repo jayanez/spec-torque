@@ -68,4 +68,6 @@ export interface ChangeContext {
   scope: ChangeScope;
   /** Features outside the scope with a changed document since the base (from paths only; nothing read). */
   changedOutside: string[];
+  /** Features that a `paths` scope reads only in part; the limit names them. */
+  partial: string[];
 }

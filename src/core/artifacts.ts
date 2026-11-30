@@ -97,6 +97,9 @@ export async function contentHash(content: string): Promise<string> {
   return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Code-point order, the same in every locale and runtime. */
+export const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 type Scoped = Pick<PathClassification, 'path' | 'role' | 'featureId' | 'archived'>;
 const directoryOf = (path: string) => { const p = path.replaceAll('\\', '/'); return p.slice(0, p.lastIndexOf('/') + 1); };
 

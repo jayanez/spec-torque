@@ -5,13 +5,14 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
-import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { indexWorkspace, ScopeError } from '../src/node/scope.js';
 import { readChanges, type ChangeRequest } from '../src/node/workspace.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
-import { CHANGE_LIMIT, CHANGED_ONLY_LIMIT, compareChanges } from '../src/core/changes.js';
+import { CHANGE_LIMIT, CHANGED_ONLY_LIMIT, changeReportText, compareChanges, partialLimit } from '../src/core/changes.js';
 import type { ArtifactSet, ChangeCheck, ChangeReport, Citation } from '../src/core/types.js';
 
 // ---- Fixtures: one feature (spec, plan, tasks, validation plan) plus a second spec for SPEC-002 citations ----
@@ -532,7 +533,6 @@ test('a feature deleted since the base can be named: its definitions are removed
 });
 
 test('the change report text is computed from the report and states the limit', async () => {
-  const { changeReportText } = await import('../src/core/changes.js');
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.sc002.en);
     const text = changeReportText(await report(root, { base, feature: BOOKING })).join('\n');
@@ -542,6 +542,110 @@ test('the change report text is computed from the report and states the limit', 
     assert.match(text, /^  specs\/001-booking\/plan\.md:5  cites SC-002 \(range\)$/m);
     assert.match(text, /^Lines: 31 · 1 changed · 2 to check \(9\.7% to review\)$/m);
     assert.ok(text.endsWith(CHANGE_LIMIT));
+  });
+});
+
+// ---- Review follow-ups: input shapes, both sides listing the same paths, and CLI branches ----
+
+test('fenced lines never define, and an edit inside a fence modifies the heading definition that owns it', async () => {
+  await withRepository('en', async ({ root }) => {
+    const fenced = '# Notes\n\n### NFR-001 Format\n\n```\n- FR-009: sample only\n~~~\nstill fenced\n```\n\nThe export MUST follow the sample.\n';
+    const base = await extend(root, { [NFR]: fenced });
+    await edit(root, [NFR, 'still fenced', 'still fenced, edited']);
+    await edit(root, [NFR, '- FR-009: sample only', '- FR-009: sample only, edited']);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions.map(d => [d.id, d.kind]), [['NFR-001', 'modified']]);
+  });
+});
+
+test('CRLF line endings in the work tree against LF blobs change nothing', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    for (const path of [SPEC, PLAN, TASKS, VALIDATION]) await writeFile(join(root, path), FILES.en[path].replaceAll('\n', '\r\n'));
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual([result.definitions, result.checks, result.findings], [[], [], { added: [], removed: [] }]);
+    assert.deepEqual(result.lines, { total: 31, changed: 0, impacted: 0 });
+  });
+});
+
+test('IDs: a dotted sub-ID is not its parent, a range over 200 IDs or with a bare number of another width cites only its endpoints, and roles decide definitions', async () => {
+  await withRepository('en', async ({ root }) => {
+    const base = await extend(root, {
+      ['+' + PLAN]: 'Details in FR-002.1.\nEverything in FR-001 to FR-999.\nShort FR-001..3.\n',
+      ['+' + SPEC]: '- T009 A task ID in a specification cites.\n',
+      ['+' + TASKS]: '- FR-002 A requirement ID in a task list cites.\n',
+    });
+    await edit(root, EDITS.fr002.en);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.deepEqual(result.definitions.map(d => [d.id, d.kind, d.base?.path]), [['FR-002', 'modified', SPEC]]);
+    assert.deepEqual(positions(result.checks), [at(PLAN, 4, [direct('FR-002')]), at(TASKS, 4, [direct('FR-002')]), at(TASKS, 7, [direct('FR-002')])]);
+  });
+});
+
+test('an explicit root below the repository root reads both sides relative to it, and the CLI focus does not narrow', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-changes-sub-'));
+  try {
+    await git(root, 'init', '-q');
+    for (const [path, content] of Object.entries(FILES.en)) await put(root, 'docs/' + path, content);
+    await put(root, 'README.md', '# Project\n');
+    const base = await commit(root, 'baseline');
+    await edit(root, ['docs/' + SPEC, EDITS.fr002.en[1], EDITS.fr002.en[2]]);
+    const nested = await report(join(root, 'docs'), { base });
+    assert.deepEqual(nested.scope, { mode: 'all', features: [BOOKING, PAYMENTS], paths: null });
+    assert.deepEqual(positions(nested.checks), [at(PLAN, 4, [direct('FR-002')]), at(TASKS, 4, [direct('FR-002')])]);
+    const fromSubfolder = JSON.parse((await cli(join(root, 'docs', BOOKING), 'changes', '--base', base, '--json')).stdout);
+    assert.deepEqual(fromSubfolder.scope, { mode: 'all', features: [`docs/${BOOKING}`, `docs/${PAYMENTS}`], paths: null });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('both sides list the same kinds of paths: base symbolic links and gitlinks, sparse paths and include-only files are not changes', async () => {
+  await withRepository('en', async ({ root }) => {
+    // Windows runners may refuse symbolic links without developer mode; the gitlink and sparse cases still run.
+    if (process.platform !== 'win32') await symlink('spec.md', join(root, BOOKING, 'linked-spec.md'));
+    await git(root, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},${BOOKING}/sub-spec.md`);
+    await writeFile(join(root, '.gitignore'), 'generated/\n');
+    const base = await commit(root, 'links');
+    await put(root, 'generated/specs/009-generated/spec.md', '# Generated\n\n- FR-001: The system MUST be generated.\n');
+    await writeFile(join(root, '.spectorque.json'), JSON.stringify({ include: ['generated/**'] }));
+    await git(root, 'sparse-checkout', 'set', '--no-cone', '/specs/001-booking/', '/.gitignore', '/.spectorque.json');
+    const result = await report(root, { base });
+    assert.deepEqual(result.scope.features, [BOOKING]);
+    assert.deepEqual([result.definitions, result.checks, result.findings], [[], [], { added: [], removed: [] }]);
+    assert.equal(result.lines.changed, 0);
+  });
+});
+
+test('a paths scope that reads part of a feature says which feature was not fully verified', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.fr002.en);
+    const result = await report(root, { base, paths: [SPEC] });
+    assert.deepEqual(result.checks, []);
+    assert.equal(result.limit, `${CHANGE_LIMIT} ${partialLimit([BOOKING])}`);
+  });
+});
+
+test('base errors say why: an unknown revision, and a shallow clone without the shared history', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await assert.rejects(report(root, { base: 'no-such-branch' }), /^Error: Unknown base revision: no-such-branch\./);
+    await edit(root, EDITS.fr002.en);
+    await commit(root, 'second');
+    const shallow = await mkdtemp(join(tmpdir(), 'spectorque-changes-shallow-'));
+    try {
+      await exec('git', ['clone', '-q', '--depth', '1', pathToFileURL(root).href, shallow]);
+      await git(shallow, 'fetch', '-q', '--depth', '1', 'origin', base);
+      await assert.rejects(report(shallow, { base }), (error: any) => error instanceof ScopeError && error.reason === 'base' && /shallow clone/.test(error.message));
+    } finally { await rm(shallow, { recursive: true, force: true }); }
+  });
+});
+
+test('CLI changes: --base is required, --changed is refused, the source must be a folder, and --output never overwrites', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    const refused = async (args: string[], message: RegExp) => assert.rejects(cli(root, 'changes', ...args), (error: any) => error.code === 1 && message.test(error.stderr));
+    await refused([root], /needs --base/);
+    await refused([root, '--base', base, '--changed'], /--changed does not apply/);
+    await refused([join(root, SPEC), '--base', base], /needs a folder in a git work tree/);
+    await writeFile(join(root, 'out.json'), 'keep');
+    await refused([root, '--base', base, '--json', '--output', join(root, 'out.json')], /EEXIST/);
+    assert.equal(await readFile(join(root, 'out.json'), 'utf8'), 'keep');
   });
 });
 
@@ -573,7 +677,7 @@ test('the core comparison is pure: it runs on artifact sets without git and give
     const viaGit = await report(root, { base, feature: BOOKING });
     const set = (files: Record<string, string>): ArtifactSet => ({ name: 'booking', artifacts: Object.entries(files).filter(([path]) => path.startsWith(BOOKING + '/')).sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, content]) => classifyArtifact(path, content)) });
     const headFiles = { ...FILES.en, [SPEC]: await readFile(join(root, SPEC), 'utf8') };
-    const pure = await compareChanges(set(FILES.en), set(headFiles), { base: { requested: base, commit: base }, uncommitted: true, scope: { mode: 'feature', features: [BOOKING], paths: null }, changedOutside: [] });
+    const pure = await compareChanges(set(FILES.en), set(headFiles), { base: { requested: base, commit: base }, uncommitted: true, scope: { mode: 'feature', features: [BOOKING], paths: null }, changedOutside: [], partial: [] });
     assert.deepEqual(pure, viaGit);
   });
 });

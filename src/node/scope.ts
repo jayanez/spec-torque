@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
-import { classifyPath, isSpecCandidate, listFeatures, READ_LIMIT, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
+import { byCodePoint, classifyArtifact, classifyPath, isSpecCandidate, listFeatures, READ_LIMIT, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
+import type { ArtifactSet } from '../core/types.js';
 
 /** Directory names never read as project input, in git and walk mode alike. */
 export const excludedNames = new Set(['.git', 'node_modules', 'dist', 'web-dist', 'coverage', '.venv', 'vendor', '.spec-torque', '.spectorque']);
@@ -32,7 +33,6 @@ export class ScopeError extends Error {
 /** Whether a feature ID names a selectable feature: one with an active (non-archived) specification, as every feature list shows. */
 export const hasFeature = (features: readonly { id: string }[], id: string) => features.some(feature => feature.id === id);
 
-const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 // Git runs without a shell, without repository-configured filesystem monitors and without
 // inherited repository overrides, so a hostile checkout cannot redirect or execute anything.
@@ -98,6 +98,8 @@ export async function loadScopeConfig(root: string): Promise<ScopeConfig> {
 }
 
 export const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
+/** Whether discovery indexes a path: a candidate name outside the fixed exclusions (framework templates are not candidates). */
+export const isIndexedPath = (path: string) => isSpecCandidate(path, true) && !excludedPath(path);
 
 async function listWithGit(root: string, config: ScopeConfig): Promise<string[]> {
   const files = new Set<string>();
@@ -137,7 +139,7 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   const ignored = tree?.prefix ? await git(tree.toplevel, ['check-ignore', '-q', '--', tree.prefix + '/']).then(() => true, () => false) : false;
   const mode: DiscoveryMode = tree && !ignored ? 'git' : 'walk';
   const listed = mode === 'git' ? await listWithGit(root, config) : await listWithWalk(root);
-  const candidates = listed.filter(path => isSpecCandidate(path, true) && !excludedPath(path)).sort(byCodePoint);
+  const candidates = listed.filter(isIndexedPath).sort(byCodePoint);
   if (candidates.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
   const entries: PathClassification[] = [];
   for (const path of candidates) {
@@ -150,17 +152,31 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   return { root, name: basename(root), mode, focus, entries, features: listFeatures(entries) };
 }
 
-/** Validates a base revision and resolves its merge-base with HEAD: the commit the current branch started from. */
-async function mergeBase(root: string, target: string): Promise<string> {
+/**
+ * Validates a base revision and resolves its merge-base with HEAD: the commit the current branch started from. Each
+ * failure names only the revision: an unknown one, a shallow clone that lacks the shared history, or no shared history.
+ */
+export async function mergeBase(root: string, target: string): Promise<string> {
   if (!/^[\w./@^~-]+$/.test(target) || target.startsWith('-')) throw new ScopeError('base', 'Invalid base revision.');
-  return (await git(root, ['merge-base', 'HEAD', target]).catch(cause => { throw new ScopeError('base', `Cannot find a merge-base with ${target}. Name another base branch.`, { cause }); })).trim();
+  await git(root, ['rev-parse', '--verify', '--quiet', `${target}^{commit}`]).catch(cause => { throw new ScopeError('base', `Unknown base revision: ${target}. Name another base branch.`, { cause }); });
+  return (await git(root, ['merge-base', 'HEAD', target]).catch(async cause => {
+    const shallow = (await git(root, ['rev-parse', '--is-shallow-repository']).catch(() => '')).trim() === 'true';
+    throw new ScopeError('base', shallow
+      ? `Cannot find a merge-base with ${target} in this shallow clone. Fetch the full history (for example fetch-depth: 0), or name another base.`
+      : `Cannot find a merge-base with ${target}. Name another base branch.`, { cause });
+  })).trim();
 }
+
+/** Runs git for a change report or --changed; a failure keeps only the operation name, since git's text can name remotes or paths. */
+const gitStep = (root: string, args: string[], what: string) =>
+  git(root, args).catch(cause => { throw new ScopeError('git', `Cannot ${what}.`, { cause }); });
 
 /** Root-relative paths that differ between `commit` and the work tree, plus untracked paths. Renames count as a deletion and an addition. */
 export async function pathsChangedSince(root: string, commit: string): Promise<string[]> {
+  const what = `compare the work tree with ${commit.slice(0, 12)}`;
   const changed = new Set([
-    ...lines0(await git(root, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z', '--relative', commit, '--', '.'])),
-    ...lines0(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.'])),
+    ...lines0(await gitStep(root, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z', '--relative', commit, '--', '.'], what)),
+    ...lines0(await gitStep(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.'], what)),
   ]);
   return [...changed].sort(byCodePoint);
 }
@@ -182,37 +198,39 @@ export async function changedPaths(root: string, base?: string): Promise<string[
 
 // ---- Change report (#130): the base side, read from git objects with the same hardening ----
 
-/** The base of a change report: the revision asked for and its merge-base with HEAD (a full SHA). */
-export interface ResolvedBase { requested: string; commit: string }
-export async function resolveBase(root: string, requested: string): Promise<ResolvedBase> {
-  if (!await gitWorkTree(root)) throw new ScopeError('git', 'A change report needs a git work tree.');
-  return { requested, commit: await mergeBase(root, requested) };
+/**
+ * The paths both sides of a change report can show. `committable`: tracked and untracked files without
+ * `.spectorque.json` widening, since ignored files that `include` adds and submodule files are in no commit of this
+ * repository and would read as added on every run. `sparse`: tracked paths outside a sparse checkout, absent from disk
+ * by design, which would read as removed.
+ */
+export async function comparablePaths(root: string): Promise<{ committable: Set<string>; sparse: Set<string> }> {
+  const committable = new Set(await listWithGit(root, { include: [], submodules: false }));
+  const tagged = lines0(await gitStep(root, ['ls-files', '-z', '-t', '--cached', '--', '.'], 'list the work tree'));
+  return { committable, sparse: new Set(tagged.filter(line => line.startsWith('S ')).map(line => line.slice(2))) };
 }
-
-/** Root-relative paths that differ from HEAD on disk, plus untracked paths: the work-tree side cannot be named by a commit. */
-export const uncommittedPaths = (root: string) => pathsChangedSince(root, 'HEAD');
 
 /** A document in a commit: its path classification and blob ID. */
 export interface RevisionEntry extends PathClassification { blob: string }
 export interface RevisionIndex extends WorkspaceIndex { commit: string; entries: RevisionEntry[] }
 
 /**
- * Lists a commit's Markdown candidates below the root with the work-tree filters (candidate names, fixed exclusions,
- * framework templates, depth). Only blobs: a submodule (gitlink) is never crossed and a symbolic link never followed.
- * Nothing is read, so a partial clone fetches no blob here. `.spectorque.json` widens only the work tree, whose ignored
- * files no commit holds.
+ * Lists a commit's Markdown candidates below the root with the work-tree filters (`isIndexedPath`, depth). Only blobs:
+ * a submodule (gitlink) is never crossed and a symbolic link never followed. Nothing is read, so a partial clone
+ * fetches no blob here.
  */
 export async function indexRevision(root: string, commit: string): Promise<RevisionIndex> {
+  const at = `at base ${commit.slice(0, 7)}`;
   const entries: RevisionEntry[] = [];
-  for (const record of lines0(await git(root, ['ls-tree', '-r', '-z', commit, '--', '.']))) {
+  for (const record of lines0(await gitStep(root, ['ls-tree', '-r', '-z', commit, '--', '.'], `list the documents ${at}`))) {
     const tab = record.indexOf('\t');
     const [mode, type, blob] = record.slice(0, tab).split(' ');
     const path = record.slice(tab + 1);
-    if (type !== 'blob' || mode === '120000' || !isSpecCandidate(path, true) || excludedPath(path)) continue;
-    if (path.split('/').length - 1 > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH} at base ${commit.slice(0, 7)}; choose a smaller workspace.`);
+    if (type !== 'blob' || mode === '120000' || !isIndexedPath(path)) continue;
+    if (path.split('/').length - 1 > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH} ${at}; choose a smaller folder.`);
     entries.push({ ...classifyPath(path), blob });
   }
-  if (entries.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
+  if (entries.length > MAX_INDEXED) throw new ScopeError('limit', `More than ${MAX_INDEXED} candidate documents ${at}; choose a smaller folder.`);
   entries.sort((a, b) => byCodePoint(a.path, b.path));
   return { root, name: basename(root), mode: 'git', focus: null, commit, entries, features: listFeatures(entries) };
 }
@@ -228,13 +246,15 @@ async function batched<T, R>(items: T[], task: (item: T) => Promise<R>): Promise
  * Reads selected documents of a commit under the read limits: the count first, then every size (`cat-file -s`) before
  * any content. `git cat-file blob` applies no textconv, smudge or external filter.
  */
-export async function readRevision(root: string, commit: string, selected: RevisionEntry[]): Promise<{ path: string; content: string }[]> {
+export async function readRevision(root: string, name: string, commit: string, selected: RevisionEntry[]): Promise<ArtifactSet> {
   const at = `at base ${commit.slice(0, 7)}`;
   if (selected.length > READ_LIMIT) throw new ScopeError('limit', `More than ${READ_LIMIT} artifacts in this scope ${at} (${selected.length}). Select a feature with --feature, or narrow with --path.`);
-  const sizes = await batched(selected, async entry => Number((await git(root, ['cat-file', '-s', entry.blob])).trim()));
+  const what = (entry: RevisionEntry) => `read ${basename(entry.path)} ${at}`;
+  const sizes = await batched(selected, async entry => Number((await gitStep(root, ['cat-file', '-s', entry.blob], what(entry))).trim()));
   const large = selected.find((_, i) => !(sizes[i] <= 1_000_000));
   if (large) throw new ScopeError('size', `Artifact exceeds 1 MB ${at}: ${basename(large.path)}`);
-  return batched(selected, async entry => ({ path: entry.path, content: await git(root, ['cat-file', 'blob', entry.blob]) }));
+  const artifacts = await batched(selected, async entry => classifyArtifact(entry.path, await gitStep(root, ['cat-file', 'blob', entry.blob], what(entry))));
+  return { name, artifacts };
 }
 
 /** Features with at least one changed non-instruction artifact. */
