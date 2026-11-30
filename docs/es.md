@@ -10,7 +10,7 @@ Desde la raíz de un repositorio git con tus specs (Node.js 22.20 o superior):
 npx -y spectorque serve --root .
 ```
 
-Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu máquina, sin cuenta, modelo ni telemetría. Para dar a tu agente las seis herramientas de solo lectura, añade el servidor MCP en una línea: `claude mcp add spectorque -- npx -y spectorque mcp` o `codex mcp add spectorque -- npx -y spectorque mcp`. Otros clientes MCP usan el mismo comando como servidor stdio. Los paneles nativos llegan con el plugin de cada plataforma, en la tabla siguiente.
+Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu máquina, sin cuenta, modelo ni telemetría. Para dar a tu agente las siete herramientas de solo lectura, añade el servidor MCP en una línea: `claude mcp add spectorque -- npx -y spectorque mcp` o `codex mcp add spectorque -- npx -y spectorque mcp`. Otros clientes MCP usan el mismo comando como servidor stdio. Los paneles nativos llegan con el plugin de cada plataforma, en la tabla siguiente.
 
 ## Instalación
 
@@ -39,6 +39,8 @@ Los recursos de cada versión para instalaciones sin conexión y la política de
 3. Selecciona un hallazgo. Propón una redacción o solicita una aclaración. El modelo del agente puede preparar la propuesta; un proveedor adicional es opcional.
 4. Revisa la diferencia antes de aceptar. Las cifras, obligaciones e identificadores existentes se conservan y los cambios concurrentes se rechazan.
 5. Exporta los documentos y el informe. Con el banco de trabajo en español, los hallazgos, los motivos y las sugerencias se muestran en español; la evaluación JSON exportada sigue en inglés, que es el registro canónico. En la terminal, `spectorque report --language es` genera el informe Markdown en español. La edición directa y el historial viven en memoria durante la sesión. Guarda o exporta antes de cerrar.
+
+**Qué cambió desde una revisión.** `spectorque changes --base <rev> [--feature id | --path prefijo…] [--json]` (en MCP, `verify_changes`) compara un alcance del árbol de trabajo con el merge-base de `HEAD` y `<rev>`. Lista las definiciones de requisitos y tareas que cambiaron (`FR-`, `NFR-`, `REQ-`, `SC-`, `T`), cada línea sin cambios que aún cita una de ellas como comprobación de sí o no, y los hallazgos que aparecieron o desaparecieron. Solo comprueba citas textuales y no juzga nada; la salida lo dice siempre. Los rangos en español (`SC-001 a SC-003`) cuentan igual que en inglés. Sin alcance, lee el árbol de trabajo entero cuando cabe en una lectura. [Cómo funciona](architecture.md#change-report)
 
 Las puntuaciones son una ayuda heurística: no certifican la corrección de la spec ni predicen defectos. La escala llega a 30, pero solo cinco prácticas pueden quedar «cubiertas» y las demás llegan como mucho a «parcial», así que el máximo alcanzable con el alcance completo es **20/30** ([motivo](rubric.md#scoring-and-the-reachable-maximum)). El informe y los resúmenes lo muestran junto a la puntuación, y marcar prácticas como no aplicables lo cambia. Con `--min`, elige un valor igual o inferior a 20, por ejemplo `--min 18`. «Desconocido» indica evidencia insuficiente; «no aplicable» requiere justificación. Consulta [el estado real de las integraciones](compatibility.md) y [su instalación](integrations.md).
 
@@ -128,7 +130,7 @@ Sin esa variable usa tu perfil de Claude y acepta los diálogos de confianza, y
 Claude Code puede conservar en `~/.claude.json` (`projects`) entradas de los
 workspaces temporales ya borrados.
 También comprueba que el host conecta el servidor MCP del plugin y lista las tres
-skills, y llama a las seis herramientas MCP en EN/ES sin escribir archivos. El uso
+skills, y llama a las siete herramientas MCP en EN/ES sin escribir archivos. El uso
 por Claude (skill `spec-review` y herramientas MCP) se comprueba aparte con un
 turno de modelo por idioma; consulta la guía de cualificación.
 En CI, el workflow `qualify-claude.yml` ejecuta `qualify:claude` en macOS (arm64 y

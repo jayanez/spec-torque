@@ -29,7 +29,7 @@ test('real MCP stdio handshake, analysis, validation errors and read-only tool s
   assert.equal(init.result.serverInfo.name, 'spectorque');
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const list = await request('tools/list', {});
-  assert.equal(list.result.tools.length, 6);
+  assert.equal(list.result.tools.length, 7);
   assert.ok(list.result.tools.every((tool: any) => tool.annotations.readOnlyHint));
   assert.ok(!list.result.tools.some((tool: any) => /apply|write/i.test(tool.name)));
   const assessment = await request('tools/call', { name: 'analyze_specs', arguments: {} });

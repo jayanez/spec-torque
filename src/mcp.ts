@@ -4,7 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { resolve } from 'node:path';
 import { analyze, buildArtifacts, createProposal, markdownReport, refinementPrompt } from './core.js';
-import { readScope, readWorkspaceArtifact } from './node/workspace.js';
+import { readChanges, readScope, readWorkspaceArtifact } from './node/workspace.js';
 import { indexWorkspace, resolveImplicitRoot } from './node/scope.js';
 import { parseSet, builderSchema, scopedSelection } from './node/schemas.js';
 // An explicit SPECTORQUE_ROOT is used as given; otherwise the work tree of the host's project folder.
@@ -39,4 +39,8 @@ register('refinement_context', 'Get a source line and an untrusted-data prompt f
 });
 register('propose_refinement', 'Validate a host/user rewrite and return a stale-write-protected proposal. Does not write.', z.object({ path: z.string(), line: z.number().int().positive(), replacement: z.string(), reason: z.string() }), async ({ path, line, replacement, reason }) => createProposal(path, await readWorkspaceArtifact(root, path), line, replacement, reason, 'host'));
 register('export_report', 'Return a Markdown report for a scope of the current work tree.', z.object(scope), async (input: ScopeInput) => markdownReport(await analyze(await read(input))));
+register('verify_changes', 'Compare a scope of the current work tree with a base revision (resolved to its merge-base with HEAD): changed requirement and task definitions, unchanged lines that cite them as yes/no checks, and findings that appeared or disappeared. Without feature or paths, reads the whole work tree when it fits. Does not judge the changes.', z.object({
+  base: z.string().min(1).max(200).describe('Base revision: a commit, tag or branch. The report compares its merge-base with HEAD against the work tree on disk.'),
+  feature: scope.feature, paths: scope.paths,
+}), async ({ base, feature, paths }) => readChanges(await indexWorkspace(root, focus), { base, feature, paths }));
 await server.connect(new StdioServerTransport());

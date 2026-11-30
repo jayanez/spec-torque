@@ -33,3 +33,41 @@ export interface BuilderAnswers {
   language: Language;
 }
 export interface AnalyzeOptions { notApplicable?: Record<string, string> }
+
+/** Change report (#130): a scope of the work tree compared with a base revision. See docs/architecture.md, public contracts. */
+export type DefinitionChangeKind = 'added' | 'removed' | 'modified';
+/** One side of a definition: where it starts and the lines it owns, the defining line first. */
+export interface DefinitionSide { path: string; line: number; text: string[] }
+export interface DefinitionChange { id: string; feature: string; kind: DefinitionChangeKind; base: DefinitionSide | null; head: DefinitionSide | null }
+export type CitationForm = 'direct' | 'range' | 'qualified';
+export interface Citation { id: string; feature: string; form: CitationForm }
+/** An unchanged work-tree line that cites a changed ID: a yes/no question for a person or the host model. */
+export interface ChangeCheck { path: string; line: number; text: string; cites: Citation[] }
+/**
+ * `all`: the whole work tree (the default when each side fits one read). `changed`: only the features changed since the
+ * base (the default otherwise). `feature` and `paths`: the caller's choice. `features` lists the features read on either side.
+ */
+export interface ChangeScope { mode: 'all' | 'changed' | 'feature' | 'paths'; features: string[]; paths: string[] | null }
+export interface ChangeReport {
+  schemaVersion: '1.0';
+  base: { requested: string; commit: string; assessment: string };
+  head: { assessment: string; uncommitted: boolean };
+  engineVersion: string; rubricVersion: string;
+  scope: ChangeScope;
+  definitions: DefinitionChange[];
+  checks: ChangeCheck[];
+  outOfScope: ChangeCheck[];
+  findings: { added: Finding[]; removed: Finding[] };
+  lines: { total: number; changed: number; impacted: number };
+  limit: string;
+}
+/** What git knows about a comparison, passed to the pure core as plain data. */
+export interface ChangeContext {
+  base: { requested: string; commit: string };
+  uncommitted: boolean;
+  scope: ChangeScope;
+  /** Features outside the scope with a changed document since the base (from paths only; nothing read). */
+  changedOutside: string[];
+  /** Features that a `paths` scope reads only in part; the limit names them. */
+  partial: string[];
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { appendFile, chmod, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -46,6 +47,10 @@ const boundary = process.env.SPECTORQUE_CLAUDE_NETWORK ?? (isolated ? 'none enfo
 const systemDirs = process.platform === 'win32'
   ? [join(process.env.SystemRoot ?? 'C:\\Windows', 'System32'), process.env.SystemRoot ?? 'C:\\Windows']
   : ['/usr/bin', '/bin'];
+// verify_changes reads git (#130). On Windows, Git for Windows is outside the system directories, so the controlled
+// PATH also gets the directory of the git that this script resolves from the operator's PATH.
+const gitDir = (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean)
+  .find(dir => (process.platform === 'win32' ? ['git.exe', 'git.cmd'] : ['git']).some(name => existsSync(join(dir, name))));
 const requests = [];
 let trap, configFile;
 // Child sessions must not inherit this process's own Claude Code session markers.
@@ -66,7 +71,7 @@ if (isolated) {
   // A controlled PATH: this Node.js, the client's own directory and system directories only.
   const separator = process.platform === 'win32' ? ';' : ':';
   Object.assign(env, {
-    PATH: [dirname(process.execPath), dirname(await realpath(executable)), ...systemDirs].join(separator),
+    PATH: [dirname(process.execPath), dirname(await realpath(executable)), ...systemDirs, ...(gitDir && !systemDirs.includes(gitDir) ? [gitDir] : [])].join(separator),
     HOME: home, USERPROFILE: home, APPDATA: join(home, 'roaming'), LOCALAPPDATA: join(home, 'local'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
     CLAUDE_CONFIG_DIR: config, ANTHROPIC_API_KEY: key, ANTHROPIC_BASE_URL: endpoint,
     HTTP_PROXY: endpoint, HTTPS_PROXY: endpoint, ALL_PROXY: endpoint, NO_PROXY: '127.0.0.1,localhost',
@@ -210,13 +215,25 @@ async function openPane(ui) {
   await ui.key('\r', 1500);
   await ui.see(/open decisions|Analysis failed/);
 }
+// No background maintenance or gc after the commit: its lock files would race with the no-writes snapshot.
+const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
+/**
+ * Every work-tree file's digest. A repository's `.git` is left out: git creates and removes lock files there on its own
+ * (background maintenance), so its state is compared through `git status --porcelain` instead.
+ */
 async function snapshot(root) {
-  const entries = await readdir(root, { recursive: true, withFileTypes: true });
   const result = {};
-  for (const entry of entries.filter(entry => entry.isFile())) {
-    const path = join(entry.parentPath, entry.name);
-    result[relative(root, path).split(sep).join('/')] = createHash('sha256').update(await readFile(path)).digest('hex');
+  let repository = false;
+  async function walk(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const full = join(directory, entry.name);
+      if (entry.name === '.git' && directory === root) { repository = true; continue; }
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.isFile()) result[relative(root, full).split(sep).join('/')] = createHash('sha256').update(await readFile(full)).digest('hex');
+    }
   }
+  await walk(root);
+  if (repository) result['(git status)'] = (await run('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: root, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })).stdout;
   return result;
 }
 const expected = async (root, feature) => analyze(selectFeature(await discoverWorkspace(root), feature));
@@ -349,6 +366,8 @@ try {
   for (const language of ['en', 'es']) {
     const workspace = join(scratch, 'mcp-' + language);
     await cp(`fixtures/${language}-draft/specs`, join(workspace, 'specs'), { recursive: true });
+    // A committed work tree, so verify_changes has a base revision (#130).
+    for (const args of [['init', '-q'], ['add', '-A'], ['commit', '-qm', 'qualification baseline']]) await run('git', [...GIT_IDENTITY, ...args], { cwd: workspace });
     const before = await snapshot(workspace);
     const child = spawn(process.execPath, [join(plugin, 'dist/mcp.js')], { cwd: workspace, env: { ...env, SPECTORQUE_ROOT: workspace }, stdio: ['pipe', 'pipe', 'pipe'] });
     const pending = new Map();
@@ -375,7 +394,7 @@ try {
       assert.equal(init.result.serverInfo.name, 'spectorque');
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
       const tools = (await request('tools/list', {})).result.tools;
-      assert.deepEqual(tools.map(tool => tool.name).sort(), ['analyze_specs', 'create_specs', 'discover_specs', 'export_report', 'propose_refinement', 'refinement_context']);
+      assert.deepEqual(tools.map(tool => tool.name).sort(), ['analyze_specs', 'create_specs', 'discover_specs', 'export_report', 'propose_refinement', 'refinement_context', 'verify_changes']);
       assert.ok(tools.every(tool => tool.annotations.readOnlyHint && !tool.annotations.destructiveHint));
       const engine = await expected(workspace, null);
       const discovered = await call('discover_specs', {});
@@ -393,10 +412,13 @@ try {
       assert.ok(Array.isArray(created) && created.length > 0);
       const report = await call('export_report', {});
       assert.ok(String(report).includes(first.path));
+      const changes = await call('verify_changes', { base: 'HEAD' });
+      assert.equal(changes.base.assessment, analyzed.id, 'an unchanged work tree compares equal to its base');
+      assert.deepEqual([changes.definitions, changes.checks, changes.lines.changed, changes.head.uncommitted], [[], [], 0, false]);
       const escaped = await request('tools/call', { name: 'refinement_context', arguments: { path: '../outside.md', line: 1 } });
       assert.equal(escaped.result.isError, true);
       assert.deepEqual(await snapshot(workspace), before, 'MCP calls must not write files.');
-      record(language + ': all six MCP tools answer from the ZIP runtime without writing files', { revision: analyzed.id, created: created.map(a => a.path) });
+      record(language + ': all seven MCP tools answer from the ZIP runtime without writing files', { revision: analyzed.id, created: created.map(a => a.path) });
     } finally {
       // Close stdio, then wait for exit with a bounded escalation.
       const exited = new Promise(done => child.once('exit', done));
