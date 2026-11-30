@@ -1,5 +1,5 @@
-import { hasMessage, render } from './i18n.js';
-import type { Assessment, Evidence, Finding, Language, PracticeResult } from './types.js';
+import { canRender, render, scoped, type FindingCode } from './i18n.js';
+import type { Assessment, Evidence, Finding, Language, MessageParams, PracticeResult } from './types.js';
 
 /**
  * Host-independent presentation text. Every host builds its title, summary, finding card,
@@ -7,6 +7,9 @@ import type { Assessment, Evidence, Finding, Language, PracticeResult } from './
  * everywhere. Browser-safe: no Node APIs. `presentation(locale)` (98b, #98) renders the same
  * lines in English or Spanish; the named exports are the English set.
  */
+
+/** The workbench's open-decision card code; typed so a misspelling fails to compile instead of falling back to English. */
+const OPEN_DECISION: FindingCode = 'P2.5.open-decision';
 
 type Summarized = Pick<Assessment, 'summary' | 'findings' | 'decisions' | 'engineVersion'>;
 type Coded = Pick<Finding, 'message' | 'suggestion'> & { code?: string; params?: Finding['params'] };
@@ -25,13 +28,15 @@ export const titleLine = (version: string, name?: string) => `SpecTorque ${versi
 export const dimensionsLine = (a: Pick<Assessment, 'dimensions'>) => a.dimensions.map(d => d.id + ' ' + (d.score === null ? '—' : d.score + '/3')).join('   ');
 
 export function presentation(locale: Language = 'en') {
-  const text = (key: string, params: Record<string, string | number> = {}) => render(locale, `presentation.${key}`, params);
+  const text = scoped(locale, 'presentation');
   /**
-   * A coded message in this locale. A record without a code (an engine before 98b) or with a code this build does not
-   * know (a later engine, pasted handoff data) keeps its stored English text.
+   * `key` in this locale for a coded (98b+) record. English is the stored text, the canonical record. A record without a
+   * code (an engine before 98b), with a code this build does not know (a later engine, pasted handoff data) or without
+   * the params its message needs also keeps its stored English.
    */
-  const coded = (code: string | undefined, key: string, stored: string, params: Finding['params'] = {}) =>
-    code && hasMessage('en', key) ? render(locale, key, params) : stored;
+  const localized = (isCoded: boolean, key: string, stored: string, params?: MessageParams) =>
+    locale !== 'en' && isCoded && canRender(key, params ?? {}) ? render(locale, key, params) : stored;
+  const findingPart = (f: Coded, part: 'message' | 'suggestion') => localized(Boolean(f.code), `finding.${f.code}.${part}`, f[part], f.params);
 
   const LABELS = {
     selectScope: text('labels.selectScope'),
@@ -44,8 +49,8 @@ export function presentation(locale: Language = 'en') {
     applyChange: text('labels.applyChange'),
     rejectProposal: text('labels.rejectProposal'),
   } as const;
-  const findingText = (f: Coded) => coded(f.code, `finding.${f.code}.message`, f.message, f.params);
-  const findingSuggestion = (f: Coded) => coded(f.code, `finding.${f.code}.suggestion`, f.suggestion, f.params);
+  const findingText = (f: Coded) => findingPart(f, 'message');
+  const findingSuggestion = (f: Coded) => findingPart(f, 'suggestion');
   const scoreText = (a: Pick<Assessment, 'summary'>) => a.summary.score === null ? text('incomplete')
     : text('score', { score: a.summary.score, maximum: a.summary.maximum, reachable: String(a.summary.reachable) });
 
@@ -86,12 +91,13 @@ export function presentation(locale: Language = 'en') {
     findingText,
     findingSuggestion,
     /** A practice's reason and suggestion in this locale; a pre-98b record keeps its stored English. */
-    reasonText: (p: Pick<PracticeResult, 'reason'> & { reasonCode?: string; reasonParams?: PracticeResult['reasonParams'] }) => coded(p.reasonCode, p.reasonCode ?? '', p.reason, p.reasonParams),
-    suggestionText: (p: Pick<PracticeResult, 'id' | 'suggestion'> & { reasonCode?: string }) => coded(p.reasonCode, `fix.${p.id}`, p.suggestion),
+    reasonText: (p: Pick<PracticeResult, 'reason'> & { reasonCode?: string; reasonParams?: MessageParams }) => localized(Boolean(p.reasonCode), p.reasonCode ?? '', p.reason, p.reasonParams),
+    // A practice suggestion has no code of its own: `fix.<id>` is used only for records that carry reason codes (98b+).
+    suggestionText: (p: Pick<PracticeResult, 'id' | 'suggestion'> & { reasonCode?: string }) => localized(Boolean(p.reasonCode), `fix.${p.id}`, p.suggestion),
     /** The workbench card for an open decision: a finding the engine does not emit, coded `P2.5.open-decision`. */
     decisionFinding: (evidence: Evidence, index: number): Finding => ({
-      id: 'decision-' + index, practiceId: 'P2.5', dimension: 'P2', severity: 'info', code: 'P2.5.open-decision', params: {},
-      message: render('en', 'finding.P2.5.open-decision.message'), suggestion: render('en', 'finding.P2.5.open-decision.suggestion'), evidence: [evidence], source: 'rule',
+      id: 'decision-' + index, practiceId: 'P2.5', dimension: 'P2', severity: 'info', code: OPEN_DECISION, params: {},
+      message: render('en', `finding.${OPEN_DECISION}.message`), suggestion: render('en', `finding.${OPEN_DECISION}.suggestion`), evidence: [evidence], source: 'rule',
     }),
     workbenchUrl,
     /** "Workbench: http://localhost:PORT/ — opens on <feature or changed set>". */
@@ -103,4 +109,4 @@ export function presentation(locale: Language = 'en') {
 
 // The English set: every existing import keeps working and keeps its bytes.
 const english = presentation('en');
-export const { DISCLAIMER, LABELS, replacementLabel, featureLabel, scoreText, summaryLine, findingCard, findingChoice, workbenchLine } = english;
+export const { DISCLAIMER, LABELS, replacementLabel, featureLabel, scoreText, summaryLine, findingCard, findingChoice, workbenchLine, notAssessed } = english;

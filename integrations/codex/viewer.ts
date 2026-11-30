@@ -42,7 +42,8 @@ let isSpanish = navigator.language.toLowerCase().startsWith('es');
 function label(en: string, es: string) { return isSpanish ? es : en; }
 
 // The shared presentation text in the viewer's language (98b, #98).
-const messages = () => presentation(isSpanish ? 'es' : 'en');
+const views = { en: presentation('en'), es: presentation('es') } as const;
+const messages = () => views[isSpanish ? 'es' : 'en'];
 
 function send(message: Record<string, unknown>) {
   parent.postMessage({ jsonrpc: '2.0', ...message }, hostOrigin && hostOrigin !== 'null' ? hostOrigin : '*');

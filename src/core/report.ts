@@ -1,6 +1,6 @@
-import { hasMessage, label, render } from './i18n.js';
+import { hasMessage, label, scoped } from './i18n.js';
 import { presentation } from './presentation.js';
-import type { Assessment, Language } from './types.js';
+import type { Assessment, Finding, Language, PracticeResult } from './types.js';
 /** Drops the spaces and tabs that end a line, in linear time (a backtracking regex is quadratic on long space runs). */
 function trimLineEnd(line: string): string {
   let end = line.length;
@@ -13,14 +13,29 @@ function trimLineEnd(line: string): string {
  * caller-supplied text stay verbatim. The JSON assessment, in English, stays the canonical record.
  */
 export function markdownReport(a: Assessment, locale: Language = 'en'): string {
-  const r = (key: string, params: Record<string, string | number> = {}) => render(locale, `report.${key}`, params);
+  const r = scoped(locale, 'report');
   const view = presentation(locale);
+  // English prints the assessment's own titles; another locale names a known ID in its language.
+  const title = (kind: 'dimension' | 'practice', id: string, stored: string) => locale !== 'en' && hasMessage(locale, `${kind}.${id}`) ? label(locale, kind, id) : stored;
   const score = a.summary.score === null ? r('scoreIncomplete', { assessed: a.summary.assessedDimensions })
     : r('score', { score: a.summary.score, maximum: a.summary.maximum, reachable: String(a.summary.reachable) });
-  const dimensionTitle = (id: string, title: string) => hasMessage(locale, `dimension.${id}`) ? label(locale, 'dimension', id) : title;
-  const practiceTitle = (id: string, title: string) => hasMessage(locale, `practice.${id}`) ? label(locale, 'practice', id) : title;
-  const report = `# ${r('title', { name: a.name })}\n\n${r('revision', { id: a.id })}\n${r('versions', { engine: a.engineVersion, rubric: a.rubricVersion })}\n${locale === 'en' ? '' : r('translated') + '\n'}\n${score}\n\n${r('disclaimer', { maximum: a.summary.maximum })}\n\n## ${r('dimensions')}\n\n${a.dimensions.map(d => `- ${d.id} ${dimensionTitle(d.id, d.title)}: ${d.score ?? r('notAssessed')}`).join('\n')}\n\n## ${r('practices')}\n\n${a.practices.map(p => `### ${p.id} ${practiceTitle(p.id, p.title)} — ${r(`status.${p.status}`)}\n${view.reasonText(p)}\n${p.evidence.map(e => `- ${e.path}:${e.line}: ${e.text}`).join('\n')}\n${r('next', { suggestion: view.suggestionText(p) })}`).join('\n\n')}\n\n## ${r('findings')}\n\n${a.findings.map(f => `- **${r(`severity.${f.severity}`)}** ${view.findingText(f)} (${f.evidence[0]?.path}:${f.evidence[0]?.line})\n  ${view.findingSuggestion(f)}`).join('\n')}\n\n## ${r('decisions')}\n\n${a.decisions.map(e => `- ${e.path}:${e.line}: ${e.text}`).join('\n') || r('noDecisions')}\n`;
-  return report.split('\n').map(trimLineEnd).join('\n');
+  const practice = (p: PracticeResult) => [
+    `### ${p.id} ${title('practice', p.id, p.title)} — ${r(`status.${p.status}`)}`,
+    view.reasonText(p),
+    p.evidence.map(e => `- ${e.path}:${e.line}: ${e.text}`).join('\n'),
+    r('next', { suggestion: view.suggestionText(p) }),
+  ].join('\n');
+  const finding = (f: Finding) => `- **${r(`severity.${f.severity}`)}** ${view.findingText(f)} (${f.evidence[0]?.path}:${f.evidence[0]?.line})\n  ${view.findingSuggestion(f)}`;
+  const lines = [
+    `# ${r('title', { name: a.name })}`, '',
+    r('revision', { id: a.id }), r('versions', { engine: a.engineVersion, rubric: a.rubricVersion }), ...(locale === 'en' ? [] : [r('translated')]), '',
+    score, '', r('disclaimer', { maximum: a.summary.maximum }), '',
+    `## ${r('dimensions')}`, '', a.dimensions.map(d => `- ${d.id} ${title('dimension', d.id, d.title)}: ${d.score ?? r('notAssessed')}`).join('\n'), '',
+    `## ${r('practices')}`, '', a.practices.map(practice).join('\n\n'), '',
+    `## ${r('findings')}`, '', a.findings.map(finding).join('\n'), '',
+    `## ${r('decisions')}`, '', a.decisions.map(e => `- ${e.path}:${e.line}: ${e.text}`).join('\n') || r('noDecisions'), '',
+  ];
+  return lines.join('\n').split('\n').map(trimLineEnd).join('\n');
 }
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]!));
 export function badgeSvg(a: Assessment): string {

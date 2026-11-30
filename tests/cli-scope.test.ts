@@ -41,3 +41,15 @@ test('CLI help states the reachable maximum (#125)', async () => {
   const { stdout } = await cli('help');
   assert.match(stdout, /highest reachable total for a full scope is 20\. Choose --min at or below it\./);
 });
+
+// 98b (#98): only `report` takes --language; the JSON assessment stays the English canonical record.
+test('report --language es writes the Spanish report; other commands and values are refused', async () => {
+  const english = (await cli('report', 'fixtures/es-draft')).stdout;
+  const spanish = (await cli('report', 'fixtures/es-draft', '--language', 'es')).stdout;
+  assert.match(english, /^# SpecTorque report: es-draft$/m);
+  assert.match(spanish, /^# Informe de SpecTorque: es-draft$/m);
+  assert.match(spanish, /^Informe traducido\./m);
+  assert.equal((await cli('report', 'fixtures/es-draft', '--language', 'en')).stdout, english);
+  for (const args of [['report', 'fixtures/es-draft', '--language', 'fr'], ['analyze', 'fixtures/es-draft', '--language', 'es'], ['analyze', 'fixtures/es-draft', '--json', '--language', 'en']])
+    await assert.rejects(cli(...args), /--language takes en or es, and only with report\./, args.join(' '));
+});

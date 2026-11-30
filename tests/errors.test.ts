@@ -106,3 +106,9 @@ test('the server keeps archive refusals in English and names their code as the r
   const disjoint: Extract<ScopeError['reason'], ArchiveErrorCode> extends never ? true : false = true;
   assert.equal(disjoint, true);
 });
+
+test('the server names a builder refusal by its code', () => {
+  let error: unknown;
+  try { buildArtifacts({ name: '', purpose: '', actors: '', behavior: '', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', language: 'es' }); } catch (e) { error = e; }
+  assert.deepEqual(errorBody(error), { error: 'Indica nombre, objetivo y al menos un comportamiento.', reason: 'missing-answers' });
+});

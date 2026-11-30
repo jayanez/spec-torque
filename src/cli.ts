@@ -11,12 +11,17 @@ import { startServer } from './node/server.js';
 import { terminalSummary } from './integration.js';
 import { builderSchema, proposalSchema } from './node/schemas.js';
 import { READ_LIMIT } from './core/artifacts.js';
+import type { Language } from './core/types.js';
+/** 98b (#98): only the Markdown report is translated; the JSON assessment stays the canonical English record. */
+function reportLanguage(value: string | undefined, command: string): Language {
+  if (value === undefined) return 'en';
+  if (command === 'report' && (value === 'en' || value === 'es')) return value;
+  throw new Error('--language takes en or es, and only with report.');
+}
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
-  // 98b (#98): only the Markdown report is translated; the JSON assessment stays the canonical English record.
-  if (values.language !== undefined && (command !== 'report' || !['en', 'es'].includes(values.language))) throw new Error('--language takes en or es, and only with report.');
-  const language = values.language === 'es' ? 'es' : 'en';
+  const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
   if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque create --answers answers.json [--root .] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'serve') {

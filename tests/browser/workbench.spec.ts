@@ -912,7 +912,7 @@ const englishChrome = async () => {
   const [en, es] = await Promise.all(['en', 'es'].map(async name => leaves(JSON.parse(await readFile(`src/locales/${name}.json`, 'utf8')))));
   // A message with placeholders matches as a pattern; it is English only if the Spanish pattern does not also match.
   const pattern = (text: string) => new RegExp('^' + text.split(/\{\{\s*\w+\s*\}\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?') + '$');
-  const messages = Object.entries(en).filter(([key, text]) => /^(?:ui|finding|reason|fix)\./.test(key) && key !== 'reason.not-applicable' && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
+  const messages = Object.entries(en).filter(([key, text]) => /^(?:ui|finding|reason|fix|presentation|clarify)\./.test(key) && key !== 'reason.not-applicable' && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
   return (text: string) => /\{\{\s*\w+\s*\}\}/.test(text) || messages.some(([english, spanish]) => english.test(text) && !spanish.test(text));
 };
 // Every visible text node and labelling attribute outside document content (file text, evidence, engine findings).
@@ -943,6 +943,11 @@ test('the Spanish view shows no English interface text on any tab', async ({ pag
   await collect();
   await page.locator('.finding').first().click();
   await page.getByText('Asistencia de un modelo', { exact: true }).click();
+  await collect();
+  // 98b: the proposed change repeats the finding's suggestion; it must be Spanish too.
+  await page.getByRole('button', { name: 'Marcar la aclaración', exact: true }).click();
+  await page.getByRole('button', { name: 'Revisar diferencia', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cambio propuesto' })).toBeVisible();
   await collect();
   for (const view of ['40 prácticas', 'Trazabilidad', 'Decisiones']) { await page.getByRole('button', { name: view, exact: true }).click(); await collect(); }
   await page.getByRole('button', { name: 'Crear una spec', exact: true }).click();

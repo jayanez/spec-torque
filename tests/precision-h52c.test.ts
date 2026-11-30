@@ -87,3 +87,13 @@ test('a scenario step with an ID and a modal is an identified requirement that r
   assert.deepEqual(a.findings.filter(f => f.practiceId === 'I1.2' || f.practiceId === 'I2.3').map(f => f.message), []);
   assert.deepEqual(a.traceability.map(e => [e.to, e.resolved]), [['FR-001', true]]);
 });
+
+// 98b (#98): across the 98b boundary the judge ignores the new fields; between two coded engines it compares them.
+test('the judge compares codes and schema when both assessments carry them', async () => {
+  const a = await analyze({ name: 'x', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n')] });
+  const renamed = { ...a, findings: a.findings.map(f => ({ ...f, code: f.code + '-renamed' })) };
+  assert.notDeepEqual(judge(a, renamed, []), []);
+  assert.notDeepEqual(judge(a, { ...a, schemaVersion: '2.0' as never }, []), []);
+  const legacy = { ...a, schemaVersion: '1.0' as never, findings: a.findings.map(({ code: _c, params: _p, ...f }) => f), practices: a.practices.map(({ reasonCode: _c, reasonParams: _p, ...p }) => p) } as never;
+  assert.deepEqual(judge(legacy, a, []), []);
+});

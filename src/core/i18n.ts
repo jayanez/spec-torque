@@ -74,6 +74,18 @@ export type ReasonCode = `reason.${keyof typeof en['reason'] & string}`;
 export const hasMessage = (locale: Language, key: string): boolean => find(catalogs[locale], key) !== undefined;
 
 /**
+ * Whether this build can render `key` from `params`: the key exists and every placeholder of its English template has a
+ * parameter. A record from another engine version, or one whose params were dropped, fails this and keeps its text.
+ */
+export function canRender(key: string, params: MessageParams | undefined): boolean {
+  const template = find(en, key);
+  return template !== undefined && [...template.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].every(([, name]) => params !== undefined && Object.hasOwn(params, name));
+}
+
+/** `render` with a fixed key prefix: `scoped('es', 'report')('title', { name })`. */
+export const scoped = (locale: Language, prefix: string) => (key: string, params: MessageParams = {}) => render(locale, `${prefix}.${key}`, params);
+
+/**
  * The text of a coded message in `locale`. A list parameter (`roles`) is rendered through the `role.*` labels and
  * joined with ', ', so English output equals the role IDs as the engine printed them before codes.
  */

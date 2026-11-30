@@ -238,7 +238,9 @@ export const FINDING_CODES = ['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 
 export const REASON_CODES = ['reason.not-applicable', 'reason.select-one-feature', 'reason.missing-roles', 'reason.check-satisfied',
   'reason.signals-found', 'reason.no-evidence'] as const satisfies readonly ReasonCode[];
 /** The practice a finding code belongs to: its first two dot-separated parts (`I2.3.undefined-reference` → `I2.3`). */
-export const practiceOf = (code: string) => code.split('.').slice(0, 2).join('.');
+const practiceOf = (code: string) => code.split('.').slice(0, 2).join('.');
+/** Practices that compare companion documents of one feature. */
+const COMPANION = new Set(['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3']);
 const reasonOf = (reasonCode: (typeof REASON_CODES)[number], reasonParams: MessageParams = {}) => ({ reasonCode, reasonParams, reason: render('en', reasonCode, reasonParams) });
 
 export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): Promise<Assessment> {
@@ -258,9 +260,9 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     const base = { id: def.id, dimension, title: def.title, suggestion: def.fix };
     const reason = options.notApplicable?.[def.id];
     if (reason) return { ...base, status: 'not_applicable', evidence: [], ...reasonOf('reason.not-applicable', { reason }) };
-    if (multipleFeatures && ['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3'].includes(def.id)) return { ...base, status: 'unknown', evidence: [], ...reasonOf('reason.select-one-feature') };
+    if (multipleFeatures && COMPANION.has(def.id)) return { ...base, status: 'unknown', evidence: [], ...reasonOf('reason.select-one-feature') };
     const missingRoles: Role[] = def.roles.filter(role => !roles.has(role));
-    const roleRequired = def.roles.length === 1 || ['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3'].includes(def.id);
+    const roleRequired = def.roles.length === 1 || COMPANION.has(def.id);
     if ((roleRequired && missingRoles.length) || !active.length) return { ...base, status: 'unknown', evidence: [], ...reasonOf('reason.missing-roles', { roles: missingRoles }) };
     // H6a (#88): quickstart lines count only as validation-method evidence (E3.2). H7a (#79): checklist lines are
     // never requirements or decisions, but count like any context document.
@@ -278,7 +280,8 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     const status = special?.status ?? (hits.length ? 'partial' : 'missing');
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);
     // The reason follows the hits, not the status: C1.2, for one, is `missing` with hits.
-    return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), ...reasonOf(special?.status === 'supported' ? 'reason.check-satisfied' : hits.length ? 'reason.signals-found' : 'reason.no-evidence') };
+    const reasonCode = special?.status === 'supported' ? 'reason.check-satisfied' : hits.length ? 'reason.signals-found' : 'reason.no-evidence';
+    return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), ...reasonOf(reasonCode) };
   });
   const findings: Finding[] = [];
   const add = (code: (typeof FINDING_CODES)[number], line: Evidence, params: MessageParams = {}, severity: Finding['severity'] = 'warning') => {

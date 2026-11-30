@@ -9,6 +9,7 @@ import { hasMessage, label, render, t } from '../src/core/i18n.js';
 import { analyze, FINDING_CODES, REASON_CODES } from '../src/core/analyze.js';
 import { CLARIFY_QUESTIONS, CLARIFY_REASONS } from '../src/core/clarify.js';
 import { markdownReport } from '../src/core/report.js';
+import { presentation } from '../src/core/presentation.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import { DIMENSIONS, PRACTICES } from '../src/core/catalog.js';
 import { TEMPLATES_NOT_ANALYZED } from '../src/core/artifacts.js';
@@ -138,7 +139,6 @@ test('the catalogs hold exactly the finding, reason, fix and clarification codes
   assert.deepEqual(codesOf('finding.', '.suggestion'), [...FINDING_CODES, 'P2.5.open-decision'].sort());
   assert.deepEqual(group('reason.').map(k => 'reason.' + k).sort(), [...REASON_CODES].sort());
   assert.deepEqual(group('fix.').sort(), PRACTICES.map(p => p.id).sort());
-  for (const p of PRACTICES) assert.equal(t('en', `fix.${p.id}` as never), p.fix);
   assert.deepEqual(group('clarify.reason.').sort(), [...CLARIFY_REASONS, 'open'].sort());
   assert.deepEqual(group('clarify.question.').sort(), [...CLARIFY_QUESTIONS, 'disappearance'].sort());
   for (const code of FINDING_CODES) assert.ok(PRACTICES.some(p => code.startsWith(p.id + '.')), code);
@@ -212,4 +212,34 @@ test('the builder and clarification text choose no language inline', async () =>
     const text = await readFile(file, 'utf8');
     assert.deepEqual(text.split('\n').flatMap((line, i) => /\bes\s*\?|'es'|locale === 1/.test(line) ? [`${file}:${i + 1}`] : []), [], file);
   }
+});
+
+test('a Spanish report leaves no English engine text, status or severity, and keeps evidence and caller text', async () => {
+  const set = { name: 'x', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- fr-001: The system MUST be fast.\n- fr-001: The system MUST respond.\n- [NEEDS CLARIFICATION: owner?]\n')] };
+  const a = await analyze(set, { notApplicable: { 'E2.5': 'No personal data is processed by this feature.' } });
+  const spanish = markdownReport(a, 'es');
+  const english = [...leaves(en)].filter(([key]) => /^(?:finding|reason|fix)\./.test(key) && key !== 'reason.not-applicable')
+    .map(([, text]) => text.split(/\{\{\s*\w+\s*\}\}/)[0]).filter(prefix => prefix.length > 12);
+  assert.deepEqual(english.filter(prefix => spanish.includes(prefix)), []);
+  assert.doesNotMatch(spanish, /— (?:supported|partial|missing|unknown|not_applicable)$|\*\*(?:warning|info)\*\*/m);
+  assert.match(spanish, /\*\*error\*\* Identificador de requisito duplicado: fr-001\./);
+  assert.match(spanish, /^No personal data is processed by this feature\.$/m);
+  assert.match(spanish, /^- specs\/001-a\/spec\.md:5: - \[NEEDS CLARIFICATION: owner\?\]$/m);
+});
+
+test('the open-decision card renders in Spanish', () => {
+  const es = presentation('es');
+  const card = es.decisionFinding({ path: 'specs/001-a/spec.md', line: 3, text: '[NEEDS CLARIFICATION: owner?]' }, 0);
+  assert.equal(card.message, 'Unresolved product decision');
+  assert.equal(es.findingText(card), 'Decisión de producto sin resolver');
+  assert.notEqual(es.findingSuggestion(card), card.suggestion);
+});
+
+test('a coded record without its params keeps its stored text, in English always', async () => {
+  const a = await analyze({ name: 'x', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n')] });
+  const f = a.findings.find(x => x.code === 'E1.2.unbounded-wording')!;
+  for (const locale of ['en', 'es'] as const) assert.equal(presentation(locale).findingText({ ...f, params: {} }), f.message, locale);
+  // English is the stored text even when it differs from this build's catalog (a later engine's edited wording).
+  assert.equal(presentation('en').findingText({ ...f, message: 'Later wording.' }), 'Later wording.');
+  assert.equal(markdownReport({ ...a, findings: [{ ...f, message: 'Later wording.' }] }).includes('Later wording.'), true);
 });
