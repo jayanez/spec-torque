@@ -4,7 +4,7 @@ Tracking: [#94](https://github.com/jayanez/spec-torque/issues/94). Method:
 [precision replay](precision-replay.md) (#39). Results will go to
 [precision decisions](precision-decisions.md).
 
-**Status: pre-registered on 2026-11-29. Nothing is built or measured on natural sources.** The
+**Status: pre-registered on 2026-11-29; revalidation scheduled by [Amendment H94-1](#amendment-h94-1-2026-11-30-revalidation-on-baseline-b94) (2026-11-30). Nothing is built or measured on natural sources.** The
 owner answered the adjudication question and the other open questions the same day (see
 [owner decisions](#owner-decisions-2026-11-29)). The candidate is not built until two more things
 have happened: the stable release (2026-12-11) is out, and this page is revalidated on the baseline
@@ -333,3 +333,68 @@ it `negative`. At most 2 items may fail, or at most 5% when there are more than 
    own pre-registration.
 5. **Q5, gate 4: as pre-registered.** Two new Sonnet sessions, seed 42094, at most 2 failures or 5%
    above 40 items. The single model family remains a known limit.
+
+## Amendment H94-1 (2026-11-30): revalidation on baseline B94
+
+**Status: dated, not yet executed.** This amendment fixes what is revalidated and when. It does not
+change the policy, the predictions, the gates, the threshold or the labeling guide above. The
+comparator SHA is filled in only when the baseline exists, and the candidate is not built before
+then.
+
+**Baseline B94.** B94 is `develop` after the serial precision chain ahead of #94 has merged, in the
+order of tracker [#154](https://github.com/jayanez/spec-torque/issues/154): #153 (H153, engine
+0.1.22), then #98 part 98b (message codes, [#159](https://github.com/jayanez/spec-torque/pull/159)),
+then #130. This replaces "98b keeps `ENGINE_VERSION` at 0.1.21" in [Baseline engine](#baseline-engine):
+on the 98b branch the engine is already 0.1.22 because H153 lands first. The candidate takes the
+next patch after the `ENGINE_VERSION` at B94 (0.1.23 if #130 does not move it). Nothing merges
+before 2026-12-12 (stable freeze, #154).
+
+| Field | Value |
+|---|---|
+| Comparator SHA (B94) | `TBD`: the `develop` merge commit after 98b (#159) and #130 have both merged |
+| `ENGINE_VERSION` at B94 | `TBD` (0.1.22 on the 98b branch; #130 may move it) |
+| Candidate `ENGINE_VERSION` | next patch after B94 |
+| Fresh sources, judge commit, packet option | `TBD`, recorded here before the candidate, as listed in [Baseline engine](#baseline-engine) step 4 |
+
+**Pre-check on 2026-11-30 (development data, not the revalidation).** This page and its three
+files were rebased onto `develop` at `1546266` (engine 0.1.21) without conflicts. They were also run
+unchanged on the 98b branch tip `0f2c5eb` (engine 0.1.22, schema 1.1), which includes #153:
+- `npx tsx --test tests/precision-h94.test.ts` passes on both (3 tests, the H94 expectations
+  skipped). With `SPECTORQUE_H94_TESTS=1` exactly the 14 targets are unmet on both.
+- `e21-policy.ts scan` reports 0 lines on both (267 files at `ea001ef`, 268 at `1546266`, 273 at
+  `0f2c5eb`). Prediction 1 gave the count at `ea001ef` as 296 files; the scan reports 267 there.
+  The 0-line result, which is what prediction 1 states, is unaffected.
+- The E2.1 line pattern and the status predicate are byte-identical on `0f2c5eb`. 98b only moves the
+  message and suggestion into the `E2.1.compound-obligation` catalog entry (`src/locales/en.json`,
+  `src/locales/es.json`). The English text is unchanged, and `Finding.practiceId` is still `E2.1`,
+  so the `practice|path|line` keys of the twin test and of `verification.ts` are unaffected.
+
+**What is revalidated on B94, before the candidate.** All of it is run on the B94 SHA and recorded
+in this section. If any item fails, H94 is re-derived from scratch (step 3 of
+[Baseline engine](#baseline-engine)), not amended again.
+1. **Fixture pairs.** `tests/precision-h94.test.ts` passes as is: the 44 twins keep unique IDs and an
+   EN/ES twin of the same construct, the baseline fails each of the 14 targets by exactly one E2.1
+   finding, and the reference policy exempts exactly the target lines. The flagged run is unmet on
+   exactly the 14 targets, and `verification.ts synthetic` with B94 as both arms meets 30 of 44.
+2. **Controls, including `unmatched-modal-es`.** The six controls (`singular-form`, `unmatched-modal`,
+   `action-list-singular`, EN and ES) and the 24 counterexamples meet their pinned E2.1 status and
+   complete findings at B94. `unmatched-modal-es` (`… NO DEBEN …`, E2.1 `supported`, no finding)
+   holds only while the E2.1 pattern matches `MUST`, `SHALL` and `DEBE` alone, so this step also
+   confirms that nothing ahead of #94 widened the pattern. The removed finding keeps the code
+   `E2.1.compound-obligation` and its EN and ES catalog entries.
+3. **Predicted changes.** The derivation is re-traced at B94: every use of E2.1 in `src/core/`
+   (line finding, status, scores) and every consumer of E2.1 findings or status, including any that
+   #130 adds when it matches findings by code. If #130 or any other change before B94 reads E2.1
+   findings or status, predictions 2 and 3 are re-derived from scratch. `e21-policy.ts scan` reports
+   0 lines on B94 (prediction 1).
+4. **Gate 4.** Unchanged from [Gates](#gates-all-must-hold-to-proceed) and the
+   [labeling guide](#labeling-guide): two new, independent Sonnet sessions, seed 42094, both must
+   label a removed finding `negative`, at most 2 failures or 5% above 40 items. The fresh sources are
+   selected after B94 is fixed. The packet option for `subject-packet.ts`, the judge
+   (`e21-judge.ts`) and the source list are committed and recorded here before the candidate. No
+   labeling session is started before B94 is fixed.
+
+**Later #152 expectation.** #152 (Spanish `DEBEN`, `DEBERÁ`, `DEBERÁN`, and the Spanish `e`) is
+queued after H94 and will make `unmatched-modal-es` flag. It does not edit this page, the H94 twins
+or this amendment. It adds a version-scoped expectation for `unmatched-modal-es` in a new row of its
+own pre-registration, so the H94 control keeps recording the baseline it was measured on.
