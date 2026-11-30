@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Engine 0.1.22 (#153, H153), product version unchanged (0.3.1): Spec Kit agent command prompts are no longer discovered. A Markdown file named `speckit.<command>.md`, including `speckit.<command>.prompt.md` and `speckit.<command>.agent.md`, in any folder and in any case, is framework scaffolding, like an H92a template: Spec Kit writes these prompts into each agent's folder (`.claude/commands/`, `.github/prompts/`, `.github/agents/`, `.windsurf/workflows/`, a chosen `--commands-dir`) and ships them in presets and extensions (`.specify/presets/<name>/commands/`), and projects keep copies elsewhere. No host lists, reads or scores them in a discovered scope, and they no longer count towards the 500-document limit. A spec whose name only looks like a command stays (`speckit.md`, `speckit-plan.md`, a feature folder `014-speckit.plan/`), as do other files in command folders. Explicit input is still read: `analyze <file>`, files selected with the workbench **Import** button and caller-supplied text. A `--path`, `--feature`, focus or GitHub tree URL naming a command prompt fails with "… is a Spec Kit command file. Spec Kit command files are not analyzed." The corpus comparison shows no prediction change. See docs/precision-decisions.md.
+
 ## 0.3.1 — 2026-11-30
 
 Product version 0.3.1, engine 0.1.21, rubric `epic-heuristic-1`. Published as a prerelease (npm `next`, VS Code Marketplace pre-release, GitHub pre-release) for the pilot in #8, until the [stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) passes. The engine moved from 0.1.16 (0.3.0) to 0.1.21 through the engine entries below, which shipped as internal `develop` versions; the rubric is unchanged.

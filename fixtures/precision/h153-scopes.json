@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "purpose": "H153 (#153) scope twins, EN and ES: what a scope reports after discovery drops Spec Kit command prompts (speckit.<command>.md). Files are discovered with isSpecCandidate (workspace mode) and analyzed as one set. `candidate` lists the documents discovered after the change; every removed finding, decision or edge must cite a command file and nothing may be added (H92a prediction 5, judged by scope-judge.ts). Committed before the candidate.",
+  "cases": [
+    {
+      "id": "preset-en",
+      "files": {
+        "specs/001-export/spec.md": "# Export\n\n## Requirements\n\n- FR-001: The system MUST export the report as CSV.\n- FR-002: The system SHOULD keep column order.\n",
+        "specs/001-export/tasks.md": "# Tasks\n\n- [ ] T001 Implement FR-001.\n- [ ] T002 Implement FR-002.\n",
+        ".specify/presets/lean/commands/speckit.implement.md": "---\ndescription: Execute the implementation plan.\n---\n\n## Outline\n\n1. You MUST complete every task in tasks.md in order.\n2. The agent SHOULD stop when FR-900 is unresolved.\n3. [NEEDS CLARIFICATION: which test runner?]\n",
+        "tools/preset-lean/commands/speckit.converge.md": "---\ndescription: Converge the specification.\n---\n\nThe agent MUST reconcile spec.md with plan.md and cite FR-901.\n"
+      },
+      "candidate": ["specs/001-export/spec.md", "specs/001-export/tasks.md"]
+    },
+    {
+      "id": "preset-es",
+      "files": {
+        "specs/001-exportar/spec.md": "# Exportar\n\n## Requisitos\n\n- RF-001: El sistema DEBE exportar el informe en CSV.\n- RF-002: El sistema DEBERÍA conservar el orden de las columnas.\n",
+        "specs/001-exportar/tasks.md": "# Tareas\n\n- [ ] T001 Implementar RF-001.\n- [ ] T002 Implementar RF-002.\n",
+        ".specify/presets/ligero/commands/speckit.implement.md": "---\ndescription: Ejecuta el plan de implementación.\n---\n\n## Esquema\n\n1. El agente DEBE completar cada tarea de tasks.md en orden.\n2. El agente DEBERÍA detenerse si RF-900 no está resuelto.\n3. [NEEDS CLARIFICATION: ¿qué ejecutor de pruebas?]\n",
+        "herramientas/preset-ligero/commands/speckit.converge.md": "---\ndescription: Converge la especificación.\n---\n\nEl agente DEBE conciliar spec.md con plan.md y citar RF-901.\n"
+      },
+      "candidate": ["specs/001-exportar/spec.md", "specs/001-exportar/tasks.md"]
+    },
+    {
+      "id": "counterexample-en",
+      "files": {
+        "specs/014-speckit-plan/spec.md": "# Speckit plan command support\n\n- FR-001: The tool MUST read speckit.plan.md files from .claude/commands.\n",
+        "docs/speckit-plan.md": "# Speckit plan requirements\n\n- FR-002: The tool MUST list every speckit command.\n",
+        ".claude/commands/speckit.plan.md": "---\ndescription: Create the plan.\n---\n\nYou MUST write plan.md before tasks.md.\n"
+      },
+      "candidate": ["docs/speckit-plan.md", "specs/014-speckit-plan/spec.md"]
+    },
+    {
+      "id": "counterexample-es",
+      "files": {
+        "specs/015-comandos-speckit/especificacion.md": "# Soporte del comando speckit.plan\n\n- RF-001: La herramienta DEBE leer los archivos speckit.plan.md de .claude/commands.\n",
+        "docs/speckit-plan.md": "# Requisitos de speckit plan\n\n- RF-002: La herramienta DEBE listar cada comando de speckit.\n",
+        ".github/prompts/speckit.plan.prompt.md": "---\ndescription: Crea el plan.\n---\n\nDEBES escribir plan.md antes de tasks.md.\n"
+      },
+      "candidate": ["docs/speckit-plan.md", "specs/015-comandos-speckit/especificacion.md"]
+    }
+  ]
+}

@@ -18,6 +18,11 @@ const byName = /spec|requirement|prd|plan|design|task|todo|agents|claude|gemini|
 // elsewhere, including one inside a feature kept under `.specify/specs/` or `.kittify/specs/`, is project content.
 const frameworkTemplate = /(?:^|\/)(?:\.specify\/(?:(?:presets|extensions)\/[^/]+\/)?templates|\.kittify\/(?:templates|(?:overrides\/)?missions\/[^/]+\/(?:command-)?templates))\//i;
 
+// H153 (#153): the agent command prompts Spec Kit writes into each agent's folder and ships in presets and extensions
+// (`speckit.<command>.md`, `.prompt.md`, `.agent.md`), wherever they are copied. The name decides: `speckit.md`,
+// `speckit-plan.md` and a feature folder named `014-speckit.plan` stay.
+const frameworkCommand = /(?:^|\/)speckit\.[^/]+\.md$/i;
+
 /** Path-derived classification. Content can only refine the framework label (Spec Kitty banner). */
 export interface PathClassification { path: string; role: Role; framework: Framework; featureId: string; archived: boolean }
 
@@ -64,10 +69,20 @@ export const isReviewChecklist = (path: string) => specKitChecklist.test(path.re
 export type LineScope = 'all' | 'validation' | 'context';
 export const lineScope = (path: string): LineScope => isReviewChecklist(path) ? 'context' : isValidationGuide(path) ? 'validation' : 'all';
 
-/** H92 (#92): whether a file or folder lies in a framework template folder. Such files are never discovered. */
-export const isFrameworkTemplate = (path: string) => { const p = path.replaceAll('\\', '/'); return frameworkTemplate.test(p.endsWith('/') ? p : p + '/'); };
+/**
+ * H92 (#92), H153 (#153): whether a path is framework scaffolding, never discovered: a file or folder in a framework
+ * template folder, or a Spec Kit command prompt.
+ */
+export const isFrameworkTemplate = (path: string) => isFrameworkCommand(path) || inTemplateFolder(path);
+const inTemplateFolder = (path: string) => { const p = path.replaceAll('\\', '/'); return frameworkTemplate.test(p.endsWith('/') ? p : p + '/'); };
+// A trailing slash on an explicit scope (`--path …/speckit.plan.md/`) still names the file.
+const isFrameworkCommand = (path: string) => frameworkCommand.test(path.replaceAll('\\', '/').replace(/\/+$/, ''));
 /** The reason shown when an explicit choice names only framework templates. */
 export const TEMPLATES_NOT_ANALYZED = 'Spec Kit and Spec Kitty templates are not analyzed.';
+/** The reason shown when an explicit choice names framework scaffolding. */
+export const notAnalyzedReason = (path: string) => isFrameworkCommand(path)
+  ? `${path} is a Spec Kit command file. Spec Kit command files are not analyzed.`
+  : `${path} is a template folder. ${TEMPLATES_NOT_ANALYZED}`;
 
 export function isSpecCandidate(path: string, basenameOnly = false): boolean {
   const normalized = path.replaceAll('\\', '/');

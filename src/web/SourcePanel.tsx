@@ -32,9 +32,11 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       const artifacts: Artifact[] = [];
       for (const f of selectedFiles) {
         if (f.size > 1_000_000 || !f.name.endsWith('.md')) throw new InterfaceError('ui.source.notMarkdown');
-        // H92 (#92): an imported folder drops framework templates, as workspace discovery does.
+        // H92 (#92): an imported folder drops framework templates, as workspace discovery does. H153 (#153): a file the
+        // user selected (no folder path) is explicit input and is read, even when it is named like a Spec Kit command.
         const path = f.webkitRelativePath || f.name;
-        if (!isFrameworkTemplate(path)) artifacts.push(classifyArtifact(path, await f.text()));
+        if (f.webkitRelativePath && isFrameworkTemplate(path)) continue;
+        artifacts.push(classifyArtifact(path, await f.text()));
       }
       if (!artifacts.length) throw new InterfaceError('ui.source.onlyTemplates');
       if (new Set(artifacts.map(a => a.path)).size !== artifacts.length) throw new InterfaceError('ui.source.duplicateNames');
