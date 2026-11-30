@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Clarification } from '../core/clarify.js';
 import type { Artifact, Finding, PatchProposal, Language } from '../core/types.js';
 import { createProposal } from '../core/refine.js';
+import { presentation } from '../core/presentation.js';
 import { t, type MessageKey } from '../core/i18n.js';
 const clarificationHeading: Record<Clarification['kind'], MessageKey> = {
   question: 'ui.review.clarificationQuestion', review: 'ui.review.reviewNeeded', abstain: 'ui.review.noClarification',
@@ -62,7 +63,7 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
   }
   return <section className="review-panel"><div className="section-heading"><h2>{t(language, 'ui.review.title')}</h2><span className="pill">{t(language, 'ui.review.humanReview')}</span></div>
     {!finding || !artifact ? <p>{t(language, 'ui.review.selectFinding')}</p> : <>
-      <p className="fine">{artifact.path}:{line}</p><blockquote>{original}</blockquote><p>{finding.suggestion}</p>
+      <p className="fine">{artifact.path}:{line}</p><blockquote>{original}</blockquote><p>{presentation(language).findingSuggestion(finding)}</p>
       <div aria-live="polite">{clarification && <div className="clarification">
         <h3>{t(language, clarificationHeading[clarification.kind])}</h3>
         {clarification.kind === 'question' && <p><strong>{clarification.question}</strong></p>}

@@ -109,7 +109,7 @@ for (const es of [false, true]) {
     await expect(scope).toHaveValue('');
     await scope.selectOption('specs/other');
     await expect(editor).toHaveValue(otherSource);
-    const finding = page.getByRole('button').filter({ hasText: 'Unbounded wording:' });
+    const finding = page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' });
     await expect(finding).toContainText('specs/other/spec.md:1');
     const scopedDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Artifacts', exact: true }).click();
@@ -129,7 +129,7 @@ for (const es of [false, true]) {
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     await page.locator('input[type=file]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
-    const trigger = page.getByRole('button').filter({ hasText: /Unbounded wording:.*(?:as needed|cuando sea necesario)/ });
+    const trigger = page.getByRole('button').filter({ hasText: /(?:Unbounded wording|Expresión sin límite):.*(?:as needed|cuando sea necesario)/ });
     await trigger.focus();
     await page.keyboard.press('Enter');
     const editor = page.getByRole('textbox', { name: es ? 'Editor del texto fuente' : 'Source text editor' });
@@ -141,7 +141,7 @@ for (const es of [false, true]) {
     await expect(editor).toHaveValue(source);
     await expect(wording).toHaveValue(source.split('\n')[2]);
 
-    await page.getByRole('button').filter({ hasText: /Unbounded wording:.*(?:fast|rápido)/ }).click();
+    await page.getByRole('button').filter({ hasText: /(?:Unbounded wording|Expresión sin límite):.*(?:fast|rápido)/ }).click();
     const abstention = page.getByRole('heading', { name: es ? 'Sin pregunta de aclaración' : 'No clarification question', exact: true });
     await expect(abstention).toBeVisible();
     await expect(question).toHaveCount(0);
@@ -172,7 +172,7 @@ for (const es of [false, true]) {
     await expect(page.getByRole('button', { name: 'Switch to Spanish', exact: true })).toBeFocused();
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     await page.locator('input[type=file]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
-    const finding = page.getByRole('button').filter({ hasText: 'Unbounded wording:' });
+    const finding = page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' });
     await expect(finding).toHaveCount(1);
     // Enter activates the finding and moves focus to the exact source line.
     await finding.focus();
@@ -902,8 +902,8 @@ test('the Spanish view translates the header, dimensions, practices, roles and c
   await expect(page.getByText('Plugin + visor integrado', { exact: true })).toBeVisible();
 });
 
-// #98a: interface text the Spanish view must not show. English catalog strings that differ in Spanish
-// and have no placeholders; matched exactly against interface elements, so engine prose and file text are ignored.
+// #98a: interface text the Spanish view must not show. English catalog strings that differ in Spanish, matched exactly
+// against interface elements, so file text is ignored. 98b (#98) adds the engine's finding, reason and suggestion text.
 const englishChrome = async () => {
   const leaves = (tree: object, out: Record<string, string> = {}, prefix = ''): Record<string, string> => {
     for (const [key, value] of Object.entries(tree)) typeof value === 'string' ? out[prefix + key] = value : leaves(value, out, prefix + key + '.');
@@ -912,12 +912,12 @@ const englishChrome = async () => {
   const [en, es] = await Promise.all(['en', 'es'].map(async name => leaves(JSON.parse(await readFile(`src/locales/${name}.json`, 'utf8')))));
   // A message with placeholders matches as a pattern; it is English only if the Spanish pattern does not also match.
   const pattern = (text: string) => new RegExp('^' + text.split(/\{\{\s*\w+\s*\}\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?') + '$');
-  const messages = Object.entries(en).filter(([key, text]) => key.startsWith('ui.') && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
+  const messages = Object.entries(en).filter(([key, text]) => /^(?:ui|finding|reason|fix)\./.test(key) && key !== 'reason.not-applicable' && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
   return (text: string) => /\{\{\s*\w+\s*\}\}/.test(text) || messages.some(([english, spanish]) => english.test(text) && !spanish.test(text));
 };
 // Every visible text node and labelling attribute outside document content (file text, evidence, engine findings).
 const chromeTexts = (page: import('@playwright/test').Page) => page.evaluate(() => {
-  const content = '.finding, blockquote, textarea, pre, code, .file-list strong, .finding-meta';
+  const content = '.decision-text, blockquote, textarea, pre, code, .file-list strong, .finding-meta';
   const texts: string[] = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {

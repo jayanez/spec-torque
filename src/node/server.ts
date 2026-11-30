@@ -16,6 +16,7 @@ import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
 import { bindWorkspace } from './scoped-review.js';
 import { ArchiveError } from '../web/archive.js';
+import { BuilderError } from '../core/builder.js';
 import { parseSet, builderSchema, proposalSchema, rewriteSchema, scopedExportSchema, scopedSelection } from './schemas.js';
 const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 class RequestTooLarge extends Error {}
@@ -40,7 +41,7 @@ export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
  */
 export function errorBody(error: unknown): { error: string; reason?: string } {
   const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
-  const reason = error instanceof ScopeError ? error.reason : error instanceof ArchiveError ? error.code : undefined;
+  const reason = error instanceof ScopeError ? error.reason : error instanceof ArchiveError || error instanceof BuilderError ? error.code : undefined;
   return { error: message, ...(reason ? { reason } : {}) };
 }
 

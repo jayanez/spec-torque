@@ -9,7 +9,7 @@ import { analyze } from '../../src/core/analyze.js';
 import { readScope } from '../../src/node/workspace.js';
 import { indexWorkspace } from '../../src/node/scope.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
-import { dimensionsLine, findingCard, summaryLine } from '../../src/core/presentation.js';
+import { dimensionsLine, presentation, summaryLine } from '../../src/core/presentation.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
 
 // The Codex viewer inside a minimal MCP Apps host: it answers initialize and assess_worktree.
@@ -62,15 +62,17 @@ for (const locale of ['en-US', 'es-ES']) test(`${locale} Codex viewer shows the 
     await expect(scope.locator('option')).toHaveText([es ? 'Todos los documentos' : 'All documents', es ? 'Cambiado en esta rama' : 'Changed on this branch', 'specs/001-a', 'specs/002-b', 'specs/003-c']);
     await scope.selectOption('specs/002-b');
     await expect(scope).toHaveValue('specs/002-b');
-    // The Spanish view translates the fixed prefixes of the shared English lines.
-    const local = (line: string) => es ? line.replace(/^Finding (\d+) of (\d+)/, 'Hallazgo $1 de $2').replace(/^Evidence: /, 'Evidencia: ').replace(/^Fix: /, 'Corrección: ') : line;
-    await expect(es ? viewer.getByText(/ · \d+ hallazgos? · \d+ decisi.+ · motor \d/) : viewer.getByText(summaryLine(expected), { exact: true })).toBeVisible();
+    // 98b (#98): the viewer shows the shared presentation text, engine messages included, in its language.
+    const { findingCard, summaryLine: localSummary } = presentation(es ? 'es' : 'en');
+    await expect(viewer.getByText(localSummary(expected), { exact: true })).toBeVisible();
     await expect(viewer.getByText(dimensionsLine(expected), { exact: true })).toBeVisible();
-    const [heading, location, , evidence, fix] = findingCard(expected, 0).map(local);
+    const [heading, location, message, evidence, fix] = findingCard(expected, 0);
     await expect(viewer.getByText(heading, { exact: true })).toBeVisible();
     await expect(viewer.getByText(location, { exact: true })).toBeVisible();
     await expect(viewer.getByText(evidence, { exact: true })).toBeVisible();
     await expect(viewer.getByText(fix, { exact: true })).toBeVisible();
+    await expect(viewer.getByText(message, { exact: true })).toBeVisible();
+    if (es) expect(message).not.toBe(expected.findings[0].message);
     // #134: an incomplete assessment states no reachable maximum in either language. The 002-b finding location
     // above proves this is 002-b's report, not the initial all-documents one.
     await expect(viewer.getByText(es ? /^Evaluación incompleta · / : /^Incomplete assessment · /)).toBeVisible();
@@ -80,7 +82,7 @@ for (const locale of ['en-US', 'es-ES']) test(`${locale} Codex viewer shows the 
     await expect(previous).toBeDisabled();
     for (let i = 1; i < expected.findings.length; i++) {
       await next.click();
-      await expect(viewer.getByText(local(findingCard(expected, i)[0]), { exact: true })).toBeVisible();
+      await expect(viewer.getByText(findingCard(expected, i)[0], { exact: true })).toBeVisible();
     }
     await expect(next).toBeDisabled();
     await expect(previous).toBeEnabled();

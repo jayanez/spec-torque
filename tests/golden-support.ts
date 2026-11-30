@@ -6,7 +6,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { analyze, buildArtifacts, clarifyE12, classifyArtifact, markdownReport } from '../src/core.js';
-import { spanishLine } from '../integrations/codex/spanish.js';
 import { dimensionsLine, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine } from '../src/core/presentation.js';
 import { dimensionLines, terminalSummary } from '../src/integration.js';
 import type { ArtifactSet, Assessment, BuilderAnswers } from '../src/core/types.js';
@@ -17,6 +16,15 @@ async function folder(name: string): Promise<ArtifactSet> {
   const paths = (await readdir(base, { recursive: true, withFileTypes: true })).filter(e => e.isFile()).map(e => join(e.parentPath, e.name).slice(base.length + 1)).sort();
   return { name, artifacts: await Promise.all(paths.map(async p => classifyArtifact(p, await readFile(join(base, p), 'utf8')))) };
 }
+
+/**
+ * The Codex viewer's Spanish lines before 98b (integrations/codex/spanish.ts, deleted by 98b), frozen here so the
+ * golden capture and tests/presentation.test.ts can check presentation('es') against them.
+ */
+export const spanishLine = (line: string) => line
+  .replace(/^Finding (\d+) of (\d+)/, 'Hallazgo $1 de $2').replace(/^Evidence: /, 'Evidencia: ').replace(/^Fix: /, 'Corrección: ')
+  .replace(/^Incomplete assessment/, 'Evaluación incompleta').replace(/ \(highest reachable (\d+)\)/, ' (máximo alcanzable $1)').replace(/ (\d+) findings?/, (_, n) => ` ${n} hallazgo${n === '1' ? '' : 's'}`)
+  .replace(/ (\d+) open decisions?/, (_, n) => ` ${n} decisi${n === '1' ? 'ón pendiente' : 'ones pendientes'}`).replace(/ · engine /, ' · motor ');
 
 /** The assessment without its creation time. */
 export const stable = (a: Assessment) => ({ ...a, createdAt: undefined });

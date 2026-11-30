@@ -1,6 +1,8 @@
 # 98b: engine message codes (design)
 
-Status: proposed, not implemented. This is part b of [#98](https://github.com/jayanez/spec-torque/issues/98). Part a landed in [#139](https://github.com/jayanez/spec-torque/pull/139): typed EN/ES UI catalogs in `src/locales/*.json`, read through `src/core/i18n.ts`. The error banners landed in [#148](https://github.com/jayanez/spec-torque/pull/148). Engine-impacting work is scheduled after the stable release on 2026-12-11. This document was prepared before that date, so nothing in it is merged.
+Status: implemented on the 98b branch (stacked on #153), with the maintainer's answers: schema 1.1 with `ENGINE_VERSION` unchanged; `<practiceId>.<slug>` and `reason.*` as a versioned public contract; builder text byte-identical; `language` for `export_report` stays CLI-only; both catalogs in every bundle. Not merged before 2026-12-12 (#154).
+
+Original status: proposed, not implemented. This is part b of [#98](https://github.com/jayanez/spec-torque/issues/98). Part a landed in [#139](https://github.com/jayanez/spec-torque/pull/139): typed EN/ES UI catalogs in `src/locales/*.json`, read through `src/core/i18n.ts`. The error banners landed in [#148](https://github.com/jayanez/spec-torque/pull/148). Engine-impacting work is scheduled after the stable release on 2026-12-11. This document was prepared before that date, so nothing in it is merged.
 
 Written against `develop` at `ea001ef` (engine `0.1.21`, rubric `epic-heuristic-1`, schema `1.0`).
 

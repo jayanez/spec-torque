@@ -330,5 +330,259 @@
     "tasks": "tareas",
     "instructions": "instrucciones",
     "context": "contexto"
+  },
+  "finding": {
+    "E1": {
+      "2": {
+        "unbounded-wording": {
+          "message": "Expresión sin límite: «{{term}}».",
+          "suggestion": "Especifica el comportamiento observable y sus condiciones. Pregunta por cualquier límite que falte."
+        }
+      },
+      "3": {
+        "pronoun-subject": {
+          "message": "El sujeto depende de un pronombre.",
+          "suggestion": "Nombra el actor o el componente responsable."
+        }
+      }
+    },
+    "I1": {
+      "2": {
+        "missing-identifier": {
+          "message": "El requisito no tiene un identificador estable.",
+          "suggestion": "Asigna un ID de requisito estable y referéncialo desde las tareas."
+        },
+        "duplicate-identifier": {
+          "message": "Identificador de requisito duplicado: {{id}}.",
+          "suggestion": "Asigna ID distintos a obligaciones distintas dentro de esta funcionalidad."
+        }
+      }
+    },
+    "E2": {
+      "1": {
+        "compound-obligation": {
+          "message": "Esta afirmación puede contener obligaciones independientes.",
+          "suggestion": "Comprueba si las obligaciones pueden fallar por separado; si es así, divídelas."
+        }
+      }
+    },
+    "I2": {
+      "3": {
+        "undefined-reference": {
+          "message": "La referencia {{id}} no tiene definición en las especificaciones aportadas.",
+          "suggestion": "Corrige la referencia o incluye la especificación que la define."
+        },
+        "opposite-obligations": {
+          "message": "Hay obligaciones opuestas que describen el mismo comportamiento.",
+          "suggestion": "Resuelve el conflicto con {{path}}:{{line}}."
+        }
+      }
+    },
+    "P2": {
+      "5": {
+        "open-decision": {
+          "message": "Decisión de producto sin resolver",
+          "suggestion": "Registra la decisión de producto explícita. Usa el editor de fuentes para introducir los nuevos valores aprobados."
+        }
+      }
+    }
+  },
+  "reason": {
+    "not-applicable": "{{reason}}",
+    "select-one-feature": "Selecciona una funcionalidad para evaluar la completitud de los documentos complementarios y la coherencia entre artefactos.",
+    "missing-roles": "No evaluada: aporta artefactos de tipo {{roles}}.",
+    "check-satisfied": "La comprobación determinista se cumple; una revisión semántica aún puede encontrar carencias.",
+    "signals-found": "Se encontraron señales textuales. Su presencia no demuestra completitud ni corrección.",
+    "no-evidence": "Esta comprobación no encontró evidencia en los artefactos aportados."
+  },
+  "fix": {
+    "E1": {
+      "1": "Registra las decisiones sin resolver como preguntas concretas, o indica explícitamente que no queda ninguna.",
+      "2": "Indica el resultado medible y las condiciones de operación; pregunta por los valores desconocidos.",
+      "3": "Define los términos del dominio y enumera los valores admitidos.",
+      "4": "Usa DEBE, DEBERÍA o PUEDE de forma intencionada y coherente; conserva la obligación elegida.",
+      "5": "Indica las exclusiones explícitas y los límites de la verificación."
+    },
+    "E2": {
+      "1": "Separa las obligaciones independientes y mantén juntas las condiciones de una misma obligación.",
+      "2": "Registra cada hecho de diseño como una afirmación separada en el plan.",
+      "3": "Da a cada riesgo, supuesto o caso límite su propia entrada.",
+      "4": "Define un comportamiento por escenario y un concepto por definición.",
+      "5": "Indica las obligaciones de seguridad y privacidad aplicables como requisitos separados y comprobables."
+    },
+    "E3": {
+      "1": "Vincula cada requisito con criterios de aceptación observables.",
+      "2": "Describe un método ejecutable o manual para comprobar cada resultado.",
+      "3": "Cubre los escenarios normales, excepcionales y de límite.",
+      "4": "Indica qué evidencia se necesita para dar por completa la verificación."
+    },
+    "P1": {
+      "1": "Declara las dependencias y los supuestos, incluida su ausencia explícita cuando corresponda.",
+      "2": "Documenta las restricciones que afectan a las soluciones viables.",
+      "3": "Vincula cada dependencia o riesgo con el requisito o la tarea a la que afecta.",
+      "4": "Indica cómo se comprueban las dependencias y qué ocurre cuando fallan."
+    },
+    "P2": {
+      "1": "Identifica los actores, las capacidades y el alcance previstos; la completitud sigue necesitando una revisión del dominio.",
+      "2": "Describe las entradas no válidas, los fallos, los estados vacíos y las exclusiones relevantes.",
+      "3": "Describe las expectativas operativas y no funcionales aplicables.",
+      "4": "Describe un orden de entrega y sus requisitos previos.",
+      "5": "Haz seguimiento de las preguntas sin responder hasta registrar una decisión y un responsable."
+    },
+    "I1": {
+      "1": "Organiza los documentos por propósito con encabezados reconocibles.",
+      "2": "Da a cada requisito un identificador estable y único.",
+      "3": "Declara la convención del documento y valídala."
+    },
+    "I2": {
+      "1": "Usa un glosario compartido y nombres de dominio coherentes.",
+      "2": "Mantén coherentes la sintaxis de los identificadores y las referencias.",
+      "3": "Referencia los identificadores de requisitos desde los planes y las tareas, y después revisa su concordancia semántica.",
+      "4": "Usa una organización predecible en los artefactos relacionados."
+    },
+    "I3": {
+      "1": "Agrupa la información en secciones navegables con encabezados significativos.",
+      "2": "Enlaza las especificaciones, los planes y las tareas relacionados.",
+      "3": "Explica el propósito del producto e incluye un ejemplo concreto."
+    },
+    "C1": {
+      "1": "Indica el comportamiento requerido desde la perspectiva del usuario o del sistema.",
+      "2": "Mantén el comportamiento identificable y sitúa las decisiones de implementación en artefactos de apoyo.",
+      "3": "Vincula las tareas con los requisitos que implementan."
+    },
+    "C2": {
+      "1": "Documenta en el plan el contexto técnico y la compatibilidad requerida.",
+      "2": "Divide la entrega en tareas que se puedan comprobar por separado.",
+      "3": "Registra los ID de requisito que atiende cada tarea; los enlaces por sí solos no demuestran la implementación.",
+      "4": "Describe los contratos de datos o de interfaz relevantes y los requisitos de evolución."
+    }
+  },
+  "report": {
+    "title": "Informe de SpecTorque: {{name}}",
+    "revision": "Revisión: `{{id}}`",
+    "versions": "Motor: {{engine}} · Rúbrica: {{rubric}}",
+    "translated": "Informe traducido. El registro canónico es la evaluación JSON (`spectorque analyze --json`), en inglés.",
+    "scoreIncomplete": "Puntuación: incompleta ({{assessed}}/10 dimensiones evaluadas)",
+    "score": "Puntuación: {{score}}/{{maximum}} · máximo alcanzable en este alcance: {{reachable}}",
+    "disclaimer": "Es una heurística basada en evidencia, no una puntuación de los autores de EPIC, una certificación ISO ni una predicción de la corrección del software. La mayoría de las prácticas llegan como mucho a parcial, así que el máximo alcanzable está por debajo de {{maximum}} y depende de las prácticas que apliquen.",
+    "dimensions": "Dimensiones",
+    "practices": "Prácticas",
+    "findings": "Hallazgos",
+    "decisions": "Decisiones pendientes",
+    "notAssessed": "no evaluada",
+    "next": "Siguiente: {{suggestion}}",
+    "noDecisions": "No se detectaron marcadores explícitos de aclaración; esto no demuestra completitud.",
+    "status": {
+      "supported": "cubierta",
+      "partial": "parcial",
+      "missing": "ausente",
+      "unknown": "desconocida",
+      "not_applicable": "no aplicable"
+    },
+    "severity": {
+      "error": "error",
+      "warning": "aviso",
+      "info": "información"
+    }
+  },
+  "presentation": {
+    "disclaimer": "Evidencia heurística, no un certificado de corrección.",
+    "labels": {
+      "selectScope": "Selecciona el alcance",
+      "selectFinding": "Selecciona un hallazgo",
+      "allDocuments": "Todos los documentos",
+      "changed": "Cambiado en esta rama",
+      "folder": "Carpeta · ",
+      "other": "Otros · ",
+      "reviewChange": "Revisar cambio",
+      "applyChange": "Aplicar el cambio revisado",
+      "rejectProposal": "Rechazar propuesta"
+    },
+    "replacement": "Texto de reemplazo para la línea {{line}}",
+    "incomplete": "Evaluación incompleta",
+    "score": "{{score}}/{{maximum}} (máximo alcanzable {{reachable}})",
+    "findings_one": "{{count}} hallazgo",
+    "findings_other": "{{count}} hallazgos",
+    "decisions_one": "{{count}} decisión pendiente",
+    "decisions_other": "{{count}} decisiones pendientes",
+    "engine": "motor {{version}}",
+    "findingHeading": "Hallazgo {{n}} de {{total}} · {{practice}} · {{severity}}",
+    "evidence": "Evidencia: «{{text}}»",
+    "fix": "Corrección: {{suggestion}}",
+    "workbench": "Banco de trabajo: {{url}}",
+    "workbenchOpensOn": "Banco de trabajo: {{url}} — se abre en {{scope}}",
+    "notAssessed": "no evaluada"
+  },
+  "document": {
+    "heading": {
+      "purpose": "Objetivo",
+      "actors": "Actores",
+      "requirements": "Requisitos",
+      "acceptance": "Criterios de aceptación",
+      "outOfScope": "Fuera de alcance",
+      "exceptional": "Comportamiento excepcional",
+      "security": "Seguridad y privacidad",
+      "openQuestions": "Decisiones pendientes",
+      "technicalContext": "Contexto técnico",
+      "dependencies": "Dependencias",
+      "delivery": "Entrega",
+      "dataModel": "Modelo de datos",
+      "definitionOfDone": "Definición de terminado",
+      "verification": "Método de verificación"
+    },
+    "title": {
+      "plan": "Plan",
+      "tasks": "Tareas"
+    },
+    "link": {
+      "specification": "Especificación",
+      "tasks": "Tareas"
+    },
+    "prompt": {
+      "actors": "¿Quién utiliza el sistema?",
+      "success": "¿Qué resultado observable demuestra cada requisito?",
+      "exclusions": "¿Qué se excluye explícitamente?",
+      "failures": "¿Qué ocurre ante fallos y datos inválidos?",
+      "privacy": "¿Qué datos y obligaciones de seguridad son aplicables?",
+      "dependencies": "¿Qué dependencias y supuestos deben cumplirse?",
+      "architecture": "Elegir arquitectura y restricciones técnicas.",
+      "dataModel": "Definir los contratos de datos aplicables.",
+      "verification": "Indicar comandos o comprobaciones manuales."
+    },
+    "noOpenQuestions": "Sin decisiones pendientes declaradas. Revisar con el responsable del producto.",
+    "implement": "Implementar y verificar",
+    "done": "Cada requisito tiene evidencia de verificación y las decisiones que afecten al trabajo están resueltas.",
+    "unresolved": {
+      "acceptance": "Acceptance outcomes",
+      "exclusions": "Scope exclusions",
+      "dependencies": "Dependencies",
+      "failures": "Failure behavior",
+      "privacy": "Security and privacy applicability"
+    },
+    "missingAnswers": "Indica nombre, objetivo y al menos un comportamiento."
+  },
+  "clarify": {
+    "reason": {
+      "named-option": "La palabra resaltada identifica una opción en este requisito.",
+      "unsupported": "El texto citado no identifica la decisión con suficiente precisión para formular una pregunta.",
+      "already-specified": "La evidencia citada ya especifica esta decisión.",
+      "conflicting-evidence": "Las fuentes citadas dan valores distintos para la misma decisión. Revísalas juntas.",
+      "ambiguous-reference": "Más de un requisito vigente define este identificador en la misma funcionalidad.",
+      "owner-unavailable": "La evidencia vinculada indica que falta designar al responsable o que no está disponible.",
+      "open": "La evidencia deja esta decisión abierta."
+    },
+    "question": {
+      "bound-and-measurement": "¿Qué tiempo máximo se admite y qué eventos marcan el inicio y el fin de su medición?",
+      "bound": "¿Qué tiempo máximo se admite en las condiciones de medición citadas?",
+      "measurement": "¿Qué eventos marcan el inicio y el fin de la medición del tiempo transcurrido?",
+      "bound-and-start": "¿Qué tiempo máximo se admite y qué evento inicia su medición?",
+      "bound-and-end": "¿Qué tiempo máximo se admite y qué evento pone fin a su medición?",
+      "measurement-start": "¿Qué evento inicia la medición del tiempo transcurrido?",
+      "measurement-end": "¿Qué evento pone fin a la medición del tiempo transcurrido?",
+      "trigger": "¿Qué evento o condición debe activar la retirada descrita aquí?",
+      "behavior": "¿Qué comportamiento observable demostraría que se ha producido la adaptación en las condiciones indicadas?",
+      "criterion": "¿Qué criterio observable permitiría determinar si esta acción es suficientemente fácil?",
+      "disappearance": "¿Qué evento o condición debe hacer que desaparezca?"
+    }
   }
 }

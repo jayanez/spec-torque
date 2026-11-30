@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze, classifyArtifact } from '../src/core.js';
-import { DISCLAIMER, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine, workbenchUrl } from '../src/core/presentation.js';
+import { DISCLAIMER, presentation, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine, workbenchUrl } from '../src/core/presentation.js';
 import { choiceScope, scopeChoices, scopeValue, terminalSummary, type HostScope } from '../src/integration.js';
 import { listFeatures } from '../src/core/artifacts.js';
 import { markdownReport } from '../src/core/report.js';
-import { spanishLine } from '../integrations/codex/spanish.js';
+import { spanishLine } from './golden-support.js';
 import * as pane from '../integrations/claude/hooks/text.js';
 
 const sample = () => analyze({ name: 'Sample', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] });
@@ -31,6 +31,42 @@ test('the Codex viewer Spanish text matches the shared English score text', asyn
   for (const line of [summaryLine, pane.summaryLine]) {
     assert.equal(spanishLine(line({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 decisiones pendientes · motor ${a.engineVersion}`);
   }
+});
+
+// 98b (#98): presentation('es') replaces the Codex translation and keeps its fixed text; only engine messages change.
+test("presentation('es') reproduces the Codex Spanish fixed text and translates coded messages", async () => {
+  const a = await sample();
+  const es = presentation('es');
+  const scored = { ...a, summary: { ...a.summary, score: 12 } };
+  assert.equal(es.scoreText(scored), spanishLine(scoreText(scored)));
+  assert.equal(es.scoreText({ ...a, summary: { ...a.summary, score: null } }), 'Evaluación incompleta');
+  for (const findings of [a.findings, a.findings.slice(0, 1)]) for (const decisions of [[], a.findings[0].evidence, [...a.findings[0].evidence, ...a.findings[0].evidence]]) {
+    const view = { ...scored, findings, decisions };
+    assert.equal(es.summaryLine(view), spanishLine(summaryLine(view)));
+  }
+  for (let i = 0; i < a.findings.length; i++) {
+    const [heading, location, , evidence, fix] = es.findingCard(a, i);
+    const english = findingCard(a, i).map(spanishLine);
+    assert.deepEqual([heading, location, evidence], [english[0], english[1], english[3]]);
+    assert.ok(fix.startsWith('Corrección: ') && fix !== english[4], fix);
+    assert.notEqual(es.findingText(a.findings[i]), a.findings[i].message);
+  }
+  for (const key of Object.keys(presentation('en')) as (keyof ReturnType<typeof presentation>)[]) assert.ok(key in es, key);
+});
+
+test('a record without a code, or with an unknown one, keeps its stored English text', async () => {
+  const a = await sample();
+  const es = presentation('es');
+  const f = a.findings[0];
+  const legacy = { ...f, code: undefined, params: undefined };
+  assert.equal(es.findingText(legacy), f.message);
+  assert.equal(es.findingSuggestion(legacy), f.suggestion);
+  assert.equal(es.findingText({ ...f, code: 'X9.9.from-a-later-engine' }), f.message);
+  const p = a.practices[0];
+  assert.equal(es.reasonText({ reason: p.reason }), p.reason);
+  assert.equal(es.reasonText({ ...p, reasonCode: 'reason.from-a-later-engine' }), p.reason);
+  assert.equal(es.suggestionText({ id: p.id, suggestion: p.suggestion }), p.suggestion);
+  assert.notEqual(es.reasonText(p), p.reason);
 });
 
 test('findingCard labels the position, practice, severity, location, evidence and fix', async () => {
