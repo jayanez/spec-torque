@@ -217,13 +217,23 @@ async function openPane(ui) {
 }
 // No background maintenance or gc after the commit: its lock files would race with the no-writes snapshot.
 const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
+/**
+ * Every work-tree file's digest. A repository's `.git` is left out: git creates and removes lock files there on its own
+ * (background maintenance), so its state is compared through `git status --porcelain` instead.
+ */
 async function snapshot(root) {
-  const entries = await readdir(root, { recursive: true, withFileTypes: true });
   const result = {};
-  for (const entry of entries.filter(entry => entry.isFile())) {
-    const path = join(entry.parentPath, entry.name);
-    result[relative(root, path).split(sep).join('/')] = createHash('sha256').update(await readFile(path)).digest('hex');
+  let repository = false;
+  async function walk(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const full = join(directory, entry.name);
+      if (entry.name === '.git' && directory === root) { repository = true; continue; }
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.isFile()) result[relative(root, full).split(sep).join('/')] = createHash('sha256').update(await readFile(full)).digest('hex');
+    }
   }
+  await walk(root);
+  if (repository) result['(git status)'] = (await run('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: root, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })).stdout;
   return result;
 }
 const expected = async (root, feature) => analyze(selectFeature(await discoverWorkspace(root), feature));
