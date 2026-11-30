@@ -118,10 +118,15 @@ archivo ya no coincide con el hash evaluado.
 sesión, copia su dirección e indica el alcance que hay que seleccionar; se detiene
 al cerrarlo, al cerrar el panel o al terminar la sesión. Pulsarlo mientras arranca
 cancela ese arranque.
-`npm run qualify:claude -- "$(which claude)" artifacts/spectorque-claude-<versión>.zip <node_modules>`
+`SPECTORQUE_CLAUDE_ISOLATED=1 npm run qualify:claude -- "$(which claude)" artifacts/spectorque-claude-<versión>.zip <node_modules>`
 recorre el ZIP instalado en un cliente real (EN/ES, alcance, rechazo, aplicación,
 fuente obsoleta, traspaso, errores e instalación por marketplace) sin enviar
 prompts al modelo.
+Con `SPECTORQUE_CLAUDE_ISOLATED=1` usa un perfil dentro de un directorio temporal
+que se borra al terminar; la evidencia queda en `.spec-torque/claude-*`.
+Sin esa variable usa tu perfil de Claude y acepta los diálogos de confianza, y
+Claude Code puede conservar en `~/.claude.json` (`projects`) entradas de los
+workspaces temporales ya borrados.
 También comprueba que el host conecta el servidor MCP del plugin y lista las tres
 skills, y llama a las seis herramientas MCP en EN/ES sin escribir archivos. El uso
 por Claude (skill `spec-review` y herramientas MCP) se comprueba aparte con un
