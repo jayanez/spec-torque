@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
-import { classifyPath, isSpecCandidate, listFeatures, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
+import { classifyPath, isSpecCandidate, listFeatures, READ_LIMIT, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
 
 /** Directory names never read as project input, in git and walk mode alike. */
 export const excludedNames = new Set(['.git', 'node_modules', 'dist', 'web-dist', 'coverage', '.venv', 'vendor', '.spec-torque', '.spectorque']);
@@ -150,6 +150,21 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   return { root, name: basename(root), mode, focus, entries, features: listFeatures(entries) };
 }
 
+/** Validates a base revision and resolves its merge-base with HEAD: the commit the current branch started from. */
+async function mergeBase(root: string, target: string): Promise<string> {
+  if (!/^[\w./@^~-]+$/.test(target) || target.startsWith('-')) throw new ScopeError('base', 'Invalid base revision.');
+  return (await git(root, ['merge-base', 'HEAD', target]).catch(cause => { throw new ScopeError('base', `Cannot find a merge-base with ${target}. Name another base branch.`, { cause }); })).trim();
+}
+
+/** Root-relative paths that differ between `commit` and the work tree, plus untracked paths. Renames count as a deletion and an addition. */
+export async function pathsChangedSince(root: string, commit: string): Promise<string[]> {
+  const changed = new Set([
+    ...lines0(await git(root, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z', '--relative', commit, '--', '.'])),
+    ...lines0(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.'])),
+  ]);
+  return [...changed].sort(byCodePoint);
+}
+
 /**
  * Root-relative paths changed on the current branch: committed since the merge-base with `base`,
  * plus uncommitted and untracked changes. `base` defaults to the remote default branch.
@@ -162,13 +177,56 @@ export async function changedPaths(root: string, base?: string): Promise<string[
     if (!remoteHead) throw new ScopeError('base', 'No default upstream branch found. Name a base branch: --changed --base develop on the CLI, base in MCP tools, or /spectorque --changed develop in host commands.');
     target = remoteHead;
   }
-  if (!/^[\w./@^~-]+$/.test(target) || target.startsWith('-')) throw new ScopeError('base', 'Invalid base revision.');
-  const mergeBase = (await git(root, ['merge-base', 'HEAD', target]).catch(cause => { throw new ScopeError('base', `Cannot find a merge-base with ${target}. Name another base branch.`, { cause }); })).trim();
-  const changed = new Set([
-    ...lines0(await git(root, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', '--relative', mergeBase, '--', '.'])),
-    ...lines0(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.'])),
-  ]);
-  return [...changed].sort(byCodePoint);
+  return pathsChangedSince(root, await mergeBase(root, target));
+}
+
+// ---- Change report (#130): the base side, read from git objects with the same hardening ----
+
+/** The base of a change report: the revision asked for and its merge-base with HEAD (a full SHA). */
+export interface ResolvedBase { requested: string; commit: string }
+export async function resolveBase(root: string, requested: string): Promise<ResolvedBase> {
+  if (!await gitWorkTree(root)) throw new ScopeError('git', 'A change report needs a git work tree.');
+  return { requested, commit: await mergeBase(root, requested) };
+}
+
+/** Root-relative paths that differ from HEAD on disk, plus untracked paths: the work-tree side cannot be named by a commit. */
+export const uncommittedPaths = (root: string) => pathsChangedSince(root, 'HEAD');
+
+/** A document in a commit: its path classification, blob ID and size in bytes. */
+export interface RevisionEntry extends PathClassification { blob: string; size: number }
+export interface RevisionIndex extends WorkspaceIndex { commit: string; entries: RevisionEntry[] }
+
+/**
+ * Lists a commit's Markdown candidates below the root with the work-tree filters (candidate names, fixed exclusions,
+ * framework templates, depth). Only blobs: a submodule (gitlink) is never crossed and a symbolic link never followed.
+ * Nothing is read; sizes come from the tree. `.spectorque.json` widens only the work tree, whose ignored files no commit holds.
+ */
+export async function indexRevision(root: string, commit: string): Promise<RevisionIndex> {
+  const entries: RevisionEntry[] = [];
+  for (const record of lines0(await git(root, ['ls-tree', '-r', '-z', '-l', commit, '--', '.']))) {
+    const tab = record.indexOf('\t');
+    const [mode, type, blob, size] = record.slice(0, tab).split(/\s+/);
+    const path = record.slice(tab + 1);
+    if (type !== 'blob' || mode === '120000' || !isSpecCandidate(path, true) || excludedPath(path)) continue;
+    if (path.split('/').length - 1 > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH} at base ${commit.slice(0, 7)}; choose a smaller workspace.`);
+    entries.push({ ...classifyPath(path), blob, size: Number(size) });
+  }
+  if (entries.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
+  entries.sort((a, b) => byCodePoint(a.path, b.path));
+  return { root, name: basename(root), mode: 'git', focus: null, commit, entries, features: listFeatures(entries) };
+}
+
+/** Reads selected documents of a commit with `git cat-file blob`, which applies no textconv, smudge or external filter. */
+export async function readRevision(root: string, commit: string, selected: RevisionEntry[]): Promise<{ path: string; content: string }[]> {
+  const at = `at base ${commit.slice(0, 7)}`;
+  if (selected.length > READ_LIMIT) throw new ScopeError('limit', `More than ${READ_LIMIT} artifacts in this scope ${at} (${selected.length}). Select a feature with --feature, or narrow with --path.`);
+  const large = selected.find(entry => entry.size > 1_000_000);
+  if (large) throw new ScopeError('size', `Artifact exceeds 1 MB ${at}: ${basename(large.path)}`);
+  const documents: { path: string; content: string }[] = [];
+  for (let i = 0; i < selected.length; i += 16) {
+    documents.push(...await Promise.all(selected.slice(i, i + 16).map(async entry => ({ path: entry.path, content: await git(root, ['cat-file', 'blob', entry.blob]) }))));
+  }
+  return documents;
 }
 
 /** Features with at least one changed non-instruction artifact. */

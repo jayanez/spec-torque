@@ -1,11 +1,6 @@
 // Change report (#130): `readChanges` / `compareChanges`, CLI `spectorque changes` and MCP `verify_changes`.
-// Contract: docs/design/130-change-report.md. The module does not exist yet, so the suite is skipped unless
-// SPECTORQUE_CHANGES_TESTS=1. Then every engine case fails because src/core/changes.ts is missing, and the CLI/MCP
-// case fails earlier with `Unknown command: changes`:
-//   SPECTORQUE_CHANGES_TESTS=1 npx tsx --test tests/changes.test.ts
-// When the module lands: import `compareChanges`, `CHANGE_LIMIT` and `readChanges` statically, take the types
-// from src/core/types.ts, and delete the local declarations, `api()` and the flag.
-import test, { type TestContext } from 'node:test';
+// Contract: docs/architecture.md, public contracts ("Change report").
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -13,54 +8,11 @@ import { promisify } from 'node:util';
 import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { indexWorkspace, ScopeError, type WorkspaceIndex } from '../src/node/scope.js';
+import { indexWorkspace, ScopeError } from '../src/node/scope.js';
+import { readChanges, type ChangeRequest } from '../src/node/workspace.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
-import type { ArtifactSet, Finding } from '../src/core/types.js';
-
-const ENABLED = process.env.SPECTORQUE_CHANGES_TESTS === '1';
-const skip = ENABLED ? false : 'change report not implemented yet (#130); run with SPECTORQUE_CHANGES_TESTS=1';
-const pending = (name: string, fn: (t: TestContext) => Promise<void>) => test(name, { skip }, fn);
-
-// ---- Expected contract (docs/design/130-change-report.md, "Report shape") ----
-type DefinitionChangeKind = 'added' | 'removed' | 'modified';
-interface DefinitionSide { path: string; line: number; text: string[] }
-interface DefinitionChange { id: string; feature: string; kind: DefinitionChangeKind; base: DefinitionSide | null; head: DefinitionSide | null }
-type CitationForm = 'direct' | 'range' | 'qualified';
-interface Citation { id: string; feature: string; form: CitationForm }
-interface ChangeCheck { path: string; line: number; text: string; cites: Citation[] }
-interface ChangeReport {
-  schemaVersion: '1.0';
-  base: { requested: string; commit: string; assessment: string };
-  head: { assessment: string; uncommitted: boolean };
-  engineVersion: string; rubricVersion: string;
-  scope: { features: string[]; paths: string[] | null };
-  definitions: DefinitionChange[];
-  checks: ChangeCheck[];
-  outOfScope: ChangeCheck[];
-  findings: { added: Finding[]; removed: Finding[] };
-  lines: { total: number; changed: number; impacted: number };
-  limit: string;
-}
-interface ChangeRequest { base: string; feature?: string | null; paths?: string[] }
-interface ChangeContext { base: { requested: string; commit: string }; uncommitted: boolean; scope: ChangeReport['scope']; changedOutside: string[] }
-interface ChangesApi {
-  compareChanges(base: ArtifactSet, head: ArtifactSet, context: ChangeContext): Promise<ChangeReport>;
-  CHANGE_LIMIT: string;
-  readChanges(index: WorkspaceIndex, request: ChangeRequest): Promise<ChangeReport>;
-}
-
-// Computed specifiers keep `tsc --noEmit` from resolving modules that do not exist yet.
-const modules = { core: new URL('../src/core/changes.ts', import.meta.url).href, workspace: new URL('../src/node/workspace.ts', import.meta.url).href };
-let loaded: Promise<ChangesApi> | undefined;
-function api(): Promise<ChangesApi> {
-  loaded ??= (async () => {
-    const core = await import(modules.core);
-    const workspace = await import(modules.workspace);
-    assert.equal(typeof workspace.readChanges, 'function', 'readChanges is not exported by src/node/workspace.ts (#130)');
-    return { compareChanges: core.compareChanges, CHANGE_LIMIT: core.CHANGE_LIMIT, readChanges: workspace.readChanges };
-  })();
-  return loaded;
-}
+import { CHANGE_LIMIT, CHANGED_ONLY_LIMIT, compareChanges } from '../src/core/changes.js';
+import type { ArtifactSet, ChangeCheck, ChangeReport, Citation } from '../src/core/types.js';
 
 // ---- Fixtures: one feature (spec, plan, tasks, validation plan) plus a second spec for SPEC-002 citations ----
 const exec = promisify(execFile);
@@ -198,7 +150,6 @@ async function withRepository(language: Language, fn: (repo: { root: string; bas
   try { await fn(repo); } finally { await rm(repo.root, { recursive: true, force: true }); }
 }
 async function report(root: string, request: ChangeRequest) {
-  const { readChanges } = await api();
   return readChanges(await indexWorkspace(root), request);
 }
 const at = (path: string, line: number, cites: Citation[]) => ({ path, line, cites });
@@ -207,7 +158,7 @@ const direct = (id: string, feature = BOOKING): Citation => ({ id, feature, form
 
 // ---- Done when (#130) ----
 
-pending('a changed definition turns each untouched line that cites it into a check', async () => {
+test('a changed definition turns each untouched line that cites it into a check', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.fr002.en);
     const result = await report(root, { base, feature: BOOKING });
@@ -221,13 +172,12 @@ pending('a changed definition turns each untouched line that cites it into a che
       { path: TASKS, line: 4, text: '- [ ] T002 Implement the CSV export (FR-002).', cites: [direct('FR-002')] },
     ]);
     assert.deepEqual(result.lines, { total: 31, changed: 1, impacted: 2 });
-    const { CHANGE_LIMIT } = await api();
     assert.equal(result.limit, CHANGE_LIMIT);
     assert.match(result.limit, /unchanged text that cites no changed ID is not verified/);
   });
 });
 
-pending('renumbering reports the reused ID as modified, the vanished ID as removed, and checks citations of both', async () => {
+test('renumbering reports the reused ID as modified, the vanished ID as removed, and checks citations of both', async () => {
   await withRepository('en', async ({ root, base }) => {
     // FR-002 is deleted and FR-003 takes its number; plan and tasks are not touched.
     const spec = await readFile(join(root, SPEC), 'utf8');
@@ -246,7 +196,7 @@ pending('renumbering reports the reused ID as modified, the vanished ID as remov
   });
 });
 
-pending('a range that contains a changed ID is a check citing only that ID, as a range', async () => {
+test('a range that contains a changed ID is a check citing only that ID, as a range', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.sc002.en);
     const result = await report(root, { base, feature: BOOKING });
@@ -256,11 +206,11 @@ pending('a range that contains a changed ID is a check citing only that ID, as a
   });
 });
 
-pending('a cross-spec citation is a qualified check when its target feature is in scope', async () => {
+test('a cross-spec citation is a qualified check when its target feature is in scope', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.payments.en);
     const result = await report(root, { base, paths: ['specs'] });
-    assert.deepEqual(result.scope, { features: [BOOKING, PAYMENTS], paths: ['specs'] });
+    assert.deepEqual(result.scope, { mode: 'paths', features: [BOOKING, PAYMENTS], paths: ['specs'] });
     assert.deepEqual(result.definitions.map(d => [d.feature, d.id, d.kind]), [[PAYMENTS, 'FR-001', 'modified']]);
     // Only the qualified line: the booking feature's own FR-001 did not change.
     assert.deepEqual(result.checks, [{ path: PLAN, line: 6, text: 'Refunds reuse SPEC-002 FR-001.', cites: [{ id: 'FR-001', feature: PAYMENTS, form: 'qualified' }] }]);
@@ -268,27 +218,44 @@ pending('a cross-spec citation is a qualified check when its target feature is i
   });
 });
 
-pending('a cross-spec citation of a changed feature outside the scope is listed as out of scope, not as a check', async () => {
+test('a cross-spec citation of a changed feature outside the scope is listed as out of scope, not as a check', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.payments.en);
     const result = await report(root, { base, feature: BOOKING });
-    assert.deepEqual(result.scope, { features: [BOOKING], paths: null });
+    assert.deepEqual(result.scope, { mode: 'feature', features: [BOOKING], paths: null });
     assert.deepEqual(result.definitions, []);
     assert.deepEqual(result.checks, []);
     assert.deepEqual(result.outOfScope, [{ path: PLAN, line: 6, text: 'Refunds reuse SPEC-002 FR-001.', cites: [{ id: 'FR-001', feature: PAYMENTS, form: 'qualified' }] }]);
   });
 });
 
-pending('without feature or paths, the scope is the features changed since the base', async () => {
+test('without feature or paths, the whole work tree is read when each side fits one read, so an unchanged feature citing a changed one is checked', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.payments.en);
     const result = await report(root, { base });
-    assert.deepEqual(result.scope, { features: [PAYMENTS], paths: null });
+    assert.deepEqual(result.scope, { mode: 'all', features: [BOOKING, PAYMENTS], paths: null });
     assert.deepEqual(result.definitions.map(d => [d.feature, d.id, d.kind]), [[PAYMENTS, 'FR-001', 'modified']]);
+    // The booking feature did not change, and its SPEC-002 citation is still read.
+    assert.deepEqual(positions(result.checks), [at(PLAN, 6, [{ id: 'FR-001', feature: PAYMENTS, form: 'qualified' }])]);
+    assert.equal(result.limit, CHANGE_LIMIT);
   });
 });
 
-pending('a Dependencies field that cites a changed task is a check', async () => {
+test('without feature or paths, a side over 500 documents reads only the changed features and says what it did not verify', async () => {
+  await withRepository('en', async ({ root }) => {
+    const notes: Record<string, string> = { 'specs/003-notes/spec.md': '# Notes\n\n- FR-001: The system MUST keep notes.\n' };
+    for (let i = 0; i < 500; i++) notes[`specs/003-notes/notes/spec-${String(i).padStart(3, '0')}.md`] = `# Note ${i}\n`;
+    const base = await extend(root, notes);
+    await edit(root, EDITS.payments.en);
+    const result = await report(root, { base });
+    assert.deepEqual(result.scope, { mode: 'changed', features: [PAYMENTS], paths: null });
+    assert.deepEqual(result.checks, [], 'the booking plan was not read');
+    assert.equal(result.limit, `${CHANGE_LIMIT} ${CHANGED_ONLY_LIMIT}`);
+    assert.match(result.limit, /SPEC-<n> citation of them from an unchanged feature is not verified/);
+  });
+});
+
+test('a Dependencies field that cites a changed task is a check', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.t001.en);
     const result = await report(root, { base, feature: BOOKING });
@@ -298,7 +265,7 @@ pending('a Dependencies field that cites a changed task is a check', async () =>
   });
 });
 
-pending('a validation-plan table row that cites a changed ID is a check', async () => {
+test('a validation-plan table row that cites a changed ID is a check', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.sc002.en);
     const result = await report(root, { base, feature: BOOKING });
@@ -307,7 +274,7 @@ pending('a validation-plan table row that cites a changed ID is a check', async 
   });
 });
 
-pending('a fix that adds a finding reports it as added and the fixed one as removed, matched without finding IDs', async () => {
+test('a fix that adds a finding reports it as added and the fixed one as removed, matched without finding IDs', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.fix.en);
     const result = await report(root, { base, feature: BOOKING });
@@ -319,7 +286,7 @@ pending('a fix that adds a finding reports it as added and the fixed one as remo
   });
 });
 
-pending('lines that only moved change no definition, need no check and move no finding', async () => {
+test('lines that only moved change no definition, need no check and move no finding', async () => {
   await withRepository('en', async ({ root, base }) => {
     const spec = fixtureLines('en', SPEC);
     [spec[4], spec[6]] = [spec[6], spec[4]];
@@ -336,7 +303,7 @@ pending('lines that only moved change no definition, need no check and move no f
   });
 });
 
-pending('no change at all gives an empty report and equal assessment IDs', async () => {
+test('no change at all gives an empty report and equal assessment IDs', async () => {
   await withRepository('en', async ({ root, base }) => {
     const scoped = await report(root, { base, feature: BOOKING });
     assert.deepEqual(scoped.definitions, []);
@@ -346,15 +313,15 @@ pending('no change at all gives an empty report and equal assessment IDs', async
     assert.deepEqual(scoped.lines, { total: 31, changed: 0, impacted: 0 });
     assert.equal(scoped.base.assessment, scoped.head.assessment);
     assert.equal(scoped.head.uncommitted, false);
-    // Unlike readScope({ changed: true }), no changed feature is an answer, not an error.
+    // Unlike readScope({ changed: true }), no change is an answer, not an error.
     const everything = await report(root, { base });
-    assert.deepEqual(everything.scope, { features: [], paths: null });
+    assert.deepEqual(everything.scope, { mode: 'all', features: [BOOKING, PAYMENTS], paths: null });
     assert.deepEqual([everything.definitions, everything.checks], [[], []]);
     assert.equal(everything.base.assessment, everything.head.assessment);
   });
 });
 
-pending('an uncommitted edit is compared from disk and marked uncommitted; once committed it is not', async () => {
+test('an uncommitted edit is compared from disk and marked uncommitted; once committed it is not', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.fr002.en);
     const dirty = await report(root, { base: 'HEAD', feature: BOOKING });
@@ -369,7 +336,7 @@ pending('an uncommitted edit is compared from disk and marked uncommitted; once 
   });
 });
 
-pending('an untracked document in scope marks the work tree as uncommitted', async () => {
+test('an untracked document in scope marks the work tree as uncommitted', async () => {
   await withRepository('en', async ({ root, base }) => {
     await put(root, `${BOOKING}/data-model.md`, '# Data model\n\nA booking has a room and a time.\n');
     const result = await report(root, { base, feature: BOOKING });
@@ -378,7 +345,7 @@ pending('an untracked document in scope marks the work tree as uncommitted', asy
   });
 });
 
-pending('an invalid, unknown or unrelated base is a base error that names no path', async () => {
+test('an invalid, unknown or unrelated base is a base error that names no path', async () => {
   await withRepository('en', async ({ root }) => {
     await git(root, 'checkout', '-q', '--orphan', 'elsewhere');
     await git(root, 'rm', '-rq', '--cached', '.');
@@ -399,7 +366,7 @@ pending('an invalid, unknown or unrelated base is a base error that names no pat
   });
 });
 
-pending('outside a git work tree the change report is a git error', async () => {
+test('outside a git work tree the change report is a git error', async () => {
   const root = await mkdtemp(join(tmpdir(), 'spectorque-changes-walk-'));
   try {
     for (const [path, content] of Object.entries(FILES.en)) await put(root, path, content);
@@ -407,7 +374,7 @@ pending('outside a git work tree the change report is a git error', async () => 
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-pending('the English fixture and its Spanish twin give the same report positions', async () => {
+test('the English fixture and its Spanish twin give the same report positions', async () => {
   const project = (result: ChangeReport) => ({
     definitions: result.definitions.map(d => [d.feature, d.id, d.kind, d.base?.path, d.base?.line, d.head?.path, d.head?.line]),
     checks: positions(result.checks), outOfScope: positions(result.outOfScope), lines: result.lines,
@@ -438,7 +405,7 @@ const headingBase = (root: string) => extend(root, {
   ['+' + PLAN]: 'Operations cover NFR-001 and REQ-001.\nArchiving follows FR-004.\n',
 });
 
-pending('a heading definition owns its body: a body edit modifies it and its unchanged heading line is a check', async () => {
+test('a heading definition owns its body: a body edit modifies it and its unchanged heading line is a check', async () => {
   await withRepository('en', async ({ root }) => {
     const base = await headingBase(root);
     await edit(root, [NFR, '99.9% of the month', '99.95% of the month']);
@@ -453,7 +420,7 @@ pending('a heading definition owns its body: a body edit modifies it and its unc
   });
 });
 
-pending('a new definition is added, and an unchanged line that already cited it is a check', async () => {
+test('a new definition is added, and an unchanged line that already cited it is a check', async () => {
   await withRepository('en', async ({ root }) => {
     const base = await headingBase(root);
     const reminder = '- FR-003: The system MUST send a reminder 24 hours before a booking.\n';
@@ -465,7 +432,7 @@ pending('a new definition is added, and an unchanged line that already cited it 
   });
 });
 
-pending('an edit to an indented continuation line modifies the definition that owns it', async () => {
+test('an edit to an indented continuation line modifies the definition that owns it', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, [TASKS, '  - Dependencies: T001', '  - Dependencies: T001, T003']);
     const result = await report(root, { base, feature: BOOKING });
@@ -474,11 +441,12 @@ pending('an edit to an indented continuation line modifies the definition that o
       base: { path: TASKS, line: 4, text: ['- [ ] T002 Implement the CSV export (FR-002).', '  - Dependencies: T001'] },
       head: { path: TASKS, line: 4, text: ['- [ ] T002 Implement the CSV export (FR-002).', '  - Dependencies: T001, T003'] },
     }]);
-    assert.deepEqual(result.checks, [], 'no unchanged line cites T002');
+    // The unchanged defining line of a changed definition is a check, as in the #128 spike (heading or list item alike).
+    assert.deepEqual(result.checks, [{ path: TASKS, line: 4, text: '- [ ] T002 Implement the CSV export (FR-002).', cites: [direct('T002')] }]);
   });
 });
 
-pending('range and qualifier forms: dots, bare en dash, hyphen, own SPEC-<n>, and a number that is not a range', async () => {
+test('range and qualifier forms: dots, bare en dash, hyphen, own SPEC-<n>, and a number that is not a range', async () => {
   await withRepository('en', async ({ root }) => {
     const base = await extend(root, { ['+' + PLAN]: [
       'Booking flow covers FR-001..FR-003.',      // 7
@@ -502,7 +470,7 @@ pending('range and qualifier forms: dots, bare en dash, hyphen, own SPEC-<n>, an
   });
 });
 
-pending('a SPEC-<n> qualifier shared by two features in scope cites each feature whose ID changed', async () => {
+test('a SPEC-<n> qualifier shared by two features in scope cites each feature whose ID changed', async () => {
   await withRepository('en', async ({ root }) => {
     const BILLING = 'billing/specs/002-billing';
     const base = await extend(root, { [`${BILLING}/spec.md`]: '# Billing\n\n- FR-001: The system MUST issue an invoice for each payment.\n' });
@@ -516,7 +484,7 @@ pending('a SPEC-<n> qualifier shared by two features in scope cites each feature
   });
 });
 
-pending('a renamed document keeps its unchanged lines, so its citations are still checks', async () => {
+test('a renamed document keeps its unchanged lines, so its citations are still checks', async () => {
   await withRepository('en', async ({ root, base }) => {
     const RENAMED = `${BOOKING}/tasks-v2.md`;
     await put(root, RENAMED, FILES.en[TASKS]);
@@ -529,9 +497,57 @@ pending('a renamed document keeps its unchanged lines, so its citations are stil
   });
 });
 
+test('Spec Kit checklists are review context: their lines are neither counted nor checked', async () => {
+  await withRepository('en', async ({ root }) => {
+    const CHECKLIST = `${BOOKING}/checklists/requirements.md`;
+    const base = await extend(root, { [CHECKLIST]: '# Checklist\n\n- [ ] CHK001 Is FR-002 measurable?\n' });
+    await edit(root, EDITS.fr002.en);
+    const result = await report(root, { base, feature: BOOKING });
+    assert.ok(!result.checks.some(c => c.path === CHECKLIST));
+    assert.deepEqual(result.lines, { total: 31, changed: 1, impacted: 2 });
+  });
+});
+
+test('a range or SPEC-<n> qualifier never turns a citation of another feature into a direct one', async () => {
+  await withRepository('en', async ({ root }) => {
+    const base = await extend(root, { ['+' + PLAN]: 'Refunds also reuse SPEC-002 FR-001 to FR-003.\nVendors reuse VPC-REQ-01.\n' });
+    await edit(root, EDITS.payments.en);
+    const result = await report(root, { base, paths: ['specs'] });
+    assert.deepEqual(positions(result.checks), [
+      at(PLAN, 6, [{ id: 'FR-001', feature: PAYMENTS, form: 'qualified' }]),
+      at(PLAN, 7, [{ id: 'FR-001', feature: PAYMENTS, form: 'qualified' }]),
+    ]);
+  });
+});
+
+test('a feature deleted since the base can be named: its definitions are removed', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await rm(join(root, PAYMENTS), { recursive: true });
+    const result = await report(root, { base, feature: PAYMENTS });
+    assert.deepEqual(result.scope.features, [PAYMENTS]);
+    assert.deepEqual(result.definitions.map(d => [d.feature, d.id, d.kind]), [[PAYMENTS, 'FR-001', 'removed']]);
+    assert.deepEqual(result.lines, { total: 0, changed: 0, impacted: 0 });
+    assert.equal(result.head.uncommitted, true);
+  });
+});
+
+test('the change report text is computed from the report and states the limit', async () => {
+  const { changeReportText } = await import('../src/core/changes.js');
+  await withRepository('en', async ({ root, base }) => {
+    await edit(root, EDITS.sc002.en);
+    const text = changeReportText(await report(root, { base, feature: BOOKING })).join('\n');
+    assert.match(text, /^Definitions changed: 1$/m);
+    assert.match(text, /^Scope: feature specs\/001-booking · engine /m);
+    assert.match(text, /^  SC-002  modified  specs\/001-booking\/spec\.md:12$/m);
+    assert.match(text, /^  specs\/001-booking\/plan\.md:5  cites SC-002 \(range\)$/m);
+    assert.match(text, /^Lines: 31 · 1 changed · 2 to check \(9\.7% to review\)$/m);
+    assert.ok(text.endsWith(CHANGE_LIMIT));
+  });
+});
+
 // ---- Constraints (#130) ----
 
-pending('a base side over 1 MB per document or 500 documents is refused, naming the base', async () => {
+test('a base side over 1 MB per document or 500 documents is refused, naming the base', async () => {
   await withRepository('en', async ({ root }) => {
     await put(root, `${BOOKING}/big-spec.md`, '# Big\n' + 'x'.repeat(1_000_001) + '\n');
     const large = await commit(root, 'large document');
@@ -545,25 +561,24 @@ pending('a base side over 1 MB per document or 500 documents is refused, naming 
   });
 });
 
-pending('feature and paths cannot be combined', async () => {
+test('feature and paths cannot be combined', async () => {
   await withRepository('en', async ({ root, base }) => {
     await assert.rejects(report(root, { base, feature: BOOKING, paths: ['specs'] }), /Use only one of feature, paths/);
   });
 });
 
-pending('the core comparison is pure: it runs on artifact sets without git and gives the same report', async () => {
+test('the core comparison is pure: it runs on artifact sets without git and gives the same report', async () => {
   await withRepository('en', async ({ root, base }) => {
     await edit(root, EDITS.fr002.en);
     const viaGit = await report(root, { base, feature: BOOKING });
-    const { compareChanges } = await api();
     const set = (files: Record<string, string>): ArtifactSet => ({ name: 'booking', artifacts: Object.entries(files).filter(([path]) => path.startsWith(BOOKING + '/')).sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, content]) => classifyArtifact(path, content)) });
     const headFiles = { ...FILES.en, [SPEC]: await readFile(join(root, SPEC), 'utf8') };
-    const pure = await compareChanges(set(FILES.en), set(headFiles), { base: { requested: base, commit: base }, uncommitted: true, scope: { features: [BOOKING], paths: null }, changedOutside: [] });
+    const pure = await compareChanges(set(FILES.en), set(headFiles), { base: { requested: base, commit: base }, uncommitted: true, scope: { mode: 'feature', features: [BOOKING], paths: null }, changedOutside: [] });
     assert.deepEqual(pure, viaGit);
   });
 });
 
-pending('CLI JSON and the MCP verify_changes result are equal, and verify_changes is the seventh read-only tool', async t => {
+test('CLI JSON and the MCP verify_changes result are equal, and verify_changes is the seventh read-only tool', async t => {
   await withRepository('en', async ({ root, base }) => {
     for (const name of ['fr002', 'fix', 'payments']) await edit(root, EDITS[name].en);
     const fromCli = JSON.parse((await cli(root, 'changes', root, '--base', base, '--feature', BOOKING, '--json')).stdout);

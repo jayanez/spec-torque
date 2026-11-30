@@ -4,7 +4,8 @@ import { parseArgs } from 'node:util';
 import { resolve, dirname, basename, relative } from 'node:path';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { analyze, classifyArtifact, buildArtifacts, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
-import { applyWorkspaceProposal, readScope, writeNewArtifacts } from './node/workspace.js';
+import { applyWorkspaceProposal, readChanges, readScope, writeNewArtifacts } from './node/workspace.js';
+import { changeReportText } from './core/changes.js';
 import { changedFeatures, hasFeature, indexWorkspace, resolveImplicitRoot } from './node/scope.js';
 import { importGitHub } from './node/github.js';
 import { startServer } from './node/server.js';
@@ -23,7 +24,7 @@ async function main() {
   const [command = 'help', explicitSource] = positionals;
   const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque create --answers answers.json [--root .] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'serve') {
     const port = Number(values.port ?? 4317);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port.');
@@ -53,6 +54,16 @@ async function main() {
     const proposal = await createProposal(relative(proposalRoot, full).replaceAll('\\', '/'), content, Number(values.line), values.replacement, values.reason ?? 'User-authored refinement');
     if (values.apply) await applyWorkspaceProposal(proposalRoot, proposal);
     console.log(JSON.stringify({ applied: Boolean(values.apply), proposal }, null, 2)); return;
+  }
+  if (command === 'changes') {
+    if (values.changed) throw new Error('A change report is scoped by --base; --changed does not apply.');
+    if (!values.base) throw new Error('A change report needs --base <revision>.');
+    if (explicitSource !== undefined && !(await stat(resolve(source)).then(info => info.isDirectory(), () => false))) throw new Error('A change report needs a folder in a git work tree.');
+    const { root, focus } = explicitSource === undefined ? await resolveImplicitRoot(process.cwd()) : { root: resolve(source), focus: null };
+    const report = await readChanges(await indexWorkspace(root, focus), { base: values.base, feature: values.feature ?? null, paths: values.path });
+    const output = values.json ? JSON.stringify(report, null, 2) : changeReportText(report).join('\n');
+    if (values.output) await writeFile(resolve(values.output), output, { flag: 'wx' }); else console.log(output);
+    return;
   }
   if (!['features', 'discover', 'analyze', 'report', 'badge'].includes(command)) throw new Error(`Unknown command: ${command}`);
   const scopeFlags = [values.feature !== undefined, values.path !== undefined, Boolean(values.changed)].filter(Boolean).length;
