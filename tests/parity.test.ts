@@ -59,6 +59,8 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
     assert.deepEqual(features, ['specs/001-booking', 'specs/002-payments', 'docs/notes']);
     assert.deepEqual(listFeatures(index.entries).map(f => f.id), features);
     const expected: any = withoutTime(await analyze(await readScope(index, scopeRequest({ kind: 'feature', id: feature }))) as any);
+    // 98b (#98): codes and params are part of what every host must agree on.
+    assert.ok(expected.practices.length && expected.findings.every((f: { code?: string }) => f.code) && expected.practices.every((p: { reasonCode?: string }) => p.reasonCode));
     assert.ok(expected.artifacts.some((a: { path: string }) => a.path === 'AGENTS.md'));
 
     // The Claude pane and scripts use the CLI.

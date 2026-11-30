@@ -1,7 +1,6 @@
 import { PRODUCT_VERSION } from '../../src/version.js';
 import { fitsReadLimit, READ_LIMIT } from '../../src/core/artifacts.js';
-import { DISCLAIMER, LABELS, dimensionsLine, findingCard, replacementLabel, summaryLine, titleLine } from '../../src/core/presentation.js';
-import { spanishLine } from './spanish.js';
+import { dimensionsLine, presentation, titleLine } from '../../src/core/presentation.js';
 import type { Assessment, Evidence, Finding, PatchProposal } from '../../src/core/types.js';
 
 interface AssessmentView {
@@ -42,7 +41,9 @@ let isSpanish = navigator.language.toLowerCase().startsWith('es');
 
 function label(en: string, es: string) { return isSpanish ? es : en; }
 
-const localized = (line: string) => isSpanish ? spanishLine(line) : line;
+// The shared presentation text in the viewer's language (98b, #98).
+const views = { en: presentation('en'), es: presentation('es') } as const;
+const messages = () => views[isSpanish ? 'es' : 'en'];
 
 function send(message: Record<string, unknown>) {
   parent.postMessage({ jsonrpc: '2.0', ...message }, hostOrigin && hostOrigin !== 'null' ? hostOrigin : '*');
@@ -92,13 +93,13 @@ function refinement(view: LoadedView, finding: Finding) {
   const section = element('details');
   const caption = element('summary', label('Preview a change', 'Previsualizar un cambio'));
   const first = finding.evidence[0];
-  const field = element('label', label(replacementLabel(first.line), 'Texto de reemplazo para la línea ' + first.line));
+  const field = element('label', messages().replacementLabel(first.line));
   const input = element('textarea');
   input.rows = 2;
   input.maxLength = 20_000;
   input.value = first.text;
   field.append(input);
-  const preview = element('button', label(LABELS.reviewChange, 'Revisar cambio'));
+  const preview = element('button', messages().LABELS.reviewChange);
   preview.type = 'button';
   preview.disabled = true;
   const feedback = element('p');
@@ -131,7 +132,7 @@ function refinement(view: LoadedView, finding: Finding) {
       const proposal = result?._meta?.proposal;
       if (result?.isError || !proposal || proposal.path !== first.path || proposal.line !== first.line ||
         proposal.original !== first.text || proposal.replacement !== input.value) throw new Error('Invalid proposal');
-      const discard = element('button', label(LABELS.rejectProposal, 'Rechazar propuesta'));
+      const discard = element('button', messages().LABELS.rejectProposal);
       discard.type = 'button';
       discard.addEventListener('click', () => { input.value = first.text; reset(); input.focus(); });
       const transfer = element('details');
@@ -204,8 +205,8 @@ function drawScope(view: AssessmentView) {
   const listed = view.features.filter(id => id === feature || shown.has(id));
   const all = fitsReadLimit(view);
   scope.replaceChildren(
-    ...(all ? [new Option(label(LABELS.allDocuments, 'Todos los documentos'), '')] : feature === null && !view.changed ? [new Option(label('Choose a feature…', 'Elige una funcionalidad…'), '')] : []),
-    new Option(label(LABELS.changed, 'Cambiado en esta rama'), CHANGED),
+    ...(all ? [new Option(messages().LABELS.allDocuments, '')] : feature === null && !view.changed ? [new Option(label('Choose a feature…', 'Elige una funcionalidad…'), '')] : []),
+    new Option(messages().LABELS.changed, CHANGED),
     ...listed.map(id => new Option(id, id)));
   scope.value = view.changed && feature === null ? CHANGED : feature ?? '';
   scopeLabel.hidden = view.features.length < 2 && feature === null && view.assessment !== null;
@@ -233,7 +234,7 @@ function draw(view: AssessmentView) {
   const loaded = view as LoadedView;
   const result = loaded.assessment;
   // Summary and dimensions first, then the finding card, as in every host.
-  report.replaceChildren(element('p', localized(summaryLine(result))), element('p', dimensionsLine(result)));
+  report.replaceChildren(element('p', messages().summaryLine(result)), element('p', dimensionsLine(result)));
 
   if (result.findings.length) {
     const picker = element('label');
@@ -245,7 +246,7 @@ function draw(view: AssessmentView) {
     previous.type = next.type = 'button';
     const evidence = element('div');
     choices.replaceChildren(...result.findings.map((finding, index) =>
-      new Option(localized(findingCard(result, index)[0]) + ' · ' + finding.message, finding.id)));
+      new Option(messages().findingCard(result, index)[0] + ' · ' + messages().findingText(finding), finding.id)));
     if (selectedFinding && result.findings.some(finding => finding.id === selectedFinding)) choices.value = selectedFinding;
     function showFinding() {
       const index = result.findings.findIndex(item => item.id === choices.value);
@@ -255,7 +256,7 @@ function draw(view: AssessmentView) {
       next.disabled = index < 0 || index >= result.findings.length - 1;
       evidence.replaceChildren();
       if (!finding) return;
-      const [heading, ...lines] = findingCard(result, index).map(localized);
+      const [heading, ...lines] = messages().findingCard(result, index);
       const card = element('div');
       card.append(element('strong', heading), ...lines.map(line => {
         const node = element(line.startsWith('Evid') ? 'pre' : 'p', line);
@@ -274,7 +275,7 @@ function draw(view: AssessmentView) {
     choices.addEventListener('change', showFinding);
     previous.addEventListener('click', step(-1));
     next.addEventListener('click', step(1));
-    picker.append(element('span', label(LABELS.selectFinding, 'Selecciona un hallazgo')), choices, previous, next);
+    picker.append(element('span', messages().LABELS.selectFinding), choices, previous, next);
     report.append(picker, evidence);
     showFinding();
   } else {
@@ -296,7 +297,7 @@ function draw(view: AssessmentView) {
   }
   overview.append(element('summary', label('Assessment details', 'Detalles de la evaluación')),
     dimensions, element('p', label('Revision ', 'Revisión ') + result.id), root);
-  report.append(decisions, overview, exportControls(loaded), element('p', label(DISCLAIMER, 'Evidencia heurística, no un certificado de corrección.')));
+  report.append(decisions, overview, exportControls(loaded), element('p', messages().DISCLAIMER));
 }
 
 function observeSize() {
@@ -377,7 +378,7 @@ async function initialize() {
     if (typeof locale === 'string') isSpanish = locale.toLowerCase().startsWith('es');
     document.documentElement.lang = isSpanish ? 'es' : 'en';
     document.querySelector('h1')!.textContent = titleLine(PRODUCT_VERSION);
-    document.querySelector('#scope-caption')!.textContent = label(LABELS.selectScope, 'Selecciona el alcance');
+    document.querySelector('#scope-caption')!.textContent = messages().LABELS.selectScope;
     refresh.textContent = label('Refresh', 'Actualizar');
     send({ method: 'ui/notifications/initialized', params: {} });
     observeSize();

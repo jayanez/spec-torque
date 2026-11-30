@@ -1,36 +1,18 @@
 import { contentHash, samePaths } from './artifacts.js';
+import { render } from './i18n.js';
 import type { Artifact, ArtifactSet, Assessment, Evidence, Language } from './types.js';
 
-const reasons = {
-  'named-option': ['The highlighted word names an option in this requirement.', 'La palabra resaltada identifica una opción en este requisito.'],
-  unsupported: ['The cited wording does not identify a decision precisely enough to ask a grounded question.', 'El texto citado no identifica la decisión con suficiente precisión para formular una pregunta.'],
-  'already-specified': ['The cited evidence already specifies this decision.', 'La evidencia citada ya especifica esta decisión.'],
-  'conflicting-evidence': ['The cited sources give different values for the same decision. Review them together.', 'Las fuentes citadas dan valores distintos para la misma decisión. Revísalas juntas.'],
-  'ambiguous-reference': ['More than one active requirement defines this identifier in the same feature.', 'Más de un requisito vigente define este identificador en la misma funcionalidad.'],
-  'owner-unavailable': ['The linked evidence says the decision owner is unavailable or pending.', 'La evidencia vinculada indica que falta designar al responsable o que no está disponible.'],
-} as const;
+// Reason and question text lives in `clarify.reason.*` and `clarify.question.*` (98b, #98); the focus is its code.
+export const CLARIFY_REASONS = ['named-option', 'unsupported', 'already-specified', 'conflicting-evidence', 'ambiguous-reference', 'owner-unavailable'] as const;
+export const CLARIFY_QUESTIONS = ['bound-and-measurement', 'bound', 'measurement', 'bound-and-start', 'bound-and-end', 'measurement-start', 'measurement-end',
+  'trigger', 'behavior', 'criterion'] as const;
+type ReasonFocus = (typeof CLARIFY_REASONS)[number];
+type QuestionFocus = (typeof CLARIFY_QUESTIONS)[number];
 
-const questions = {
-  'bound-and-measurement': ['What maximum elapsed time applies here, and which events start and end its measurement?', '¿Qué tiempo máximo se admite y qué eventos marcan el inicio y el fin de su medición?'],
-  bound: ['What maximum elapsed time applies under the cited measurement conditions?', '¿Qué tiempo máximo se admite en las condiciones de medición citadas?'],
-  measurement: ['Which events start and end the elapsed-time measurement?', '¿Qué eventos marcan el inicio y el fin de la medición del tiempo transcurrido?'],
-  'bound-and-start': ['What maximum elapsed time applies, and which event starts its measurement?', '¿Qué tiempo máximo se admite y qué evento inicia su medición?'],
-  'bound-and-end': ['What maximum elapsed time applies, and which event ends its measurement?', '¿Qué tiempo máximo se admite y qué evento pone fin a su medición?'],
-  'measurement-start': ['Which event starts the elapsed-time measurement?', '¿Qué evento inicia la medición del tiempo transcurrido?'],
-  'measurement-end': ['Which event ends the elapsed-time measurement?', '¿Qué evento pone fin a la medición del tiempo transcurrido?'],
-  trigger: ['What event or condition should trigger the removal described here?', '¿Qué evento o condición debe activar la retirada descrita aquí?'],
-  behavior: ['What observable behavior would count as adapting under the stated conditions?', '¿Qué comportamiento observable demostraría que se ha producido la adaptación en las condiciones indicadas?'],
-  criterion: ['What observable criterion would establish that this action is easy enough?', '¿Qué criterio observable permitiría determinar si esta acción es suficientemente fácil?'],
-} as const;
-
-const disappearanceQuestion = ['What event or condition should make it disappear?',
-  '¿Qué evento o condición debe hacer que desaparezca?'] as const;
-
-type QuestionFocus = keyof typeof questions;
 interface ClarificationContext { revision: string; reason: string; evidence: Evidence[] }
 export type Clarification = ClarificationContext & (
   | { kind: 'question'; focus: QuestionFocus; question: string }
-  | { kind: 'abstain' | 'review'; focus: keyof typeof reasons }
+  | { kind: 'abstain' | 'review'; focus: ReasonFocus }
 );
 
 type FactKind = 'bound' | 'start' | 'end' | 'trigger' | 'owner';
@@ -135,10 +117,9 @@ export async function clarifyE12(
       recorded.framework === a.framework && !recorded.archived && recorded.hash === await contentHash(a.content);
   }));
   if (!verified.every(Boolean)) return;
-  const locale = language === 'es' ? 1 : 0;
-  const decline = (focus: keyof typeof reasons, evidence: Evidence[] = [anchor]): Clarification => ({
+  const decline = (focus: ReasonFocus, evidence: Evidence[] = [anchor]): Clarification => ({
     kind: focus === 'conflicting-evidence' || focus === 'ambiguous-reference' || focus === 'owner-unavailable' ? 'review' : 'abstain',
-    focus, revision: assessment.id, reason: reasons[focus][locale], evidence,
+    focus, revision: assessment.id, reason: render(language, `clarify.reason.${focus}`), evidence,
   });
 
   const targetLines = activeLines(artifact);
@@ -146,7 +127,9 @@ export async function clarifyE12(
   if (artifact.content.split(/\r?\n/)[anchor.line - 1]?.slice(0, 300) !== anchor.text) return;
   if (!target || artifact.role !== 'spec' || target.text !== anchor.text || existingDecision.test(target.text)) return decline('unsupported');
 
-  const cue = /^Unbounded wording: “([^”]+)”\.$/.exec(finding.message)?.[1].toLowerCase();
+  // The cue is the matched wording the finding carries as its `term` (98b); the message text is never parsed.
+  const term = finding.code === 'E1.2.unbounded-wording' ? finding.params?.term : undefined;
+  const cue = typeof term === 'string' ? term.toLowerCase() : undefined;
   const text = target.text.normalize('NFC').toLowerCase();
   if (!cue) return decline('unsupported');
   const index = text.indexOf(cue);
@@ -237,7 +220,7 @@ export async function clarifyE12(
   const missingBound = starts ? ends ? 'bound' : 'bound-and-end' : ends ? 'bound-and-start' : 'bound-and-measurement';
   const focus = event ? 'trigger' : ease ? 'criterion' : adaptation ? 'behavior' : bounded ? missingMeasurement : missingBound;
   return {
-    kind: 'question', focus, revision: assessment.id, question: (focus === 'trigger' && disappearance ? disappearanceQuestion : questions[focus])[locale], evidence,
-    reason: locale === 1 ? 'La evidencia deja esta decisión abierta.' : 'The cited evidence leaves this decision open.',
+    kind: 'question', focus, revision: assessment.id, question: render(language, `clarify.question.${focus === 'trigger' && disappearance ? 'disappearance' : focus}`), evidence,
+    reason: render(language, 'clarify.reason.open'),
   };
 }

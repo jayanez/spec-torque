@@ -1,15 +1,33 @@
 import { classifyArtifact } from './artifacts.js';
+import { scoped } from './i18n.js';
 import type { Artifact, BuilderAnswers } from './types.js';
+
+/** The builder refused its answers (98b, #98): `code` names why, and `message` is the text in the draft's language. */
+export class BuilderError extends Error {
+  constructor(readonly code: 'missing-answers', message: string) {
+    super(message);
+    this.name = 'BuilderError';
+  }
+}
+
+/**
+ * The guided builder's spec, plan and tasks, with their text from `document.*` in the answers' language. The Spanish
+ * documents keep today's mixed text byte for byte: English clarification markers and open-question entries,
+ * `— Plan` and `[Plan](plan.md)`. Translating them changes generated documents and is a separate change.
+ */
 export function buildArtifacts(a: BuilderAnswers): Artifact[] {
-  const es = a.language === 'es';
-  const question = (value: string, prompt: string) => value.trim() || `[NEEDS CLARIFICATION: ${prompt}]`;
+  const text = scoped(a.language, 'document');
+  const marker = (body: string) => `[NEEDS CLARIFICATION: ${body}]`;
+  const question = (value: string, prompt: string) => value.trim() || marker(text(`prompt.${prompt}`));
   const reqs = a.behavior.split(/\n+/).map(s => s.replace(/^[-*]\s*/, '').trim()).filter(Boolean);
-  if (!a.name.trim() || !a.purpose.trim() || !reqs.length) throw new Error(es ? 'Indica nombre, objetivo y al menos un comportamiento.' : 'Provide a name, purpose and at least one behavior.');
+  if (!a.name.trim() || !a.purpose.trim() || !reqs.length) throw new BuilderError('missing-answers', text('missingAnswers'));
   const slug = a.name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'project';
-  const requirements = reqs.map((s, i) => `- FR-${String(i + 1).padStart(3, '0')}: ${s}`);
-  const unresolved = [!a.success && 'Acceptance outcomes', !a.exclusions && 'Scope exclusions', !a.dependencies && 'Dependencies', !a.failures && 'Failure behavior', !a.privacy && 'Security and privacy applicability'].filter(Boolean);
-  const spec = `# ${a.name}\n\nSchema: spectorque-1\n\n## ${es ? 'Objetivo' : 'Purpose'}\n${a.purpose}\n\n## ${es ? 'Actores' : 'Actors'}\n${question(a.actors, es ? '¿Quién utiliza el sistema?' : 'Who uses the system?')}\n\n## ${es ? 'Requisitos' : 'Requirements'}\n${requirements.join('\n')}\n\n## ${es ? 'Criterios de aceptación' : 'Acceptance criteria'}\n${question(a.success, es ? '¿Qué resultado observable demuestra cada requisito?' : 'What observable outcome verifies each requirement?')}\n\n## ${es ? 'Fuera de alcance' : 'Out of scope'}\n${question(a.exclusions, es ? '¿Qué se excluye explícitamente?' : 'What is explicitly excluded?')}\n\n## ${es ? 'Comportamiento excepcional' : 'Exceptional behavior'}\n${question(a.failures, es ? '¿Qué ocurre ante fallos y datos inválidos?' : 'What happens on failure and invalid input?')}\n\n## ${es ? 'Seguridad y privacidad' : 'Security and privacy'}\n${question(a.privacy, es ? '¿Qué datos y obligaciones de seguridad son aplicables?' : 'Which data and security obligations apply?')}\n\n## ${es ? 'Decisiones pendientes' : 'Open questions'}\n${unresolved.length ? unresolved.map(s => `- [NEEDS CLARIFICATION: ${s}]`).join('\n') : es ? 'Sin decisiones pendientes declaradas. Revisar con el responsable del producto.' : 'No unresolved decisions declared. Confirm with the product owner.'}\n`;
-  const plan = `# ${a.name} — ${es ? 'Plan' : 'Plan'}\n\nSchema: spectorque-1\n\n[${es ? 'Especificación' : 'Specification'}](spec.md) · [${es ? 'Tareas' : 'Tasks'}](tasks.md)\n\n## ${es ? 'Contexto técnico' : 'Technical context'}\n[NEEDS CLARIFICATION: ${es ? 'Elegir arquitectura y restricciones técnicas.' : 'Choose architecture and technical constraints.'}]\n\n## ${es ? 'Dependencias' : 'Dependencies'}\n${question(a.dependencies, es ? '¿Qué dependencias y supuestos deben cumplirse?' : 'Which dependencies and assumptions must hold?')}\n\n## ${es ? 'Entrega' : 'Delivery'}\n${requirements.map((_, i) => `- ${es ? 'Implementar y verificar' : 'Implement and verify'} FR-${String(i + 1).padStart(3, '0')}.`).join('\n')}\n\n## ${es ? 'Modelo de datos' : 'Data model'}\n[NEEDS CLARIFICATION: ${es ? 'Definir los contratos de datos aplicables.' : 'Define applicable data contracts.'}]\n`;
-  const tasks = `# ${a.name} — ${es ? 'Tareas' : 'Tasks'}\n\n[${es ? 'Especificación' : 'Specification'}](spec.md) · [Plan](plan.md)\n\n${requirements.map((_, i) => `- [ ] T-${String(i + 1).padStart(3, '0')}: ${es ? 'Implementar y verificar' : 'Implement and verify'} FR-${String(i + 1).padStart(3, '0')}.`).join('\n')}\n\n## ${es ? 'Definición de terminado' : 'Definition of done'}\n${es ? 'Cada requisito tiene evidencia de verificación y las decisiones que afecten al trabajo están resueltas.' : 'Each requirement has verification evidence and decisions affecting the work are resolved.'}\n\n## ${es ? 'Método de verificación' : 'Verification method'}\n[NEEDS CLARIFICATION: ${es ? 'Indicar comandos o comprobaciones manuales.' : 'Provide commands or manual checks.'}]\n`;
+  const id = (i: number) => String(i + 1).padStart(3, '0');
+  const requirements = reqs.map((s, i) => `- FR-${id(i)}: ${s}`);
+  const answered = { acceptance: a.success, exclusions: a.exclusions, dependencies: a.dependencies, failures: a.failures, privacy: a.privacy };
+  const unresolved = Object.entries(answered).filter(([, value]) => !value).map(([key]) => text(`unresolved.${key}`));
+  const spec = `# ${a.name}\n\nSchema: spectorque-1\n\n## ${text('heading.purpose')}\n${a.purpose}\n\n## ${text('heading.actors')}\n${question(a.actors, 'actors')}\n\n## ${text('heading.requirements')}\n${requirements.join('\n')}\n\n## ${text('heading.acceptance')}\n${question(a.success, 'success')}\n\n## ${text('heading.outOfScope')}\n${question(a.exclusions, 'exclusions')}\n\n## ${text('heading.exceptional')}\n${question(a.failures, 'failures')}\n\n## ${text('heading.security')}\n${question(a.privacy, 'privacy')}\n\n## ${text('heading.openQuestions')}\n${unresolved.length ? unresolved.map(s => `- ${marker(s)}`).join('\n') : text('noOpenQuestions')}\n`;
+  const plan = `# ${a.name} — ${text('title.plan')}\n\nSchema: spectorque-1\n\n[${text('link.specification')}](spec.md) · [${text('link.tasks')}](tasks.md)\n\n## ${text('heading.technicalContext')}\n${marker(text('prompt.architecture'))}\n\n## ${text('heading.dependencies')}\n${question(a.dependencies, 'dependencies')}\n\n## ${text('heading.delivery')}\n${requirements.map((_, i) => `- ${text('implement')} FR-${id(i)}.`).join('\n')}\n\n## ${text('heading.dataModel')}\n${marker(text('prompt.dataModel'))}\n`;
+  const tasks = `# ${a.name} — ${text('title.tasks')}\n\n[${text('link.specification')}](spec.md) · [Plan](plan.md)\n\n${requirements.map((_, i) => `- [ ] T-${id(i)}: ${text('implement')} FR-${id(i)}.`).join('\n')}\n\n## ${text('heading.definitionOfDone')}\n${text('done')}\n\n## ${text('heading.verification')}\n${marker(text('prompt.verification'))}\n`;
   return [classifyArtifact(`specs/${slug}/spec.md`, spec), classifyArtifact(`specs/${slug}/plan.md`, plan), classifyArtifact(`specs/${slug}/tasks.md`, tasks)];
 }

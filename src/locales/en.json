@@ -330,5 +330,259 @@
     "tasks": "tasks",
     "instructions": "instructions",
     "context": "context"
+  },
+  "finding": {
+    "E1": {
+      "2": {
+        "unbounded-wording": {
+          "message": "Unbounded wording: “{{term}}”.",
+          "suggestion": "Specify observable behavior and its conditions. Ask for any missing limit."
+        }
+      },
+      "3": {
+        "pronoun-subject": {
+          "message": "The subject depends on a pronoun.",
+          "suggestion": "Name the responsible actor or component."
+        }
+      }
+    },
+    "I1": {
+      "2": {
+        "missing-identifier": {
+          "message": "Requirement has no stable identifier.",
+          "suggestion": "Assign a stable requirement ID and reference it from tasks."
+        },
+        "duplicate-identifier": {
+          "message": "Duplicate requirement identifier {{id}}.",
+          "suggestion": "Give distinct obligations distinct IDs within this feature."
+        }
+      }
+    },
+    "E2": {
+      "1": {
+        "compound-obligation": {
+          "message": "This statement may contain independent obligations.",
+          "suggestion": "Check whether the obligations can fail independently; split them if so."
+        }
+      }
+    },
+    "I2": {
+      "3": {
+        "undefined-reference": {
+          "message": "Reference {{id}} has no definition in the supplied specs.",
+          "suggestion": "Correct the reference or include the defining specification."
+        },
+        "opposite-obligations": {
+          "message": "Opposite obligations describe the same behavior.",
+          "suggestion": "Resolve the conflict with {{path}}:{{line}}."
+        }
+      }
+    },
+    "P2": {
+      "5": {
+        "open-decision": {
+          "message": "Unresolved product decision",
+          "suggestion": "Record the explicit product decision. Use the source editor to enter new approved values."
+        }
+      }
+    }
+  },
+  "reason": {
+    "not-applicable": "{{reason}}",
+    "select-one-feature": "Select one feature to assess companion-document completeness and cross-artifact consistency.",
+    "missing-roles": "Not assessed: supply {{roles}} artifacts.",
+    "check-satisfied": "The deterministic check is satisfied; semantic review may still find gaps.",
+    "signals-found": "Textual signals found. Presence does not establish completeness or correctness.",
+    "no-evidence": "No evidence found by this check in the supplied artifacts."
+  },
+  "fix": {
+    "E1": {
+      "1": "Record unresolved decisions as specific questions, or explicitly state that none remain.",
+      "2": "State the measurable outcome and operating conditions; ask for unknown values.",
+      "3": "Define domain terms and enumerate supported values.",
+      "4": "Use intentional MUST, SHOULD or MAY wording consistently; preserve the chosen obligation.",
+      "5": "State explicit exclusions and the boundaries of verification."
+    },
+    "E2": {
+      "1": "Split independent obligations while keeping conditions of the same obligation together.",
+      "2": "Record each design fact as a separate statement in the plan.",
+      "3": "Give each risk, assumption or edge case its own entry.",
+      "4": "Define one behavior per scenario and one concept per definition.",
+      "5": "State applicable security and privacy obligations as separate, testable requirements."
+    },
+    "E3": {
+      "1": "Connect each requirement to observable acceptance criteria.",
+      "2": "Describe an executable or manual method for checking each outcome.",
+      "3": "Cover normal, exceptional and boundary scenarios.",
+      "4": "State what evidence is required to consider verification complete."
+    },
+    "P1": {
+      "1": "Declare dependencies and assumptions, including an explicit absence where applicable.",
+      "2": "Document constraints that affect feasible solutions.",
+      "3": "Link each dependency or risk to the requirement or task it affects.",
+      "4": "State how dependencies are checked and what happens when they fail."
+    },
+    "P2": {
+      "1": "Identify intended actors, capabilities and scope; completeness still needs domain review.",
+      "2": "Describe relevant invalid input, failures, empty states and exclusions.",
+      "3": "Describe applicable operational and non-functional expectations.",
+      "4": "Describe a delivery order and its prerequisites.",
+      "5": "Track unanswered questions until a decision and owner are recorded."
+    },
+    "I1": {
+      "1": "Organize documents by purpose using recognizable headings.",
+      "2": "Give each requirement a stable, unique identifier.",
+      "3": "Declare the document convention and validate it."
+    },
+    "I2": {
+      "1": "Use a shared glossary and consistent domain names.",
+      "2": "Keep identifier syntax and references consistent.",
+      "3": "Reference requirement identifiers from plans and tasks, then inspect semantic agreement.",
+      "4": "Use a predictable organization across related artifacts."
+    },
+    "I3": {
+      "1": "Group information in navigable sections with meaningful headings.",
+      "2": "Link related specifications, plans and tasks.",
+      "3": "Explain the product purpose and include a concrete example."
+    },
+    "C1": {
+      "1": "State required behavior from the user or system perspective.",
+      "2": "Keep behavior identifiable and place implementation choices in supporting artifacts.",
+      "3": "Connect tasks to the requirements they implement."
+    },
+    "C2": {
+      "1": "Document the technical context and required compatibility in the plan.",
+      "2": "Break delivery into individually checkable tasks.",
+      "3": "Record the requirement IDs served by each task; links alone do not prove implementation.",
+      "4": "Describe relevant data or interface contracts and evolution requirements."
+    }
+  },
+  "report": {
+    "title": "SpecTorque report: {{name}}",
+    "revision": "Revision: `{{id}}`",
+    "versions": "Engine: {{engine}} · Rubric: {{rubric}}",
+    "translated": "Translated report. The canonical record is the JSON assessment (`spectorque analyze --json`), in English.",
+    "scoreIncomplete": "Score: incomplete ({{assessed}}/10 dimensions assessed)",
+    "score": "Score: {{score}}/{{maximum}} · highest reachable for this scope: {{reachable}}",
+    "disclaimer": "This is an evidence-based heuristic, not an EPIC author score, ISO certification or a prediction of software correctness. Most practices reach partial at most, so the highest reachable total is below {{maximum}} and depends on which practices apply.",
+    "dimensions": "Dimensions",
+    "practices": "Practices",
+    "findings": "Findings",
+    "decisions": "Open decisions",
+    "notAssessed": "not assessed",
+    "next": "Next: {{suggestion}}",
+    "noDecisions": "No explicit clarification markers detected; this does not establish completeness.",
+    "status": {
+      "supported": "supported",
+      "partial": "partial",
+      "missing": "missing",
+      "unknown": "unknown",
+      "not_applicable": "not_applicable"
+    },
+    "severity": {
+      "error": "error",
+      "warning": "warning",
+      "info": "info"
+    }
+  },
+  "presentation": {
+    "disclaimer": "Heuristic evidence, not a correctness certificate.",
+    "labels": {
+      "selectScope": "Select scope",
+      "selectFinding": "Select finding",
+      "allDocuments": "All documents",
+      "changed": "Changed on this branch",
+      "folder": "Folder · ",
+      "other": "Other · ",
+      "reviewChange": "Review change",
+      "applyChange": "Apply reviewed change",
+      "rejectProposal": "Reject proposal"
+    },
+    "replacement": "Proposed replacement for line {{line}}",
+    "incomplete": "Incomplete assessment",
+    "score": "{{score}}/{{maximum}} (highest reachable {{reachable}})",
+    "findings_one": "{{count}} finding",
+    "findings_other": "{{count}} findings",
+    "decisions_one": "{{count}} open decision",
+    "decisions_other": "{{count}} open decisions",
+    "engine": "engine {{version}}",
+    "findingHeading": "Finding {{n}} of {{total}} · {{practice}} · {{severity}}",
+    "evidence": "Evidence: «{{text}}»",
+    "fix": "Fix: {{suggestion}}",
+    "workbench": "Workbench: {{url}}",
+    "workbenchOpensOn": "Workbench: {{url}} — opens on {{scope}}",
+    "notAssessed": "not assessed"
+  },
+  "document": {
+    "heading": {
+      "purpose": "Purpose",
+      "actors": "Actors",
+      "requirements": "Requirements",
+      "acceptance": "Acceptance criteria",
+      "outOfScope": "Out of scope",
+      "exceptional": "Exceptional behavior",
+      "security": "Security and privacy",
+      "openQuestions": "Open questions",
+      "technicalContext": "Technical context",
+      "dependencies": "Dependencies",
+      "delivery": "Delivery",
+      "dataModel": "Data model",
+      "definitionOfDone": "Definition of done",
+      "verification": "Verification method"
+    },
+    "title": {
+      "plan": "Plan",
+      "tasks": "Tasks"
+    },
+    "link": {
+      "specification": "Specification",
+      "tasks": "Tasks"
+    },
+    "prompt": {
+      "actors": "Who uses the system?",
+      "success": "What observable outcome verifies each requirement?",
+      "exclusions": "What is explicitly excluded?",
+      "failures": "What happens on failure and invalid input?",
+      "privacy": "Which data and security obligations apply?",
+      "dependencies": "Which dependencies and assumptions must hold?",
+      "architecture": "Choose architecture and technical constraints.",
+      "dataModel": "Define applicable data contracts.",
+      "verification": "Provide commands or manual checks."
+    },
+    "noOpenQuestions": "No unresolved decisions declared. Confirm with the product owner.",
+    "implement": "Implement and verify",
+    "done": "Each requirement has verification evidence and decisions affecting the work are resolved.",
+    "unresolved": {
+      "acceptance": "Acceptance outcomes",
+      "exclusions": "Scope exclusions",
+      "dependencies": "Dependencies",
+      "failures": "Failure behavior",
+      "privacy": "Security and privacy applicability"
+    },
+    "missingAnswers": "Provide a name, purpose and at least one behavior."
+  },
+  "clarify": {
+    "reason": {
+      "named-option": "The highlighted word names an option in this requirement.",
+      "unsupported": "The cited wording does not identify a decision precisely enough to ask a grounded question.",
+      "already-specified": "The cited evidence already specifies this decision.",
+      "conflicting-evidence": "The cited sources give different values for the same decision. Review them together.",
+      "ambiguous-reference": "More than one active requirement defines this identifier in the same feature.",
+      "owner-unavailable": "The linked evidence says the decision owner is unavailable or pending.",
+      "open": "The cited evidence leaves this decision open."
+    },
+    "question": {
+      "bound-and-measurement": "What maximum elapsed time applies here, and which events start and end its measurement?",
+      "bound": "What maximum elapsed time applies under the cited measurement conditions?",
+      "measurement": "Which events start and end the elapsed-time measurement?",
+      "bound-and-start": "What maximum elapsed time applies, and which event starts its measurement?",
+      "bound-and-end": "What maximum elapsed time applies, and which event ends its measurement?",
+      "measurement-start": "Which event starts the elapsed-time measurement?",
+      "measurement-end": "Which event ends the elapsed-time measurement?",
+      "trigger": "What event or condition should trigger the removal described here?",
+      "behavior": "What observable behavior would count as adapting under the stated conditions?",
+      "criterion": "What observable criterion would establish that this action is easy enough?",
+      "disappearance": "What event or condition should make it disappear?"
+    }
   }
 }

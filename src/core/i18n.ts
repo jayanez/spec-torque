@@ -1,11 +1,12 @@
 import en from '../locales/en.json' with { type: 'json' };
 import es from '../locales/es.json' with { type: 'json' };
-import type { Language } from './types.js';
+import type { Language, MessageParams } from './types.js';
 
 // Display text for the interface, one catalog per locale in i18next JSON v4 syntax (`{{name}}`
 // placeholders, `_one`/`_other` plural keys), so a later move to i18next needs no rewrite. en.json is
 // the source of truth; tests/i18n.test.ts keeps every locale on its keys and placeholders.
-// Presentation only: assessments, reports and exports keep the canonical English text.
+// The engine renders its canonical English through en.json too (98b, #98): finding, reason and suggestion text is
+// `render('en', code, params)`, so a host can show the same message in another locale from its code.
 
 type Tree = { [key: string]: string | Tree };
 type Leaves<T, P extends string = ''> = { [K in keyof T & string]: T[K] extends string ? `${P}${K}` : Leaves<T[K], `${P}${K}.`> }[keyof T & string];
@@ -62,3 +63,34 @@ export const t = (locale: Language, key: MessageKey, params?: Params): string =>
 
 /** The display name of an engine dimension, practice, practice status or artifact role. */
 export const label = (locale: Language, kind: 'dimension' | 'practice' | 'status' | 'role', id: string): string => translate(locale, `${kind}.${id}`);
+
+type MessageLeaf<K> = K extends `${infer Code}.message` ? Code : never;
+/** A finding code (`<practiceId>.<slug>`): a public, versioned contract (#98). */
+export type FindingCode = MessageLeaf<Leaves<typeof en['finding']>>;
+/** A practice reason code (`reason.<slug>`): a public, versioned contract (#98). */
+export type ReasonCode = `reason.${keyof typeof en['reason'] & string}`;
+
+/** Whether `key` names a message in `locale`; used before rendering a code from another engine version. */
+export const hasMessage = (locale: Language, key: string): boolean => find(catalogs[locale], key) !== undefined;
+
+/**
+ * Whether this build can render `key` from `params`: the key exists and every placeholder of its English template has a
+ * parameter. A record from another engine version, or one whose params were dropped, fails this and keeps its text.
+ */
+export function canRender(key: string, params: MessageParams | undefined): boolean {
+  const template = find(en, key);
+  return template !== undefined && [...template.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].every(([, name]) => params !== undefined && Object.hasOwn(params, name));
+}
+
+/** `render` with a fixed key prefix: `scoped('es', 'report')('title', { name })`. */
+export const scoped = (locale: Language, prefix: string) => (key: string, params: MessageParams = {}) => render(locale, `${prefix}.${key}`, params);
+
+/**
+ * The text of a coded message in `locale`. A list parameter (`roles`) is rendered through the `role.*` labels and
+ * joined with ', ', so English output equals the role IDs as the engine printed them before codes.
+ */
+export function render(locale: Language, key: string, params: MessageParams = {}): string {
+  const flat: Params = {};
+  for (const [name, value] of Object.entries(params)) flat[name] = Array.isArray(value) ? value.map(role => label(locale, 'role', role)).join(', ') : value as string | number;
+  return translate(locale, key, flat);
+}

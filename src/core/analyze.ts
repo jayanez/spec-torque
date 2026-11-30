@@ -1,7 +1,8 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
-import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, PracticeResult, Status } from './types.js';
+import { render, type FindingCode, type ReasonCode } from './i18n.js';
+import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
 export const ENGINE_VERSION = '0.1.22';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
 const requirementId = /\b(?:FR|NFR|REQ|R)-\d+\b/gi;
@@ -230,6 +231,18 @@ export function reachableTotal(applicable: readonly { id: string }[] = PRACTICES
   const scores = DIMENSIONS.map(([dimension]) => applicable.filter(p => p.id.startsWith(dimension + '.')).map(p => SUPPORTABLE.has(p.id) ? 'supported' as const : 'partial' as const));
   return scores.some(rows => !rows.length) ? null : scores.reduce((n, rows) => n + dimensionScore(rows), 0);
 }
+/** Every finding code the engine can emit (98b, #98). The workbench adds `P2.5.open-decision` for decision cards. */
+export const FINDING_CODES = ['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 'I1.2.missing-identifier', 'E2.1.compound-obligation',
+  'I1.2.duplicate-identifier', 'I2.3.undefined-reference', 'I2.3.opposite-obligations'] as const satisfies readonly FindingCode[];
+/** Every practice reason code the engine can emit (98b, #98). */
+export const REASON_CODES = ['reason.not-applicable', 'reason.select-one-feature', 'reason.missing-roles', 'reason.check-satisfied',
+  'reason.signals-found', 'reason.no-evidence'] as const satisfies readonly ReasonCode[];
+/** The practice a finding code belongs to: its first two dot-separated parts (`I2.3.undefined-reference` → `I2.3`). */
+const practiceOf = (code: string) => code.split('.').slice(0, 2).join('.');
+/** Practices that compare companion documents of one feature. */
+const COMPANION = new Set(['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3']);
+const reasonOf = (reasonCode: (typeof REASON_CODES)[number], reasonParams: MessageParams = {}) => ({ reasonCode, reasonParams, reason: render('en', reasonCode, reasonParams) });
+
 export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): Promise<Assessment> {
   if (set.artifacts.length > 500 || set.artifacts.some(a => a.content.length > 1_000_000)) throw new Error('Analysis limit: 500 documents, 1 MB per document.');
   if (new Set(set.artifacts.map(a => a.path)).size !== set.artifacts.length) throw new Error('Artifact paths must be unique.');
@@ -246,11 +259,11 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     const dimension = def.id.split('.')[0];
     const base = { id: def.id, dimension, title: def.title, suggestion: def.fix };
     const reason = options.notApplicable?.[def.id];
-    if (reason) return { ...base, status: 'not_applicable', evidence: [], reason };
-    if (multipleFeatures && ['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3'].includes(def.id)) return { ...base, status: 'unknown', evidence: [], reason: 'Select one feature to assess companion-document completeness and cross-artifact consistency.' };
-    const missingRoles = def.roles.filter(role => !roles.has(role));
-    const roleRequired = def.roles.length === 1 || ['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3'].includes(def.id);
-    if ((roleRequired && missingRoles.length) || !active.length) return { ...base, status: 'unknown', evidence: [], reason: `Not assessed: supply ${missingRoles.join(', ') || 'source'} artifacts.` };
+    if (reason) return { ...base, status: 'not_applicable', evidence: [], ...reasonOf('reason.not-applicable', { reason }) };
+    if (multipleFeatures && COMPANION.has(def.id)) return { ...base, status: 'unknown', evidence: [], ...reasonOf('reason.select-one-feature') };
+    const missingRoles: Role[] = def.roles.filter(role => !roles.has(role));
+    const roleRequired = def.roles.length === 1 || COMPANION.has(def.id);
+    if ((roleRequired && missingRoles.length) || !active.length) return { ...base, status: 'unknown', evidence: [], ...reasonOf('reason.missing-roles', { roles: missingRoles }) };
     // H6a (#88): quickstart lines count only as validation-method evidence (E3.2). H7a (#79): checklist lines are
     // never requirements or decisions, but count like any context document.
     const relevant = lines.filter(l => def.roles.includes(l.artifact.role) && (l.scope !== 'validation' || def.id === 'E3.2'));
@@ -266,21 +279,25 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     });
     const status = special?.status ?? (hits.length ? 'partial' : 'missing');
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);
-    return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), reason: special?.status === 'supported' ? 'The deterministic check is satisfied; semantic review may still find gaps.' : hits.length ? 'Textual signals found. Presence does not establish completeness or correctness.' : 'No evidence found by this check in the supplied artifacts.' };
+    // The reason follows the hits, not the status: C1.2, for one, is `missing` with hits.
+    const reasonCode = special?.status === 'supported' ? 'reason.check-satisfied' : hits.length ? 'reason.signals-found' : 'reason.no-evidence';
+    return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), ...reasonOf(reasonCode) };
   });
   const findings: Finding[] = [];
-  const add = (practiceId: string, line: Evidence, message: string, suggestion: string, severity: Finding['severity'] = 'warning') => {
-    findings.push({ id: `${practiceId}:${line.path}:${line.line}:${findings.length}`, practiceId, dimension: practiceId.split('.')[0], severity, message, suggestion, evidence: [evidenceOf(line)], source: 'rule' });
+  const add = (code: (typeof FINDING_CODES)[number], line: Evidence, params: MessageParams = {}, severity: Finding['severity'] = 'warning') => {
+    const practiceId = practiceOf(code);
+    findings.push({ id: `${practiceId}:${line.path}:${line.line}:${findings.length}`, practiceId, dimension: practiceId.split('.')[0], severity, code, params,
+      message: render('en', `finding.${code}.message`, params), suggestion: render('en', `finding.${code}.suggestion`, params), evidence: [evidenceOf(line)], source: 'rule' });
   };
   const inherited = inheritedLines(lines);
   for (const line of requirements) {
-    for (const match of line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, '').matchAll(vagueTerms)) add('E1.2', line, `Unbounded wording: “${match[0]}”.`, 'Specify observable behavior and its conditions. Ask for any missing limit.');
-    if (pronounSubject(line.text)) add('E1.3', line, 'The subject depends on a pronoun.', 'Name the responsible actor or component.');
-    if (!identifiedOnLine(line) && !inherited.has(line) && line.artifact.role === 'spec') add('I1.2', line, 'Requirement has no stable identifier.', 'Assign a stable requirement ID and reference it from tasks.');
-    if (/\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1', line, 'This statement may contain independent obligations.', 'Check whether the obligations can fail independently; split them if so.');
+    for (const match of line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, '').matchAll(vagueTerms)) add('E1.2.unbounded-wording', line, { term: match[0] });
+    if (pronounSubject(line.text)) add('E1.3.pronoun-subject', line);
+    if (!identifiedOnLine(line) && !inherited.has(line) && line.artifact.role === 'spec') add('I1.2.missing-identifier', line);
+    if (/\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1.compound-obligation', line);
   }
   const definitions = definitionsOf(lines);
-  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2', entries[1], `Duplicate requirement identifier ${definingId.exec(entries[1].text)?.[1]}.`, 'Give distinct obligations distinct IDs within this feature.', 'error');
+  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId.exec(entries[1].text)?.[1]) }, 'error');
   // References resolve against defining positions and, as before, any ID on an admitted spec line.
   const resolvable = new Set(definitions.keys());
   for (const line of requirements.filter(l => l.artifact.role === 'spec')) {
@@ -303,7 +320,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     for (const match of matches) {
       const id = match[0].toUpperCase(); const resolved = resolvable.has(line.artifact.featureId + ':' + id);
       traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
-      if (!resolved && roles.has('spec') && !external(line.artifact.featureId, textBefore(line.text, match.index))) add('I2.3', line, `Reference ${id} has no definition in the supplied specs.`, 'Correct the reference or include the defining specification.', 'error');
+      if (!resolved && roles.has('spec') && !external(line.artifact.featureId, textBefore(line.text, match.index))) add('I2.3.undefined-reference', line, { id }, 'error');
     }
   }
   // Only report contradictions that have explicit opposite obligations on the same normalized behavior.
@@ -315,7 +332,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     const negative = Boolean(match[3] || match[4] || match[6]);
     const key = line.artifact.featureId + ':mandatory:' + (match[1] + match[7]).replace(/\s+/g, ' ').toLowerCase();
     const previous = behaviors.get(key);
-    if (previous && negative !== previous.negative) add('I2.3', line, 'Opposite obligations describe the same behavior.', `Resolve the conflict with ${previous.line.path}:${previous.line.line}.`, 'error');
+    if (previous && negative !== previous.negative) add('I2.3.opposite-obligations', line, { path: previous.line.path, line: previous.line.line }, 'error');
     behaviors.set(key, { line, negative });
   }
   const applicable = practices.filter(p => p.status !== 'not_applicable');
@@ -329,7 +346,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   const artifacts = await Promise.all(set.artifacts.map(async ({ content, ...a }) => ({ ...a, hash: await contentHash(content) })));
   const id = await contentHash(JSON.stringify(artifacts.map(a => [a.path, a.hash])) + JSON.stringify(options));
   return {
-    schemaVersion: '1.0', engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION, id, createdAt: new Date().toISOString(), name: set.name,
+    schemaVersion: '1.1', engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION, id, createdAt: new Date().toISOString(), name: set.name,
     artifacts, practices, findings, dimensions,
     summary: { score: dimensions.every(d => d.score !== null) ? dimensions.reduce((n, d) => n + (d.score ?? 0), 0) : null, maximum: 30, reachable, assessedDimensions: dimensions.filter(d => d.score !== null).length, supported: practices.filter(p => p.status === 'supported').length, partial: practices.filter(p => p.status === 'partial').length, missing: practices.filter(p => p.status === 'missing').length, unknown: practices.filter(p => p.status === 'unknown').length, notApplicable: practices.filter(p => p.status === 'not_applicable').length },
     decisions: lines.filter(l => l.scope === 'all' && /NEEDS CLARIFICATION|PENDIENTE DE ACLARAR/i.test(l.text)).map(evidenceOf), traceability,

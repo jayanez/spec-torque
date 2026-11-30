@@ -268,3 +268,20 @@ test('an earlier condition for a different removal leaves the selected trigger o
     assert.equal(result.focus, 'trigger');
   }
 });
+
+// 98b (#98): the cue comes from the finding's code and params, never from its English message.
+test('clarification reads the term from the finding code, not the message text', async () => {
+  const source = fresh.find(c => c.kind === 'question' && c.language === 'en')!;
+  const set = documents(source.path, source.source, source.companions);
+  const assessment = await analyze(set);
+  let finding: (typeof assessment.findings)[number] | undefined;
+  for (const f of assessment.findings) if (f.practiceId === 'E1.2' && (await clarifyE12(set, assessment, f.id, 'en'))?.kind === 'question') { finding = f; break; }
+  assert.ok(finding);
+  assert.equal(finding.code, 'E1.2.unbounded-wording');
+  const replace = (change: object) => ({ ...assessment, findings: assessment.findings.map(f => f === finding ? { ...f, ...change } : f) });
+  for (const language of ['en', 'es'] as const) {
+    const original = await clarifyE12(set, assessment, finding.id, language);
+    assert.deepEqual(await clarifyE12(set, replace({ message: 'Reworded in a later release.' }), finding.id, language), original, language);
+  }
+  assert.equal((await clarifyE12(set, replace({ code: undefined }), finding.id, 'en'))?.focus, 'unsupported');
+});

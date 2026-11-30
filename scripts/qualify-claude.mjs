@@ -115,6 +115,16 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
     }
     throw new Error(`${name}: Claude Code did not show ${marker}\n${text()}`);
   }
+  // Waits until a marker leaves the pane, such as an error a completed refresh clears.
+  async function gone(marker, timeout = 20_000) {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      if (!matches(pane(), marker)) return;
+      if (exited) break;
+      await delay(50);
+    }
+    throw new Error(`${name}: Claude Code still showed ${marker}\n${text()}`);
+  }
   async function absent(marker) {
     await delay(400);
     assert.ok(!matches(pane(), marker), `${name}: unexpected ${marker}`);
@@ -185,7 +195,7 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
         assert.fail(`${name}: Claude Code asked for workspace trust that the isolated profile pre-accepted.\nPre-accepted: ${JSON.stringify(before)}\nSaved by the client: ${JSON.stringify(saved)}\n${dialog}`);
       }
     }
-    return await exercise({ see, absent, key, press, focus, propose, pane, text, frames });
+    return await exercise({ see, absent, gone, key, press, focus, propose, pane, text, frames });
   } finally {
     frames.push(text());
     if (!exited) { client.write('\x03'); await delay(400); client.write('\x03'); await Promise.race([exit, delay(4000)]); }
@@ -289,6 +299,9 @@ try {
       record(language + ': stale proposal is rejected and the external edit is preserved');
 
       await ui.press('Refresh analysis');
+      // The external edit leaves the counts as they were, so they cannot show the refresh finished. A completed refresh
+      // clears the apply error; a proposal submitted before that would be dropped by the pane as superseded.
+      await ui.gone('Apply failed');
       const recovered = await expected(workspace, scope);
       await ui.see(counts(recovered));
       const fresh = recovered.findings[0].evidence[0];

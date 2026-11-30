@@ -4,17 +4,6 @@ import { t, type MessageKey } from '../core/i18n.js';
 import type { ArtifactSet, BuilderAnswers, Language } from '../core/types.js';
 import { errorMessage, errorText, type ErrorMessage } from './errors.js';
 
-/**
- * The builder's own check of the answers the engine requires (a name, a purpose and one behavior line
- * that is more than a list marker), so its message follows a language change. buildArtifacts keeps
- * the same check, in the language of the draft, for every other caller. Remove this copy once the
- * engine reports message codes (#98, part b); tests/errors.test.ts keeps the two in step until then.
- */
-export function missingAnswers(answers: BuilderAnswers): boolean {
-  const behavior = answers.behavior.split(/\n+/).some(line => line.replace(/^[-*]\s*/, '').trim());
-  return !answers.name.trim() || !answers.purpose.trim() || !behavior;
-}
-
 function emptyAnswers(language: Language): BuilderAnswers {
   return { name: '', purpose: '', actors: '', behavior: '', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', language };
 }
@@ -44,7 +33,6 @@ export function Builder({ language, active, onCreate, onDraftChange }: {
   }
   function create() {
     const answers = { ...form, language };
-    if (missingAnswers(answers)) { setError({ key: 'ui.builder.required' }); return; }
     try {
       const artifacts = buildArtifacts(answers);
       if (onCreate({ name: form.name, artifacts })) {
