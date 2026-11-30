@@ -214,7 +214,7 @@
     "source": {
       "tooManyFiles": "Import at most 500 Markdown files.",
       "notMarkdown": "Use Markdown files smaller than 1 MB.",
-      "onlyTemplates": "Only templates or command files were selected. Spec Kit and Spec Kitty templates are not analyzed. Spec Kit command files are not analyzed.",
+      "onlyTemplates": "Only templates were selected. Spec Kit and Spec Kitty templates are not analyzed.",
       "duplicateNames": "Duplicate filenames: import one feature folder at a time.",
       "reviewOne": "Review one feature set at a time.",
       "import": "Import files",

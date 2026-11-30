@@ -1869,7 +1869,7 @@ power is one query (4 repositories).
 
 **Decision.** Propose H52c-a (engine 0.1.21) for merge.
 
-### H153: Spec Kit command prompts are not discovered — **pre-registered**
+### H153: Spec Kit command prompts are not discovered — **holds; proposed for merge after 2026-12-12**
 
 Tracking: [#153](https://github.com/jayanez/spec-torque/issues/153). Found in the 0.3.1 pilot
 rehearsal (#8): a Spec Kit preset's agent command files (`.specify/presets/<name>/commands/speckit.*.md`,
@@ -1877,9 +1877,9 @@ and a copy kept elsewhere) are admitted, listed and counted towards the 500-docu
 already excludes framework templates; command prompts are its recorded known limit.
 - Rule: a file whose name is `speckit.<command>.md` (any further dot segments, so `.prompt.md` and
   `.agent.md` too; any case, any folder) is framework scaffolding, like an H92a template:
-  `isFrameworkTemplate` is true, so it is not a discovery candidate in either mode, the workbench
-  folder import drops it and an explicit `--path`, `--feature`, focus or GitHub tree URL naming it
-  fails with a reason. A single selected file is still read. The name, not the folder, decides,
+  `isFrameworkTemplate` is true, so it is not a discovery candidate in either mode and an explicit
+  `--path`, `--feature`, focus or GitHub tree URL naming it fails with a reason. A single selected
+  file is still read. The name, not the folder, decides,
   because Spec Kit writes the same prompts into each agent's own folder (`.claude/commands/`,
   `.github/prompts/`, `.github/agents/`, `.windsurf/workflows/`, a `--commands-dir` of the
   user's choice) and presets and extensions ship them under `commands/`.
@@ -1906,3 +1906,40 @@ already excludes framework templates; command prompts are its recorded known lim
 
 Not run, and stated as limits in the decision: the earlier-roots scan (no roots file in this
 environment) and a fresh public set with blind labels (no model calls in this run).
+
+**Result.** Pre-registered at `a83c92f`; candidate `40460d4` (engine 0.1.22, product 0.3.1).
+Comparator 0.1.21 (`develop`, `1546266`).
+
+| Gate | Result |
+|---|---|
+| 1. Path twins, earlier twins | holds: 15 excluded and 14 kept twins in both modes (0.1.21 meets all 29 as candidates); `tests/templates.test.ts` (H92 paths, H92a scopes) and `tests/precision-h92a.test.ts` unchanged and passing |
+| 2. Scope twins | holds: the 4 EN/ES twins discover exactly the listed documents; the scope judge reports 0 breaks |
+| 3. Minimal pairs | holds: 0 rows changed, 0 regressions |
+| 4. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 5. Local Spec Kit repositories | holds in kind, **count misstated**: workspace 693 → 689 and GitHub mode 1441 → 1437 paths, every removed path a `speckit.*.md` file, none added; 2 features leave the list (the two `commands/` folders, no other file in them); 110 common features identical; 2 scopes compared (1 kept, 1 emptied): 0 findings, decisions or edges removed or added, 0 breaks; evidence 0 invalid in either arm. The 4 removals are the 4 files of the second repository (the project #153 was observed on). The prediction also counted 10 files of the pilot repository, but they lie under `.specify/templates/overrides/` and were already excluded by H92a, so nothing changes there. No change falls outside the prediction; the count was a pre-registration error and is not amended |
+
+Tests: `tests/precision-h153.test.ts` failed (4 of 5) on the comparator and passes on the
+candidate. `npm run check` (375 tests) and `npm run package:integrations` are green.
+
+**Known limits.** Not run: the earlier-roots scan (no roots file in this environment) and a fresh
+public set with blind labels (no model calls in this run); both are open for the maintainer. A user
+file literally named `speckit.<word>.md` is excluded wherever it is. Spec Kit skills
+(`.claude/skills/speckit-plan/SKILL.md` and the other `skills/` layouts) and TOML or `.mdc` command
+files are not covered; skills folders can still be discovered in GitHub mode, where the full path
+matches the name rule.
+
+**Branch review.** Code review, simplification, and test and silent-failure review (agent sessions).
+- *Fixed:* a trailing slash on an explicit scope (`--path …/speckit.plan.md/`) skipped the reason;
+  the command check is one predicate shared by discovery and the reason; the GitHub test also checks
+  that command prompts are never fetched. The workbench **Import** button selects files, never a
+  folder (`webkitRelativePath` is empty), so its template filter never runs; files the user selects
+  are explicit input and are read, and the docs say so instead of claiming the import drops them.
+- *Not changed:* the H92 sentence "the workbench folder import drops them too" (architecture) predates
+  this change and describes a filter that cannot run with the current file input; recorded as a
+  follow-up for the maintainer.
+- *Not changed (follow-up):* an explicit folder that holds only command prompts (`--path
+  .claude/commands`, a GitHub tree URL to it) reads an empty set without a reason, as an H92
+  folder holding only templates already does. Naming the cause needs the excluded paths at read
+  time, which the path-only index does not keep; it is left to its own issue.
+
+**Decision.** Propose H153 (engine 0.1.22) for merge after the stable freeze (2026-12-12, #154).

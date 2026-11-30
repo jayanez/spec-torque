@@ -44,6 +44,9 @@ test('an explicit scope naming a command prompt fails with a reason; its folder 
     assert.deepEqual(index.entries.map(e => e.path), ['.specify/presets/lean/commands/plan.md', 'specs/001-a/spec.md']);
     await assert.rejects(readScope(index, { paths: ['.specify/presets/lean/commands/speckit.implement.md'] }),
       /speckit\.implement\.md is a Spec Kit command file\. Spec Kit command files are not analyzed\./);
+    await assert.rejects(readScope(index, { paths: ['.specify/presets/lean/commands/speckit.implement.md/'] }), /is a Spec Kit command file/);
+    await assert.rejects(readScope(index, { paths: ['.specify\\presets\\lean\\commands\\SPECKIT.IMPLEMENT.MD'] }), /is a Spec Kit command file/);
+    await assert.rejects(readScope(index, { feature: '.specify/presets/lean/commands/speckit.implement.md' }), /is a Spec Kit command file/);
     assert.deepEqual((await readScope(index, { paths: ['.specify/presets/lean/commands'] })).artifacts.map(a => a.path), ['.specify/presets/lean/commands/plan.md']);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -51,8 +54,10 @@ test('an explicit scope naming a command prompt fails with a reason; its folder 
 test('GitHub import neither fetches nor returns command prompts', async () => {
   const tree = ['.github/prompts/speckit.plan.prompt.md', '.specify/presets/lean/commands/speckit.converge.md', 'specs/001-a/spec.md', 'docs/speckit-plan.md']
     .map((path, i) => ({ path, type: 'blob', size: 10, sha: `sha${i}` }));
+  const fetched: string[] = [];
   const original = globalThis.fetch;
   globalThis.fetch = (async (url: string) => {
+    fetched.push(url);
     const body = url.endsWith('/demo/repo') ? { default_branch: 'main', private: false }
       : url.includes('/commits/') ? { sha: 'c0ffee' }
       : url.includes('/git/trees/') ? { tree, truncated: false }
@@ -61,5 +66,16 @@ test('GitHub import neither fetches nor returns command prompts', async () => {
   }) as typeof fetch;
   try {
     assert.deepEqual((await importGitHub('demo/repo')).artifacts.map(a => a.path), ['specs/001-a/spec.md', 'docs/speckit-plan.md']);
+    assert.deepEqual(fetched.filter(u => u.includes('/git/blobs/')).map(u => u.split('/').at(-1)), ['sha2', 'sha3']);
+  } finally { globalThis.fetch = original; }
+});
+
+test('a GitHub tree URL naming a command prompt fails before any request', async () => {
+  const original = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = (async () => { requests++; throw new Error('no network'); }) as typeof fetch;
+  try {
+    await assert.rejects(importGitHub('https://github.com/demo/repo/tree/main/.claude/commands/speckit.plan.md'), /is a Spec Kit command file\. Spec Kit command files are not analyzed\./);
+    assert.equal(requests, 0);
   } finally { globalThis.fetch = original; }
 });

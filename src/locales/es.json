@@ -214,7 +214,7 @@
     "source": {
       "tooManyFiles": "Importa como máximo 500 archivos Markdown.",
       "notMarkdown": "Usa archivos Markdown de menos de 1 MB.",
-      "onlyTemplates": "Solo se seleccionaron plantillas o archivos de comandos. Las plantillas de Spec Kit y Spec Kitty no se analizan. Los archivos de comandos de Spec Kit no se analizan.",
+      "onlyTemplates": "Solo se seleccionaron plantillas. Las plantillas de Spec Kit y Spec Kitty no se analizan.",
       "duplicateNames": "Nombres de archivo duplicados: importa una carpeta de funcionalidad cada vez.",
       "reviewOne": "Selecciona un conjunto por funcionalidad.",
       "import": "Importar archivos",

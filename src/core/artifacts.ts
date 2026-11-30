@@ -73,12 +73,15 @@ export const lineScope = (path: string): LineScope => isReviewChecklist(path) ? 
  * H92 (#92), H153 (#153): whether a path is framework scaffolding, never discovered: a file or folder in a framework
  * template folder, or a Spec Kit command prompt.
  */
-export const isFrameworkTemplate = (path: string) => { const p = path.replaceAll('\\', '/'); return frameworkCommand.test(p) || frameworkTemplate.test(p.endsWith('/') ? p : p + '/'); };
+export const isFrameworkTemplate = (path: string) => isFrameworkCommand(path) || inTemplateFolder(path);
+const inTemplateFolder = (path: string) => { const p = path.replaceAll('\\', '/'); return frameworkTemplate.test(p.endsWith('/') ? p : p + '/'); };
+// A trailing slash on an explicit scope (`--path …/speckit.plan.md/`) still names the file.
+const isFrameworkCommand = (path: string) => frameworkCommand.test(path.replaceAll('\\', '/').replace(/\/+$/, ''));
+/** The reason shown when an explicit choice names only framework templates. */
 export const TEMPLATES_NOT_ANALYZED = 'Spec Kit and Spec Kitty templates are not analyzed.';
-export const COMMANDS_NOT_ANALYZED = 'Spec Kit command files are not analyzed.';
 /** The reason shown when an explicit choice names framework scaffolding. */
-export const notAnalyzedReason = (path: string) => frameworkCommand.test(path.replaceAll('\\', '/'))
-  ? `${path} is a Spec Kit command file. ${COMMANDS_NOT_ANALYZED}`
+export const notAnalyzedReason = (path: string) => isFrameworkCommand(path)
+  ? `${path} is a Spec Kit command file. Spec Kit command files are not analyzed.`
   : `${path} is a template folder. ${TEMPLATES_NOT_ANALYZED}`;
 
 export function isSpecCandidate(path: string, basenameOnly = false): boolean {

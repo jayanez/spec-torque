@@ -7,7 +7,7 @@ import en from '../src/locales/en.json' with { type: 'json' };
 import es from '../src/locales/es.json' with { type: 'json' };
 import { label, t } from '../src/core/i18n.js';
 import { DIMENSIONS, PRACTICES } from '../src/core/catalog.js';
-import { TEMPLATES_NOT_ANALYZED, COMMANDS_NOT_ANALYZED } from '../src/core/artifacts.js';
+import { TEMPLATES_NOT_ANALYZED } from '../src/core/artifacts.js';
 import { featureLabel, LABELS } from '../src/core/presentation.js';
 
 type Tree = { [key: string]: string | Tree };
@@ -64,7 +64,7 @@ test('dimension, practice, status and role keys, and shared English text, match 
   // English display names are the engine's canonical titles, so the two cannot drift.
   for (const [id, title] of DIMENSIONS) assert.equal(label('en', 'dimension', id), title);
   for (const p of PRACTICES) assert.equal(label('en', 'practice', p.id), p.title);
-  assert.ok(t('en', 'ui.source.onlyTemplates').endsWith(` ${TEMPLATES_NOT_ANALYZED} ${COMMANDS_NOT_ANALYZED}`));
+  assert.ok(t('en', 'ui.source.onlyTemplates').endsWith(' ' + TEMPLATES_NOT_ANALYZED));
   // The workbench and the host adapters name the same scope controls the same way.
   assert.equal(t('en', 'ui.common.allDocuments'), LABELS.allDocuments);
   assert.equal(t('en', 'ui.source.otherFeature', { id: 'x' }), featureLabel({ id: 'x', layout: false }));
