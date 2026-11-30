@@ -1907,7 +1907,9 @@ already excludes framework templates; command prompts are its recorded known lim
 Not run, and stated as limits in the decision: the earlier-roots scan (no roots file in this
 environment) and a fresh public set with blind labels (no model calls in this run).
 
-**Result.** Pre-registered at `a83c92f`; candidate `40460d4` (engine 0.1.22, product 0.3.1).
+**Result.** Pre-registered at `a83c92f`; candidate `40460d4`, final `70be4ca` after the review
+(trailing-slash reason, docs and tests; every gate below re-run on it with identical results;
+engine 0.1.22, product 0.3.1).
 Comparator 0.1.21 (`develop`, `1546266`).
 
 | Gate | Result |
@@ -1919,7 +1921,7 @@ Comparator 0.1.21 (`develop`, `1546266`).
 | 5. Local Spec Kit repositories | holds in kind, **count misstated**: workspace 693 → 689 and GitHub mode 1441 → 1437 paths, every removed path a `speckit.*.md` file, none added; 2 features leave the list (the two `commands/` folders, no other file in them); 110 common features identical; 2 scopes compared (1 kept, 1 emptied): 0 findings, decisions or edges removed or added, 0 breaks; evidence 0 invalid in either arm. The 4 removals are the 4 files of the second repository (the project #153 was observed on). The prediction also counted 10 files of the pilot repository, but they lie under `.specify/templates/overrides/` and were already excluded by H92a, so nothing changes there. No change falls outside the prediction; the count was a pre-registration error and is not amended |
 
 Tests: `tests/precision-h153.test.ts` failed (4 of 5) on the comparator and passes on the
-candidate. `npm run check` (375 tests) and `npm run package:integrations` are green.
+candidate. `npm run check` (376 tests) and `npm run package:integrations` are green.
 
 **Known limits.** Not run: the earlier-roots scan (no roots file in this environment) and a fresh
 public set with blind labels (no model calls in this run); both are open for the maintainer. A user
