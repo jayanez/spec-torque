@@ -1,7 +1,7 @@
 import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, relative, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { classifyArtifact, contentHash, inFeatureScope, inPathScope, isFrameworkTemplate, READ_LIMIT, TEMPLATES_NOT_ANALYZED } from '../core/artifacts.js';
+import { classifyArtifact, contentHash, inFeatureScope, inPathScope, isFrameworkTemplate, notAnalyzedReason, READ_LIMIT } from '../core/artifacts.js';
 import { changedFeatures, hasFeature, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import type { Artifact, ArtifactSet, PatchProposal } from '../core/types.js';
@@ -70,10 +70,10 @@ export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {
   const paths = request.paths?.length ? request.paths : undefined;
   checkScopeRequest(request);
   if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
-  // H92 (#92): an explicit scope inside a framework template folder would read nothing; say why.
+  // H92 (#92), H153 (#153): an explicit scope naming framework scaffolding would read nothing; say why.
   const focus = feature === null && !paths && !request.changed ? index.focus : null;
   const template = [feature, ...(paths ?? []), focus].find(p => p && isFrameworkTemplate(p));
-  if (template) throw new Error(`${template} is a template folder. ${TEMPLATES_NOT_ANALYZED}`);
+  if (template) throw new Error(notAnalyzedReason(template));
   if (feature !== null) {
     checkFeature(index, feature);
     return discoverWorkspace(index.root, { feature }, index);
