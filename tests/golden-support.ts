@@ -33,6 +33,18 @@ export async function goldenSets(): Promise<ArtifactSet[]> {
   const layouts = JSON.parse(await readFile(join(root, 'fixtures/formats/layouts.json'), 'utf8')) as { cases: { id: string; artifacts: { path: string; content: string }[] }[] };
   const sets = [await folder('en-complete'), await folder('en-draft'), await folder('es-draft')];
   for (const c of layouts.cases) sets.push({ name: c.id, artifacts: c.artifacts.map(a => classifyArtifact(a.path, a.content)) });
+  // Error findings (duplicate ID as written, undefined reference, opposite obligations) and compound obligations, EN and ES.
+  const set = (name: string, files: Record<string, string>) => ({ name, artifacts: Object.entries(files).map(([path, content]) => classifyArtifact(path, content)) });
+  sets.push(set('errors-en', {
+    'specs/001-a/spec.md': '# A\n\n- fr-001: The system MUST export the report.\n- fr-001: The system MUST import the report.\n- FR-002: The system MUST delete expired records.\n- FR-003: The system MUST NOT delete expired records.\n- FR-004: The system MUST log the event and the operator MUST confirm it.\n',
+    'specs/001-a/tasks.md': '# Tasks\n\n- [ ] T001 Implement FR-001 and FR-009.\n',
+  }));
+  sets.push(set('errors-es', {
+    'specs/001-a/spec.md': '# A\n\n- fr-001: El sistema DEBE exportar el informe.\n- fr-001: El sistema DEBE importar el informe.\n- FR-002: El sistema DEBE borrar los registros caducados.\n- FR-003: El sistema NO DEBE borrar los registros caducados.\n- FR-004: El sistema DEBE registrar el evento y el operador DEBE confirmarlo.\n',
+    'specs/001-a/tasks.md': '# Tareas\n\n- [ ] T001 Implementar FR-001 y FR-009.\n',
+  }));
+  // Several features: companion practices are unknown with the select-one-feature reason.
+  sets.push(set('multi-feature', { 'specs/001-a/spec.md': '# A\n\n- FR-001: The system MUST be fast.\n', 'specs/002-b/spec.md': '# B\n\n- FR-001: El sistema DEBE responder.\n' }));
   return sets;
 }
 
@@ -45,11 +57,16 @@ export async function goldenAnswers(): Promise<BuilderAnswers[]> {
 
 const emptyAnswers: BuilderAnswers = { name: '', purpose: '', actors: '', behavior: '', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', language: 'en' };
 
+/** Non-applicability: the caller's reason is stored and printed verbatim. */
+const NOT_APPLICABLE = { 'E2.5': 'No personal data is processed by this feature.', 'C2.4': 'This feature exposes no data or interface contract.' };
+
 export async function capture() {
   const out: Record<string, unknown> = {};
-  for (const set of await goldenSets()) {
-    const a = await analyze(set);
-    out[set.name] = {
+  const runs = (await goldenSets()).map(set => ({ name: set.name, set, options: {} }));
+  runs.push({ name: 'not-applicable', set: runs[0].set, options: { notApplicable: NOT_APPLICABLE } });
+  for (const { name, set, options } of runs) {
+    const a = await analyze(set, options);
+    out[name] = {
       assessment: stable(a), report: markdownReport(a), terminal: terminalSummary(a), dimensions: dimensionLines(a),
       presentation: [titleLine('0.0.0', a.name), scoreText(a), summaryLine(a), dimensionsLine(a), ...a.findings.flatMap((_, i) => [...findingCard(a, i), findingChoice(a, i)])],
       // The Spanish lines the Codex viewer shows today (98b replaces spanishLine with presentation('es')).
@@ -58,6 +75,15 @@ export async function capture() {
         [`${f.id}:${language}`, await clarifyE12(set, a, f.id, language) ?? null] as const)))),
     };
   }
+  // Every clarification focus the committed E1.2 cases reach, in both languages.
+  const fresh = JSON.parse(await readFile(join(root, 'tests/fixtures/e12/fresh.json'), 'utf8')) as { lineage: string; path: string; source: string; companions?: Record<string, string> }[];
+  const clarifications: Record<string, unknown> = {};
+  for (const c of fresh) {
+    const set = { name: c.lineage, artifacts: [classifyArtifact(c.path, c.source), ...Object.entries(c.companions ?? {}).map(([p, text]) => classifyArtifact(p, text))] };
+    const a = await analyze(set);
+    for (const f of a.findings.filter(f => f.practiceId === 'E1.2')) for (const language of ['en', 'es'] as const) clarifications[`${c.lineage}:${f.id}:${language}`] = await clarifyE12(set, a, f.id, language) ?? null;
+  }
+  out.clarifications = clarifications;
   out.builder = (await goldenAnswers()).map(answers => buildArtifacts(answers).map(x => ({ path: x.path, content: x.content })));
   out.builderErrors = (['en', 'es'] as const).map(language => { try { buildArtifacts({ ...emptyAnswers, language }); return null; } catch (e) { return (e as Error).message; } });
   out.workbench = [workbenchLine('http://127.0.0.1:4317/'), workbenchLine('http://127.0.0.1:4317/', 'specs/001-a')];
