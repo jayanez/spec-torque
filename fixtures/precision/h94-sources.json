@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "selectedAt": "2026-12-01",
+  "purpose": "Fresh H94 set (coordinated subjects in E2.1, #94). Frozen after baseline B94 was fixed and before the candidate, before any file content was read.",
+  "rule": "GitHub code search (REST API) for the five pre-registered H94 queries, search order, up to 4 repositories per query; public, non-fork, not archived, MIT or Apache-2.0; every repository and owner in the earlier fixtures/precision/*-sources.json files (the 137 earlier roots and the H52c and H52c-a fresh roots are drawn from them), and the pilot repository owner, excluded; one repository per owner; pinned to the default-branch head SHA. Selected from repository metadata only: no file content was read.",
+  "unfilled": [],
+  "sources": [
+    {
+      "family": "spec",
+      "repository": "github.com/opsmill/infrahub-sync",
+      "commit": "e509abbb260fb8882f30ac37968130f8633d0b12",
+      "license": "Apache-2.0",
+      "query": "\"tokens and secrets MUST\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/thimbleforth/plumb-dotnet",
+      "commit": "692a14babc8742dfda56953b17e3302bf25cd3c1",
+      "license": "Apache-2.0",
+      "query": "\"tokens and secrets MUST\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/devclinton/putio-sync",
+      "commit": "04b32354d9e4407aa2117e4b7822af1b3d42f886",
+      "license": "MIT",
+      "query": "\"tokens and secrets MUST\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/hearth-auth/hearth",
+      "commit": "855c7cd75e51418235a5b1a3476706ec4c92103b",
+      "license": "Apache-2.0",
+      "query": "\"tokens and secrets MUST\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/MahmoudHany12/fittrack-gta6-inspired",
+      "commit": "44cf2894a9652078a9f843e1fc9fd9b52d186567",
+      "license": "MIT",
+      "query": "\"and backups MUST\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/ToYoNiX/nginx-proxy-manager-sync",
+      "commit": "8f4e056a3a27be242c033bf07b2f88c06d99df82",
+      "license": "MIT",
+      "query": "\"and backups MUST\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/amanthanvi/password-manager",
+      "commit": "f256f7d7034090be163184ffc4c5c9845cc54bcc",
+      "license": "Apache-2.0",
+      "query": "\"and backups MUST\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/mayma4545/JasFinance",
+      "commit": "bd640490d4001457c32e6cb2ba2bab7d87bf7b1f",
+      "license": "MIT",
+      "query": "\"and backups MUST\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/nczz/kiro-discord-bot",
+      "commit": "05d0fe4653b6493905ddc74659b38b8540f6a998",
+      "license": "MIT",
+      "query": "\"and logs MUST NOT\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Adyen/agent-marketplace",
+      "commit": "fb1888b8a9e5062aab09d8452f02d6e739550571",
+      "license": "Apache-2.0",
+      "query": "\"and logs MUST NOT\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/HaseebKhalid1507/SynapsCLI",
+      "commit": "490e7509de287d9c4b9c1951ce0057b0085fc964",
+      "license": "Apache-2.0",
+      "query": "\"and logs MUST NOT\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/mickpletcher/WINDOWS-SYSTEM-CLEANUP-TOOL",
+      "commit": "ebce1b387e27fe325fd61370ee0b43ddf50f8a6e",
+      "license": "MIT",
+      "query": "\"and logs MUST NOT\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/autodesk-platform-services/aps-vscode-extension",
+      "commit": "9c85f9bccf7ccf11f3fa70ea375e6412c5bff9d3",
+      "license": "MIT",
+      "query": "\"and keys SHALL\" path:openspec"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/appliedblockchain/giano",
+      "commit": "ac8068561fc270e2e7919fd5297bbc0aa6a3b456",
+      "license": "MIT",
+      "query": "\"and keys SHALL\" path:openspec"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/matthewwong525/RelayEverything",
+      "commit": "e42714dcfb65894c6b125ed8be3fbe98ad66be73",
+      "license": "MIT",
+      "query": "\"and keys SHALL\" path:openspec"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/hydrolix/grafana-datasource-plugin",
+      "commit": "afc78523ee75359efccdd018a5b7609c22fe3506",
+      "license": "Apache-2.0",
+      "query": "\"and keys SHALL\" path:openspec"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Angelthebestone/deep-researcher-for-technology-monitoring",
+      "commit": "8556c04fbb8add9211d8e731353f052cf75fda28",
+      "license": "Apache-2.0",
+      "query": "\"y cada\" \"DEBE\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/jaimemartinez/wordjs",
+      "commit": "5dba2354a8c3957cd65b3dc912b458a504f792a7",
+      "license": "MIT",
+      "query": "\"y cada\" \"DEBE\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/ruloCode/hermes-os",
+      "commit": "3d7da7802b012b4d71aa8b3606f1763508c1049e",
+      "license": "MIT",
+      "query": "\"y cada\" \"DEBE\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Mac-Tapia/ConversorIGEA_DGS",
+      "commit": "f73841d8a03ff43e971f1c03823a567681c34e67",
+      "license": "MIT",
+      "query": "\"y cada\" \"DEBE\" filename:spec.md"
+    }
+  ]
+}
