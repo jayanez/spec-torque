@@ -23,7 +23,8 @@ const OPTIONS = ['-c', 'user.name=qualification', '-c', 'user.email=qualificatio
 export const scratchGit = (cwd, args) =>
   run('git', [...OPTIONS, '-c', `core.hooksPath=${join(cwd, '.git', 'no-hooks')}`, ...args], { cwd, env: scratchGitEnv(), windowsHide: true });
 
-const inside = (root, path) => { const rel = relative(root, path); return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)); };
+// Mirrors `within` in src/node/scope.ts (scripts do not import src/node).
+const inside = (root, path) => { const rel = relative(root, path); return !rel.startsWith('..') && !isAbsolute(rel); };
 
 /** Creates a repository at `root` and fails unless git resolves its directory and work tree inside `root`. */
 export async function initScratchRepository(root) {

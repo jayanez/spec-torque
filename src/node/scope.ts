@@ -110,7 +110,7 @@ export const excludedPath = (path: string) => path.split('/').some(segment => ex
  */
 export const isIndexedPath = (path: string) => !path.includes('\\') && isSpecCandidate(path, true) && !excludedPath(path);
 /** Whether `path` is `root` or lies below it. */
-const within = (root: string, path: string) => { const rel = relative(root, path); return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)); };
+export const within = (root: string, path: string) => { const rel = relative(root, path); return !rel.startsWith('..') && !isAbsolute(rel); };
 /**
  * Whether a root-relative path resolves inside the canonical root: a symbolic link in a parent folder can lead outside
  * it, while the file itself is still a regular file (#6). Missing paths are not inside.

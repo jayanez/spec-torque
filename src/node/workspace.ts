@@ -1,23 +1,21 @@
 import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
-import { resolve, relative, isAbsolute, dirname, basename, join } from 'node:path';
+import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, listFeatures, notAnalyzedReason, READ_LIMIT, type PathClassification } from '../core/artifacts.js';
-import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, resolvesInside, ScopeError, type WorkspaceIndex } from './scope.js';
+import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, resolvesInside, ScopeError, within, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import { compareChanges } from '../core/changes.js';
 import type { Artifact, ArtifactSet, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
 function lexicalPath(root: string, path: string): string {
   if (!path || isAbsolute(path) || path.includes('\0')) throw new Error('Invalid relative artifact path.');
   const target = resolve(root, path);
-  const rel = relative(root, target);
-  if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('Artifact path is outside the workspace.');
+  if (!within(root, target)) throw new Error('Artifact path is outside the workspace.');
   return target;
 }
 export async function resolveArtifactPath(root: string, path: string): Promise<string> {
   const canonicalRoot = await realpath(root);
   const target = await realpath(lexicalPath(canonicalRoot, path));
-  const rel = relative(canonicalRoot, target);
-  if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('Artifact path resolves outside the workspace.');
+  if (!within(canonicalRoot, target)) throw new Error('Artifact path resolves outside the workspace.');
   if (!/\.md$/i.test(target)) throw new Error('Only Markdown artifacts may be edited.');
   return target;
 }
@@ -68,13 +66,18 @@ export function checkFeature(index: WorkspaceIndex, feature: string): void {
   if (!hasFeature(index.features, feature)) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
 }
 
+/** Rejects absolute paths and paths that climb out of the workspace. */
+function checkRelativePaths(paths: string[] | undefined): void {
+  if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
+}
+
 /**
  * Rejects paths outside the workspace and an explicit scope that names framework scaffolding. A scope that names a
  * folder holding indexed documents is a folder, never a command file, even when its name looks like one (#5): template
  * folders and command files hold no indexed document.
  */
 function checkExplicitScope(feature: string | null, paths: string[] | undefined, focus: string | null, entries: readonly { path: string }[]): void {
-  if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
+  checkRelativePaths(paths);
   const folder = (scope: string) => { const prefix = scope.replaceAll('\\', '/').replace(/\/+$/, '') + '/'; return entries.some(entry => entry.path.startsWith(prefix)); };
   // H92 (#92), H153 (#153): an explicit scope naming framework scaffolding would read nothing; say why.
   const template = [feature, ...(paths ?? []), focus].find(p => p && isFrameworkTemplate(p) && !folder(p));
@@ -116,7 +119,7 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
   const feature = request.feature ?? null;
   const paths = request.paths?.length ? request.paths : undefined;
   checkScopeRequest({ feature, paths });
-  if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
+  checkRelativePaths(paths);
   if (index.mode !== 'git') {
     throw new ScopeError('git', await gitAvailable() ? 'A change report needs a git work tree.' : 'A change report needs git, and no git executable was found on PATH.');
   }
@@ -214,8 +217,7 @@ export async function writeNewArtifacts(root: string, artifacts: Artifact[]): Pr
     while (parent !== canonicalRoot) {
       try {
         const canonicalParent = await realpath(parent);
-        const rel = relative(canonicalRoot, canonicalParent);
-        if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('Output path resolves outside the workspace.');
+        if (!within(canonicalRoot, canonicalParent)) throw new Error('Output path resolves outside the workspace.');
         break;
       } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
       parent = dirname(parent);

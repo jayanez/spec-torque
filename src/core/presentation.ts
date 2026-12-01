@@ -35,12 +35,9 @@ export function presentation(locale: Language = 'en') {
    * build does not know (a later engine, pasted handoff data) or without the params a key needs keeps its stored English,
    * for all of its parts at once, so a record is never half translated (#11).
    */
-  const renders = (keys: string[], params?: MessageParams) => locale !== 'en' && keys.every(key => canRender(key, params ?? {}));
-  const findingKeys = (f: Coded) => (f.code ? [`finding.${f.code}.message`, `finding.${f.code}.suggestion`] : []);
-  const findingPart = (f: Coded, part: 'message' | 'suggestion') => {
-    const keys = findingKeys(f);
-    return keys.length && renders(keys, f.params) ? render(locale, `finding.${f.code}.${part}`, f.params) : f[part];
-  };
+  const renders = (keys: string[], params?: MessageParams) => locale !== 'en' && keys.every(key => canRender(key, params));
+  const findingRenders = (f: Coded) => Boolean(f.code) && renders([`finding.${f.code}.message`, `finding.${f.code}.suggestion`], f.params);
+  const findingPart = (f: Coded, part: 'message' | 'suggestion') => findingRenders(f) ? render(locale, `finding.${f.code}.${part}`, f.params) : f[part];
   /** A practice's reason (`reason.<slug>`) and suggestion (`fix.<id>`) render together or not at all. */
   type Practice = Pick<PracticeResult, 'id' | 'reason' | 'suggestion'> & { reasonCode?: string; reasonParams?: MessageParams };
   const practiceRenders = (p: Pick<Practice, 'id' | 'reasonCode' | 'reasonParams'>) =>

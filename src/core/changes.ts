@@ -52,7 +52,7 @@ const continuationPattern = /^[ \t]+\S/;
 const familyOf = (id: string) => (id.startsWith('T') ? 'T' : id.slice(0, id.indexOf('-')));
 /** Exact: the grammar allows numbers beyond `Number.MAX_SAFE_INTEGER` (#7). */
 const numberOf = (id: string) => BigInt(id.replace(/^\D+/, ''));
-const compareBig = (a: bigint, b: bigint) => (a < b ? -1 : a > b ? 1 : 0);
+const compareBig = (a: bigint, b: bigint) => Number(a > b) - Number(a < b);
 const compareIds = (a: string, b: string) => FAMILIES.indexOf(familyOf(a)) - FAMILIES.indexOf(familyOf(b)) || compareBig(numberOf(a), numberOf(b)) || byCodePoint(a, b);
 const key = (feature: string, id: string) => `${feature}\0${id}`;
 
@@ -192,12 +192,12 @@ function findingKey(finding: Finding, documents: Documents): string {
   const params = typeof path === 'string' && typeof line === 'number' ? { ...rest, path, text: documents.get(path)?.[line - 1] ?? null } : finding.params;
   return JSON.stringify([finding.code, params, finding.evidence.map(e => [e.path, e.text])]);
 }
-/** The findings of `from` left after matching each against one of `against` (a multiset). */
-function unmatched(from: Finding[], fromDocuments: Documents, against: Finding[], againstDocuments: Documents): Finding[] {
+/** The findings of `from` left after matching each, by its key, against one of `againstKeys` (a multiset). */
+function unmatched(from: Finding[], fromKeys: string[], againstKeys: string[]): Finding[] {
   const counts = new Map<string, number>();
-  for (const finding of against) { const k = findingKey(finding, againstDocuments); counts.set(k, (counts.get(k) ?? 0) + 1); }
-  return from.filter(finding => {
-    const k = findingKey(finding, fromDocuments), n = counts.get(k) ?? 0;
+  for (const k of againstKeys) counts.set(k, (counts.get(k) ?? 0) + 1);
+  return from.filter((_, i) => {
+    const k = fromKeys[i], n = counts.get(k) ?? 0;
     if (n) counts.set(k, n - 1);
     return n === 0;
   });
@@ -214,6 +214,7 @@ export async function compareChanges(base: ArtifactSet, head: ArtifactSet, conte
   const [before, after] = await Promise.all([analyze(base), analyze(head)]);
   const definitions = definitionChanges(base, head);
   const baseDocuments = documentsOf(base), headDocuments = documentsOf(head);
+  const beforeKeys = before.findings.map(f => findingKey(f, baseDocuments)), afterKeys = after.findings.map(f => findingKey(f, headDocuments));
   const changed = new Set(definitions.map(d => key(d.feature, d.id)));
   const remaining = new Map<string, number>();
   for (const artifact of countable(base)) for (const text of linesOf(artifact.content)) remaining.set(key(artifact.featureId, text), (remaining.get(key(artifact.featureId, text)) ?? 0) + 1);
@@ -239,7 +240,7 @@ export async function compareChanges(base: ArtifactSet, head: ArtifactSet, conte
     definitions,
     checks: checks.sort(byPosition),
     outOfScope: outOfScope.sort(byPosition),
-    findings: { added: unmatched(after.findings, headDocuments, before.findings, baseDocuments), removed: unmatched(before.findings, baseDocuments, after.findings, headDocuments) },
+    findings: { added: unmatched(after.findings, afterKeys, beforeKeys), removed: unmatched(before.findings, beforeKeys, afterKeys) },
     lines,
     limit: [CHANGE_LIMIT, ...(context.scope.mode === 'changed' ? [CHANGED_ONLY_LIMIT] : []), ...(context.partial.length ? [partialLimit(context.partial)] : [])].join(' '),
   };
