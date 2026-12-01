@@ -1945,3 +1945,26 @@ matches the name rule.
   time, which the path-only index does not keep; it is left to its own issue.
 
 **Decision.** Propose H153 (engine 0.1.22) for merge after the stable freeze (2026-12-12, #154).
+
+### Engine 0.1.23: fixes from the independent review of 0.4.0 — **bug fixes, not a hypothesis; replay unchanged**
+
+Not pre-registered: these are correctness and safety fixes found by the independent Codex review of
+`1546266..8af242d` (14 confirmed findings, 2 rejected as matching the documented contract), not a
+change of what the engine counts. They change the change report (`src/core/changes.ts`: exact,
+bounded ID ranges with both endpoints checked; a linear defining-position match with the same
+results; fences closed only by a run of the same character at least as long; a line's own
+`SPEC-<n>` still checking the other features with that number; opposite-obligation conflicts matched
+by the earlier obligation's text instead of its line; scope features taken from the documents read)
+and discovery (git paths with a literal backslash and documents whose parent folder resolves outside
+the root are fixed exclusions). Each fix has a test that fails on 0.1.22.
+
+| Gate | Result |
+|---|---|
+| Minimal pairs (`precision:replay synthetic --baseline origin/develop`) | 0 rows changed, 0 regressions |
+| 716 historical predictions (`corpus:report --baseline origin/develop`) | 0 of 36 observations and 0 of 220 metric groups changed |
+
+**Known limits.** `scripts/measure-changes.ts` (the #128 histories) was not re-run: its repositories
+are not in this environment. The analysis-side definition match (`analyze.ts` `definingId`) has the
+same quadratic backtracking; its fix belongs to `release/v0.3.2` and will be forward-ported, after
+which both could share one matcher. The analysis-side fence toggle (`analyze.ts`) does not track
+fence lengths either; it is unchanged here.
