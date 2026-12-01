@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { analyze, classifyArtifact } from '../src/core.js';
 import { documentsOf, failingLines, judge } from '../scripts/precision/h152-judge.js';
 import { newlyFailing, newlyPassing } from '../scripts/precision/h152-policy.js';
-import { newlyFailing as h152aFlips } from '../scripts/precision/h152a-policy.js';
+import { newlyFailing as newlyFailingH152a } from '../scripts/precision/h152a-policy.js';
 
 // H152 (#152): the Spanish obligatory modals DEBEN, DEBERÁ and DEBERÁN in E2.1 (docs/precision-h152.md). Measured on
 // 2026-12-01 and stopped at gate 4 (docs/precision-decisions.md), so the engine keeps the B152 rule: the always-on test
@@ -43,7 +43,9 @@ test('H152 twins have unique IDs and an EN/ES twin of the same construct; the ve
 test('B152 meets every English case, control and limit, and fails each Spanish target by one E2.1 finding or its status alone', async () => {
   // From engine 0.1.24 on, H152a (#152) meets H152's expectation on the twins its policy changes (two obligatory
   // modals); tests/precision-h152a.test.ts asserts that, so they leave this B152 pin.
-  for (const twin of cases.filter(t => !Object.values(t.files).flat().some(h152aFlips))) {
+  const pinned = cases.filter(t => !Object.values(t.files).flat().some(newlyFailingH152a));
+  assert.equal(cases.length - pinned.length, 8);
+  for (const twin of pinned) {
     const { status, findings } = await run(twin);
     if (!spanishTarget(twin) && twin.construct !== 'versioned') {
       assert.deepEqual(status, twin.expected, twin.id);

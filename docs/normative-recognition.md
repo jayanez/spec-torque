@@ -11,7 +11,7 @@ when no normative word is present.
 Since engine **0.1.24** (H152a, [#152](https://github.com/jayanez/spec-torque/issues/152)), E2.1
 (independent obligations) reads `DEBEN`, `DEBERÁ` and `DEBERÁN` (complete Unicode words, any case, a
 decomposed `Á` accepted) only on a line that carries two or more obligatory modals (`MUST`, `SHALL`,
-`DEBE`, `DEBEN`, `DEBERÁ`, `DEBERÁN`). `MUST`, `SHALL` and `DEBE` keep their earlier E2.1 rule. So
+`DEBE`, `DEBEN`, `DEBERÁ`, `DEBERÁN`). The count folds case as Unicode does, so `MUſT` (long s) counts as a modal there. `MUST`, `SHALL` and `DEBE` keep their earlier E2.1 rule. So
 `El sistema DEBERÁ registrar el pedido y DEBERÁ enviar un correo.` is reported like its English twin,
 while `Los administradores y los auditores DEBEN poder consultar el historial.` is not, though its
 English twin is: a recorded EN/ES limit. The conjunction is still `and` or `y` (not the Spanish `e`),

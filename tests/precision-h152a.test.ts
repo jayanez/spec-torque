@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { analyze, classifyArtifact } from '../src/core.js';
 import { failingLines } from '../scripts/precision/h152a-judge.js';
 import { baselineCompound, baselineFlagged, candidateCompound, candidateFlagged, newlyFailing, newlyPassing, obligatoryModals } from '../scripts/precision/h152a-policy.js';
@@ -23,7 +24,7 @@ const run = async (twin: Twin) => {
 const spanishTarget = (twin: Twin) => twin.construct === 'target' && twin.language === 'es';
 const meets = async (twin: Twin) => {
   const { status, findings, codes } = await run(twin);
-  return JSON.stringify(status) === JSON.stringify(twin.expected) && JSON.stringify(findings) === JSON.stringify([...twin.findings].sort())
+  return isDeepStrictEqual(status, twin.expected) && isDeepStrictEqual(findings, [...twin.findings].sort())
     && codes.every(code => code === 'E2.1.compound-obligation');
 };
 
@@ -83,7 +84,7 @@ test('the H152a policy keeps the B152a rule for MUST, SHALL and DEBE: it only ad
 });
 
 test('every H152a twin meets its expected E2.1 status and complete findings', async () => {
-  const unmet = [];
+  const unmet: string[] = [];
   for (const twin of cases) if (!await meets(twin)) unmet.push(twin.id);
   assert.deepEqual(unmet, []);
 });
