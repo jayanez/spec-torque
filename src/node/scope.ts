@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { byCodePoint, classifyArtifact, classifyPath, isSpecCandidate, listFeatures, READ_LIMIT, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
 import type { ArtifactSet } from '../core/types.js';
 
@@ -36,10 +36,12 @@ export const hasFeature = (features: readonly { id: string }[], id: string) => f
 
 // Git runs without a shell, without repository-configured filesystem monitors and without
 // inherited repository overrides, so a hostile checkout cannot redirect or execute anything.
+// It never touches the network: a partial clone does not fetch a missing object (#9), with
+// GIT_NO_LAZY_FETCH (git 2.44+) and, for any git, no transport protocol allowed.
 function git(cwd: string, args: string[]): Promise<string> {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' };
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1' };
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_CEILING_DIRECTORIES', 'GIT_EXTERNAL_DIFF']) delete env[key];
-  return new Promise((done, fail) => execFile('git', ['-c', 'core.fsmonitor=false', '-c', 'diff.external=', ...args], { cwd, env, maxBuffer: 256 * 1024 * 1024, timeout: 60_000, windowsHide: true }, (error, stdout) => error ? fail(error) : done(stdout)));
+  return new Promise((done, fail) => execFile('git', ['-c', 'core.fsmonitor=false', '-c', 'diff.external=', '-c', 'protocol.allow=never', ...args], { cwd, env, maxBuffer: 256 * 1024 * 1024, timeout: 60_000, windowsHide: true }, (error, stdout) => error ? fail(error) : done(stdout)));
 }
 const lines0 = (out: string) => out.split('\0').filter(Boolean);
 
@@ -101,8 +103,19 @@ export async function loadScopeConfig(root: string): Promise<ScopeConfig> {
 }
 
 export const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
-/** Whether discovery indexes a path: a candidate name outside the fixed exclusions (framework templates are not candidates). */
-export const isIndexedPath = (path: string) => isSpecCandidate(path, true) && !excludedPath(path);
+/**
+ * Whether discovery indexes a path: a candidate name outside the fixed exclusions (framework templates are not
+ * candidates). Paths are `/`-separated; a literal backslash in a name (possible in git on POSIX, impossible to check out
+ * on Windows) would read as a folder separator, so such a path is a fixed exclusion (#3).
+ */
+export const isIndexedPath = (path: string) => !path.includes('\\') && isSpecCandidate(path, true) && !excludedPath(path);
+/** Whether `path` is `root` or lies below it. */
+const within = (root: string, path: string) => { const rel = relative(root, path); return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)); };
+/**
+ * Whether a root-relative path resolves inside the canonical root: a symbolic link in a parent folder can lead outside
+ * it, while the file itself is still a regular file (#6). Missing paths are not inside.
+ */
+export const resolvesInside = (root: string, path: string) => realpath(join(root, path)).then(target => within(root, target), () => false);
 
 async function listWithGit(root: string, config: ScopeConfig): Promise<string[]> {
   const files = new Set<string>();
@@ -126,7 +139,7 @@ async function listWithWalk(root: string): Promise<string[]> {
       if (entry.isSymbolicLink() || excludedNames.has(entry.name) || entry.name.startsWith('.env')) continue;
       const full = join(directory, entry.name);
       if (entry.isDirectory()) await walk(full, depth + 1);
-      else if (entry.isFile()) files.push(relative(root, full).replaceAll('\\', '/'));
+      else if (entry.isFile()) files.push(relative(root, full).split(sep).join('/'));
     }
   }
   await walk(root, 0);
@@ -147,9 +160,9 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   const entries: PathClassification[] = [];
   for (const path of candidates) {
     if (path.split('/').length - 1 > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH}; choose a smaller workspace.`);
-    // Sparse checkouts list paths absent from disk; symbolic links are never followed.
+    // Sparse checkouts list paths absent from disk; symbolic links are never followed, in the path or a parent folder.
     const info = await lstat(join(root, path)).catch(() => null);
-    if (!info?.isFile()) continue;
+    if (!info?.isFile() || !await resolvesInside(root, path)) continue;
     entries.push(classifyPath(path));
   }
   return { root, name: basename(root), mode, focus, entries, features: listFeatures(entries) };
@@ -253,7 +266,12 @@ export async function readRevision(root: string, name: string, commit: string, s
   const at = `at base ${commit.slice(0, 7)}`;
   if (selected.length > READ_LIMIT) throw new ScopeError('limit', `More than ${READ_LIMIT} artifacts in this scope ${at} (${selected.length}). Select a feature with --feature, or narrow with --path.`);
   const what = (entry: RevisionEntry) => `read ${basename(entry.path)} ${at}`;
-  const sizes = await batched(selected, async entry => Number((await gitStep(root, ['cat-file', '-s', entry.blob], what(entry))).trim()));
+  // A blob a partial clone lacks is never fetched (#9): say so, naming only the document and the base.
+  const size = (entry: RevisionEntry) => git(root, ['cat-file', '-s', entry.blob]).catch(async cause => {
+    const present = await git(root, ['cat-file', '-e', entry.blob]).then(() => true, () => false);
+    throw new ScopeError('git', present ? `Cannot ${what(entry)}.` : `Cannot ${what(entry)}: it is not in this clone, and a change report never fetches. Fetch the base history first.`, { cause });
+  });
+  const sizes = await batched(selected, async entry => Number((await size(entry)).trim()));
   const large = selected.find((_, i) => !(sizes[i] <= 1_000_000));
   if (large) throw new ScopeError('size', `Artifact exceeds 1 MB ${at}: ${basename(large.path)}`);
   const artifacts = await batched(selected, async entry => classifyArtifact(entry.path, await gitStep(root, ['cat-file', 'blob', entry.blob], what(entry))));

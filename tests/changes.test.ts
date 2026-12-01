@@ -811,3 +811,50 @@ test('a moved but unchanged contradiction is neither removed nor added, and keep
   const changed = await compareChanges(before, edited, pureContext(['specs/001-a']));
   assert.deepEqual(conflicts(changed.findings.added).map(f => f.params), [{ path: 'specs/001-a/spec.md', line: 5 }]);
 });
+
+// ---- Independent review of 0.4.0: reading both sides ----
+
+test('a blob that a partial clone lacks is never fetched: the report says so and names only the document and base (#9)', async t => {
+  const origin = await mkdtemp(join(tmpdir(), 'spectorque-origin-'));
+  const clone = origin + '-partial';
+  t.after(async () => { await rm(origin, { recursive: true, force: true }); await rm(clone, { recursive: true, force: true }); });
+  await git(origin, 'init', '-q');
+  await git(origin, 'config', 'uploadpack.allowFilter', 'true');
+  await put(origin, SPEC, FILES.en[SPEC]);
+  await commit(origin, 'base');
+  await edit(origin, EDITS.fr002.en);
+  await commit(origin, 'head');
+  await git(dirname(origin), '-c', 'protocol.file.allow=always', 'clone', '-q', '--filter=blob:none', pathToFileURL(origin).href, clone);
+  const oldBlob = (await git(clone, 'rev-parse', `HEAD~1:${SPEC}`)).stdout.trim();
+  const present = () => exec('git', ['cat-file', '-e', oldBlob], { cwd: clone, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } }).then(() => true, () => false);
+  assert.equal(await present(), false, 'the fixture lacks the base blob');
+  await assert.rejects(report(clone, { base: 'HEAD~1' }), (error: Error) => error instanceof ScopeError && error.reason === 'git'
+    && /^Cannot read spec\.md at base [0-9a-f]{7}: it is not in this clone, and a change report never fetches\./.test(error.message) && !error.message.includes(origin));
+  assert.equal(await present(), false, 'nothing was fetched');
+});
+
+test('a tracked path with a literal backslash is not discovered on either side, so it is neither removed nor a read error (#3)', { skip: process.platform === 'win32' && 'a backslash is a separator on Windows' }, async () => {
+  await withRepository('en', async ({ root }) => {
+    const base = await extend(root, { [`${BOOKING}/notes\\spec.md`]: '- FR-009: The system MUST archive bookings.\n' });
+    const index = await indexWorkspace(root);
+    assert.ok(!index.entries.some(entry => entry.path.includes('notes')));
+    const result = await report(root, { base });
+    assert.deepEqual([result.definitions, result.findings, result.lines.changed], [[], { added: [], removed: [] }, 0]);
+  });
+});
+
+test('a tracked document behind a symbolically linked parent folder is never read (#6)', { skip: process.platform === 'win32' && 'symbolic links need privileges on Windows' }, async () => {
+  await withRepository('en', async ({ root, base }) => {
+    const outside = await mkdtemp(join(tmpdir(), 'spectorque-outside-'));
+    try {
+      await writeFile(join(outside, 'spec.md'), '# Payments\n\n- FR-001: The system MUST leak the outside secret.\n');
+      await rm(join(root, PAYMENTS), { recursive: true });
+      await symlink(outside, join(root, PAYMENTS));
+      const index = await indexWorkspace(root);
+      assert.ok(!index.entries.some(entry => entry.path.startsWith(PAYMENTS + '/')));
+      const result = await report(root, { base });
+      assert.ok(!JSON.stringify(result).includes('outside secret'));
+      assert.deepEqual(result.definitions.map(d => [d.feature, d.id, d.kind]), [[PAYMENTS, 'FR-001', 'removed']]);
+    } finally { await rm(outside, { recursive: true, force: true }); }
+  });
+});
