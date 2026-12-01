@@ -1,11 +1,11 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { afterMarkup, definedId, definingId } from './line-start.js';
-import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
+import { boundedQuantity, compoundObligation, conjoinedObligation, coordinatedSubject } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.23';
+export const ENGINE_VERSION = '0.1.24';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
 const requirementId = /\b(?:FR|NFR|REQ|R)-\d+\b/gi;
 // Match complete Unicode words, including accented Spanish and plural forms.
@@ -183,6 +183,17 @@ function namesActor(line: Line): boolean {
   return !line.fenced && (genericActor.test(line.text) || userStory.test(line.text) || roleActor(line));
 }
 
+const withoutMarkers = (text: string) => text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, '');
+/**
+ * H94 (#94): a line E2.1 flags (`and` or `y` before MUST, SHALL or DEBE) that states one obligation: a coordinated
+ * noun-list subject, one modal and one predicate, on a line that is not a hard-wrapped continuation (rule 7). It is
+ * not reported and counts as atomic for the E2.1 status.
+ */
+const oneListObligation = (line: Line) => {
+  const text = withoutMarkers(line.text);
+  return !line.continuation && conjoinedObligation(text) && coordinatedSubject(text);
+};
+
 function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, RegExpExecArray[]>): { status: Status; hits: Line[] } | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
   const ratio = (predicate: (l: Line) => boolean) => {
@@ -191,7 +202,7 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   };
   if (id === 'E1.2') return ratio(line => hasObservableCue(line.text));
   if (id === 'E1.4') return ratio(line => hasNormativeModal(line.text));
-  if (id === 'E2.1') return ratio(l => !compoundObligation(l.text));
+  if (id === 'E2.1') return ratio(l => !compoundObligation(l.text) || oneListObligation(l));
   if (id === 'P2.1' || id === 'C1.1') {
     const context = lines.some(l => !l.requirement && !/^\s*#/.test(l.text) && namesActor(l));
     return { status: specRequirements.length && context ? 'partial' : 'missing', hits: specRequirements.length && context ? specRequirements.slice(0, 3) : [] };
@@ -286,10 +297,10 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   };
   const inherited = inheritedLines(lines);
   for (const line of requirements) {
-    for (const match of line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, '').matchAll(vagueTerms)) add('E1.2.unbounded-wording', line, { term: match[0] });
+    for (const match of withoutMarkers(line.text).matchAll(vagueTerms)) add('E1.2.unbounded-wording', line, { term: match[0] });
     if (pronounSubject(line.text)) add('E1.3.pronoun-subject', line);
     if (!identifiedOnLine(line) && !inherited.has(line) && line.artifact.role === 'spec') add('I1.2.missing-identifier', line);
-    if (conjoinedObligation(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1.compound-obligation', line);
+    if (conjoinedObligation(withoutMarkers(line.text)) && !oneListObligation(line)) add('E2.1.compound-obligation', line);
   }
   const definitions = definitionsOf(lines);
   for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId(entries[1].text)) }, 'error');

@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyze, classifyArtifact } from '../src/core.js';
+import { continuations } from '../scripts/precision/e21-judge.js';
 import { exempt, flagged } from '../scripts/precision/e21-policy.js';
 
-// H94 (#94), pre-registered and not yet built: a coordinated noun-list subject with one modal and one
-// predicate is one obligation for E2.1. The twins are the future failing tests. Until the candidate
-// lands, the always-on test pins the baseline (it fails exactly the targets, by one E2.1 finding each);
-// SPECTORQUE_H94_TESTS=1 runs the H94 expectations, which fail on the 14 targets today.
+// H94 (#94, engine 0.1.24): a coordinated noun-list subject with one modal and one predicate is one obligation for
+// E2.1. As pre-registered, the H94 expectations replace the baseline pin now that the candidate has landed; the
+// baseline (B94, engine 0.1.23) still meets 30 of the 44 twins and fails exactly the 14 targets, which
+// `verification.ts synthetic --baseline <B94>` and `e21-judge.ts --baseline <B94>` show (docs/precision-h94.md).
 type Twin = { id: string; construct: 'coordinated-subject' | 'counterexample' | 'control'; language: 'en' | 'es'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/precision/h94-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] };
 const run = async (twin: Twin) => {
@@ -30,42 +31,27 @@ test('H94 twins have unique IDs, an EN/ES twin of the same construct and all thr
   assert.deepEqual([...new Set(cases.map(c => c.construct))].sort(), ['control', 'coordinated-subject', 'counterexample']);
 });
 
-test('the baseline meets every counterexample and control and fails each target by one E2.1 finding', async () => {
-  for (const twin of cases) {
-    const { status, findings } = await run(twin);
-    if (twin.construct !== 'coordinated-subject') {
-      assert.deepEqual(status, twin.expected, twin.id);
-      assert.deepEqual(findings, [...twin.findings].sort(), twin.id);
-      continue;
-    }
-    // The status moves except where the target line is not a spec line (plan-line-*).
-    assert.equal(JSON.stringify(status) === JSON.stringify(twin.expected), twin.id.startsWith('plan-line-'), twin.id);
-    const extra = findings.filter(k => !twin.findings.includes(k));
-    assert.equal(extra.length, 1, twin.id);
-    assert.match(extra[0], /^E2\.1\|/u, twin.id);
-    assert.deepEqual(findings.filter(k => k !== extra[0]), [...twin.findings].sort(), twin.id);
-  }
-});
-
 test('the frozen reference policy exempts exactly the target lines, with rule 7 for continuations', async () => {
+  let targets = 0;
   for (const twin of cases) {
-    const a = await analyze({ name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n')) });
-    for (const finding of a.findings.filter(f => f.practiceId === 'E2.1')) {
-      const { path, line, text } = finding.evidence[0];
-      assert.equal(flagged(text), true, twin.id);
-      const target = !twin.findings.includes(`E2.1|${path}|${line}`);
-      // Rule 7: a hard-wrapped continuation keeps its finding, whatever its text alone would say. This
-      // mirrors the engine's H5a test for the twins: an indented line after a text line that is not
-      // itself a block start (list marker, heading, table, quote, fence).
-      const previous = twin.files[path][line - 2] ?? '';
-      const continuation = previous.trim() !== '' && !/^\s*(?:#|\||>|```|~~~)/u.test(previous) && !/^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/u.test(text);
-      assert.equal(exempt(text) && !continuation, target, `${twin.id}: ${text}`);
-      if (twin.construct === 'counterexample' && twin.id.startsWith('continuation-')) assert.equal(exempt(text) && continuation, true, twin.id);
+    for (const [path, lines] of Object.entries(twin.files)) {
+      // Rule 7 through the judge's copy of the engine's H5a continuation flag.
+      const continued = continuations(lines.join('\n') + '\n');
+      lines.forEach((text, index) => {
+        if (!flagged(text)) return;
+        const target = twin.construct === 'coordinated-subject' && !twin.findings.includes(`E2.1|${path}|${index + 1}`);
+        if (target) targets++;
+        assert.equal(exempt(text) && !continued[index], target, `${twin.id}: ${text}`);
+        if (twin.id.startsWith('continuation-')) assert.equal(exempt(text) && continued[index], true, twin.id);
+      });
     }
+    const a = await analyze({ name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n')) });
+    for (const finding of a.findings.filter(f => f.practiceId === 'E2.1')) assert.equal(finding.code, 'E2.1.compound-obligation', twin.id);
   }
+  assert.equal(targets, 14);
 });
 
-test('every H94 twin meets its expected E2.1 status and complete findings', { skip: process.env.SPECTORQUE_H94_TESTS === '1' ? false : 'H94 is pre-registered, not built: set SPECTORQUE_H94_TESTS=1 for the red run' }, async () => {
+test('every H94 twin meets its expected E2.1 status and complete findings', async () => {
   const unmet = [];
   for (const twin of cases) {
     const { status, findings } = await run(twin);
