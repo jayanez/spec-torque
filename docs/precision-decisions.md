@@ -2102,3 +2102,63 @@ two or more modals pass). They motivated H152a after the labels were seen and ca
 evidence: H152a is measured only on its own fresh set and labels. The Spanish plural and future modals
 remain a known E2.1 recall gap, and #52's block admission (W5) is measured on the E2.1 rule on
 `develop`.
+
+### H152a: Spanish plural and future modals in E2.1, on lines with two or more obligatory modals — **holds; lands in engine 0.1.24**
+
+Tracking: [#152](https://github.com/jayanez/spec-torque/issues/152). Pre-registered in
+[docs/precision-h152a.md](precision-h152a.md) (frozen in `88364ff` before the candidate; Amendment
+H152a-1 in `e10f68e` recorded the fresh set, the power check and the gate 3 roots before the candidate).
+The owner's narrowed retry after H152: E2.1 reads `DEBEN`, `DEBERÁ` and `DEBERÁN` only on lines with two
+or more obligatory modals (`MUST`, `SHALL`, `DEBE`, `DEBEN`, `DEBERÁ`, `DEBERÁN`); `MUST`, `SHALL` and
+`DEBE` keep the B152a rule byte for byte, so no line becomes newly passing.
+- Baseline B152a = `develop` at `6e6cd02` (merge of #169, engine 0.1.23). H152's exploratory counts
+  (35 of 36 one-modal failures, 32 of 33 multi-modal passes) motivated H152a and are not evidence for
+  it; H152's fresh roots are gate 3 roots here.
+- Candidate `3e9c8e9` (engine 0.1.24): `conjoinedObligation` and `compoundObligation` in
+  `src/core/linear-match.ts`, linear (each pattern searched once per line from a fixed start, the modal
+  count stops at two), equal to the frozen reference policy on the generated corpus and the twins.
+  Findings keep the 98b code `E2.1.compound-obligation`. The review commit `49e55f1` changes no behaviour
+  (replay 0 rows and the twins 44/44 against `3e9c8e9`; judge on the twins 0 violations against B152a).
+
+| Gate | Result |
+|---|---|
+| 1. Twins, earlier twins, tests, minimal pairs | holds: H152a twins 44/44 (B152a meets 34, failing exactly the 10 Spanish targets); `tests/precision-h152a.test.ts` red run on B152a fails those 10 and passes on the candidate; H152 twins 19/29 → 27/29, the 8 predicted two-modal Spanish targets and no other (`coordinated-parties-es` and the versioned row stay as on B152a); H94 30/44, H6 16/16, H6a 12/12, H7 20/24, H7a 24/24, H85 13/13, H104 26/26, H104a 41/41, H106 40/40, 0 rows changed; the suites in other layouts (H3, H3a, H5, H5a, H8, H9, H52, H52b, H52c, H52c-a) are covered by the policy scan (0 differing lines in 279 tracked files) and `npm run check` (480 tests: 477 pass, 3 skipped; 0 fail); judge on the twins: 10 changed features, 9 findings added, 0 violations; minimal pairs (`replay.ts synthetic`) 0 rows changed |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 3. Earlier roots (H152's 187 gate 3 roots and 13 fresh roots; reconstructed, Amendment H152a-1) | holds: 200 of 200 roots, 10898 features, 74 changed, 143 E2.1 findings added (E2.1 `supported` → `partial` 21 times), **0 items outside the predictions**. Two features over the 500-document limit listed, not compared (`raphaelmansuy/edgequake` `specs/001-benchmark`, `gonzalezpazmonica/savia` `.claude/commands`), as in H152 |
+| 4. Fresh set (10 new roots) and adjudication | **holds**: 186 features, 12 changed, 30 E2.1 findings added (E2.1 `supported` → `partial` 6 times), 0 items outside the predictions, none over the limit. 30 distinct added lines, all labeled (seed 52152 unused: fewer than 100) blind by two new Sonnet sessions, both quoting 30/30 target lines exactly: **30 agreed `positive`, 0 fail**, threshold 2 |
+| 5. Evidence | holds: every added finding and every E2.1 evidence item that left cites a newly failing line at its path and line (judged per feature) |
+| 6. Power | holds: 30 items (at least 20 required); 30 newly flagged fresh lines. The 30 come from 5 of the 10 roots (9, 8, 8, 3, 2) |
+
+**Fresh set.** Selected by the frozen script from metadata and code-search hits only: `"y DEBERÁ"
+path:specs` 4 (short), `"y DEBEN" path:specs` 5, `"y DEBERÁN" path:specs` 0 (short), `"y deberá"
+filename:spec.md` 1 (short; code search ignores case). The pre-candidate power check counted 30
+distinct newly flagged lines, so no reserve query was used.
+
+**Not run.** Prediction 4 (the pilot repository is not in this environment).
+
+**Branch review.** Code review (no engine defect; an independent fuzz of 2,000,000 generated strings,
+markers included, found 0 divergences from the policy), simplification, and test and silent-failure
+review (agent sessions).
+- *Fixed, no behaviour change (`49e55f1`):* the Spanish forms are declared once in the matcher; the
+  policy-equivalence corpus now reaches the H152a branch more than 10,000 times and compares the line
+  rule after marker stripping, with explicit cases for the owner's examples; timing cases scan whole
+  Spanish runs; the H152 test asserts exactly 8 twins leave its B152 pin; the long-s fold of the modal
+  count is documented.
+- *Recorded, not changed (frozen harness; no gate result depends on them):* the power check counts
+  every document line, not only requirement lines, and ignores the document limit, so it is an upper
+  bound on gate 4's size (gate 6 is decided on the 30 actual items); `h152a-sources.ts` does not read
+  code search's `incomplete_results`, does not write its skip reasons and overwrites its output when
+  re-run, so a short query may reflect a partial search page (no reserve was triggered); the judge
+  scan does not report per-root coverage or files over 1 MB that `snapshot` skips; `h152a-policy.ts
+  scan` prints but does not fail on a newly passing line (none is possible by construction). For the
+  next hypothesis.
+
+**Known limits.** Both labelers are of one model family (Sonnet), and four of the 30 lines were noted
+by a labeler as close calls (clarification answers and wrapped lines). The gate 3 roots are
+reconstructions. One-modal Spanish lines with `DEBEN`, `DEBERÁ` or `DEBERÁN` stay unflagged while their
+English twins keep the finding, and a one-modal `DEBE` line keeps its finding: a recorded EN/ES
+limit, not a silent one (CONSTITUTION §9).
+
+**Decision.** H152a holds every gate and lands: `ENGINE_VERSION` 0.1.24. No rule, threshold, query,
+seed or label was changed after the candidate existed. #152 closes with this record. The serial
+precision lane continues with #63.
