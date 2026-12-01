@@ -7,7 +7,7 @@ Tracking: [#152](https://github.com/jayanez/spec-torque/issues/152). Method:
 [H152](precision-h152.md), which failed gate 4 and was reverted; the owner chose this narrowed retry on
 2026-12-01 ([decision](precision-decisions.md#h152-spanish-obligatory-modals-in-e21--fails-gate-4-adjudication-reverted-owner-decides)).
 
-**Status: frozen on 2026-12-01, on baseline B152a and before the candidate exists.** Nothing in the
+**Status: frozen on 2026-12-01, on baseline B152a and before the candidate exists.** Measured on 2026-12-01: **holds; lands in engine 0.1.24** ([decision](precision-decisions.md#h152a-spanish-plural-and-future-modals-in-e21-on-lines-with-two-or-more-obligatory-modals--holds-lands-in-engine-0124)). Nothing in the
 sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in
 dated amendments; a gate's row keeps the result of the frozen harness.
 
