@@ -1,17 +1,23 @@
 // Engine patterns rewritten to match in linear time with exactly the results of the regexes they
 // replace (kept verbatim in tests/linear-match.test.ts). Each old regex retried a greedy or lazy run at
 // every position of a long run of words, digits or whitespace, which took quadratic time or worse on
-// content under the 1 MB read limit.
+// content under the 1 MB read limit. Since engine 0.1.24 the E2.1 checks read the H152 modal set
+// (#152) and are compared with its reference policy (scripts/precision/h152-policy.ts) instead.
 
 const lineBreak = /[\n\r\u2028\u2029]/;
 const conjunction = /\b(?:and|y)\b/i;
 const semicolon = /;/;
-const modal = /\b(?:MUST|SHALL|DEBE)\b/gi;
+/**
+ * H152 (#152): the obligatory modals E2.1 reads, MUST, SHALL, DEBERÁN, DEBERÁ, DEBEN and DEBE in any case, between the
+ * boundaries of the normative `modal` in analyze.ts; `A` + U+0301 counts as `Á`, so the line is not normalized and the
+ * conjunction keeps its ASCII `\b`. Each start position is tried once against fixed words, so a search is linear.
+ */
+const modal = /(?<![\p{L}\p{N}\p{M}_])(?:MUST|SHALL|DEBER(?:Á|A\u0301)N|DEBER(?:Á|A\u0301)|DEBEN|DEBE)(?![\p{L}\p{N}\p{M}_])/giu;
 
 /**
- * Whether a `lead` match is followed on the same line, at least one character later, by MUST, SHALL
- * or DEBE: `new RegExp(lead.source + '.+\\b(?:MUST|SHALL|DEBE)\\b', 'i')`. `.` stops at a line
- * break, and the earliest lead match leaves the most room, so one search per line is enough.
+ * Whether a `lead` match is followed on the same line, at least one character later, by an obligatory modal: the
+ * `lead.+modal` of the single regexes these replace. `.` stops at a line break, and the earliest lead match leaves the
+ * most room, so one search per line is enough. The modal's look-behind reads the character before it, inside `.+`.
  */
 function leadBeforeModal(text: string, lead: RegExp): boolean {
   return text.split(lineBreak).some(segment => {
@@ -22,10 +28,10 @@ function leadBeforeModal(text: string, lead: RegExp): boolean {
   });
 }
 
-/** E2.1: `/\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(text)`. */
+/** E2.1 line rule: an `and` or `y` (ASCII `\b`, any case) before an obligatory modal on the same line. */
 export const conjoinedObligation = (text: string) => leadBeforeModal(text, conjunction);
 
-/** E2.1: `/;.+\b(?:MUST|SHALL|DEBE)\b|\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(text)`. */
+/** E2.1 status: the line rule, or a `;` before an obligatory modal on the same line. */
 export const compoundObligation = (text: string) => leadBeforeModal(text, semicolon) || conjoinedObligation(text);
 
 /**
