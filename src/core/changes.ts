@@ -34,7 +34,7 @@ const rangePattern = new RegExp(BEFORE + '((?:FR|NFR|REQ|SC)-|T)(\\d+)(?:(?:[ \\
 const MAX_RANGE = 200;
 const definedHere = new RegExp(FAMILY + AFTER, 'y');
 /**
- * analyze.ts `definingId` (H3a) with this grammar: first on the line after a heading, list marker, checkbox and bold or
+ * line-start.ts `definingId` (H3a, used by the analysis) with this grammar: first on the line after a heading, list marker, checkbox and bold or
  * code mark. The position comes from the matcher both share (line-start.ts `definingPosition`), which reads the markup
  * once, in linear time (#10). Returns the heading and defined ID of a defining position, or null. Exported for tests.
  */

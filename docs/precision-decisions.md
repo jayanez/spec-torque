@@ -2071,8 +2071,27 @@ observations and 0 of 220 metric groups, and the H3, H3a, H5a, H52 and H52b defi
 
 **Known limits.** Both labelers are sessions of one model family (Sonnet). The gate 3 and 4 roots are
 reconstructions at their pinned commits. The versioned row for `unmatched-modal-es` never applied:
-with the candidate reverted, the H94 test no longer reads `supersedes` rows (the harness change of
-H152-1 is removed with this record), so an unrelated move to 0.1.24 cannot activate it.
+with the candidate reverted, the H94 test no longer reads `supersedes` rows (that part of H152-1's
+harness change is removed with this record; `verification.ts` keeps the optional field, which it
+needs to parse the H152 twins and never acts on), so an unrelated move to 0.1.24 cannot activate it.
+The judge passes a candidate that changes nothing (it checks that every change is predicted, not that
+the predicted change happens); the twin test pins the change.
+
+
+**Branch review.** Code review, simplification, and test and silent-failure review (agent sessions).
+- *Fixed after the gates, in the harness only:* the judge did not check the E2.1 evidence lines a
+  candidate gains once it loses one; it now allows at most as many gained as lost lines, each an
+  existing spec line that is not newly failing, and kept lines unchanged. The synthetic mode refuses
+  engines that classify the twins differently, and the added-finding count is a multiset. The judge
+  test now uses set scores, so the E2 and total rules are exercised, and asserts each violation
+  message exactly. `h152-policy.ts scan` reads from the repository root, leaves out H152's own files
+  and exits 1 unless it finds exactly the two recorded lines. Re-run with the hardened judge against
+  the candidate `55b6dc7` and recorded in Amendment H152-3 of the pre-registration (both runs): the same totals and 0 violations on the twins, the fresh roots and the gate 3 roots.
+- *Matcher test:* the equivalence test also walks every combination of heading, list marker,
+  checkbox, bold or code mark and ID in grammar order; the older 20,000-line reference loop it
+  supersedes is removed.
+- *Not changed:* `e21-judge.ts` and `h152-judge.ts` share about 60 lines; sharing them would edit
+  H94's frozen judge, so it is left for the next judge.
 
 **Decision.** H152 stops (stop rule): the candidate is reverted and `ENGINE_VERSION` stays 0.1.23. No
 rule was retuned after the labels. The owner decides between one pre-registered retry (a new fresh set

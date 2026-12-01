@@ -15,6 +15,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Markers are removed before the line rule, as in the engine; the status predicate reads the line as it is. */
@@ -49,16 +50,24 @@ export const newlyFailing = (text: string) => (candidateFlagged(text) && !baseli
 export const newlyPassing = (text: string) => (baselineFlagged(text) && !candidateFlagged(text)) || (baselineCompound(text) && !candidateCompound(text));
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1]) && process.argv[2] === 'scan') {
-  // Tracked files only: the generated runtimes under integrations/*/runtime/ are git-ignored builds of src/.
-  const files = execFileSync('git', ['ls-files', '-z', '--', 'fixtures', 'tests', 'integrations'], { encoding: 'utf8' }).split('\0')
-    .filter(f => /\.(?:json|ts|tsx|md|txt|mjs|js)$/u.test(f) && !f.endsWith('h152-pairs.json'));
-  let hits = 0;
+  // Tracked files only, from the repository root whatever the working folder: the generated runtimes under
+  // integrations/*/runtime/ are git-ignored builds of src/, and H152's own twins, sources and test are left out.
+  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  const files = execFileSync('git', ['ls-files', '-z', '--', 'fixtures', 'tests', 'integrations'], { cwd: root, encoding: 'utf8' }).split('\0')
+    .filter(f => /\.(?:json|ts|tsx|md|txt|mjs|js)$/u.test(f) && !/(?:^|\/)(?:h152-[^/]*|precision-h152\.test\.ts)$/u.test(f));
+  const hits: string[] = [];
   for (const file of files) {
     // String literals hold escaped newlines, so split on both forms and trim JSON and JS quoting, as e21-policy.ts.
-    for (const piece of readFileSync(file, 'utf8').split(/\\n|\n/u)) {
+    for (const piece of readFileSync(join(root, file), 'utf8').split(/\\n|\n/u)) {
       const text = piece.replace(/^[\s"',[]+|[\s"',\]]+$/gu, '');
-      if (differs(text)) { hits++; console.log(`${file}: ${newlyFailing(text) ? 'newly failing' : 'newly passing'}: ${text.slice(0, 160)}`); }
+      if (differs(text)) { hits.push(file); console.log(`${file}: ${newlyFailing(text) ? 'newly failing' : 'newly passing'}: ${text.slice(0, 160)}`); }
     }
   }
-  console.log(`${files.length} files scanned, ${hits} lines on which B152 and H152 differ`);
+  console.log(`${files.length} files scanned, ${hits.length} lines on which B152 and H152 differ`);
+  // Prediction 1 as recorded in Amendment H152-1: the H94 control and a whole-marker plan line of the 98b golden file.
+  const expected = ['fixtures/golden/98b.json', 'fixtures/precision/h94-pairs.json'];
+  if (files.length < 250 || JSON.stringify([...hits].sort()) !== JSON.stringify(expected)) {
+    console.error(`Expected exactly one line in each of ${expected.join(' and ')} among 250 or more files.`);
+    process.exitCode = 1;
+  }
 }

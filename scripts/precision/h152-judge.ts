@@ -39,8 +39,13 @@ const DOWN = new Set(['supported->partial', 'supported->missing', 'partial->miss
 /** The reason the engine derives from a status and its hits (src/core/analyze.ts). */
 const reasonFor = (p: PracticeResult) => p.status === 'supported' ? 'reason.check-satisfied' : p.evidence.length ? 'reason.signals-found' : 'reason.no-evidence';
 
+/** The documents of a feature, by path: their role and lines, to check the E2.1 evidence a candidate gains. */
+export type Documents = Map<string, { role: string; lines: string[] }>;
+export const documentsOf = (artifacts: Pick<Artifact, 'path' | 'content' | 'role'>[]): Documents =>
+  new Map(artifacts.map(a => [a.path, { role: a.role, lines: a.content.split(/\r?\n/) }]));
+
 /** Violations of H152 predictions 2 and 3 (and the gate-5 evidence rule) for one feature; empty when as predicted. */
-export function judge(before: Assessment, after: Assessment, failing: Failing[]): string[] {
+export function judge(before: Assessment, after: Assessment, failing: Failing[], documents: Documents): string[] {
   const strip = ({ engineVersion: _v, id: _i, createdAt: _c, ...rest }: Assessment) => rest;
   if (!failing.length) return same(strip(before), strip(after)) ? [] : ['assessment changed without a newly failing line'];
   const violations: string[] = [];
@@ -74,6 +79,17 @@ export function judge(before: Assessment, after: Assessment, failing: Failing[])
     const lost = was.evidence.filter(e => !kept.has(key(e)));
     for (const e of lost) if (!on(specAt, e)) violations.push(`E2.1 evidence ${e.path}:${e.line} left without being a newly failing spec line`);
     if (!lost.length && !same(was.evidence, now.evidence)) violations.push('E2.1 evidence changed without losing a line');
+    // A lost line can only make room for a later passing spec line (the evidence is the first passing lines): at most as
+    // many lines are gained as lost, each an existing spec line that is not newly failing; kept lines stay identical.
+    const held = new Set(was.evidence.map(key));
+    const gained = now.evidence.filter(e => !held.has(key(e)));
+    if (gained.length > lost.length) violations.push(`E2.1 evidence gained ${gained.length} lines for ${lost.length} lost`);
+    for (const e of gained) {
+      const doc = documents.get(e.path);
+      if (!doc || doc.role !== 'spec' || e.line < 1 || e.line > doc.lines.length || on(at(failing), e)) violations.push(`E2.1 evidence ${e.path}:${e.line} gained is not a passing spec line`);
+    }
+    const wasAt = new Map(was.evidence.map(e => [key(e), e]));
+    if (now.evidence.some(e => held.has(key(e)) && !same(e, wasAt.get(key(e))))) violations.push('E2.1 evidence kept a line with a different text');
     if (now.reasonCode !== reasonFor(now)) violations.push(`E2.1 reason ${now.reasonCode}`);
     const rest = (p: PracticeResult) => ({ ...p, status: undefined, evidence: undefined, reasonCode: undefined, reasonParams: undefined, reason: undefined });
     if (!same(rest(was), rest(now)) || !same(was.reasonParams, now.reasonParams)) violations.push('E2.1 changed beyond status, evidence and reason');
@@ -122,10 +138,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
     const [before, after] = [await arms.baseline.analyze(set), await arms.candidate.analyze(set)];
     const failing = failingLines(set.artifacts);
     if (failing.length) { totals.withFailing++; totals.failingLines += failing.length; totals.flaggedLines += failing.filter(e => e.flagged).length; }
-    const found = judge(before, after, failing);
+    const found = judge(before, after, failing, documentsOf(set.artifacts));
     if (found.length) violations.push({ root, feature, violations: found });
-    const beforeKeys = new Set(before.findings.map(keyOf));
-    const added = after.findings.filter(f => !beforeKeys.has(keyOf(f)))
+    // As multisets: two identical findings on one line are two.
+    const left = new Map<string, number>();
+    for (const f of before.findings) left.set(keyOf(f), (left.get(keyOf(f)) ?? 0) + 1);
+    const added = after.findings.filter(f => { const n = left.get(keyOf(f)) ?? 0; if (n) { left.set(keyOf(f), n - 1); return false; } return true; })
       .map(f => ({ practiceId: f.practiceId, path: f.evidence[0].path, line: f.evidence[0].line, message: f.message, text: f.evidence[0].text }));
     totals.findingsAdded += added.length;
     let moved = added.length > 0 || after.findings.length !== before.findings.length;
@@ -140,7 +158,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
       .parse(JSON.parse(await readFile(join(repository, values.fixture!), 'utf8')));
     totals.roots = 1;
     for (const entry of fixture.cases) {
-      await compare('fixture', '', '', entry.id, { name: entry.id, artifacts: Object.entries(entry.files).map(([path, lines]) => arms.baseline.classifyArtifact(path, lines.join('\n') + '\n')) });
+      const classify = (engine: typeof arms.baseline) => Object.entries(entry.files).map(([path, lines]) => engine.classifyArtifact(path, lines.join('\n') + '\n'));
+      const artifacts = classify(arms.baseline);
+      if (!same(artifacts, classify(arms.candidate))) throw new Error(`${entry.id}: the engines classify the documents differently.`);
+      await compare('fixture', '', '', entry.id, { name: entry.id, artifacts });
     }
   } else {
     const roots = rootSchema.parse(JSON.parse(await readFile(values.roots!, 'utf8')));

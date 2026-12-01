@@ -454,3 +454,24 @@ H94-3. It is excluded.
 
 **Run.** `h152-judge.ts scan --baseline 7c225bd22f2ae43d81d278657222126475e3ebf9 --candidate <candidate>`
 over the 187 gate 3 roots, and separately over the 13 fresh roots for gate 4.
+
+## Amendment H152-3 (2026-12-01): judge defect found after the gates
+
+**Status: recorded after gates 1–6 were run and gate 4 had failed.** It changes no policy, prediction,
+gate, threshold or label, and no gate result: the gate results are the frozen judge's (`bb77e00`).
+
+The branch review found that the frozen judge (`h152-judge.ts`) did not enforce part of
+prediction 3 that its own comment states: once E2.1 evidence lost a line, the lines it gained were
+not checked. The fix only adds violations: at most as many lines may be gained as lost, each an
+existing spec line that is not newly failing, and kept lines must be unchanged. In the same pass the
+synthetic mode refuses engines that classify the twins differently (the scan mode already did), the
+added-finding count in the report became a multiset, and `h152-policy.ts scan` reads from the
+repository root and fails unless it finds exactly the two lines recorded in H152-1.
+
+Both runs, baseline B152 against the candidate `55b6dc7`:
+
+| Run | Frozen judge (`bb77e00`) | Hardened judge |
+|---|---|---|
+| Twins | 10 changed, 9 findings added, 0 violations | 10 changed, 9 findings added, 0 violations |
+| Fresh roots (gate 4) | 1372 features, 169 findings added, 0 violations, 1 over the limit | 1372 features, 169 findings added, 0 violations, 1 over the limit |
+| Gate 3 roots | 9526 features, 377 findings added, 0 violations, 1 over the limit | 9526 features, 377 findings added, 0 violations, 1 over the limit |

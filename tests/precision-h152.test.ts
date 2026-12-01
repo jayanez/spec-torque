@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyze, classifyArtifact } from '../src/core.js';
-import { failingLines, judge } from '../scripts/precision/h152-judge.js';
+import { documentsOf, failingLines, judge } from '../scripts/precision/h152-judge.js';
 import { newlyFailing, newlyPassing } from '../scripts/precision/h152-policy.js';
 
 // H152 (#152): the Spanish obligatory modals DEBEN, DEBERÁ and DEBERÁN in E2.1 (docs/precision-h152.md). Measured on
@@ -62,7 +62,7 @@ test('the frozen reference policy finds a newly failing line exactly in the Span
   }
 });
 
-test('every H152 twin meets its expected E2.1 status and complete findings', { skip: process.env.SPECTORQUE_H152_TESTS === '1' ? false : 'H152 candidate not built yet: set SPECTORQUE_H152_TESTS=1 for the red run' }, async () => {
+test('every H152 twin meets its expected E2.1 status and complete findings', { skip: process.env.SPECTORQUE_H152_TESTS === '1' ? false : 'H152 stopped at gate 4 (reverted): set SPECTORQUE_H152_TESTS=1 for the red run' }, async () => {
   const unmet = [];
   for (const twin of cases) {
     const { status, findings, codes } = await run(twin);
@@ -75,36 +75,62 @@ test('every H152 twin meets its expected E2.1 status and complete findings', { s
 test('the H152 judge allows exactly the predicted changes', async () => {
   const twin = cases.find(c => c.id === 'mixed-status-es')!;
   const artifacts = artifactsOf(twin);
-  const before = await analyze({ name: twin.id, artifacts });
   const failing = failingLines(artifacts);
+  const docs = documentsOf(artifacts);
   assert.deepEqual(failing.map(e => `${e.path}:${e.line}:${e.spec}:${e.flagged}`), ['specs/001-demo/spec.md:6:true:true']);
-  const copy = () => structuredClone(before);
-  // B152 compared with itself is as predicted (H152 adds; it never has to).
-  assert.deepEqual(judge(before, copy(), failing), []);
-  // The predicted change: one finding on the newly flagged line, E2.1 falls, and E2 and the total fall.
-  const after = copy();
-  after.findings.push({ ...structuredClone(before.findings[0] ?? { id: 'x', practiceId: 'E2.1', severity: 'warning', message: '', evidence: [] }),
-    id: 'added', practiceId: 'E2.1', code: 'E2.1.compound-obligation', evidence: [{ path: 'specs/001-demo/spec.md', line: 6, text: twin.files['specs/001-demo/spec.md'][5] }] } as never);
-  const e21 = after.practices.find(p => p.id === 'E2.1')!;
-  Object.assign(e21, { status: 'partial', evidence: e21.evidence.filter(e => e.line !== 6), reasonCode: 'reason.signals-found' });
-  after.summary.supported--; after.summary.partial++;
-  const e2 = after.dimensions.find(d => d.id === 'E2')!;
-  if (e2.score !== null) e2.score -= 1;
-  if (after.summary.score !== null) after.summary.score -= 1;
-  assert.deepEqual(judge(before, after, failing), []);
-  const broken = (change: (a: typeof before) => void) => { const a = structuredClone(after); change(a); return judge(before, a, failing).join('; '); };
-  assert.match(broken(a => { a.findings.push({ ...a.findings.at(-1)!, id: 'extra', evidence: [{ path: 'specs/001-demo/spec.md', line: 5, text: '' }] }); }), /finding added E2\.1\|specs\/001-demo\/spec\.md\|5/);
-  assert.match(broken(a => { a.findings.at(-1)!.code = 'E1.2.unbounded-wording'; }), /finding added/);
-  assert.match(broken(a => { a.practices.find(p => p.id === 'E2.1')!.status = 'supported'; a.summary.partial--; a.summary.supported++; }), /E2\.1 changed beyond|E2\.1 reason|evidence/);
-  assert.match(broken(a => { a.practices.find(p => p.id === 'E2.1')!.evidence = []; }), /left without being a newly failing spec line/);
-  assert.match(broken(a => { a.practices.find(p => p.id === 'E2.1')!.reasonCode = 'reason.no-evidence'; }), /E2\.1 reason/);
-  assert.match(broken(a => { a.practices.find(p => p.id === 'E1.2')!.status = 'unknown'; }), /E1\.2 changed/);
-  assert.match(broken(a => { a.decisions.push({ path: 'x', line: 1, text: '' }); }), /decisions changed/);
-  assert.match(broken(a => { a.summary.partial++; }), /summary counts/);
-  if (after.summary.score !== null) assert.match(broken(a => { a.summary.score! += 2; }), /total/);
-  // A removed finding is never predicted.
-  const removedFrom = structuredClone(after);
-  assert.match(judge(removedFrom, before, failing).join('; '), /finding removed/);
+  // Both arms are built from one assessment, so the test does not depend on the engine's E2.1 rule: B152 reports no
+  // finding on line 6 and E2.1 supported with both lines as evidence; H152 adds the finding (the English twin's, on the
+  // Spanish line) and E2.1 falls to partial. The twin is too small to be scored, so E2 and the total get set scores.
+  const lines = twin.files['specs/001-demo/spec.md'];
+  const spec = (line: number) => ({ path: 'specs/001-demo/spec.md', line, text: lines[line - 1] });
+  const before = await analyze({ name: twin.id, artifacts });
+  before.findings = before.findings.filter(f => f.practiceId !== 'E2.1');
+  Object.assign(before.practices.find(p => p.id === 'E2.1')!, { status: 'supported', reasonCode: 'reason.check-satisfied', evidence: [spec(5), spec(6)] });
+  before.dimensions.find(d => d.id === 'E2')!.score = 2;
+  before.summary.score = 20;
+  const english = await analyze({ name: 'en', artifacts: artifactsOf(cases.find(c => c.id === 'mixed-status-en')!) });
+  const finding = { ...english.findings.find(f => f.practiceId === 'E2.1')!, evidence: [spec(6)] };
+  const after = structuredClone(before);
+  after.findings.push(finding);
+  Object.assign(after.practices.find(p => p.id === 'E2.1')!, { status: 'partial', reasonCode: 'reason.signals-found', evidence: [spec(5)] });
+  after.dimensions.find(d => d.id === 'E2')!.score = 1;
+  after.summary.score = 19;
+  const counts = (a: typeof after) => Object.assign(a.summary, Object.fromEntries((['supported', 'partial', 'missing', 'unknown'] as const).map(s => [s, a.practices.filter(p => p.status === s).length])));
+  counts(before); counts(after);
+  assert.deepEqual(judge(before, structuredClone(before), failing, docs), []);
+  // The predicted change, as the candidate makes it: one finding on the newly flagged line, E2.1 falls, E2 and the total fall.
+  assert.deepEqual(judge(before, after, failing, docs), []);
+  const broken = (change: (a: typeof after) => void, from = before, lines = failing) => { const a = structuredClone(after); change(a); return judge(from, a, lines, docs); };
+  const e21 = (a: typeof after) => a.practices.find(p => p.id === 'E2.1')!;
+  const added = after.findings.find(f => f.practiceId === 'E2.1')!;
+  assert.deepEqual(broken(a => { a.findings.push({ ...added, id: 'extra', evidence: [{ ...added.evidence[0], line: 5 }] }); }), ['finding added E2.1|specs/001-demo/spec.md|5|E2.1.compound-obligation']);
+  assert.match(broken(a => { a.findings.find(f => f.practiceId === 'E2.1')!.code = 'E1.2.unbounded-wording'; }).join(), /finding added/);
+  // Status: only down, and only with a newly failing spec line.
+  assert.deepEqual(broken(a => { Object.assign(e21(a), { status: 'unknown', reasonCode: 'reason.signals-found' }); a.summary.partial--; a.summary.unknown++; }), ['E2.1 supported->unknown']);
+  assert.deepEqual(broken(a => a, before, failing.map(e => ({ ...e, spec: false }))), ['E2.1 supported->partial without a newly failing spec line', 'E2.1 evidence specs/001-demo/spec.md:6 left without being a newly failing spec line']);
+  // Evidence: lost only on newly failing spec lines, gained only to replace them, kept lines unchanged.
+  assert.deepEqual(broken(a => { e21(a).evidence = []; }), ['E2.1 evidence specs/001-demo/spec.md:5 left without being a newly failing spec line', 'E2.1 reason reason.signals-found']);
+  assert.deepEqual(broken(a => { e21(a).evidence.push({ path: 'specs/001-demo/tasks.md', line: 99, text: '' }); }), ['E2.1 evidence specs/001-demo/tasks.md:99 gained is not a passing spec line']);
+  assert.deepEqual(broken(a => { e21(a).evidence.push({ path: 'specs/001-demo/spec.md', line: 2, text: '' }, { path: 'specs/001-demo/spec.md', line: 3, text: '' }); }), ['E2.1 evidence gained 2 lines for 1 lost']);
+  assert.deepEqual(broken(a => { e21(a).evidence[0].text = 'changed'; }), ['E2.1 evidence kept a line with a different text']);
+  const sameStatus = structuredClone(before);
+  e21(sameStatus).evidence = [{ path: 'specs/001-demo/spec.md', line: 5, text: lines[4] }];
+  assert.deepEqual(judge(sameStatus, (() => { const a = structuredClone(sameStatus); e21(a).evidence[0].line = 4; e21(a).evidence[0].text = lines[3]; return a; })(), failing, docs),
+    ['E2.1 evidence specs/001-demo/spec.md:5 left without being a newly failing spec line']);
+  assert.deepEqual(broken(a => { e21(a).reasonCode = 'reason.no-evidence'; }), ['E2.1 reason reason.no-evidence']);
+  // Scores: E2 and the total only fall.
+  assert.deepEqual(broken(a => { a.dimensions.find(d => d.id === 'E2')!.score = 3; }), ['dimension E2 2->3']);
+  assert.deepEqual(broken(a => { a.summary.score = 21; }), ['total 20->21']);
+  assert.deepEqual(broken(a => { a.dimensions.find(d => d.id === 'E1')!.score = 0; }).filter(v => v.startsWith('dimension')), [`dimension E1 ${before.dimensions.find(d => d.id === 'E1')!.score}->0`]);
+  // Everything else is identical.
+  assert.deepEqual(broken(a => { a.practices.find(p => p.id === 'E1.2')!.evidence.push({ path: 'x', line: 1, text: '' }); }), ['E1.2 changed']);
+  assert.deepEqual(broken(a => { a.decisions.push({ path: 'x', line: 1, text: '' }); }), ['decisions changed']);
+  assert.deepEqual(broken(a => { a.summary.partial++; }), ['summary counts']);
+  assert.deepEqual(broken(a => { a.practices.pop(); }).at(-1), 'practice or dimension set changed');
+  // The reverse direction (a finding removed, E2.1 rising) is never predicted.
+  const reverse = judge(after, before, failing, docs).join('; ');
+  assert.match(reverse, /finding removed/);
+  assert.match(reverse, /E2\.1 partial->supported/);
   // Without a newly failing line, any change is a violation.
-  assert.deepEqual(judge(before, after, []), ['assessment changed without a newly failing line']);
+  assert.deepEqual(judge(before, after, [], docs), ['assessment changed without a newly failing line']);
 });
