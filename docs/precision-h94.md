@@ -4,7 +4,7 @@ Tracking: [#94](https://github.com/jayanez/spec-torque/issues/94). Method:
 [precision replay](precision-replay.md) (#39). Results will go to
 [precision decisions](precision-decisions.md).
 
-**Status: pre-registered on 2026-11-29; revalidation scheduled by [Amendment H94-1](#amendment-h94-1-2026-11-30-revalidation-on-baseline-b94) (2026-11-30). Nothing is built or measured on natural sources.** The
+**Status: pre-registered on 2026-11-29; revalidation scheduled by [Amendment H94-1](#amendment-h94-1-2026-11-30-revalidation-on-baseline-b94) (2026-11-30) and executed on baseline B94 by [Amendment H94-2](#amendment-h94-2-2026-12-01-baseline-b94-fixed-and-revalidated) (2026-12-01), before the candidate. Measured on 2026-12-01: **fails gate 4, reverted and stopped by the owner** ([decision](precision-decisions.md#h94-coordinated-subjects-are-one-e21-obligation--fails-gate-4-adjudication-reverted-and-stopped-owner-decision)).** The
 owner answered the adjudication question and the other open questions the same day (see
 [owner decisions](#owner-decisions-2026-11-29)). The candidate is not built until two more things
 have happened: the stable release (2026-12-11) is out, and this page is revalidated on the baseline
@@ -398,3 +398,111 @@ in this section. If any item fails, H94 is re-derived from scratch (step 3 of
 queued after H94 and will make `unmatched-modal-es` flag. It does not edit this page, the H94 twins
 or this amendment. It adds a version-scoped expectation for `unmatched-modal-es` in a new row of its
 own pre-registration, so the H94 control keeps recording the baseline it was measured on.
+
+## Amendment H94-2 (2026-12-01): baseline B94 fixed and revalidated
+
+**Status: executed on 2026-12-01, before the candidate.** It fills in the `TBD` fields of
+[Amendment H94-1](#amendment-h94-1-2026-11-30-revalidation-on-baseline-b94) and records the
+revalidation. It does not change the policy, the predictions, the gates, the threshold or the
+labeling guide.
+
+| Field | Value |
+|---|---|
+| Comparator SHA (B94) | `5fd7fba76af117ec87fa9ccad88982797aa8a3c8` (`origin/develop`, merge of #164, 2026-12-01) |
+| `ENGINE_VERSION` at B94 | 0.1.23 |
+| Candidate `ENGINE_VERSION` | 0.1.24 |
+| Fresh sources | `fixtures/precision/h94-sources.json`, 20 repositories, committed with this amendment |
+| Judge | `scripts/precision/e21-judge.ts`, committed with this amendment |
+| Packet option | `scripts/precision/subject-packet.ts --practice E2.1 --proposition <H94 proposition> --guide docs/precision-h94.md#labeling-guide`, committed with this amendment |
+
+**What B94 holds.** After H94-1 was written, `develop` took, in order: #153 (H153, engine 0.1.22),
+98b (#159, schema 1.1), #130 (#161, change report, engine unchanged), the fixes from the
+independent Codex review of 0.4.0 (#162, engine 0.1.23) and the forward port of the linear-time
+matchers of `release/v0.3.2` (#163, #164, engine unchanged). B94 is the tip after all of them.
+
+**Timing.** The status line above says the candidate waits for the stable release (2026-12-11).
+The tracker [#154](https://github.com/jayanez/spec-torque/issues/154) decided on 2026-11-30 that
+the stable release and the pilot are cut from `release/v0.3.2`, and reopened `develop` for the
+0.4.0 engine work, with H94 first in the serial precision lane. The candidate is therefore built on
+`develop` now; it is not part of 0.3.2 and nothing here changes the pilot. The maintainer
+authorized gate 4 on 2026-12-01.
+
+**Revalidation on B94** (the four items of H94-1):
+1. **Fixture pairs: holds.** `npx tsx --test tests/precision-h94.test.ts` passes (3 tests, the H94
+   expectations skipped). With `SPECTORQUE_H94_TESTS=1` exactly the 14 targets are unmet.
+   `verification.ts synthetic` with B94 as both arms meets 30 of 44, the unmet IDs being the 14
+   targets.
+2. **Controls, including `unmatched-modal-es`: hold.** The 24 counterexamples and the 6 controls
+   meet their pinned E2.1 status and complete findings; `unmatched-modal-es` is E2.1 `supported` with
+   no finding, so nothing ahead of #94 widened the pattern. The finding H94 removes carries the code
+   `E2.1.compound-obligation`, with its EN and ES catalog entries unchanged.
+3. **Predicted changes: hold, not re-derived.** Every use of E2.1 in `src/core/` at B94: the line
+   finding (`analyze.ts`, `add('E2.1.compound-obligation', …)` when `conjoinedObligation` holds on the
+   text without markers) and the status (`evaluateSpecial`, `ratio(l => !compoundObligation(l.text))`).
+   The two checks are not byte-identical to 0.1.21: #163 and #164 replaced the two regexes with
+   linear matchers in `src/core/linear-match.ts` that return exactly the regex results; the old
+   regexes are kept verbatim in `tests/linear-match.test.ts`, which compares both on generated lines.
+   The line rule and the status predicate are therefore unchanged in what they match, which is what
+   step 3 of [Baseline engine](#baseline-engine) protects, and H94 is not re-derived. Consumers: the
+   #130 change report (`src/core/changes.ts`) matches every finding generically by code, parameters,
+   path and text and compares two assessments by one engine; it reads no E2.1 status or score and has
+   no E2.1-specific rule, so a removed finding is absent from both sides of a report. No other
+   consumer reads E2.1. `e21-policy.ts scan` reports 0 lines (305 files; prediction 1).
+4. **Gate 4 inputs: recorded.** The fresh sources were selected on 2026-12-01 from repository
+   metadata only (no file content was read): the five pre-registered queries, search order, up to 4
+   repositories per query, public, non-fork, not archived, MIT or Apache-2.0, every repository and
+   owner in the earlier `fixtures/precision/*-sources.json` files and the pilot repository owner
+   excluded, one repository per owner, pinned to the default-branch head. All five queries filled 4
+   repositories, so no query is short; the Spanish power is one query (4 repositories).
+
+**Judge.** `e21-judge.ts` finds the exempt lines itself: the baseline's E2.1 finding lines whose
+document text `e21-policy.ts` exempts (rules 1–6) and that are not H5a continuations (rule 7, the
+engine's 0.1.21 `linesOf` continuation flag, copied). It then checks predictions 2 and 3 per
+feature: an identical assessment without an exempt line; otherwise no finding added, only E2.1
+findings with the code `E2.1.compound-obligation` removed and only on exempt lines, every E2.1
+finding on an exempt line removed, E2.1 moving only `missing` → `partial`, `missing` → `supported`
+or `partial` → `supported` and only with an exempt spec line, new E2.1 evidence only on exempt
+spec lines (gate 5), the reason the one derived from status and hits, only the E2 score and the
+total changing and only upwards, and every other practice, dimension, summary field, artifact,
+decision, traceability edge, name, schema and rubric version identical. Features over the
+500-document limit are listed and fail the run unless `--allow-over-limit` records them. On B94 as
+both arms the judge finds exactly the 14 target lines exempt and reports each as a kept finding.
+
+**Packet source.** The pre-registration builds the gate 4 packet from the `verification.ts scan`
+detail. That scan reads Spec Kit features only, and two of the five queries target OpenSpec, so the
+packet is built from the `e21-judge.ts scan` detail instead, which has the same layout and covers
+every feature with a spec. The packet still holds every removed E2.1 finding of the fresh set,
+deduplicated by line text, or 100 drawn with seed 42094 when there are more.
+
+## Amendment H94-3 (2026-12-01): gate 3 roots reconstructed
+
+**Status: recorded before gate 3 was run or any of its output was read** (gate 4 had already failed
+and the owner had stopped H94; gate 3 is run to complete the record, by the maintainer's decision of
+2026-12-01). It does not change the policy, the predictions, the gates or the judge.
+
+**Why.** Gate 3 names 137 earlier roots, the 15 H52c fresh roots and the 16 H52c-a fresh roots. No
+roots file for them exists in this environment, so they were reconstructed from the committed
+sources files. **The set is a reconstruction and is not guaranteed identical to the original
+measurements.**
+
+**How.** Each root is the repository and commit pinned in a `fixtures/precision/*-sources.json` file,
+shallow-fetched (`git fetch --depth 1 <repository> <commit>`) into a git-ignored folder outside the
+tracked tree (`.spec-torque/precision/roots-h94/`). A root that cannot be fetched at its pinned
+commit is excluded and listed here; no other commit is substituted.
+
+| Group | Sources files | Roots | Fetched |
+|---|---|---|---|
+| 137 earlier roots | `h3a`, `h5a`, `h6`, `h6a`, `h6a-2`, `h8`, `h85`, `h9`, `h9-2` (75 roots: the earlier sets of H106 and H104a), `h104` (16), `h104a` (14), `h106` (5): the 110 H92 earlier roots; `h92` (12); `h92a` (15) | 137 | 136 |
+| H52c fresh roots | `h52c` | 15 | 15 |
+| H52c-a fresh roots | `h52ca` | 16 | 16 |
+
+The 168 roots are 168 distinct repositories with one commit each. The group counts match the
+documented 110 + 12 + 15 = 137, 15 and 16.
+
+**Not fetched.** `github.com/umyunsang/UMMAYA` at `72ed9b5bbcc4fbfb018e55559cfa20fbd2c1903e`
+(`h8-sources.json`): the repository no longer exists (GitHub answers 404). It is excluded.
+
+**Run.** `e21-judge.ts scan --baseline 5fd7fba76af117ec87fa9ccad88982797aa8a3c8 --candidate 8049b8b`
+over the 167 roots. The candidate is named by its commit because it was reverted on the branch. The
+judge is the one hardened after review (`6247ad0`); on the twins it reproduces the frozen judge's
+result.

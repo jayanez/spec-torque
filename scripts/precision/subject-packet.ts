@@ -1,9 +1,11 @@
 /**
- * H85 adjudication packet (#85): removed E1.3 findings from a verification.ts scan, deduplicated by
- * line text, all of them or a seeded sample, with context. Writes packet.json (for reviewers) and
- * key.json (engine output, never shown to them).
+ * H85 adjudication packet (#85): removed findings of one practice (E1.3 by default) from a scan detail,
+ * deduplicated by line text, all of them or a seeded sample, with context. Writes packet.json (for
+ * reviewers) and key.json (engine output, never shown to them). H94 (#94) reuses it for E2.1 with its
+ * own proposition and guide; the defaults keep the H85 packet byte-identical.
  *
  *   subject-packet.ts --detail <h6-scan.json> --roots <roots.json> --out <dir> [--sample 100] [--seed 42039] [--context 4]
+ *                     [--practice E1.3] [--proposition <text>] [--guide <docs anchor>]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -15,6 +17,9 @@ import { rootSchema } from './sources.js';
 const { values } = parseArgs({ options: {
   detail: { type: 'string' }, roots: { type: 'string' }, out: { type: 'string' },
   sample: { type: 'string', default: '100' }, seed: { type: 'string', default: '42039' }, context: { type: 'string', default: '4' },
+  practice: { type: 'string', default: 'E1.3' },
+  proposition: { type: 'string', default: 'The subject of this line is a bare pronoun: the reader must look outside the line to know what the requirement is about.' },
+  guide: { type: 'string', default: 'docs/precision-adjudication.md#h85-demonstrative-subjects-85' },
 } });
 if (!values.detail || !values.roots || !values.out) throw new Error('Use: subject-packet.ts --detail <h6-scan.json> --roots <roots.json> --out <dir>');
 const roots = rootSchema.parse(JSON.parse(await readFile(values.roots, 'utf8')));
@@ -24,15 +29,21 @@ if (roots.some(root => root.restricted)) throw new Error('Packets are built from
 type Finding = { practiceId: string; path: string; line: number; message: string; text: string };
 const scan = JSON.parse(await readFile(values.detail, 'utf8')) as { detail: { root: string; sha: string; feature: string; findingsRemoved: Finding[]; findingsAdded: Finding[] }[] };
 
-const PROPOSITION = 'The subject of this line is a bare pronoun: the reader must look outside the line to know what the requirement is about.';
+if (!/^[A-Z]\d\.\d$/u.test(values.practice!)) throw new Error('--practice must be a practice ID such as E1.3.');
+// The default proposition and guide are H85's (E1.3); another practice must name its own.
+if (values.practice !== 'E1.3' && !(process.argv.some(a => a.startsWith('--proposition')) && process.argv.some(a => a.startsWith('--guide')))) {
+  throw new Error('--practice other than E1.3 needs its own --proposition and --guide.');
+}
+const PROPOSITION = values.proposition!;
 // One item per distinct trimmed line text; the first occurrence supplies the context.
 const distinct = new Map<string, { root: string; sha: string; feature: string; path: string; line: number; occurrences: number }>();
-for (const d of scan.detail) for (const f of d.findingsRemoved.filter(f => f.practiceId === 'E1.3')) {
+for (const d of scan.detail) for (const f of d.findingsRemoved.filter(f => f.practiceId === values.practice)) {
   const seen = distinct.get(f.text.trim());
   if (seen) seen.occurrences++;
   else distinct.set(f.text.trim(), { root: d.root, sha: d.sha, feature: d.feature, path: f.path, line: f.line, occurrences: 1 });
 }
 // The same seeded generator as the H3a, H5 and H6 packets, drawn without replacement.
+if (!distinct.size) throw new Error(`No removed ${values.practice} finding in ${values.detail}.`);
 const chosen = sample([...distinct.values()], size, seed);
 const byId = new Map(roots.map(r => [r.id, r]));
 const files = new Map<string, string[]>();
@@ -51,9 +62,9 @@ for (const change of chosen) {
     id, repository: byId.get(change.root)!.repository, revision: change.sha, path, line, proposition: PROPOSITION,
     context: lines.slice(Math.max(0, line - 1 - around), line + around).map((text, index) => `${Math.max(1, line - around) + index}${Math.max(1, line - around) + index === line ? ' >' : '  '} ${text}`),
   });
-  key.push({ id, direction: 'removed', practice: 'E1.3', root: change.root, feature: change.feature, occurrences: change.occurrences });
+  key.push({ id, direction: 'removed', practice: values.practice, root: change.root, feature: change.feature, occurrences: change.occurrences });
 }
 await mkdir(values.out, { recursive: true, mode: 0o700 });
-await writeFile(join(values.out, 'packet.json'), JSON.stringify({ version: 1, labels: ['positive', 'negative', 'unknown'], guide: 'docs/precision-adjudication.md#h85-demonstrative-subjects-85', items }, null, 2) + '\n');
+await writeFile(join(values.out, 'packet.json'), JSON.stringify({ version: 1, labels: ['positive', 'negative', 'unknown'], guide: values.guide, items }, null, 2) + '\n');
 await writeFile(join(values.out, 'key.json'), JSON.stringify(key, null, 2) + '\n', { mode: 0o600 });
 console.log(JSON.stringify({ items: items.length, distinct: distinct.size, out: values.out }));

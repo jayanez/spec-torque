@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyze, classifyArtifact } from '../src/core.js';
+import { exemptLines, judge } from '../scripts/precision/e21-judge.js';
 import { exempt, flagged } from '../scripts/precision/e21-policy.js';
 
-// H94 (#94), pre-registered and not yet built: a coordinated noun-list subject with one modal and one
-// predicate is one obligation for E2.1. The twins are the future failing tests. Until the candidate
-// lands, the always-on test pins the baseline (it fails exactly the targets, by one E2.1 finding each);
-// SPECTORQUE_H94_TESTS=1 runs the H94 expectations, which fail on the 14 targets today.
+// H94 (#94): a coordinated noun-list subject with one modal and one predicate as one E2.1 obligation. Measured on
+// 2026-12-01 and stopped at gate 4 (docs/precision-decisions.md), so the engine keeps the baseline rule: the
+// always-on test pins it (it fails exactly the targets, by one E2.1 finding each), and SPECTORQUE_H94_TESTS=1
+// runs the H94 expectations, which fail on the 14 targets. The judge tests below keep e21-judge.ts usable for H94a.
 type Twin = { id: string; construct: 'coordinated-subject' | 'counterexample' | 'control'; language: 'en' | 'es'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/precision/h94-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] };
 const run = async (twin: Twin) => {
@@ -65,11 +66,42 @@ test('the frozen reference policy exempts exactly the target lines, with rule 7 
   }
 });
 
-test('every H94 twin meets its expected E2.1 status and complete findings', { skip: process.env.SPECTORQUE_H94_TESTS === '1' ? false : 'H94 is pre-registered, not built: set SPECTORQUE_H94_TESTS=1 for the red run' }, async () => {
+test('every H94 twin meets its expected E2.1 status and complete findings', { skip: process.env.SPECTORQUE_H94_TESTS === '1' ? false : 'H94 stopped at gate 4 (not built): set SPECTORQUE_H94_TESTS=1 for the red run' }, async () => {
   const unmet = [];
   for (const twin of cases) {
     const { status, findings } = await run(twin);
     if (JSON.stringify(status) !== JSON.stringify(twin.expected) || JSON.stringify(findings) !== JSON.stringify([...twin.findings].sort())) unmet.push(twin.id);
   }
   assert.deepEqual(unmet, []);
+});
+
+test('the H94 judge allows exactly the predicted changes', async () => {
+  const twin = cases.find(c => c.id === 'mixed-status-en')!;
+  const artifacts = Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n'));
+  const before = await analyze({ name: twin.id, artifacts });
+  const exempted = exemptLines(before, artifacts);
+  assert.deepEqual(exempted.map(e => `${e.path}:${e.line}:${e.spec}`), ['specs/001-demo/spec.md:5:true']);
+  const copy = () => structuredClone(before);
+  const target = (f: (typeof before.findings)[number]) => f.practiceId === 'E2.1' && f.evidence[0].line === 5;
+  // The baseline compared with itself keeps the exempt finding.
+  assert.deepEqual(judge(before, copy(), exempted).map(v => v.split(' ').slice(0, 3).join(' ')), ['exempt finding kept']);
+  // The predicted change: the finding goes, E2.1 rises with the exempt line as evidence, and E2 and the total rise.
+  const after = copy();
+  after.findings = after.findings.filter(f => !target(f));
+  const e21 = after.practices.find(p => p.id === 'E2.1')!;
+  Object.assign(e21, { status: 'partial', evidence: [{ path: 'specs/001-demo/spec.md', line: 5, text: twin.files['specs/001-demo/spec.md'][4] }], reasonCode: 'reason.signals-found' });
+  after.summary.missing--; after.summary.partial++;
+  assert.deepEqual(judge(before, after, exempted), []);
+  const broken = (change: (a: typeof before) => void) => { const a = structuredClone(after); change(a); return judge(before, a, exempted).join('; '); };
+  assert.match(broken(a => a.findings.push({ ...a.findings[0], id: 'extra' })), /finding added/);
+  assert.match(broken(a => { a.findings = a.findings.filter(f => f.practiceId !== 'E2.1'); }), /finding removed E2\.1\|specs\/001-demo\/spec\.md\|6/);
+  assert.match(broken(a => { a.practices.find(p => p.id === 'E2.1')!.status = 'unknown'; a.summary.partial--; a.summary.unknown++; }), /E2\.1 missing->unknown/);
+  assert.match(broken(a => { a.practices.find(p => p.id === 'E2.1')!.evidence = [{ path: 'specs/001-demo/spec.md', line: 6, text: '' }]; }), /not an exempt spec line/);
+  assert.match(broken(a => { a.practices.find(p => p.id === 'E2.1')!.reasonCode = 'reason.no-evidence'; }), /E2\.1 reason/);
+  assert.match(broken(a => { a.practices.find(p => p.id === 'E1.2')!.status = 'unknown'; }), /E1\.2 changed/);
+  assert.match(broken(a => { a.decisions.push({ path: 'x', line: 1, text: '' }); }), /decisions changed/);
+  assert.match(broken(a => { a.summary.missing++; }), /summary counts/);
+  // Without an exempt line, any change is a violation.
+  assert.deepEqual(judge(before, after, []), ['assessment changed without an exempt line']);
+  assert.throws(() => exemptLines(before, []), /not in the set/);
 });
