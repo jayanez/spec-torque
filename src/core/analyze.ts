@@ -1,5 +1,7 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
+import { afterMarkup, definedId, definingId } from './line-start.js';
+import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
@@ -49,11 +51,6 @@ function linesOf(artifact: Artifact): Line[] {
     return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, heading, continuation, unit, fenced: fenced || fenceRun, section };
   });
 }
-// H3a (#83): an ID defines a requirement only in a defining position: first on the line after an
-// optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
-// IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
-const definingId = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*((?:FR|NFR|REQ|R)-\d+)(?!\.\d)\b/i;
-const definedId = (text: string) => definingId.exec(text)?.[1]?.toUpperCase();
 // H52 (#52, Amendment H52-1): a spec heading that defines one FR, NFR or REQ requirement and has content
 // under it is an identified requirement unit for I1.2 and I2.2, even when no admitted line follows
 // (scenario steps, prose without a modal). R- also numbers risks and releases; a second ID names a
@@ -113,7 +110,6 @@ function referencesOf(lines: Line[]): Map<Line, RegExpExecArray[]> {
 }
 const evidenceOf = (line: Evidence): Evidence => ({ path: line.path, line: line.line, text: line.text.slice(0, 300) });
 const vagueTerms = /\b(fast|quickly|easily|user-friendly|scalable|etc\.?|as needed|rápid[oa]s?|fácilmente|amigable|escalable|etcétera|cuando sea necesario)\b/giu;
-const boundedQuantity = /(?:within|at most|at least|less than|more than|maximum|minimum|dentro de|como máximo|como mínimo|menos de|más de)\s+\d|\d+(?:[.,]\d+)?\s*(?:%|(?:ms|seconds?|segundos?|minutes?|minutos?|MB|GB)(?![\p{L}\p{N}\p{M}_]))/iu;
 const minimumDuration = /(?<![\p{L}\p{N}\p{M}_])al menos\s+\d+(?:[.,]\d+)?\s+(?:segundos?|minutos?|horas?|días?|semanas?)(?![\p{L}\p{N}\p{M}_])/iu;
 const boundedRate = /[≤≥]\s*\d+(?:[.,]\d+)?\s+(?:entr(?:y|ies)|tickets?|requests?|turnos?|lecturas?|solicitudes?)\s+(?:per|por)\s+(?:second|minute|hour|segundo|minuto|hora)(?![\p{L}\p{N}\p{M}_])/iu;
 const observableDenial = /(?<![\p{L}\p{N}\p{M}_])(?:(?:MUST|SHALL|SHOULD)\s+(?:reject|deny)|DEBE(?:N|RÁN?|RÍAN?)?\s+(?:rechazar|denegar))(?![\p{L}\p{N}\p{M}_])/iu;
@@ -141,7 +137,7 @@ function pronounSubject(text: string): boolean {
 function hasObservableCue(text: string): boolean {
   const clause = text.normalize('NFC').replace(requirementId, '');
   return !unboundedWording.test(clause) &&
-    (boundedQuantity.test(clause) || minimumDuration.test(clause) || boundedRate.test(clause) || observableDenial.test(clause));
+    (boundedQuantity(clause) || minimumDuration.test(clause) || boundedRate.test(clause) || observableDenial.test(clause));
 }
 
 // H104a (#104): actors named by role. Besides the 0.1.16 words (now whole words), a bounded list
@@ -151,10 +147,9 @@ function hasObservableCue(text: string): boolean {
 // past forms and document objects. No cue is read inside a fenced block.
 const genericActor = /(?<![\p{L}\p{N}_])(?:users?|visitors?|actors?|customers?|usuarios?|visitantes?|clientes?)(?![\p{L}\p{N}_])/iu;
 const userStory = /\bas\s+an?\s+(?:[\p{L}-]+\s+){0,3}[\p{L}-]+\s*,\s*I\s+(?:want|need|can|would\s+like|should|must)\b|(?<!\p{L})como\s+(?:una?\s+)?(?:[\p{L}-]+\s+){0,3}[\p{L}-]+\s*,\s*(?:quiero|necesito|puedo|deseo|me\s+gustaría)(?!\p{L})/iu;
-const lineStart = String.raw`^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*`;
 const roleSubject = (keywords: string, determiners: string, roles: string, verb: RegExp, pluralNoun: boolean) => ({
   verb, pluralNoun,
-  start: new RegExp(String.raw`${lineStart}(?:(?:\*\*|__)?(?:${keywords})(?:\*\*|__)?\s+)?(?:(?:${determiners})\s+)?(?:${roles})\s+([\p{L}'’]+)`, 'iu'),
+  start: new RegExp(String.raw`(?:(?:\*\*|__)?(?:${keywords})(?:\*\*|__)?\s+)?(?:(?:${determiners})\s+)?(?:${roles})\s+([\p{L}'’]+)`, 'iuy'),
   inner: new RegExp(String.raw`(?<![\p{L}\p{N}_'’-])(?:${determiners})\s+(?:${roles})\s+([\p{L}'’]+)`, 'giu'),
 });
 // Present forms only (H104a rule 4); H85's -s fragment, less the preposition "as" (H104-2) and "was" (H104a-2).
@@ -179,7 +174,7 @@ function subjectAt(text: string, match: RegExpExecArray, language: Language): bo
 function roleActor(line: Line): boolean {
   if (processSection.test(line.section) || isoDate.test(line.text)) return false;
   return [english, spanish].some(language => {
-    const first = line.continuation ? null : language.start.exec(line.text);
+    const first = line.continuation ? null : afterMarkup(line.text, language.start);
     return Boolean(first && subjectAt(line.text, first, language)) || [...line.text.matchAll(language.inner)].some(m => subjectAt(line.text, m, language));
   });
 }
@@ -196,7 +191,7 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   };
   if (id === 'E1.2') return ratio(line => hasObservableCue(line.text));
   if (id === 'E1.4') return ratio(line => hasNormativeModal(line.text));
-  if (id === 'E2.1') return ratio(l => !/;.+\b(?:MUST|SHALL|DEBE)\b|\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(l.text));
+  if (id === 'E2.1') return ratio(l => !compoundObligation(l.text));
   if (id === 'P2.1' || id === 'C1.1') {
     const context = lines.some(l => !l.requirement && !/^\s*#/.test(l.text) && namesActor(l));
     return { status: specRequirements.length && context ? 'partial' : 'missing', hits: specRequirements.length && context ? specRequirements.slice(0, 3) : [] };
@@ -294,10 +289,10 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     for (const match of line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, '').matchAll(vagueTerms)) add('E1.2.unbounded-wording', line, { term: match[0] });
     if (pronounSubject(line.text)) add('E1.3.pronoun-subject', line);
     if (!identifiedOnLine(line) && !inherited.has(line) && line.artifact.role === 'spec') add('I1.2.missing-identifier', line);
-    if (/\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1.compound-obligation', line);
+    if (conjoinedObligation(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1.compound-obligation', line);
   }
   const definitions = definitionsOf(lines);
-  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId.exec(entries[1].text)?.[1]) }, 'error');
+  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId(entries[1].text)) }, 'error');
   // References resolve against defining positions and, as before, any ID on an admitted spec line.
   const resolvable = new Set(definitions.keys());
   for (const line of requirements.filter(l => l.artifact.role === 'spec')) {
