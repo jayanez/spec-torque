@@ -30,6 +30,10 @@ type Finding = { practiceId: string; path: string; line: number; message: string
 const scan = JSON.parse(await readFile(values.detail, 'utf8')) as { detail: { root: string; sha: string; feature: string; findingsRemoved: Finding[]; findingsAdded: Finding[] }[] };
 
 if (!/^[A-Z]\d\.\d$/u.test(values.practice!)) throw new Error('--practice must be a practice ID such as E1.3.');
+// The default proposition and guide are H85's (E1.3); another practice must name its own.
+if (values.practice !== 'E1.3' && !(process.argv.some(a => a.startsWith('--proposition')) && process.argv.some(a => a.startsWith('--guide')))) {
+  throw new Error('--practice other than E1.3 needs its own --proposition and --guide.');
+}
 const PROPOSITION = values.proposition!;
 // One item per distinct trimmed line text; the first occurrence supplies the context.
 const distinct = new Map<string, { root: string; sha: string; feature: string; path: string; line: number; occurrences: number }>();
@@ -39,6 +43,7 @@ for (const d of scan.detail) for (const f of d.findingsRemoved.filter(f => f.pra
   else distinct.set(f.text.trim(), { root: d.root, sha: d.sha, feature: d.feature, path: f.path, line: f.line, occurrences: 1 });
 }
 // The same seeded generator as the H3a, H5 and H6 packets, drawn without replacement.
+if (!distinct.size) throw new Error(`No removed ${values.practice} finding in ${values.detail}.`);
 const chosen = sample([...distinct.values()], size, seed);
 const byId = new Map(roots.map(r => [r.id, r]));
 const files = new Map<string, string[]>();

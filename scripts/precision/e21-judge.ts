@@ -13,10 +13,11 @@
  * covers every feature with a spec, OpenSpec included; verification.ts scan reads Spec Kit features only. Added
  * findings are judged as violations, so `findingsAdded` stays empty. A violation fails the run.
  */
-import { rmSync } from 'node:fs';
+import { realpathSync, rmSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { definedId } from '../../src/core/line-start.js';
 import type { Artifact, Assessment, Evidence, Finding, PracticeResult } from '../../src/core/types.js';
@@ -113,7 +114,8 @@ export function judge(before: Assessment, after: Assessment, exempted: Exempt[])
   return violations;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Compared as real paths: a symbolic link, a space or a non-ASCII character in the path must not skip the run.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const { z } = await import('zod');
   const { archiveEngine, commit, repository } = await import('./engines.js');
   const { classifyAll, rootSchema, snapshot } = await import('./sources.js');
@@ -181,5 +183,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   console.log(JSON.stringify({ kind: `h94-${mode}`, ...identity, totals, violations, overLimit }, null, 2));
   if (overLimit.length) console.error(`${overLimit.length} feature(s) over the analysis limit were not judged.`);
-  if (violations.length || (overLimit.length && !values['allow-over-limit'])) process.exitCode = 1;
+  // A run that judged nothing, or compared one engine with itself, proves nothing: it fails instead of passing.
+  if (!totals.features) console.error('No feature was judged.');
+  if (identity.revisions.baseline === identity.revisions.candidate || identity.engines.baseline === identity.engines.candidate) console.error('The baseline and the candidate are the same engine.');
+  if (violations.length || (overLimit.length && !values['allow-over-limit']) || !totals.features
+    || identity.revisions.baseline === identity.revisions.candidate || identity.engines.baseline === identity.engines.candidate) process.exitCode = 1;
 }

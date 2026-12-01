@@ -2001,6 +2001,19 @@ no `and` after the modal) do not catch these. The 82 removed findings come from 
 **Not run.** Gate 3 (no roots file) and prediction 4 (the pilot repository is not in this
 environment).
 
+**Branch review.** Code review, simplification, and test and silent-failure review (agent sessions).
+The engine findings no longer apply after the revert.
+- *Fixed after the gates, in the harness only (no gate result depends on it):* the judge's
+  entry check compared a URL with a path, so a run through a symbolic link or a path with spaces
+  printed nothing and exited 0; it now compares real paths. The judge also fails a run that judged
+  no feature or compared one engine with itself. `subject-packet.ts` refuses a practice other than
+  E1.3 without its own proposition and guide, and fails on an empty packet. The judge has unit
+  tests (each allowance and each violation). The scan above was run with the direct path, and the
+  hardened judge reproduces 0 violations between B94 and the candidate on the twins.
+- *Not changed (known limit of the judge, for H94a):* an E2.1 move is checked for direction, not
+  recomputed, so a candidate that reported `supported` where only some lines are exempt would pass
+  the scan; the twins pin the exact status.
+
 **Known limits.** Both labelers are sessions of one model family (Sonnet). The fresh Spanish power is
 one query (4 repositories), which removed 1 finding. One root (`devclinton/putio-sync`) holds 47 of the
 82 removed findings.
