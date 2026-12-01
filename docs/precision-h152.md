@@ -7,7 +7,8 @@ Tracking: [#152](https://github.com/jayanez/spec-torque/issues/152). Method:
 [#94](https://github.com/jayanez/spec-torque/issues/94): both change the E2.1 rule.
 
 **Status: frozen on 2026-12-01 by [Amendment H152-1](#amendment-h152-1-2026-12-01-frozen-on-baseline-b152),
-on baseline B152 and before the candidate.** The page below is the draft of 2026-11-30 (PR #157)
+on baseline B152 and before the candidate. Measured on 2026-12-01: **fails gate 4, reverted**
+([decision](precision-decisions.md#h152-spanish-obligatory-modals-in-e21--fails-gate-4-adjudication-reverted-owner-decides)).** The page below is the draft of 2026-11-30 (PR #157)
 unchanged except for this status line, the B152 SHA and the links; where the amendment decides an
 open point **[Q-n]** or corrects the draft, the amendment governs. [Amendment H152-2](#amendment-h152-2-2026-12-01-gate-3-roots-reconstructed)
 records how the gate 3 roots were reconstructed, before gate 3 was run.

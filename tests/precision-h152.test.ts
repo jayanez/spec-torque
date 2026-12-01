@@ -5,9 +5,10 @@ import { analyze, classifyArtifact } from '../src/core.js';
 import { failingLines, judge } from '../scripts/precision/h152-judge.js';
 import { newlyFailing, newlyPassing } from '../scripts/precision/h152-policy.js';
 
-// H152 (#152): the Spanish obligatory modals DEBEN, DEBERÁ and DEBERÁN in E2.1 (docs/precision-h152.md). Frozen
-// before the candidate: the always-on test pins B152 (it meets every English case, control and limit and fails exactly
-// the Spanish targets), and SPECTORQUE_H152_TESTS=1 runs the H152 expectations, which fail on those targets.
+// H152 (#152): the Spanish obligatory modals DEBEN, DEBERÁ and DEBERÁN in E2.1 (docs/precision-h152.md). Measured on
+// 2026-12-01 and stopped at gate 4 (docs/precision-decisions.md), so the engine keeps the B152 rule: the always-on test
+// pins it (every English case, control and limit met, exactly the Spanish targets and the versioned row failed), and
+// SPECTORQUE_H152_TESTS=1 runs the H152 expectations, which fail on those 10 cases. The versioned row never applied.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit' | 'versioned'; language: 'en' | 'es'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string; supersedes?: { fixture: string; id: string; from: string } };
 const { cases } = JSON.parse(readFileSync(new URL('../fixtures/precision/h152-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] };
 const h94 = (JSON.parse(readFileSync(new URL('../fixtures/precision/h94-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] }).cases;

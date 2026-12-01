@@ -2024,3 +2024,58 @@ hard-wrapped statement would not bring the failures under the threshold. #94 clo
 record; a coordinated subject with one modal and one predicate remains reported by E2.1, a known
 limit of the practice. The serial precision lane continues with #152. The judge, the packet option
 and Amendment H94-2 stay for any later attempt.
+
+### H152: Spanish obligatory modals in E2.1 — **fails gate 4 (adjudication); reverted, owner decides**
+
+Tracking: [#152](https://github.com/jayanez/spec-torque/issues/152). Pre-registered in
+[docs/precision-h152.md](precision-h152.md) (draft of PR #157, frozen by Amendment H152-1 on
+2026-12-01, before the candidate): E2.1 also reads `DEBEN`, `DEBERÁ` and `DEBERÁN`, with the Unicode
+boundaries of the engine's `modal`; the conjunction stays `and`/`y` (`e` is a recorded limit).
+- Baseline B152 = `develop` at `7c225bd` (engine 0.1.23), after H94 stopped without a candidate.
+  Amendment H152-1 (`bb77e00`) froze the twins, the reference policy (`h152-policy.ts`), the judge
+  (`h152-judge.ts`), 13 fresh sources, the packet option (`subject-packet.ts --direction added`, seed
+  42152) and two Sonnet labelers; it adds the versioned expectation for the H94 control
+  `unmatched-modal-es` as a new row written against the current E2.1. Amendment H152-2 recorded the
+  reconstructed gate 3 roots before gate 3 was run. Gate 4 was kept as drafted after the owner was
+  asked, before freezing, whether coordinated subjects should change it.
+- Candidate `55b6dc7` (engine 0.1.24): the modal search of `conjoinedObligation` and
+  `compoundObligation` in `src/core/linear-match.ts`, linear, equal to the reference policy on more
+  than a million generated lines. Reverted in `4b7d213`: the engine stays 0.1.23.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, earlier twins, tests, minimal pairs | holds: H152 twins 29/29 (B152 meets 19, failing exactly the 9 Spanish targets and the versioned row); the #152 test fails on B152 (those 10 cases) and passes on the candidate; H3 12/14, H3a 20/20, H5 16/16, H5a 22/22, H6 16/16, H6a 12/12, H7 20/24, H7a 24/24, H8 10/10, H9 14/14, H52 28/38, H52b 16/26, H52c 24/24, H52c-a 8/8, H85 13/13, H104 26/26, H104a 41/41, H106 40/40, as on B152, 0 rows changed; H94 30/44 → 29/44, the only change the H94 control `unmatched-modal-es`, superseded by the versioned row as predicted; the judge on the twins: 10 changed features, 9 findings added, 0 violations; `npm run check` (472 tests) green; minimal pairs 0 rows changed, 0 regressions |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 3. Earlier roots (137, 15 H52c, 16 H52c-a, 20 H94 fresh; reconstructed, Amendment H152-2) | holds: 187 of 188 roots (UMMAYA no longer exists), 9526 features, 178 with a newly failing line, 377 E2.1 findings added (E2.1 `supported` → `partial` 64 times, `supported` → `missing` once), **0 items outside the predictions**. One feature over the 500-document limit was not compared (listed: `raphaelmansuy/edgequake` `specs/001-benchmark`) |
+| 4. Fresh set (13 roots) and adjudication | **fails**: 1372 features, 78 with a newly failing line, 169 E2.1 findings added (E2.1 `supported` → `partial` 30 times, `partial` → `missing` once), 0 items outside the predictions; one feature over the limit listed (`gonzalezpazmonica/savia` `.claude/commands`). 159 distinct added lines; 100 drawn with seed 42152 and labeled blind by two new Sonnet sessions, both quoting 100/100 lines exactly: 64 agreed `positive`, **36 fail** (35 agreed `negative`, 1 disagreement, 0 `unknown`), threshold 5 (5% of 100) |
+| 5. Evidence | holds: every added finding and every E2.1 evidence item that left cites a newly failing line at its path and line (judged per feature) |
+| 6. Spanish power | not low-power: 172 newly flagged fresh lines, 159 distinct added lines (the `"y DEBERÁN"` query was short: 1 repository of 4) |
+
+**Why it fails (development data for the owner, counts only).** 35 of the 36 failing lines carry one
+obligatory modal; of the 33 sampled lines with two or more modals, 32 passed. The failures are of the
+kind E2.1 also reports in English and the owner's H94 Q1 rule reads as one obligation: a
+coordinated subject or a list of things with one modal and one predicate (`Los periodos Hoy, Semana y
+Mes deberán calcularse …`), a `y` inside a clause before the modal, and hard-wrapped lines whose
+statement continues. By a rough context check, 13 of the 36 failures are wrapped or continued lines.
+The 36 come from 8 of the 9 sampled roots; one root (`pluque01/orza`) holds 14. Widening E2.1 to
+Spanish carries the English rule's known imprecision on one-modal lines (H94) into Spanish.
+
+**Not run.** Prediction 4 (the pilot repository is not in this environment).
+
+**Matcher unification, a separate commit.** `194aa4e` makes the analysis `definingId`
+(`line-start.ts`) and the change report `definingId` (`changes.ts`) share one linear
+defining-position matcher. No behaviour change, engine unchanged: both match the former patterns
+verbatim on every sequence of up to four parts and 300,000 random lines; replayed against the
+reverted tip `4b7d213`, the minimal pairs change 0 rows, the 716 historical predictions 0 of 36
+observations and 0 of 220 metric groups, and the H3, H3a, H5a, H52 and H52b definition twins 0 rows.
+
+**Known limits.** Both labelers are sessions of one model family (Sonnet). The gate 3 and 4 roots are
+reconstructions at their pinned commits. The versioned row for `unmatched-modal-es` never applied:
+with the candidate reverted, the H94 test no longer reads `supersedes` rows (the harness change of
+H152-1 is removed with this record), so an unrelated move to 0.1.24 cannot activate it.
+
+**Decision.** H152 stops (stop rule): the candidate is reverted and `ENGINE_VERSION` stays 0.1.23. No
+rule was retuned after the labels. The owner decides between one pre-registered retry (a new fresh set
+and new labelers) and stopping; #152 stays open until then. The Spanish plural and future modals
+remain a known E2.1 recall gap, and #52's block admission (W5) is measured on the E2.1 rule on
+`develop`.
