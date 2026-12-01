@@ -172,7 +172,7 @@ reconocidos pueden cambiar los hallazgos y sus evidencias; no cambia la polític
 puntuación ni convierte desconocidos en resultados aprobados. Consulta los
 [ejemplos y límites](normative-recognition.md). La ampliación y revisión agéntica del corpus se completaron en [#2](https://github.com/jayanez/spec-torque/issues/2). La calibración humana sigue pendiente.
 
-Los IDs de requisito se reconocen en las familias `FR`, `NFR`, `REQ` y `R`. Los IDs `RF-`/`RNF-` todavía no se reconocen y los rangos como `REQ-001–004` no se resuelven ID a ID ([#171](https://github.com/jayanez/spec-torque/issues/171)); en una copia desechable, renombrarlos a `FR-`/`NFR-` muestra el efecto de la notación.
+Los IDs de requisito se reconocen en las familias `FR`, `NFR`, `REQ` y `R`. Los IDs `RF-`/`RNF-` todavía no se reconocen ([#171](https://github.com/jayanez/spec-torque/issues/171)); en una copia desechable, renombrarlos a `FR-`/`NFR-` muestra el efecto de la notación. Los rangos como `REQ-001–004` no se resuelven ID a ID ([#173](https://github.com/jayanez/spec-torque/issues/173)).
 
 ## Corpus de formatos
 

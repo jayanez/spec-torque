@@ -2,7 +2,7 @@
 
 ## 0.3.2 — Unreleased
 
-- Pilot guides (#8): the English and Spanish walkthroughs explain how to read the score. The total is out of 30, but with `epic-heuristic-1` the reachable maximum for a full scope is 20, so a total reads against that maximum. Pilot participants read 15/30 as half marks. The planned rubric change is #172. They also list the known limits of this candidate: `RF-`/`RNF-` IDs and ID ranges (#171), proposals that add an ID or a link with digits (#175), and generic Markdown discovery (#176); `docs/es.md` states the recognized ID families. Documentation only.
+- Pilot guides (#8): the English and Spanish walkthroughs explain how to read the score. The total is out of 30, but with `epic-heuristic-1` the reachable maximum for a full scope is 20, so a total reads against that maximum. Pilot participants read 15/30 as half marks. The planned rubric change is #172. They also list the known limits of this candidate: `RF-`/`RNF-` IDs (#171) and ID ranges (#173), proposals that add an ID or a link with digits (#175), and generic Markdown discovery (#176); `docs/es.md` states the recognized ID families. Documentation only.
 
 - Engine matching time: five engine patterns took quadratic time or worse on long runs of whitespace, digits or repeated words, so a document under the 1 MB limit could hold the CLI, a host or the MCP server for minutes or hours. On a 200,000-character whitespace line, the requirement-definition pattern alone took about 60 s, and an assessment of such lines took about two minutes. Each pattern now runs in linear time, and the same lines take milliseconds:
   - the defining-ID pattern (H3a: which requirement ID a line defines);
