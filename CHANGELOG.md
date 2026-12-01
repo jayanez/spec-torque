@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- H94 (#94, coordinated subjects in E2.1) measured and stopped: it fails gate 4 (38 of 82 removed findings were not agreed single obligations; threshold 4), so the candidate is reverted and the engine stays 0.1.23. Kept for a possible H94a: Amendment H94-2 (baseline `5fd7fba`), the fresh sources, the `e21-judge.ts` judge and a `--practice` option for `subject-packet.ts`. See docs/precision-decisions.md.
+- H94 (#94, coordinated subjects in E2.1) measured and stopped: it fails gate 4 (38 of 82 removed findings were not agreed single obligations; threshold 4), so the candidate is reverted, the engine stays 0.1.23 and the owner stopped the hypothesis (#94 closes; E2.1 still reports coordinated subjects). Kept for any later attempt: Amendment H94-2 (baseline `5fd7fba`), the fresh sources, the `e21-judge.ts` judge and a `--practice` option for `subject-packet.ts`. See docs/precision-decisions.md.
 
 - `spec-review` skill, review sequence step 4 (closes #127): verification uses the change report (MCP `verify_changes`, CLI `spectorque changes --base <commit> --json`) instead of listing changed features and searching citations by hand. The step says how to read new and removed findings, changed definitions, yes/no checks and out-of-scope citations, to quote the report's `limit` (changed features only past 500 documents per side, features read in part) and to fall back to the manual check when the tool is unavailable. Packaged copies (Claude Code, Codex, Pi) pick it up from `skills/` at packaging time. `docs/es.md` mirrors it. No engine change.
 

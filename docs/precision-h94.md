@@ -4,7 +4,7 @@ Tracking: [#94](https://github.com/jayanez/spec-torque/issues/94). Method:
 [precision replay](precision-replay.md) (#39). Results will go to
 [precision decisions](precision-decisions.md).
 
-**Status: pre-registered on 2026-11-29; revalidation scheduled by [Amendment H94-1](#amendment-h94-1-2026-11-30-revalidation-on-baseline-b94) (2026-11-30) and executed on baseline B94 by [Amendment H94-2](#amendment-h94-2-2026-12-01-baseline-b94-fixed-and-revalidated) (2026-12-01), before the candidate. Measured on 2026-12-01: **fails gate 4, reverted** ([decision](precision-decisions.md#h94-coordinated-subjects-are-one-e21-obligation--fails-gate-4-adjudication-reverted-owner-decides-h94a)).** The
+**Status: pre-registered on 2026-11-29; revalidation scheduled by [Amendment H94-1](#amendment-h94-1-2026-11-30-revalidation-on-baseline-b94) (2026-11-30) and executed on baseline B94 by [Amendment H94-2](#amendment-h94-2-2026-12-01-baseline-b94-fixed-and-revalidated) (2026-12-01), before the candidate. Measured on 2026-12-01: **fails gate 4, reverted and stopped by the owner** ([decision](precision-decisions.md#h94-coordinated-subjects-are-one-e21-obligation--fails-gate-4-adjudication-reverted-and-stopped-owner-decision)).** The
 owner answered the adjudication question and the other open questions the same day (see
 [owner decisions](#owner-decisions-2026-11-29)). The candidate is not built until two more things
 have happened: the stable release (2026-12-11) is out, and this page is revalidated on the baseline

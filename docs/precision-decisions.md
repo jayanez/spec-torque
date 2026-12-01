@@ -1969,7 +1969,7 @@ same quadratic backtracking; its fix belongs to `release/v0.3.2` and will be for
 which both could share one matcher. The analysis-side fence toggle (`analyze.ts`) does not track
 fence lengths either; it is unchanged here.
 
-### H94: coordinated subjects are one E2.1 obligation — **fails gate 4 (adjudication); reverted, owner decides H94a**
+### H94: coordinated subjects are one E2.1 obligation — **fails gate 4 (adjudication); reverted and stopped (owner decision)**
 
 Tracking: [#94](https://github.com/jayanez/spec-torque/issues/94). Pre-registered in
 [docs/precision-h94.md](precision-h94.md) (seven rules, owner decisions Q1–Q5 of 2026-11-29).
@@ -2018,8 +2018,10 @@ The engine findings no longer apply after the revert.
 one query (4 repositories), which removed 1 finding. One root (`devclinton/putio-sync`) holds 47 of the
 82 removed findings.
 
-**Decision.** H94 stops (stop rule): the candidate is reverted, `ENGINE_VERSION` stays 0.1.23 and
-#94 stays open. No rule was retuned after the labels. The owner decides between a narrowed,
-pre-registered H94a (a new fresh set and new labelers; the counts above suggest it would at least
-have to judge the whole hard-wrapped statement, not its first line) and stopping. The judge, the
-packet option and Amendment H94-2 stay, so an H94a can reuse them.
+**Decision.** H94 stops (stop rule): the candidate is reverted and `ENGINE_VERSION` stays 0.1.23.
+No rule was retuned after the labels. The owner chose to stop rather than pre-register an H94a
+(2026-12-01): even the lines complete on their own line fail 15 of 41, so judging the whole
+hard-wrapped statement would not bring the failures under the threshold. #94 closes with this
+record; a coordinated subject with one modal and one predicate remains reported by E2.1, a known
+limit of the practice. The serial precision lane continues with #152. The judge, the packet option
+and Amendment H94-2 stay for any later attempt.
