@@ -13,6 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { unzipSync } from 'fflate';
 import { analyze, discoverWorkspace, selectFeature } from '../dist/integration.js';
+import { commitScratchRepository, initScratchRepository, scratchGit } from './scratch-git.mjs';
 
 // Opt-in real-client walkthrough of the installed Claude Code ZIP. It drives the
 // native pane through a pseudo-terminal and submits no model prompt.
@@ -215,8 +216,6 @@ async function openPane(ui) {
   await ui.key('\r', 1500);
   await ui.see(/open decisions|Analysis failed/);
 }
-// No background maintenance or gc after the commit: its lock files would race with the no-writes snapshot.
-const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
 /**
  * Every work-tree file's digest. A repository's `.git` is left out: git creates and removes lock files there on its own
  * (background maintenance), so its state is compared through `git status --porcelain` instead.
@@ -233,7 +232,7 @@ async function snapshot(root) {
     }
   }
   await walk(root);
-  if (repository) result['(git status)'] = (await run('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: root, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })).stdout;
+  if (repository) result['(git status)'] = (await scratchGit(root, ['status', '--porcelain', '--untracked-files=all'])).stdout;
   return result;
 }
 const expected = async (root, feature) => analyze(selectFeature(await discoverWorkspace(root), feature));
@@ -367,7 +366,7 @@ try {
     const workspace = join(scratch, 'mcp-' + language);
     await cp(`fixtures/${language}-draft/specs`, join(workspace, 'specs'), { recursive: true });
     // A committed work tree, so verify_changes has a base revision (#130).
-    for (const args of [['init', '-q'], ['add', '-A'], ['commit', '-qm', 'qualification baseline']]) await run('git', [...GIT_IDENTITY, ...args], { cwd: workspace });
+    await commitScratchRepository(workspace);
     const before = await snapshot(workspace);
     const child = spawn(process.execPath, [join(plugin, 'dist/mcp.js')], { cwd: workspace, env: { ...env, SPECTORQUE_ROOT: workspace }, stdio: ['pipe', 'pipe', 'pipe'] });
     const pending = new Map();
@@ -491,7 +490,7 @@ try {
     await claude(['plugin', 'marketplace', 'remove', 'spectorque-qualification', '--scope', 'project']).catch(() => {});
   };
   // A repository root of its own keeps project-scoped settings inside the scratch project.
-  await run('git', ['init', '-q'], { cwd: project });
+  await initScratchRepository(project);
   await claude(['plugin', 'marketplace', 'add', market, '--scope', 'project']);
   try {
   const declared = JSON.parse(await readFile(join(project, '.claude/settings.json'), 'utf8').catch(() => '{}'));

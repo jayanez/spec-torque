@@ -1,0 +1,43 @@
+import { execFile } from 'node:child_process';
+import { realpath } from 'node:fs/promises';
+import { isAbsolute, join, relative } from 'node:path';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+
+/**
+ * Git for qualification scratch repositories. The operator's git environment never reaches them: every `GIT_*`
+ * variable is dropped (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_CONFIG_*`… could point the commands at
+ * another repository or add configuration), hooks are disabled, line endings are stored as copied (a Windows checkout
+ * with `core.autocrlf` keeps both sides byte-identical), and no background maintenance runs after a commit (its lock
+ * files would race with the no-writes snapshot).
+ */
+export function scratchGitEnv(environment = process.env) {
+  const env = Object.fromEntries(Object.entries(environment).filter(([name]) => !/^GIT_/i.test(name)));
+  return { ...env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' };
+}
+const OPTIONS = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false',
+  '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', '-c', 'core.fsmonitor=false'];
+
+/** Runs git in a scratch repository with the isolated environment; hooks point at a folder that does not exist. */
+export const scratchGit = (cwd, args) =>
+  run('git', [...OPTIONS, '-c', `core.hooksPath=${join(cwd, '.git', 'no-hooks')}`, ...args], { cwd, env: scratchGitEnv(), windowsHide: true });
+
+const inside = (root, path) => { const rel = relative(root, path); return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)); };
+
+/** Creates a repository at `root` and fails unless git resolves its directory and work tree inside `root`. */
+export async function initScratchRepository(root) {
+  await scratchGit(root, ['init', '-q']);
+  const [gitDir = '', toplevel = ''] = (await scratchGit(root, ['rev-parse', '--absolute-git-dir', '--show-toplevel'])).stdout.split(/\r?\n/);
+  const canonical = await realpath(root);
+  if (!inside(canonical, await realpath(gitDir)) || await realpath(toplevel) !== canonical) {
+    throw new Error('Scratch git resolved a repository outside the scratch workspace; refusing to commit.');
+  }
+}
+
+/** A scratch repository at `root` holding its current files in one commit. */
+export async function commitScratchRepository(root, message = 'qualification baseline') {
+  await initScratchRepository(root);
+  await scratchGit(root, ['add', '-A']);
+  await scratchGit(root, ['commit', '-qm', message]);
+}

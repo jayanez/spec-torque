@@ -804,7 +804,7 @@ test('a moved but unchanged contradiction is neither removed nor added, and keep
   const before = pureSet({ 'specs/001-a/spec.md': '# Spec\n\n## Requirements\n\n' + reqs });
   const after = pureSet({ 'specs/001-a/spec.md': '# Spec\n\n## Requirements\n\n- FR-000: The system MUST log in users within 2 seconds.\n' + reqs });
   const result = await compareChanges(before, after, pureContext(['specs/001-a']));
-  const conflicts = (list: { code: string }[]) => list.filter(f => f.code === 'I2.3.opposite-obligations');
+  const conflicts = <T extends { code: string }>(list: T[]) => list.filter(f => f.code === 'I2.3.opposite-obligations');
   assert.deepEqual([conflicts(result.findings.added), conflicts(result.findings.removed)], [[], []]);
   // An edit to the earlier obligation's text is a different conflict.
   const edited = pureSet({ 'specs/001-a/spec.md': '# Spec\n\n## Requirements\n\n- FR-001: The system MUST export bookings. \n- FR-002: The system MUST NOT export bookings.\n' });
