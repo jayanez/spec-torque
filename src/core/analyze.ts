@@ -136,7 +136,7 @@ function pronounSubject(text: string): boolean {
 function hasObservableCue(text: string): boolean {
   const clause = text.normalize('NFC').replace(requirementId, '');
   return !unboundedWording.test(clause) &&
-    (boundedQuantity.test(clause) || minimumDuration.test(clause) || boundedRate.test(clause) || observableDenial.test(clause));
+    (boundedQuantity(clause) || minimumDuration.test(clause) || boundedRate.test(clause) || observableDenial.test(clause));
 }
 
 // H104a (#104): actors named by role. Besides the 0.1.16 words (now whole words), a bounded list

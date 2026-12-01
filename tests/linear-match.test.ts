@@ -21,19 +21,20 @@ function fastest(run: () => unknown, budget = Infinity, rounds = 5): number {
     const start = performance.now();
     run();
     const elapsed = performance.now() - start;
-    if (elapsed > 40 * budget) return elapsed;
+    if (elapsed > 10 * budget) return elapsed;
     if (i > 0) best = Math.min(best, elapsed);
   }
   return best;
 }
 
 const matchers: [string, (text: string) => unknown, string[]][] = [
-  // Shorter lines first, so the old regexes fail in seconds rather than hours.
+  // The first line of each took the old regex 4 to 9 s; the shorter lines come first so that it fails
+  // in seconds rather than hours. The other lines guard the rewrite.
   ['measurementSpan', measurementSpan, [
     'Respond measured from ' + ' '.repeat(3_000) + 'x', 'measured from x' + ' '.repeat(50_000) + 'x',
     'medido desde ' + '\t'.repeat(200_000), 'measured from ' + 'a '.repeat(100_000) + 'to', 'measured from '.repeat(15_000),
   ]],
-  ['boundedQuantity', text => boundedQuantity.test(text), ['The system MUST ' + '1'.repeat(50_000), '1.'.repeat(100_000), '1' + ' '.repeat(200_000) + 'x']],
+  ['boundedQuantity', boundedQuantity, ['The system MUST ' + '1'.repeat(50_000), '1'.repeat(100_000) + 'x', '1.'.repeat(100_000), '1' + ' '.repeat(200_000) + 'x']],
   ['conjoinedObligation', conjoinedObligation, ['- FR-001: The system MUST ' + 'and '.repeat(50_000), 'y '.repeat(100_000) + 'MUSTx']],
   ['compoundObligation', compoundObligation, ['MUST ' + '; '.repeat(100_000), 'and; '.repeat(40_000)]],
 ];
@@ -41,10 +42,10 @@ const matchers: [string, (text: string) => unknown, string[]][] = [
 for (const [name, match, lines] of matchers) {
   test(`${name} takes linear time on long runs`, () => {
     for (const line of lines) {
-      // A linear match takes about as long as one regex pass over the line (well under a millisecond),
-      // so the 25 ms floor usually sets the budget; the old regexes took seconds to hours here.
+      // The 100 ms floor sets the budget: measurementSpan takes about 5 ms on a 200,000-character line,
+      // about 100 one-pass regex scans, and the old regexes took seconds on each first line.
       const baseline = fastest(() => /^[^\n]*$/.exec(line));
-      const budget = Math.max(50 * baseline, 25);
+      const budget = Math.max(50 * baseline, 100);
       const elapsed = fastest(() => match(line), budget, 3);
       assert.ok(elapsed <= budget, `${name}(${JSON.stringify(line.slice(0, 24))}…): ${elapsed.toFixed(1)} ms against a ${baseline.toFixed(2)} ms linear pass`);
     }
@@ -54,7 +55,7 @@ for (const [name, match, lines] of matchers) {
 test('an assessment of long requirement lines takes linear time', async () => {
   const lines = (length: number) => [
     'The system MUST ' + '1'.repeat(length), '- FR-001: The system MUST ' + 'and '.repeat(length / 4),
-    '- FR-002: The system MUST ' + '; '.repeat(length / 2) + 'x', 'The system MUST respond within 2 seconds measured from' + ' '.repeat(length) + 'x',
+    '- FR-002: The system MUST ' + '; '.repeat(length / 2) + 'x',
   ];
   const timed = async (length: number) => {
     const artifacts = ['spec', 'plan', 'tasks'].map(role => classifyArtifact(`specs/001-demo/${role}.md`, ['# Demo', '', ...lines(length)].join('\n')));
@@ -66,7 +67,8 @@ test('an assessment of long requirement lines takes linear time', async () => {
   const baseline = Math.min(await timed(500), await timed(500));
   const elapsed = await timed(50_000);
   // Runs 100 times longer: at most about 100 times slower when linear, 10,000 times when quadratic.
-  assert.ok(elapsed <= Math.max(1000 * baseline, 2000), `${elapsed.toFixed(0)} ms against ${baseline.toFixed(1)} ms for runs of 500 characters`);
+  // A revert of the E2.1 call sites alone takes about 1.6 s here; the new code about 20 ms.
+  assert.ok(elapsed <= Math.max(200 * baseline, 500), `${elapsed.toFixed(0)} ms against ${baseline.toFixed(1)} ms for runs of 500 characters`);
 });
 
 /** Every sequence of up to `depth` parts, then random sequences of up to 12 parts, checked with `check`. */
@@ -89,7 +91,7 @@ function corpus(parts: string[], depth: number, check: (text: string) => void): 
 }
 
 test('the E2.1 checks answer exactly as the single regexes did', () => {
-  const parts = ['and', 'AND', 'y', 'Y', 'sand', 'and_', 'yy', ';', 'MUST', 'must', 'SHALL', 'DEBE', 'MUSTER', 'xMUST', ' ', '\n', '\r', '\u2028', 'x', 'é', '1'];
+  const parts = ['and', 'AND', 'y', 'Y', 'sand', 'and_', 'yy', ';', 'MUST', 'must', 'SHALL', 'DEBE', 'MUSTER', 'xMUST', ' ', '\n', '\r', '\u2028', '\u2029', 'x', 'é', '1'];
   const cases = corpus(parts, 4, text => {
     assert.equal(conjoinedObligation(text), conjoinedReference.test(text), JSON.stringify(text));
     assert.equal(compoundObligation(text), compoundReference.test(text), JSON.stringify(text));
@@ -98,14 +100,14 @@ test('the E2.1 checks answer exactly as the single regexes did', () => {
 });
 
 test('the bounded quantity answers exactly as the old regex did', () => {
-  const parts = ['1', '23', '.', ',', ' ', '\t', '%', 'ms', 'MS', 'seconds', 'segundo', 'minutos', 'MB', 'GB', 'x', '_', 'é', '\u0301', 'within', 'at most', 'Más De', 'maximum'];
-  const cases = corpus(parts, 4, text => assert.equal(boundedQuantity.test(text), boundedReference.test(text), JSON.stringify(text)));
+  const parts = ['1', '23', '.', ',', ' ', '\t', '%', 'ms', 'MS', 'seconds', 'segundo', 'minutos', 'MB', 'GB', 'x', '_', 'é', '\u0301', '\u0663', '\uff11', 'within', 'at most', 'Más De', 'maximum'];
+  const cases = corpus(parts, 4, text => assert.equal(boundedQuantity(text), boundedReference.test(text), JSON.stringify(text)));
   assert.ok(cases > 500_000, `${cases} cases`);
 });
 
 test('the measurement span returns exactly the groups of the old regex', () => {
   const parts = ['measured from', 'Measured From', 'meaſured from', 'medido desde', 'medida desde', ' ', '  ', '\t', '\u00a0', '\n',
-    'to', 'TO', 'until', 'hasta', 'tomorrow', ',', ';', 'x', 'start', 'é', 'from'];
+    'to', 'TO', 'until', 'hasta', 'tomorrow', ',', ';', 'x', 'start', 'é', '\u{1F600}', 'from'];
   let cases = corpus(parts, 4, text => assert.deepEqual(measurementSpan(text), measurementOf(text), JSON.stringify(text)));
   // Measurement-shaped lines: every combination of these slots.
   const slots = [

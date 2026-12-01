@@ -32,9 +32,11 @@ export const compoundObligation = (text: string) => leadBeforeModal(text, semico
  * E1.2: a bound quantity. A number matched from inside a run of digits also matches from the run's
  * first digit, so `(?<!\d)` gives the same answer to `test` without restarting at every digit.
  */
-export const boundedQuantity = /(?:within|at most|at least|less than|more than|maximum|minimum|dentro de|como máximo|como mínimo|menos de|más de)\s+\d|(?<!\d)\d+(?:[.,]\d+)?\s*(?:%|(?:ms|seconds?|segundos?|minutes?|minutos?|MB|GB)(?![\p{L}\p{N}\p{M}_]))/iu;
+const boundedQuantityPattern = /(?:within|at most|at least|less than|more than|maximum|minimum|dentro de|como máximo|como mínimo|menos de|más de)\s+\d|(?<!\d)\d+(?:[.,]\d+)?\s*(?:%|(?:ms|seconds?|segundos?|minutes?|minutos?|MB|GB)(?![\p{L}\p{N}\p{M}_]))/iu;
+export const boundedQuantity = (text: string) => boundedQuantityPattern.test(text);
 
-const measurementPhrase = /(?:measured from|medid[oa] desde)/giu;
+const measurementPhrase = /(?:measured from|medid[oa] desde)/giu; // only used through matchAll, which copies it
+const hasMeasurementPhrase = new RegExp(measurementPhrase.source, 'iu');
 const measurementEnd = /(?:to|until|hasta)/iuy;
 const space = /\s/u;
 
@@ -46,14 +48,13 @@ const space = /\s/u;
  * cannot contain `,` or `;`, so it ends before the next separator. It ends at the first position e
  * where `\s+ keyword \s+ end` matches, and that depends only on the whitespace run that holds e
  * ("a good run"): the keyword must follow the run, whitespace must follow the keyword, and the end
- * group is the text up to the next separator. When nothing follows that whitespace, the end group is
- * its last character, which needs two or more. With the whole run [a, a2) before it, the start group
+ * group is the text up to the next separator. When the whitespace after the keyword reaches a `,`, a
+ * `;` or the end of the text, the end group is its last character, which needs two or more. With the whole run [a, a2) before it, the start group
  * begins at a2 and ends at the first good run after a2. Without one, giving the run back can only help
- * when [a, a2) is itself good and three or more long: the start group is then its third-last character.
+ * when [a, a2) is itself good and three or more long: the start group is then its second-last character.
  */
 export function measurementSpan(text: string): [string, string] | undefined {
-  measurementPhrase.lastIndex = 0;
-  if (!measurementPhrase.test(text)) return;
+  if (!hasMeasurementPhrase.test(text)) return;
   const n = text.length;
   const isSpace = new Uint8Array(n + 1);
   for (let i = 0; i < n; i++) isSpace[i] = space.test(text[i]) ? 1 : 0;
@@ -83,14 +84,14 @@ export function measurementSpan(text: string): [string, string] | undefined {
     if (isSpace[i] && !isSpace[i + 1]) good = endAfter(i + 1) !== undefined;
     nextGood[i] = isSpace[i] && good ? i : nextGood[i + 1];
   }
-  measurementPhrase.lastIndex = 0;
   for (const phrase of text.matchAll(measurementPhrase)) {
     const p = phrase.index;
     if (p > 0 && !isSpace[p - 1]) continue;
     const a = p + phrase[0].length, a2 = runEnd[a];
     if (a2 === a) continue;
     const e = nextGood[a2 + 1];
-    if (a2 < n && e < nextSeparator[a2]) return [text.slice(a2, e), endAfter(runEnd[e])!];
+    // e lies in a good run, so endAfter gives its end group.
+    if (e < nextSeparator[a2]) return [text.slice(a2, e), endAfter(runEnd[e])!];
     const end = a2 - a >= 3 ? endAfter(a2) : undefined;
     if (end !== undefined) return [text.slice(a2 - 2, a2 - 1), end];
   }

@@ -6,8 +6,8 @@
   - the defining-ID pattern (H3a: which requirement ID a line defines);
   - the role-subject pattern (H104a: a role noun in actor position, read on spec lines that are not requirements);
   - the bound-quantity cue of E1.2 (14 s for a requirement line with 100,000 digits);
-  - the E2.1 check for a conjunction or semicolon before a modal (9 s for 50,000 repetitions of `and`);
-  - the inline measurement span read by the E1.2 clarification (MCP `refinement_context`), which took 198 s for 10,000 spaces after `measured from`.
+  - the E2.1 check for a conjunction or semicolon before a modal (4 s for a line with 50,000 repetitions of `and`);
+  - the inline measurement span read by the E1.2 clarification (MCP `refinement_context`). The pattern itself took 198 s for 10,000 spaces after `measured from`, but the clarification reads only lines of up to 300 characters, where it took at most about 20 ms; this rewrite is defensive.
 
   Results are identical on every input. Unit tests compare each rewrite with the old regex on hundreds of thousands to millions of generated lines, and the corpus comparison and the precision replay show no change. The engine version is unchanged (0.1.21), since no finding or score can change (docs/releases.md).
 
