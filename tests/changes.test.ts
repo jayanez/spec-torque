@@ -760,24 +760,45 @@ test('a range whose endpoint is not an ID expands nothing (#7)', async () => {
   assert.deepEqual(result.checks, [], 'T0004 is no T ID, so the plan does not cite T002 as part of a range');
 });
 
-test('a defining position is found in linear time, with the same result as the unbounded pattern (#10)', async () => {
+test('a defining position is found in linear time (#10)', async () => {
   const output = await inChild(`
     const { definingId } = await import(${moduleUrl('src/core/changes.ts')});
     const lines = [' '.repeat(300_000) + 'x', '#' + ' '.repeat(300_000) + 'x', '- ' + '\\t'.repeat(300_000), ' '.repeat(300_000) + 'FR-001'];
     console.log(JSON.stringify(lines.map(definingId)));`, 15_000);
   assert.deepEqual(JSON.parse(output), [null, null, null, { heading: false, id: 'FR-001' }]);
-  // The former pattern is the reference on short lines built from every marker and whitespace kind.
+  // The shared-matcher test below compares this function with the former pattern on every marker combination.
+});
+
+test('the shared defining-position matcher returns exactly what the change report and the analysis matched before', async () => {
   const { definingId } = await import('../src/core/changes.js');
+  const { definingId: analysisId } = await import('../src/core/line-start.js');
+  // The change-report pattern up to engine 0.1.23, verbatim, and the analysis pattern as one regex.
   const FAMILY = '(?:(?:FR|NFR|REQ|SC)-\\d+|T\\d{3})';
-  const reference = new RegExp('^\\s*(#{1,6}[ \\t]+)?(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(?:\\[[ xX]\\][ \\t]+)?(?:\\*\\*|__|`)?[ \\t]*(' + FAMILY + ')(?![A-Za-z0-9-]|\\.\\d)');
-  const parts = [' ', '\t', ' ', '#', '##', '-', '*', '+', '1.', '2)', '[ ]', '[x]', '**', '__', '`', 'FR-001', 'T001', 'FR-1.2', 'x'];
-  let seed = 7;
-  const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) % parts.length;
-  for (let i = 0; i < 20_000; i++) {
-    const line = Array.from({ length: 1 + (i % 7) }, () => parts[next()]).join('');
-    const expected = reference.exec(line);
-    assert.deepEqual(definingId(line), expected ? { heading: expected[1] !== undefined, id: expected[2] } : null, JSON.stringify(line));
-  }
+  const AFTER = '(?![A-Za-z0-9-]|\\.\\d)';
+  const atomic = (name: string, chars: string) => `(?=(?<${name}>${chars}))\\k<${name}>`;
+  const former = new RegExp('^' + atomic('lead', '\\s*') + '(?<heading>#{1,6}' + atomic('hs', '[ \\t]+') + ')?(?:(?:[-*+]|\\d+[.)])' + atomic('ls', '[ \\t]+') + ')?(?:\\[[ xX]\\]' + atomic('cs', '[ \\t]+') + ')?(?:\\*\\*|__|`)?' + atomic('ws', '[ \\t]*') + '(?<id>' + FAMILY + ')' + AFTER);
+  const analysis = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*((?:FR|NFR|REQ|R)-\d+(?!\.\d)\b)/i;
+  const parts = [' ', '\t', '\n', '\u00a0', '#', '##', '#######', '-', '*', '+', '1.', '2)', '[ ]', '[x]', '[X]', '[-]', '**', '__', '`',
+    'FR-001', 'fr-001', 'NFR-2', 'REQ-7', 'R-1', 'SC-003', 'T001', 'T0001', 't001', 'FR-1.2', 'FR-1.x', 'FR-1-', 'x', 'é'];
+  let cases = 0;
+  const check = (line: string) => {
+    const groups = former.exec(line)?.groups;
+    assert.deepEqual(definingId(line), groups ? { heading: groups.heading !== undefined, id: groups.id } : null, JSON.stringify(line));
+    assert.equal(analysisId(line), analysis.exec(line)?.[1], JSON.stringify(line));
+    cases++;
+  };
+  const walk = (line: string, left: number) => { check(line); if (left) for (const part of parts) walk(line + part, left - 1); };
+  walk('', 4);
+  // Every combination of the markers in grammar order, so a heading, list marker, checkbox and bold or code mark meet an ID.
+  const slots = [['', ' ', '\t', '\n '], ['', '#', '## ', '###### ', '####### ', '#\t'], ['', '- ', '* ', '+\t', '1. ', '12) ', '-'],
+    ['', '[ ] ', '[x] ', '[X]\t', '[-] ', '[x]'], ['', '**', '__', '`', '*'], ['', ' ', '\t\t'],
+    ['FR-001', 'NFR-2', 'REQ-7', 'SC-003', 'T001', 'T0001', 'FR-1.2', 'fr-001', 'R-1', 'x']];
+  const combine = (slot: number, line: string): void => { if (slot === slots.length) return check(line); for (const part of slots[slot]) combine(slot + 1, line + part); };
+  combine(0, '');
+  let seed = 0x2545f491;
+  const next = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32;
+  for (let i = 0; i < 300_000; i++) check(Array.from({ length: Math.floor(next() * 10) }, () => parts[Math.floor(next() * parts.length)]).join(''));
+  assert.ok(cases > 1_600_000, `${cases} cases`);
 });
 
 test('a fence closes only on a run of its own character at least as long, with nothing after it (#1)', async () => {

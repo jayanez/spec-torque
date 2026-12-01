@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "selectedAt": "2026-12-01",
+  "purpose": "Fresh H152 set (Spanish obligatory modals in E2.1, #152). Frozen with Amendment H152-1, after baseline B152 was fixed and before the candidate, before any file content was read.",
+  "rule": "GitHub code search (REST API) for the four pre-registered H152 queries, search order, up to 4 repositories per query; public, non-fork, not archived, MIT or Apache-2.0; every repository and owner in the earlier fixtures/precision/*-sources.json files (the 137 earlier roots, the H52c, H52c-a and H94 fresh roots are drawn from them), and the maintainer as owner, excluded; one repository per owner across the whole set; pinned to the default-branch head SHA. Selected from repository metadata only: no file content was read.",
+  "unfilled": [
+    {
+      "query": "\"y DEBERÁN\" filename:spec.md",
+      "found": 1,
+      "note": "26 code results in total; only 1 repository was eligible after the exclusions. Recorded as short and not replaced."
+    }
+  ],
+  "sources": [
+    {
+      "family": "spec",
+      "repository": "github.com/phenobarbital/ai-parrot",
+      "commit": "71474443cb6a29027ec30ee5044b99c52b7d474a",
+      "license": "MIT",
+      "query": "\"y DEBEN\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/gonzalezpazmonica/savia",
+      "commit": "5c0dccea0d53e4a7eab9a2346eb0948e36800df5",
+      "license": "MIT",
+      "query": "\"y DEBEN\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/WashingtonYandun/Wysna",
+      "commit": "47b2a8fb882a9645c7fd678df20f6d80f957208b",
+      "license": "Apache-2.0",
+      "query": "\"y DEBEN\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/DSRoCCO/Breast_Cancer_mvp",
+      "commit": "e0b2e4496e58c7d54fe6d5496caa74d67df4a82e",
+      "license": "MIT",
+      "query": "\"y DEBEN\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/asenbanskaliev/AutopilotEditorial",
+      "commit": "74a0a537b775b128034fe67b1c253b1a1b03bda8",
+      "license": "MIT",
+      "query": "\"y DEBERÁ\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/codediaz/live-subs",
+      "commit": "5fed77fd15ae036e406cb23a8a27569c21544193",
+      "license": "Apache-2.0",
+      "query": "\"y DEBERÁ\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/AndersonLondonoAvendano/UberClone",
+      "commit": "439aef6939dfbfa1ad48ecc5314f4e25ee25f028",
+      "license": "MIT",
+      "query": "\"y DEBERÁ\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/JoseDev155/library-system",
+      "commit": "ec726dc439275f497ae3b698914458b10f79a683",
+      "license": "Apache-2.0",
+      "query": "\"y DEBERÁ\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/stiffis/xqdot4z",
+      "commit": "520d00b368ba21dd0b28ca5ca3db4e261fe9b66f",
+      "license": "MIT",
+      "query": "\"y DEBERÁN\" filename:spec.md"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Maigua-Jairo/pomodoro-cotopaxi",
+      "commit": "cccdf812efa0bb04579aaf767f562cecc58d5435",
+      "license": "MIT",
+      "query": "\"y deben\" path:specs"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/lbolanos/emaus",
+      "commit": "433e214a05e12ccb35f3ec21b405198d08118d65",
+      "license": "MIT",
+      "query": "\"y deben\" path:specs"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/pluque01/orza",
+      "commit": "464cf82dc15085b3c2350fe6dc7c09ab5d16235c",
+      "license": "MIT",
+      "query": "\"y deben\" path:specs"
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/cuauhtemocbe/dockyard2sail-py",
+      "commit": "76d7c5ec3866737d1f6eab747400b57084e2aeba",
+      "license": "MIT",
+      "query": "\"y deben\" path:specs"
+    }
+  ]
+}
