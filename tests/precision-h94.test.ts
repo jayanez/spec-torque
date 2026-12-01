@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { analyze, classifyArtifact } from '../src/core.js';
+import { analyze, classifyArtifact, ENGINE_VERSION } from '../src/core.js';
 import { exemptLines, judge } from '../scripts/precision/e21-judge.js';
 import { exempt, flagged } from '../scripts/precision/e21-policy.js';
 
@@ -10,7 +10,23 @@ import { exempt, flagged } from '../scripts/precision/e21-policy.js';
 // always-on test pins it (it fails exactly the targets, by one E2.1 finding each), and SPECTORQUE_H94_TESTS=1
 // runs the H94 expectations, which fail on the 14 targets. The judge tests below keep e21-judge.ts usable for H94a.
 type Twin = { id: string; construct: 'coordinated-subject' | 'counterexample' | 'control'; language: 'en' | 'es'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };
-const { cases } = JSON.parse(readFileSync(new URL('../fixtures/precision/h94-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] };
+const { cases: rows } = JSON.parse(readFileSync(new URL('../fixtures/precision/h94-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] };
+// Versioned expectations (H152, #152): a later hypothesis that changes what an H94 row measures adds a row of its own
+// with `supersedes`, and from its engine version on that row's expectation replaces the H94 row here. The H94 rows are
+// never edited, and they stay the expectation for every earlier engine.
+type Versioned = Twin & { supersedes: { fixture: string; id: string; from: string } };
+const atOrAfter = (version: string, from: string) => {
+  const [a, b] = [version, from].map(v => v.split('.').map(Number));
+  return (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0;
+};
+const versioned = (JSON.parse(readFileSync(new URL('../fixtures/precision/h152-pairs.json', import.meta.url), 'utf8')) as { cases: Partial<Versioned>[] }).cases
+  .filter((c): c is Versioned => c.supersedes?.fixture === 'fixtures/precision/h94-pairs.json' && atOrAfter(ENGINE_VERSION, c.supersedes.from));
+const superseded = new Set(versioned.map(c => c.supersedes.id));
+/** The H94 rows with every superseded row's expectation replaced for this engine version. */
+const cases = rows.map(row => {
+  const later = versioned.find(c => c.supersedes.id === row.id);
+  return later ? { ...row, expected: later.expected, findings: later.findings } : row;
+});
 const run = async (twin: Twin) => {
   const a = await analyze({ name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n')) });
   return {
@@ -49,7 +65,8 @@ test('the baseline meets every counterexample and control and fails each target 
 });
 
 test('the frozen reference policy exempts exactly the target lines, with rule 7 for continuations', async () => {
-  for (const twin of cases) {
+  // A superseded row now measures a later hypothesis's rule, which the H94 reference policy does not describe.
+  for (const twin of cases.filter(c => !superseded.has(c.id))) {
     const a = await analyze({ name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n')) });
     for (const finding of a.findings.filter(f => f.practiceId === 'E2.1')) {
       const { path, line, text } = finding.evidence[0];

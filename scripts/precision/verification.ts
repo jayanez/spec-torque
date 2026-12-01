@@ -30,6 +30,8 @@ const fixtureSchema = z.strictObject({ version: z.literal(1), description: z.str
   expected: z.record(z.string().regex(/^[A-Z]\d\.\d$/u), status), findings: z.array(z.string()).optional(),
   roles: z.record(z.string(), z.enum(['spec', 'plan', 'tasks', 'instructions', 'context'])).optional(),
   decisions: z.number().int().nonnegative().optional(), note: z.string(),
+  // H152: a versioned expectation that replaces a row of an earlier fixture from an engine version on.
+  supersedes: z.strictObject({ fixture: z.string(), id: z.string(), from: z.string().regex(/^\d+\.\d+\.\d+$/u) }).optional(),
 })) });
 
 async function assess(engine: Engine, files: Map<string, string> | Record<string, string>, feature?: string) {
