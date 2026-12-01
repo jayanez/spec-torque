@@ -35,6 +35,8 @@ node "$cli" analyze "$WORKSPACE" --feature specs/booking --json
 node "$cli" report "$WORKSPACE" --feature specs/booking --output "$REPORT"
 ```
 
+**Reading the score.** The total is out of 30 because the EPIC framework has ten dimensions scored 0–3. With rubric `epic-heuristic-1`, the highest reachable total for a full scope is 20: only five practices have an automatic check that can show they are fully met, and the others stop at partial ([why](rubric.md#scoring-and-the-reachable-maximum)). The workbench shows the reachable maximum next to the score, so read 15/30 as 15 of a reachable 20, not as half marks. The score is a review aid, not a grade: act on the findings and open decisions. A rubric in which automatic verification and human confirmation can reach 3 is planned after the pilot ([#172](https://github.com/jayanez/spec-torque/issues/172)).
+
 Send feedback only if you choose to. Start from the [manual feedback form](pilot-feedback.md). The maintainers will confirm the receiving channel for the pilot. A report can contain extracts from the source document. Prefer the public fixture or a short synthetic reproduction reviewed before sharing.
 
 ## Rebuild the demonstration
