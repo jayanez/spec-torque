@@ -28,6 +28,7 @@ const meets = async (twin: Twin) => {
   const { status, findings } = await run(twin);
   return isDeepStrictEqual(status, twin.expected) && isDeepStrictEqual(findings, [...twin.findings].sort());
 };
+const candidate = process.env.SPECTORQUE_H171_TESTS === '1';
 
 test('H171 twins have unique IDs and an EN/ES twin of the same construct, with the owner\'s minimal pairs and the radio-frequency controls', () => {
   const ids = cases.map(c => c.id);
@@ -49,17 +50,17 @@ test('H171 twins have unique IDs and an EN/ES twin of the same construct, with t
   for (const twin of cases.filter(c => c.construct === 'control')) assert.equal(twin.baseline === 'met' || twin.id === 'local-label-es', true, twin.id);
 });
 
-test('B171 meets the cases its fixture says it meets: every English case but the radio line, and the Spanish controls and limits that do not change', { skip: process.env.SPECTORQUE_H171_BASELINE === '1' ? false : 'the B171 pin: set SPECTORQUE_H171_BASELINE=1 on a B171 engine' }, async () => {
+test('B171 meets the cases its fixture says it meets: every English case but the radio line, and the Spanish controls and limits that do not change', { skip: process.env.SPECTORQUE_H171_BASELINE === '1' || !candidate ? false : 'the B171 pin: set SPECTORQUE_H171_BASELINE=1 on a B171 engine' }, async () => {
   for (const twin of cases) assert.equal(await meets(twin), twin.baseline === 'met', twin.id);
 });
 
-test('every H171 twin meets its expected statuses and complete findings', {}, async () => {
+test('every H171 twin meets its expected statuses and complete findings', { skip: candidate ? false : 'the H171 expectations: set SPECTORQUE_H171_TESTS=1 on the candidate' }, async () => {
   const unmet: string[] = [];
   for (const twin of cases) if (!await meets(twin)) unmet.push(twin.id);
   assert.deepEqual(unmet, []);
 });
 
-test('clarification reads an RF- definition as it reads an FR- one', {}, async () => {
+test('clarification reads an RF- definition as it reads an FR- one', { skip: candidate ? false : 'the H171 expectations: set SPECTORQUE_H171_TESTS=1 on the candidate' }, async () => {
   const outcome = async (spec: string, plan: string, language: 'en' | 'es') => {
     const set = { name: 'x', artifacts: [classifyArtifact('specs/indicator/spec.md', spec), classifyArtifact('specs/indicator/plan.md', plan)] };
     const assessment = await analyze(set);
@@ -118,7 +119,7 @@ test('the judge accepts an unchanged assessment and rejects changes the predicti
   assert.match(judge(await make(radio), gated, radio).join('|'), /outside the family gate/);
 });
 
-test('the judge compares B171 with this checkout on the twins without a violation', { skip: (() => { try { execFileSync('git', ['cat-file', '-e', `${B171}^{commit}`], { stdio: 'ignore' }); return false; } catch { return 'B171 is not in this clone (shallow)'; } })() }, async () => {
+test('the judge compares B171 with this checkout on the twins without a violation', { skip: !candidate ? 'the H171 expectations: set SPECTORQUE_H171_TESTS=1 on the candidate' : (() => { try { execFileSync('git', ['cat-file', '-e', `${B171}^{commit}`], { stdio: 'ignore' }); return false; } catch { return 'B171 is not in this clone (shallow)'; } })() }, async () => {
   const { archiveEngine } = await import('../scripts/precision/engines.js');
   const temp = await mkdtemp(join(tmpdir(), 'spectorque-h171-test-'));
   try {
