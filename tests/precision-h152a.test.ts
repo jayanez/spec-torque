@@ -6,8 +6,8 @@ import { failingLines } from '../scripts/precision/h152a-judge.js';
 import { baselineCompound, baselineFlagged, candidateCompound, candidateFlagged, newlyFailing, newlyPassing, obligatoryModals } from '../scripts/precision/h152a-policy.js';
 
 // H152a (#152): DEBEN, DEBERÁ and DEBERÁN count in E2.1 only on lines with two or more obligatory modals
-// (docs/precision-h152a.md). Frozen before the candidate: the always-on tests pin B152a (every English case, control and
-// limit met, exactly the Spanish targets failed) and SPECTORQUE_H152A_TESTS=1 runs the H152a expectations.
+// (docs/precision-h152a.md). Frozen before the candidate with the B152a pin; from the candidate (engine 0.1.24) on, the
+// H152a expectations are always on and the B152a pin runs with SPECTORQUE_H152A_BASELINE=1, on a B152a engine.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };
 const read = (name: string) => (JSON.parse(readFileSync(new URL(`../fixtures/precision/${name}`, import.meta.url), 'utf8')) as { cases: Twin[] }).cases;
 const cases = read('h152a-pairs.json');
@@ -42,7 +42,7 @@ test('H152a twins have unique IDs and an EN/ES twin of the same construct, with 
   for (const twin of cases.filter(c => c.construct === 'limit')) assert.equal(twin.findings.length, twin.language === 'en' ? 1 : 0, twin.id);
 });
 
-test('B152a meets every English case, control and limit, and fails each Spanish target by one E2.1 finding or its status alone', async () => {
+test('B152a meets every English case, control and limit, and fails each Spanish target by one E2.1 finding or its status alone', { skip: process.env.SPECTORQUE_H152A_BASELINE === '1' ? false : 'the B152a pin: set SPECTORQUE_H152A_BASELINE=1 on a B152a engine' }, async () => {
   for (const twin of cases) {
     const { status, findings } = await run(twin);
     if (!spanishTarget(twin)) {
@@ -82,13 +82,13 @@ test('the H152a policy keeps the B152a rule for MUST, SHALL and DEBE: it only ad
   }
 });
 
-test('every H152a twin meets its expected E2.1 status and complete findings', { skip: process.env.SPECTORQUE_H152A_TESTS === '1' ? false : 'before the H152a candidate: set SPECTORQUE_H152A_TESTS=1 for the red run' }, async () => {
+test('every H152a twin meets its expected E2.1 status and complete findings', async () => {
   const unmet = [];
   for (const twin of cases) if (!await meets(twin)) unmet.push(twin.id);
   assert.deepEqual(unmet, []);
 });
 
-test('on the H152 twins, H152a meets the H152 expectation exactly where its policy finds a newly failing line', { skip: process.env.SPECTORQUE_H152A_TESTS === '1' ? false : 'before the H152a candidate: set SPECTORQUE_H152A_TESTS=1 for the red run' }, async () => {
+test('on the H152 twins, H152a meets the H152 expectation exactly where its policy finds a newly failing line', async () => {
   const h152 = read('h152-pairs.json');
   const flips = h152.filter(twin => Object.values(twin.files).flat().some(newlyFailing)).map(twin => twin.id);
   assert.deepEqual(flips, ['plural-es', 'future-es', 'future-plural-es', 'lowercase-es', 'mixed-status-es', 'plan-line-es', 'semicolon-es', 'nfd-es']);
