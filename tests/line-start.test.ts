@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { analyze, classifyArtifact } from '../src/core.js';
 import { afterMarkup, definedId, definingId } from '../src/core/line-start.js';
@@ -7,13 +8,15 @@ import { afterMarkup, definedId, definingId } from '../src/core/line-start.js';
 // The single regexes used up to engine 0.1.21: the references for identical behaviour.
 const definingReference = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*((?:FR|NFR|REQ|R)-\d+)(?!\.\d)\b/i;
 const markupReference = String.raw`^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*`;
-// The role-subject patterns of analyze.ts (H104a), English and Spanish.
-const roleSubjects = [
+// The role-subject patterns of analyze.ts (H104a), English and Spanish; the drift test below checks
+// that analyze.ts still builds them from these lists.
+const roleSources = [
   ['given|when|then|and|but', 'the|a|an|each|every|any',
     '(?:developer|operator|maintainer|reviewer|administrator|admin|owner|engineer|author|contributor|approver|auditor|analyst)s?'],
   ['dado(?:\\s+que)?|cuando|entonces|y', 'el|la|los|las|un|una|cada',
     '(?:desarrollador|operador|mantenedor|revisor|administrador|colaborador|aprobador|autor|auditor)(?:a|es|as)?|(?:propietari|dueñ|ingenier)(?:o|a|os|as)|analistas?'],
-].map(([keywords, determiners, roles]) => {
+];
+const roleSubjects = roleSources.map(([keywords, determiners, roles]) => {
   const rest = String.raw`(?:(?:\*\*|__)?(?:${keywords})(?:\*\*|__)?\s+)?(?:(?:${determiners})\s+)?(?:${roles})\s+([\p{L}'’]+)`;
   return { reference: new RegExp(markupReference + rest, 'iu'), rest: new RegExp(rest, 'iuy') };
 });
@@ -26,14 +29,14 @@ const roleReference = (text: string) => roleSubjects.map(({ reference }) => {
   return match && [match.index + match[0].length, match[1]];
 });
 
-/** Best of a few timed runs after a warm-up; returns at the first run over the budget, so a quadratic match fails in one run. */
+/** Best of a few timed runs after a warm-up; a run far over the budget returns at once, so a quadratic match fails in one run. */
 function fastest(run: () => unknown, budget = Infinity, rounds = 5): number {
   let best = Infinity;
   for (let i = 0; i <= rounds; i++) {
     const start = performance.now();
     run();
     const elapsed = performance.now() - start;
-    if (elapsed > budget) return elapsed;
+    if (elapsed > 40 * budget) return elapsed;
     if (i > 0) best = Math.min(best, elapsed);
   }
   return best;
@@ -50,8 +53,8 @@ const longLines = (length: number) => {
 
 test('line-start matching is linear on long whitespace runs', () => {
   for (const line of longLines(200_000)) {
-    // The budget is relative to one linear regex pass over the same line, so a slow machine scales both
-    // sides; the old single regexes took tens of seconds here, against well under a millisecond for the pass.
+    // A linear match takes about as long as one regex pass over the line (about 0.1 ms), so the 25 ms floor
+    // usually sets the budget; the old single regexes took tens of seconds here.
     const baseline = fastest(() => /^[\s#*_`[\]xX\d.)+>-]*\S/.exec(line));
     const budget = Math.max(50 * baseline, 25);
     for (const [name, match] of [['definedId', definedId], ['roleSubject', roleSubject]] as const) {
@@ -72,7 +75,7 @@ test('an assessment of long whitespace lines takes linear time', async () => {
   const baseline = Math.min(await timed(500), await timed(500));
   // Runs of 50,000 characters keep each document under the 1 MB analysis limit.
   const elapsed = await timed(50_000);
-  // Runs 100 times longer: about 100 times slower when linear, 10,000 times when quadratic.
+  // Runs 100 times longer: at most about 100 times slower when linear, 10,000 times when quadratic.
   assert.ok(elapsed <= Math.max(1000 * baseline, 2000), `${elapsed.toFixed(0)} ms against ${baseline.toFixed(1)} ms for runs of 500 characters`);
 });
 
@@ -99,7 +102,7 @@ const roleSlots = [
   ['developer runs', 'operators logs are', 'Operadora aprueba', 'dueñas pueden', 'analista', 'admin  x', 'owner’s'],
 ];
 
-function exhaustive(slots: string[][], check: (text: string) => void): number {
+function corpus(slots: string[][], check: (text: string) => void): number {
   let cases = 0;
   const walk = (slot: number, text: string) => {
     if (slot === slots.length) return void (cases++, check(text));
@@ -119,11 +122,19 @@ function exhaustive(slots: string[][], check: (text: string) => void): number {
 }
 
 test('the defining-ID matcher returns exactly what the single regex returned', () => {
-  const cases = exhaustive(definingSlots, text => assert.equal(definingId(text), definingReference.exec(text)?.[1], JSON.stringify(text)));
+  const cases = corpus(definingSlots, text => assert.equal(definingId(text), definingReference.exec(text)?.[1], JSON.stringify(text)));
   assert.ok(cases > 1_000_000, `${cases} cases`);
 });
 
+test('the role-subject references match the patterns analyze.ts builds', () => {
+  const analyze = readFileSync(new URL('../src/core/analyze.ts', import.meta.url), 'utf8').replaceAll('\\\\', '\\');
+  for (const source of roleSources.flat()) assert.ok(analyze.includes(`'${source}'`), source);
+  const start = "start: new RegExp(String.raw`(?:(?:\\*\\*|__)?(?:${keywords})(?:\\*\\*|__)?\\s+)?(?:(?:${determiners})\\s+)?(?:${roles})\\s+([\\p{L}'’]+)`, 'iuy')";
+  assert.ok(analyze.includes(start), 'analyze.ts builds a different role-subject start pattern');
+  assert.throws(() => afterMarkup('x', /x/), TypeError);
+});
+
 test('the role-subject matcher ends where the single regex ended, with the same verb', () => {
-  const cases = exhaustive(roleSlots, text => assert.deepEqual(roleSubject(text), roleReference(text), JSON.stringify(text)));
+  const cases = corpus(roleSlots, text => assert.deepEqual(roleSubject(text), roleReference(text), JSON.stringify(text)));
   assert.ok(cases > 1_000_000, `${cases} cases`);
 });

@@ -2,10 +2,11 @@
 //
 // As single regexes, these patterns let a leading `\s*` (or a marker's trailing whitespace) and a
 // later optional whitespace run split the same run in every way whenever the rest failed, which took
-// quadratic time on a long whitespace line (43 s on 300k characters). The split never changes the
-// result: each marker starts with a character that no later part of its pattern can start with, so
-// the rest can only begin where every part has matched greedily. Every part is optional, so the
-// greedy prefix always matches; it is matched once and the rest is read at its end only.
+// quadratic time on a long whitespace line (about 60 s on 200,000 characters). The split never changes
+// the result: each optional part starts with a character that the parts after it cannot start with
+// (whitespace, `#`, `>`, a list marker followed by whitespace, `[`), so the rest can only begin where
+// every part has matched greedily. Every part is optional, so the greedy prefix always matches; it is
+// matched once and the rest is read at its end only.
 
 // H3a (#83): an ID defines a requirement only in a defining position: first on the line after an
 // optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
@@ -27,10 +28,12 @@ const markupPrefix = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:
 
 /**
  * Matches a sticky pattern right after the line's leading markup; the match ends where the single
- * pattern `markup + rest` ended, with the same groups. The rest must not start with whitespace,
- * `>`, a list or checkbox marker, so that the markup split cannot change its match.
+ * pattern `markup + rest` ended, with the same groups. The rest must not be able to start with
+ * whitespace, `>`, `[` or a digit. It may start with `**` or `__`: the markup's bold is optional, and a
+ * list `*` needs whitespace after it, so the rest then reads the same bold.
  */
 export function afterMarkup(text: string, rest: RegExp): RegExpExecArray | null {
+  if (!rest.sticky) throw new TypeError('afterMarkup needs a sticky (y) pattern.');
   rest.lastIndex = markupPrefix.exec(text)![0].length;
   return rest.exec(text);
 }
