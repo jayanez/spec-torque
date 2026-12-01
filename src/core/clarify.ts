@@ -1,4 +1,5 @@
 import { contentHash, samePaths } from './artifacts.js';
+import { measurementSpan } from './linear-match.js';
 import type { Artifact, ArtifactSet, Assessment, Evidence, Language } from './types.js';
 
 const reasons = {
@@ -40,7 +41,6 @@ const namedLabel = /\b(?:profile|preset|mode|option|class|category|label|tag|sta
 const definition = /^\s*(?:[-*+]\s+)?(?:\*\*)?((?:FR|NFR|REQ|R)-\d+)\b(?:\*\*)?\s*:?\s*/i;
 const duration = /^(\d+(?:[.,]\d+)?)\s*(ms|milliseconds?|milisegundos?|s|seconds?|segundos?|minutes?|minutos?)(?![\p{L}\p{N}])/iu;
 const inlineBound = /^(?:within|in|en menos de|dentro de|en)\s+/iu;
-const measurement = /(?:^|\s)(?:measured from|medid[oa] desde)\s+([^,;]+?)\s+(?:to|until|hasta)\s+([^,;]+)(?=[,;]|$)/iu;
 const existingDecision = /\[(?:needs clarification|pendiente de aclarar)\s*:/iu;
 const missingOwner = /^(?:tbd|pending|unavailable|unassigned|pendiente|sin asignar|no disponible)[.!]?$/iu;
 
@@ -205,10 +205,10 @@ export async function clarifyE12(
   if (timing && !selectedBound && /\d\s*(?:ms|milliseconds?|milisegundos?|seconds?|segundos?|minutes?|minutos?)\b/u.test(clause + ' ' + tail)) {
     return decline('unsupported');
   }
-  const inlineMeasurement = timing && measurement.exec(tail);
+  const inlineMeasurement = timing && measurementSpan(tail);
   if (inlineMeasurement) {
-    const start = inlineMeasurement[1].trim();
-    const end = inlineMeasurement[2].trim();
+    const start = inlineMeasurement[0].trim();
+    const end = inlineMeasurement[1].trim();
     if (isConcreteValue(start)) facts.push({ kind: 'start', value: start, evidence: target });
     if (isConcreteValue(end)) facts.push({ kind: 'end', value: end, evidence: target });
   }
