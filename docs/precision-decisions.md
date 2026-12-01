@@ -1968,3 +1968,45 @@ are not in this environment. The analysis-side definition match (`analyze.ts` `d
 same quadratic backtracking; its fix belongs to `release/v0.3.2` and will be forward-ported, after
 which both could share one matcher. The analysis-side fence toggle (`analyze.ts`) does not track
 fence lengths either; it is unchanged here.
+
+### H94: coordinated subjects are one E2.1 obligation — **fails gate 4 (adjudication); reverted, owner decides H94a**
+
+Tracking: [#94](https://github.com/jayanez/spec-torque/issues/94). Pre-registered in
+[docs/precision-h94.md](precision-h94.md) (seven rules, owner decisions Q1–Q5 of 2026-11-29).
+- Baseline B94 = `develop` at `5fd7fba` (engine 0.1.23), fixed and revalidated by Amendment H94-2
+  (`ddbc848`), which also froze the 20 fresh sources, the judge (`scripts/precision/e21-judge.ts`)
+  and the packet option (`subject-packet.ts --practice E2.1`), all before the candidate.
+- Candidate `931a94b`, final `8049b8b` (same results, faster; engine 0.1.24): `coordinatedSubject`
+  in `src/core/linear-match.ts`, equal to the frozen reference policy on 618,000 generated lines
+  and linear on 200,000-character subjects. Reverted in `ca6970c` and `26c5be2`: the engine stays at
+  0.1.23.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, earlier twins, tests, minimal pairs | holds: H94 twins 44/44 (B94 meets 30, failing exactly the 14 targets); the H94 test fails on B94 and passes on the candidate; the judge finds the 14 target lines exempt and 0 violations; H3 12/14, H3a 20/20, H5 16/16, H5a 22/22, H6 16/16, H6a 12/12, H7 20/24, H7a 24/24, H8 10/10, H9 14/14, H52b 16/26, H52c 24/24, H52c-a 8/8, H85 13/13, H104 26/26, H104a 41/41, H106 40/40, as on B94, 0 regressions; `npm run check` (467 tests) and `npm run package:integrations` green; minimal pairs 0 rows changed, 0 regressions |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 3. Earlier roots (137, 15 H52c, 16 H52c-a) | **not run**: no roots file in this environment (as for H153) |
+| 4. Fresh set (20 roots) and adjudication | **fails**: 502 features, 58 with an exempt line, 82 E2.1 findings removed, 0 items outside the predictions, 0 features over the limit. All 82 distinct lines labeled blind by two new Sonnet sessions (seed 42094), both quoting 82/82 lines exactly: 44 agreed `negative`, **38 fail** (35 agreed `positive`, 3 disagreements, 0 `unknown`), threshold 4 (5% of 82) |
+| 5. Evidence | holds: every removed finding and every new E2.1 evidence item cites an exempt line at its path and line (judged per feature) |
+
+**Why it fails (development data for the owner, counts only).** The rule reads one physical line.
+Of the 82 lines, 41 are hard-wrapped first lines whose statement continues on the next line (the
+continuation is excluded by rule 7, the first line is not): 23 of them fail, mostly because the
+rest of the statement adds a second action, a second modal or a second sentence. The other 41
+lines are complete on their line: 15 of them fail, where the labelers read a predicate such as
+"accept one address or a list and take precedence" or two parties that each act ("The API and the
+UI MUST offer …") as several obligations. The closed party list and the one-predicate test (rule 3,
+no `and` after the modal) do not catch these. The 82 removed findings come from 12 of the 20 roots.
+
+**Not run.** Gate 3 (no roots file) and prediction 4 (the pilot repository is not in this
+environment).
+
+**Known limits.** Both labelers are sessions of one model family (Sonnet). The fresh Spanish power is
+one query (4 repositories), which removed 1 finding. One root (`devclinton/putio-sync`) holds 47 of the
+82 removed findings.
+
+**Decision.** H94 stops (stop rule): the candidate is reverted, `ENGINE_VERSION` stays 0.1.23 and
+#94 stays open. No rule was retuned after the labels. The owner decides between a narrowed,
+pre-registered H94a (a new fresh set and new labelers; the counts above suggest it would at least
+have to judge the whole hard-wrapped statement, not its first line) and stopping. The judge, the
+packet option and Amendment H94-2 stay, so an H94a can reuse them.
