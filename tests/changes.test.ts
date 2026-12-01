@@ -780,6 +780,32 @@ test('a defining position is found in linear time, with the same result as the u
   }
 });
 
+test('the shared defining-position matcher returns exactly what the change report and the analysis matched before', async () => {
+  const { definingId } = await import('../src/core/changes.js');
+  const { definingId: analysisId } = await import('../src/core/line-start.js');
+  // The change-report pattern up to engine 0.1.23, verbatim, and the analysis pattern as one regex.
+  const FAMILY = '(?:(?:FR|NFR|REQ|SC)-\\d+|T\\d{3})';
+  const AFTER = '(?![A-Za-z0-9-]|\\.\\d)';
+  const atomic = (name: string, chars: string) => `(?=(?<${name}>${chars}))\\k<${name}>`;
+  const former = new RegExp('^' + atomic('lead', '\\s*') + '(?<heading>#{1,6}' + atomic('hs', '[ \\t]+') + ')?(?:(?:[-*+]|\\d+[.)])' + atomic('ls', '[ \\t]+') + ')?(?:\\[[ xX]\\]' + atomic('cs', '[ \\t]+') + ')?(?:\\*\\*|__|`)?' + atomic('ws', '[ \\t]*') + '(?<id>' + FAMILY + ')' + AFTER);
+  const analysis = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*((?:FR|NFR|REQ|R)-\d+(?!\.\d)\b)/i;
+  const parts = [' ', '\t', '\n', '\u00a0', '#', '##', '#######', '-', '*', '+', '1.', '2)', '[ ]', '[x]', '[X]', '[-]', '**', '__', '`',
+    'FR-001', 'fr-001', 'NFR-2', 'REQ-7', 'R-1', 'SC-003', 'T001', 'T0001', 't001', 'FR-1.2', 'FR-1.x', 'FR-1-', 'x', 'é'];
+  let cases = 0;
+  const check = (line: string) => {
+    const groups = former.exec(line)?.groups;
+    assert.deepEqual(definingId(line), groups ? { heading: groups.heading !== undefined, id: groups.id } : null, JSON.stringify(line));
+    assert.equal(analysisId(line), analysis.exec(line)?.[1], JSON.stringify(line));
+    cases++;
+  };
+  const walk = (line: string, left: number) => { check(line); if (left) for (const part of parts) walk(line + part, left - 1); };
+  walk('', 4);
+  let seed = 0x2545f491;
+  const next = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32;
+  for (let i = 0; i < 300_000; i++) check(Array.from({ length: Math.floor(next() * 10) }, () => parts[Math.floor(next() * parts.length)]).join(''));
+  assert.ok(cases > 1_500_000, `${cases} cases`);
+});
+
 test('a fence closes only on a run of its own character at least as long, with nothing after it (#1)', async () => {
   const spec = (example: string, real: string) => `# Spec\n\n\`\`\`\`markdown\u2028\n\`\`\`\n- FR-009: ${example}\n\`\`\`\`\n\n- FR-001: ${real}\n~~~\n- FR-002: fenced\n~~~ not a close\n- FR-003: still fenced\n~~~~\r\n- FR-004: The system MUST log.\n`;
   const result = await compareChanges(pureSet({ 'specs/001-a/spec.md': spec('example old', 'The system MUST do A.') }), pureSet({ 'specs/001-a/spec.md': spec('example new', 'The system MUST do B.') }), pureContext(['specs/001-a']));

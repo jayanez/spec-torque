@@ -11,12 +11,23 @@
 // H3a (#83): an ID defines a requirement only in a defining position: first on the line after an
 // optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
 // IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
-const definingPrefix = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*/i;
+const definingPrefix = /^\s*(#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*/i;
 const leadingId = /(?:FR|NFR|REQ|R)-\d+(?!\.\d)\b/iy;
+
+/**
+ * Where a line's defining position starts, after its leading markup, and whether that markup holds a heading marker.
+ * Shared by the analysis (`definingId` below) and the change report (changes.ts), which read different ID grammars
+ * there. When the ID after the markup fails, giving back a heading marker cannot help, as above, so the heading flag
+ * is the one the single regexes captured.
+ */
+export function definingPosition(text: string): { at: number; heading: boolean } {
+  const prefix = definingPrefix.exec(text)!;
+  return { at: prefix[0].length, heading: prefix[1] !== undefined };
+}
 
 /** The requirement ID in a line's defining position, as written, or undefined when there is none. */
 export function definingId(text: string): string | undefined {
-  leadingId.lastIndex = definingPrefix.exec(text)![0].length;
+  leadingId.lastIndex = definingPosition(text).at;
   return leadingId.exec(text)?.[0];
 }
 

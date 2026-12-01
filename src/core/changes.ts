@@ -7,6 +7,7 @@
  */
 import { analyze, ENGINE_VERSION, RUBRIC_VERSION } from './analyze.js';
 import { byCodePoint, isReviewChecklist } from './artifacts.js';
+import { definingPosition } from './line-start.js';
 import { isOwnSpec, qualifierOf, textBefore } from './references.js';
 import type { Artifact, ArtifactSet, ChangeCheck, ChangeContext, ChangeReport, ChangeScope, Citation, CitationForm, DefinitionChange, DefinitionChangeKind, DefinitionSide, Finding } from './types.js';
 
@@ -31,18 +32,17 @@ const wholeId = new RegExp(`^${FAMILY}$`);
  */
 const rangePattern = new RegExp(BEFORE + '((?:FR|NFR|REQ|SC)-|T)(\\d+)(?:(?:[ \\t]+(?:to|a)[ \\t]+|[ \\t]*(?:\\.\\.|–|-)[ \\t]*)\\1(\\d+)|[ \\t]*(?:\\.\\.|–)[ \\t]*(\\d+))' + AFTER, 'g');
 const MAX_RANGE = 200;
-/** A whitespace run matched once and never given back (`(?=(run))\k<name>`), so adjacent runs cannot backtrack (#10). */
-const atomic = (name: string, chars: string) => `(?=(?<${name}>${chars}))\\k<${name}>`;
+const definedHere = new RegExp(FAMILY + AFTER, 'y');
 /**
  * analyze.ts `definingId` (H3a) with this grammar: first on the line after a heading, list marker, checkbox and bold or
- * code mark. Each whitespace run is atomic, so a long run without an ID fails in linear time; every marker starts with a
- * character that is not whitespace, so the matches are the same as with plain `\s*` and `[ \t]*`.
+ * code mark. The position comes from the matcher both share (line-start.ts `definingPosition`), which reads the markup
+ * once, in linear time (#10). Returns the heading and defined ID of a defining position, or null. Exported for tests.
  */
-const definingPattern = new RegExp('^' + atomic('lead', '\\s*') + '(?<heading>#{1,6}' + atomic('hs', '[ \\t]+') + ')?(?:(?:[-*+]|\\d+[.)])' + atomic('ls', '[ \\t]+') + ')?(?:\\[[ xX]\\]' + atomic('cs', '[ \\t]+') + ')?(?:\\*\\*|__|`)?' + atomic('ws', '[ \\t]*') + '(?<id>' + FAMILY + ')' + AFTER);
-/** The heading and defined ID of a defining position, or null. Exported for tests. */
 export function definingId(text: string): { heading: boolean; id: string } | null {
-  const groups = definingPattern.exec(text)?.groups;
-  return groups ? { heading: groups.heading !== undefined, id: groups.id } : null;
+  const { at, heading } = definingPosition(text);
+  definedHere.lastIndex = at;
+  const id = definedHere.exec(text)?.[0];
+  return id === undefined ? null : { heading, id };
 }
 const headingPattern = /^ {0,3}(#{1,6})[ \t]/;
 /** A fence opens with three or more backticks or tildes and closes on a run of the same character at least as long, with nothing after it (#1). */
