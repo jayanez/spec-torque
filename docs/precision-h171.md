@@ -5,7 +5,7 @@ Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171). Method: [pr
 [#154](https://github.com/jayanez/spec-torque/issues/154). Ranges (`REQ-001–004`) moved to #173 and are not part of this
 hypothesis.
 
-**Status: frozen on 2026-12-01, on baseline B171 and before the candidate exists.** Nothing in the sections before
+**Status: frozen on 2026-12-01, on baseline B171 and before the candidate exists.** Measured on 2026-12-01: **stopped; fails gate 4 under the frozen judge** ([decision](precision-decisions.md#h171-spanish-requirement-ids-rf--and-rnf---fails-gate-4-under-the-frozen-judge-reverted-owner-decides)). Nothing in the sections before
 [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated amendments; a gate's row keeps
 the result of the frozen harness.
 
@@ -313,3 +313,44 @@ git-ignored folder. The 17 H2c development roots are fetched into a separate git
 (`.spec-torque/precision/roots-h171-dev/`; the H2b second-set repositories that no longer exist are not part of it) and are
 reported separately. No other commit is substituted. The sets are reconstructions and are not guaranteed identical to the
 original measurements.
+
+### Amendment H171-2 (2026-12-02): judge defect found after the gates
+
+**Status: recorded after gates 1 to 4 ran on the candidate (`48ba47c`).** It changes no rule, prediction, gate, threshold,
+query, seed or label of the candidate or of the gates.
+
+**Defect.** The frozen judge decided whether a new I1.2, I2.2, P2.3, I2.3, C1.3 or C2.3 evidence item carries an `RF`/`RNF`
+token from the item's `text`, which the engine cuts at 300 characters. For a line whose token sits past character 300
+the judge saw no token and reported `evidence … is not predicted`. Prediction 3 speaks of the line, not of its cut text.
+The hardened judge (this commit) reads the whole line from the document at the item's path and line; nothing else in it
+changes. `tests/precision-h171.test.ts` has a case that fails on the frozen judge and passes on the hardened one.
+
+**Both runs** (same candidate, same roots, identical totals):
+
+| Gate scan | Frozen judge | Hardened judge |
+|---|---|---|
+| Gate 4 fresh set (16 roots, 102 features) | **7 violations**, all of the defect | 0 violations |
+| Gate 3, 210 earlier roots (11,084 features; 2 over the limit, listed) | **15 violations**, all of the defect | 0 violations |
+| Gate 3, 17 H2c development roots (159 features) | 0 violations | 0 violations |
+
+Under the stop rules the gate rows keep the frozen result, so gates 3 and 4 do not hold, H171 stops and the candidate is
+reverted (`a7dd81d`). No labeler was started: the judge half of gate 4 failed first (as in H52b, where no label was drawn).
+
+**Reviews after the run (not applied; for a retry).** The branch review found the following, none of which changed a
+recorded result:
+- Engine candidate: (a) P2.3's `(?:NFR|RNF)-\d+` has no word boundary while the judge's token has one, so `RNF-01a` can move
+  P2.3 in a feature the judge calls token-free (use `\bRNF-\d+\b`); (b) `rangeStart` now also covers an ID of another family
+  that follows an `RF` or `RNF` ID (`RNF-433-FR-002` was an external namespace, now an undefined `FR-002`); limit it to the
+  family or predict it; (c) `ownNamespaces` is built from the wider `requirementId`, so `SRS-RF-01` makes `SRS` an own
+  namespace and a citation `SRS-FR-02` can gain an undefined-reference error; keep that collection on the earlier families
+  or predict it. None of (b) and (c) occurred in any scan. The README and `docs/rubric.md` engine badges need the version
+  bump when a candidate lands.
+- Judge: a missing-identifier removal needs only some token above the line, not the line, its item or its heading (3a is
+  weaker than stated); with fewer heading units the judge accepts any I1.2/I2.2 status and reports lost evidence; a scan
+  with no token feature, or with a spec-less feature, passes without judging it; an opposite-obligation finding retargeted
+  by an `RF` line in a chain is flagged; `snapshot` skips files over 1 MB silently.
+- Packet and sources: the packet draws fewer items without failing when a stratum is short, and its path and repository
+  reveal stratum and root; `h171-sources.ts` ignores `incomplete_results`, stops on a short page and loses all progress
+  when one `gh` call fails.
+- Tests: all twins are one feature, so a global (not per-feature) family gate would pass; the packet and sources scripts
+  have no tests.

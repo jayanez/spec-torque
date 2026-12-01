@@ -119,6 +119,18 @@ test('the judge accepts an unchanged assessment and rejects changes the predicti
   assert.match(judge(await make(radio), gated, radio).join('|'), /outside the family gate/);
 });
 
+test('the judge reads the whole line behind an evidence item, which the engine cuts at 300 characters (Amendment H171-2)', async () => {
+  const long = '- [ ] T001 ' + 'x'.repeat(320) + ' Implementar RF-001.';
+  const docs = [doc('specs/001-demo/spec.md', 'spec', '# Demo\n\n- RF-001: El servicio DEBE guardar registros.\n'), doc('specs/001-demo/tasks.md', 'tasks', '# Tasks\n\n' + long + '\n')];
+  const before = await analyze({ name: 'x', artifacts: docs.map(d => classifyArtifact(d.path, d.content)) });
+  const after = structuredClone(before);
+  const item = { path: 'specs/001-demo/tasks.md', line: 3, text: long.slice(0, 300) };
+  assert.equal(/RF-001/.test(item.text), false);
+  after.traceability.push({ from: item.path, to: 'RF-001', evidence: item, resolved: true });
+  for (const id of ['I2.3', 'C1.3', 'C2.3']) Object.assign(after.practices.find(p => p.id === id)!, { status: 'partial', evidence: [item], reasonCode: 'reason.signals-found' });
+  assert.deepEqual(judge(before, after, docs).filter(v => /evidence/.test(v)), []);
+});
+
 test('the judge compares B171 with this checkout on the twins without a violation', { skip: !candidate ? 'the H171 expectations: set SPECTORQUE_H171_TESTS=1 on the candidate' : (() => { try { execFileSync('git', ['cat-file', '-e', `${B171}^{commit}`], { stdio: 'ignore' }); return false; } catch { return 'B171 is not in this clone (shallow)'; } })() }, async () => {
   const { archiveEngine } = await import('../scripts/precision/engines.js');
   const temp = await mkdtemp(join(tmpdir(), 'spectorque-h171-test-'));

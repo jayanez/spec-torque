@@ -206,15 +206,15 @@ export function judge(before: Assessment, after: Assessment, docs: Doc[]): strin
     const [was, now] = [pb.get(id)!, pa.get(id)!];
     if (!identificationStatuses(before, after, docs, id).has(now.status)) bad(`${id} ${was.status}->${now.status}`);
     if (!reasonOk(was, now)) bad(`${id} reason`);
-    newItems(id, e => hasToken(e.text));
+    newItems(id, e => hasToken(lineAt(e.path, e.line)));
   }
   if (!same(pa.get('I1.2')!.status, pa.get('I2.2')!.status)) bad('I1.2 and I2.2 differ');
   {
     const [was, now] = [pb.get('P2.3')!, pa.get('P2.3')!];
     if (now.status !== was.status && !(was.status === 'missing' && now.status === 'partial')) bad(`P2.3 ${was.status}->${now.status}`);
-    if (now.status === 'partial' && was.status === 'missing' && !now.evidence.some(e => /RNF-\d+/i.test(e.text))) bad('P2.3 moved without an RNF-n line');
+    if (now.status === 'partial' && was.status === 'missing' && !now.evidence.some(e => /RNF-\d+/i.test(lineAt(e.path, e.line)))) bad('P2.3 moved without an RNF-n line');
     if (!reasonOk(was, now)) bad('P2.3 reason');
-    newItems('P2.3', e => /RNF-\d+/i.test(e.text));
+    newItems('P2.3', e => /RNF-\d+/i.test(lineAt(e.path, e.line)));
   }
   for (const [id, roles] of Object.entries(TRACE_ROLES)) {
     const [was, now] = [pb.get(id)!, pa.get(id)!];
@@ -222,7 +222,7 @@ export function judge(before: Assessment, after: Assessment, docs: Doc[]): strin
     const expected: Status = ['unknown', 'not_applicable'].includes(was.status) ? was.status : was.status === 'partial' || gains ? 'partial' : was.status;
     if (now.status !== expected) bad(`${id} ${was.status}->${now.status}, expected ${expected}`);
     if (!reasonOk(was, now)) bad(`${id} reason`);
-    newItems(id, e => hasToken(e.text) && roles.includes(roleOf(e.path) ?? ''));
+    newItems(id, e => hasToken(lineAt(e.path, e.line)) && roles.includes(roleOf(e.path) ?? ''));
   }
 
   // Dimensions and summary follow the practices.
