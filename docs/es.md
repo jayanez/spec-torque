@@ -71,7 +71,7 @@ La skill `spec-review` recomienda esta secuencia cuando un modelo revisa un conj
 
 ## Cómo funciona el motor
 
-Un único motor determinista en TypeScript da servicio al CLI, al servidor MCP, al banco de trabajo y a todos los hosts. Descubre los documentos del worktree sin leerlos (las plantillas de `.specify/` y `.kittify/` y los comandos `speckit.*.md` de Spec Kit no cuentan) y lee solo el alcance elegido; clasifica cada archivo (spec, plan, tareas, instrucciones o contexto, como `quickstart.md` y las `checklists/` de Spec Kit); reconoce palabras normativas completas en inglés y español; cuenta un identificador como requisito solo en posición de definición; resuelve referencias dentro del espacio de nombres de la funcionalidad; evalúa las 40 prácticas con evidencia exacta de ruta, línea y texto; y puntúa diez dimensiones de 0 a 3, sin total mientras alguna sea desconocida. Las propuestas cambian una línea, conservan identificadores, cantidades, obligaciones y cláusulas negativas, y solo se escriben tras una aprobación explícita. Motor 0.1.24, rúbrica `epic-heuristic-1`. [Arquitectura](architecture.md#engine-pipeline)
+Un único motor determinista en TypeScript da servicio al CLI, al servidor MCP, al banco de trabajo y a todos los hosts. Descubre los documentos del worktree sin leerlos (las plantillas de `.specify/` y `.kittify/` y los comandos `speckit.*.md` de Spec Kit no cuentan) y lee solo el alcance elegido; clasifica cada archivo (spec, plan, tareas, instrucciones o contexto, como `quickstart.md` y las `checklists/` de Spec Kit); reconoce palabras normativas completas en inglés y español; cuenta un identificador como requisito solo en posición de definición; resuelve referencias dentro del espacio de nombres de la funcionalidad; evalúa las 40 prácticas con evidencia exacta de ruta, línea y texto; y puntúa diez dimensiones de 0 a 3, sin total mientras alguna sea desconocida. Las propuestas cambian una línea, conservan identificadores, cantidades, obligaciones y cláusulas negativas, y solo se escriben tras una aprobación explícita. Motor 0.1.23, rúbrica `epic-heuristic-1`. [Arquitectura](architecture.md#engine-pipeline)
 
 ## Fundamento científico
 
@@ -176,10 +176,7 @@ Desde el motor 0.1.1, SpecTorque reconoce palabras normativas completas, incluid
 `DEBERÁN`, `DEBERÍA`, `DEBERÍAN` y `PUEDEN`, con o sin identificador de requisito.
 Conserva la diferencia entre obligación, recomendación y permiso. Los nuevos casos
 reconocidos pueden cambiar los hallazgos y sus evidencias; no cambia la política de
-puntuación ni convierte desconocidos en resultados aprobados. Desde el motor 0.1.24, E2.1 (obligaciones independientes) también lee `DEBEN`, `DEBERÁ` y
-`DEBERÁN` como `MUST`, `SHALL` y `DEBE`, así que `Los servicios DEBEN validar el token y DEBEN
-registrar cada fallo.` recibe el mismo hallazgo que su gemela en inglés; la conjunción `e` no cuenta.
-Consulta los
+puntuación ni convierte desconocidos en resultados aprobados. Consulta los
 [ejemplos y límites](normative-recognition.md). La ampliación y revisión agéntica del corpus se completaron en [#2](https://github.com/jayanez/spec-torque/issues/2). La calibración humana sigue pendiente.
 
 ## Corpus de formatos

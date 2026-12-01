@@ -33,14 +33,6 @@ evidence ratios for E1.4 and other requirement-based checks. Assessment schema
 unchanged. The assessment ID identifies source/options; compare engine and rubric
 versions as well when comparing reports across engine revisions.
 
-Since engine **0.1.24** (H152, [#152](https://github.com/jayanez/spec-torque/issues/152)), E2.1
-(independent obligations) reads the obligatory modals `MUST`, `SHALL`, `DEBE`, `DEBEN`, `DEBERÁ` and
-`DEBERÁN` as complete Unicode words, in any case, with a decomposed `Á` accepted; before, it read
-only `MUST`, `SHALL` and `DEBE`, so a Spanish plural or future line with two obligations was never
-reported. The conjunction is still `and` or `y`: the Spanish `e` (before *i*/*hi*) is not read, and
-`SHOULD`, `MAY`, `DEBERÍA` and `PUEDE` stay outside E2.1. See
-[the pre-registration](precision-h152.md).
-
 Reproduce with `node --import tsx --test tests/normative.test.ts` after installing
 the project's locked dependencies.
 

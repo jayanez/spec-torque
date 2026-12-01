@@ -3,11 +3,8 @@ import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { analyze, classifyArtifact } from '../src/core.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation, measurementSpan } from '../src/core/linear-match.js';
-import { candidateCompound, candidateFlagged } from '../scripts/precision/h152-policy.js';
 
-// The regexes used up to engine 0.1.21: the references for identical behaviour. Since 0.1.24 (H152, #152) the E2.1
-// checks read more modals and follow the H152 reference policy; on ASCII text without the new forms they still
-// answer as these regexes.
+// The regexes used up to engine 0.1.21: the references for identical behaviour.
 const conjoinedReference = /\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i;
 const compoundReference = /;.+\b(?:MUST|SHALL|DEBE)\b|\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i;
 const boundedReference = /(?:within|at most|at least|less than|more than|maximum|minimum|dentro de|como máximo|como mínimo|menos de|más de)\s+\d|\d+(?:[.,]\d+)?\s*(?:%|(?:ms|seconds?|segundos?|minutes?|minutos?|MB|GB)(?![\p{L}\p{N}\p{M}_]))/iu;
@@ -38,10 +35,8 @@ const matchers: [string, (text: string) => unknown, string[]][] = [
     'medido desde ' + '\t'.repeat(200_000), 'measured from ' + 'a '.repeat(100_000) + 'to', 'measured from '.repeat(15_000),
   ]],
   ['boundedQuantity', boundedQuantity, ['The system MUST ' + '1'.repeat(50_000), '1'.repeat(100_000) + 'x', '1.'.repeat(100_000), '1' + ' '.repeat(200_000) + 'x']],
-  ['conjoinedObligation', conjoinedObligation, ['- FR-001: The system MUST ' + 'and '.repeat(50_000), 'y '.repeat(100_000) + 'MUSTx',
-    // H152: the Unicode modal search on long runs of near-modals, accents and marks.
-    '- FR-001: Los servicios DEBEN ' + 'y '.repeat(50_000), 'y ' + 'DEBERA'.repeat(30_000), 'y ' + 'DEBERA\u0301x'.repeat(20_000), 'y ' + 'é'.repeat(200_000) + 'DEBEN']],
-  ['compoundObligation', compoundObligation, ['MUST ' + '; '.repeat(100_000), 'and; '.repeat(40_000), 'DEBEN ' + '; '.repeat(100_000), ';' + 'DEBEX'.repeat(40_000)]],
+  ['conjoinedObligation', conjoinedObligation, ['- FR-001: The system MUST ' + 'and '.repeat(50_000), 'y '.repeat(100_000) + 'MUSTx']],
+  ['compoundObligation', compoundObligation, ['MUST ' + '; '.repeat(100_000), 'and; '.repeat(40_000)]],
 ];
 
 for (const [name, match, lines] of matchers) {
@@ -95,24 +90,13 @@ function corpus(parts: string[], depth: number, check: (text: string) => void): 
   return cases;
 }
 
-test('the E2.1 checks answer exactly as the H152 reference policy', () => {
-  // No `[NEEDS CLARIFICATION:` marker can be formed, so the policy's marker removal is a no-op here.
-  const parts = ['and', 'AND', 'y', 'Y', 'sand', 'and_', 'yy', ';', 'MUST', 'must', 'SHALL', 'DEBE', 'DEBEN', 'deberá', 'DEBERÁN', 'DEBERA', '\u0301', 'N',
-    'MUSTER', 'xMUST', 'MUſT', 'ſ', ' ', '\n', '\r', '\u2028', '\u2029', 'x', 'é', '1', '٣', '_', '\u{1F600}'];
-  const cases = corpus(parts, 4, text => {
-    assert.equal(conjoinedObligation(text), candidateFlagged(text), JSON.stringify(text));
-    assert.equal(compoundObligation(text), candidateCompound(text), JSON.stringify(text));
-  });
-  assert.ok(cases > 1_000_000, `${cases} cases`);
-});
-
-test('on ASCII text without the H152 forms the E2.1 checks answer as the 0.1.21 regexes', () => {
-  const parts = ['and', 'AND', 'y', 'Y', 'sand', 'and_', 'yy', ';', 'MUST', 'must', 'SHALL', 'DEBE', 'MUSTER', 'xMUST', ' ', '\n', '\r', 'x', '1', '_'];
+test('the E2.1 checks answer exactly as the single regexes did', () => {
+  const parts = ['and', 'AND', 'y', 'Y', 'sand', 'and_', 'yy', ';', 'MUST', 'must', 'SHALL', 'DEBE', 'MUSTER', 'xMUST', ' ', '\n', '\r', '\u2028', '\u2029', 'x', 'é', '1'];
   const cases = corpus(parts, 4, text => {
     assert.equal(conjoinedObligation(text), conjoinedReference.test(text), JSON.stringify(text));
     assert.equal(compoundObligation(text), compoundReference.test(text), JSON.stringify(text));
   });
-  assert.ok(cases > 400_000, `${cases} cases`);
+  assert.ok(cases > 500_000, `${cases} cases`);
 });
 
 test('the bounded quantity answers exactly as the old regex did', () => {
