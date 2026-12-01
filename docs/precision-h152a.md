@@ -248,3 +248,27 @@ npm run package:integrations
 - If H152a lands, #152 closes.
 
 ## Amendments
+
+### Amendment H152a-1 (2026-12-01): fresh set, power check and gate 3 roots, before the candidate
+
+**Status: recorded before the candidate exists and before any gate is run.** It changes no rule,
+prediction, gate, threshold, query, seed or label.
+
+**Fresh set** (`fixtures/precision/h152a-sources.json`, commit `3074153`, selected with the script frozen
+in `88364ff`): 10 repositories. `"y DEBERÁ" path:specs` 4 (short: 182 code results), `"y DEBEN"
+path:specs` 5, `"y DEBERÁN" path:specs` **0** (short: 26 code results, none eligible after the
+exclusions), `"y deberá" filename:spec.md` 1 (short: code search ignores case, so this query mostly
+returns the first query's files). Short queries are recorded, not replaced. All 10 roots were
+shallow-fetched at their pinned commits into `.spec-torque/precision/roots-h94/` (git-ignored); none
+failed.
+
+**Power check** (`h152a-judge.ts power --baseline 6e6cd02`, counts only): **30** distinct newly flagged
+line texts in features with a spec (per root: 8, 9, 8, 0, 0, 3, 2, 0, 0, 0). That reaches the frozen
+margin of 30, so no reserve query is appended and the set is frozen as selected. Five roots contribute
+no line; gate 4's size is known only after the candidate (gate 6 still requires 20 items).
+
+**Gate 3 roots.** The 187 roots H152 reconstructed for its gate 3 (Amendment H152-2: 136 of the 137
+earlier roots, UMMAYA no longer existing; the 15 H52c, 16 H52c-a and 20 H94 fresh roots) and H152's 13
+fresh roots: **200 roots**, every one present at its pinned commit in the same git-ignored folder. No
+other commit is substituted. The set is a reconstruction and is not guaranteed identical to the original
+measurements.
