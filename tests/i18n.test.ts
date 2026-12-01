@@ -238,7 +238,12 @@ test('the open-decision card renders in Spanish', () => {
 test('a coded record without its params keeps its stored text, in English always', async () => {
   const a = await analyze({ name: 'x', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n')] });
   const f = a.findings.find(x => x.code === 'E1.2.unbounded-wording')!;
-  for (const locale of ['en', 'es'] as const) assert.equal(presentation(locale).findingText({ ...f, params: {} }), f.message, locale);
+  // Message and suggestion fall back together: the suggestion has no placeholder, yet stays English with its message (#11).
+  for (const locale of ['en', 'es'] as const) {
+    const view = presentation(locale);
+    assert.deepEqual([view.findingText({ ...f, params: {} }), view.findingSuggestion({ ...f, params: {} })], [f.message, f.suggestion], locale);
+  }
+  assert.notEqual(presentation('es').findingSuggestion(f), f.suggestion, 'a complete record is translated');
   // English is the stored text even when it differs from this build's catalog (a later engine's edited wording).
   assert.equal(presentation('en').findingText({ ...f, message: 'Later wording.' }), 'Later wording.');
   assert.equal(markdownReport({ ...a, findings: [{ ...f, message: 'Later wording.' }] }).includes('Later wording.'), true);
