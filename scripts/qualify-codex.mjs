@@ -5,10 +5,9 @@ import { createServer } from 'node:http';
 import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { startServer } from '../src/node/server.ts';
+import { commitScratchRepository } from './scratch-git.mjs';
 
 const repository = resolve(import.meta.dirname, '..');
-// No background maintenance or gc after the commit: its lock files would race with the no-writes snapshot.
-const GIT_IDENTITY = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(repository, '.spec-torque/browsers');
 const { chromium, expect } = await import('@playwright/test');
 const executable = process.env.CODEX_EXECUTABLE ?? 'codex';
@@ -26,7 +25,7 @@ try {
     await mkdir(root); await mkdir(home);
     await cp(join(repository, `fixtures/${language}-draft`), root, { recursive: true });
     // A committed work tree of its own, so verify_changes has a base revision (#130).
-    for (const args of [['init', '-q'], ['add', '-A'], ['commit', '-qm', 'qualification baseline']]) execFileSync('git', [...GIT_IDENTITY, ...args], { cwd: root });
+    await commitScratchRepository(root);
     await mkdir(join(root, '.agents'));
     await cp(join(repository, 'skills'), join(root, '.agents/skills'), { recursive: true });
     await mkdir(join(root, '.codex'));

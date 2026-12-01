@@ -31,14 +31,29 @@ const wholeId = new RegExp(`^${FAMILY}$`);
  */
 const rangePattern = new RegExp(BEFORE + '((?:FR|NFR|REQ|SC)-|T)(\\d+)(?:(?:[ \\t]+(?:to|a)[ \\t]+|[ \\t]*(?:\\.\\.|–|-)[ \\t]*)\\1(\\d+)|[ \\t]*(?:\\.\\.|–)[ \\t]*(\\d+))' + AFTER, 'g');
 const MAX_RANGE = 200;
-/** analyze.ts `definingId` (H3a) with this grammar: first on the line after a heading, list marker, checkbox and bold or code mark. */
-const definingPattern = new RegExp('^\\s*(#{1,6}[ \\t]+)?(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(?:\\[[ xX]\\][ \\t]+)?(?:\\*\\*|__|`)?[ \\t]*(' + FAMILY + ')' + AFTER);
+/** A whitespace run matched once and never given back (`(?=(run))\k<name>`), so adjacent runs cannot backtrack (#10). */
+const atomic = (name: string, chars: string) => `(?=(?<${name}>${chars}))\\k<${name}>`;
+/**
+ * analyze.ts `definingId` (H3a) with this grammar: first on the line after a heading, list marker, checkbox and bold or
+ * code mark. Each whitespace run is atomic, so a long run without an ID fails in linear time; every marker starts with a
+ * character that is not whitespace, so the matches are the same as with plain `\s*` and `[ \t]*`.
+ */
+const definingPattern = new RegExp('^' + atomic('lead', '\\s*') + '(?<heading>#{1,6}' + atomic('hs', '[ \\t]+') + ')?(?:(?:[-*+]|\\d+[.)])' + atomic('ls', '[ \\t]+') + ')?(?:\\[[ xX]\\]' + atomic('cs', '[ \\t]+') + ')?(?:\\*\\*|__|`)?' + atomic('ws', '[ \\t]*') + '(?<id>' + FAMILY + ')' + AFTER);
+/** The heading and defined ID of a defining position, or null. Exported for tests. */
+export function definingId(text: string): { heading: boolean; id: string } | null {
+  const groups = definingPattern.exec(text)?.groups;
+  return groups ? { heading: groups.heading !== undefined, id: groups.id } : null;
+}
 const headingPattern = /^ {0,3}(#{1,6})[ \t]/;
-const fencePattern = /^ {0,3}(```|~~~)/;
+/** A fence opens with three or more backticks or tildes and closes on a run of the same character at least as long, with nothing after it (#1). */
+const fencePattern = /^ {0,3}(`{3,}|~{3,})([^]*)$/;
 const continuationPattern = /^[ \t]+\S/;
 
 const familyOf = (id: string) => (id.startsWith('T') ? 'T' : id.slice(0, id.indexOf('-')));
-const compareIds = (a: string, b: string) => FAMILIES.indexOf(familyOf(a)) - FAMILIES.indexOf(familyOf(b)) || Number(a.replace(/^\D+/, '')) - Number(b.replace(/^\D+/, '')) || byCodePoint(a, b);
+/** Exact: the grammar allows numbers beyond `Number.MAX_SAFE_INTEGER` (#7). */
+const numberOf = (id: string) => BigInt(id.replace(/^\D+/, ''));
+const compareBig = (a: bigint, b: bigint) => Number(a > b) - Number(a < b);
+const compareIds = (a: string, b: string) => FAMILIES.indexOf(familyOf(a)) - FAMILIES.indexOf(familyOf(b)) || compareBig(numberOf(a), numberOf(b)) || byCodePoint(a, b);
 const key = (feature: string, id: string) => `${feature}\0${id}`;
 
 /** A document's lines: its content split on line breaks, without the empty string after a final newline. */
@@ -61,20 +76,25 @@ function definitionsOf(set: ArtifactSet): Map<string, DefinitionSide> {
     let sections: { level: number; owned: DefinitionSide }[] = [];
     let item: DefinitionSide | null = null;
     linesOf(artifact.content).forEach((text, index) => {
-      const mark = fencePattern.exec(text)?.[1][0];
+      const marker = fencePattern.exec(text);
       let fenced = fence !== null;
-      if (mark && (fence === null || mark === fence)) { fence = fence === null ? mark : null; fenced = true; }
+      if (marker) {
+        const [, delimiter, rest] = marker;
+        if (fence === null) fence = delimiter;
+        else if (delimiter[0] === fence[0] && delimiter.length >= fence.length && !rest.trim()) fence = null;
+        fenced = true;
+      }
       const heading = fenced ? null : headingPattern.exec(text);
-      const defining = fenced ? null : definingPattern.exec(text);
+      const defining = fenced ? null : definingId(text);
       if (heading) sections = sections.filter(section => section.level < heading[1].length);
       if (item && (defining || heading || !continuationPattern.test(text))) item = null;
-      const id = defining?.[2];
+      const id = defining?.id;
       // Requirement families are defined in specifications and T IDs in task lists; elsewhere a defining position cites.
       if (id && (artifact.role === 'tasks') === id.startsWith('T')) {
         const owned: DefinitionSide = { path: artifact.path, line: index + 1, text: [] };
         if (!found.has(key(artifact.featureId, id))) found.set(key(artifact.featureId, id), owned);
         // A heading definition owns its lines up to the next heading of the same or a higher level.
-        if (heading && defining?.[1]) sections.push({ level: heading[1].length, owned });
+        if (heading && defining?.heading) sections.push({ level: heading[1].length, owned });
         else item = owned; // A list or line definition owns its line and the indented lines after it.
       }
       for (const owner of new Set([...sections.map(section => section.owned), ...(item ? [item] : [])])) owner.text.push(text.trimEnd());
@@ -111,13 +131,15 @@ function occurrences(text: string): Occurrence[] {
     if (bare !== undefined && bare.length !== low.length) continue;
     const high = prefixed ?? bare;
     spans.push([match.index, match.index + match[0].length]);
-    for (const id of [prefix + low, prefix + high]) if (wholeId.test(id)) found.push({ id, form: 'direct', at: match.index });
-    const span = Number(high) - Number(low) + 1;
-    if (span > 1 && span <= MAX_RANGE) {
-      for (let n = Number(low) + 1; n < Number(high); n++) {
-        const id = prefix + String(n).padStart(low.length, '0');
-        if (wholeId.test(id)) found.push({ id, form: 'range', at: match.index });
-      }
+    const endpoints = [prefix + low, prefix + high].filter(id => wholeId.test(id));
+    for (const id of endpoints) found.push({ id, form: 'direct', at: match.index });
+    // Exact arithmetic and a bounded count (#7): both endpoints must be IDs, and at most MAX_RANGE IDs are expanded.
+    if (endpoints.length < 2) continue;
+    const first = BigInt(low), last = BigInt(high);
+    if (last - first < 2n || last - first >= BigInt(MAX_RANGE)) continue;
+    for (let n = first + 1n; n < last; n++) {
+      const id = prefix + String(n).padStart(low.length, '0');
+      if (wholeId.test(id)) found.push({ id, form: 'range', at: match.index });
     }
   }
   for (const match of text.matchAll(idPattern)) {
@@ -145,10 +167,10 @@ function citationsOf(text: string, feature: string, inScope: readonly string[], 
     const qualifier = qualifierOf(textBefore(text, at));
     if (qualifier === undefined || isOwnSpec(qualifier, feature)) {
       if (changed.has(key(feature, id))) addCitation(cites, { id, feature, form });
-      continue;
     }
-    // A hyphen namespace (`VPC-REQ-01`) names no feature folder.
-    if (!qualifier.startsWith('SPEC-')) continue;
+    // A hyphen namespace (`VPC-REQ-01`) names no feature folder. The line's own SPEC number can also name other
+    // features with that number (#13): each is still checked.
+    if (qualifier === undefined || !qualifier.startsWith('SPEC-')) continue;
     for (const target of inScope) if (target !== feature && isOwnSpec(qualifier, target) && changed.has(key(target, id))) addCitation(cites, { id, feature: target, form: 'qualified' });
     for (const target of changedOutside) if (isOwnSpec(qualifier, target)) addCitation(outside, { id, feature: target, form: 'qualified' });
   }
@@ -157,14 +179,25 @@ function citationsOf(text: string, feature: string, inScope: readonly string[], 
 
 // ---- Findings ----
 
-/** Findings match by code, parameters and evidence path and text, never by finding ID (it holds a line and an index). */
-const findingKey = (finding: Finding) => JSON.stringify([finding.code, finding.params, finding.evidence.map(e => [e.path, e.text])]);
-/** The findings of `from` left after matching each against one of `against` (a multiset). */
-function unmatched(from: Finding[], against: Finding[]): Finding[] {
+/** A side's documents by path, as lines, to read the text a finding parameter points at. */
+type Documents = ReadonlyMap<string, readonly string[]>;
+const documentsOf = (set: ArtifactSet): Documents => new Map(set.artifacts.map(artifact => [artifact.path, linesOf(artifact.content)]));
+/**
+ * Findings match by code, parameters and evidence path and text, never by finding ID (it holds a line and an index) or
+ * any other position (#15): a parameter pair `path` and `line` (the earlier obligation of `I2.3.opposite-obligations`)
+ * matches by that line's text, so a moved but unchanged conflict is unchanged. The finding keeps its line for display.
+ */
+function findingKey(finding: Finding, documents: Documents): string {
+  const { path, line, ...rest } = finding.params;
+  const params = typeof path === 'string' && typeof line === 'number' ? { ...rest, path, text: documents.get(path)?.[line - 1] ?? null } : finding.params;
+  return JSON.stringify([finding.code, params, finding.evidence.map(e => [e.path, e.text])]);
+}
+/** The findings of `from` left after matching each, by its key, against one of `againstKeys` (a multiset). */
+function unmatched(from: Finding[], fromKeys: string[], againstKeys: string[]): Finding[] {
   const counts = new Map<string, number>();
-  for (const finding of against) counts.set(findingKey(finding), (counts.get(findingKey(finding)) ?? 0) + 1);
-  return from.filter(finding => {
-    const k = findingKey(finding), n = counts.get(k) ?? 0;
+  for (const k of againstKeys) counts.set(k, (counts.get(k) ?? 0) + 1);
+  return from.filter((_, i) => {
+    const k = fromKeys[i], n = counts.get(k) ?? 0;
     if (n) counts.set(k, n - 1);
     return n === 0;
   });
@@ -180,6 +213,8 @@ function unmatched(from: Finding[], against: Finding[]): Finding[] {
 export async function compareChanges(base: ArtifactSet, head: ArtifactSet, context: ChangeContext): Promise<ChangeReport> {
   const [before, after] = await Promise.all([analyze(base), analyze(head)]);
   const definitions = definitionChanges(base, head);
+  const baseDocuments = documentsOf(base), headDocuments = documentsOf(head);
+  const beforeKeys = before.findings.map(f => findingKey(f, baseDocuments)), afterKeys = after.findings.map(f => findingKey(f, headDocuments));
   const changed = new Set(definitions.map(d => key(d.feature, d.id)));
   const remaining = new Map<string, number>();
   for (const artifact of countable(base)) for (const text of linesOf(artifact.content)) remaining.set(key(artifact.featureId, text), (remaining.get(key(artifact.featureId, text)) ?? 0) + 1);
@@ -205,7 +240,7 @@ export async function compareChanges(base: ArtifactSet, head: ArtifactSet, conte
     definitions,
     checks: checks.sort(byPosition),
     outOfScope: outOfScope.sort(byPosition),
-    findings: { added: unmatched(after.findings, before.findings), removed: unmatched(before.findings, after.findings) },
+    findings: { added: unmatched(after.findings, afterKeys, beforeKeys), removed: unmatched(before.findings, beforeKeys, afterKeys) },
     lines,
     limit: [CHANGE_LIMIT, ...(context.scope.mode === 'changed' ? [CHANGED_ONLY_LIMIT] : []), ...(context.partial.length ? [partialLimit(context.partial)] : [])].join(' '),
   };

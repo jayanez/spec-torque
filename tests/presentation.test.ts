@@ -63,10 +63,18 @@ test('a record without a code, or with an unknown one, keeps its stored English 
   assert.equal(es.findingSuggestion(legacy), f.suggestion);
   assert.equal(es.findingText({ ...f, code: 'X9.9.from-a-later-engine' }), f.message);
   const p = a.practices[0];
-  assert.equal(es.reasonText({ reason: p.reason }), p.reason);
-  assert.equal(es.reasonText({ ...p, reasonCode: 'reason.from-a-later-engine' }), p.reason);
+  assert.equal(es.reasonText({ id: p.id, reason: p.reason }), p.reason);
   assert.equal(es.suggestionText({ id: p.id, suggestion: p.suggestion }), p.suggestion);
   assert.notEqual(es.reasonText(p), p.reason);
+  assert.notEqual(es.suggestionText(p), p.suggestion);
+  // An unknown reason code keeps both the reason and the suggestion in English (#11).
+  const later = { ...p, reasonCode: 'reason.from-a-later-engine' };
+  assert.deepEqual([es.reasonText(later), es.suggestionText(later)], [p.reason, p.suggestion]);
+  // So does a key outside the reason catalog, and a reason without the params it needs.
+  const foreign = { ...p, reasonCode: 'presentation.disclaimer' };
+  assert.deepEqual([es.reasonText(foreign), es.suggestionText(foreign)], [p.reason, p.suggestion]);
+  const incomplete = { ...p, reasonCode: 'reason.missing-roles', reasonParams: {} };
+  assert.deepEqual([es.reasonText(incomplete), es.suggestionText(incomplete)], [p.reason, p.suggestion]);
 });
 
 test('findingCard labels the position, practice, severity, location, evidence and fix', async () => {

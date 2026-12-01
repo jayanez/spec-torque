@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { capture, goldenSets } from './golden-support.js';
-import { analyze, FINDING_CODES, REASON_CODES } from '../src/core/analyze.js';
+import { analyze, ENGINE_VERSION, FINDING_CODES, REASON_CODES } from '../src/core/analyze.js';
 import en from '../src/locales/en.json' with { type: 'json' };
 
 // 98b (#98): engine output, reports, presentation, builder documents and clarification text stay byte-identical to
@@ -12,8 +12,12 @@ const ADDED = new Set(['code', 'params', 'reasonCode', 'reasonParams']);
 const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
   : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([k]) => !ADDED.has(k)).map(([k, v]) => [k, k === 'schemaVersion' ? '1.0' : strip(v)])) : value;
 
+// The engine version moves with every rule change (docs/releases.md); the golden outputs pin message bytes, so the
+// running version is read as the captured one.
+const CAPTURED_ENGINE = '0.1.22';
+
 test('every golden output is reproduced byte for byte', async () => {
-  const now = JSON.parse(JSON.stringify(await capture())) as Record<string, unknown>;
+  const now = JSON.parse(JSON.stringify(await capture()).replaceAll(ENGINE_VERSION, CAPTURED_ENGINE)) as Record<string, unknown>;
   assert.deepEqual(Object.keys(now), Object.keys(golden));
   for (const key of Object.keys(golden)) assert.deepEqual(strip(now[key]), golden[key], key);
 });

@@ -30,13 +30,18 @@ export const dimensionsLine = (a: Pick<Assessment, 'dimensions'>) => a.dimension
 export function presentation(locale: Language = 'en') {
   const text = scoped(locale, 'presentation');
   /**
-   * `key` in this locale for a coded (98b+) record. English is the stored text, the canonical record. A record without a
-   * code (an engine before 98b), with a code this build does not know (a later engine, pasted handoff data) or without
-   * the params its message needs also keeps its stored English.
+   * Whether a coded (98b+) record renders in this locale: every one of its keys is known and has the params it needs.
+   * English is the stored text, the canonical record. A record without a code (an engine before 98b), with a code this
+   * build does not know (a later engine, pasted handoff data) or without the params a key needs keeps its stored English,
+   * for all of its parts at once, so a record is never half translated (#11).
    */
-  const localized = (isCoded: boolean, key: string, stored: string, params?: MessageParams) =>
-    locale !== 'en' && isCoded && canRender(key, params ?? {}) ? render(locale, key, params) : stored;
-  const findingPart = (f: Coded, part: 'message' | 'suggestion') => localized(Boolean(f.code), `finding.${f.code}.${part}`, f[part], f.params);
+  const renders = (keys: string[], params?: MessageParams) => locale !== 'en' && keys.every(key => canRender(key, params));
+  const findingRenders = (f: Coded) => Boolean(f.code) && renders([`finding.${f.code}.message`, `finding.${f.code}.suggestion`], f.params);
+  const findingPart = (f: Coded, part: 'message' | 'suggestion') => findingRenders(f) ? render(locale, `finding.${f.code}.${part}`, f.params) : f[part];
+  /** A practice's reason (`reason.<slug>`) and suggestion (`fix.<id>`) render together or not at all. */
+  type Practice = Pick<PracticeResult, 'id' | 'reason' | 'suggestion'> & { reasonCode?: string; reasonParams?: MessageParams };
+  const practiceRenders = (p: Pick<Practice, 'id' | 'reasonCode' | 'reasonParams'>) =>
+    Boolean(p.reasonCode?.startsWith('reason.')) && renders([p.reasonCode!], p.reasonParams) && renders([`fix.${p.id}`]);
 
   const LABELS = {
     selectScope: text('labels.selectScope'),
@@ -91,9 +96,9 @@ export function presentation(locale: Language = 'en') {
     findingText,
     findingSuggestion,
     /** A practice's reason and suggestion in this locale; a pre-98b record keeps its stored English. */
-    reasonText: (p: Pick<PracticeResult, 'reason'> & { reasonCode?: string; reasonParams?: MessageParams }) => localized(Boolean(p.reasonCode), p.reasonCode ?? '', p.reason, p.reasonParams),
-    // A practice suggestion has no code of its own: `fix.<id>` is used only for records that carry reason codes (98b+).
-    suggestionText: (p: Pick<PracticeResult, 'id' | 'suggestion'> & { reasonCode?: string }) => localized(Boolean(p.reasonCode), `fix.${p.id}`, p.suggestion),
+    reasonText: (p: Omit<Practice, 'suggestion'>) => practiceRenders(p) ? render(locale, p.reasonCode!, p.reasonParams) : p.reason,
+    // A practice suggestion has no code of its own: `fix.<id>` is used only for records whose reason code renders (98b+).
+    suggestionText: (p: Omit<Practice, 'reason'>) => practiceRenders(p) ? render(locale, `fix.${p.id}`) : p.suggestion,
     /** The workbench card for an open decision: a finding the engine does not emit, coded `P2.5.open-decision`. */
     decisionFinding: (evidence: Evidence, index: number): Finding => ({
       id: 'decision-' + index, practiceId: 'P2.5', dimension: 'P2', severity: 'info', code: OPEN_DECISION, params: {},
