@@ -76,24 +76,8 @@ function withoutTrailingNegation(text: string): string {
   return text;
 }
 
-/** The end of the word or code span that starts at `i`, or 0. ASCII letters and digits are read directly. */
-function ascii(c: number): boolean {
-  return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57);
-}
-function wordEnd(text: string, i: number): number {
-  if (ascii(text.charCodeAt(i))) {
-    let j = i + 1;
-    while (j < text.length && (ascii(text.charCodeAt(j)) || text[j] === '-' || text[j] === "'")) j++;
-    // A word that runs into any other character is read by the full pattern.
-    if (j === text.length || text.charCodeAt(j) < 128) return j;
-  }
-  wordToken.lastIndex = codeToken.lastIndex = i;
-  return wordToken.test(text) ? wordToken.lastIndex : codeToken.test(text) ? codeToken.lastIndex : 0;
-}
-
 /** The end of the whitespace run that starts at `i` (`i` itself when there is none). */
 function spaceEnd(text: string, i: number): number {
-  while (i < text.length && (text.charCodeAt(i) === 32 || text.charCodeAt(i) === 9)) i++;
   spaceToken.lastIndex = i;
   return spaceToken.test(text) ? spaceToken.lastIndex : i;
 }
@@ -105,55 +89,47 @@ function spaceEnd(text: string, i: number): number {
  */
 function isNounList(text: string): boolean {
   // A state packs its place, the words read in the current item (0-4), whether that item starts with a determiner
-  // and whether a separator was read: place * 20 + words * 4 + determiner * 2 + listed. Places: WORD after a word
-  // of an item, GAP after the space that follows one, COMMA and COMMA_SPACE inside the first separator form,
-  // CONJUNCTION before the space that closes a separator, ITEM where an item starts.
-  const WORD = 0, GAP = 20, COMMA = 40, COMMA_SPACE = 60, CONJUNCTION = 80, ITEM = 100;
-  let states = new Int32Array(120), next = new Int32Array(120);
+  // and whether a separator was read. Places: WORD after a word of an item, GAP after the space that follows one,
+  // COMMA and COMMA_SPACE inside the first separator form, CONJUNCTION before the space that closes a separator,
+  // ITEM where an item starts.
+  const [WORD, GAP, COMMA, COMMA_SPACE, CONJUNCTION, ITEM] = [0, 1, 2, 3, 4, 5];
+  const state = (place: number, words: number, determiner: boolean, listed: boolean) => place * 20 + words * 4 + (determiner ? 2 : 0) + (listed ? 1 : 0);
+  let states = [state(ITEM, 0, false, false)];
   const seen = new Uint32Array(120);
-  states[0] = ITEM;
-  let size = 1, step = 0;
+  let step = 0;
   for (let i = 0; i < text.length;) {
-    let kind: 0 | 1 | 2; // space, comma, word
-    let determiner = false, conjunctive = false;
-    const code = text.charCodeAt(i);
-    if (code === 44) { kind = 1; i++; }
-    else if (code === 32 || code === 9 || whitespace.test(text[i])) { kind = 0; i = spaceEnd(text, i); }
+    let kind: 'space' | 'comma' | 'word';
+    let token = '';
+    if (text[i] === ',') { kind = 'comma'; i++; }
     else {
-      const end = wordEnd(text, i);
-      if (!end) return false;
-      kind = 2;
-      // Determiners and conjunctions are at most nine characters long, so longer words need no test.
-      if (end - i <= 9) {
-        const word = text.slice(i, end);
-        determiner = determinerWord.test(word);
-        conjunctive = conjunctionWord.test(word);
-      }
-      i = end;
+      const end = [spaceToken, wordToken, codeToken].map(pattern => { pattern.lastIndex = i; return pattern.test(text) ? pattern.lastIndex : 0; });
+      if (end[0]) { kind = 'space'; i = end[0]; }
+      else if (end[1] || end[2]) { kind = 'word'; token = text.slice(i, end[1] || end[2]); i = end[1] || end[2]; }
+      else return false;
     }
     step++;
-    let count = 0;
-    for (let k = 0; k < size; k++) {
-      const state = states[k], place = state - (state % 20), words = (state % 20) >> 2, first = state & 2, listed = state & 1;
-      // Up to two successors; -1 for none.
-      let a = -1, b = -1;
-      if (kind === 0) a = place === WORD ? GAP + (state % 20) : place === COMMA ? COMMA_SPACE + 1 : place === CONJUNCTION ? ITEM + 1 : -1;
-      else if (kind === 1) a = place === WORD || place === GAP ? COMMA + 1 : -1;
-      else if (place === ITEM || place === COMMA || place === COMMA_SPACE) {
-        a = WORD + 4 + (determiner ? 2 : 0) + listed;
-        if (place !== ITEM && conjunctive) b = CONJUNCTION + 1;
+    const next: number[] = [];
+    const add = (s: number) => { if (seen[s] !== step) { seen[s] = step; next.push(s); } };
+    for (const s of states) {
+      const place = Math.floor(s / 20), words = Math.floor(s / 4) % 5, determiner = (s & 2) !== 0, listed = (s & 1) !== 0;
+      if (kind === 'space') {
+        if (place === WORD) add(state(GAP, words, determiner, listed));
+        else if (place === COMMA) add(state(COMMA_SPACE, 0, false, true));
+        else if (place === CONJUNCTION) add(state(ITEM, 0, false, true));
+      } else if (kind === 'comma') {
+        if (place === WORD || place === GAP) add(state(COMMA, 0, false, true));
+      } else if (place === ITEM || place === COMMA || place === COMMA_SPACE) {
+        add(state(WORD, 1, determinerWord.test(token), listed));
+        if (place !== ITEM && conjunctionWord.test(token)) add(state(CONJUNCTION, 0, false, true));
       } else if (place === GAP) {
-        if (words < (first ? 4 : 3)) a = WORD + (words + 1) * 4 + first + listed;
-        if (conjunctive) b = CONJUNCTION + 1;
+        if (words < (determiner ? 4 : 3)) add(state(WORD, words + 1, determiner, listed));
+        if (conjunctionWord.test(token)) add(state(CONJUNCTION, 0, false, true));
       }
-      for (const successor of [a, b]) if (successor >= 0 && seen[successor] !== step) { seen[successor] = step; next[count++] = successor; }
     }
-    if (!count) return false;
-    [states, next] = [next, states];
-    size = count;
+    if (!next.length) return false;
+    states = next;
   }
-  for (let k = 0; k < size; k++) if (states[k] < GAP && (states[k] & 1)) return true;
-  return false;
+  return states.some(s => Math.floor(s / 20) === WORD && (s & 1) !== 0);
 }
 
 /** `text.split(separator).filter(Boolean)` for the noun-list separator, matched leftmost as the regex is. */
