@@ -1,5 +1,6 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
+import { afterMarkup, definedId, definingId } from './line-start.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, PracticeResult, Status } from './types.js';
 export const ENGINE_VERSION = '0.1.21';
@@ -48,11 +49,6 @@ function linesOf(artifact: Artifact): Line[] {
     return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, heading, continuation, unit, fenced: fenced || fenceRun, section };
   });
 }
-// H3a (#83): an ID defines a requirement only in a defining position: first on the line after an
-// optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
-// IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
-const definingId = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*((?:FR|NFR|REQ|R)-\d+)(?!\.\d)\b/i;
-const definedId = (text: string) => definingId.exec(text)?.[1]?.toUpperCase();
 // H52 (#52, Amendment H52-1): a spec heading that defines one FR, NFR or REQ requirement and has content
 // under it is an identified requirement unit for I1.2 and I2.2, even when no admitted line follows
 // (scenario steps, prose without a modal). R- also numbers risks and releases; a second ID names a
@@ -150,10 +146,9 @@ function hasObservableCue(text: string): boolean {
 // past forms and document objects. No cue is read inside a fenced block.
 const genericActor = /(?<![\p{L}\p{N}_])(?:users?|visitors?|actors?|customers?|usuarios?|visitantes?|clientes?)(?![\p{L}\p{N}_])/iu;
 const userStory = /\bas\s+an?\s+(?:[\p{L}-]+\s+){0,3}[\p{L}-]+\s*,\s*I\s+(?:want|need|can|would\s+like|should|must)\b|(?<!\p{L})como\s+(?:una?\s+)?(?:[\p{L}-]+\s+){0,3}[\p{L}-]+\s*,\s*(?:quiero|necesito|puedo|deseo|me\s+gustaría)(?!\p{L})/iu;
-const lineStart = String.raw`^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*`;
 const roleSubject = (keywords: string, determiners: string, roles: string, verb: RegExp, pluralNoun: boolean) => ({
   verb, pluralNoun,
-  start: new RegExp(String.raw`${lineStart}(?:(?:\*\*|__)?(?:${keywords})(?:\*\*|__)?\s+)?(?:(?:${determiners})\s+)?(?:${roles})\s+([\p{L}'’]+)`, 'iu'),
+  start: new RegExp(String.raw`(?:(?:\*\*|__)?(?:${keywords})(?:\*\*|__)?\s+)?(?:(?:${determiners})\s+)?(?:${roles})\s+([\p{L}'’]+)`, 'iuy'),
   inner: new RegExp(String.raw`(?<![\p{L}\p{N}_'’-])(?:${determiners})\s+(?:${roles})\s+([\p{L}'’]+)`, 'giu'),
 });
 // Present forms only (H104a rule 4); H85's -s fragment, less the preposition "as" (H104-2) and "was" (H104a-2).
@@ -178,7 +173,7 @@ function subjectAt(text: string, match: RegExpExecArray, language: Language): bo
 function roleActor(line: Line): boolean {
   if (processSection.test(line.section) || isoDate.test(line.text)) return false;
   return [english, spanish].some(language => {
-    const first = line.continuation ? null : language.start.exec(line.text);
+    const first = line.continuation ? null : afterMarkup(line.text, language.start);
     return Boolean(first && subjectAt(line.text, first, language)) || [...line.text.matchAll(language.inner)].some(m => subjectAt(line.text, m, language));
   });
 }
@@ -280,7 +275,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     if (/\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1', line, 'This statement may contain independent obligations.', 'Check whether the obligations can fail independently; split them if so.');
   }
   const definitions = definitionsOf(lines);
-  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2', entries[1], `Duplicate requirement identifier ${definingId.exec(entries[1].text)?.[1]}.`, 'Give distinct obligations distinct IDs within this feature.', 'error');
+  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2', entries[1], `Duplicate requirement identifier ${definingId(entries[1].text)}.`, 'Give distinct obligations distinct IDs within this feature.', 'error');
   // References resolve against defining positions and, as before, any ID on an admitted spec line.
   const resolvable = new Set(definitions.keys());
   for (const line of requirements.filter(l => l.artifact.role === 'spec')) {

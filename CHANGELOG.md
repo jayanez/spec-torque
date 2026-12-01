@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 — Unreleased
+
+- Engine matching time: two line-start patterns took quadratic time on a long run of spaces or tabs, so a document under the 1 MB limit could hold the CLI, a host or the MCP server for minutes (a 200,000-character whitespace line took about 60 s in the requirement-definition pattern alone, and an assessment of such lines about two minutes). They were the defining-ID pattern (H3a: which requirement ID a line defines) and the role-subject pattern (H104a: a role noun in actor position, read on spec lines that are not requirements). Each now matches its optional leading markup once and reads the rest at that position, which is linear: the same line takes under a millisecond. Results are identical on every input; the unit tests compare each matcher with the old regex on more than a million generated lines, and the corpus comparison and the precision replay show no change. Engine version unchanged (0.1.21), since no finding or score can change (docs/releases.md).
+
 ## 0.3.1 — 2026-11-30
 
 Product version 0.3.1, engine 0.1.21, rubric `epic-heuristic-1`. Published as a prerelease (npm `next`, VS Code Marketplace pre-release, GitHub pre-release) for the pilot in #8, until the [stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) passes. The engine moved from 0.1.16 (0.3.0) to 0.1.21 through the engine entries below, which shipped as internal `develop` versions; the rubric is unchanged.
