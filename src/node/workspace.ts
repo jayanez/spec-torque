@@ -68,11 +68,16 @@ export function checkFeature(index: WorkspaceIndex, feature: string): void {
   if (!hasFeature(index.features, feature)) throw new ScopeError('feature', `Unknown feature: ${feature}. List the feature IDs with spectorque features, or discover_specs in MCP.`);
 }
 
-/** Rejects paths outside the workspace and an explicit scope that names framework scaffolding. */
-function checkExplicitScope(feature: string | null, paths: string[] | undefined, focus: string | null): void {
+/**
+ * Rejects paths outside the workspace and an explicit scope that names framework scaffolding. A scope that names a
+ * folder holding indexed documents is a folder, never a command file, even when its name looks like one (#5): template
+ * folders and command files hold no indexed document.
+ */
+function checkExplicitScope(feature: string | null, paths: string[] | undefined, focus: string | null, entries: readonly { path: string }[]): void {
   if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
+  const folder = (scope: string) => { const prefix = scope.replaceAll('\\', '/').replace(/\/+$/, '') + '/'; return entries.some(entry => entry.path.startsWith(prefix)); };
   // H92 (#92), H153 (#153): an explicit scope naming framework scaffolding would read nothing; say why.
-  const template = [feature, ...(paths ?? []), focus].find(p => p && isFrameworkTemplate(p));
+  const template = [feature, ...(paths ?? []), focus].find(p => p && isFrameworkTemplate(p) && !folder(p));
   if (template) throw new Error(notAnalyzedReason(template));
 }
 
@@ -84,7 +89,7 @@ export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {
   const feature = request.feature ?? null;
   const paths = request.paths?.length ? request.paths : undefined;
   checkScopeRequest(request);
-  checkExplicitScope(feature, paths, feature === null && !paths && !request.changed ? index.focus : null);
+  checkExplicitScope(feature, paths, feature === null && !paths && !request.changed ? index.focus : null, index.entries);
   if (feature !== null) {
     checkFeature(index, feature);
     return discoverWorkspace(index.root, { feature }, index);
@@ -111,16 +116,19 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
   const feature = request.feature ?? null;
   const paths = request.paths?.length ? request.paths : undefined;
   checkScopeRequest({ feature, paths });
-  checkExplicitScope(feature, paths, null);
+  if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
   if (index.mode !== 'git') {
     throw new ScopeError('git', await gitAvailable() ? 'A change report needs a git work tree.' : 'A change report needs git, and no git executable was found on PATH.');
   }
   const base = { requested: request.base, commit: await mergeBase(index.root, request.base) };
   // Only paths a commit can hold and the work tree shows are compared on both sides (see comparablePaths).
   const comparable = await comparablePaths(index.root);
-  const head = { ...index, entries: index.entries.filter(entry => comparable.committable.has(entry.path)) };
+  const headEntries = index.entries.filter(entry => comparable.committable.has(entry.path));
+  const head = { ...index, entries: headEntries, features: listFeatures(headEntries) };
   const revision = await indexRevision(index.root, base.commit);
   revision.entries = revision.entries.filter(entry => !comparable.sparse.has(entry.path));
+  revision.features = listFeatures(revision.entries);
+  checkExplicitScope(feature, paths, null, [...head.entries, ...revision.entries]);
   const candidate = (path: string) => isIndexedPath(path) && !isFrameworkTemplate(path) && !comparable.sparse.has(path);
   const changedSince = (await pathsChangedSince(index.root, base.commit)).filter(candidate).map(path => classifyPath(path));
   const changed = [...new Set(changedSince.filter(entry => entry.role !== 'instructions').map(entry => entry.featureId))].sort(byCodePoint);
@@ -128,7 +136,9 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
   let mode: ChangeScope['mode'];
   let selects: (entry: PathClassification) => boolean;
   if (feature !== null) {
-    if (!hasFeature(revision.features, feature)) checkFeature(index, feature);
+    // Each side's own list, after its filters (#2): a feature that exists only through `include` or outside a sparse
+    // checkout is on neither comparable side. A feature deleted since the base stays selectable.
+    if (!hasFeature(revision.features, feature)) checkFeature(head, feature);
     mode = 'feature'; selects = entry => inFeatureScope(entry, feature);
   } else if (paths) {
     mode = 'paths'; selects = entry => inPathScope(entry, paths);
@@ -144,7 +154,9 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
   switch (mode) {
     case 'feature': features = [feature!]; break;
     case 'changed': features = changed; break;
-    default: features = [...new Set([...listFeatures(headSet.artifacts), ...listFeatures(baseSet.artifacts)].map(f => f.id))].sort(byCodePoint);
+    // The features of every document read (#14): a feature selected only through its plan or tasks is in scope too, so
+    // its changed IDs are checked, and a partial selection of it is named in the limit.
+    default: features = [...new Set([...headSet.artifacts, ...baseSet.artifacts].filter(a => a.role !== 'instructions' && !a.archived).map(a => a.featureId))].sort(byCodePoint);
   }
   // Paths can select part of a feature: its other documents may cite a changed ID and are not read.
   const allEntries = [...head.entries, ...revision.entries].filter(entry => entry.role !== 'instructions');

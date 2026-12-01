@@ -858,3 +858,54 @@ test('a tracked document behind a symbolically linked parent folder is never rea
     } finally { await rm(outside, { recursive: true, force: true }); }
   });
 });
+
+// ---- Independent review of 0.4.0: choosing the scope ----
+
+test('a paths scope that reads a feature only through its tasks still checks citations of it and names it as partial (#14)', async () => {
+  await withRepository('en', async ({ root }) => {
+    const ALPHA = 'specs/003-alpha', BETA = 'specs/004-beta';
+    const base = await extend(root, {
+      [`${ALPHA}/spec.md`]: '- FR-001: Alpha MUST log.\n', [`${ALPHA}/plan.md`]: 'Implements SPEC-004 T001.\n',
+      [`${BETA}/spec.md`]: '- FR-001: Beta MUST log.\n', [`${BETA}/tasks.md`]: '- [ ] T001 Build it old\n',
+    });
+    await edit(root, [`${BETA}/tasks.md`, 'Build it old', 'Build it new']);
+    const result = await report(root, { base, paths: [`${ALPHA}/plan.md`, `${BETA}/tasks.md`] });
+    assert.deepEqual(result.scope.features, [ALPHA, BETA]);
+    assert.deepEqual([positions(result.checks), result.outOfScope], [[at(`${ALPHA}/plan.md`, 1, [{ id: 'T001', feature: BETA, form: 'qualified' }])], []]);
+    assert.ok(result.limit.endsWith(partialLimit([ALPHA, BETA])));
+  });
+});
+
+test('an explicit feature must exist on a comparable side: not only through include, nor only outside a sparse checkout (#2)', async () => {
+  await withRepository('en', async ({ root, base }) => {
+    await put(root, '.gitignore', 'private/\n');
+    await put(root, '.spectorque.json', JSON.stringify({ include: ['private/**'] }));
+    await put(root, 'private/specs/009-hidden/spec.md', '- FR-001: Hidden MUST stay hidden.\n');
+    const index = await indexWorkspace(root);
+    assert.ok(index.features.some(f => f.id === 'private/specs/009-hidden'), 'discovery lists the included feature');
+    await assert.rejects(readChanges(index, { base, feature: 'private/specs/009-hidden' }), (error: Error) => error instanceof ScopeError && error.reason === 'feature');
+    // A feature deleted since the base is still selectable.
+    await rm(join(root, PAYMENTS), { recursive: true });
+    assert.deepEqual((await report(root, { base, feature: PAYMENTS })).definitions.map(d => d.kind), ['removed']);
+  });
+  await withRepository('en', async ({ root, base }) => {
+    await git(root, 'sparse-checkout', 'set', '--no-cone', `/${BOOKING}/`);
+    await assert.rejects(report(root, { base, feature: PAYMENTS }), (error: Error) => error instanceof ScopeError && error.reason === 'feature');
+  });
+});
+
+test('a feature folder named like a Spec Kit command file can be selected; a command file cannot (#5)', async () => {
+  await withRepository('en', async ({ root }) => {
+    const ODD = 'specs/speckit.plan.md';
+    const base = await extend(root, { [`${ODD}/spec.md`]: '- FR-001: Odd MUST log.\n', '.claude/commands/speckit.plan.md': '# Plan command\n' });
+    await edit(root, [`${ODD}/spec.md`, 'MUST log', 'MUST log twice']);
+    assert.deepEqual((await report(root, { base, feature: ODD })).definitions.map(d => [d.feature, d.id, d.kind]), [[ODD, 'FR-001', 'modified']]);
+    assert.deepEqual((await report(root, { base, paths: [ODD + '/'] })).definitions.map(d => d.id), ['FR-001']);
+    await assert.rejects(report(root, { base, paths: ['.claude/commands/speckit.plan.md'] }), /is a Spec Kit command file/);
+    // Analysis scopes take the same rule.
+    const { readScope } = await import('../src/node/workspace.js');
+    const index = await indexWorkspace(root);
+    assert.deepEqual((await readScope(index, { feature: ODD })).artifacts.map(a => a.path), [`${ODD}/spec.md`]);
+    await assert.rejects(readScope(index, { paths: ['.claude/commands/speckit.plan.md'] }), /is a Spec Kit command file/);
+  });
+});
