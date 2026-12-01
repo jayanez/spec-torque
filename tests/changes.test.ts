@@ -781,7 +781,7 @@ test('a defining position is found in linear time, with the same result as the u
 });
 
 test('a fence closes only on a run of its own character at least as long, with nothing after it (#1)', async () => {
-  const spec = (example: string, real: string) => `# Spec\n\n\`\`\`\`markdown\n\`\`\`\n- FR-009: ${example}\n\`\`\`\`\n\n- FR-001: ${real}\n~~~\n- FR-002: fenced\n~~~ not a close\n- FR-003: still fenced\n~~~~\n- FR-004: The system MUST log.\n`;
+  const spec = (example: string, real: string) => `# Spec\n\n\`\`\`\`markdown\u2028\n\`\`\`\n- FR-009: ${example}\n\`\`\`\`\n\n- FR-001: ${real}\n~~~\n- FR-002: fenced\n~~~ not a close\n- FR-003: still fenced\n~~~~\r\n- FR-004: The system MUST log.\n`;
   const result = await compareChanges(pureSet({ 'specs/001-a/spec.md': spec('example old', 'The system MUST do A.') }), pureSet({ 'specs/001-a/spec.md': spec('example new', 'The system MUST do B.') }), pureContext(['specs/001-a']));
   assert.deepEqual(result.definitions.map(d => [d.id, d.kind]), [['FR-001', 'modified']]);
 });
@@ -907,5 +907,14 @@ test('a feature folder named like a Spec Kit command file can be selected; a com
     const index = await indexWorkspace(root);
     assert.deepEqual((await readScope(index, { feature: ODD })).artifacts.map(a => a.path), [`${ODD}/spec.md`]);
     await assert.rejects(readScope(index, { paths: ['.claude/commands/speckit.plan.md'] }), /is a Spec Kit command file/);
+  });
+});
+
+test('a folder whose name starts with two dots is inside the workspace', async () => {
+  await withRepository('en', async ({ root }) => {
+    const base = await extend(root, { '..drafts/specs/005-draft/spec.md': '- FR-001: Draft MUST log.\n' });
+    assert.ok((await indexWorkspace(root)).entries.some(entry => entry.path === '..drafts/specs/005-draft/spec.md'));
+    await edit(root, ['..drafts/specs/005-draft/spec.md', 'MUST log', 'MUST log twice']);
+    assert.deepEqual((await report(root, { base })).definitions.map(d => [d.feature, d.id]), [['..drafts/specs/005-draft', 'FR-001']]);
   });
 });

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { realpath } from 'node:fs/promises';
 import { devNull } from 'node:os';
-import { isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -26,7 +26,7 @@ export const scratchGit = (cwd, args) =>
   run('git', [...OPTIONS, '-c', `core.hooksPath=${join(cwd, '.git', 'no-hooks')}`, ...args], { cwd, env: scratchGitEnv(), windowsHide: true });
 
 // Mirrors `within` in src/node/scope.ts (scripts do not import src/node).
-const inside = (root, path) => { const rel = relative(root, path); return !rel.startsWith('..') && !isAbsolute(rel); };
+const inside = (root, path) => { const rel = relative(root, path); return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel); };
 
 /** Creates a repository at `root` and fails unless git resolves its directory and work tree inside `root`. */
 export async function initScratchRepository(root) {

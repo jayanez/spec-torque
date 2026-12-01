@@ -46,7 +46,7 @@ export function definingId(text: string): { heading: boolean; id: string } | nul
 }
 const headingPattern = /^ {0,3}(#{1,6})[ \t]/;
 /** A fence opens with three or more backticks or tildes and closes on a run of the same character at least as long, with nothing after it (#1). */
-const fencePattern = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const fencePattern = /^ {0,3}(`{3,}|~{3,})([^]*)$/;
 const continuationPattern = /^[ \t]+\S/;
 
 const familyOf = (id: string) => (id.startsWith('T') ? 'T' : id.slice(0, id.indexOf('-')));
