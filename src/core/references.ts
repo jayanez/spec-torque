@@ -4,11 +4,12 @@
  * prefix that ends in an ID is a range (`FR-001-FR-003`), not a namespace. Shared by the I2.3 rule and
  * the H9 adjudication packet.
  */
+import { idFamilies } from './line-start.js';
 // Every qualifier form fits in a short window before the ID; bounding it keeps long lines linear.
 const WINDOW = 64;
 const namespacePrefix = /(?<![\p{L}\p{N}_-])([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*)-$/u;
 const specQualifier = /(?<![\p{L}\p{N}_-])SPEC-(\d+)(?:['’]s)?[ \t]*(?:[/:#§][ \t]*)?$/iu;
-const rangeStart = /(?:FR|NFR|REQ|R)-\d+$/i;
+const rangeStart = new RegExp(String.raw`(?:${idFamilies})-\d+$`, 'i');
 
 /** The text just before an ID that starts at `index`. */
 export const textBefore = (text: string, index: number) => text.slice(Math.max(0, index - WINDOW), index);

@@ -53,7 +53,7 @@ export const PRACTICES: PracticeDefinition[] = ([
   { id: 'P1.4', title: 'Dependency verification and failure handling', roles: all, pattern: /(?:dependency|provider|API|dependencia|proveedor).*(?:fail|timeout|unavailable|fall|tiempo|no disponible)|(?:retry|reintento|fallback).*(?:\d|limit|límite)/i },
   { id: 'P2.1', title: 'Functional and user requirement coverage', roles: s },
   { id: 'P2.2', title: 'Exceptional behavior and scope definition', roles: s, pattern: /invalid|failure|empty|boundary|edge case|inválid|fallo|vacío|caso límite/i },
-  { id: 'P2.3', title: 'Operational and quality constraints', roles: s, pattern: /NFR-\d+|non-functional|no funcional|availability|accessibility|observability|disponibilidad|accesibilidad|observabilidad/i },
+  { id: 'P2.3', title: 'Operational and quality constraints', roles: s, pattern: /(?:NFR|RNF)-\d+|non-functional|no funcional|availability|accessibility|observability|disponibilidad|accesibilidad|observabilidad/i },
   { id: 'P2.4', title: 'Dependency and delivery planning', roles: ['plan', 'tasks'], pattern: /milestone|release|delivery|hito|entrega|phase|fase/i },
   { id: 'P2.5', title: 'Completeness management', roles: all, pattern: /open questions|decisiones pendientes|NEEDS CLARIFICATION|PENDIENTE DE ACLARAR|no unresolved|sin decisiones pendientes/i },
   { id: 'I1.1', title: 'Standardized document structure', roles: all, pattern: /^#{1,3}\s+\S+/i },

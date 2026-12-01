@@ -1,13 +1,14 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
-import { afterMarkup, definedId, definingId } from './line-start.js';
+import { afterMarkup, definedId, definingId, idFamilies } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
 export const ENGINE_VERSION = '0.1.24';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
-const requirementId = /\b(?:FR|NFR|REQ|R)-\d+\b/gi;
+const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
+const spanishId = /\b(?:RF|RNF)-\d+\b/gi;
 // Match complete Unicode words, including accented Spanish and plural forms.
 const modal = /(?<![\p{L}\p{N}\p{M}_])(?:MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE)(?![\p{L}\p{N}\p{M}_])/iu;
 const calendarMay = /(?<![\p{L}\p{N}\p{M}_])(?:May[ \t]+(?:\d{4}|(?:[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?)(?=[,.]|[ \t]+(?:is|was)\b)|(?:[Ii]n|[Dd]uring|[Ss]ince|[Uu]ntil|[Oo]f)[ \t]+May(?![\p{L}\p{N}\p{M}_]))/gu;
@@ -22,7 +23,7 @@ const hasNormativeModal = (text: string) => modal.test(
 /** H5a (#78): a list item or paragraph with its hard-wrapped continuation lines; `defined` when its first line has a defining ID. */
 interface Unit { defined: boolean }
 /** `fenced`: inside a fenced code block or a fence run. `section`: the nearest heading above the line (H104a). */
-interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirement: boolean; heading: boolean; continuation: boolean; unit: Unit; fenced: boolean; section: string }
+interface Line extends Evidence { artifact: Artifact; scope: LineScope; eligible: boolean; requirement: boolean; heading: boolean; continuation: boolean; unit: Unit; fenced: boolean; section: string }
 // Lines that start a block (or are a fence run), and lines that cannot be continued.
 const blockStart = /^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/;
 const closedBlock = /^\s*(?:#{1,6}(?:[ \t]|$)|\||>|<|```|~~~)/;
@@ -39,7 +40,8 @@ function linesOf(artifact: Artifact): Line[] {
     const scenario = /^\s*(?:[-*]\s*)?(?:GIVEN|WHEN|THEN|DADO|CUANDO|ENTONCES)\b/i.test(text);
     // H52c (#52): a scenario step that carries a normative modal is a requirement (label guide v2); one
     // without a modal is acceptance, even with an ID.
-    const requirement = scope === 'all' && !fenced && !/^\s*(?:#|>|```|~~~)/.test(text) &&
+    const eligible = scope === 'all' && !fenced && !/^\s*(?:#|>|```|~~~)/.test(text);
+    const requirement = eligible &&
       (scenario ? hasNormativeModal(text) : /\b(?:FR|NFR|REQ)-\d+\b/i.test(text) || hasNormativeModal(text));
     const textLine = !fenced && !fenceRun && text.trim() !== '' && !thematicBreak.test(text);
     // An unindented line led by a defining ID starts its own unit (one requirement per line).
@@ -48,7 +50,7 @@ function linesOf(artifact: Artifact): Line[] {
     continuable = textLine && !closedBlock.test(text);
     const heading = !fenced && /^\s*#{1,6}[ \t]/.test(text);
     if (heading) section = text;
-    return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, heading, continuation, unit, fenced: fenced || fenceRun, section };
+    return { path: artifact.path, line: index + 1, text, artifact, scope, eligible, requirement, heading, continuation, unit, fenced: fenced || fenceRun, section };
   });
 }
 // H52 (#52, Amendment H52-1): a spec heading that defines one FR, NFR or REQ requirement and has content
@@ -84,7 +86,7 @@ function inheritedLines(lines: Line[]): Set<Line> {
   }
   return inherited;
 }
-const requirementIdIn = (text: string) => /\b(?:FR|NFR|REQ|R)-\d+\b/i.test(text);
+const requirementIdIn = (text: string) => new RegExp(requirementId.source, 'i').test(text);
 /** A line's own ID, or (H5a) a defining ID on the first line of the item or paragraph it belongs to. */
 const identifiedOnLine = (line: Line) => requirementIdIn(line.text) || line.unit.defined;
 /** Defining positions per feature-qualified ID, among admitted spec lines and spec headings. */
@@ -104,9 +106,12 @@ function definitionsOf(lines: Line[]): Map<string, Line[]> {
  * feature's spec documents use the R- family; otherwise it is a label local to that document.
  */
 function referencesOf(lines: Line[]): Map<Line, RegExpExecArray[]> {
-  const rFamily = new Set(lines.filter(l => l.artifact.role === 'spec' && /\bR-\d+\b/i.test(l.text)).map(l => l.artifact.featureId));
+  const specs = lines.filter(l => l.artifact.role === 'spec');
+  const featuresUsing = (pattern: RegExp) => new Set(specs.filter(l => pattern.test(l.text)).map(l => l.artifact.featureId));
+  const rFamily = featuresUsing(/\bR-\d+\b/i), spanishFamily = featuresUsing(/\b(?:RF|RNF)-\d+\b/i);
+  const familyOf = (id: string) => /^R-/i.test(id) ? rFamily : /^RN?F-/i.test(id) ? spanishFamily : undefined;
   return new Map(lines.filter(l => ['plan', 'tasks'].includes(l.artifact.role)).map(l => [l,
-    [...l.text.matchAll(requirementId)].filter(match => !match[0].toUpperCase().startsWith('R-') || rFamily.has(l.artifact.featureId))]));
+    [...l.text.matchAll(requirementId)].filter(match => familyOf(match[0])?.has(l.artifact.featureId) ?? true)]));
 }
 const evidenceOf = (line: Evidence): Evidence => ({ path: line.path, line: line.line, text: line.text.slice(0, 300) });
 const vagueTerms = /\b(fast|quickly|easily|user-friendly|scalable|etc\.?|as needed|rápid[oa]s?|fácilmente|amigable|escalable|etcétera|cuando sea necesario)\b/giu;
@@ -202,7 +207,7 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
     const identified = specRequirements.filter(l => identifiedOnLine(l) || inherited.has(l)).length + headings.length;
     const units = specRequirements.length + headings.length;
     const unique = ![...definitionsOf(lines).values()].some(entries => entries.length > 1);
-    return { status: !units ? 'unknown' : identified === units && unique ? 'supported' : identified ? 'partial' : 'missing', hits: [...specRequirements.filter(l => /\b(?:FR|NFR|REQ|R)-\d+\b/i.test(l.text)), ...headings] };
+    return { status: !units ? 'unknown' : identified === units && unique ? 'supported' : identified ? 'partial' : 'missing', hits: [...specRequirements.filter(l => requirementIdIn(l.text)), ...headings] };
   }
   if (['I2.3', 'C1.3', 'C2.3'].includes(id)) {
     const hits = lines.filter(l => references.get(l)?.length);
@@ -295,8 +300,8 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId(entries[1].text)) }, 'error');
   // References resolve against defining positions and, as before, any ID on an admitted spec line.
   const resolvable = new Set(definitions.keys());
-  for (const line of requirements.filter(l => l.artifact.role === 'spec')) {
-    for (const raw of line.text.match(requirementId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
+  for (const line of lines.filter(l => l.artifact.role === 'spec' && l.eligible)) {
+    for (const raw of line.text.match(line.requirement ? requirementId : spanishId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
   }
   // H9: namespaces that the feature's own spec lines join to an ID.
   const ownNamespaces = new Set<string>();
@@ -321,7 +326,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   // Only report contradictions that have explicit opposite obligations on the same normalized behavior.
   const behaviors = new Map<string, { line: Line; negative: boolean }>();
   for (const line of requirements) {
-    const text = line.text.replace(/\b(?:FR|NFR|REQ|R)-\d+\s*:?/gi, '').replace(/^\s*[-*]\s*/, '').normalize('NFC').trim();
+    const text = line.text.replace(new RegExp(String.raw`\b(?:${idFamilies})-\d+\s*:?`, 'gi'), '').replace(/^\s*[-*]\s*/, '').normalize('NFC').trim();
     const match = text.match(/^(.*?)(?<![\p{L}\p{N}\p{M}_])(?:(MUST|SHALL)\s+(?:(NOT|never)\s+)?|((?:NO|NUNCA)\s+)?(DEBE|DEBEN|DEBERÁ|DEBERÁN)(?:\s+(nunca))?\s+)(.+)$/iu);
     if (!match) continue;
     const negative = Boolean(match[3] || match[4] || match[6]);
