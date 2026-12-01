@@ -5,8 +5,8 @@ import { performance } from 'node:perf_hooks';
 import { analyze, classifyArtifact } from '../src/core.js';
 import { afterMarkup, definedId, definingId } from '../src/core/line-start.js';
 
-// The single regexes used up to engine 0.1.21: the references for identical behaviour.
-const definingReference = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*((?:FR|NFR|REQ|R)-\d+)(?!\.\d)\b/i;
+// The single regexes used up to engine 0.1.21 (with RF and RNF added by H171): the references for identical behaviour.
+const definingReference = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*((?:FR|NFR|REQ|R|RF|RNF)-\d+)(?!\.\d)\b/i;
 const markupReference = String.raw`^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*`;
 // The role-subject patterns of analyze.ts (H104a), English and Spanish; the drift test below checks
 // that analyze.ts still builds them from these lists.
@@ -47,7 +47,7 @@ const longLines = (length: number) => {
   return [
     run(' ') + 'x', run('\t') + 'x', run(' \t') + 'x', run('\u00a0') + 'x', run(' '), run('> ') + 'x',
     '#' + run(' ') + 'x', '- ' + run(' ') + 'x', '1. ' + run('\t') + 'x', '- [ ] ' + run(' ') + 'x', '**' + run(' ') + 'x',
-    '> ' + run(' ') + 'x', 'Given' + run(' ') + 'x', run(' ') + 'REQ-' + '1'.repeat(1000) + '.5',
+    '> ' + run(' ') + 'x', 'Given' + run(' ') + 'x', run(' ') + 'REQ-' + '1'.repeat(1000) + '.5', run(' ') + 'RNF-' + '1'.repeat(1000) + '.5', 'RF-1 '.repeat(length / 5), '- ' + 'RNF-1 y '.repeat(length / 8),
   ];
 };
 
@@ -87,7 +87,7 @@ const definingSlots = [
   ['', '[ ] ', '[X]\t', '[x]', '[y] '],
   ['', '**', '__', '`', '*', '***'],
   ['', ' ', '\t '],
-  ['FR-1', 'NFR-12', 'REQ-001', 'r-2', 'Fr-7', 'R-', 'REQ1', 'XREQ-1', 'REQ-2.1', 'REQ-2.'],
+  ['FR-1', 'NFR-12', 'REQ-001', 'r-2', 'Fr-7', 'R-', 'REQ1', 'XREQ-1', 'REQ-2.1', 'REQ-2.', 'RF-1', 'RNF-12', 'rf-3', 'RFC-1', 'PRF-1', 'RNF-2.1'],
   ['', ' x', '.5', 'a', '_', ':', '**', 'é'],
 ];
 const roleSlots = [
