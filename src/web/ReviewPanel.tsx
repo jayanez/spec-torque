@@ -7,6 +7,7 @@ const clarificationHeading: Record<Clarification['kind'], MessageKey> = {
   question: 'ui.review.clarificationQuestion', review: 'ui.review.reviewNeeded', abstain: 'ui.review.noClarification',
 };
 import { api, download } from './api.js';
+import { errorMessage, errorText, type ErrorMessage } from './errors.js';
 export function ReviewPanel({ artifact, finding, clarification, local, disk, language, active, onApply, onError, onReject, onDraftChange }: {
   artifact?: Artifact;
   finding?: Finding;
@@ -23,14 +24,17 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
   const [replacement, setReplacement] = useState(''); const [proposal, setProposal] = useState<PatchProposal>();
   const [provider, setProvider] = useState<'host' | 'ollama' | 'openai'>('host'); const [model, setModel] = useState(''); const [key, setKey] = useState('');
   const [persist, setPersist] = useState(false); const [busy, setBusy] = useState(false);
+  // A refused preview is explained beside the button the reviewer used, not in the page banner they may have scrolled past.
+  const [refusal, setRefusal] = useState<ErrorMessage>();
   const epoch = useRef(0);
   const differenceHeading = useRef<HTMLHeadingElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
+  const refusalNote = useRef<HTMLParagraphElement>(null);
   const line = finding?.evidence[0]?.line ?? 1;
   const original = artifact?.content.split(/\r?\n/)[line - 1] ?? '';
   useLayoutEffect(() => {
     epoch.current++;
-    setReplacement(original); setProposal(undefined); setPersist(false); setBusy(false);
+    setReplacement(original); setProposal(undefined); setPersist(false); setBusy(false); setRefusal(undefined);
     onDraftChange(false);
     return () => { epoch.current++; };
   }, [artifact?.content, finding?.id, artifact?.path, original, onDraftChange]);
@@ -38,9 +42,10 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
     if (active && proposal) differenceHeading.current?.focus();
   }, [active, proposal]);
   useLayoutEffect(() => { if (!active) setKey(''); }, [active]);
+  useLayoutEffect(() => { if (refusal) refusalNote.current?.scrollIntoView({ block: 'nearest' }); }, [refusal]);
   function updateWording(value: string) {
     epoch.current++;
-    setReplacement(value); setProposal(undefined); setPersist(false);
+    setReplacement(value); setProposal(undefined); setPersist(false); setRefusal(undefined);
     onDraftChange(value !== original);
   }
   async function preview() {
@@ -48,8 +53,8 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
     const requestEpoch = ++epoch.current;
     try {
       const next = await createProposal(artifact.path, artifact.content, line, replacement, finding?.suggestion ?? 'User-reviewed improvement');
-      if (requestEpoch === epoch.current) { setPersist(false); setProposal(next); }
-    } catch (e) { if (requestEpoch === epoch.current) onError(e); }
+      if (requestEpoch === epoch.current) { setPersist(false); setRefusal(undefined); setProposal(next); }
+    } catch (e) { if (requestEpoch === epoch.current) setRefusal(errorMessage(e)); }
   }
   function reject() {
     setProposal(undefined); setPersist(false); onReject(); reviewButton.current?.focus();
@@ -57,7 +62,7 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
   async function rewrite() {
     if (!artifact || provider === 'host') return;
     const requestEpoch = epoch.current;
-    setBusy(true);
+    setBusy(true); setRefusal(undefined);
     try { const p = await api<PatchProposal>('rewrite', { document: { path: artifact.path, content: artifact.content }, line, context: artifact.content.slice(0, 12000), language, provider: { kind: provider, model, ...(provider === 'openai' ? { apiKey: key } : {}) } }); if (requestEpoch === epoch.current) { setReplacement(p.replacement); setPersist(false); setProposal(p); onDraftChange(p.replacement !== original); } } catch (e) { if (requestEpoch === epoch.current) onError(e); } finally { if (requestEpoch === epoch.current) setBusy(false); }
   }
   return <section className="review-panel"><div className="section-heading"><h2>{t(language, 'ui.review.title')}</h2><span className="pill">{t(language, 'ui.review.humanReview')}</span></div>
@@ -72,6 +77,7 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
       </div>}</div>
       <label className="field"><span>{t(language, 'ui.review.proposedReplacement')}</span><textarea disabled={busy} rows={4} value={replacement} onChange={e => updateWording(e.target.value)}/></label>
       <div className="actions"><button disabled={busy} onClick={() => updateWording(original.replace(/\b(fast|easily|scalable|etc\.?|as needed|rápid[oa]|escalable|etcétera|cuando sea necesario)\b/giu, word => '[NEEDS CLARIFICATION: ' + t(language, 'ui.review.defineWord', { word }) + ']'))}>{t(language, 'ui.review.markClarification')}</button><button ref={reviewButton} className="primary" disabled={busy || replacement === original} onClick={() => void preview()}>{t(language, 'ui.review.reviewDifference')}</button></div>
+      {refusal && <p ref={refusalNote} className="refusal" role="alert">{errorText(language, refusal)}</p>}
       <details className="provider"><summary>{t(language, 'ui.review.modelAssistance')}</summary><label className="field"><span>{t(language, 'ui.review.modelRoute')}</span><select value={provider} onChange={e => setProvider(e.target.value as typeof provider)}><option value="host">{t(language, 'ui.review.currentAgent')}</option><option value="ollama">Ollama · local</option><option value="openai">OpenAI · API</option></select></label>
         {provider === 'host' ? <><p>{t(language, 'ui.review.shareContext')}</p><button onClick={() => download('spectorque-refinement-context.md', 'Improve this requirement without inventing decisions. Preserve IDs, numbers, obligations and exclusions. Ask for unknown values.\n\n' + artifact.path + ':' + line + '\n' + original + '\n\nFinding: ' + finding.message + '\nSuggested direction: ' + finding.suggestion)}>{t(language, 'ui.review.exportContext')}</button></> : <><label className="field"><span>{t(language, 'ui.review.model')}</span><input value={model} placeholder={t(language, provider === 'ollama' ? 'ui.review.installedModel' : 'ui.review.modelId')} onChange={e => setModel(e.target.value)}/></label>{provider === 'openai' && <label className="field"><span>{t(language, 'ui.review.apiKeyMemory')}</span><input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)}/></label>}<p className="fine">{t(language, provider === 'openai' ? 'ui.review.openaiNotice' : 'ui.review.ollamaNotice')}</p><button disabled={!local || !model || busy || provider === 'openai' && !key} onClick={() => void rewrite()}>{t(language, busy ? 'ui.review.requesting' : 'ui.review.requestProposal')}</button></>}
       </details>
