@@ -51,10 +51,15 @@ Use this sequence when a model reviews a specification set and its fixes. It is 
 
    Keep a finding when both lenses report it or a fresh-context check, given only the finding and the text, cannot refute it. The check only discards findings; it never adds them. If the host cannot run separate contexts, say the review used one.
 3. Apply the kept findings, except report-only ones, in one pass.
-4. Verify against the noted commit, and keep it in history (no amend or rebase) until verification ends:
-   - List the touched features with the CLI `spectorque features --changed --base <commit>`, or MCP `discover_specs` with `changed` and `base` and without `index`. Analyze each with `feature` and fix findings absent from the kept output, comparing by practice and line text, since line numbers shift.
-   - Read `git diff <commit>` and any new untracked files.
-   - For each definition that changed or was removed (an ID's defining line, a threshold, a defined term), search the work tree for unchanged lines that cite it, and ask one yes/no question per line: does it still hold?
+4. Verify against the noted commit, and keep it in history (no amend or rebase) until verification ends, so the merge-base the report resolves is that commit:
+   - Get the change report: MCP `verify_changes` with `base` set to the commit, or the CLI `spectorque changes --base <commit> --json`. Leave the scope out to read the whole work tree, or pass `feature` or `paths` (`--feature`, `--path`) to verify one feature. It reads the work tree on disk, uncommitted edits included (`head.uncommitted`), and calls no model.
+   - `findings.added`: fix each one. `findings.removed`: confirm each was meant to go. Findings match by code, parameters, path and line text, so a finding that only moved is in neither list; a renamed file's findings show as removed and added.
+   - `definitions`: the `FR-`, `NFR-`, `REQ-`, `SC-` and `T` definitions added, removed or modified, with their base and work-tree text.
+   - `checks`: each unchanged line that cites a changed ID, directly, through a range or through `SPEC-<n>`. Ask one yes/no question per line: does it still hold?
+   - `outOfScope`: unchanged lines that cite, through `SPEC-<n>`, a changed feature the report did not read. Run the report again with that feature in scope, or answer the line by hand. Never drop it.
+   - The report checks textual citations of those ID families only. Read `git diff <commit>` and any new untracked files, and for each other definition that changed or was removed (a threshold, a defined term), search the work tree for unchanged lines that cite it and ask the same question.
+   - State the report's limits with the result: quote its `limit` field. When it says only the changed features were read (a side holds more than 500 documents), say that `SPEC-<n>` citations of them from unchanged features were not verified. When it names a feature that `paths` selects only in part, say its other documents were not read. If the report fails on the 500-document or 1 MB limit, narrow the scope with `feature`; never raise or work around the limit. Report `lines` as the share left to review, never as a score.
+   - If `verify_changes` and `spectorque changes` are unavailable, list the touched features with the CLI `spectorque features --changed --base <commit>`, or MCP `discover_specs` with `changed` and `base` and without `index`; analyze each with `feature`, compare its findings with the kept output by practice and line text, and search for citations of every changed definition by hand. Say the verification was manual.
 
    If any answer is no, commit the current text, fix the failing lines, and repeat this step with that commit as the base. Stop when every answer is yes.
 5. Run a full review again only when a fix changes a decision rule, a threshold, the set of open decisions or the task order.
