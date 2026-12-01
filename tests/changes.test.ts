@@ -731,3 +731,83 @@ test('CLI JSON and the MCP verify_changes result are equal, and verify_changes i
     await assert.rejects(cli(root, 'changes', root, '--base', 'HEAD;rm', '--feature', BOOKING), (error: any) => error.code === 1 && error.stderr.trim() === 'Invalid base revision.');
   });
 });
+
+// ---- Independent review of 0.4.0 (Codex, 2026-11-30): change-report core ----
+
+const pureSet = (files: Record<string, string>): ArtifactSet => ({ name: 'w', artifacts: Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, content]) => classifyArtifact(path, content)) });
+const pureContext = (features: string[], changedOutside: string[] = []) => ({ base: { requested: 'HEAD', commit: 'base' }, uncommitted: false, scope: { mode: 'all' as const, features, paths: null }, changedOutside, partial: [] });
+/** Runs ESM source in a child process, so a former infinite or quadratic loop fails on time instead of hanging the suite. */
+async function inChild(source: string, timeout = 20_000): Promise<string> {
+  return (await exec(process.execPath, ['--import', import.meta.resolve('tsx'), '--input-type=module', '-e', source], { timeout })).stdout;
+}
+const moduleUrl = (path: string) => JSON.stringify(pathToFileURL(resolve(path)).href);
+
+test('a range with endpoints beyond 2^53 expands exactly and ends (#7)', async () => {
+  const output = await inChild(`
+    const { compareChanges } = await import(${moduleUrl('src/core/changes.ts')});
+    const { classifyArtifact } = await import(${moduleUrl('src/core/artifacts.ts')});
+    const set = spec => ({ name: 'w', artifacts: [classifyArtifact('specs/001-a/plan.md', 'Covers FR-9007199254740993 to FR-9007199254740995.\\nCovers FR-9007199254740993 to FR-9007199254741999.\\n'), classifyArtifact('specs/001-a/spec.md', spec)] });
+    const report = await compareChanges(set('- FR-9007199254740994: The system MUST log.\\n'), set('- FR-9007199254740994: The system MUST log twice.\\n'),
+      { base: { requested: 'HEAD', commit: 'base' }, uncommitted: false, scope: { mode: 'all', features: ['specs/001-a'], paths: null }, changedOutside: [], partial: [] });
+    console.log(JSON.stringify(report.checks.map(c => [c.line, c.cites])));`);
+  // The second range spans more than 200 IDs, so only its endpoints are cited and the changed ID inside is not.
+  assert.deepEqual(JSON.parse(output), [[1, [{ id: 'FR-9007199254740994', feature: 'specs/001-a', form: 'range' }]]]);
+});
+
+test('a range whose endpoint is not an ID expands nothing (#7)', async () => {
+  const set = (tasks: string) => pureSet({ 'specs/001-a/spec.md': '- FR-001: The system MUST log.\n', 'specs/001-a/tasks.md': tasks, 'specs/001-a/plan.md': 'Runs T001..T0004 in order.\n' });
+  const result = await compareChanges(set('- [ ] T002 Build the log.\n'), set('- [ ] T002 Build the audit log.\n'), pureContext(['specs/001-a']));
+  assert.deepEqual(result.checks, [], 'T0004 is no T ID, so the plan does not cite T002 as part of a range');
+});
+
+test('a defining position is found in linear time, with the same result as the unbounded pattern (#10)', async () => {
+  const output = await inChild(`
+    const { definingId } = await import(${moduleUrl('src/core/changes.ts')});
+    const lines = [' '.repeat(300_000) + 'x', '#' + ' '.repeat(300_000) + 'x', '- ' + '\\t'.repeat(300_000), ' '.repeat(300_000) + 'FR-001'];
+    console.log(JSON.stringify(lines.map(definingId)));`, 15_000);
+  assert.deepEqual(JSON.parse(output), [null, null, null, { heading: false, id: 'FR-001' }]);
+  // The former pattern is the reference on short lines built from every marker and whitespace kind.
+  const { definingId } = await import('../src/core/changes.js');
+  const FAMILY = '(?:(?:FR|NFR|REQ|SC)-\\d+|T\\d{3})';
+  const reference = new RegExp('^\\s*(#{1,6}[ \\t]+)?(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(?:\\[[ xX]\\][ \\t]+)?(?:\\*\\*|__|`)?[ \\t]*(' + FAMILY + ')(?![A-Za-z0-9-]|\\.\\d)');
+  const parts = [' ', '\t', ' ', '#', '##', '-', '*', '+', '1.', '2)', '[ ]', '[x]', '**', '__', '`', 'FR-001', 'T001', 'FR-1.2', 'x'];
+  let seed = 7;
+  const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) % parts.length;
+  for (let i = 0; i < 20_000; i++) {
+    const line = Array.from({ length: 1 + (i % 7) }, () => parts[next()]).join('');
+    const expected = reference.exec(line);
+    assert.deepEqual(definingId(line), expected ? { heading: expected[1] !== undefined, id: expected[2] } : null, JSON.stringify(line));
+  }
+});
+
+test('a fence closes only on a run of its own character at least as long, with nothing after it (#1)', async () => {
+  const spec = (example: string, real: string) => `# Spec\n\n\`\`\`\`markdown\n\`\`\`\n- FR-009: ${example}\n\`\`\`\`\n\n- FR-001: ${real}\n~~~\n- FR-002: fenced\n~~~ not a close\n- FR-003: still fenced\n~~~~\n- FR-004: The system MUST log.\n`;
+  const result = await compareChanges(pureSet({ 'specs/001-a/spec.md': spec('example old', 'The system MUST do A.') }), pureSet({ 'specs/001-a/spec.md': spec('example new', 'The system MUST do B.') }), pureContext(['specs/001-a']));
+  assert.deepEqual(result.definitions.map(d => [d.id, d.kind]), [['FR-001', 'modified']]);
+});
+
+test('a line citing its own SPEC number still checks other features with that number, read or not (#13)', async () => {
+  const files = (beta: string): Record<string, string> => ({
+    'specs/002-alpha/spec.md': '- FR-001: Alpha MUST stay.\n',
+    'specs/002-alpha/plan.md': 'Depends on SPEC-002 FR-001.\n',
+    'other/specs/002-beta/spec.md': `- FR-001: Beta MUST ${beta}.\n`,
+  });
+  const read = await compareChanges(pureSet(files('one')), pureSet(files('two')), pureContext(['other/specs/002-beta', 'specs/002-alpha']));
+  assert.deepEqual(positions(read.checks), [at('specs/002-alpha/plan.md', 1, [{ id: 'FR-001', feature: 'other/specs/002-beta', form: 'qualified' }])]);
+  const alphaOnly = (beta: string) => pureSet(Object.fromEntries(Object.entries(files(beta)).filter(([path]) => path.startsWith('specs/'))));
+  const outside = await compareChanges(alphaOnly('one'), alphaOnly('two'), pureContext(['specs/002-alpha'], ['other/specs/002-beta']));
+  assert.deepEqual([outside.checks, positions(outside.outOfScope)], [[], [at('specs/002-alpha/plan.md', 1, [{ id: 'FR-001', feature: 'other/specs/002-beta', form: 'qualified' }])]]);
+});
+
+test('a moved but unchanged contradiction is neither removed nor added, and keeps its line for display (#15)', async () => {
+  const reqs = '- FR-001: The system MUST export bookings.\n- FR-002: The system MUST NOT export bookings.\n';
+  const before = pureSet({ 'specs/001-a/spec.md': '# Spec\n\n## Requirements\n\n' + reqs });
+  const after = pureSet({ 'specs/001-a/spec.md': '# Spec\n\n## Requirements\n\n- FR-000: The system MUST log in users within 2 seconds.\n' + reqs });
+  const result = await compareChanges(before, after, pureContext(['specs/001-a']));
+  const conflicts = (list: { code: string }[]) => list.filter(f => f.code === 'I2.3.opposite-obligations');
+  assert.deepEqual([conflicts(result.findings.added), conflicts(result.findings.removed)], [[], []]);
+  // An edit to the earlier obligation's text is a different conflict.
+  const edited = pureSet({ 'specs/001-a/spec.md': '# Spec\n\n## Requirements\n\n- FR-001: The system MUST export bookings. \n- FR-002: The system MUST NOT export bookings.\n' });
+  const changed = await compareChanges(before, edited, pureContext(['specs/001-a']));
+  assert.deepEqual(conflicts(changed.findings.added).map(f => f.params), [{ path: 'specs/001-a/spec.md', line: 5 }]);
+});
