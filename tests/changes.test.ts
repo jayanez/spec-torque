@@ -826,7 +826,7 @@ test('a blob that a partial clone lacks is never fetched: the report says so and
   await commit(origin, 'head');
   await git(dirname(origin), '-c', 'protocol.file.allow=always', 'clone', '-q', '--filter=blob:none', pathToFileURL(origin).href, clone);
   const oldBlob = (await git(clone, 'rev-parse', `HEAD~1:${SPEC}`)).stdout.trim();
-  const present = () => exec('git', ['cat-file', '-e', oldBlob], { cwd: clone, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } }).then(() => true, () => false);
+  const present = () => exec('git', ['-c', 'protocol.allow=never', 'cat-file', '-e', oldBlob], { cwd: clone, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } }).then(() => true, () => false);
   assert.equal(await present(), false, 'the fixture lacks the base blob');
   await assert.rejects(report(clone, { base: 'HEAD~1' }), (error: Error) => error instanceof ScopeError && error.reason === 'git'
     && /^Cannot read spec\.md at base [0-9a-f]{7}: it is not in this clone, and a change report never fetches\./.test(error.message) && !error.message.includes(origin));

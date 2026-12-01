@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { realpath } from 'node:fs/promises';
+import { devNull } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -8,13 +9,14 @@ const run = promisify(execFile);
 /**
  * Git for qualification scratch repositories. The operator's git environment never reaches them: every `GIT_*`
  * variable is dropped (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_CONFIG_*`… could point the commands at
- * another repository or add configuration), hooks are disabled, line endings are stored as copied (a Windows checkout
+ * another repository or add configuration), the operator's global and system configuration is not read (an
+ * `excludesFile` would drop fixtures from the commit, an `attributesFile` would convert their line endings), hooks are disabled, line endings are stored as copied (a Windows checkout
  * with `core.autocrlf` keeps both sides byte-identical), and no background maintenance runs after a commit (its lock
  * files would race with the no-writes snapshot).
  */
 export function scratchGitEnv(environment = process.env) {
   const env = Object.fromEntries(Object.entries(environment).filter(([name]) => !/^GIT_/i.test(name)));
-  return { ...env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' };
+  return { ...env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: devNull };
 }
 const OPTIONS = ['-c', 'user.name=qualification', '-c', 'user.email=qualification@example.invalid', '-c', 'commit.gpgsign=false',
   '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', '-c', 'core.fsmonitor=false'];

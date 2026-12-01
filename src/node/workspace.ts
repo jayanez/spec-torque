@@ -2,7 +2,7 @@ import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, listFeatures, notAnalyzedReason, READ_LIMIT, type PathClassification } from '../core/artifacts.js';
-import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, resolvesInside, ScopeError, within, type WorkspaceIndex } from './scope.js';
+import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, within, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import { compareChanges } from '../core/changes.js';
 import type { Artifact, ArtifactSet, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
@@ -47,7 +47,8 @@ async function readEntries(workspace: WorkspaceIndex, selected: PathClassificati
   for (const entry of selected) {
     const full = join(workspace.root, entry.path);
     // Checked again at read time: a parent folder replaced by a symbolic link since indexing must not lead outside (#6).
-    if (!await resolvesInside(workspace.root, entry.path)) throw new Error(`Artifact resolves outside the workspace: ${basename(entry.path)}`);
+    // A file gone since indexing fails on its own error, as before, not as an escape.
+    if (!within(workspace.root, await realpath(full))) throw new Error(`Artifact resolves outside the workspace: ${basename(entry.path)}`);
     if ((await stat(full)).size > 1_000_000) throw new ScopeError('size', `Artifact exceeds 1 MB: ${basename(entry.path)}`);
     artifacts.push(classifyArtifact(entry.path, await readFile(full, 'utf8')));
   }
