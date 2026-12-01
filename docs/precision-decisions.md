@@ -2094,7 +2094,11 @@ the predicted change happens); the twin test pins the change.
   H94's frozen judge, so it is left for the next judge.
 
 **Decision.** H152 stops (stop rule): the candidate is reverted and `ENGINE_VERSION` stays 0.1.23. No
-rule was retuned after the labels. The owner decides between one pre-registered retry (a new fresh set
-and new labelers) and stopping; #152 stays open until then. The Spanish plural and future modals
+rule was retuned after the labels. **Owner decision (2026-12-01): pre-register a narrowed H152a**, in
+which `DEBEN`, `DEBERÁ` and `DEBERÁN` count only on lines with two or more obligatory modals, with a new
+fresh set and new labelers, run in its own session; #152 stays open. The motivating counts are the
+exploratory ones above (35 of the 36 failing lines carry one modal; 32 of the 33 sampled lines with
+two or more modals pass). They motivated H152a after the labels were seen and cannot be reused as its
+evidence: H152a is measured only on its own fresh set and labels. The Spanish plural and future modals
 remain a known E2.1 recall gap, and #52's block admission (W5) is measured on the E2.1 rule on
 `develop`.
