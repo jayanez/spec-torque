@@ -300,7 +300,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId(entries[1].text)) }, 'error');
   // References resolve against defining positions and, as before, any ID on an admitted spec line.
   const resolvable = new Set(definitions.keys());
-  for (const line of lines.filter(l => l.artifact.role === 'spec' && l.eligible)) {
+  for (const line of lines.filter(l => l.artifact.role === 'spec')) {
     for (const raw of line.text.match(line.requirement ? requirementId : spanishId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
   }
   // H9: namespaces that the feature's own spec lines join to an ID.
