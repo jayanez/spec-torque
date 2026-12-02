@@ -1,6 +1,6 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
-import { afterMarkup, definedId, definingId, idFamilies } from './line-start.js';
+import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, spanishFamilies } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
@@ -10,9 +10,11 @@ export const RUBRIC_VERSION = 'epic-heuristic-1';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below).
 const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
 const requirementIdTest = new RegExp(requirementId.source, 'i');
-const spanishId = /\b(?:RF|RNF)-\d+\b/gi;
+const spanishId = new RegExp(String.raw`\b(?:${spanishFamilies})-\d+\b`, 'gi');
+const spanishIdTest = new RegExp(spanishId.source, 'i');
+const rIdTest = /\bR-\d+\b/i;
 // H171a: namespaces are joined to an ID within its family class (RF/RNF, or the earlier families), so an `SRS-RF-01` definition does not make `SRS` an own namespace of an `SRS-FR-02` citation.
-const familyOfId = (id: string) => /^RN?F-/i.test(id) ? 'es:' : '';
+const familyOfId = (id: string) => isSpanishId(id) ? 'es:' : '';
 // Match complete Unicode words, including accented Spanish and plural forms.
 const modal = /(?<![\p{L}\p{N}\p{M}_])(?:MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE)(?![\p{L}\p{N}\p{M}_])/iu;
 const calendarMay = /(?<![\p{L}\p{N}\p{M}_])(?:May[ \t]+(?:\d{4}|(?:[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?)(?=[,.]|[ \t]+(?:is|was)\b)|(?:[Ii]n|[Dd]uring|[Ss]ince|[Uu]ntil|[Oo]f)[ \t]+May(?![\p{L}\p{N}\p{M}_]))/gu;
@@ -113,8 +115,8 @@ function referencesOf(lines: Line[]): Map<Line, RegExpExecArray[]> {
   // H171: the same gate for RF and RNF, so a radio-frequency code such as RF-433 is no reference in a specification that uses no RF ID.
   const specs = lines.filter(l => l.artifact.role === 'spec');
   const featuresUsing = (pattern: RegExp) => new Set(specs.filter(l => pattern.test(l.text)).map(l => l.artifact.featureId));
-  const rFamily = featuresUsing(/\bR-\d+\b/i), spanishFamily = featuresUsing(/\b(?:RF|RNF)-\d+\b/i);
-  const familyOf = (id: string) => /^R-/i.test(id) ? rFamily : /^RN?F-/i.test(id) ? spanishFamily : undefined;
+  const rFamily = featuresUsing(rIdTest), spanishFamily = featuresUsing(spanishIdTest);
+  const familyOf = (id: string) => /^R-/i.test(id) ? rFamily : isSpanishId(id) ? spanishFamily : undefined;
   return new Map(lines.filter(l => ['plan', 'tasks'].includes(l.artifact.role)).map(l => [l,
     [...l.text.matchAll(requirementId)].filter(match => familyOf(match[0])?.has(l.artifact.featureId) ?? true)]));
 }
