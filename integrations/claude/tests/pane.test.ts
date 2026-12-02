@@ -18,6 +18,22 @@ const twoFeatures = { version: '0.2.2', root: '/sample', mode: 'git', focus: nul
 async function until(check: () => boolean) { for (let i = 0; i < 200 && !check(); i++) await new Promise(done => setTimeout(done, 5)); }
 const lastIs = (calls: string[][], args: string[]) => () => JSON.stringify(calls.at(-1)) === JSON.stringify(args);
 
+// Read a refine call's options with the CLI's rule (Node's parseArgs): a separate value starting with "-" is ambiguous.
+// Mods tests import only "claude-code", so the rule is restated here.
+function refineOptions(args: string[]) {
+  const values: Record<string, string> = {};
+  for (let i = 1; i < args.length; i++) {
+    const arg = args[i];
+    if (!arg.startsWith('--')) continue;
+    const eq = arg.indexOf('=');
+    if (eq > 0) { values[arg.slice(2, eq)] = arg.slice(eq + 1); continue; }
+    const value = args[++i];
+    if (value === undefined || value.startsWith('-')) throw new Error(`Option '${arg}' argument is ambiguous.`);
+    values[arg.slice(2)] = value;
+  }
+  return values;
+}
+
 function stubHost(on: any, cli: (args: string[]) => unknown | Promise<unknown>, index: unknown = twoFeatures) {
   const calls: string[][] = [];
   const saved = new Map<string, unknown>();
@@ -67,7 +83,7 @@ test('scope selection, hash-bound proposal, rejection, application and stale rej
   let stale = false;
   const calls = stubHost(on, args => {
     if (args[0] === 'analyze') { const at = args.indexOf('--feature'); return ok(report(at < 0 ? null : args[at + 1])); }
-    if (args[0] === 'refine') return ok({ applied: false, proposal: { id: 'p1', path: 'specs/payments/spec.md', line: 5, original: 'FR-001: The system MUST be fast.', replacement: args[args.indexOf('--replacement') + 1], baseHash: 'b'.repeat(64) } });
+    if (args[0] === 'refine') return ok({ applied: false, proposal: { id: 'p1', path: 'specs/payments/spec.md', line: 5, original: 'FR-001: The system MUST be fast.', replacement: refineOptions(args).replacement, baseHash: 'b'.repeat(64) } });
     if (args[0] === 'apply') return stale ? fail('Source changed: this edit is stale.') : ok({ applied: true, id: 'p1' });
     return fail('unexpected ' + args.join(' '));
   });
@@ -88,7 +104,7 @@ test('scope selection, hash-bound proposal, rejection, application and stale rej
   await ui.input({ key: 'replacement-0', text: replacement });
   const refine = calls.at(-1)!;
   expect(refine.slice(0, 2)).toEqual(['refine', '/sample/specs/payments/spec.md']);
-  expect(refine[refine.indexOf('--expect-hash') + 1]).toBe('b'.repeat(64));
+  expect(refineOptions(refine)['expect-hash']).toBe('b'.repeat(64));
   expect(await ui.find({ type: 'Text', text: 'Before: FR-001: The system MUST be fast.\nAfter: ' + replacement })).toBeDefined();
   await ui.press({ key: 'reject' });
   expect(await ui.find({ key: 'apply' })).toBeUndefined();
@@ -372,5 +388,37 @@ test('the workbench line says so when the address could not be copied', async ($
   expect((await ui.find({ type: 'Link' }))?.props.href).toBe('http://localhost:4321/');
   expect(await ui.find({ type: 'Text', text: 'Could not copy the address; use the link' })).toBeDefined();
   await ui.press({ key: 'workbench' });
+  await ui.unmount();
+});
+
+test('a replacement starting with a dash reaches the CLI as one argument, and a refusal clears on navigation', async ($, on) => {
+  const bullet = (line: number, text: string) => ({ practiceId: 'I1.2', severity: 'warning', message: 'Requirement has no stable identifier.', suggestion: 'Assign a stable requirement ID.', evidence: [{ path: 'specs/payments/spec.md', line, text }] });
+  const assessment = { ...report('specs/payments'), findings: [bullet(5, '- The system MUST log access.'), bullet(6, '- [ ] Review the log.')] };
+  const calls = stubHost(on, args => {
+    if (args[0] === 'analyze') return ok(assessment);
+    if (args[0] === 'refine') {
+      let replacement: string | undefined;
+      try { replacement = refineOptions(args).replacement; } catch (e) { return fail(String((e as Error).message)); }
+      if (replacement?.includes('debe')) return fail('Changed obligation: preserve normative wording.');
+      return ok({ applied: false, proposal: { id: 'p1', path: 'specs/payments/spec.md', line: 5, original: '- The system MUST log access.', replacement, baseHash: 'b'.repeat(64) } });
+    }
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: 'specs/payments' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await until(() => calls.some(args => args[0] === 'analyze'));
+
+  const replacement = '- FR-001: The system MUST log access.';
+  await ui.input({ key: 'replacement-0', text: replacement });
+  expect(refineOptions(calls.at(-1)!).replacement).toBe(replacement);
+  expect(await ui.find({ type: 'Text', text: 'Before: - The system MUST log access.\nAfter: ' + replacement })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /Proposal failed/ })).toBeUndefined();
+
+  await ui.press({ key: 'reject' });
+  await ui.input({ key: 'replacement-0', text: '- The system debe log access.' });
+  expect(await ui.find({ type: 'Text', text: 'Proposal failed: Changed obligation: preserve normative wording.' })).toBeDefined();
+  await ui.press({ key: 'next' });
+  expect(await ui.find({ type: 'Text', text: /Proposal failed/ })).toBeUndefined();
+  expect((await ui.find({ key: 'replacement-1' }))?.props.label).toBe('Proposed replacement for line 6');
   await ui.unmount();
 });
