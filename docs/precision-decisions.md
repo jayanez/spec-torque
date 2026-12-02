@@ -2162,3 +2162,56 @@ limit, not a silent one (CONSTITUTION §9).
 **Decision.** H152a holds every gate and lands: `ENGINE_VERSION` 0.1.24. No rule, threshold, query,
 seed or label was changed after the candidate existed. #152 closes with this record. The serial
 precision lane continues with #63.
+
+### H171: Spanish requirement IDs `RF-` and `RNF-` — **fails gate 4 under the frozen judge; reverted, owner decides**
+
+Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171) (narrowed by the owner on 2026-12-01 to `RF-`/`RNF-`; ranges
+are #173). Pre-registered in [docs/precision-h171.md](precision-h171.md) (frozen in `abf911b` before the candidate;
+Amendment H171-1 in `bf6ef5a` recorded the fresh set, the power check and the gate 3 roots; Amendment H171-2 records the
+judge defect). A `develop`-only change for 0.4.0: there is no 0.3.2 backport.
+- Baseline B171 = `develop` at `269aa7a` (engine 0.1.24). The counts in #171, the H2c numbers and the exploratory
+  development-set measurement motivated the design and are not evidence.
+- Design: `RF-`/`RNF-` are read for identification, definition, references, clarification, range starts and (RNF) P2.3, and
+  an `RF`/`RNF` ID named on any spec line resolves references to it; admission (`analyze.ts:43`) is unchanged, so neither
+  the H2c cross-reference flood nor the H2d exclusions can occur. Plan and tasks references count only in features whose spec
+  uses the family (the H8 gate), so a radio code `RF-433` is no reference.
+- Candidate `48ba47c` (engine 0.1.25), reverted by `a7dd81d`; the engine stays 0.1.24.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, controls, minimal pairs | holds: 40 of 40 twins (B171 meets exactly the 21 recorded); judge on the twins 0 violations; `replay.ts synthetic` 0 rows; spike-58 rows L58-41, L58-43 and L58-47 now meet their expectation, L58-44 unchanged; the earlier 480 tests pass (`npm run check` then failed only on the README engine badge, the version bump of a landing) |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed (they contain no `RF`/`RNF` ID, so this says nothing about the change) |
+| 3. Earlier roots (210) and H2c development roots (17) | **fails under the frozen judge**: 15 violations on the 210 roots (11,084 features, 160 with a token, 152 changed, 2 over the limit listed), 0 on the 17 development roots; every violation is the judge defect below. Hardened judge: 0 violations, same totals |
+| 4. Fresh set (16 roots) and adjudication | **fails under the frozen judge**: 102 features, 42 with a token, 37 changed, 7 violations, all the judge defect; hardened judge 0 violations, same totals. No packet was drawn and no labeler started |
+| 5, 6 | not reached (stop rule) |
+
+**The defect.** The frozen judge tested evidence items for a token in the engine's evidence text, cut at 300 characters; all 22
+violations are lines with the token past that point (Amendment H171-2). The stop rule keeps the frozen result.
+
+**What the measurements say, for the owner's decision (hardened judge, 0 violations everywhere).**
+- Nothing changed in the 11,084 + 102 + 159 features judged without a token (isolation holds, prediction 2). In features with
+  a token the changes are exactly the predicted classes: gate 3 removed 701 `missing-identifier` warnings and added 82
+  `undefined-reference` errors (9,919 references read, 0.8% undefined), no duplicate-identifier error; I1.2/I2.2 moved
+  `missing`→`partial` 80, `missing`→`supported` 15, `unknown`→`supported` 11; I2.3, C1.3 and C2.3 `missing`→`partial` 124
+  each; P2.3 3. The fresh set: 312 warnings removed, 9 undefined references (of 2,391), 28 duplicate-identifier errors,
+  I1.2 `missing`→`partial` 22 and `supported` 4, traceability practices 25 to 26.
+- **The modal-less limit is large.** Of the spec lines with a token outside fences, 92% (6,471 of 7,009) in gate 3, 80% (563 of
+  703) in the fresh set and 73% in the development set have no recognized modal; 4,410, 270 and 442 of them are in defining
+  position. They stay unadmitted, so I1.2 is `partial` rather than `supported` in most features that move. Recognizing `RF`
+  does not make a Spanish `RF-001: El sistema guardará…` specification score like its `FR-` twin; that needs a separate
+  admission hypothesis (defining-position admission for `RF`/`RNF` only, which cannot add the H2c cross-references because
+  they are not in defining position), and it is not part of this one.
+- The 28 duplicate-identifier errors of the fresh set and 24 of the development set come from scopes that keep several
+  documents each numbering `RF-001`, as for `FR-`.
+
+**Branch review** (code review, simplification of the diff, test and silent-failure review; agent sessions). Fixed: the judge
+defect (Amendment H171-2). Recorded for a retry, not changed (the frozen harness and candidate are not edited after the gates):
+the three engine points (P2.3 word boundary, same-family range start, own-namespace collection), the judge's weak 3a check,
+its handling of fewer heading units and of scans with no token feature, the packet's silent short draw, and the sources
+script's handling of incomplete code-search pages (list in Amendment H171-2).
+
+**Decision.** H171 fails gate 4 as frozen and stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.24. #171 stays
+open. The failure is the harness's, and every measurement with the hardened judge holds, so the owner may authorize a
+pre-registered **H171a**: the same rule with the three engine points settled, the judge hardened as listed, a new fresh set and
+new labelers (the fresh set of H171 was scanned, so it is a gate 3 root there). A decision about admission by defining
+position for `RF`/`RNF` is separate.
