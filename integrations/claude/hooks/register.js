@@ -180,7 +180,7 @@ export function register(on) {
     }
     if (finding && ev) {
       const last = assessment.findings.length - 1;
-      const move = to => () => { if (to === selected) return; selected = to; proposal = undefined; redraw(); };
+      const move = to => () => { if (to === selected) return; selected = to; proposal = undefined; error = ''; redraw(); };
       children.push(Text({ children: [findingCard(assessment, selected).join('\n')] }));
       // Mods Buttons have no disabled state: at either end the button is dimmed and does nothing.
       children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
@@ -196,7 +196,7 @@ export function register(on) {
           const root = index.root;
           const source = assessment.artifacts.find(a => a.path === ev.path);
           if (!source) throw new Error('Evidence source is not in this assessment. Refresh the analysis.');
-          result = (await run($, ['refine', root + '/' + ev.path, '--root', root, '--line', String(ev.line), '--replacement', replacement, '--expect-hash', source.hash])).proposal;
+          result = (await run($, ['refine', root + '/' + ev.path, '--root', root, '--line', String(ev.line), '--replacement=' + replacement, '--expect-hash', source.hash])).proposal;
         } catch (e) { failure = 'Proposal failed: ' + message(e); }
         if (!current()) return;
         proposal = result; error = failure ?? '';
