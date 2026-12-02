@@ -167,7 +167,8 @@ async function capture(browser, lang, manifest) {
     await caption(3);
     await flow.button('40 practices', '40 prácticas').click();
     const unknown = page.locator('summary').filter({ hasText: 'I2.3' });
-    await expect(unknown).toContainText('unknown');
+    // The practice status follows the interface language (catalog status names since #98a).
+    await expect(unknown).toContainText(lang === 'es' ? 'desconocida' : 'unknown');
     await unknown.scrollIntoViewIfNeeded();
     await delay(1200);
     const after = JSON.parse(await flow.save(join(root, 'after.json'), '↓ JSON', '↓ JSON'));
