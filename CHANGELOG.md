@@ -2,6 +2,8 @@
 
 ## 0.3.2 — Unreleased
 
+- Workbench review (pilot defect, #8): when **Review difference** refused a proposed replacement, for example one that added a requirement ID or a number, the reason went to the error banner at the top of the page. A reviewer who had scrolled to the review panel saw nothing change. Both pilot sessions reported this. The reason now shows under the button, scrolled into view and announced as an alert, and it clears when the wording changes, a model proposal is requested or a later preview succeeds. Which replacements are refused is unchanged. No engine change.
+
 - Pilot guides (#8): the English and Spanish walkthroughs explain how to read the score. The total is out of 30, but with `epic-heuristic-1` the reachable maximum for a full scope is 20, so a total reads against that maximum. Pilot participants read 15/30 as half marks. The planned rubric change is #172. They also list the known limits of this candidate: `RF-`/`RNF-` IDs (#171) and ID ranges (#173), proposals that add an ID or a link with digits (#175), and generic Markdown discovery (#176); `docs/es.md` states the recognized ID families. Documentation only.
 
 - Engine matching time: five engine patterns took quadratic time or worse on long runs of whitespace, digits or repeated words, so a document under the 1 MB limit could hold the CLI, a host or the MCP server for minutes or hours. On a 200,000-character whitespace line, the requirement-definition pattern alone took about 60 s, and an assessment of such lines took about two minutes. Each pattern now runs in linear time, and the same lines take milliseconds:
