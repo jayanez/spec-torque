@@ -4,6 +4,10 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { bindWorkspace, StaleAssessmentError } from '../../src/node/scoped-review.js';
+import { scopedSelection } from '../../src/node/schemas.js';
+import { scopeRequest } from '../../src/node/host-scope.js';
+import { checkScopeRequest } from '../../src/node/workspace.js';
+import { ScopeError } from '../../src/node/scope.js';
 
 const workspace = await bindWorkspace(process.env.SPECTORQUE_ROOT);
 const uri = 'ui://spectorque/viewer.html';
@@ -19,8 +23,25 @@ server.registerResource('SpecTorque viewer', uri, { mimeType }, async () => ({
   }],
 }));
 
-// The scope asked for when the viewer was opened; the viewer's first assessment uses it.
+// The scope asked for when the viewer was opened; the viewer's first assessment uses it. Later reads
+// carry the base the viewer received, so opening another viewer does not change an open one.
 let requested: { feature: string | null; changed: boolean; base?: string } = { feature: null, changed: false };
+const changedRequest = (changed: boolean | undefined, base: string | undefined) => changed ? scopeRequest({ kind: 'changed', base }) : {};
+
+/**
+ * A scope error names its cause with only IDs, revisions and file names, so it is shown with the
+ * reason the viewer translates. Any other error (file system, git output) may carry absolute paths:
+ * it stays in the local server log and the result keeps the generic text.
+ */
+function failure(tool: string, error: unknown, text: string, meta: Record<string, unknown> = {}) {
+  if (error instanceof ScopeError) {
+    // The underlying git or file-system error, when there is one, is logged like any other.
+    if (error.cause) console.error(`SpecTorque ${tool}:`, error.cause);
+    return { isError: true, content: [{ type: 'text' as const, text: text + ': ' + error.message }], _meta: { ...meta, scopeError: error.reason } };
+  }
+  console.error(`SpecTorque ${tool}:`, error);
+  return { isError: true, content: [{ type: 'text' as const, text: text + '.' }], _meta: meta };
+}
 
 server.registerTool('open_spectorque', {
   description: 'Open the SpecTorque viewer for the configured local worktree. Optionally open it on one feature (for example specs/001-booking) or on the features changed on the current branch.',
@@ -32,26 +53,36 @@ server.registerTool('open_spectorque', {
   annotations,
   _meta: { ui: { resourceUri: uri }, 'openai/ui': { entrypoints: [{ type: 'thread' }] } },
 }, async ({ feature, changed, base }) => {
+  try { checkScopeRequest({ feature, changed, base }); } catch (error) {
+    return { isError: true, content: [{ type: 'text', text: (error as Error).message }] };
+  }
   requested = { feature: feature ?? null, changed: Boolean(changed), ...(base ? { base } : {}) };
+  // A scope that cannot be indexed or resolved (feature, base, git, configuration, depth) fails here,
+  // where the host shows it; this reads no document, so the read limit and the 1 MB limit are named by
+  // the viewer's assessment. The scope is still stored, so a viewer the host renders anyway names the
+  // same cause, never another scope.
+  try { await workspace.check({ feature: requested.feature, ...changedRequest(changed, base) }); } catch (error) {
+    return failure('open_spectorque', error, 'The viewer was not opened, because the requested scope cannot be read');
+  }
   return { content: [{ type: 'text', text: 'SpecTorque viewer opened.' }] };
 });
 
 server.registerTool('assess_worktree', {
   description: 'Load a local assessment into the SpecTorque viewer.',
-  inputSchema: z.object({ feature: z.string().max(4096).nullable(), initial: z.boolean().optional(), changed: z.boolean().optional() }),
+  inputSchema: z.object({ feature: z.string().max(4096).nullable(), initial: z.boolean().optional(), ...scopedSelection }),
   annotations,
   _meta: { ui: { visibility: ['app'] } },
-}, async ({ feature, initial, changed }) => {
+}, async ({ feature, initial, changed, base }) => {
+  const isChanged = initial ? requested.changed : Boolean(changed);
+  const request = changedRequest(isChanged, initial ? requested.base : base);
   try {
-    const assessmentView = initial
-      ? await workspace.assess(requested.feature, { changed: requested.changed, base: requested.base })
-      : await workspace.assess(feature, { changed: Boolean(changed), base: changed ? requested.base : undefined });
+    const assessmentView = await workspace.assess(initial ? requested.feature : feature, request);
     return {
       content: [{ type: 'text', text: assessmentView.assessment ? 'Local assessment available in the viewer.' : 'Choose a feature in the viewer.' }],
-      _meta: { assessmentView: { ...assessmentView, changed: initial ? requested.changed : Boolean(changed) } },
+      _meta: { assessmentView: { ...assessmentView, changed: isChanged, ...request } },
     };
-  } catch {
-    return { isError: true, content: [{ type: 'text', text: 'The requested scope could not be assessed.' }] };
+  } catch (error) {
+    return failure('assess_worktree', error, 'The requested scope could not be assessed');
   }
 });
 
@@ -59,6 +90,7 @@ server.registerTool('preview_refinement', {
   description: 'Validate a proposed line replacement against the current local assessment.',
   inputSchema: z.object({
     feature: z.string().max(4096).nullable(),
+    ...scopedSelection,
     revision: z.string().regex(/^[a-f0-9]{64}$/),
     findingId: z.string().max(4096),
     replacement: z.string().max(20_000),
@@ -67,17 +99,17 @@ server.registerTool('preview_refinement', {
   _meta: { ui: { visibility: ['app'] } },
 }, async input => {
   try {
-    const proposal = await workspace.propose(input);
+    const proposal = await workspace.propose({ ...input, ...changedRequest(input.changed, input.base) });
     return {
       content: [{ type: 'text', text: 'Review preview available in the viewer.' }],
       _meta: { proposal },
     };
   } catch (error) {
-    return {
-      isError: true,
-      content: [{ type: 'text', text: 'The change could not be previewed.' }],
-      _meta: { stale: error instanceof StaleAssessmentError },
-    };
+    if (error instanceof ScopeError) return failure('preview_refinement', error, 'The change could not be previewed');
+    // A stale assessment is expected. Anything else (usually a rejected wording) is logged locally,
+    // since its text may carry paths, and the viewer keeps its wording hint.
+    if (!(error instanceof StaleAssessmentError)) console.error('SpecTorque preview_refinement:', error);
+    return { isError: true, content: [{ type: 'text', text: 'The change could not be previewed.' }], _meta: { stale: error instanceof StaleAssessmentError } };
   }
 });
 

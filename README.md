@@ -6,12 +6,15 @@
 
 <p align="center">
   <a href="https://github.com/jayanez/spec-torque/releases"><img src="https://img.shields.io/github/v/release/jayanez/spec-torque?include_prereleases&amp;label=release&amp;logo=github" alt="Latest GitHub release, including previews"></a>
+  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque/next?label=npm%20next&amp;logo=npm" alt="npm prerelease version of spectorque"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque"><img src="https://img.shields.io/badge/VS%20Code%20Marketplace-jayanez.spectorque-007ACC" alt="SpecTorque on the VS Code Marketplace"></a>
+  <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque"><img src="https://img.shields.io/badge/MCP%20Registry-io.github.jayanez%2Fspectorque-1f6feb" alt="Listed in the MCP Registry"></a>
   <a href="https://github.com/jayanez/spec-torque/actions/workflows/check.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/jayanez/spec-torque/check.yml?branch=develop&amp;label=Validate%20repository&amp;logo=githubactions&amp;logoColor=white" alt="Validate repository on develop"></a>
 </p>
 
 <p align="center">
-  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.3.0-173f4f" alt="Product version 0.3.0"></a>
-  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.16-196d83" alt="Engine version 0.1.16"></a>
+  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.3.2-173f4f" alt="Product version 0.3.2"></a>
+  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.21-196d83" alt="Engine version 0.1.21"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--1-196d83" alt="Rubric epic-heuristic-1"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
@@ -30,25 +33,47 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-030) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-030) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
+## Try it in one command
+
+From the root of a git repository that holds your specs (Node.js 22.20+):
+
+```bash
+npx -y spectorque serve --root .
+```
+
+It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the six read-only tools instead, add the MCP server in one line:
+
+```bash
+claude mcp add spectorque -- npx -y spectorque mcp
+```
+
+```bash
+codex mcp add spectorque -- npx -y spectorque mcp
+```
+
+Other MCP clients take the same command (`npx -y spectorque mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
+
 ## Install
 
-SpecTorque 0.3.0 is a **prerelease**: packages are published on the `next` channel until the [pilot's stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) passes. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis.
+SpecTorque 0.3.2 is a **prerelease**, published on the `next` channel until the [pilot's stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) passes. On npm, `latest` still points to 0.3.0, so install this prerelease by its exact version (as below) or with `spectorque@next`. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis.
 
 | Platform | Install | Then |
 |---|---|---|
 | **Claude Code** (CLI and Desktop Code tab) | `claude plugin marketplace add jayanez/spec-torque`<br>`claude plugin install spectorque@spectorque` | `/spectorque` |
-| **Codex** (CLI and Desktop) | `codex plugin marketplace add jayanez/spec-torque`<br>`codex plugin add spectorque@spectorque` | [Bind a trusted worktree](integrations/codex/README.md#install-and-bind-a-worktree), then `open_spectorque` |
-| **OpenCode** | Add `"opencode-spectorque@0.3.0"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
-| **Pi** | `pi install npm:pi-spectorque@0.3.0` | `/spectorque` |
+| **Codex** (CLI and Desktop) | `codex plugin marketplace add jayanez/spec-torque`<br>`codex plugin add spectorque@spectorque` | [Bind a worktree](integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` (inline viewer: Desktop only) |
+| **OpenCode** | Add `"opencode-spectorque@0.3.2"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
+| **Pi** | `pi install npm:pi-spectorque@0.3.2` | `/spectorque` |
 | **ThinkRail** (runs Pi) | Install the Pi package `pi-spectorque` from ThinkRail's extensions, or run the Pi command above | `/spectorque` in a trusted project |
 | **VS Code** | Extensions view → search **SpecTorque** → *Switch to Pre-Release*, or `code --install-extension jayanez.spectorque --pre-release` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | The VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*); the Open VSX listing follows once the `jayanez` namespace is approved. Installable, not yet qualified | Same command |
-| **Any MCP client** | `npx -y spectorque@0.3.0 mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the MCP Registry as `io.github.jayanez/spectorque` once published | Six read-only tools |
-| **Browser workbench / CLI** | `npx -y spectorque@0.3.0 serve --root .` | Open the printed loopback URL |
+| **Any MCP client** | `npx -y spectorque@0.3.2 mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Six read-only tools |
+| **Browser workbench / CLI** | `npx -y spectorque@0.3.2 serve --root .` | Open the printed loopback URL |
+
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). The Pi and ThinkRail galleries list `pi-spectorque` from npm. Open VSX follows once its namespace is approved.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -66,10 +91,23 @@ node dist/cli.js serve --root fixtures/en-draft
 
 Open the printed loopback URL. Select the finding for `FR-001`, jump to its source line, and review the suggested clarification. To use your own Markdown workspace, replace `fixtures/en-draft` with its path. The [EN/ES pilot walkthrough](docs/pilot.md) ([Spanish](docs/pilot.es.md)) covers review and export step by step.
 
+## What's new in 0.3.2
+
+- **Pilot fixes:** when **Review difference** refuses a proposed change, the workbench now says why, next to the button. The pilot guides explain how to read the score out of 30 and list the known limits of this version.
+- **Faster on pathological input:** five engine patterns now run in linear time, so very long runs of spaces, digits or repeated words no longer stall an analysis. Results are identical.
+- Engine 0.1.21 and rubric `epic-heuristic-1` are unchanged. See the [changelog](CHANGELOG.md).
+
+## What's new in 0.3.1
+
+- **The same "Changed on this branch" everywhere:** VS Code, Codex and the workbench hand-off from the Claude pane and OpenCode now read every feature changed on the branch, as `--changed` does; `serve --changed [--base rev]` and a VS Code base choice are new.
+- **Errors that say what happened:** an unknown `--feature` stops instead of opening everything, base advice works as written, and Codex names the cause (git, base, limit, feature, configuration, depth, size) without exposing paths. A feature is an ID with an active specification in every host; read a plan-only folder with `--path`.
+- **A fully Spanish workbench interface:** typed EN/ES catalogs for every interface string, including error banners, the review and export pages and Builder. Engine findings stay English until a later release.
+- Engine 0.1.21 and rubric `epic-heuristic-1` are unchanged. See the [changelog](CHANGELOG.md).
+
 ## What's new in 0.3.0
 
 - **Native marketplace installs** for Claude Code and Codex (this repository is a marketplace for both), npm packages for OpenCode, Pi and ThinkRail, and the VS Code Marketplace for editors (Open VSX once its namespace is approved). One [release workflow](.github/workflows/release.yml) publishes them all from one commit with npm provenance.
-- **Engine 0.1.16** after the 0.2.x precision series: requirement IDs count only in a defining position (H3a), hard-wrapped continuations stay with their item (H5a), acceptance scenarios and validation tables count as verification evidence (H6, H6a), plan-local `R-n` labels and references qualified by another specification are no longer reported as undefined (H8, H9), demonstratives no longer read as pronoun subjects (H85), and Spec Kit `checklists/` are review context, not requirements (H7a). Each change went through the pre-registered replay, and those from engine 0.1.10 on show no change in corpus predictions; see [precision decisions](docs/precision-decisions.md).
+- **Engine 0.1.21** after the 0.2.x precision series, H106, H104a, H92a, H52 and H52c-a: requirement IDs count only in a defining position (H3a), hard-wrapped continuations stay with their item (H5a), acceptance scenarios and validation tables count as verification evidence (H6, H6a), plan-local `R-n` labels and references qualified by another specification are no longer reported as undefined (H8, H9), demonstratives no longer read as pronoun subjects (H85), and Spec Kit `checklists/` are review context, not requirements (H7a), and a labeled `Dependencies: T001` field counts for P1.3 (H106), and actors named by role (developer, operator, maintainer…) count for P2.1 and C1.1 when they act on the product, not on the spec (H104a), and the templates that Spec Kit and Spec Kitty install under `.specify/` and `.kittify/` are no longer discovered, listed or scored (H92a), and a specification heading that carries a requirement ID (`### REQ-001 — …`) counts as an identified requirement for I1.2 and I2.2 even when only scenario steps follow it (H52), and a scenario step that carries a modal (`- THEN the system SHALL lock the account`) is a requirement line (H52c-a). Each change went through the pre-registered replay, and those from engine 0.1.10 on show no change in corpus predictions; see [precision decisions](docs/precision-decisions.md).
 - **Work-tree-scoped discovery** with feature, folder and changed-on-branch scopes in every host, a shared presentation layer so every panel shows the same title, summary, finding card and disclaimer, and a refined workbench with collapsible, resizable panels.
 - **One product version** across the CLI, every host package, the catalogs and the citation, checked in CI. See the [changelog](CHANGELOG.md) and the [versioning policy](docs/releases.md#versioning-and-releases).
 
@@ -127,7 +165,7 @@ Answer guided questions to turn a project brief into a spec, plan and tasks.
 <details>
 <summary><strong>History</strong></summary>
 
-Revisit earlier assessments, check their revision and rubric version, and export the report you need.
+Revisit earlier assessments, check their revision and rubric version, and export the report you need. The analysis view compares an assessment only with an earlier one of the same documents, so another feature or the changed set of the same work tree is never shown as its previous assessment.
 
 [![Assessment history showing revisions and rubric versions](docs/assets/workbench/history.jpg)](docs/assets/workbench/history.jpg)
 
@@ -167,7 +205,7 @@ Install the plugin from the marketplace, start a session in the Code tab, then r
 <details>
 <summary><strong>Codex</strong> · inline viewer</summary>
 
-The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening it in Codex Desktop takes one model turn. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](docs/assets/panels/codex-desktop.jpg)
+Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](docs/assets/panels/codex-desktop.jpg)
 
 [![SpecTorque 0.3.0 inline viewer with the summary, dimensions, finding card and change preview](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
 
@@ -230,7 +268,7 @@ One deterministic TypeScript engine (`src/core`) runs in Node and the browser. T
 3. **Recognize requirements.** Normative words are recognized as whole words in English and Spanish (`MUST`, `SHALL`, `DEBE`, `DEBERÁ`…), keeping obligation, recommendation and permission apart. An ID defines a requirement only in a defining position; a hard-wrapped line belongs to the item it continues. [Normative recognition](docs/normative-recognition.md) · [Requirement classification](docs/requirement-classification.md)
 4. **Resolve references.** Plan and task references resolve inside the selected feature's ID namespace. Plan-local labels and references qualified by another specification are not reported as undefined.
 5. **Check 40 practices.** Explainable line and document rules for the 40 EPIC practices produce findings with the exact path, line and text as evidence. Each practice is supported, partial, missing, not applicable or unknown.
-6. **Score ten dimensions.** Supported = 1, partial = 0.5, missing = 0, averaged per dimension and rounded to 0–3. An unknown practice leaves its dimension unscored, and the /30 total appears only when every dimension is known. The assessment carries the engine and rubric versions and a SHA-256 revision of its inputs.
+6. **Score ten dimensions.** Supported = 1, partial = 0.5, missing = 0, averaged per dimension and rounded to 0–3. An unknown practice leaves its dimension unscored, and the /30 total appears only when every dimension is known. Most practices stop at partial, so the highest reachable total for a full scope is **20/30**; reports and summaries show it next to the score ([why](docs/rubric.md#scoring-and-the-reachable-maximum)). The assessment carries the engine and rubric versions and a SHA-256 revision of its inputs.
 7. **Refine with review.** A clarification question is offered only when the cited wording identifies a decision. A proposal changes one line, must preserve requirement IDs, quantities, obligations and negative clauses, is bound to the source hash, and is written only after explicit human approval. MCP never writes files.
 
 Precision changes follow a pre-registered replay against a frozen comparator and a labeled EN/ES corpus before they ship. [Architecture](docs/architecture.md) · [Rubric](docs/rubric.md) · [Precision method](docs/research.md#precision-method)
@@ -257,7 +295,7 @@ node dist/cli.js create --answers fixtures/builder-en.json
 node dist/cli.js mcp
 ```
 
-For CI, opt into policies such as `--require-complete`, `--fail-on-open` or `--min 23`. An unknown total fails the minimum-score check. Use `npm run check` and `npm run package:integrations` to verify a source checkout.
+For CI, opt into policies such as `--require-complete`, `--fail-on-open` or `--min 18`. Choose a minimum at or below the reachable 20; a higher one can never pass. An unknown total fails the minimum-score check. Use `npm run check` and `npm run package:integrations` to verify a source checkout.
 
 [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Roadmap](docs/roadmap.md) · [Contributing](CONTRIBUTING.md) · [Español](docs/es.md)
 

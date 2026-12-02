@@ -1,0 +1,39 @@
+// Markup at the start of a line, matched in linear time.
+//
+// As single regexes, these patterns let a leading `\s*` (or a marker's trailing whitespace) and a
+// later optional whitespace run split the same run in every way whenever the rest failed, which took
+// quadratic time on a long whitespace line (about 60 s on 200,000 characters). The split never changes
+// the result: each optional part starts with a character that the parts after it cannot start with
+// (whitespace, `#`, `>`, a list marker followed by whitespace, `[`), so the rest can only begin where
+// every part has matched greedily. Every part is optional, so the greedy prefix always matches; it is
+// matched once and the rest is read at its end only.
+
+// H3a (#83): an ID defines a requirement only in a defining position: first on the line after an
+// optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
+// IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
+const definingPrefix = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*/i;
+const leadingId = /(?:FR|NFR|REQ|R)-\d+(?!\.\d)\b/iy;
+
+/** The requirement ID in a line's defining position, as written, or undefined when there is none. */
+export function definingId(text: string): string | undefined {
+  leadingId.lastIndex = definingPrefix.exec(text)![0].length;
+  return leadingId.exec(text)?.[0];
+}
+
+/** The requirement ID a line defines, upper-cased. */
+export const definedId = (text: string) => definingId(text)?.toUpperCase();
+
+// H104a (#104): quote, list, checkbox and bold markup before a role subject.
+const markupPrefix = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*/iu;
+
+/**
+ * Matches a sticky pattern right after the line's leading markup; the match ends where the single
+ * pattern `markup + rest` ended, with the same groups. The rest must not be able to start with
+ * whitespace, `>`, `[` or a digit. It may start with `**` or `__`: the markup's bold is optional, and a
+ * list `*` needs whitespace after it, so the rest then reads the same bold.
+ */
+export function afterMarkup(text: string, rest: RegExp): RegExpExecArray | null {
+  if (!rest.sticky) throw new TypeError('afterMarkup needs a sticky (y) pattern.');
+  rest.lastIndex = markupPrefix.exec(text)![0].length;
+  return rest.exec(text);
+}

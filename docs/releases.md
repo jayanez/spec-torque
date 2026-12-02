@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.3.0 is the current **prerelease**. It is published to npm under the `next` dist-tag, to the VS Code Marketplace as a pre-release (Open VSX follows once the `jayanez` namespace is approved), and as a GitHub pre-release, until the [stable candidate gate](pilot-operations.md#stable-candidate-gate) passes. Earlier previews remain available: [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.3.2 is the current **prerelease**. It is published to npm under the `next` dist-tag, to the VS Code Marketplace as a pre-release (Open VSX follows once the `jayanez` namespace is approved), and as a GitHub pre-release, until the [stable candidate gate](pilot-operations.md#stable-candidate-gate) passes. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -8,13 +8,13 @@ SpecTorque 0.3.0 is the current **prerelease**. It is published to npm under the
 |---|---|---|
 | CLI, browser workbench, any MCP client | `spectorque` | `npx -y spectorque@<version> serve --root .` or `npx -y spectorque@<version> mcp` |
 | Claude Code (CLI and Desktop) | `spectorque-claude` through `.claude-plugin/marketplace.json` | `claude plugin marketplace add jayanez/spec-torque`, then `claude plugin install spectorque@spectorque` |
-| Codex (CLI and Desktop) | `spectorque-codex` through `.agents/plugins/marketplace.json` | `codex plugin marketplace add jayanez/spec-torque`, then `codex plugin add spectorque@spectorque` and [bind a worktree](../integrations/codex/README.md#install-and-bind-a-worktree) |
+| Codex (CLI and Desktop) | `spectorque-codex` through `.agents/plugins/marketplace.json` | `codex plugin marketplace add jayanez/spec-torque`, then `codex plugin add spectorque@spectorque` and [bind a worktree](../integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` |
 | OpenCode | `opencode-spectorque` | Add `"opencode-spectorque@<version>"` to `plugins` in `~/.config/opencode/cli.json` |
 | Pi and ThinkRail | `pi-spectorque` | `pi install npm:pi-spectorque@<version>` |
 | VS Code | `jayanez.spectorque` | Marketplace, *Switch to Pre-Release*; or `code --install-extension jayanez.spectorque --pre-release` |
 | Cursor, Windsurf, VSCodium | `spectorque-<version>.vsix` from the GitHub release; `jayanez/spectorque` on Open VSX once the namespace is approved | *Install from VSIX…* (installable, not yet qualified) |
 
-`<version>` is the release you install, `0.3.0` for this prerelease. The two catalogs pin the npm version they install, so a catalog update is the upgrade path for Claude Code and Codex.
+`<version>` is the release you install, `0.3.2` for this prerelease. The two catalogs pin the npm version they install, so a catalog update is the upgrade path for Claude Code and Codex.
 
 ## Install from release assets
 
@@ -50,6 +50,8 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 2. Merge through review with `npm run check` green.
 3. The maintainer tags `v<version>` on the merged commit. The tag, publication and issue closure each need maintainer authorization.
 4. [`release.yml`](../.github/workflows/release.yml) checks that the tag matches the version, builds every package, archive and the VSIX, writes `SHA256SUMS`, publishes to npm with provenance, publishes the VSIX to both editor registries, publishes `server.json` to the MCP Registry and creates the GitHub release. A manual run is a dry run by default. Account setup is in [publishing](publishing.md).
+
+For Codex upgrades, regenerate the project MCP block and workbench environment action so they use the new installed path. [Codex update and removal](../integrations/codex/README.md#update-and-remove)
 
 **Current and historical documents.** Install instructions in the README, this page, [integrations](integrations.md), the [Spanish guide](es.md) and the host READMEs describe the current version and are updated every release; `tests/docs.test.ts` rejects a stale product version there. Qualification records ([compatibility](compatibility.md), [host qualification](host-common-qualification.md), [Codex Desktop probe](codex-desktop-probe.md), the precision pages and past changelog entries) are evidence for the exact version they name. They are never rewritten; a new observation adds a row.
 

@@ -6,7 +6,7 @@ export const CHANGED = 'Changed on this branch';
 
 export const titleLine = (version, name) => 'SpecTorque' + (version ? ' ' + version : '') + (name ? ' · ' + name : '');
 const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
-export const scoreText = a => a.summary.score === null ? 'Incomplete assessment' : a.summary.score + '/' + a.summary.maximum;
+export const scoreText = a => a.summary.score === null ? 'Incomplete assessment' : a.summary.score + '/' + a.summary.maximum + ' (highest reachable ' + a.summary.reachable + ')';
 export const summaryLine = a => [scoreText(a), count(a.findings.length, 'finding', 'findings'),
   count(a.decisions.length, 'open decision', 'open decisions'), 'engine ' + a.engineVersion].join(' · ');
 export const dimensionsLine = a => a.dimensions.map(d => d.id + ' ' + (d.score === null ? '—' : d.score + '/3')).join('   ');
@@ -31,10 +31,14 @@ export const scopeValue = value => !value ? undefined : value.kind === 'feature'
 export const valueScope = value => value === 'all' ? { kind: 'all' } : value === 'changed' ? { kind: 'changed' }
   : value.startsWith('c:') ? { kind: 'changed', base: value.slice(2) } : value.startsWith('p:') ? { kind: 'path', path: value.slice(2) }
   : { kind: 'feature', id: value.slice(2) };
+// CLI scope options, and the part of a scope the workbench opens on, as in host-scope.ts.
+export const scopeArgs = value => value.kind === 'feature' ? ['--feature', value.id] : value.kind === 'path' ? ['--path', value.path]
+  : value.kind === 'changed' ? ['--changed', ...(value.base ? ['--base', value.base] : [])] : [];
+export const workbenchScope = value => value?.kind === 'feature' || value?.kind === 'changed' ? value : { kind: 'all' };
 export const replacementLabel = line => 'Proposed replacement for line ' + line;
 export function workbenchUrl(url) {
   const parsed = new URL(url);
   if (parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') parsed.hostname = 'localhost';
   return parsed.toString();
 }
-export const workbenchLine = (url, feature) => 'Workbench: ' + workbenchUrl(url) + (feature ? ' — opens on ' + feature : '');
+export const workbenchLine = (url, opensOn) => 'Workbench: ' + workbenchUrl(url) + (opensOn ? ' — opens on ' + opensOn : '');

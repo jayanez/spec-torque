@@ -1,6 +1,7 @@
 import { PRODUCT_VERSION } from '../../src/version.js';
 import { fitsReadLimit, READ_LIMIT } from '../../src/core/artifacts.js';
 import { DISCLAIMER, LABELS, dimensionsLine, findingCard, replacementLabel, summaryLine, titleLine } from '../../src/core/presentation.js';
+import { spanishLine } from './spanish.js';
 import type { Assessment, Evidence, Finding, PatchProposal } from '../../src/core/types.js';
 
 interface AssessmentView {
@@ -11,9 +12,13 @@ interface AssessmentView {
   total: number;
   /** Whether the feature list is narrowed to features changed on the branch. */
   changed: boolean;
+  /** The base revision the changed set was read against, when the viewer was opened with one. */
+  base?: string;
   assessment: Assessment | null;
 }
 type LoadedView = AssessmentView & { assessment: Assessment };
+// Without a feature, a changed view assesses every changed feature; previews and packets name that set.
+const changedPacket = (view: AssessmentView) => view.changed && view.feature === null ? { changed: true, ...(view.base ? { base: view.base } : {}) } : {};
 const SHOWN = 12;
 // Select values besides a feature ID: '' for All documents (or the feature prompt), and the branch's changes.
 const CHANGED = ':changed';
@@ -37,11 +42,6 @@ let isSpanish = navigator.language.toLowerCase().startsWith('es');
 
 function label(en: string, es: string) { return isSpanish ? es : en; }
 
-// The shared English presentation text, with its fixed prefixes translated for the Spanish view.
-const spanishLine = (line: string) => line
-  .replace(/^Finding (\d+) of (\d+)/, 'Hallazgo $1 de $2').replace(/^Evidence: /, 'Evidencia: ').replace(/^Fix: /, 'Corrección: ')
-  .replace(/^Incomplete assessment/, 'Evaluación incompleta').replace(/ (\d+) findings?/, (_, n) => ` ${n} hallazgo${n === '1' ? '' : 's'}`)
-  .replace(/ (\d+) open decisions?/, (_, n) => ` ${n} decisi${n === '1' ? 'ón pendiente' : 'ones pendientes'}`).replace(/ · engine /, ' · motor ');
 const localized = (line: string) => isSpanish ? spanishLine(line) : line;
 
 function send(message: Record<string, unknown>) {
@@ -117,11 +117,13 @@ function refinement(view: LoadedView, finding: Finding) {
     diff.replaceChildren();
     feedback.hidden = false;
     feedback.textContent = label('Validating replacement…', 'Validando el texto…');
+    let cause: unknown;
     try {
       const result = await request('tools/call', {
         name: 'preview_refinement',
-        arguments: { feature: view.feature, revision: view.assessment.id, findingId: finding.id, replacement: input.value },
-      }) as { isError?: boolean; _meta?: { proposal?: PatchProposal; stale?: boolean } };
+        arguments: { feature: view.feature, ...changedPacket(view), revision: view.assessment.id, findingId: finding.id, replacement: input.value },
+      }) as { isError?: boolean; _meta?: { proposal?: PatchProposal; stale?: boolean; scopeError?: unknown } };
+      cause = result?._meta?.scopeError;
       if (result?._meta?.stale) {
         feedback.textContent = label('The assessment changed. Refresh before reviewing this edit.', 'La evaluación cambió. Actualiza antes de revisar este cambio.');
         return;
@@ -136,7 +138,7 @@ function refinement(view: LoadedView, finding: Finding) {
       const packet = element('textarea');
       packet.readOnly = true;
       packet.rows = 3;
-      packet.value = JSON.stringify({ root: view.root, feature: view.feature, revision: view.assessment.id, findingId: finding.id, proposal });
+      packet.value = JSON.stringify({ root: view.root, feature: view.feature, ...changedPacket(view), revision: view.assessment.id, findingId: finding.id, proposal });
       const packetField = element('label', label('Review data', 'Datos de revisión'));
       packetField.append(packet);
       transfer.append(
@@ -152,7 +154,8 @@ function refinement(view: LoadedView, finding: Finding) {
       );
       feedback.textContent = label('Preview ready. The file is unchanged.', 'Vista previa lista. El archivo sigue intacto.');
     } catch {
-      feedback.textContent = label('Could not preview this wording. Check that the replacement preserves the requirement.', 'No se pudo previsualizar el texto. Comprueba que el cambio conserva el requisito.');
+      // A scope that can no longer be read is named; otherwise the wording itself was rejected.
+      feedback.textContent = failureText(cause, ['Could not preview this wording. Check that the replacement preserves the requirement.', 'No se pudo previsualizar el texto. Comprueba que el cambio conserva el requisito.']);
     } finally {
       input.disabled = false;
       preview.disabled = false;
@@ -170,6 +173,7 @@ function exportControls(view: LoadedView) {
   packet.value = JSON.stringify({
     root: view.root,
     feature: view.feature,
+    ...changedPacket(view),
     revision: view.assessment.id,
     createdAt: view.assessment.createdAt,
   });
@@ -219,7 +223,8 @@ function draw(view: AssessmentView) {
   if (!view.assessment) {
     report.replaceChildren(element('p', view.changed
       ? (view.features.length
-        ? label(view.features.length + ' features changed on this branch. Choose one.', view.features.length + ' funcionalidades cambiadas en esta rama. Elige una.')
+        ? label('The ' + view.features.length + ' features changed on this branch have more than ' + READ_LIMIT + ' documents. Choose one.',
+          'Las ' + view.features.length + ' funcionalidades cambiadas en esta rama tienen más de ' + READ_LIMIT + ' documentos. Elige una.')
         : label('No feature changed on this branch.', 'Ninguna funcionalidad cambió en esta rama.'))
       : label('This worktree has ' + view.total + ' documents, more than ' + READ_LIMIT + ' assessed at once. Choose a feature.',
         'Este worktree tiene ' + view.total + ' documentos, más de ' + READ_LIMIT + ' a la vez. Elige una funcionalidad.')));
@@ -307,17 +312,34 @@ function observeSize() {
   }).observe(main);
 }
 
+// Why the server could not assess the scope, by the cause it names (ScopeError reason), in [English, Spanish].
+const FAILURES: Record<string, [string, string]> = {
+  git: ['Changed on this branch needs a git work tree. Refresh to list the features.', 'Cambiado en esta rama necesita un work tree de git. Actualiza para ver las funcionalidades.'],
+  base: ['The base branch is missing or unusable: no origin/HEAD, an invalid revision, or no history shared with this branch. Refresh to list the features, or reopen the viewer with another base, for example $spec-view changed develop.',
+    'La rama base falta o no se puede usar: no hay origin/HEAD, la revisión no es válida o no comparte historial con esta rama. Actualiza para ver las funcionalidades, o vuelve a abrir el visor con otra base, por ejemplo $spec-view changed develop.'],
+  limit: ['This scope has more than ' + READ_LIMIT + ' documents. Choose a smaller scope or refresh.', 'Este alcance tiene más de ' + READ_LIMIT + ' documentos. Elige un alcance menor o actualiza.'],
+  feature: ['The selected feature is not in this worktree. Refresh to list the features.', 'La funcionalidad seleccionada no está en este worktree. Actualiza para ver las funcionalidades.'],
+  config: ['The worktree configuration in .spectorque.json is invalid. Fix it, then refresh.', 'La configuración del worktree en .spectorque.json no es válida. Corrígela y actualiza.'],
+  depth: ['The worktree has folders nested too deeply to read. Move the documents higher, then refresh.', 'El worktree tiene carpetas anidadas a demasiada profundidad para leerlas. Sube los documentos de nivel y actualiza.'],
+  size: ['This scope contains a document larger than 1 MB, which is not read. Choose another scope or refresh.', 'Este alcance contiene un documento de más de 1 MB, que no se lee. Elige otro alcance o actualiza.'],
+};
+const LOAD_FAILED: [string, string] = ['Could not load the assessment. Select a scope or refresh.', 'No se pudo cargar la evaluación. Selecciona un alcance o actualiza.'];
+/** The text for a scope cause the server named, else the fallback. */
+const failureText = (cause: unknown, fallback = LOAD_FAILED) => label(...(typeof cause === 'string' && Object.hasOwn(FAILURES, cause) ? FAILURES[cause] : fallback));
+
 async function load(selected: string | null, initial = false) {
   scope.disabled = true;
   refresh.disabled = true;
   report.replaceChildren();
   status.classList.remove('screen-reader-only');
   status.textContent = label('Assessing local documents…', 'Analizando documentos locales…');
+  let cause: unknown;
   try {
-    const result = await request('tools/call', { name: 'assess_worktree', arguments: initial ? { feature: null, initial: true } : { feature: selected, changed: changedMode } }) as {
+    const result = await request('tools/call', { name: 'assess_worktree', arguments: initial ? { feature: null, initial: true } : { feature: selected, changed: changedMode, ...(changedMode && current?.base ? { base: current.base } : {}) } }) as {
       isError?: boolean;
-      _meta?: { assessmentView?: AssessmentView };
+      _meta?: { assessmentView?: AssessmentView; scopeError?: unknown };
     };
+    cause = result?._meta?.scopeError;
     const view = result?._meta?.assessmentView;
     if (result?.isError || !view || typeof view.root !== 'string' || !Array.isArray(view.features) || typeof view.total !== 'number' || (view.assessment !== null && typeof view.assessment?.id !== 'string')) throw new Error('Invalid assessment response');
     draw(view);
@@ -325,7 +347,7 @@ async function load(selected: string | null, initial = false) {
     status.textContent = view.assessment ? label('Assessment loaded.', 'Evaluación cargada.') : label('Choose a feature to assess.', 'Elige una funcionalidad para analizar.');
   } catch {
     scope.value = feature ?? '';
-    status.textContent = label('Could not load the assessment. Select a scope or refresh.', 'No se pudo cargar la evaluación. Selecciona un alcance o actualiza.');
+    status.textContent = failureText(cause);
   } finally {
     scope.disabled = false;
     refresh.disabled = false;

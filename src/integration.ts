@@ -1,6 +1,7 @@
 import { analyze } from './core/analyze.js';
 import { discoverWorkspace } from './node/workspace.js';
 import { startServer } from './node/server.js';
+import { scopeRequest, workbenchScope, type HostScope } from './node/host-scope.js';
 import { PRODUCT_VERSION } from './version.js';
 import { findingChoice, summaryLine, titleLine } from './core/presentation.js';
 import type { Assessment } from './core/types.js';
@@ -11,7 +12,8 @@ export const dimensionLines = (a: Assessment) => a.dimensions.map(d => `${d.id.p
 export function terminalSummary(a: Assessment): string[] {
   return [titleLine(PRODUCT_VERSION, a.name), summaryLine(a), '', ...dimensionLines(a), '', ...a.findings.slice(0, 12).map((f, i) => `${findingChoice(a, i)} · ${f.message}`)];
 }
-export async function openWorkbench(root: string, feature: string | null = null) { return startServer(root, 0, feature); }
+/** Starts the common workbench on the part of a host scope it can open: a feature, the changed set, or everything. */
+export async function openWorkbench(root: string, scope?: HostScope) { return startServer(root, 0, scopeRequest(workbenchScope(scope))); }
 export { analyze } from './core/analyze.js';
 export { contentHash, listFeatures, selectFeature } from './core/artifacts.js';
 export { createProposal } from './core/refine.js';

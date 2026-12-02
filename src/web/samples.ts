@@ -1,6 +1,7 @@
 import { classifyArtifact } from '../core/artifacts.js';
-import type { ArtifactSet } from '../core/types.js';
-export function sampleSet(strong = false, spanish = false): ArtifactSet {
+import type { ArtifactSet, Language } from '../core/types.js';
+export function sampleSet(strong = false, language: Language = 'en'): ArtifactSet {
+  const spanish = language === 'es';
   if (!strong) return { name: spanish ? 'Reservas · borrador' : 'Booking · first draft', artifacts: [classifyArtifact('specs/booking/spec.md', spanish
     ? '# Reservas\n\nLos visitantes reservan salas.\n\nFR-001: El sistema DEBE ser rápido.\nFR-002: Los administradores DEBEN gestionar usuarios, reservas, etcétera.\nFR-003: Esto DEBE enviar notificaciones cuando sea necesario.\n\n## Fuera de alcance\nEl sistema NO DEBE almacenar datos de pago.\n'
     : '# Room booking\n\nVisitors reserve meeting rooms.\n\nFR-001: The system MUST be fast.\nFR-002: Administrators MUST manage users, bookings, etc.\nFR-003: It MUST send notifications as needed.\n\n## Out of scope\nThe system MUST NOT store payment data.\n')] };
@@ -13,4 +14,4 @@ export function sampleSet(strong = false, spanish = false): ArtifactSet {
 
 const names: Record<string, string> = { 'Booking · artifact set': 'Reservas · conjunto de documentos', 'Booking · first draft': 'Reservas · borrador' };
 /** A sample's name in the view's language; other names are returned unchanged. */
-export const sampleName = (name: string, spanish: boolean) => spanish ? names[name] ?? name : Object.entries(names).find(([, es]) => es === name)?.[0] ?? name;
+export const sampleName = (name: string, language: Language) => language === 'es' ? names[name] ?? name : Object.entries(names).find(([, es]) => es === name)?.[0] ?? name;

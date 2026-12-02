@@ -9,18 +9,20 @@ import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
 import { buildArtifacts } from '../core/builder.js';
 import { createProposal, applyProposal } from '../core/refine.js';
-import { indexWorkspace } from './scope.js';
-import { discoverWorkspace, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
+import { changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
+import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
 import { bindWorkspace } from './scoped-review.js';
-import { parseSet, builderSchema, proposalSchema, rewriteSchema, scopedExportSchema } from './schemas.js';
+import { ArchiveError } from '../web/archive.js';
+import { parseSet, builderSchema, proposalSchema, rewriteSchema, scopedExportSchema, scopedSelection } from './schemas.js';
 const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 class RequestTooLarge extends Error {}
 const scopedReviewSchema = z.object({
   root: z.string().min(1).max(32768),
   feature: z.string().max(4096).nullable(),
+  ...scopedSelection,
   revision: z.string().regex(/^[a-f0-9]{64}$/),
   findingId: z.string().min(1).max(4096),
   proposal: proposalSchema,
@@ -30,7 +32,25 @@ async function body(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) { size += chunk.length; if (size > 6_000_000) throw new RequestTooLarge('Request exceeds 6 MB.'); chunks.push(Buffer.from(chunk)); }
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
 }
-export async function startServer(root: string, requestedPort = 4317, preselected: string | null = null) {
+/** What the workbench opens on: one feature, the features changed on the branch, or (empty) the whole work tree. */
+export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
+/**
+ * The JSON body of a failed request. A scope or archive error also names its cause as a stable code,
+ * so the workbench can act on it or translate it rather than depend on the English wording.
+ */
+export function errorBody(error: unknown): { error: string; reason?: string } {
+  const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
+  const reason = error instanceof ScopeError ? error.reason : error instanceof ArchiveError ? error.code : undefined;
+  return { error: message, ...(reason ? { reason } : {}) };
+}
+
+export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}) {
+  checkScopeRequest(preselected);
+  const changed = Boolean(preselected.changed);
+  // Fail at start, not on the first browser read, for an unknown feature or without git or a usable
+  // base. An empty changed set is not an error here: the branch can still change while the server runs.
+  if (preselected.feature != null) checkFeature(await indexWorkspace(root), preselected.feature);
+  if (changed) await changedPaths(root, preselected.base);
   const token = randomBytes(32).toString('hex');
   const builtWeb = new URL('../web-dist/', import.meta.url);
   const webRoot = resolve(fileURLToPath(existsSync(new URL('index.html', builtWeb)) ? builtWeb : new URL('../../web-dist/', import.meta.url)));
@@ -53,12 +73,18 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
         if (req.method === 'GET' && url.pathname === '/api/features') {
           const index = await indexWorkspace(root);
-          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: preselected !== null && index.features.some(f => f.id === preselected) ? preselected : null }); return;
+          // A preselected feature that has since vanished stays named, so its read fails visibly instead of widening to the whole tree.
+          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: preselected.feature ?? null, changed }); return;
         }
         if (req.method === 'GET' && url.pathname === '/api/workspace') {
           const feature = url.searchParams.get('feature');
           const index = await indexWorkspace(root);
-          if (feature !== null && !index.entries.some(a => a.featureId === feature && a.role !== 'instructions')) { send(400, { error: 'The selected feature is unavailable. Refresh the workspace.' }); return; }
+          // The changed set is the one the server was started for, against its base; a client cannot pick a revision.
+          if (url.searchParams.get('changed') === '1') {
+            checkScopeRequest({ feature, changed: true });
+            send(200, await readScope(index, { changed: true, base: preselected.base })); return;
+          }
+          if (feature !== null && !hasFeature(index.features, feature)) { throw new ScopeError('feature', `${feature} is no longer in this work tree. Choose another feature or reload the workspace.`); }
           send(200, await discoverWorkspace(root, feature === null ? {} : { feature }, index)); return;
         }
         if (req.method !== 'POST') { send(405, { error: 'Method not allowed.' }); return; }
@@ -125,8 +151,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       res.writeHead(200, { 'Content-Type': mime[extname(target)] ?? 'application/octet-stream' });
       res.end(req.method === 'HEAD' ? undefined : content);
     } catch (error) {
-      const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
-      send(error instanceof RequestTooLarge ? 413 : (error as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 400, { error: message });
+      send(error instanceof RequestTooLarge ? 413 : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 404 : 400, errorBody(error));
     }
   });
   await new Promise<void>((resolveListen, reject) => { server.once('error', reject); server.listen(requestedPort, '127.0.0.1', () => { server.off('error', reject); resolveListen(); }); });

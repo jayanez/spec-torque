@@ -1,9 +1,34 @@
 import * as vscode from 'vscode';
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { join } from 'node:path';
-import { chromium, type Frame } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { chromium, type Browser, type Frame } from 'playwright';
+import { LABELS } from '../../../src/core/presentation.js';
+import { indexWorkspace } from '../../../src/node/scope.js';
+import { readScope } from '../../../src/node/workspace.js';
+
+/** The webview's loopback workbench frame, other than one already seen. */
+async function workbenchFrame(browser: Browser, except = ''): Promise<Frame | undefined> {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    for (const context of browser.contexts()) for (const page of context.pages()) {
+      const frame = page.frames().find(f => /^http:\/\/127\.0\.0\.1:\d+\//.test(f.url()) && new URL(f.url()).origin !== except);
+      if (frame) return frame;
+    }
+    await new Promise(done => setTimeout(done, 100));
+  }
+  return undefined;
+}
+
+/** The workbench's listed files, once they match `expected` or after 15 s. */
+async function listedFiles(frame: Frame, expected: string[]): Promise<(string | null)[]> {
+  const listed = () => frame.locator('.file-list button').evaluateAll(buttons => buttons.map(b => b.getAttribute('title')));
+  const deadline = Date.now() + 15_000;
+  while (JSON.stringify(await listed()) !== JSON.stringify(expected) && Date.now() < deadline) await new Promise(done => setTimeout(done, 100));
+  return listed();
+}
 
 export async function run() {
   const extension = vscode.extensions.getExtension('jayanez.spectorque');
@@ -32,15 +57,7 @@ export async function run() {
   let url = '';
   try {
     await vscode.commands.executeCommand('spectorque.review');
-    const deadline = Date.now() + 20_000;
-    let frame: Frame | undefined;
-    while (!frame && Date.now() < deadline) {
-      for (const context of browser.contexts()) for (const page of context.pages()) {
-        frame = page.frames().find(f => /^http:\/\/127\.0\.0\.1:\d+\//.test(f.url()));
-        if (frame) break;
-      }
-      if (!frame) await new Promise(done => setTimeout(done, 100));
-    }
+    const frame = await workbenchFrame(browser);
     await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'frames.json'), JSON.stringify(browser.contexts().flatMap(c => c.pages().flatMap(p => p.frames().map(f => f.url()))), null, 2));
     assert.ok(frame, 'The actual webview must load its loopback workbench (including CSP).');
     url = new URL(frame.url()).origin;
@@ -84,6 +101,44 @@ export async function run() {
       if (!stopped) await new Promise(done => setTimeout(done, 50));
     }
     assert.equal(stopped, true, 'Disposing the panel stops the actual loopback server.');
-    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, node: process.version, platform: process.platform, installedVsix: extension.extensionPath.includes('extensions'), codexSidebarVersion: codexVersion ?? null, panelRendered: true, rejected: true, applied: true, exported: true, singletonPanel: true, serverStopped: true, limits: 'Installed VSIX in an isolated trusted extension test host. Optional Codex coexistence activates its isolated sidebar without submitting a turn; it establishes no authenticated workflow. Other OS remain unqualified.' }, null, 2));
+    // "Changed on this branch" opens the workbench on every changed feature together, as --changed
+    // does in the other hosts, instead of asking for one of them.
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: root });
+    git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'base');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+    for (const id of ['payments', 'refunds']) {
+      await mkdir(join(root, 'specs', id), { recursive: true });
+      await writeFile(join(root, 'specs', id, 'spec.md'), `# ${id}\n\n- FR-001: The system MUST be fast.\n`);
+    }
+    const expected = (await readScope(await indexWorkspace(root), { changed: true })).artifacts.map(a => a.path);
+    assert.deepEqual(expected, ['specs/payments/spec.md', 'specs/refunds/spec.md']);
+    const workbench = frame.page();
+    const review = vscode.commands.executeCommand('spectorque.review');
+    const pick = workbench.locator('.quick-input-widget input');
+    await pick.fill(LABELS.changed);
+    await workbench.locator('.quick-input-widget .monaco-list-row', { hasText: LABELS.changed }).first().waitFor();
+    await pick.press('Enter');
+    // Before #93 a second QuickPick asked for one of the changed features; nothing may ask now.
+    await Promise.race([review, new Promise((_, fail) => setTimeout(() => fail(new Error('"Changed on this branch" asked for one feature instead of opening the changed set.')), 10_000))]);
+    const changed = await workbenchFrame(browser, url);
+    assert.ok(changed, 'The changed set opens in a new workbench.');
+    assert.deepEqual(await listedFiles(changed, expected), expected, 'VS Code reads the same documents as --changed.');
+    assert.ok(vscode.window.tabGroups.all.flatMap(g => g.tabs).some(tab => tab.label === 'SpecTorque · ' + LABELS.changed));
+    await changed.page().screenshot({ path: join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'webview-changed.png') });
+    // #146: the changed set against a named base, as --changed <base> does in the other hosts.
+    const based = vscode.commands.executeCommand('spectorque.review');
+    await pick.fill('another base');
+    await workbench.locator('.quick-input-widget .monaco-list-row', { hasText: 'against another base' }).first().waitFor();
+    await pick.press('Enter');
+    await workbench.locator('.quick-input-widget', { hasText: 'Base branch or revision' }).waitFor();
+    await pick.fill('main');
+    await pick.press('Enter');
+    await Promise.race([based, new Promise((_, fail) => setTimeout(() => fail(new Error('The named base did not open the changed set.')), 10_000))]);
+    const basedFrame = await workbenchFrame(browser, new URL(changed.url()).origin);
+    assert.ok(basedFrame, 'The changed set against the named base opens in a new workbench.');
+    assert.deepEqual(await listedFiles(basedFrame, expected), expected, 'VS Code reads the same documents as --changed --base main.');
+    assert.ok(vscode.window.tabGroups.all.flatMap(g => g.tabs).some(tab => tab.label === 'SpecTorque · ' + LABELS.changed + ' (vs main)'));
+    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, node: process.version, platform: process.platform, installedVsix: extension.extensionPath.includes('extensions'), codexSidebarVersion: codexVersion ?? null, panelRendered: true, changedSet: true, changedBase: true, rejected: true, applied: true, exported: true, singletonPanel: true, serverStopped: true, limits: 'Installed VSIX in an isolated trusted extension test host. Optional Codex coexistence activates its isolated sidebar without submitting a turn; it establishes no authenticated workflow. Other OS remain unqualified.' }, null, 2));
   } finally { await browser.close(); }
 }

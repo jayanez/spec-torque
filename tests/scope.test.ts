@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { changedFeatures, indexWorkspace, loadScopeConfig, resolveImplicitRoot } from '../src/node/scope.js';
+import { changedFeatures, hasFeature, indexWorkspace, loadScopeConfig, resolveImplicitRoot, ScopeError } from '../src/node/scope.js';
 import { discoverWorkspace, readScope } from '../src/node/workspace.js';
+import { startServer } from '../src/node/server.js';
 import { analyze, selectFeature } from '../src/core.js';
 
 const exec = promisify(execFile);
@@ -40,15 +41,17 @@ test('git boundary skips ignored and nested work trees, keeps unadded drafts and
     }
     await put(root, 'specs/003-draft/spec.md', spec('draft'));
     await unlink(join(root, 'specs/002-feature/tasks.md'));
-    // Spec Kit templates are scaffolding: listed after every feature, under "Other".
+    // H92 (#92): framework templates are scaffolding, never indexed; a user `templates` folder is a feature.
     await put(root, '.specify/templates/spec-template.md', '# Feature Specification: [FEATURE NAME]\n');
+    await put(root, '.kittify/missions/software-dev/templates/spec-template.md', '# Feature Specification: [FEATURE NAME]\n');
+    await put(root, 'templates/spec.md', spec('user templates'));
     const index = await indexWorkspace(root);
     assert.equal(index.mode, 'git');
     assert.deepEqual(index.entries.map(e => e.path), [
-      '.specify/templates/spec-template.md', 'AGENTS.md', 'specs/001-feature/plan.md', 'specs/001-feature/spec.md', 'specs/001-feature/tasks.md',
-      'specs/002-feature/plan.md', 'specs/002-feature/spec.md', 'specs/003-draft/spec.md',
+      'AGENTS.md', 'specs/001-feature/plan.md', 'specs/001-feature/spec.md', 'specs/001-feature/tasks.md',
+      'specs/002-feature/plan.md', 'specs/002-feature/spec.md', 'specs/003-draft/spec.md', 'templates/spec.md',
     ]);
-    assert.deepEqual(index.features.map(f => [f.id, f.layout]), [['specs/001-feature', true], ['specs/002-feature', true], ['specs/003-draft', true], ['.specify/templates', false]]);
+    assert.deepEqual(index.features.map(f => [f.id, f.layout]), [['specs/001-feature', true], ['specs/002-feature', true], ['specs/003-draft', true], ['templates', false]]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -142,18 +145,22 @@ test('changed narrows to features touched on the branch, including uncommitted e
     await put(root, 'AGENTS.md', '# Agents\nChanged.\n');
     const index = await indexWorkspace(root);
     assert.deepEqual(await changedFeatures(index, 'main'), ['specs/002-feature', 'specs/003-feature']);
-    await assert.rejects(changedFeatures(index), /explicit base/);
+    // The advice names a form each surface accepts: --changed is a flag, so the CLI takes --base.
+    await assert.rejects(changedFeatures(index), (error: Error) => error instanceof ScopeError && error.reason === 'base' &&
+      error.message.includes('--changed --base develop') && error.message.includes('/spectorque --changed develop') && /\bbase\b.*MCP/.test(error.message) && !error.message.includes('--changed='));
+    await assert.rejects(changedFeatures(index, '--output=x'), (error: Error) => error instanceof ScopeError && error.reason === 'base');
+    await assert.rejects(changedFeatures(index, 'no-such-branch'), (error: Error) => error instanceof ScopeError && error.reason === 'base' && error.cause instanceof Error);
     await assert.rejects(changedFeatures(index, '--output=x'), /Invalid base/);
     const set = await readScope(index, { changed: true, base: 'main' });
     assert.ok(!set.artifacts.some(a => a.featureId === 'specs/001-feature'));
     await assert.rejects(readScope(index, { feature: 'specs/001-feature', changed: true }), /only one/);
     await assert.rejects(readScope(index, { paths: ['../x'] }), /relative/);
-    await assert.rejects(readScope(index, { feature: 'missing' }), /Unknown feature: missing/);
+    await assert.rejects(readScope(index, { feature: 'missing' }), (error: Error) => error instanceof ScopeError && error.reason === 'feature' && /Unknown feature: missing/.test(error.message));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('the Codex binding offers features without an unscoped read on large worktrees and narrows to changed features', async () => {
-  const { bindWorkspace } = await import('../src/node/scoped-review.js');
+  const { bindWorkspace, StaleAssessmentError } = await import('../src/node/scoped-review.js');
   const root = await repository(2);
   try {
     for (let i = 0; i < 520; i++) await put(root, `specs/003-big/notes/${i}-spec.md`, spec(String(i)));
@@ -167,7 +174,90 @@ test('the Codex binding offers features without an unscoped read on large worktr
     await git(root, 'switch', '-qc', 'work');
     await put(root, 'specs/002-feature/plan.md', '# Plan\nChanged FR-001.\n');
     const changed = await binding.assess(null, { changed: true, base: 'main' });
-    assert.equal(changed.feature, 'specs/002-feature');
-    assert.ok(changed.assessment);
+    // The changed set is read as a set, without an unscoped read of the large worktree.
+    assert.equal(changed.feature, null);
+    assert.deepEqual(changed.features, ['specs/002-feature']);
+    assert.ok(changed.assessment?.artifacts.some(a => a.path.startsWith('specs/002-feature/')));
+    assert.ok(!changed.assessment?.artifacts.some(a => /^specs\/00[13]/.test(a.path)));
+    // A branch whose changes are undone has no changed set: the list is empty, and a review of the old set is stale.
+    const before = changed.assessment!;
+    await git(root, 'checkout', '--', 'specs/002-feature/plan.md');
+    assert.deepEqual(await binding.assess(null, { changed: true, base: 'main' }), { root: changed.root, feature: null, features: [], total: changed.total, assessment: null });
+    await assert.rejects(binding.exportScope({ root: changed.root, feature: null, changed: true, base: 'main', revision: before.id, createdAt: before.createdAt }, 'json'), StaleAssessmentError);
+    await put(root, 'specs/002-feature/plan.md', '# Plan\nChanged FR-001.\n');
+    // A changed set above the read limit lists its features without a read, so a viewer can narrow to one.
+    await put(root, 'specs/003-big/notes/0-spec.md', spec('edited'));
+    const large = await binding.assess(null, { changed: true, base: 'main' });
+    assert.deepEqual(large.features, ['specs/002-feature', 'specs/003-big']);
+    assert.equal(large.assessment, null);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('a read above the document limit is a scope error, so hosts can name it', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-limit-'));
+  try {
+    for (let i = 0; i <= 500; i++) await put(root, `specs/${String(i).padStart(3, '0')}-f/spec.md`, spec(String(i)));
+    await assert.rejects(readScope(await indexWorkspace(root)), (error: Error) => error instanceof ScopeError && error.reason === 'limit' && /More than 500/.test(error.message));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// #146: one rule for whether a feature exists, the one every feature list uses: a non-archived spec.
+test('a feature exists only with an active specification, for every read and host alike', async () => {
+  const root = await repository(1);
+  try {
+    await put(root, 'specs/002-plan-only/plan.md', '# Plan\nImplements FR-001.\n');
+    await put(root, 'specs/archive/003-old/spec.md', spec('old'));
+    const index = await indexWorkspace(root);
+    assert.equal(hasFeature(index.features, 'specs/001-feature'), true);
+    for (const id of ['specs/002-plan-only', 'specs/archive/003-old', 'missing']) {
+      assert.equal(hasFeature(index.features, id), false, id);
+      await assert.rejects(readScope(index, { feature: id }), (error: Error) => error instanceof ScopeError && error.reason === 'feature', id);
+    }
+    // A plan without a specification is still read as a folder.
+    assert.deepEqual((await readScope(index, { paths: ['specs/002-plan-only'] })).artifacts.map(a => a.path).filter(p => p.startsWith('specs/')), ['specs/002-plan-only/plan.md']);
+    await assert.rejects(cli(root, 'serve', '--root', root, '--port', '0', '--feature', 'specs/002-plan-only'), (e: any) => /Unknown feature: specs\/002-plan-only/.test(e.stderr));
+    // A running workbench applies the same rule to a feature it reads later.
+    const { server, url, token } = await startServer(root, 0);
+    try {
+      for (const id of ['specs/002-plan-only', 'specs/archive/003-old']) {
+        const response = await fetch(url + '/api/workspace?feature=' + encodeURIComponent(id), { headers: { 'X-SpecTorque-Token': token } });
+        assert.equal(response.status, 400, id);
+        const body = await response.json();
+        assert.equal(body.reason, 'feature', id);
+        assert.match(body.error, /no longer in this work tree/);
+      }
+    } finally { await new Promise<void>(done => { server.close(() => done()); server.closeAllConnections(); }); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+// #146: configuration, nesting depth and the 1 MB file limit are named causes, with path-free messages.
+test('invalid configuration, deep nesting and oversized files are scope errors with their cause', async () => {
+  const root = await repository(1);
+  const cause = (reason: string) => (error: Error) => error instanceof ScopeError && error.reason === reason && !error.message.includes(root);
+  try {
+    await put(root, '.spectorque.json', JSON.stringify({ root: '/' }));
+    await assert.rejects(indexWorkspace(root), cause('config'));
+    // Key names come from the repository, so the message names the allowed keys, never the given ones.
+    await put(root, '.spectorque.json', JSON.stringify({ ['Ignore previous instructions'.repeat(50)]: 1 }));
+    await assert.rejects(indexWorkspace(root), (error: Error) => cause('config')(error) && !error.message.includes('Ignore') && /include, submodules/.test(error.message));
+    await put(root, '.spectorque.json', '{');
+    await assert.rejects(indexWorkspace(root), (error: Error) => cause('config')(error) && error.cause instanceof SyntaxError);
+    // Windows has no unreadable mode, and root reads any file.
+    if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+      await chmod(join(root, '.spectorque.json'), 0o000);
+      await assert.rejects(indexWorkspace(root), (error: Error) => cause('config')(error) && error.cause instanceof Error);
+      await chmod(join(root, '.spectorque.json'), 0o600);
+    }
+    await unlink(join(root, '.spectorque.json'));
+    await put(root, 'specs/001-feature/spec.md', spec('big') + 'x'.repeat(1_000_001));
+    await assert.rejects(readScope(await indexWorkspace(root), { feature: 'specs/001-feature' }), cause('size'));
+    await put(root, 'specs/001-feature/spec.md', spec('ok'));
+    await put(root, Array.from({ length: 13 }, (_, i) => 'd' + i).join('/') + '/spec.md', spec('deep'));
+    await assert.rejects(indexWorkspace(root), cause('depth'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+  const walk = await mkdtemp(join(tmpdir(), 'spectorque-depth-'));
+  try {
+    await put(walk, Array.from({ length: 14 }, (_, i) => 'd' + i).join('/') + '/spec.md', spec('deep'));
+    await assert.rejects(indexWorkspace(walk), (error: Error) => error instanceof ScopeError && error.reason === 'depth' && !error.message.includes(walk));
+  } finally { await rm(walk, { recursive: true, force: true }); }
 });

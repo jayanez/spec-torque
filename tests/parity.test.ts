@@ -7,10 +7,11 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { analyze, classifyArtifact } from '../src/core.js';
-import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, featureLabel, findingCard, summaryLine, dimensionsLine, titleLine, workbenchLine, DISCLAIMER, LABELS, replacementLabel } from '../src/integration.js';
+import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, featureLabel, findingCard, summaryLine, dimensionsLine, titleLine, workbenchLine, DISCLAIMER, LABELS, replacementLabel } from '../src/integration.js';
 import * as pane from '../integrations/claude/hooks/text.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
 import { startServer } from '../src/node/server.js';
+import { serveArgs } from '../integrations/vscode/src/scope-items.js';
 
 const exec = promisify(execFile);
 const tsx = import.meta.resolve('tsx');
@@ -18,7 +19,7 @@ const git = (cwd: string, ...args: string[]) => exec('git', ['-c', 'user.name=t'
 async function put(root: string, path: string, content: string) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), content); }
 const withoutTime = ({ createdAt: _, ...rest }: { createdAt: string }) => rest;
 
-async function mcpAnalyze(cwd: string, feature: string) {
+async function mcpAnalyze(cwd: string, scope: { feature: string } | { changed: true }) {
   const child = spawn(process.execPath, ['--import', tsx, resolve('src/mcp.ts')], { cwd, env: { ...process.env, SPECTORQUE_ROOT: '' }, stdio: ['pipe', 'pipe', 'pipe'] });
   try {
     const lines = createInterface({ input: child.stdout });
@@ -29,7 +30,7 @@ async function mcpAnalyze(cwd: string, feature: string) {
     await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'parity', version: '1' } });
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     const index = JSON.parse((await request('tools/call', { name: 'discover_specs', arguments: { index: true } })).result.content[0].text);
-    const assessment = JSON.parse((await request('tools/call', { name: 'analyze_specs', arguments: { feature } })).result.content[0].text);
+    const assessment = JSON.parse((await request('tools/call', { name: 'analyze_specs', arguments: scope })).result.content[0].text);
     return { features: index.features.map((f: { id: string }) => f.id), assessment };
   } finally { child.kill(); }
 }
@@ -47,6 +48,7 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
     }
     await put(root, 'docs/notes/product-spec.md', '# Product\nThe service SHOULD log requests.\n');
     await put(root, '.specify/templates/spec-template.md', '# Feature Specification: [FEATURE NAME]\n');
+    await put(root, '.kittify/missions/software-dev/templates/spec-template.md', '# Feature Specification: [FEATURE NAME]\n');
     await put(root, '.claude/worktrees/copy/specs/009-copy/spec.md', '# Copy\n- FR-001: Copy.\n');
     await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'fixture');
     const feature = 'specs/002-payments';
@@ -54,7 +56,7 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
     // OpenCode and Pi read through the shared host index in process.
     const index = await hostIndex(join(root, 'specs'));
     const features = index.features.map(f => f.id);
-    assert.deepEqual(features, ['specs/001-booking', 'specs/002-payments', 'docs/notes', '.specify/templates']);
+    assert.deepEqual(features, ['specs/001-booking', 'specs/002-payments', 'docs/notes']);
     assert.deepEqual(listFeatures(index.entries).map(f => f.id), features);
     const expected: any = withoutTime(await analyze(await readScope(index, scopeRequest({ kind: 'feature', id: feature }))) as any);
     assert.ok(expected.artifacts.some((a: { path: string }) => a.path === 'AGENTS.md'));
@@ -66,7 +68,7 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
     assert.deepEqual(withoutTime(cli), expected);
 
     // Generic MCP hosts.
-    const mcp = await mcpAnalyze(root, feature);
+    const mcp = await mcpAnalyze(root, { feature });
     assert.deepEqual(mcp.features, features);
     assert.deepEqual(withoutTime(mcp.assessment), expected);
 
@@ -76,15 +78,153 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
     assert.deepEqual(withoutTime(codex.assessment as any), expected);
 
     // The common workbench, used by VS Code and every host handoff.
-    const { server, url } = await startServer(root, 0, feature);
+    const { server, url } = await startServer(root, 0, { feature });
     try {
       const token = (await (await fetch(url + '/api/session')).json()).token;
       const headers = { 'X-SpecTorque-Token': token };
       const listed = await (await fetch(url + '/api/features', { headers })).json();
       assert.deepEqual(listed.features.map((f: { id: string }) => f.id), features);
       assert.equal(listed.preselected, feature);
+      assert.equal(listed.changed, false);
       const set = await (await fetch(url + '/api/workspace?feature=' + encodeURIComponent(feature), { headers })).json();
       assert.deepEqual(withoutTime(await analyze(set) as any), expected);
+    } finally { server.close(); server.closeAllConnections(); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+async function workbenchSet(url: string) {
+  const token = (await (await fetch(url + '/api/session')).json()).token;
+  const headers = { 'X-SpecTorque-Token': token };
+  const listed = await (await fetch(url + '/api/features', { headers })).json();
+  return { listed, set: await (await fetch(url + '/api/workspace?changed=1', { headers })).json(), headers };
+}
+
+test('"Changed on this branch" reads the same documents in VS Code, Codex and every workbench hand-off as in the CLI, MCP, OpenCode and Pi', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-parity-changed-'));
+  try {
+    await git(root, 'init', '-q');
+    await put(root, 'AGENTS.md', '# Agents\nRequirements use FR IDs.\n');
+    for (const id of ['001-booking', '002-payments']) await put(root, `specs/${id}/spec.md`, `# ${id}\n\n- FR-001: The system MUST be fast.\n`);
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'base');
+    // The default upstream branch, as a clone records it, without a network remote.
+    await git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    await git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+    // Two features change on the branch (one edited, one new); 002-payments does not.
+    await put(root, 'specs/001-booking/spec.md', '# 001-booking\n\n- FR-001: The system MUST respond within 2 seconds.\n');
+    await put(root, 'specs/003-refunds/spec.md', '# 003-refunds\n\n- FR-001: The system MUST refund as needed.\n');
+
+    // OpenCode and Pi read the changed set through the shared host index.
+    const expectedSet = await readScope(await hostIndex(root), scopeRequest({ kind: 'changed' }));
+    const paths = expectedSet.artifacts.map(a => a.path);
+    assert.ok(paths.includes('specs/001-booking/spec.md') && paths.includes('specs/003-refunds/spec.md'));
+    assert.ok(!paths.includes('specs/002-payments/spec.md'));
+    const expected: any = withoutTime(await analyze(expectedSet) as any);
+
+    // The Claude pane and scripts use the CLI's --changed.
+    const cli = JSON.parse((await exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'analyze', root, '--changed', '--json'])).stdout);
+    assert.deepEqual(withoutTime(cli), expected);
+    assert.deepEqual(withoutTime((await mcpAnalyze(root, { changed: true })).assessment), expected);
+
+    // Codex Desktop assesses every changed feature, not one, and previews and exports that same set.
+    const workspace = await bindWorkspace(root);
+    const codex = await workspace.assess(null, { changed: true });
+    assert.deepEqual(codex.features, ['specs/001-booking', 'specs/003-refunds']);
+    assert.deepEqual(withoutTime(codex.assessment as any), expected);
+    const revision = codex.assessment!.id;
+    const finding = codex.assessment!.findings.find(f => f.evidence[0]?.path === 'specs/003-refunds/spec.md')!;
+    assert.ok(finding, 'the changed set has a finding in the new feature');
+    const proposal = await workspace.propose({ feature: null, changed: true, revision, findingId: finding.id, replacement: finding.evidence[0].text.replace('as needed', '[NEEDS CLARIFICATION: define when]') });
+    assert.equal(proposal.path, 'specs/003-refunds/spec.md');
+    const exported = await workspace.exportScope({ root: codex.root, feature: null, changed: true, revision, createdAt: codex.assessment!.createdAt }, 'json');
+    assert.deepEqual(withoutTime(exported.assessment as any), expected);
+    // A packet cannot combine the changed set with a feature.
+    await assert.rejects(workspace.propose({ feature: 'specs/001-booking', changed: true, revision, findingId: finding.id, replacement: 'x' }), /Use only one of feature, paths or changed/);
+
+    // OpenCode hands its changed scope to the in-process workbench.
+    const opened = await openWorkbench(root, { kind: 'changed' });
+    try {
+      const { listed, set } = await workbenchSet(opened.url);
+      assert.equal(listed.changed, true);
+      assert.deepEqual(withoutTime(await analyze(set) as any), expected);
+      // Review and export packets copied from the Codex viewer carry the changed set to the workbench.
+      const send = (route: string, payload: unknown) => fetch(opened.url + '/api/' + route, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SpecTorque-Token': opened.token }, body: JSON.stringify(payload) });
+      const reviewed = await send('scoped-review', { root: codex.root, feature: null, changed: true, revision, findingId: finding.id, proposal });
+      assert.equal(reviewed.status, 200);
+      const exportedHere = await send('scoped-export', { selection: { root: codex.root, feature: null, changed: true, revision, createdAt: codex.assessment!.createdAt }, format: 'json' });
+      assert.deepEqual(withoutTime((await exportedHere.json()).assessment), expected);
+    } finally { opened.server.close(); opened.server.closeAllConnections(); }
+
+    // The Claude pane, VS Code and OpenCode open the workbench on the same part of a scope.
+    for (const scope of [{ kind: 'all' }, { kind: 'feature', id: 'specs/001-booking' }, { kind: 'path', path: 'specs' }, { kind: 'changed' }, { kind: 'changed', base: 'main' }] as const) {
+      assert.deepEqual(pane.workbenchScope(scope), workbenchScope(scope));
+      assert.deepEqual(pane.scopeArgs(scope), scopeArgs(scope));
+      assert.deepEqual(['serve', '--root', root, '--port', '0', ...pane.scopeArgs(pane.workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
+    }
+
+    // The Claude pane starts the workbench process with the arguments for its changed scope.
+    const child = spawn(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'serve', '--root', root, '--port', '0', ...pane.scopeArgs(pane.workbenchScope({ kind: 'changed' }))], { stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      const url = await new Promise<string>((done, fail) => {
+        let text = '';
+        child.stdout.on('data', chunk => { text += chunk; const match = text.match(/SpecTorque workbench: (http:\/\/127\.0\.0\.1:\d+)/); if (match) done(match[1]); });
+        child.once('exit', code => fail(new Error('serve exited with ' + code)));
+      });
+      const { listed, set, headers } = await workbenchSet(url);
+      assert.equal(listed.preselected, null);
+      assert.equal(listed.changed, true);
+      assert.deepEqual(set.artifacts.map((a: { path: string }) => a.path), paths);
+      assert.deepEqual(withoutTime(await analyze(set) as any), expected);
+      // A request cannot combine the changed set with a feature, or choose its own base revision.
+      const mixed = await fetch(url + '/api/workspace?changed=1&feature=specs/002-payments', { headers });
+      assert.equal(mixed.status, 400);
+      assert.match((await mixed.json()).error, /Use only one of feature, paths or changed/);
+      const rebased = await (await fetch(url + '/api/workspace?changed=1&base=HEAD', { headers })).json();
+      assert.deepEqual(rebased.artifacts.map((a: { path: string }) => a.path), paths);
+      // Only the value 1 selects the changed set.
+      const whole = await (await fetch(url + '/api/workspace?changed=0', { headers })).json();
+      assert.ok(whole.artifacts.some((a: { path: string }) => a.path === 'specs/002-payments/spec.md'));
+    } finally { child.kill(); }
+    // The server reads the changed set against the base it was started with.
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'branch');
+    const { server, url } = await startServer(root, 0, { changed: true, base: 'HEAD' });
+    try {
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const reply = await fetch(url + '/api/workspace?changed=1', { headers: { 'X-SpecTorque-Token': token } });
+      assert.equal(reply.status, 400);
+      assert.match((await reply.json()).error, /No feature changed on this branch/);
+    } finally { server.close(); server.closeAllConnections(); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('the workbench rejects a preselection that combines a feature with the changed set', async () => {
+  await assert.rejects(startServer('.', 0, { feature: 'specs/001-a', changed: true }), /Use only one of feature, paths or changed/);
+  await assert.rejects(startServer('.', 0, { base: 'develop' }), /A base revision requires changed/);
+  // serve --changed checks git and the base when it starts, not on the first browser read.
+  const outside = await mkdtemp(join(tmpdir(), 'spectorque-not-git-'));
+  try { await assert.rejects(startServer(outside, 0, { changed: true }), /--changed needs a git work tree/); }
+  finally { await rm(outside, { recursive: true, force: true }); }
+});
+
+test('serve --feature rejects an unknown feature at start, and the workbench never widens a vanished one', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-preselect-'));
+  try {
+    await put(root, 'specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n');
+    await put(root, 'specs/002-b/spec.md', '# B\n\n- FR-001: The system MUST be fast.\n');
+    await assert.rejects(startServer(root, 0, { feature: 'specs/003-missing' }), /Unknown feature: specs\/003-missing\. List the feature IDs with spectorque features/);
+    // A feature removed while the server runs is reported, not replaced by the whole work tree.
+    const { server, url } = await startServer(root, 0, { feature: 'specs/002-b' });
+    try {
+      await rm(join(root, 'specs/002-b'), { recursive: true });
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const headers = { 'X-SpecTorque-Token': token };
+      const listed = await (await fetch(url + '/api/features', { headers })).json();
+      assert.equal(listed.preselected, 'specs/002-b');
+      const read = await fetch(url + '/api/workspace?feature=specs%2F002-b', { headers });
+      assert.equal(read.status, 400);
+      const rejected = await read.json();
+      assert.match(rejected.error, /specs\/002-b is no longer in this work tree/);
+      // The cause is machine-readable, so the workbench can tell a removed feature from a failed request.
+      assert.equal(rejected.reason, 'feature');
     } finally { server.close(); server.closeAllConnections(); }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -95,6 +235,9 @@ test('the Claude pane text matches the shared presentation helpers', async () =>
   assert.ok(assessment.findings.length >= 2);
   for (const at of [0, assessment.findings.length - 1]) assert.deepEqual(pane.findingCard(assessment, at), findingCard(assessment, at));
   assert.equal(pane.summaryLine(assessment), summaryLine(assessment));
+  const scored = { ...assessment, summary: { ...assessment.summary, score: 12 } };
+  assert.equal(pane.summaryLine(scored), summaryLine(scored));
+  assert.match(pane.summaryLine(scored), /^12\/30 \(highest reachable 20\) · /);
   assert.equal(pane.dimensionsLine(assessment), dimensionsLine(assessment));
   assert.equal(pane.titleLine('0.2.2', assessment.name), titleLine('0.2.2', assessment.name));
   assert.equal(pane.DISCLAIMER, DISCLAIMER);

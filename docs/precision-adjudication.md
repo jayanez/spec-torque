@@ -296,3 +296,118 @@ count against the threshold until the owner resolves them.
 
 The packet held one removed finding, from rule 1. Rule 2 removed nothing and was
 later reverted, so the packet builder no longer records a rule in `key.json`.
+
+## H106: labeled dependency fields for P1.3 (#106)
+
+H106 only adds P1.3 evidence. The threshold was fixed in the pre-registration, before
+any source was chosen; the owner had not tightened it when the packet was drawn.
+
+**Packet.** Every plan or tasks line of the fresh roots that the candidate P1.3
+pattern accepts and the 0.1.16 pattern does not (40 lines, 35 distinct after
+deduplication by text), in source order, with three lines of context on each side.
+Reviewers see no engine output, rule or direction.
+
+**Proposition.** *This line states that the task or item it belongs to depends on, or
+is blocked by, the identified task or requirement.* `negative` means evidence that
+H106 accepts wrongly.
+
+**Reviewers.** Two independent agent sessions of one model family (a smaller and a
+larger model), with the same limits as earlier tracks.
+
+**Threshold.** At most 2 items agreed `negative` or left disputed.
+
+## H104: actors named by role (#104)
+
+H104 raises P2.1 and C1.1 from `missing` to `partial`. The threshold was fixed in the
+pre-registration (`ef900b6`), before any packet was built: at most 2 items agreed
+`negative` or disputed, or at most 5% when there are more than 40 items. Disputed
+and `unknown` items count against it.
+
+**Packet.** Built with `scripts/precision/actor-packet.ts --baseline 0084178
+--candidate fb8fd53` from the scans of the earlier sets and the H104 fresh set: all changed features, or 100 drawn with seed
+42104. For each feature, up to 3 spec lines that carry the new cue (found by
+analyzing each line alone with both engines), with two lines of context on each side.
+`key.json` holds the root and feature and is not opened by reviewers.
+
+**Proposition.** *This line names a person or role who performs, requests or receives
+the specified product behavior.* `positive` means the gain is right.
+
+**Reviewers.** Two independent agent sessions, with no engine output, key, scan,
+hypothesis or each other's labels.
+
+## H104a: product actors named by role (#104)
+
+H104a raises P2.1 and C1.1 with the narrowed role cue and lowers them where the 0.1.16
+words were not whole words or sat in a fenced block. Threshold as for H104, fixed in the
+pre-registration (`c2bc4e0`): at most 2 items wrong or disputed, or at most 5% when there
+are more than 40. A gain is wrong when agreed `negative`, a loss when agreed `positive`.
+
+**Packet.** `scripts/precision/actor-packet.ts --mode h104a --baseline 0084178
+--candidate <H104a> --exclude <H104 key.json> --seed 42105`, from the scans of the 75
+earlier roots and the 14 H104a fresh roots: every changed feature not labeled for H104,
+or 100 drawn. Up to 3 lines per feature, each tested in its own document (other lines
+blanked), shown with its section heading and two lines of context.
+
+**Proposition.** *This line names a person or role who performs, requests or receives the
+specified product behavior.* Under the owner's policy a role acting on the
+specification's own process (requesting, approving, deciding on or writing the
+document) is `negative`, and the reviewers are told so.
+
+**Reviewers.** Two new independent agent sessions, with no engine output, key, scan,
+hypothesis, direction or each other's labels.
+
+## H52: requirement headings (#52)
+
+H52 raises I1.2 and I2.2 when a specification heading carries a defining family ID. The
+threshold was fixed in the pre-registration (`8bd46a9`) and by the owner's adjudication decision
+of 2026-11-27, before any packet was built.
+
+**Packet.** `scripts/precision/heading-packet.ts --scan <earlier h52-scan.json> --scan <fresh
+h52-scan.json> --roots … --seed 42052`: every feature whose I1.2 or I2.2 status changes, or 100
+drawn. One item per feature: one of its defining headings, drawn with the seed, with its heading
+chain and its section up to the next heading of the same or a higher level (at most 30 lines),
+read at the scanned revision. Items are shuffled and then numbered. `key.json` holds the root,
+feature and transitions and is not opened by labelers.
+
+**Proposition.** *This heading names a requirement that the specification itself imposes, and the
+ID in it identifies that requirement.* `positive` means the gain is right. A heading that only
+cites, indexes, traces or groups requirements, or that names a scenario, decision, question,
+risk or change, is `negative`.
+
+**Labelers.** Two new Sonnet agent sessions that did not write the rule. They see no engine
+output, key, scan, hypothesis, direction or each other's labels. Each reads every item in full
+and quotes its last section line, which is checked against the packet.
+
+**Threshold.** An item passes only when both labelers say `positive`. Any `negative`,
+disagreement or `unknown` counts against the threshold, and the author's notes never resolve one.
+At most 2 items fail, or at most 5% when there are more than 40. Both labelers are one model
+family.
+
+**Result.** 35 items (every changed feature of the earlier and fresh sets): 35/35 `positive` from both labelers, 0 failing. See [precision decisions](precision-decisions.md).
+
+## H52c: scenario steps with a modal (#52)
+
+H52c admits scenario steps that carry a normative modal as requirement lines. The threshold was
+fixed in the pre-registration (`fbba64a`), before any packet was built.
+
+**Packet.** `scripts/precision/scenario-packet.ts --scan <earlier h52c-scan.json> --scan <fresh
+h52c-scan.json> --roots … --seed 42054`: the entering lines of every changed feature, deduplicated
+by text, all or 100 drawn. Each item shows the line, its heading chain and three lines of context
+on each side, read at the scanned revision. Items are shuffled and then numbered; `key.json` is not
+opened by labelers. No line leaves admission under H52c (the rule only adds scenario steps with a
+modal), so there is no leaving direction.
+
+**Proposition.** *This line states a requirement (an obligation, constraint or rule) that the
+specification itself imposes.* `positive` means the admission is right. A line that only
+describes an outcome, quotes or names a modal word, or belongs to an example, template or
+instruction about writing is `negative`.
+
+**Labelers.** Two new Sonnet agent sessions that did not write the rule, with no engine output,
+key, scan, hypothesis or each other's labels. Each reads every item in full and quotes its line,
+checked against the packet.
+
+**Threshold.** An item passes only when both say `positive`; any `negative`, disagreement or
+`unknown` fails, and the author's notes never resolve one. At most 2 fail, or at most 5% when there
+are more than 40.
+
+**H52c-a result.** The retry used the same protocol with seed 42055 on its new fresh set: 100 items drawn from 582 distinct entering lines, 96 agreed `positive`, 4 failing (threshold 5). See [precision decisions](precision-decisions.md).

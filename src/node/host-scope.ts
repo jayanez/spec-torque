@@ -1,4 +1,4 @@
-import { indexWorkspace, resolveImplicitRoot, type WorkspaceIndex } from './scope.js';
+import { hasFeature, indexWorkspace, resolveImplicitRoot, type WorkspaceIndex } from './scope.js';
 import type { ScopeRequest } from './workspace.js';
 import { featureLabel, LABELS } from '../core/presentation.js';
 import { fitsReadLimit } from '../core/artifacts.js';
@@ -20,12 +20,12 @@ export function parseScopeArgs(text: string | undefined, index: WorkspaceIndex):
   if (!words.length) return undefined;
   if (words[0] === '--changed') return { kind: 'changed', ...(words[1] ? { base: words[1] } : {}) };
   const target = words.join(' ').replace(/\/+$/, '');
-  return index.features.some(f => f.id === target) ? { kind: 'feature', id: target } : { kind: 'path', path: target };
+  return hasFeature(index.features, target) ? { kind: 'feature', id: target } : { kind: 'path', path: target };
 }
 
 /** A still-valid remembered scope, else the focus folder, everything when it fits, or a single feature. */
 export function defaultScope(index: WorkspaceIndex, remembered?: HostScope): HostScope | undefined {
-  if (remembered?.kind === 'feature' && index.features.some(f => f.id === remembered.id)) return remembered;
+  if (remembered?.kind === 'feature' && hasFeature(index.features, remembered.id)) return remembered;
   if (remembered?.kind === 'changed' || remembered?.kind === 'path') return remembered;
   if (remembered?.kind === 'all' && fitsReadLimit(index)) return remembered;
   if (index.focus) return { kind: 'path', path: index.focus };
@@ -36,6 +36,17 @@ export function defaultScope(index: WorkspaceIndex, remembered?: HostScope): Hos
 export function scopeRequest(scope: HostScope): ScopeRequest {
   return scope.kind === 'feature' ? { feature: scope.id } : scope.kind === 'path' ? { paths: [scope.path] }
     : scope.kind === 'changed' ? { changed: true, ...(scope.base ? { base: scope.base } : {}) } : {};
+}
+
+/** CLI scope options for a host scope: `--feature`, `--path` or `--changed [--base]`; none for everything. */
+export function scopeArgs(scope: HostScope): string[] {
+  return scope.kind === 'feature' ? ['--feature', scope.id] : scope.kind === 'path' ? ['--path', scope.path]
+    : scope.kind === 'changed' ? ['--changed', ...(scope.base ? ['--base', scope.base] : [])] : [];
+}
+
+/** The part of a host scope the workbench opens on: a feature or the changed set; folders and everything open the whole work tree. */
+export function workbenchScope(scope: HostScope | undefined): HostScope {
+  return scope?.kind === 'feature' || scope?.kind === 'changed' ? scope : { kind: 'all' };
 }
 
 export function scopeLabel(scope: HostScope | undefined): string {

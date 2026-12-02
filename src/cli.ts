@@ -3,9 +3,9 @@ import { PRODUCT_VERSION } from './version.js';
 import { parseArgs } from 'node:util';
 import { resolve, dirname, basename, relative } from 'node:path';
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { analyze, classifyArtifact, buildArtifacts, markdownReport, badgeSvg, createProposal, contentHash, selectFeature } from './core.js';
+import { analyze, classifyArtifact, buildArtifacts, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
 import { applyWorkspaceProposal, readScope, writeNewArtifacts } from './node/workspace.js';
-import { changedFeatures, indexWorkspace, resolveImplicitRoot } from './node/scope.js';
+import { changedFeatures, hasFeature, indexWorkspace, resolveImplicitRoot } from './node/scope.js';
 import { importGitHub } from './node/github.js';
 import { startServer } from './node/server.js';
 import { terminalSummary } from './integration.js';
@@ -15,12 +15,12 @@ async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque create --answers answers.json [--root .] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque create --answers answers.json [--root .] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'serve') {
     const port = Number(values.port ?? 4317);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port.');
     const root = values.root ?? explicitSource ? resolve(values.root ?? source) : (await resolveImplicitRoot(process.cwd())).root;
-    const server = await startServer(root, port, values.feature ?? null);
+    const server = await startServer(root, port, { feature: values.feature, changed: values.changed, base: values.base });
     console.log(`SpecTorque workbench: ${server.url}\nWorkspace: ${root}\nOnly loopback connections are accepted.`); return;
   }
   if (command === 'mcp') { await import('./mcp.js'); return; }
@@ -68,7 +68,8 @@ async function main() {
     }
     discovered = await readScope(index, { feature, paths: values.path, changed: values.changed, base: values.base });
   }
-  if (feature !== null && !discovered.artifacts.some(a => a.featureId === feature && a.role !== 'instructions')) throw new Error(`Unknown feature: ${feature}`);
+  // The same rule as every feature list: a feature exists when it has an active specification.
+  if (feature !== null && !hasFeature(listFeatures(discovered.artifacts), feature)) throw new Error(`Unknown feature: ${feature}`);
   const set = selectFeature(discovered, feature);
   if (command === 'discover') { console.log(values.json ? JSON.stringify(set, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
   const result = await analyze(set);

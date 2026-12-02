@@ -19,6 +19,19 @@ export interface WorkspaceIndex {
   features: FeatureSummary[];
 }
 
+/**
+ * A scope that cannot be read, by cause: no git work tree, an unusable base revision, more documents
+ * than one read takes, an unknown feature, an invalid `.spectorque.json`, folders nested too deeply,
+ * or a document over 1 MB. Messages carry only IDs, revisions and file names, never absolute paths,
+ * so hosts may show them.
+ */
+export class ScopeError extends Error {
+  constructor(readonly reason: 'git' | 'base' | 'limit' | 'feature' | 'config' | 'depth' | 'size', message: string, options?: ErrorOptions) { super(message, options); }
+}
+
+/** Whether a feature ID names a selectable feature: one with an active (non-archived) specification, as every feature list shows. */
+export const hasFeature = (features: readonly { id: string }[], id: string) => features.some(feature => feature.id === id);
+
 const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 // Git runs without a shell, without repository-configured filesystem monitors and without
@@ -54,9 +67,11 @@ export interface ScopeConfig { include: string[]; submodules: boolean }
 // Validated by hand: discovery stays dependency-free so archived engine revisions can be replayed.
 function parseScopeConfig(raw: unknown): ScopeConfig {
   const problems: string[] = [];
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error(`Invalid ${CONFIG_FILE}: root: expected an object`);
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ScopeError('config', `Invalid ${CONFIG_FILE}: root: expected an object`);
   const value = raw as Record<string, unknown>;
-  for (const key of Object.keys(value)) if (key !== 'include' && key !== 'submodules') problems.push(`${key}: unrecognized key`);
+  // Key names are repository text that hosts may show to a model, so they are counted, not repeated.
+  const unknown = Object.keys(value).filter(key => key !== 'include' && key !== 'submodules').length;
+  if (unknown) problems.push(`${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: include, submodules)`);
   const include = value.include ?? [];
   if (!Array.isArray(include) || include.length > 50) problems.push('include: expected at most 50 glob strings');
   else include.forEach((glob, i) => {
@@ -65,7 +80,7 @@ function parseScopeConfig(raw: unknown): ScopeConfig {
   });
   const submodules = value.submodules ?? false;
   if (typeof submodules !== 'boolean') problems.push('submodules: expected a boolean');
-  if (problems.length) throw new Error(`Invalid ${CONFIG_FILE}: ${problems.join('; ')}`);
+  if (problems.length) throw new ScopeError('config', `Invalid ${CONFIG_FILE}: ${problems.join('; ')}`);
   return { include: include as string[], submodules: submodules as boolean };
 }
 
@@ -74,14 +89,15 @@ export async function loadScopeConfig(root: string): Promise<ScopeConfig> {
   const file = join(root, CONFIG_FILE);
   const info = await lstat(file).catch(() => null);
   if (!info) return { include: [], submodules: false };
-  if (!info.isFile()) throw new Error(`${CONFIG_FILE} must be a regular file.`);
-  if (info.size > 65_536) throw new Error(`${CONFIG_FILE} exceeds 64 KB.`);
+  if (!info.isFile()) throw new ScopeError('config', `${CONFIG_FILE} must be a regular file.`);
+  if (info.size > 65_536) throw new ScopeError('config', `${CONFIG_FILE} exceeds 64 KB.`);
   let raw: unknown;
-  try { raw = JSON.parse(await readFile(file, 'utf8')); } catch { throw new Error(`${CONFIG_FILE} is not valid JSON.`); }
+  const text = await readFile(file, 'utf8').catch(cause => { throw new ScopeError('config', `${CONFIG_FILE} cannot be read.`, { cause }); });
+  try { raw = JSON.parse(text); } catch (cause) { throw new ScopeError('config', `${CONFIG_FILE} is not valid JSON.`, { cause }); }
   return parseScopeConfig(raw);
 }
 
-const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
+export const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
 
 async function listWithGit(root: string, config: ScopeConfig): Promise<string[]> {
   const files = new Set<string>();
@@ -96,7 +112,7 @@ async function listWithWalk(root: string): Promise<string[]> {
   const files: string[] = [];
   let visited = 0;
   async function walk(directory: string, depth: number): Promise<void> {
-    if (depth > MAX_DEPTH) throw new Error(`Directory depth exceeds ${MAX_DEPTH}; choose a smaller workspace.`);
+    if (depth > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH}; choose a smaller workspace.`);
     const entries = (await readdir(directory, { withFileTypes: true })).sort((a, b) => byCodePoint(a.name, b.name));
     // A nested repository or work tree has its own boundary.
     if (depth > 0 && entries.some(entry => entry.name === '.git')) return;
@@ -125,7 +141,7 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   if (candidates.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
   const entries: PathClassification[] = [];
   for (const path of candidates) {
-    if (path.split('/').length - 1 > MAX_DEPTH) throw new Error(`Directory depth exceeds ${MAX_DEPTH}; choose a smaller workspace.`);
+    if (path.split('/').length - 1 > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH}; choose a smaller workspace.`);
     // Sparse checkouts list paths absent from disk; symbolic links are never followed.
     const info = await lstat(join(root, path)).catch(() => null);
     if (!info?.isFile()) continue;
@@ -139,15 +155,15 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
  * plus uncommitted and untracked changes. `base` defaults to the remote default branch.
  */
 export async function changedPaths(root: string, base?: string): Promise<string[]> {
-  if (!await gitWorkTree(root)) throw new Error('--changed needs a git work tree.');
+  if (!await gitWorkTree(root)) throw new ScopeError('git', '--changed needs a git work tree.');
   let target = base;
   if (!target) {
     const remoteHead = await git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).then(s => s.trim(), () => '');
-    if (!remoteHead) throw new Error('No default upstream branch found. Pass an explicit base, for example --changed=develop.');
+    if (!remoteHead) throw new ScopeError('base', 'No default upstream branch found. Name a base branch: --changed --base develop on the CLI, base in MCP tools, or /spectorque --changed develop in host commands.');
     target = remoteHead;
   }
-  if (!/^[\w./@^~-]+$/.test(target) || target.startsWith('-')) throw new Error('Invalid base revision.');
-  const mergeBase = (await git(root, ['merge-base', 'HEAD', target]).catch(() => { throw new Error(`Cannot find a merge-base with ${target}. Pass an explicit base.`); })).trim();
+  if (!/^[\w./@^~-]+$/.test(target) || target.startsWith('-')) throw new ScopeError('base', 'Invalid base revision.');
+  const mergeBase = (await git(root, ['merge-base', 'HEAD', target]).catch(cause => { throw new ScopeError('base', `Cannot find a merge-base with ${target}. Name another base branch.`, { cause }); })).trim();
   const changed = new Set([
     ...lines0(await git(root, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', '--relative', mergeBase, '--', '.'])),
     ...lines0(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.'])),

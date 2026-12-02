@@ -1,17 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze, classifyArtifact } from '../src/core.js';
-import { DISCLAIMER, findingCard, findingChoice, summaryLine, titleLine, workbenchLine, workbenchUrl } from '../src/core/presentation.js';
+import { DISCLAIMER, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine, workbenchUrl } from '../src/core/presentation.js';
 import { choiceScope, scopeChoices, scopeValue, terminalSummary, type HostScope } from '../src/integration.js';
 import { listFeatures } from '../src/core/artifacts.js';
+import { markdownReport } from '../src/core/report.js';
+import { spanishLine } from '../integrations/codex/spanish.js';
+import * as pane from '../integrations/claude/hooks/text.js';
 
 const sample = () => analyze({ name: 'Sample', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] });
 
 test('summaryLine uses the summary maximum, singular counts and the engine version', async () => {
   const a = await sample();
-  assert.equal(summaryLine(a), `${a.summary.score === null ? 'Incomplete assessment' : `${a.summary.score}/${a.summary.maximum}`} · ${a.findings.length} findings · ${a.decisions.length} open decisions · engine ${a.engineVersion}`);
+  assert.equal(summaryLine(a), `${a.summary.score === null ? 'Incomplete assessment' : `${a.summary.score}/${a.summary.maximum} (highest reachable ${a.summary.reachable})`} · ${a.findings.length} findings · ${a.decisions.length} open decisions · engine ${a.engineVersion}`);
   const one = { ...a, summary: { ...a.summary, score: 12 }, findings: a.findings.slice(0, 1), decisions: [a.findings[0].evidence[0]] };
-  assert.equal(summaryLine(one), `12/30 · 1 finding · 1 open decision · engine ${a.engineVersion}`);
+  assert.equal(summaryLine(one), `12/30 (highest reachable 20) · 1 finding · 1 open decision · engine ${a.engineVersion}`);
+  // #125: the Markdown report states the reachable maximum next to the score.
+  assert.match(markdownReport(one), /^Score: 12\/30 · highest reachable for this scope: 20$/m);
+});
+
+// #134: the Codex viewer translates the shared English score text with regular expressions. If either side
+// changes its wording, the Spanish view would silently show English; this pins both shared copies to the translation.
+test('the Codex viewer Spanish text matches the shared English score text', async () => {
+  const a = await sample();
+  const scored = { ...a, summary: { ...a.summary, score: 12 } }, incomplete = { ...a, summary: { ...a.summary, score: null } };
+  for (const text of [scoreText, pane.scoreText]) {
+    assert.equal(spanishLine(text(scored)), '12/30 (máximo alcanzable 20)');
+    assert.equal(spanishLine(text(incomplete)), 'Evaluación incompleta');
+  }
+  for (const line of [summaryLine, pane.summaryLine]) {
+    assert.equal(spanishLine(line({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 decisiones pendientes · motor ${a.engineVersion}`);
+  }
 });
 
 test('findingCard labels the position, practice, severity, location, evidence and fix', async () => {
@@ -46,14 +65,14 @@ test('titles carry the product version, and the terminal summary is built from t
 
 test('scope choices keep a current folder or based branch scope selectable', () => {
   const features = listFeatures([
-    { role: 'spec', framework: 'spec-kit', featureId: '.specify/templates', archived: false },
+    { role: 'spec', framework: 'generic', featureId: 'templates', archived: false },
     { role: 'spec', framework: 'spec-kit', featureId: 'specs/001-a', archived: false },
     { role: 'spec', framework: 'generic', featureId: 'docs/notes', archived: false },
   ]);
-  // Templates sort after every other group, including generic ones such as docs/.
-  assert.deepEqual(features.map(f => [f.id, f.layout]), [['specs/001-a', true], ['docs/notes', false], ['.specify/templates', false]]);
+  // Known layouts first, then generic groups by ID: a user folder named templates is not demoted.
+  assert.deepEqual(features.map(f => [f.id, f.layout]), [['specs/001-a', true], ['docs/notes', false], ['templates', false]]);
   const index = { root: '/r', name: 'r', mode: 'git' as const, focus: null, entries: [], features };
-  assert.deepEqual(scopeChoices(index).map(c => c.title), ['All documents', 'Changed on this branch', 'specs/001-a', 'Other · docs/notes', 'Other · .specify/templates']);
+  assert.deepEqual(scopeChoices(index).map(c => c.title), ['All documents', 'Changed on this branch', 'specs/001-a', 'Other · docs/notes', 'Other · templates']);
   for (const scope of [{ kind: 'path', path: 'docs/specs' }, { kind: 'changed', base: 'develop' }, { kind: 'feature', id: 'specs/001-a' }, { kind: 'all' }, { kind: 'changed' }] as HostScope[]) {
     const choices = scopeChoices(index, scope);
     assert.ok(choices.some(c => c.value === scopeValue(scope)), JSON.stringify(scope));
@@ -68,11 +87,35 @@ test('scope choices keep a current folder or based branch scope selectable', () 
 test('VS Code lists the remembered scope first, marked current, with the shared labels', async () => {
   const { scopeItems } = await import('../integrations/vscode/src/scope-items.js');
   const listing = { total: 12, features: [{ id: 'specs/001-a', layout: true }, { id: 'specs/066-b', layout: true }, { id: 'docs/notes', layout: false }] };
-  assert.deepEqual(scopeItems(listing, undefined).map(i => [i.label, i.description]), [['All documents', undefined], ['Changed on this branch', 'Features changed since the default branch'], ['specs/001-a', undefined], ['specs/066-b', undefined], ['Other · docs/notes', undefined]]);
-  const remembered = scopeItems(listing, 'specs/066-b');
+  assert.deepEqual(scopeItems(listing, undefined).map(i => [i.label, i.description]), [['All documents', undefined], ['Changed on this branch', 'Features changed since the default branch'], ['Changed on this branch, against another base…', 'Name the base branch, as --changed <base> does'], ['specs/001-a', undefined], ['specs/066-b', undefined], ['Other · docs/notes', undefined]]);
+  const remembered = scopeItems(listing, 'f:specs/066-b');
   assert.deepEqual([remembered[0].label, remembered[0].value, remembered[0].description], ['specs/066-b', 'f:specs/066-b', 'current']);
   assert.equal(remembered.filter(i => i.value === 'f:specs/066-b').length, 1);
-  assert.deepEqual(scopeItems(listing, null)[0], { label: 'All documents', value: 'all', category: 'Scope', description: 'current' });
+  assert.deepEqual(scopeItems(listing, 'all')[0], { label: 'All documents', value: 'all', category: 'Scope', description: 'current' });
+  // The changed set is a scope of its own, so it can be the remembered one.
+  assert.deepEqual(scopeItems(listing, 'changed')[0], { label: 'Changed on this branch', value: 'changed', category: 'Scope', description: 'current' });
+  // #146: a changed set against a named base is remembered and listed like the other scopes.
+  const based = scopeItems(listing, 'c:develop');
+  assert.deepEqual(based[0], { label: 'Changed on this branch (vs develop)', value: 'c:develop', category: 'Scope', description: 'current' });
+  assert.equal(based.filter(i => i.value === 'c:develop').length, 1);
   // Above the read limit there is no All documents entry, so a remembered "all" marks nothing.
-  assert.equal(scopeItems({ ...listing, total: 900 }, null).some(i => i.description === 'current'), false);
+  assert.equal(scopeItems({ ...listing, total: 900 }, 'all').some(i => i.description === 'current'), false);
+});
+
+test('VS Code starts the workbench on the chosen scope: everything, one feature, or the changed set', async () => {
+  const { serveArgs } = await import('../integrations/vscode/src/scope-items.js');
+  const base = ['serve', '--root', '/r', '--port', '0'];
+  assert.deepEqual(serveArgs('/r', 'all'), base);
+  assert.deepEqual(serveArgs('/r', 'f:specs/001-a'), [...base, '--feature', 'specs/001-a']);
+  assert.deepEqual(serveArgs('/r', 'changed'), [...base, '--changed']);
+  assert.deepEqual(serveArgs('/r', 'c:develop'), [...base, '--changed', '--base', 'develop']);
+});
+
+test('VS Code lists features for the chosen scope, with the base a changed set names (#146)', async () => {
+  const { featureArgs, OTHER_BASE } = await import('../integrations/vscode/src/scope-items.js');
+  assert.deepEqual(featureArgs('/r'), ['features', '/r', '--json']);
+  assert.deepEqual(featureArgs('/r', 'changed'), ['features', '/r', '--json', '--changed']);
+  assert.deepEqual(featureArgs('/r', 'c:develop'), ['features', '/r', '--json', '--changed', '--base', 'develop']);
+  assert.deepEqual(featureArgs('/r', 'f:specs/001-a'), ['features', '/r', '--json']);
+  assert.equal(OTHER_BASE, 'c:');
 });

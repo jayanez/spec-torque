@@ -1,8 +1,10 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
+import { afterMarkup, definedId, definingId } from './line-start.js';
+import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, PracticeResult, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.16';
+export const ENGINE_VERSION = '0.1.21';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
 const requirementId = /\b(?:FR|NFR|REQ|R)-\d+\b/gi;
 // Match complete Unicode words, including accented Spanish and plural forms.
@@ -18,7 +20,8 @@ const hasNormativeModal = (text: string) => modal.test(
 );
 /** H5a (#78): a list item or paragraph with its hard-wrapped continuation lines; `defined` when its first line has a defining ID. */
 interface Unit { defined: boolean }
-interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirement: boolean; heading: boolean; continuation: boolean; unit: Unit }
+/** `fenced`: inside a fenced code block or a fence run. `section`: the nearest heading above the line (H104a). */
+interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirement: boolean; heading: boolean; continuation: boolean; unit: Unit; fenced: boolean; section: string }
 // Lines that start a block (or are a fence run), and lines that cannot be continued.
 const blockStart = /^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/;
 const closedBlock = /^\s*(?:#{1,6}(?:[ \t]|$)|\||>|<|```|~~~)/;
@@ -28,24 +31,45 @@ function linesOf(artifact: Artifact): Line[] {
   let fenced = false;
   let continuable = false;
   let unit: Unit = { defined: false };
+  let section = '';
   return artifact.content.split(/\r?\n/).map((text, index) => {
     const fenceRun = /^\s*(?:```|~~~)/.test(text);
     if (fenceRun) fenced = !fenced;
     const scenario = /^\s*(?:[-*]\s*)?(?:GIVEN|WHEN|THEN|DADO|CUANDO|ENTONCES)\b/i.test(text);
-    const requirement = scope === 'all' && !fenced && !scenario && !/^\s*(?:#|>|```|~~~)/.test(text) && (/\b(?:FR|NFR|REQ)-\d+\b/i.test(text) || hasNormativeModal(text));
+    // H52c (#52): a scenario step that carries a normative modal is a requirement (label guide v2); one
+    // without a modal is acceptance, even with an ID.
+    const requirement = scope === 'all' && !fenced && !/^\s*(?:#|>|```|~~~)/.test(text) &&
+      (scenario ? hasNormativeModal(text) : /\b(?:FR|NFR|REQ)-\d+\b/i.test(text) || hasNormativeModal(text));
     const textLine = !fenced && !fenceRun && text.trim() !== '' && !thematicBreak.test(text);
     // An unindented line led by a defining ID starts its own unit (one requirement per line).
     const continuation = continuable && textLine && !blockStart.test(text) && !(/^\S/.test(text) && definedId(text));
     if (!continuation) unit = { defined: Boolean(definedId(text)) };
     continuable = textLine && !closedBlock.test(text);
-    return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, heading: !fenced && /^\s*#{1,6}[ \t]/.test(text), continuation, unit };
+    const heading = !fenced && /^\s*#{1,6}[ \t]/.test(text);
+    if (heading) section = text;
+    return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, heading, continuation, unit, fenced: fenced || fenceRun, section };
   });
 }
-// H3a (#83): an ID defines a requirement only in a defining position: first on the line after an
-// optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
-// IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
-const definingId = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*((?:FR|NFR|REQ|R)-\d+)(?!\.\d)\b/i;
-const definedId = (text: string) => definingId.exec(text)?.[1]?.toUpperCase();
+// H52 (#52, Amendment H52-1): a spec heading that defines one FR, NFR or REQ requirement and has content
+// under it is an identified requirement unit for I1.2 and I2.2, even when no admitted line follows
+// (scenario steps, prose without a modal). R- also numbers risks and releases; a second ID names a
+// range or a cross-reference; a removal word marks a requirement that no longer applies.
+const removalWord = /(?<!\p{L})(?:removed|deprecated|superseded|withdrawn|obsolete|(?:eliminad|obsolet|retirad|reemplazad)[oa]s?)(?!\p{L})/iu;
+const headingLevel = (text: string) => /^\s*(#{1,6})[ \t]/.exec(text)?.[1].length ?? 0;
+function requirementHeadings(lines: Line[]): Line[] {
+  return lines.filter((line, i) => {
+    if (!line.heading || line.artifact.role !== 'spec' || line.scope !== 'all') return false;
+    const id = definedId(line.text);
+    if (!id || id.startsWith('R-') || (line.text.match(requirementId) ?? []).length !== 1 || removalWord.test(line.text)) return false;
+    const level = headingLevel(line.text);
+    for (let j = i + 1; j < lines.length && lines[j].path === line.path; j++) {
+      const next = lines[j];
+      if (next.heading) { if (headingLevel(next.text) <= level) return false; continue; }
+      if (next.text.trim() !== '' && !thematicBreak.test(next.text)) return true;
+    }
+    return false;
+  });
+}
 /** Spec requirement lines without their own ID that inherit one from the nearest preceding defining heading. */
 function inheritedLines(lines: Line[]): Set<Line> {
   const inherited = new Set<Line>();
@@ -85,7 +109,6 @@ function referencesOf(lines: Line[]): Map<Line, RegExpExecArray[]> {
 }
 const evidenceOf = (line: Evidence): Evidence => ({ path: line.path, line: line.line, text: line.text.slice(0, 300) });
 const vagueTerms = /\b(fast|quickly|easily|user-friendly|scalable|etc\.?|as needed|rápid[oa]s?|fácilmente|amigable|escalable|etcétera|cuando sea necesario)\b/giu;
-const boundedQuantity = /(?:within|at most|at least|less than|more than|maximum|minimum|dentro de|como máximo|como mínimo|menos de|más de)\s+\d|\d+(?:[.,]\d+)?\s*(?:%|(?:ms|seconds?|segundos?|minutes?|minutos?|MB|GB)(?![\p{L}\p{N}\p{M}_]))/iu;
 const minimumDuration = /(?<![\p{L}\p{N}\p{M}_])al menos\s+\d+(?:[.,]\d+)?\s+(?:segundos?|minutos?|horas?|días?|semanas?)(?![\p{L}\p{N}\p{M}_])/iu;
 const boundedRate = /[≤≥]\s*\d+(?:[.,]\d+)?\s+(?:entr(?:y|ies)|tickets?|requests?|turnos?|lecturas?|solicitudes?)\s+(?:per|por)\s+(?:second|minute|hour|segundo|minuto|hora)(?![\p{L}\p{N}\p{M}_])/iu;
 const observableDenial = /(?<![\p{L}\p{N}\p{M}_])(?:(?:MUST|SHALL|SHOULD)\s+(?:reject|deny)|DEBE(?:N|RÁN?|RÍAN?)?\s+(?:rechazar|denegar))(?![\p{L}\p{N}\p{M}_])/iu;
@@ -94,12 +117,14 @@ const unboundedWording = new RegExp(vagueTerms.source, 'iu');
 // pronoun: punctuation, a contraction, a modal or auxiliary, an adverb, a preposition or conjunction,
 // or a verb form. The verb and adverb suffixes err towards keeping the finding.
 const subjectLead = /^\s*(?:[-*]\s+)?(?:[A-Z]+-\d+:?\s*)?(?:(it|esto|eso|ello)|this|that)\b/i;
+// A word in -s that is not -ss, -us or -is: a present verb form (shared by H85 and H104a).
+const verbFormS = String.raw`\w*[^\Wsui]s`;
 const pronounCues = [
   'must|shall|should|may|might|can|cannot|could|will|won|would', // modals (H85, H85-2)
   'is|was|are|were|be|been|being|has|had|have|does|did|do', // auxiliaries
   'also|only|never|always|then|now|still|not|alone|itself|\\w+ly', // adverbs
   'and|or|but|in|on|at|for|with|by|of|to|from|as|if|when|because|so', // prepositions and conjunctions (H85-1)
-  'made|led|meant|became|took|gave|kept|\\w*[^\\Wsui]s|\\w+ed', // verb forms
+  `made|led|meant|became|took|gave|kept|${verbFormS}|\\w+ed`, // verb forms
 ].join('|');
 // Punctuation or no next word, a contraction ('s, 'll, 'd, H85-1; -n't, H85-3), or a listed word.
 const pronounNext = new RegExp(String.raw`^(?:\s*(?:$|[.,;:!?)—–-])|['’](?:s|ll|d)\b|\s+\w+n['’]t\b|\s+(?:${pronounCues})\b)`, 'i');
@@ -111,7 +136,50 @@ function pronounSubject(text: string): boolean {
 function hasObservableCue(text: string): boolean {
   const clause = text.normalize('NFC').replace(requirementId, '');
   return !unboundedWording.test(clause) &&
-    (boundedQuantity.test(clause) || minimumDuration.test(clause) || boundedRate.test(clause) || observableDenial.test(clause));
+    (boundedQuantity(clause) || minimumDuration.test(clause) || boundedRate.test(clause) || observableDenial.test(clause));
+}
+
+// H104a (#104): actors named by role. Besides the 0.1.16 words (now whole words), a bounded list
+// of human role nouns counts in actor position: a user story, or a clause subject (after a
+// determiner, or first on a line that is not a continuation) followed directly by a present verb.
+// A role acting on the specification's own process does not count: process sections, dated lines,
+// past forms and document objects. No cue is read inside a fenced block.
+const genericActor = /(?<![\p{L}\p{N}_])(?:users?|visitors?|actors?|customers?|usuarios?|visitantes?|clientes?)(?![\p{L}\p{N}_])/iu;
+const userStory = /\bas\s+an?\s+(?:[\p{L}-]+\s+){0,3}[\p{L}-]+\s*,\s*I\s+(?:want|need|can|would\s+like|should|must)\b|(?<!\p{L})como\s+(?:una?\s+)?(?:[\p{L}-]+\s+){0,3}[\p{L}-]+\s*,\s*(?:quiero|necesito|puedo|deseo|me\s+gustaría)(?!\p{L})/iu;
+const roleSubject = (keywords: string, determiners: string, roles: string, verb: RegExp, pluralNoun: boolean) => ({
+  verb, pluralNoun,
+  start: new RegExp(String.raw`(?:(?:\*\*|__)?(?:${keywords})(?:\*\*|__)?\s+)?(?:(?:${determiners})\s+)?(?:${roles})\s+([\p{L}'’]+)`, 'iuy'),
+  inner: new RegExp(String.raw`(?<![\p{L}\p{N}_'’-])(?:${determiners})\s+(?:${roles})\s+([\p{L}'’]+)`, 'giu'),
+});
+// Present forms only (H104a rule 4); H85's -s fragment, less the preposition "as" (H104-2) and "was" (H104a-2).
+const englishVerb = new RegExp(String.raw`^(?:must|shall|should|may|might|can|cannot|could|will|would|is|are|has|have|does|do|\p{L}+n['’]t|(?!(?:as|was)$)${verbFormS})$`, 'iu');
+const spanishVerb = /^(?!(?:a|ante|contra|de|desde|durante|entre|hacia|hasta|mediante|para|sobre)$)(?:debe|deben|deberá|deberán|puede|pueden|podrá|podrán|es|son|está|están|tiene|tienen|ha|han|\p{L}*(?:a|e|an|en))$/iu;
+const english = roleSubject('given|when|then|and|but', 'the|a|an|each|every|any',
+  '(?:developer|operator|maintainer|reviewer|administrator|admin|owner|engineer|author|contributor|approver|auditor|analyst)s?', englishVerb, true);
+const spanish = roleSubject('dado(?:\\s+que)?|cuando|entonces|y', 'el|la|los|las|un|una|cada',
+  '(?:desarrollador|operador|mantenedor|revisor|administrador|colaborador|aprobador|autor|auditor)(?:a|es|as)?|(?:propietari|dueñ|ingenier)(?:o|a|os|as)|analistas?', spanishVerb, false);
+// Rule 7: a word in -s followed by is/are/… is a plural noun ("the operator logs are …").
+const nounBefore = /^(?:is|are|was|were|has|have)$/i;
+const processSection = /(?<![\p{L}])(?:clarifications?|decisions?|status|risks?|assumptions?|notes|changelog|history|revisions?|reviews?|sign-?off|approvals?|open questions?|aclaraciones|aclaración|decisiones|decisión|estado|riesgos?|supuestos?|notas|historial|revisión|revisiones|aprobación|aprobaciones|preguntas)(?![\p{L}])/iu;
+const isoDate = /\b\d{4}-\d{2}-\d{2}\b/;
+const documentObject = /^(?:\s+[\p{L}\p{N}'’-]+){0,5}?\s+(?:specs?|specification|plan|tasks|document|proposal|clarification|especificación|tareas|documento|borrador|propuesta|aclaración)(?![\p{L}\p{N}_])/iu;
+type Language = ReturnType<typeof roleSubject>;
+function subjectAt(text: string, match: RegExpExecArray, language: Language): boolean {
+  const rest = text.slice(match.index + match[0].length);
+  const after = /^\s+([\p{L}'’]+)/u.exec(rest)?.[1] ?? '';
+  const pluralNoun = language.pluralNoun && /s$/i.test(match[1]) && !/^(?:is|has|does)$/i.test(match[1]) && nounBefore.test(after);
+  return language.verb.test(match[1]) && !pluralNoun && !documentObject.test(rest);
+}
+function roleActor(line: Line): boolean {
+  if (processSection.test(line.section) || isoDate.test(line.text)) return false;
+  return [english, spanish].some(language => {
+    const first = line.continuation ? null : afterMarkup(line.text, language.start);
+    return Boolean(first && subjectAt(line.text, first, language)) || [...line.text.matchAll(language.inner)].some(m => subjectAt(line.text, m, language));
+  });
+}
+/** Whether a spec line names who acts: a generic actor word, a user story or a role noun in actor position. */
+function namesActor(line: Line): boolean {
+  return !line.fenced && (genericActor.test(line.text) || userStory.test(line.text) || roleActor(line));
 }
 
 function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, RegExpExecArray[]>): { status: Status; hits: Line[] } | undefined {
@@ -122,16 +190,18 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   };
   if (id === 'E1.2') return ratio(line => hasObservableCue(line.text));
   if (id === 'E1.4') return ratio(line => hasNormativeModal(line.text));
-  if (id === 'E2.1') return ratio(l => !/;.+\b(?:MUST|SHALL|DEBE)\b|\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(l.text));
+  if (id === 'E2.1') return ratio(l => !compoundObligation(l.text));
   if (id === 'P2.1' || id === 'C1.1') {
-    const context = lines.some(l => !l.requirement && !/^\s*#/.test(l.text) && /user|visitor|actor|customer|usuario|visitante|cliente/i.test(l.text));
+    const context = lines.some(l => !l.requirement && !/^\s*#/.test(l.text) && namesActor(l));
     return { status: specRequirements.length && context ? 'partial' : 'missing', hits: specRequirements.length && context ? specRequirements.slice(0, 3) : [] };
   }
   if (id === 'I1.2' || id === 'I2.2') {
     const inherited = inheritedLines(lines);
-    const identified = specRequirements.filter(l => identifiedOnLine(l) || inherited.has(l)).length;
+    const headings = requirementHeadings(lines);
+    const identified = specRequirements.filter(l => identifiedOnLine(l) || inherited.has(l)).length + headings.length;
+    const units = specRequirements.length + headings.length;
     const unique = ![...definitionsOf(lines).values()].some(entries => entries.length > 1);
-    return { status: !specRequirements.length ? 'unknown' : identified === specRequirements.length && unique ? 'supported' : identified ? 'partial' : 'missing', hits: specRequirements.filter(l => /\b(?:FR|NFR|REQ|R)-\d+\b/i.test(l.text)) };
+    return { status: !units ? 'unknown' : identified === units && unique ? 'supported' : identified ? 'partial' : 'missing', hits: [...specRequirements.filter(l => /\b(?:FR|NFR|REQ|R)-\d+\b/i.test(l.text)), ...headings] };
   }
   if (['I2.3', 'C1.3', 'C2.3'].includes(id)) {
     const hits = lines.filter(l => references.get(l)?.length);
@@ -142,6 +212,18 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
     return { status: specRequirements.length && hits.length ? 'partial' : 'missing', hits };
   }
   return undefined;
+}
+const credit = (status: Status) => status === 'supported' ? 1 : status === 'partial' ? 0.5 : 0;
+/** A dimension's 0–3 score: supported = 1, partial = 0.5, missing = 0, averaged and rounded. */
+const dimensionScore = (statuses: Status[]) => Math.round(3 * statuses.reduce((n, status) => n + credit(status), 0) / statuses.length);
+const SUPPORTABLE = new Set(PRACTICES.filter(p => p.supportable).map(p => p.id));
+/**
+ * #125: the highest total a scope can reach, with each applicable practice at its best status (supported when the
+ * catalog marks it supportable, partial otherwise). Null when a dimension has no applicable practice: no total exists then.
+ */
+export function reachableTotal(applicable: readonly { id: string }[] = PRACTICES): number | null {
+  const scores = DIMENSIONS.map(([dimension]) => applicable.filter(p => p.id.startsWith(dimension + '.')).map(p => SUPPORTABLE.has(p.id) ? 'supported' as const : 'partial' as const));
+  return scores.some(rows => !rows.length) ? null : scores.reduce((n, rows) => n + dimensionScore(rows), 0);
 }
 export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): Promise<Assessment> {
   if (set.artifacts.length > 500 || set.artifacts.some(a => a.content.length > 1_000_000)) throw new Error('Analysis limit: 500 documents, 1 MB per document.');
@@ -178,6 +260,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
       return true;
     });
     const status = special?.status ?? (hits.length ? 'partial' : 'missing');
+    if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);
     return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), reason: special?.status === 'supported' ? 'The deterministic check is satisfied; semantic review may still find gaps.' : hits.length ? 'Textual signals found. Presence does not establish completeness or correctness.' : 'No evidence found by this check in the supplied artifacts.' };
   });
   const findings: Finding[] = [];
@@ -189,10 +272,10 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     for (const match of line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, '').matchAll(vagueTerms)) add('E1.2', line, `Unbounded wording: “${match[0]}”.`, 'Specify observable behavior and its conditions. Ask for any missing limit.');
     if (pronounSubject(line.text)) add('E1.3', line, 'The subject depends on a pronoun.', 'Name the responsible actor or component.');
     if (!identifiedOnLine(line) && !inherited.has(line) && line.artifact.role === 'spec') add('I1.2', line, 'Requirement has no stable identifier.', 'Assign a stable requirement ID and reference it from tasks.');
-    if (/\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i.test(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1', line, 'This statement may contain independent obligations.', 'Check whether the obligations can fail independently; split them if so.');
+    if (conjoinedObligation(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1', line, 'This statement may contain independent obligations.', 'Check whether the obligations can fail independently; split them if so.');
   }
   const definitions = definitionsOf(lines);
-  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2', entries[1], `Duplicate requirement identifier ${definingId.exec(entries[1].text)?.[1]}.`, 'Give distinct obligations distinct IDs within this feature.', 'error');
+  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2', entries[1], `Duplicate requirement identifier ${definingId(entries[1].text)}.`, 'Give distinct obligations distinct IDs within this feature.', 'error');
   // References resolve against defining positions and, as before, any ID on an admitted spec line.
   const resolvable = new Set(definitions.keys());
   for (const line of requirements.filter(l => l.artifact.role === 'spec')) {
@@ -230,18 +313,20 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     if (previous && negative !== previous.negative) add('I2.3', line, 'Opposite obligations describe the same behavior.', `Resolve the conflict with ${previous.line.path}:${previous.line.line}.`, 'error');
     behaviors.set(key, { line, negative });
   }
+  const applicable = practices.filter(p => p.status !== 'not_applicable');
   const dimensions = DIMENSIONS.map(([id, title, category]) => {
-    const rows = practices.filter(p => p.dimension === id && p.status !== 'not_applicable');
+    const rows = applicable.filter(p => p.dimension === id);
     const evaluated = rows.filter(p => p.status !== 'unknown');
-    const score = !rows.length || evaluated.length !== rows.length ? null : Math.round(3 * rows.reduce((n, p) => n + (p.status === 'supported' ? 1 : p.status === 'partial' ? 0.5 : 0), 0) / rows.length);
+    const score = !rows.length || evaluated.length !== rows.length ? null : dimensionScore(rows.map(p => p.status));
     return { id, title, category, score, evaluated: evaluated.length, applicable: rows.length };
   });
+  const reachable = reachableTotal(applicable);
   const artifacts = await Promise.all(set.artifacts.map(async ({ content, ...a }) => ({ ...a, hash: await contentHash(content) })));
   const id = await contentHash(JSON.stringify(artifacts.map(a => [a.path, a.hash])) + JSON.stringify(options));
   return {
     schemaVersion: '1.0', engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION, id, createdAt: new Date().toISOString(), name: set.name,
     artifacts, practices, findings, dimensions,
-    summary: { score: dimensions.every(d => d.score !== null) ? dimensions.reduce((n, d) => n + (d.score ?? 0), 0) : null, maximum: 30, assessedDimensions: dimensions.filter(d => d.score !== null).length, supported: practices.filter(p => p.status === 'supported').length, partial: practices.filter(p => p.status === 'partial').length, missing: practices.filter(p => p.status === 'missing').length, unknown: practices.filter(p => p.status === 'unknown').length, notApplicable: practices.filter(p => p.status === 'not_applicable').length },
+    summary: { score: dimensions.every(d => d.score !== null) ? dimensions.reduce((n, d) => n + (d.score ?? 0), 0) : null, maximum: 30, reachable, assessedDimensions: dimensions.filter(d => d.score !== null).length, supported: practices.filter(p => p.status === 'supported').length, partial: practices.filter(p => p.status === 'partial').length, missing: practices.filter(p => p.status === 'missing').length, unknown: practices.filter(p => p.status === 'unknown').length, notApplicable: practices.filter(p => p.status === 'not_applicable').length },
     decisions: lines.filter(l => l.scope === 'all' && /NEEDS CLARIFICATION|PENDIENTE DE ACLARAR/i.test(l.text)).map(evidenceOf), traceability,
   };
 }

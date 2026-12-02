@@ -4,21 +4,23 @@ import type { Clarification } from '../core.js';
 import type { ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
 import { api, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
-import { listFeatures, selectFeature } from '../core/artifacts.js';
+import { listFeatures, samePaths, selectFeature } from '../core/artifacts.js';
 import { LanguageToggle } from './LanguageToggle.js';
-import { dimensionTitle, findingCount, practiceTitle, statusLabel } from './i18n.js';
+import { label, t, type MessageKey } from '../core/i18n.js';
 import { PanelResizer, PanelToggle, usePanelLayout } from './Panels.js';
 import { artifactArchive } from './archive.js';
 import { Builder } from './Builder.js';
 import { Connect } from './Connect.js';
 import { Radar } from './Radar.js';
-import { SourcePanel, type ImportKind } from './SourcePanel.js';
+import { CHANGED, SourcePanel, type ImportKind } from './SourcePanel.js';
 import { ReviewPanel } from './ReviewPanel.js';
+import { errorMessage, errorText, InterfaceError, type ErrorMessage } from './errors.js';
 
 // `demo` marks an unedited sample: kept as the baseline for a sample edit, but not listed in History.
-type HistoryEntry = { report: Assessment; scope: string | null; demo: boolean };
-// A loaded set opens on the specification of its first listed feature (known layouts first,
-// templates last), not on an instruction file or a template that sorts first by path.
+// `scope` is the feature narrowed in memory; `local` is the local scope the set was read with (see SourcePanel).
+type HistoryEntry = { report: Assessment; scope: string | null; local: string | null; demo: boolean };
+// A loaded set opens on the specification of its first listed feature (known layouts first),
+// not on an instruction file that sorts first by path.
 // Within the feature, a file named spec.md comes before other spec-role files.
 function firstSource(artifacts: ArtifactSet['artifacts']): string {
   const feature = listFeatures(artifacts)[0]?.id;
@@ -27,7 +29,7 @@ function firstSource(artifacts: ArtifactSet['artifacts']): string {
 }
 
 export function App() {
-  const [language, setLanguage] = useState<Language>('en'); const es = language === 'es';
+  const [language, setLanguage] = useState<Language>('en');
   const [tab, setTab] = useState<'analyze' | 'build' | 'history' | 'connect'>('analyze');
   const [set, setSet] = useState<ArtifactSet>(() => sampleSet(true));
   const [selected, setSelected] = useState('specs/booking/spec.md');
@@ -37,10 +39,16 @@ export function App() {
   const panels = usePanelLayout();
   const detailPanel = useRef<HTMLElement>(null);
   const initialSet = useRef(set);
+  // The local scope the current set was read with, recorded with each assessment in history.
+  const localRead = useRef<string | null>(null);
   const [finding, setFinding] = useState<Finding>(); const [filter, setFilter] = useState('all');
   const [view, setView] = useState<'findings' | 'checklist' | 'traceability' | 'questions'>('findings');
-  const [local, setLocal] = useState(false); const [disk, setDisk] = useState(false); const [error, setError] = useState('');
-  const [status, setStatus] = useState('');
+  const [local, setLocal] = useState(false); const [disk, setDisk] = useState(false);
+  // Interface errors are kept as message keys, so a banner already shown follows a language change.
+  const [error, setError] = useState<ErrorMessage>();
+  const fail = (e: unknown) => setError(errorMessage(e));
+  // A message key, so the announced status follows a later language change.
+  const [status, setStatus] = useState<MessageKey>();
   const [undo, setUndo] = useState<{ set: ArtifactSet; diskUndo?: { id: string; path: string } }[]>([]);
   const [feature, setFeature] = useState<string | null>(null);
   const [saved, setSaved] = useState<ArtifactSet | undefined>(set);
@@ -66,15 +74,15 @@ export function App() {
     let cancelled = false;
     void clarifyE12(scoped, assessment, clarificationId, language).then(value => {
       if (!cancelled && value) setGuidance({ assessment, findingId: clarificationId, language, value });
-    }).catch(e => { if (!cancelled) setError(e.message); });
+    }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, assessment, clarificationId, language]);
   const artifactsDirty = saved !== set && (
     saved?.artifacts.length !== set.artifacts.length ||
     set.artifacts.some((item, index) => item.path !== saved.artifacts[index].path || item.content !== saved.artifacts[index].content)
   );
-  const loadState = useRef({ artifactsDirty, proposalDirty, builderDirty, pasteDirty, es });
-  useLayoutEffect(() => { loadState.current = { artifactsDirty, proposalDirty, builderDirty, pasteDirty, es }; }, [artifactsDirty, proposalDirty, builderDirty, pasteDirty, es]);
+  const loadState = useRef({ artifactsDirty, proposalDirty, builderDirty, pasteDirty, language });
+  useLayoutEffect(() => { loadState.current = { artifactsDirty, proposalDirty, builderDirty, pasteDirty, language }; }, [artifactsDirty, proposalDirty, builderDirty, pasteDirty, language]);
   // Loading the local workspace on connect may only replace the untouched initial sample.
   function untouched() {
     const current = loadState.current;
@@ -110,32 +118,33 @@ export function App() {
     return completion;
   }
   const artifact = scoped.artifacts.find(a => a.path === selected);
-  useEffect(() => { document.documentElement.lang = language; document.title = 'SpecTorque — ' + (language === 'es' ? 'Banco de trabajo de especificaciones' : 'Specification workbench'); }, [language]);
+  useEffect(() => { document.documentElement.lang = language; document.title = 'SpecTorque — ' + t(language, 'ui.app.title'); }, [language]);
   useEffect(() => { void connectLocal().then(setLocal); }, []);
   useEffect(() => {
     let cancelled = false;
+    // Read now: a later load changes the ref before this analysis resolves.
+    const local = localRead.current;
     void analyze(scoped).then(report => {
       if (cancelled) return;
       setResult({ input: scoped, report });
-      setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, demo: sample && !artifactsDirty }]);
-    }).catch(e => { if (!cancelled) setError(e.message); });
+      setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, local, demo: sample && !artifactsDirty }]);
+    }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty]);
-  function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false): boolean {
+  function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false, localScope: string | null = null): boolean {
     if (operation.current || currentSet.current !== set || (auto && !untouched())) return false;
     const current = loadState.current;
-    if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(current.es
-      ? '¿Descartar los cambios sin guardar y cargar otros documentos? Cancela para volver y exportarlos.'
-      : 'Discard unsaved work and load other artifacts? Cancel to return and export your work.')) return false;
+    if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(t(current.language, 'ui.app.confirmDiscardLoad'))) return false;
+    localRead.current = localScope;
     setUndo([]); replaceSet(next); setSaved(kind === 'draft' ? undefined : next);
     setDisk(kind === 'workspace'); setSample(kind === 'sample'); setSelected(firstSource(next.artifacts));
     setFinding(undefined); setProposalDirty(false); setReviewContext(context => context + 1);
-    setFeature(null); setError(''); setStatus(current.es ? 'Documentos cargados.' : 'Artifacts loaded.');
+    setFeature(null); setError(undefined); setStatus('ui.app.loaded');
     if (!auto) setTab('analyze');
     return true;
   }
   function discardWording(): boolean {
-    return !proposalDirty || window.confirm(es ? '¿Descartar el texto propuesto sin aceptar?' : 'Discard the unaccepted proposed replacement?');
+    return !proposalDirty || window.confirm(t(language, 'ui.app.confirmDiscardProposal'));
   }
   function selectSource(path: string) {
     if (path === selected || !discardWording()) return;
@@ -148,7 +157,7 @@ export function App() {
     setFeature(next);
     setSelected(artifacts.some(item => item.path === selected) ? selected : firstSource(artifacts));
     setFinding(undefined);
-    setStatus(es ? 'Alcance actualizado.' : 'Scope updated.');
+    setStatus('ui.app.scopeUpdated');
   }
   // Reveal the evidence line as part of the selection commit. A deferred timer could move
   // focus after the user starts typing elsewhere and replace that line without review.
@@ -168,16 +177,16 @@ export function App() {
   async function accept(p: PatchProposal, persist: boolean) {
     await exclusive(async initial => {
       const source = initial.artifacts.find(a => a.path === p.path);
-      if (!source) throw new Error('Source artifact is not loaded.');
+      if (!source) throw new InterfaceError('ui.app.sourceNotLoaded');
       let content: string; let undoId: string | undefined;
       if (persist) { const result = await api<{ content: string; undoId: string }>('apply', { proposal: p, approved: true }); content = result.content; undoId = result.undoId; }
       else content = await applyProposal(source.content, p);
-      if (currentSet.current !== initial) throw new Error(persist ? 'The file changed on disk. Reload the workspace explicitly to inspect it.' : 'The active documents changed. Review the proposal again.');
+      if (currentSet.current !== initial) throw new InterfaceError(persist ? 'ui.app.changedOnDisk' : 'ui.app.changedReviewAgain');
       setUndo(h => [...h, { set: initial, diskUndo: undoId ? { id: undoId, path: p.path } : undefined }]);
       if (undoId) markWritten(p.path, content);
       replaceSet({ ...initial, artifacts: initial.artifacts.map(a => a.path === p.path ? classifyArtifact(a.path, content) : a) });
-      setError(''); setFocusAfterMutation(true);
-      setFinding(undefined); setStatus(es ? 'Cambio aceptado y análisis actualizado.' : 'Change accepted. Assessment updated.');
+      setError(undefined); setFocusAfterMutation(true);
+      setFinding(undefined); setStatus('ui.app.accepted');
     });
   }
   async function undoLast() {
@@ -190,19 +199,19 @@ export function App() {
         await api('undo', { id, approved: true });
         if (previous) markWritten(path, previous.content);
       }
-      if (currentSet.current !== initial) throw new Error('The active documents changed. Reload the workspace explicitly.');
+      if (currentSet.current !== initial) throw new InterfaceError('ui.app.changedReload');
       const artifacts = selectFeature(entry.set, feature).artifacts;
       replaceSet(entry.set); setSelected(artifacts.some(item => item.path === selected) ? selected : artifacts[0]?.path ?? '');
-      setUndo(h => h.slice(0, -1)); setFinding(undefined); setError(''); setFocusAfterMutation(true);
-      setStatus(es ? 'Cambio deshecho.' : 'Change undone.');
-    }); } catch (e) { setError((e as Error).message); setFocusAfterMutation(true); }
+      setUndo(h => h.slice(0, -1)); setFinding(undefined); setError(undefined); setFocusAfterMutation(true);
+      setStatus('ui.app.undone');
+    }); } catch (e) { fail(e); setFocusAfterMutation(true); }
   }
   async function saveNew() {
     try { await exclusive(async initial => {
       await api('save', { set: initial, approved: true });
-      if (currentSet.current !== initial) throw new Error('Files were saved. Reload the workspace explicitly.');
-      setSaved(initial); setDisk(true); setError(''); setStatus(es ? 'Documentos guardados.' : 'Artifacts saved.');
-    }); } catch (e) { setError((e as Error).message); }
+      if (currentSet.current !== initial) throw new InterfaceError('ui.app.savedReload');
+      setSaved(initial); setDisk(true); setError(undefined); setStatus('ui.app.saved');
+    }); } catch (e) { fail(e); }
   }
   function edit(content: string) {
     if (operation.current || !artifact || !discardWording()) return;
@@ -213,31 +222,34 @@ export function App() {
   const findings = assessment?.findings.filter(f => filter === 'all' || f.severity === filter) ?? [];
   // The same selectable features as every host: active features that contain a specification.
   const features = listFeatures(set.artifacts).map(f => f.id);
-  // Compare only with an earlier assessment of the same set and scope.
-  const previous = assessment && history.filter(h => h.report.name === assessment.name && h.scope === feature && h.report.id !== assessment.id).at(-1)?.report;
+  // Compare only with an earlier assessment of the same documents: local scopes of one work tree share its name.
+  const previous = assessment && history.filter(h => h.report.name === assessment.name && h.scope === feature && h.report.id !== assessment.id && samePaths(h.report, assessment)).at(-1)?.report;
+  // A history row names the feature narrowed in memory, else the local scope read (none for the whole tree).
+  const historyScope = ({ scope, local }: HistoryEntry) => scope ?? (local === CHANGED ? t(language, 'ui.app.historyChanged') : local);
   // Built-in samples are named in the view's language; the user's sets keep their own names.
-  const displayName = sample ? sampleName(set.name, es) : set.name;
-  const version = assessment ? `${es ? 'Motor' : 'Engine'} ${assessment.engineVersion} · ${es ? 'Rúbrica' : 'Rubric'} ${assessment.rubricVersion}` : (es ? 'Heurística EPIC' : 'EPIC heuristic');
-  const incomplete = es ? 'Incompleta' : 'Incomplete';
+  const displayName = sample ? sampleName(set.name, language) : set.name;
+  const version = assessment ? t(language, 'ui.app.versions', { engine: assessment.engineVersion, rubric: assessment.rubricVersion }) : t(language, 'ui.app.heuristic');
+  const incomplete = t(language, 'ui.app.incomplete');
+  const findingCount = (count: number) => t(language, 'ui.common.findings', { count });
   return <div className="app">
-    <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{es ? 'Banco de trabajo de especificaciones' : 'Specification workbench'}</span></a><p className="workspace-name" title={displayName}><small>{es ? 'Proyecto' : 'Workspace'}</small><strong>{displayName}</strong></p><div className="header-right"><span className="connection"><i/>{local ? (es ? 'Proyecto local conectado' : 'Local workspace connected') : (es ? 'Motor en el navegador' : 'Browser engine')}</span><LanguageToggle className="language" es={es} onToggle={() => setLanguage(es ? 'en' : 'es')}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
-    <nav className="main-tabs" aria-label={es ? 'Navegación principal' : 'Main navigation'}>{([['analyze', es ? 'Analizar' : 'Analyze'], ['build', es ? 'Crear una spec' : 'Build a spec'], ['history', es ? 'Evolución' : 'History'], ['connect', es ? 'Conectar agentes' : 'Connect agents']] as const).map(([id, label]) => <button disabled={pending && id === 'build'} key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}<span className="version">{version}</span></nav>
-    {error && <div className="notice error" role="alert">{error}<button onClick={() => setError('')}>{es ? 'Cerrar' : 'Dismiss'}</button></div>}
-    <p className="sr-only" role="status">{assessment ? status : !error && (es ? 'Analizando documentos…' : 'Analyzing artifacts…')}</p>
+    <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
+    <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <button disabled={pending && id === 'build'} key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{t(language, key)}</button>)}<span className="version">{version}</span></nav>
+    {error && <div className="notice error" role="alert">{errorText(language, error)}<button onClick={() => setError(undefined)}>{t(language, 'ui.app.dismiss')}</button></div>}
+    <p className="sr-only" role="status">{assessment ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
-    {tab === 'history' ? <main className="single"><h1>{es ? 'Evolución del análisis' : 'Assessment history'}</h1><p>{es ? 'Historial de esta sesión. Las comparaciones usan la misma rúbrica; un cambio de puntuación no demuestra una mejora del software.' : 'This session only. Comparisons use the same rubric; a score change does not establish better software.'}</p>{history.filter(entry => !entry.demo).map(({ report: a, scope }, i) => <div className="history-row" key={a.id + i}><strong>{a.name}{scope ? ' · ' + scope : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(language, a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{es ? 'Rúbrica' : 'Rubric'} {a.rubricVersion}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{es ? 'Exportar' : 'Export'}</button></div>)}</main> : tab === 'connect' ? <Connect language={language} /> : null}
-    <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={setError}/><main className="analysis">
-      <div className="page-heading"><h1 className="panel-title">{es ? 'Entiende dónde tendrá que adivinar tu agente' : 'Find where your agent would have to guess'}</h1><button disabled={pending} onClick={() => setTab('build')}>{es ? 'Nueva spec' : 'New specification'}</button></div>
-      {features.length > 1 && <label className="feature-select">{es ? 'Conjunto de documentos' : 'Artifact set'} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{es ? 'Todos los documentos' : 'All documents'}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
-      {assessment && <><section className="overview" aria-label={es ? 'Resumen de la evaluación' : 'Assessment overview'}><div className="score"><span className="score-label">{es ? 'Evaluación EPIC' : 'EPIC assessment'}</span><div className="score-value">{assessment.summary.score === null ? '—' : assessment.summary.score}<span>/{assessment.summary.maximum}</span></div><span className="pill">{assessment.summary.score === null ? (es ? 'Evaluación parcial' : 'Partial assessment') : (es ? 'Rúbrica heurística' : 'Heuristic rubric')}</span><p>{assessment.summary.assessedDimensions}/10 {es ? 'dimensiones evaluadas' : 'dimensions assessed'}</p><small>{es ? 'Lo desconocido permanece visible.' : 'Unknowns remain visible.'}</small></div><Radar assessment={assessment} language={language}/><div className="dimension-bars">{assessment.dimensions.map(d => <div key={d.id}><span><strong>{d.id}</strong> <span>{dimensionTitle(language, d.id, d.title)}</span></span><b>{d.score === null ? (es ? 'Desconocido' : 'Unknown') : <>{d.score}<small>/3</small></>}</b><div className="track"><i style={{ width: (d.score === null ? 0 : d.score / 3 * 100) + '%' }}/></div></div>)}</div></section>
-      <div className="metrics-strip"><span><strong>{assessment.findings.length}</strong> {findingCount(language, assessment.findings.length).replace(/^\d+ /, '')}</span><span><strong>{assessment.decisions.length}</strong> {es ? 'decisiones pendientes' : 'open decisions'}</span><span><strong>{assessment.traceability.length}</strong> {es ? 'referencias' : 'references'}</span><span><strong>{assessment.summary.unknown}</strong> {es ? 'prácticas sin evaluar' : 'unassessed practices'}</span></div>
-      <p className="method-note">{es ? 'Las reglas buscan evidencias; no certifican corrección ni completitud. Las decisiones de producto siguen siendo tuyas.' : 'Rules identify evidence; they do not certify correctness or completeness. Product decisions remain yours.'}</p>
-      <div className="report-actions"><button onClick={() => download('spectorque-report.md', markdownReport(assessment))}>↓ {es ? 'Informe' : 'Report'}</button><button onClick={() => download('spectorque-report.json', JSON.stringify(assessment, null, 2), 'application/json')}>↓ JSON</button><button onClick={() => download('spectorque-badge.svg', badgeSvg(assessment), 'image/svg+xml')}>↓ {es ? 'Insignia' : 'Badge'}</button><button onClick={() => { try { download('spectorque-artifacts.zip', artifactArchive(scoped), 'application/zip'); } catch (e) { setError((e as Error).message); } }}>↓ {es ? 'Documentos' : 'Artifacts'}</button><button disabled={pending || !undo.length} onClick={() => void undoLast()}>{es ? 'Deshacer' : 'Undo'}</button>{local && !disk && !sample && <button disabled={pending} onClick={() => void saveNew()}>{es ? 'Guardar como archivos nuevos' : 'Save as new files'}</button>}</div>
-      <div className="work-tabs">{(['findings', 'checklist', 'traceability', 'questions'] as const).map(v => <button key={v} aria-pressed={view === v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{v === 'findings' ? es ? 'Hallazgos' : 'Findings' : v === 'checklist' ? es ? '40 prácticas' : '40 practices' : v === 'traceability' ? es ? 'Trazabilidad' : 'Traceability' : es ? 'Decisiones' : 'Decisions'}</button>)}{view === 'findings' && <select aria-label={es ? 'Filtrar hallazgos' : 'Filter findings'} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">{es ? 'Todos' : 'All severities'}</option><option value="error">{es ? 'Errores' : 'Errors'}</option><option value="warning">{es ? 'Advertencias' : 'Warnings'}</option></select>}</div>
-      {view === 'findings' ? <div className="findings-list">{findings.length ? findings.map(f => <button disabled={pending} className={'finding ' + (finding?.id === f.id ? 'selected' : '')} key={f.id} onClick={() => pickFinding(f)}><span className={'severity ' + f.severity}>{f.severity === 'error' ? '!' : '◐'}</span><div><span className="finding-meta">{f.practiceId} · {f.evidence[0]?.path}:{f.evidence[0]?.line}</span><strong>{f.message}</strong><p>{f.suggestion}</p></div><span className="open-arrow">↗</span></button>) : <p className="empty">{es ? 'Sin hallazgos para este filtro. Revisa también las prácticas y decisiones pendientes.' : 'No findings for this filter. Also review practices and open decisions.'}</p>}</div> : view === 'checklist' ? <div className="checklist">{assessment.practices.map(p => <details key={p.id}><summary><span className={'status-dot ' + p.status}/><strong>{p.id}</strong> {practiceTitle(language, p.id, p.title)}<small>{statusLabel(language, p.status)}</small></summary><p>{p.reason}</p>{p.evidence.map(e => <blockquote key={e.path + e.line}>{e.path}:{e.line}<br/>{e.text}</blockquote>)}<p>{p.suggestion}</p></details>)}</div> : view === 'questions' ? <div className="findings-list">{assessment.decisions.length ? assessment.decisions.map((e, i) => <button disabled={pending} className="finding" key={e.path + e.line} onClick={() => pickFinding({ id: 'decision-' + i, practiceId: 'P2.5', dimension: 'P2', severity: 'info', message: 'Unresolved product decision', suggestion: 'Record the explicit product decision. Use the source editor to enter new approved values.', evidence: [e], source: 'rule' })}><div><span className="finding-meta">{e.path}:{e.line}</span><strong>{e.text}</strong></div></button>) : <p className="empty">{es ? 'No hay marcadores de decisiones pendientes.' : 'No pending-decision markers found.'}</p>}</div> : <div className="trace-list">{assessment.traceability.length ? assessment.traceability.map((t, i) => <p key={i}><span className={'pill ' + (t.resolved ? '' : 'warning')}>{t.resolved ? (es ? 'Vinculada' : 'Linked') : (es ? 'Sin resolver' : 'Unresolved')}</span> {t.from}:{t.evidence.line} → <strong>{t.to}</strong></p>) : <p>{es ? 'No se han encontrado referencias entre los documentos seleccionados.' : 'No cross-artifact requirement references found.'}</p>}<p className="fine">{es ? 'Un vínculo no demuestra que el código implemente el requisito.' : 'A link does not establish that code implements a requirement.'}</p></div>}
-      {previous && <p className="fine">{es ? 'Comparación anterior' : 'Previous assessment'}: {previous.summary.score === null ? incomplete.toLowerCase() : previous.summary.score + '/' + previous.summary.maximum} · {findingCount(language, previous.findings.length)} · {previous.id.slice(0, 8)} · {es ? 'Rúbrica' : 'Rubric'} {previous.rubricVersion}</p>}
+    {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
+    <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail}/><main className="analysis">
+      <div className="page-heading"><h1 className="panel-title">{t(language, 'ui.app.heading')}</h1><button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button></div>
+      {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
+      {assessment && <><section className="overview" aria-label={t(language, 'ui.app.overview')}><div className="score"><span className="score-label">{t(language, 'ui.app.epicAssessment')}</span><div className="score-value">{assessment.summary.score === null ? '—' : assessment.summary.score}<span>/{assessment.summary.maximum}</span></div><span className="pill">{t(language, assessment.summary.score === null ? 'ui.app.partialAssessment' : 'ui.app.heuristicRubric')}</span><p>{t(language, 'ui.app.dimensionsAssessed', { assessed: assessment.summary.assessedDimensions })}</p>{assessment.summary.score !== null && <p>{t(language, 'ui.app.reachable', { value: assessment.summary.reachable ?? '' })}</p>}<small>{t(language, 'ui.app.unknownsVisible')}</small></div><Radar assessment={assessment} language={language}/><div className="dimension-bars">{assessment.dimensions.map(d => <div key={d.id}><span><strong>{d.id}</strong> <span>{label(language, 'dimension', d.id)}</span></span><b>{d.score === null ? t(language, 'ui.app.unknown') : <>{d.score}<small>/3</small></>}</b><div className="track"><i style={{ width: (d.score === null ? 0 : d.score / 3 * 100) + '%' }}/></div></div>)}</div></section>
+      <div className="metrics-strip"><span><strong>{assessment.findings.length}</strong> {t(language, 'ui.app.findingsLabel', { count: assessment.findings.length })}</span><span><strong>{assessment.decisions.length}</strong> {t(language, 'ui.app.openDecisions')}</span><span><strong>{assessment.traceability.length}</strong> {t(language, 'ui.app.references')}</span><span><strong>{assessment.summary.unknown}</strong> {t(language, 'ui.app.unassessed')}</span></div>
+      <p className="method-note">{t(language, 'ui.app.methodNote')}</p>
+      <div className="report-actions"><button onClick={() => download('spectorque-report.md', markdownReport(assessment))}>↓ {t(language, 'ui.app.report')}</button><button onClick={() => download('spectorque-report.json', JSON.stringify(assessment, null, 2), 'application/json')}>↓ JSON</button><button onClick={() => download('spectorque-badge.svg', badgeSvg(assessment), 'image/svg+xml')}>↓ {t(language, 'ui.app.badge')}</button><button onClick={() => { try { download('spectorque-artifacts.zip', artifactArchive(scoped), 'application/zip'); } catch (e) { fail(e); } }}>↓ {t(language, 'ui.common.artifacts')}</button><button disabled={pending || !undo.length} onClick={() => void undoLast()}>{t(language, 'ui.app.undo')}</button>{local && !disk && !sample && <button disabled={pending} onClick={() => void saveNew()}>{t(language, 'ui.app.saveNew')}</button>}</div>
+      <div className="work-tabs">{([['findings', 'ui.app.viewFindings'], ['checklist', 'ui.app.viewPractices'], ['traceability', 'ui.app.viewTraceability'], ['questions', 'ui.app.viewDecisions']] as const).map(([v, key]) => <button key={v} aria-pressed={view === v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{t(language, key)}</button>)}{view === 'findings' && <select aria-label={t(language, 'ui.app.filterFindings')} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">{t(language, 'ui.app.allSeverities')}</option><option value="error">{t(language, 'ui.app.errors')}</option><option value="warning">{t(language, 'ui.app.warnings')}</option></select>}</div>
+      {view === 'findings' ? <div className="findings-list">{findings.length ? findings.map(f => <button disabled={pending} className={'finding ' + (finding?.id === f.id ? 'selected' : '')} key={f.id} onClick={() => pickFinding(f)}><span className={'severity ' + f.severity}>{f.severity === 'error' ? '!' : '◐'}</span><div><span className="finding-meta">{f.practiceId} · {f.evidence[0]?.path}:{f.evidence[0]?.line}</span><strong>{f.message}</strong><p>{f.suggestion}</p></div><span className="open-arrow">↗</span></button>) : <p className="empty">{t(language, 'ui.app.noFindings')}</p>}</div> : view === 'checklist' ? <div className="checklist">{assessment.practices.map(p => <details key={p.id}><summary><span className={'status-dot ' + p.status}/><strong>{p.id}</strong> {label(language, 'practice', p.id)}<small>{label(language, 'status', p.status)}</small></summary><p>{p.reason}</p>{p.evidence.map(e => <blockquote key={e.path + e.line}>{e.path}:{e.line}<br/>{e.text}</blockquote>)}<p>{p.suggestion}</p></details>)}</div> : view === 'questions' ? <div className="findings-list">{assessment.decisions.length ? assessment.decisions.map((e, i) => <button disabled={pending} className="finding" key={e.path + e.line} onClick={() => pickFinding({ id: 'decision-' + i, practiceId: 'P2.5', dimension: 'P2', severity: 'info', message: 'Unresolved product decision', suggestion: 'Record the explicit product decision. Use the source editor to enter new approved values.', evidence: [e], source: 'rule' })}><div><span className="finding-meta">{e.path}:{e.line}</span><strong>{e.text}</strong></div></button>) : <p className="empty">{t(language, 'ui.app.noDecisions')}</p>}</div> : <div className="trace-list">{assessment.traceability.length ? assessment.traceability.map((link, i) => <p key={i}><span className={'pill ' + (link.resolved ? '' : 'warning')}>{t(language, link.resolved ? 'ui.app.linked' : 'ui.app.unresolved')}</span> {link.from}:{link.evidence.line} → <strong>{link.to}</strong></p>) : <p>{t(language, 'ui.app.noReferences')}</p>}<p className="fine">{t(language, 'ui.app.linkNote')}</p></div>}
+      {previous && <p className="fine">{t(language, 'ui.app.previous')}: {previous.summary.score === null ? incomplete.toLowerCase() : previous.summary.score + '/' + previous.summary.maximum} · {findingCount(previous.findings.length)} · {previous.id.slice(0, 8)} · {t(language, 'ui.app.rubric', { version: previous.rubricVersion })}</p>}
       </>}
-    </main><aside ref={detailPanel} className={'detail-panel' + (panels.layout.right.collapsed ? ' collapsed' : '')}><div className="panel-header"><h2 className="panel-title" ref={sourceHeading} tabIndex={-1}>{es ? 'Texto fuente' : 'Source text'}</h2><span className="pill">{disk ? (es ? 'Proyecto' : 'Workspace') : (es ? 'En memoria' : 'In memory')}</span><PanelToggle side="right" panels={panels} es={es} controls="source-panel-body"/></div><div className="panel-body" id="source-panel-body" hidden={panels.layout.right.collapsed}><section className="editor-panel"><p className="fine">{selected || (es ? 'Selecciona un archivo' : 'Select an artifact')}</p><textarea disabled={pending} readOnly={!artifact} ref={editor} aria-label={es ? 'Editor del texto fuente' : 'Source text editor'} spellCheck={false} value={artifact?.content ?? ''} onChange={e => edit(e.target.value)} rows={15}/><p className="fine">{es ? 'La edición directa permanece en memoria. Exporta los documentos para conservarla.' : 'Direct edits stay in memory. Export artifacts to keep them.'}</p></section><fieldset disabled={pending} className="mutation-controls"><ReviewPanel key={reviewContext} active={tab === 'analyze'} onDraftChange={setProposalDirty} onReject={() => setStatus(es ? 'Propuesta rechazada.' : 'Proposal rejected.')} artifact={artifact} finding={selectedFinding} clarification={clarification} local={local} disk={disk} language={language} onApply={accept} onError={setError}/></fieldset></div><PanelResizer side="right" panels={panels} es={es} panel={() => detailPanel.current}/></aside></div>
-    <footer>SpecTorque · Apache-2.0 <span>{es ? 'Evidencias antes que suposiciones.' : 'Evidence before assumptions.'}</span></footer>
+    </main><aside ref={detailPanel} className={'detail-panel' + (panels.layout.right.collapsed ? ' collapsed' : '')}><div className="panel-header"><h2 className="panel-title" ref={sourceHeading} tabIndex={-1}>{t(language, 'ui.common.sourceText')}</h2><span className="pill">{t(language, disk ? 'ui.common.workspace' : 'ui.app.inMemory')}</span><PanelToggle side="right" panels={panels} language={language} controls="source-panel-body"/></div><div className="panel-body" id="source-panel-body" hidden={panels.layout.right.collapsed}><section className="editor-panel"><p className="fine">{selected || t(language, 'ui.app.selectArtifact')}</p><textarea disabled={pending} readOnly={!artifact} ref={editor} aria-label={t(language, 'ui.app.editor')} spellCheck={false} value={artifact?.content ?? ''} onChange={e => edit(e.target.value)} rows={15}/><p className="fine">{t(language, 'ui.app.directEdits')}</p></section><fieldset disabled={pending} className="mutation-controls"><ReviewPanel key={reviewContext} active={tab === 'analyze'} onDraftChange={setProposalDirty} onReject={() => setStatus('ui.app.proposalRejected')} artifact={artifact} finding={selectedFinding} clarification={clarification} local={local} disk={disk} language={language} onApply={accept} onError={fail}/></fieldset></div><PanelResizer side="right" panels={panels} language={language} panel={() => detailPanel.current}/></aside></div>
+    <footer>SpecTorque · Apache-2.0 <span>{t(language, 'ui.app.footer')}</span></footer>
   </div>;
 }

@@ -104,8 +104,17 @@ and provide an isolated tools directory with `node-pty@1.1.0` and
 
 ```sh
 version="$(node -p "require('./package.json').version")"
-npm run qualify:claude -- "$(which claude)" "artifacts/spectorque-claude-$version.zip" /path/to/tools/node_modules
+SPECTORQUE_CLAUDE_ISOLATED=1 npm run qualify:claude -- "$(which claude)" "artifacts/spectorque-claude-$version.zip" /path/to/tools/node_modules
 ```
+
+The isolated mode creates its Claude configuration in `home/claude-config/.claude.json`
+under the temporary scratch directory. Trust entries are written there and the
+scratch directory is removed after the run (a failed removal is reported
+as a warning). Evidence remains in the reported
+`.spec-torque/claude-*` output directory. Without `SPECTORQUE_CLAUDE_ISOLATED=1`,
+the driver uses the operator's Claude profile and accepts workspace trust dialogs.
+Claude Code can retain entries for the deleted temporary workspaces in the
+operator's `~/.claude.json` under `projects`.
 
 For EN and ES, the driver copies the draft fixture into two features
 (`specs/booking`, `specs/payments`) in a disposable workspace and loads the ZIP

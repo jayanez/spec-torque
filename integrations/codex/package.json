@@ -1,6 +1,6 @@
 {
   "name": "spectorque-codex",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "description": "SpecTorque plugin for Codex: inline viewer, workspace MCP server, review skills and local workbench.",
   "type": "module",
   "author": {
@@ -39,6 +39,7 @@
   "files": [
     "plugin.json",
     "setup-workspace.mjs",
+    "workspace-config.mjs",
     "runtime",
     "web-dist",
     "skills",
