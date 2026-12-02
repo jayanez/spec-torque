@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.3.2 — Unreleased
+## 0.3.2 — 2026-12-04
+
+Product version 0.3.2, engine 0.1.21, rubric `epic-heuristic-1`. Stable candidate for the pilot in #8 (freeze on 2026-12-04, decision on 2026-12-09 against the [stable candidate gate](docs/pilot-operations.md#stable-candidate-gate)). Published as a prerelease until that decision. Known limits: `RF-`/`RNF-` requirement IDs (#171), ID ranges (#173), proposals that add an ID or a link with digits (#175), and generic Markdown discovery (#176). Windows and Linux installed clients are qualified by hosted CI only (#34).
 
 - Workbench review (pilot defect, #8): when **Review difference** refused a proposed replacement, for example one that added a requirement ID or a number, the reason went to the error banner at the top of the page. A reviewer who had scrolled to the review panel saw nothing change. Both pilot sessions reported this. The reason now shows under the button, scrolled into view and announced as an alert, and it clears when the wording changes, a model proposal is requested or a later preview succeeds. Which replacements are refused is unchanged. No engine change.
 
