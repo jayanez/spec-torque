@@ -10,6 +10,8 @@ The maintainer coordinates confirmations and the release decision in [issue #8](
 | December 5–10 | Triage volunteered reports daily and verify narrowly scoped fixes. Freeze the stable candidate on December 9. Close collection December 10 and finish review against that exact candidate. |
 | December 11 | Record proceed, iterate or hold, with evidence links, remaining limits and a named owner for each pending check. Merge, release tag, publication and issue closure each require maintainer authorization. |
 
+On 2026-12-01 the maintainer advanced the stable-candidate steps ([#8](https://github.com/jayanez/spec-torque/issues/8)): freeze and qualify the stable candidate on December 4, participants retest December 5–8, and record proceed, iterate or hold on December 9. The table above keeps the original plan.
+
 ## Intake and triage
 
 Use the [voluntary form](pilot-feedback.md) through the confirmed receiving channel. Keep raw submissions access-restricted. Before sharing, ask participants to approve the minimum synthetic or sanitized reproduction. Reports, ZIP contents and captures can expose source excerpts, names, credentials, host paths or metadata. If a submission contains sensitive material, stop redistributing it, contact the participant privately and arrange removal from each controlled copy and the original channel. Public evidence consists of approved excerpts, reproducible public or licensed fixtures, and consented aggregates.
