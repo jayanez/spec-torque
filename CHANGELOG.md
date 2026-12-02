@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.3.2 — Unreleased
+## 0.3.2 — 2026-12-04
+
+Product version 0.3.2, engine 0.1.21, rubric `epic-heuristic-1`. Stable candidate for the pilot in #8 (freeze on 2026-12-04, decision on 2026-12-09 against the [stable candidate gate](docs/pilot-operations.md#stable-candidate-gate)). Published as a prerelease until that decision. Known limits: `RF-`/`RNF-` requirement IDs (#171), ID ranges (#173), proposals that add an ID or a link with digits (#175), and generic Markdown discovery (#176). Windows and Linux installed clients are qualified by hosted CI only (#34).
 
 - Claude Code pane (pilot defect, #8): **Review change** failed for every line that starts with `-`, which covers Markdown bullets and `- [ ]` task lines. The pane passed the replacement to the CLI as a separate argument, so the CLI read it as an option and the pane showed the raw error `Option '--replacement' argument is ambiguous`. The pane now passes `--replacement=<text>`. A refusal or failure message also clears when the reviewer moves to another finding, instead of staying under a finding it does not belong to. Which replacements are refused is unchanged. No engine change.
 
