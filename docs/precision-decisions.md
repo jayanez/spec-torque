@@ -2215,3 +2215,63 @@ open. The failure is the harness's, and every measurement with the hardened judg
 pre-registered **H171a**: the same rule with the three engine points settled, the judge hardened as listed, a new fresh set and
 new labelers (the fresh set of H171 was scanned, so it is a gate 3 root there). A decision about admission by defining
 position for `RF`/`RNF` is separate.
+
+### H171a: Spanish requirement IDs `RF-` and `RNF-` — **holds; lands in engine 0.1.25**
+
+Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171). Pre-registered in [docs/precision-h171a.md](precision-h171a.md) (frozen in
+`9367a06` before the candidate; Amendment H171a-1 in `d297b40` recorded the fresh set, the power check and the gate 3 roots).
+The owner's retry of [H171](#h171-spanish-requirement-ids-rf--and-rnf---fails-gate-4-under-the-frozen-judge-reverted-owner-decides)
+(2026-12-02): the same rule, plus the three engine points its branch review found (P2.3 word boundary for `RNF`, a Spanish ID ends
+a range only before another Spanish ID, namespaces joined within a family class), the hardened judge frozen for every gate, a new
+fresh set and new labelers. A `develop`-only change for 0.4.0: no 0.3.2 backport.
+- Baseline B171a = `develop` at `0a7f472` (merge of #179, engine 0.1.24). H171's measurements motivated the retry and are not
+  evidence for it; H171's 16 fresh roots are gate 3 roots here. The modal-less limit (73% to 92% of `RF` lines unadmitted) is a
+  recorded limit, not part of the hypothesis.
+- Design: `RF-`/`RNF-` are read for identification, definition, references, clarification, range starts and (RNF) P2.3; an
+  `RF`/`RNF` ID named on any spec line resolves references to it; plan and tasks references count only in features whose spec uses
+  the family; admission (`analyze.ts:43`) is unchanged, so neither the H2c cross-reference flood nor the H2d exclusions can occur.
+- Candidate `bbda9ca` (engine 0.1.25). The review commit `f84478f` changes no behaviour (one definition of the Spanish families;
+  613 features of the fresh and development roots analyze identically, the twins and 499 tests are unchanged).
+
+| Gate | Result |
+|---|---|
+| 1. Twins, controls, minimal pairs | holds: 50 of 50 twins (B171a meets exactly the 29 recorded), judge on the twins 0 violations, `replay.ts synthetic` 0 rows, spike-58 rows L58-41, L58-43 and L58-47 meet their expectation, L58-44 unchanged, L58-48 to L58-50 as on B171a; `npm run check` (499 tests: 494 pass, 5 skipped, 0 fail) and `npm run package:integrations` pass |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed (they contain no `RF`/`RNF` ID, so this says nothing about the change) |
+| 3. Earlier roots (226) and H2c development roots (17) | holds: 226 roots, 17,584 features (every feature with an active document), 234 with a token, 189 changed, **0 violations**; 3 features over the 500-document limit and 6 Markdown files over 1 MB listed, not judged. Development roots: 422 features, 150 with a token, 66 changed, 0 violations |
+| 4. Fresh set (10 new roots) and adjudication | **holds**: 191 features, 116 with a token, 48 changed, **0 violations**; 100 items drawn (50 spec, 50 plan and tasks; seed 71173; 484 and 223 distinct lines), all labeled blind by two new Sonnet sessions: **97 agreed `positive`, 3 agreed `negative`** (a template placeholder `(RF-3)`, a validator's accepted ranges `RNF-01 a RNF-19`, `RNF-13` as a malformed test input), 0 `unknown`, 0 disagreements; threshold 5. Labeler A quoted 100 of 100 target lines exactly, labeler B 99 (one quote cut short); both labeled all 100 lines Spanish |
+| 5. Evidence | holds: every added finding and new evidence item is one the judge accepts, at its path and line (predictions 3a to 3h) |
+| 6. Power | holds: 100 items, all labeled Spanish by both labelers (at least 40 and 30 required) |
+
+**Measured effect (hardened judge, 0 violations everywhere).**
+- Features without a token are identical (prediction 2); in features with a token only the predicted classes change.
+- Gate 3 (226 roots): 1,013 `missing-identifier` warnings removed; 12,310 references read, 91 undefined (0.7%); 28
+  `duplicate-identifier` errors (scopes that keep several documents each numbering `RF-001`, as for `FR-`); I1.2/I2.2 `missing`→`partial`
+  102, `missing`→`supported` 19, `unknown`→`supported` 11; I2.3 150, C1.3 and C2.3 149 each `missing`→`partial`; P2.3 4.
+- Fresh set: 78 warnings removed, 7 undefined references of 452 read, I1.2 `missing`→`partial` 16 and `supported` 5, traceability
+  practices 12 to 14, P2.3 32 (RNF-heavy specifications).
+- **The modal-less limit stays.** Of the spec lines with a token outside fences, 91% (7,034 of 7,712) in gate 3, 89% (484 of 546) in the
+  fresh set and 73% in the development set have no recognized modal (4,680, 197 and 442 in defining position, 296, 200 and 126
+  table rows). They stay unadmitted, so I1.2 is mostly `partial`. A defining-position admission for `RF`/`RNF` is a separate
+  hypothesis; these counts size it.
+
+**Branch review** (code review, simplification, test and silent-failure review; agent sessions). Fixed: the Spanish-family
+literals were declared in four places (`f84478f`, no behaviour change). Recorded, not changed (the frozen harness and candidate are
+not edited after the gates; no gate result depends on them):
+- Engine: own namespaces are collected only from admitted spec lines and headings, so `SRS-RF-01: El servicio guardará…` (no
+  modal) does not make `SRS` an own namespace and a citation `SRS-RF-09` raises no undefined-reference error, while its `FR-` twin does
+  (a recorded EN/ES limit of the modal-less limit; reported by two reviewers, no twin covers it).
+- Judge: the nearest-heading search of prediction 3a ignores fences and does not stop at an unindented `RF-` line, and the
+  chain rule of 3d is within one document, so each can report a false violation (none occurred in any scan); a scan does not
+  fail when it changes nothing; the judge's modal count lacks the calendar-`May` exceptions (prediction 5 counts are slightly
+  low); twins compare finding codes only by practice, line and status.
+- Sources script: reserve mode drops the previous run's skipped and incomplete records, and per-repository calls are not
+  retried (none failed in the run). CI uses a depth-1 checkout, so the judge-against-B171a test is skipped there.
+
+**Known limits.** Both labelers are of one model family (Sonnet), and the lines labeled negative show that the identifier test is
+decided on the line, not on the specification. The gate 3 roots are reconstructions. All limits of the policy hold: modal-less
+`RF` lines, an `RF-433` token on a requirement line, wider resolution for `RF`/`RNF` than for `FR-`, the prefixed and cross-feature
+citations, and `RF-01a`.
+
+**Decision.** H171a holds every gate and lands: `ENGINE_VERSION` 0.1.25, with `docs/architecture.md`, `docs/es.md`, the README and
+`docs/rubric.md` updated. No rule, threshold, query, seed or label was changed after the candidate existed. #171 stays open for the
+owner (ranges are #173; a defining-position admission for `RF`/`RNF` is a separate hypothesis).

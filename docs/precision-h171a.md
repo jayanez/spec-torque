@@ -6,7 +6,7 @@ Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171). Method: [pr
 4 under its frozen judge ([record](precision-decisions.md#h171-spanish-requirement-ids-rf--and-rnf---fails-gate-4-under-the-frozen-judge-reverted-owner-decides));
 the owner chose this retry on 2026-12-02. Ranges (`REQ-001–004`) are #173 and are not part of it.
 
-**Status: frozen on 2026-12-02, on baseline B171a and before the candidate exists.** Nothing in the sections before
+**Status: frozen on 2026-12-02, on baseline B171a and before the candidate exists.** Measured on 2026-12-02: **holds; lands in engine 0.1.25** ([decision](precision-decisions.md#h171a-spanish-requirement-ids-rf--and-rnf---holds-lands-in-engine-0125)). Nothing in the sections before
 [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated amendments; a gate's row keeps
 the result of the frozen harness.
 
