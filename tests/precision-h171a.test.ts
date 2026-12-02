@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { analyze, classifyArtifact, clarifyE12 } from '../src/core.js';
 import type { Artifact, Assessment } from '../src/core.js';
@@ -171,7 +172,7 @@ test('the packet builder takes a short stratum only with --allow-short and rejec
       tokenLine('specs/001-demo/spec.md', 3, lines[2], 'spec', 'spec'), tokenLine('specs/001-demo/spec.md', 4, lines[3], 'spec', 'spec'),
       tokenLine('specs/001-demo/tasks.md', 3, '- [ ] T001 Implementar RF-001.', 'tasks', 'trace')] }] }));
     const run = (...extra: string[]) => execFileSync(process.execPath, ['--import', 'tsx', 'scripts/precision/h171a-packet.ts', '--detail', join(dir, 'scan.json'), '--roots', join(dir, 'roots.json'), '--out', join(dir, 'out'), ...extra],
-      { cwd: new URL('..', import.meta.url).pathname, stdio: 'pipe', encoding: 'utf8' });
+      { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: 'pipe', encoding: 'utf8' });
     assert.throws(() => run('--per-stratum', '2'), /stratum has 1 distinct lines/);
     assert.throws(() => run('--per-stratum', '2', '--allow-short', '--context=-1'), /non-negative/);
     assert.deepEqual(JSON.parse(run('--per-stratum', '2', '--allow-short')), { spec: 2, trace: 1, items: 3, seed: 71173 });
