@@ -1,0 +1,1248 @@
+{
+  "version": 1,
+  "description": "H171a synthetic twins (#171): Spanish requirement IDs RF- and RNF-. The first 40 cases are H171's; the rest cover the three engine points H171a settles. Constructed before the H171a candidate from the frozen design; not independent labels. construct: target pairs change under the candidate in Spanish (B171a meets each English case and fails each Spanish one, except where baseline says otherwise); control pairs are identical in both engines; limit pairs record a stated difference or a stated behavior. baseline records whether B171a meets the case. expected and findings are the complete H171 expectation (practice|path|line) for the listed practices.",
+  "cases": [
+    {
+      "id": "identified-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported"
+      },
+      "findings": [],
+      "note": "A requirement line with a modal and an RF- ID is identified (the spike-58 control)."
+    },
+    {
+      "id": "identified-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported"
+      },
+      "findings": [],
+      "note": "A requirement line with a modal and an RF- ID is identified (the spike-58 control)."
+    },
+    {
+      "id": "non-functional-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- NFR-001: The service MUST respond within 2 seconds."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "P2.3": "partial"
+      },
+      "findings": [],
+      "note": "RNF- is identified and P2.3 reads it as it reads NFR-."
+    },
+    {
+      "id": "non-functional-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RNF-001: El servicio DEBE responder en menos de 2 segundos."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "P2.3": "partial"
+      },
+      "findings": [],
+      "note": "RNF- is identified and P2.3 reads it as it reads NFR-."
+    },
+    {
+      "id": "reference-resolved-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C1.3": "partial",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "A task citing a defined RF- ID is a resolved reference and gives the traceability practices evidence."
+    },
+    {
+      "id": "reference-resolved-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C1.3": "partial",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "A task citing a defined RF- ID is a resolved reference and gives the traceability practices evidence."
+    },
+    {
+      "id": "reference-undefined-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-002."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "A cited RF- ID that the specification never names is an undefined reference, as for FR-."
+    },
+    {
+      "id": "reference-undefined-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-002."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "A cited RF- ID that the specification never names is an undefined reference, as for FR-."
+    },
+    {
+      "id": "rnf-undefined-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- NFR-001: The service MUST respond within 2 seconds."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement NFR-002."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "The same for RNF-."
+    },
+    {
+      "id": "rnf-undefined-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RNF-001: El servicio DEBE responder en menos de 2 segundos."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RNF-002."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "The same for RNF-."
+    },
+    {
+      "id": "modal-less-cited-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service saves records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Owner minimal pair: a modal-less RF- definition cited by a task is a resolved reference, with no undefined-reference error. The line stays unadmitted, so I1.2 is unknown (EN: admitted by its ID)."
+    },
+    {
+      "id": "modal-less-cited-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio guardará registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Owner minimal pair: a modal-less RF- definition cited by a task is a resolved reference, with no undefined-reference error. The line stays unadmitted, so I1.2 is unknown (EN: admitted by its ID)."
+    },
+    {
+      "id": "modal-less-defined-only-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service saves records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "Recorded limit: admission is unchanged, so a modal-less RF- line is not a requirement line while its FR- twin is."
+    },
+    {
+      "id": "modal-less-defined-only-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio guardará registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown"
+      },
+      "findings": [],
+      "note": "Recorded limit: admission is unchanged, so a modal-less RF- line is not a requirement line while its FR- twin is."
+    },
+    {
+      "id": "table-row-cited-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "| ID | Requirement |",
+          "|---|---|",
+          "| FR-01 | The service saves records |"
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-01."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "A modal-less RF- table row resolves a reference (EN: admitted by its ID)."
+    },
+    {
+      "id": "table-row-cited-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "| ID | Requisito |",
+          "|---|---|",
+          "| RF-01 | El servicio guardará registros |"
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-01."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "A modal-less RF- table row resolves a reference (EN: admitted by its ID)."
+    },
+    {
+      "id": "heading-unit-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "### FR-001: Export records",
+          "",
+          "The system exports records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported"
+      },
+      "findings": [],
+      "note": "An RF- heading with content is an identified unit (H52 rule)."
+    },
+    {
+      "id": "heading-unit-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "### RF-001: Exportar registros",
+          "",
+          "El sistema exporta registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported"
+      },
+      "findings": [],
+      "note": "An RF- heading with content is an identified unit (H52 rule)."
+    },
+    {
+      "id": "heading-inherit-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "### FR-001: Export records",
+          "",
+          "The system MUST export records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "A requirement line under an RF- heading inherits its ID."
+    },
+    {
+      "id": "heading-inherit-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "### RF-001: Exportar registros",
+          "",
+          "El sistema DEBE exportar registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "A requirement line under an RF- heading inherits its ID."
+    },
+    {
+      "id": "wrapped-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service saves",
+          "  records, then MUST encrypt them."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "A hard-wrapped continuation belongs to its RF- item (H5a)."
+    },
+    {
+      "id": "wrapped-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio guarda",
+          "  registros, luego DEBE cifrarlos."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "A hard-wrapped continuation belongs to its RF- item (H5a)."
+    },
+    {
+      "id": "duplicate-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records.",
+          "- FR-001: The service MUST export records."
+        ]
+      },
+      "expected": {
+        "I1.2": "partial"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|6"
+      ],
+      "note": "Two RF- definitions of one ID are a duplicate, as for FR-."
+    },
+    {
+      "id": "duplicate-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros.",
+          "- RF-001: El servicio DEBE exportar registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "partial"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|6"
+      ],
+      "note": "Two RF- definitions of one ID are a duplicate, as for FR-."
+    },
+    {
+      "id": "opposite-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST export bookings.",
+          "- FR-002: The system MUST NOT export bookings."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/spec.md|6"
+      ],
+      "note": "The ID prefix is not part of the behavior compared for opposite obligations."
+    },
+    {
+      "id": "opposite-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El sistema DEBE exportar reservas.",
+          "- RF-002: El sistema NO DEBE exportar reservas."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/spec.md|6"
+      ],
+      "note": "The ID prefix is not part of the behavior compared for opposite obligations."
+    },
+    {
+      "id": "lowercase-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- fr-001: The service MUST save records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "IDs are read in any case."
+    },
+    {
+      "id": "lowercase-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- rf-001: El servicio DEBE guardar registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "IDs are read in any case."
+    },
+    {
+      "id": "range-end-undefined-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001-FR-003."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "A prefix that ends in an RF- ID is a range start, not a namespace; the ends are read, the inside is not expanded (ranges: #173)."
+    },
+    {
+      "id": "range-end-undefined-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001-RF-003."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "A prefix that ends in an RF- ID is a range start, not a namespace; the ends are read, the inside is not expanded (ranges: #173)."
+    },
+    {
+      "id": "qualified-digit-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-002: The service MUST save records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement 009-FR-001."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "Recorded limit, as for FR-: a spec-number prefix does not qualify an ID, so a citation of another specification is an undefined reference."
+    },
+    {
+      "id": "qualified-digit-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-002: El servicio DEBE guardar registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar 009-RF-001."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "Recorded limit, as for FR-: a spec-number prefix does not qualify an ID, so a citation of another specification is an undefined reference."
+    },
+    {
+      "id": "fenced-definition-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-009: The service MUST save records.",
+          "",
+          "```text",
+          "FR-001: example",
+          "```"
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "Recorded asymmetry: an RF- ID named only inside a fenced block still resolves a reference, an FR- ID does not."
+    },
+    {
+      "id": "fenced-definition-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-009: El servicio DEBE guardar registros.",
+          "",
+          "```text",
+          "RF-001: ejemplo",
+          "```"
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Recorded asymmetry: an RF- ID named only inside a fenced block still resolves a reference, an FR- ID does not."
+    },
+    {
+      "id": "radio-reference-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The device MUST support the 433 MHz band."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Wire the RF-433 receiver."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C2.3": "missing"
+      },
+      "findings": [],
+      "note": "Control: RF-433 (radio frequency) in a task, with a specification that uses no RF- ID, is no reference."
+    },
+    {
+      "id": "radio-reference-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: El dispositivo DEBE admitir la banda de 433 MHz."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Conectar el receptor RF-433."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C2.3": "missing"
+      },
+      "findings": [],
+      "note": "Control: RF-433 (radio frequency) in a task, with a specification that uses no RF- ID, is no reference."
+    },
+    {
+      "id": "radio-spec-line-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- The radio module MUST use the RF-433 band."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "Recorded limit, as for any ID on a requirement line: an RF-nnn token on a requirement line identifies it, even when it is a radio band."
+    },
+    {
+      "id": "radio-spec-line-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- El módulo de radio DEBE usar la banda RF-433."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "Recorded limit, as for any ID on a requirement line: an RF-nnn token on a requirement line identifies it, even when it is a radio band."
+    },
+    {
+      "id": "local-label-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 R-1 label of this plan."
+        ]
+      },
+      "expected": {
+        "C2.3": "missing"
+      },
+      "findings": [],
+      "note": "Control: a plan-local R-n label is still no reference (H8). B171 differs only in the identification of the RF- line."
+    },
+    {
+      "id": "local-label-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Etiqueta R-1 de este plan."
+        ]
+      },
+      "expected": {
+        "C2.3": "missing"
+      },
+      "findings": [],
+      "note": "Control: a plan-local R-n label is still no reference (H8). B171 differs only in the identification of the RF- line."
+    },
+    {
+      "id": "rnf-suffix-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- NFR-01a: The service MUST respond within 2 seconds."
+        ]
+      },
+      "expected": {
+        "I1.2": "missing",
+        "P2.3": "partial"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "Recorded limit, and the P2.3 word boundary: RNF-01a is no ID (as NFR-01a is none), and P2.3 reads RNF- only as a whole ID, so a feature with no token is unchanged (NFR- keeps its unbounded pattern)."
+    },
+    {
+      "id": "rnf-suffix-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RNF-01a: El servicio DEBE responder en menos de 2 segundos."
+        ]
+      },
+      "expected": {
+        "I1.2": "missing",
+        "P2.3": "missing"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "Recorded limit, and the P2.3 word boundary: RNF-01a is no ID (as NFR-01a is none), and P2.3 reads RNF- only as a whole ID, so a feature with no token is unchanged (NFR- keeps its unbounded pattern)."
+    },
+    {
+      "id": "range-cross-family-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement RNF-433-FR-002."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Control: an RNF- prefix before an FR- ID is still a namespace (the range start is the same family only), so FR-002 is external, as on B171a."
+    },
+    {
+      "id": "range-cross-family-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: El servicio DEBE guardar registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RNF-433-FR-002."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Control: an RNF- prefix before an FR- ID is still a namespace (the range start is the same family only), so FR-002 is external, as on B171a."
+    },
+    {
+      "id": "own-namespace-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- SRS-FR-01: The service MUST save records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement SRS-FR-02."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "A namespace that the spec joins to an RF- ID is an own namespace of RF- citations, as for FR-."
+    },
+    {
+      "id": "own-namespace-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- SRS-RF-01: El servicio DEBE guardar registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar SRS-RF-02."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "A namespace that the spec joins to an RF- ID is an own namespace of RF- citations, as for FR-."
+    },
+    {
+      "id": "namespace-cross-family-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records. See SRS-RF-01."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement SRS-FR-02."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Control: a namespace joined to an RF- ID does not become an own namespace of an FR- citation (earlier families keep their reading)."
+    },
+    {
+      "id": "namespace-cross-family-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: El servicio DEBE guardar registros. Ver SRS-RF-01."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar SRS-FR-02."
+        ]
+      },
+      "expected": {
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Control: a namespace joined to an RF- ID does not become an own namespace of an FR- citation (earlier families keep their reading)."
+    },
+    {
+      "id": "two-features-gate-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001."
+        ],
+        "specs/002-radio/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The device MUST support the 433 MHz band."
+        ],
+        "specs/002-radio/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Wire the RF-433 receiver."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "The family gate is per feature: a feature that uses RF- IDs does not make RF-433 in another feature a reference."
+    },
+    {
+      "id": "two-features-gate-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001."
+        ],
+        "specs/002-radio/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: El dispositivo DEBE admitir la banda de 433 MHz."
+        ],
+        "specs/002-radio/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Conectar el receptor RF-433."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [],
+      "note": "The family gate is per feature: a feature that uses RF- IDs does not make RF-433 in another feature a reference."
+    }
+  ]
+}

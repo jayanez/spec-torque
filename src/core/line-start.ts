@@ -12,7 +12,12 @@
 // optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
 // IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
 const definingPrefix = /^\s*(#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*/i;
-const leadingId = /(?:FR|NFR|REQ|R)-\d+(?!\.\d)\b/iy;
+/** The requirement ID families the analysis reads (H171 adds the Spanish RF and RNF). Admission reads only FR, NFR and REQ (analyze.ts). */
+export const spanishFamilies = 'RF|RNF';
+export const idFamilies = `FR|NFR|REQ|R|${spanishFamilies}`;
+/** Whether an ID, or the start of one, is a Spanish RF or RNF ID. */
+export const isSpanishId = (id: string) => /^RN?F-/i.test(id);
+const leadingId = new RegExp(String.raw`(?:${idFamilies})-\d+(?!\.\d)\b`, 'iy');
 
 /**
  * Where a line's defining position starts, after its leading markup, and whether that markup holds a heading marker.

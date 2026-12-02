@@ -1,13 +1,20 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
-import { afterMarkup, definedId, definingId } from './line-start.js';
+import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, spanishFamilies } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.24';
+export const ENGINE_VERSION = '0.1.25';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
-const requirementId = /\b(?:FR|NFR|REQ|R)-\d+\b/gi;
+// H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below).
+const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
+const requirementIdTest = new RegExp(requirementId.source, 'i');
+const spanishId = new RegExp(String.raw`\b(?:${spanishFamilies})-\d+\b`, 'gi');
+const spanishIdTest = new RegExp(spanishId.source, 'i');
+const rIdTest = /\bR-\d+\b/i;
+// H171a: namespaces are joined to an ID within its family class (RF/RNF, or the earlier families), so an `SRS-RF-01` definition does not make `SRS` an own namespace of an `SRS-FR-02` citation.
+const familyOfId = (id: string) => isSpanishId(id) ? 'es:' : '';
 // Match complete Unicode words, including accented Spanish and plural forms.
 const modal = /(?<![\p{L}\p{N}\p{M}_])(?:MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE)(?![\p{L}\p{N}\p{M}_])/iu;
 const calendarMay = /(?<![\p{L}\p{N}\p{M}_])(?:May[ \t]+(?:\d{4}|(?:[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?)(?=[,.]|[ \t]+(?:is|was)\b)|(?:[Ii]n|[Dd]uring|[Ss]ince|[Uu]ntil|[Oo]f)[ \t]+May(?![\p{L}\p{N}\p{M}_]))/gu;
@@ -16,6 +23,7 @@ const monthEnumerationMay = new RegExp(
   `(?<![\\p{L}\\p{N}\\p{M}_])(${monthItem('Apr(?:il)?')}[ \\t]*,[ \\t]*)${monthItem('May')}([ \\t]*,[ \\t]*${monthItem('Jun(?:e)?')})(?![\\p{L}\\p{N}\\p{M}_])`,
   'giu',
 );
+const idPrefix = new RegExp(String.raw`\b(?:${idFamilies})-\d+\s*:?`, 'gi');
 const hasNormativeModal = (text: string) => modal.test(
   text.normalize('NFC').replace(calendarMay, ' ').replace(monthEnumerationMay, '$1 $2'),
 );
@@ -84,7 +92,7 @@ function inheritedLines(lines: Line[]): Set<Line> {
   }
   return inherited;
 }
-const requirementIdIn = (text: string) => /\b(?:FR|NFR|REQ|R)-\d+\b/i.test(text);
+const requirementIdIn = (text: string) => requirementIdTest.test(text);
 /** A line's own ID, or (H5a) a defining ID on the first line of the item or paragraph it belongs to. */
 const identifiedOnLine = (line: Line) => requirementIdIn(line.text) || line.unit.defined;
 /** Defining positions per feature-qualified ID, among admitted spec lines and spec headings. */
@@ -104,9 +112,13 @@ function definitionsOf(lines: Line[]): Map<string, Line[]> {
  * feature's spec documents use the R- family; otherwise it is a label local to that document.
  */
 function referencesOf(lines: Line[]): Map<Line, RegExpExecArray[]> {
-  const rFamily = new Set(lines.filter(l => l.artifact.role === 'spec' && /\bR-\d+\b/i.test(l.text)).map(l => l.artifact.featureId));
+  // H171: the same gate for RF and RNF, so a radio-frequency code such as RF-433 is no reference in a specification that uses no RF ID.
+  const specs = lines.filter(l => l.artifact.role === 'spec');
+  const featuresUsing = (pattern: RegExp) => new Set(specs.filter(l => pattern.test(l.text)).map(l => l.artifact.featureId));
+  const rFamily = featuresUsing(rIdTest), spanishFamily = featuresUsing(spanishIdTest);
+  const familyOf = (id: string) => /^R-/i.test(id) ? rFamily : isSpanishId(id) ? spanishFamily : undefined;
   return new Map(lines.filter(l => ['plan', 'tasks'].includes(l.artifact.role)).map(l => [l,
-    [...l.text.matchAll(requirementId)].filter(match => !match[0].toUpperCase().startsWith('R-') || rFamily.has(l.artifact.featureId))]));
+    [...l.text.matchAll(requirementId)].filter(match => familyOf(match[0])?.has(l.artifact.featureId) ?? true)]));
 }
 const evidenceOf = (line: Evidence): Evidence => ({ path: line.path, line: line.line, text: line.text.slice(0, 300) });
 const vagueTerms = /\b(fast|quickly|easily|user-friendly|scalable|etc\.?|as needed|rápid[oa]s?|fácilmente|amigable|escalable|etcétera|cuando sea necesario)\b/giu;
@@ -202,7 +214,7 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
     const identified = specRequirements.filter(l => identifiedOnLine(l) || inherited.has(l)).length + headings.length;
     const units = specRequirements.length + headings.length;
     const unique = ![...definitionsOf(lines).values()].some(entries => entries.length > 1);
-    return { status: !units ? 'unknown' : identified === units && unique ? 'supported' : identified ? 'partial' : 'missing', hits: [...specRequirements.filter(l => /\b(?:FR|NFR|REQ|R)-\d+\b/i.test(l.text)), ...headings] };
+    return { status: !units ? 'unknown' : identified === units && unique ? 'supported' : identified ? 'partial' : 'missing', hits: [...specRequirements.filter(l => requirementIdIn(l.text)), ...headings] };
   }
   if (['I2.3', 'C1.3', 'C2.3'].includes(id)) {
     const hits = lines.filter(l => references.get(l)?.length);
@@ -295,33 +307,35 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId(entries[1].text)) }, 'error');
   // References resolve against defining positions and, as before, any ID on an admitted spec line.
   const resolvable = new Set(definitions.keys());
-  for (const line of requirements.filter(l => l.artifact.role === 'spec')) {
-    for (const raw of line.text.match(requirementId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
+  // H171: an RF or RNF ID named on any spec line resolves, requirement line or not, so a modal-less `RF-001:` definition
+  // cited by a task is no undefined reference. The other families resolve from admitted lines only, as before.
+  for (const line of lines.filter(l => l.artifact.role === 'spec')) {
+    for (const raw of line.text.match(line.requirement ? requirementId : spanishId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
   }
   // H9: namespaces that the feature's own spec lines join to an ID.
   const ownNamespaces = new Set<string>();
   for (const line of lines.filter(l => l.artifact.role === 'spec' && (l.requirement || l.heading))) {
     for (const match of line.text.matchAll(requirementId)) {
-      const namespace = namespaceOf(textBefore(line.text, match.index));
-      if (namespace) ownNamespaces.add(line.artifact.featureId + ':' + namespace);
+      const namespace = namespaceOf(textBefore(line.text, match.index), match[0]);
+      if (namespace) ownNamespaces.add(line.artifact.featureId + ':' + familyOfId(match[0]) + namespace);
     }
   }
-  const external = (featureId: string, prefix: string) => {
-    const qualifier = qualifierOf(prefix);
-    return qualifier !== undefined && !ownNamespaces.has(featureId + ':' + qualifier) && !isOwnSpec(qualifier, featureId);
+  const external = (featureId: string, prefix: string, id: string) => {
+    const qualifier = qualifierOf(prefix, id);
+    return qualifier !== undefined && !ownNamespaces.has(featureId + ':' + familyOfId(id) + qualifier) && !isOwnSpec(qualifier, featureId);
   };
   const traceability: Assessment['traceability'] = [];
   for (const [line, matches] of references) {
     for (const match of matches) {
       const id = match[0].toUpperCase(); const resolved = resolvable.has(line.artifact.featureId + ':' + id);
       traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
-      if (!resolved && roles.has('spec') && !external(line.artifact.featureId, textBefore(line.text, match.index))) add('I2.3.undefined-reference', line, { id }, 'error');
+      if (!resolved && roles.has('spec') && !external(line.artifact.featureId, textBefore(line.text, match.index), match[0])) add('I2.3.undefined-reference', line, { id }, 'error');
     }
   }
   // Only report contradictions that have explicit opposite obligations on the same normalized behavior.
   const behaviors = new Map<string, { line: Line; negative: boolean }>();
   for (const line of requirements) {
-    const text = line.text.replace(/\b(?:FR|NFR|REQ|R)-\d+\s*:?/gi, '').replace(/^\s*[-*]\s*/, '').normalize('NFC').trim();
+    const text = line.text.replace(idPrefix, '').replace(/^\s*[-*]\s*/, '').normalize('NFC').trim();
     const match = text.match(/^(.*?)(?<![\p{L}\p{N}\p{M}_])(?:(MUST|SHALL)\s+(?:(NOT|never)\s+)?|((?:NO|NUNCA)\s+)?(DEBE|DEBEN|DEBERÁ|DEBERÁN)(?:\s+(nunca))?\s+)(.+)$/iu);
     if (!match) continue;
     const negative = Boolean(match[3] || match[4] || match[6]);
