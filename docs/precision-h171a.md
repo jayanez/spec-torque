@@ -281,3 +281,25 @@ npm run package:integrations
 - #171 stays open whether H171a lands or stops; the owner decides what follows. Ranges are #173.
 
 ## Amendments
+
+### Amendment H171a-1 (2026-12-02): fresh set, power check and gate 3 roots, before the candidate
+
+**Status: recorded before the candidate exists and before any gate is run.** It changes no rule, prediction, gate, threshold,
+query, seed or label.
+
+**Fresh set** (`fixtures/precision/h171a-sources.json`, commit `96a5e84`, selected with the script frozen in `9367a06`): 10
+repositories. `"RF-002" "El sistema" path:specs` **0** (short: 234 code results, none eligible after the exclusions: 250
+ineligible by licence, fork or archive across the run, 34 earlier sources or owners), `"RNF-002" "El sistema" path:specs`
+**0** (short: 93 code results), `"RF-03" "El sistema" filename:spec.md` 5, `"RNF-02" "El sistema" filename:spec.md` 5. No page was
+flagged `incomplete_results` and no repository failed a call. Short queries are recorded, not replaced. All 10 roots were
+shallow-fetched at their pinned commits into `.spec-torque/precision/roots-h94/` (git-ignored); none failed.
+
+**Power check** (`h171a-judge.ts power --baseline 0a7f472`, counts only): **605** distinct spec-side and **226** distinct
+plan-and-tasks-side token line texts outside fences, in features with a spec (per root: 28, 2, 61, 319, 65, 7, 32, 243, 45,
+29). Both exceed the frozen margins (60 and 20), so no reserve query is appended and the set is frozen as selected. Gate 4's
+size is known only after the candidate; gate 6 still applies.
+
+**Gate 3 roots.** H171's 210 gate 3 roots (H152's 187 and 13, H152a's 10) and H171's 16 fresh roots: **226 roots**, every one present
+at its pinned commit in the same git-ignored folder. The 17 H2c development roots are in
+`.spec-torque/precision/roots-h171-dev/` and are reported separately. No other commit is substituted. The sets are
+reconstructions and are not guaranteed identical to the original measurements.
