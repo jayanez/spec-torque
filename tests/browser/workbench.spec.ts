@@ -259,6 +259,48 @@ test('reviewed disk writes reject stale sources and undo preserves external chan
   expect(await readFile(path, 'utf8')).toBe(replacement + '\nLater external edit.\n');
 });
 
+test('a rejected proposal explains why next to Review difference', async ({ page, workspace }) => {
+  const source = 'The system MUST be fast.\n';
+  await writeFile(join(workspace.root, 'spec.md'), source);
+  await page.goto(workspace.url);
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
+  await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
+  const review = page.locator('.review-panel');
+  // Adding an identifier is refused by the preservation guard; the reason must be visible where the reviewer acted.
+  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast.');
+  await review.getByRole('button', { name: 'Review difference', exact: true }).click();
+  const reason = review.getByRole('alert');
+  await expect(reason).toContainText('Preserve existing identifiers.');
+  await expect(reason).toBeInViewport();
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(review.getByRole('heading', { name: 'Proposed change' })).toHaveCount(0);
+  // Editing the wording clears the stale reason; an accepted preview leaves none.
+  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('The system MUST be [NEEDS CLARIFICATION: define fast].');
+  await expect(reason).toHaveCount(0);
+  await review.getByRole('button', { name: 'Review difference', exact: true }).click();
+  await expect(review.getByRole('heading', { name: 'Proposed change' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await readFile(join(workspace.root, 'spec.md'), 'utf8')).toBe(source);
+});
+
+test('a model request replaces an earlier refusal instead of stacking alerts', async ({ page, workspace }) => {
+  await writeFile(join(workspace.root, 'spec.md'), 'The system MUST be fast.\n');
+  await page.goto(workspace.url);
+  await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
+  const review = page.locator('.review-panel');
+  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast.');
+  await review.getByRole('button', { name: 'Review difference', exact: true }).click();
+  await expect(review.getByRole('alert')).toContainText('Preserve existing identifiers.');
+  await page.getByText('Model assistance', { exact: true }).click();
+  await page.getByRole('combobox', { name: /^Model route/ }).selectOption('ollama');
+  await page.getByRole('textbox', { name: 'Model', exact: true }).fill('test');
+  await page.route('**/api/rewrite', route => route.fulfill({ status: 502, json: { error: 'Model unavailable.' } }));
+  await page.getByRole('button', { name: 'Request proposal', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.getByRole('alert')).toContainText('Model unavailable.');
+  await expect(review.getByRole('alert')).toHaveCount(0);
+});
+
 test('connection failure preserves drafts and empty workspace remains unknown', async ({ page, workspace }) => {
   const reads: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/workspace')) reads.push(request.url()); });
