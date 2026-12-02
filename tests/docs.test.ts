@@ -40,6 +40,14 @@ test('current install documentation names only the current product version', () 
   assert.deepEqual(stale, [], `Expected ${version}; update the install docs (historical records belong elsewhere)`);
 });
 
+test('the publication line links the current GitHub release', () => {
+  for (const [file, label] of [['README.md', 'Where it is published'], ['docs/es.md', 'Dónde está publicado']]) {
+    const line = readFileSync(file, 'utf8').split('\n').find(l => l.startsWith(`**${label}:**`));
+    assert.ok(line, `${file}: publication line`);
+    assert.deepEqual([...line.matchAll(/releases\/tag\/v(\d+\.\d+\.\d+)/gu)].map(m => m[1]), [version], file);
+  }
+});
+
 test('README version badges match the product, engine and rubric', () => {
   const readme = readFileSync('README.md', 'utf8');
   assert.ok(readme.includes(`badge/product-${version}-`), 'product badge');
