@@ -183,7 +183,7 @@ gemela en inglés, mientras `Los administradores y los auditores DEBEN poder con
 (su gemela en inglés sí); la conjunción `e` no cuenta. Consulta los
 [ejemplos y límites](normative-recognition.md). La ampliación y revisión agéntica del corpus se completaron en [#2](https://github.com/jayanez/spec-torque/issues/2). La calibración humana sigue pendiente.
 
-Los IDs de requisito se reconocen en las familias `FR`, `NFR`, `REQ` y `R`. Los IDs `RF-`/`RNF-` todavía no se reconocen ([#171](https://github.com/jayanez/spec-torque/issues/171)); en una copia desechable, renombrarlos a `FR-`/`NFR-` muestra el efecto de la notación. Los rangos como `REQ-001–004` no se resuelven ID a ID ([#173](https://github.com/jayanez/spec-torque/issues/173)).
+Los rangos como `REQ-001–004` todavía no se resuelven ID a ID ([#173](https://github.com/jayanez/spec-torque/issues/173)). Los IDs `RF-`/`RNF-` se reconocen desde el motor 0.1.25 (ver [Cómo funciona el motor](#cómo-funciona-el-motor)); el candidato 0.3.2 del piloto, con el motor 0.1.21, aún no los reconoce.
 
 ## Corpus de formatos
 
