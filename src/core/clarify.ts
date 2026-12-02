@@ -1,5 +1,6 @@
 import { contentHash, samePaths } from './artifacts.js';
 import { render } from './i18n.js';
+import { idFamilies } from './line-start.js';
 import { measurementSpan } from './linear-match.js';
 import type { Artifact, ArtifactSet, Assessment, Evidence, Language } from './types.js';
 
@@ -20,7 +21,7 @@ type FactKind = 'bound' | 'start' | 'end' | 'trigger' | 'owner';
 interface Fact { kind: FactKind; value: string; evidence: Evidence }
 
 const namedLabel = /\b(?:profile|preset|mode|option|class|category|label|tag|status|state|type|tier|perfil|modo|opción|clase|categoría|etiqueta|estado|tipo|nivel)(?:\s+(?:named|called|llamad[oa]))?\s+(`[^`\n]+`|"[^"”\n]+["”]|“[^”\n]+”|«[^»\n]+»|‘[^’\n]+’|'[^'’\n]+['’])/dgu;
-const definition = /^\s*(?:[-*+]\s+)?(?:\*\*)?((?:FR|NFR|REQ|R)-\d+)\b(?:\*\*)?\s*:?\s*/i;
+const definition = new RegExp(String.raw`^\s*(?:[-*+]\s+)?(?:\*\*)?((?:${idFamilies})-\d+)\b(?:\*\*)?\s*:?\s*`, 'i');
 const duration = /^(\d+(?:[.,]\d+)?)\s*(ms|milliseconds?|milisegundos?|s|seconds?|segundos?|minutes?|minutos?)(?![\p{L}\p{N}])/iu;
 const inlineBound = /^(?:within|in|en menos de|dentro de|en)\s+/iu;
 const existingDecision = /\[(?:needs clarification|pendiente de aclarar)\s*:/iu;
