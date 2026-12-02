@@ -172,6 +172,8 @@ reconocidos pueden cambiar los hallazgos y sus evidencias; no cambia la polític
 puntuación ni convierte desconocidos en resultados aprobados. Consulta los
 [ejemplos y límites](normative-recognition.md). La ampliación y revisión agéntica del corpus se completaron en [#2](https://github.com/jayanez/spec-torque/issues/2). La calibración humana sigue pendiente.
 
+Los IDs de requisito se reconocen en las familias `FR`, `NFR`, `REQ` y `R`. Los IDs `RF-`/`RNF-` todavía no se reconocen ([#171](https://github.com/jayanez/spec-torque/issues/171)); en una copia desechable, renombrarlos a `FR-`/`NFR-` muestra el efecto de la notación. Los rangos como `REQ-001–004` no se resuelven ID a ID ([#173](https://github.com/jayanez/spec-torque/issues/173)).
+
 ## Corpus de formatos
 
 El [corpus de formatos](format-corpus.md) reúne catorce casos iniciales, 28 conjuntos EN/ES de siete familias y controles de archivos históricos, proyectos anidados e identificadores compartidos. Dos sesiones agénticas independientes etiquetaron la muestra y una tercera resolvió discrepancias. Las etiquetas y los casos `unknown` se conservan con su procedencia. Los resultados describen esa muestra y la calibración humana sigue pendiente.
