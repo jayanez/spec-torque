@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import {
-  analyze, terminalSummary, dimensionsLine, summaryLine, titleLine, PRODUCT_VERSION, readWorkspaceArtifact, createProposal, applyWorkspaceProposal, contentHash, hostIndex, parseScopeArgs,
-  defaultScope, readScope, scopeRequest, scopeLabel, scopeChoices, choiceScope, findingCard, findingChoice, replacementLabel, fitsReadLimit,
-  allUnavailable, featureMatches, lastFinding, applyTo, scoreText, DISCLAIMER, LABELS, READ_LIMIT, type HostScope, type WorkspaceIndex,
+  analyze, terminalSummary, dimensionsLine, titleLine, PRODUCT_VERSION, readWorkspaceArtifact, createProposal, applyWorkspaceProposal, contentHash, hostIndex, parseScopeArgs,
+  defaultScope, readScope, scopeRequest, scopeLabel, scopeChoices, choiceScope, fitsReadLimit, presentation, systemLanguage, READ_LIMIT,
+  type HostScope, type Language, type WorkspaceIndex,
 } from './runtime/integration.js';
 
 type CommandContext = Parameters<Parameters<ExtensionAPI['registerCommand']>[1]['handler']>[1];
@@ -14,10 +14,11 @@ const FILTER_AFTER = 12;
  * The scope picker: All documents when the work tree fits one read (otherwise the title says why),
  * the branch's changes, a text filter for long lists, then the matching features.
  */
-async function pickScope(ctx: CommandContext, index: WorkspaceIndex): Promise<HostScope | undefined> {
+async function pickScope(ctx: CommandContext, index: WorkspaceIndex, language: Language): Promise<HostScope | undefined> {
+  const { LABELS, allUnavailable, featureMatches } = presentation(language);
   let filter = '';
   for (;;) {
-    const choices = scopeChoices(index, undefined, filter);
+    const choices = scopeChoices(index, undefined, filter, language);
     const features = choices.filter(choice => choice.value.startsWith('f:')).map(choice => choice.title);
     const titles = [...choices.filter(choice => !choice.value.startsWith('f:')).map(choice => choice.title),
       ...(index.features.length > FILTER_AFTER ? [LABELS.filterFeatures] : []), ...features];
@@ -40,6 +41,9 @@ export default function (pi: ExtensionAPI) {
   pi.registerCommand('spectorque', {
     description: 'Review specification quality, evidence and proposed refinements. Optional: a feature, a folder or --changed [base].',
     handler: async (args, ctx) => {
+      // Pi has no locale API of its own: the system locale decides, and SPECTORQUE_LANGUAGE overrides it (#166).
+      const language = systemLanguage();
+      const { LABELS, DISCLAIMER, summaryLine, scoreText, findingCard, findingChoice, findingText, findingSuggestion, replacementLabel, lastFinding, applyTo } = presentation(language);
       try {
         // The shared index lists the work tree's features without reading content.
         const index = await hostIndex(ctx.cwd);
@@ -47,14 +51,14 @@ export default function (pi: ExtensionAPI) {
         if (!ctx.hasUI) {
           const headless = requested ?? defaultScope(index);
           if (!headless) throw new Error(`This work tree has ${index.entries.length} documents, more than ${READ_LIMIT} analyzed at once. Run /spectorque <feature | folder | --changed>.`);
-          const summary = terminalSummary(await analyze(await readScope(index, scopeRequest(headless)))).join('\n');
+          const summary = terminalSummary(await analyze(await readScope(index, scopeRequest(headless))), language).join('\n');
           // Pi print mode only renders assistant messages and redirects console output
           // to stderr. Write the report to stdout explicitly; JSON keeps host events.
           if (ctx.mode === 'print') writeFileSync(1, summary + '\n');
           else await pi.sendMessage({ customType: 'spectorque', content: summary, display: true }, { triggerTurn: false });
           return;
         }
-        const selection = requested ?? (index.features.length > 1 && !index.focus ? await pickScope(ctx, index) : defaultScope(index));
+        const selection = requested ?? (index.features.length > 1 && !index.focus ? await pickScope(ctx, index, language) : defaultScope(index));
         if (!selection) return;
         // A later assessment indexes the work tree again: a stale source may come with added or removed files.
         const assess = async (from?: WorkspaceIndex) => analyze(await readScope(from ?? await hostIndex(ctx.cwd), scopeRequest(selection)));
@@ -62,7 +66,7 @@ export default function (pi: ExtensionAPI) {
         // Title, scope, summary and dimensions, then the selected finding's card and the closing note.
         const showAssessment = (assessment: typeof report, card: string[] = []) => {
           // Compact enough for Pi's widget height: one line of dimensions, as in the Claude pane and Codex.
-          ctx.ui.setWidget('spectorque', [titleLine(PRODUCT_VERSION, assessment.name), 'Scope: ' + scopeLabel(selection), summaryLine(assessment),
+          ctx.ui.setWidget('spectorque', [titleLine(PRODUCT_VERSION, assessment.name), 'Scope: ' + scopeLabel(selection, language), summaryLine(assessment),
             dimensionsLine(assessment), ...(card.length ? ['', ...card] : []), DISCLAIMER]);
           ctx.ui.setStatus('spectorque', 'Specs: ' + scoreText(assessment));
         };
@@ -70,7 +74,7 @@ export default function (pi: ExtensionAPI) {
         let last: string | undefined;
         for (;;) {
           showAssessment(report);
-          const choices = report.findings.map((f, i) => findingChoice(report, i) + ' · ' + f.message);
+          const choices = report.findings.map((f, i) => findingChoice(report, i) + ' · ' + findingText(f));
           const selected = await ctx.ui.select('SpecTorque · ' + LABELS.selectFinding + (last ? ' · ' + lastFinding(last) : ''), choices.length ? choices : ['No rule findings in this scope.']);
           const at = choices.indexOf(selected ?? ''); if (at < 0) return;
           const f = report.findings[at]; const evidence = f.evidence[0]; const location = evidence.path + ':' + evidence.line;
@@ -85,7 +89,7 @@ export default function (pi: ExtensionAPI) {
             report = await assess();
             continue;
           }
-          const replacement = await ctx.ui.editor(replacementLabel(evidence.line) + ' — ' + f.suggestion, content.split(/\r?\n/)[evidence.line - 1]);
+          const replacement = await ctx.ui.editor(replacementLabel(evidence.line) + ' — ' + findingSuggestion(f), content.split(/\r?\n/)[evidence.line - 1]);
           // A refused proposal (more than one line, a changed obligation) is reported and leaves the way back to the findings.
           const proposal = replacement !== undefined ? await createProposal(evidence.path, content, evidence.line, replacement, f.suggestion)
             .catch(e => { ctx.ui.notify('Proposal failed: ' + String((e as Error).message), 'error'); return undefined; }) : undefined;

@@ -37,9 +37,13 @@ function refineOptions(args: string[]) {
   return values;
 }
 
-function stubHost(on: any, cli: (args: string[]) => unknown | Promise<unknown>, index: unknown = twoFeatures) {
+// The pane's language signals (#166): Claude Code's `language` setting and the locale variables. English unless a test sets one.
+type Locale = { setting?: string; env?: Record<string, string> };
+function stubHost(on: any, cli: (args: string[]) => unknown | Promise<unknown>, index: unknown = twoFeatures, locale: Locale = {}) {
   const calls: string[][] = [];
   const saved = new Map<string, unknown>();
+  on('settings.read', () => ({ value: locale.setting === undefined ? {} : { language: locale.setting } }));
+  on('env.get', (_: unknown, e: { name: string }) => ({ value: locale.env?.[e.name] }));
   on('session.cwd', () => ({ value: '/sample' }));
   on('ui.open', () => ({ value: undefined }));
   on('store.get', (_: unknown, e: { key: string }) => ({ value: saved.get(e.key) }));
@@ -573,5 +577,34 @@ test('an applied change is reported even when the refreshed analysis fails', asy
   await propose(ui, 'FR-001: The system MUST respond. [NEEDS CLARIFICATION: limit?]');
   await ui.press({ key: 'apply' });
   expect(await ui.find({ type: 'Text', text: 'Change applied. Analysis failed: read limit exceeded' })).toBeDefined();
+  await ui.unmount();
+});
+
+const codedFinding = (path: string) => ({ ...finding(path), practiceId: 'E1.2', code: 'E1.2.unbounded-wording', params: { term: 'fast' }, message: 'Unbounded wording: “fast”.', suggestion: 'Specify observable behavior and its conditions. Ask for any missing limit.' });
+const codedReport = () => ({ ...report(null), findings: [codedFinding('specs/booking/spec.md')] });
+
+for (const [name, locale] of [
+  ['Claude Code language setting', { setting: 'spanish' }],
+  ['locale variables when no language is set', { env: { LANG: 'es_ES.UTF-8' } }],
+] as [string, Locale][]) {
+  test('the pane renders engine text in Spanish from the ' + name, async ($, on) => {
+    stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, locale);
+    await $.command.run({ command: 'spectorque', args: '' });
+    const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+    expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 decisiones pendientes · motor 0.1.9' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Hallazgo 1 de 1 · E1.2 · warning\nspecs/booking/spec.md:5\nExpresión sin límite: «fast».\nEvidencia: «FR-001: The system MUST be fast.»\nCorrección: Especifica el comportamiento observable y sus condiciones. Pregunta por cualquier límite que falte.' })).toBeDefined();
+    expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Selecciona el alcance');
+    expect(await ui.find({ type: 'Text', text: 'Línea 5 actual: FR-001: The system MUST be fast.' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Evidencia heurística, no un certificado de corrección. No model is called by this pane.' })).toBeDefined();
+    await ui.unmount();
+  });
+}
+
+test('the pane stays in English by default, and an explicit non-Spanish language setting wins over the locale', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { setting: 'english', env: { LANG: 'es_ES.UTF-8' } });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 open decisions · engine 0.1.9' })).toBeDefined();
+  expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Select scope');
   await ui.unmount();
 });

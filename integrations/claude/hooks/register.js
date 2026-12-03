@@ -1,4 +1,5 @@
-import { ALL, CHANGED, DISCLAIMER, currentLine, dimensionsLine, featureLabel, findingCard, findingFilterLabel, findingFilters, findingMatches, replacementLabel, scopeArgs, scopeLabel, scopeValue, summaryLine, titleLine, valueScope, workbenchScope, workbenchUrl } from './text.js';
+import { dimensionsLine, findingMatches, languageFor, presentation, titleLine, workbenchUrl } from '../dist/presentation.js';
+import { scopeArgs, scopeLabel as labelScope, scopeValue, valueScope, workbenchScope } from './text.js';
 
 const PANE = 'spectorque';
 const SHOWN = 12;
@@ -16,6 +17,19 @@ let error = '';
 const modulePath = decodeURIComponent(new URL('../dist/cli.js', import.meta.url).pathname);
 const cli = /^\/[A-Za-z]:/.test(modulePath) ? modulePath.slice(1) : modulePath;
 const message = e => String(e?.message || e);
+// The pane's text, in the user's language: chosen on each /spectorque run (#166).
+let view = presentation('en');
+const scopeLabel = value => labelScope(value, view.LABELS);
+// SPECTORQUE_LANGUAGE chooses explicitly; then Claude Code's `language` setting (a language name such as "spanish");
+// then the locale variables, as POSIX reads them. The first one set decides; English otherwise. Mods expose no locale
+// of their own, and a signal that cannot be read counts as unset: the pane still opens, in English at worst.
+async function paneLanguage($) {
+  const env = pending => pending.catch(() => undefined);
+  const setting = await $.settings.read({ key: 'language' }).catch(() => undefined);
+  const signals = [await env($.env.get('SPECTORQUE_LANGUAGE')), typeof setting === 'string' ? setting : undefined,
+    await env($.env.get('LC_ALL')), await env($.env.get('LC_MESSAGES')), await env($.env.get('LANG'))];
+  return languageFor(signals.find(value => value?.trim()));
+}
 async function checkNode($) {
   let output;
   try { output = await $.process.run(['node', '--version']); }
@@ -170,6 +184,7 @@ export function register(on) {
     return next(e);
   });
   on('command.run', { command: PANE }, async ($, e) => {
+    view = presentation(await paneLanguage($));
     if (e.args?.trim()) {
       // Resolve the arguments against a fresh index of the session's work tree.
       try { await checkNode($); index = await run($, ['features', '--json'], await $.session.cwd()); await refresh($, parseArgs(e.args)); }
@@ -185,7 +200,7 @@ export function register(on) {
     const choose = value => refresh($, value);
     const finding = assessment?.findings[selected];
     const ev = finding?.evidence[0];
-    const children = [Text({ children: [titleLine(index?.version, assessment?.name)] })];
+    const children = [Text({ children: [index ? titleLine(index.version, assessment?.name) : 'SpecTorque'] })];
     // Scope: the current scope is always an option, so the Select never shows another one.
     if (index) {
       children.push(Text({ children: ['Scope: ' + scopeLabel(scope) + ' · ' + index.features.length + ' features · ' + index.mode] }));
@@ -197,27 +212,27 @@ export function register(on) {
         const listed = index.features.filter(f => f.id === current || shown.has(f.id));
         const options = [
           ...(scope?.kind === 'path' ? [{ value: scopeValue(scope), label: scopeLabel(scope) }] : []),
-          ...(fits() ? [{ value: 'all', label: ALL }] : []),
-          { value: 'changed', label: CHANGED },
+          ...(fits() ? [{ value: 'all', label: view.LABELS.allDocuments }] : []),
+          { value: 'changed', label: view.LABELS.changed },
           ...(scope?.kind === 'changed' && scope.base ? [{ value: scopeValue(scope), label: scopeLabel(scope) }] : []),
-          ...listed.map(f => ({ value: 'f:' + f.id, label: featureLabel(f) })),
+          ...listed.map(f => ({ value: 'f:' + f.id, label: view.featureLabel(f) })),
         ];
         if (index.features.length > SHOWN) children.push(Input({ key: 'scope-filter', label: 'Filter features (' + matches.length + ' of ' + index.features.length + ')', value: filter, submitLabel: 'Filter', onInput: text => { filter = text; redraw(); }, onSubmit: text => { filter = text; redraw(); } }));
-        children.push(Select({ key: 'scope', label: 'Select scope', value: scopeValue(scope), options, onSelect: value => choose(valueScope(value)) }));
+        children.push(Select({ key: 'scope', label: view.LABELS.selectScope, value: scopeValue(scope), options, onSelect: value => choose(valueScope(value)) }));
         if (!scope && !fits()) children.push(Text({ children: ['This work tree has ' + index.total + ' documents, more than ' + index.limit + ' analyzed at once. Choose a feature, or run /spectorque <feature | folder | --changed>.'] }));
       }
     }
     // Summary and dimensions, then the selected finding's card.
     if (assessment) {
-      children.push(Text({ children: [summaryLine(assessment)] }));
+      children.push(Text({ children: [view.summaryLine(assessment)] }));
       children.push(Text({ children: [dimensionsLine(assessment)] }));
       if (!finding) children.push(Text({ children: ['No rule findings in this scope.'] }));
     }
     if (finding && ev) {
       const shown = visible(), position = shown.indexOf(selected);
       const move = to => () => { if (to === undefined || to === selected) return; selected = to; proposal = undefined; error = ''; redraw(); };
-      children.push(Text({ children: [findingCard(assessment, selected).join('\n')] }));
-      if (assessment.findings.length > 1) children.push(Select({ key: 'finding-filter', label: findingFilterLabel(shown.length, assessment.findings.length), value: findingFilter, options: findingFilters(assessment), onSelect: value => {
+      children.push(Text({ children: [view.findingCard(assessment, selected).join('\n')] }));
+      if (assessment.findings.length > 1) children.push(Select({ key: 'finding-filter', label: view.findingFilterLabel(shown.length, assessment.findings.length), value: findingFilter, options: view.findingFilters(assessment), onSelect: value => {
         findingFilter = value; reselect();
         proposal = undefined; error = ''; redraw();
       } }));
@@ -231,9 +246,9 @@ export function register(on) {
       // The field opens only on the whole source line, so a submitted draft never drops the line's end.
       if (line?.text !== undefined) {
         // The terminal field is narrow and VS Code ignores rows, so the whole current line is shown wrapped above it.
-        children.push(Text({ wrap: 'wrap', children: [currentLine(ev.line, line.text)] }));
+        children.push(Text({ wrap: 'wrap', children: [view.currentLine(ev.line, line.text)] }));
         // Keyed by assessment and finding, so a draft never carries over to another finding or a refreshed assessment.
-        children.push(Input({ key: 'replacement-' + generation + '-' + selected, label: replacementLabel(ev.line), value: line.text, rows: 4, submitLabel: 'Review change', onSubmit: async replacement => {
+        children.push(Input({ key: 'replacement-' + generation + '-' + selected, label: view.replacementLabel(ev.line), value: line.text, rows: 4, submitLabel: view.LABELS.reviewChange, onSubmit: async replacement => {
           // Drop a proposal whose assessment or selected finding changed meanwhile.
           const request = generation, at = selected;
           const current = () => request === generation && at === selected;
@@ -253,14 +268,14 @@ export function register(on) {
     if (proposal) {
       children.push(Text({ wrap: 'wrap', children: ['Before: ' + proposal.original + '\nAfter: ' + proposal.replacement] }));
       children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
-        Button({ key: 'apply', label: 'Apply reviewed change', onPress: async () => {
+        Button({ key: 'apply', label: view.LABELS.applyChange, onPress: async () => {
           try { await run($, ['apply', '--root', index.root, '--proposal', JSON.stringify(proposal), '--apply']); }
           catch (e) { error = 'Apply failed: ' + message(e) + ' Refresh the analysis before proposing again.'; proposal = undefined; redraw(); return; }
           // The file was written even when the refreshed analysis fails; say so before its error.
           const failure = await refresh($);
           if (failure) { error = 'Change applied. ' + failure; redraw(); }
         } }),
-        Button({ key: 'reject', label: 'Reject proposal', onPress: () => { proposal = undefined; redraw(); } }),
+        Button({ key: 'reject', label: view.LABELS.rejectProposal, onPress: () => { proposal = undefined; redraw(); } }),
       ] }));
     }
     // The status sits beside the controls that caused it, so a taller finding area cannot scroll it out of view.
@@ -291,7 +306,7 @@ export function register(on) {
       if (details.length) children.push(Text({ dimColor: true, children: [details.join(' · ')] }));
     }
     if (workbenchNote) children.push(Text({ children: [workbenchNote] }));
-    children.push(Text({ children: [DISCLAIMER + ' No model is called by this pane.'] }));
+    children.push(Text({ children: [view.DISCLAIMER + ' No model is called by this pane.'] }));
     return Box({ flexDirection: 'column', rowGap: 1, children });
   });
 }

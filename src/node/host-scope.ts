@@ -1,6 +1,7 @@
 import { hasFeature, indexWorkspace, resolveImplicitRoot, type WorkspaceIndex } from './scope.js';
 import type { ScopeRequest } from './workspace.js';
-import { featureLabel, LABELS } from '../core/presentation.js';
+import { presentation } from '../core/presentation.js';
+import type { Language } from '../core/types.js';
 import { fitsReadLimit, holdsDocuments } from '../core/artifacts.js';
 export { READ_LIMIT, fitsReadLimit } from '../core/artifacts.js';
 
@@ -51,8 +52,10 @@ export function workbenchScope(scope: HostScope | undefined): HostScope {
   return scope?.kind === 'feature' || scope?.kind === 'changed' ? scope : { kind: 'all' };
 }
 
-export function scopeLabel(scope: HostScope | undefined): string {
+/** A scope's label in a host's language; English by default. */
+export function scopeLabel(scope: HostScope | undefined, language: Language = 'en'): string {
   if (!scope) return 'not selected';
+  const { LABELS } = presentation(language);
   return scope.kind === 'all' ? LABELS.allDocuments : scope.kind === 'feature' ? scope.id
     : scope.kind === 'path' ? LABELS.folder + scope.path : LABELS.changed + (scope.base ? ` (vs ${scope.base})` : '');
 }
@@ -70,12 +73,13 @@ export function matchFeatures<T extends { id: string }>(features: readonly T[], 
  * `filter`. A current folder or based branch scope is listed too, so a selector can always
  * show the scope in use.
  */
-export function scopeChoices(index: ScopeSource, current?: HostScope, filter?: string): ScopeChoice[] {
+export function scopeChoices(index: ScopeSource, current?: HostScope, filter?: string, language: Language = 'en'): ScopeChoice[] {
+  const { LABELS, featureLabel } = presentation(language);
   return [
-    ...(current?.kind === 'path' ? [{ title: scopeLabel(current), value: scopeValue(current), category: 'Scope' }] : []),
+    ...(current?.kind === 'path' ? [{ title: scopeLabel(current, language), value: scopeValue(current), category: 'Scope' }] : []),
     ...(fitsReadLimit(index) ? [{ title: LABELS.allDocuments, value: 'all', category: 'Scope' }] : []),
     { title: LABELS.changed, value: 'changed', category: 'Scope' },
-    ...(current?.kind === 'changed' && current.base ? [{ title: scopeLabel(current), value: scopeValue(current), category: 'Scope' }] : []),
+    ...(current?.kind === 'changed' && current.base ? [{ title: scopeLabel(current, language), value: scopeValue(current), category: 'Scope' }] : []),
     ...matchFeatures(index.features, filter).map(f => ({ title: featureLabel(f), value: 'f:' + f.id, category: f.layout ? 'Features' : 'Other documents' })),
   ];
 }

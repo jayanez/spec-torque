@@ -2,7 +2,8 @@ import * as vscode from 'vscode';
 import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { fitsReadLimit } from '../../../src/core/artifacts.js';
-import { LABELS, workbenchLine, workbenchUrl } from '../../../src/core/presentation.js';
+import { languageFor, presentation, workbenchUrl } from '../../../src/core/presentation.js';
+import type { Language } from '../../../src/core/types.js';
 import { choiceScope, scopeLabel, scopeValue } from '../../../src/node/host-scope.js';
 import { featureArgs, OTHER_BASE, scopeItems, serveArgs } from './scope-items.js';
 
@@ -26,12 +27,13 @@ type Pick = vscode.QuickPickItem & { value: string };
  * `changed` (or `c:<base>`, against a named base) for every feature changed on this branch, read
  * together as `--changed [base]` does.
  */
-async function chooseScope(context: vscode.ExtensionContext, cli: string, root: string): Promise<string | undefined> {
+async function chooseScope(context: vscode.ExtensionContext, cli: string, root: string, language: Language): Promise<string | undefined> {
+  const { LABELS } = presentation(language);
   const index = await listFeatures(cli, root);
   if (index.features.length < 2 && fitsReadLimit(index)) return 'all';
   const key = 'spectorque.scope:' + root;
   // The shared choices, remembered scope first, with a separator wherever the category changes.
-  const items: Pick[] = scopeItems(index, context.workspaceState.get<string>(key)).flatMap(({ category, ...item }, at, all) =>
+  const items: Pick[] = scopeItems(index, context.workspaceState.get<string>(key), language).flatMap(({ category, ...item }, at, all) =>
     at > 0 && all[at - 1].category !== category ? [{ label: category, kind: vscode.QuickPickItemKind.Separator, value: '' }, item] : [item]);
   const picked = await vscode.window.showQuickPick(items, { title: 'SpecTorque · ' + LABELS.selectScope, placeHolder: 'Filter ' + index.features.length + ' features', matchOnDescription: true });
   if (!picked) return undefined;
@@ -51,6 +53,9 @@ async function chooseScope(context: vscode.ExtensionContext, cli: string, root: 
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  // The editor's display language; VS Code restarts when it changes, so it is read once (#166).
+  const language = languageFor(vscode.env.language);
+  const { workbenchLine } = presentation(language);
   context.subscriptions.push(vscode.commands.registerCommand('spectorque.review', async (requestedFeature?: unknown) => {
     if (!vscode.workspace.isTrusted) {
       void vscode.window.showWarningMessage('Trust this workspace before starting the SpecTorque workbench.');
@@ -65,14 +70,14 @@ export function activate(context: vscode.ExtensionContext) {
     const cli = join(context.extensionPath, 'runtime', 'cli.js');
     let scope: string | undefined;
     try {
-      scope = typeof requestedFeature === 'string' && requestedFeature ? 'f:' + requestedFeature : await chooseScope(context, cli, root);
+      scope = typeof requestedFeature === 'string' && requestedFeature ? 'f:' + requestedFeature : await chooseScope(context, cli, root, language);
     } catch (error) {
       void vscode.window.showErrorMessage('SpecTorque could not list features: ' + (error as Error).message);
       return;
     }
     if (scope === undefined) return;
     if (active?.root === root && active.scope === scope) { active.panel.reveal(vscode.ViewColumn.Beside); return; }
-    const label = scopeLabel(choiceScope(scope));
+    const label = scopeLabel(choiceScope(scope), language);
     active?.panel.dispose();
     const output = vscode.window.createOutputChannel('SpecTorque');
     const panel = vscode.window.createWebviewPanel('spectorque', 'SpecTorque · ' + label, vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true });
@@ -107,12 +112,15 @@ export function activate(context: vscode.ExtensionContext) {
       void vscode.env.asExternalUri(vscode.Uri.parse(match[1])).then(uri => {
         if (disposed) return;
         const origin = new URL(uri.toString()).origin;
-        const src = uri.toString().replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+        // The workbench opens in the editor's language; its own toggle still switches it.
+        const frame = new URL(uri.toString());
+        frame.searchParams.set('lang', language);
+        const src = frame.toString().replaceAll('&', '&amp;').replaceAll('"', '&quot;');
         // Offer the same loopback workbench outside the editor; the browser opens the address shown.
         void vscode.window.showInformationMessage(workbenchLine(uri.toString(), scope === 'all' ? null : label), 'Open in browser').then(choice => {
           if (choice === 'Open in browser' && !disposed) void vscode.env.openExternal(vscode.Uri.parse(workbenchUrl(uri.toString())));
         });
-        panel.webview.html = '<!doctype html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; frame-src ' + origin + '; style-src \'unsafe-inline\'"><style>html,body,iframe{width:100%;height:100%;margin:0;border:0}body{overflow:hidden}</style></head><body><iframe title="SpecTorque workbench" src="' + src + '"></iframe></body></html>';
+        panel.webview.html = '<!doctype html><html lang="' + language + '"><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; frame-src ' + origin + '; style-src \'unsafe-inline\'"><style>html,body,iframe{width:100%;height:100%;margin:0;border:0}body{overflow:hidden}</style></head><body><iframe title="SpecTorque workbench" src="' + src + '"></iframe></body></html>';
       }, () => { fail(); stopChild(); });
     });
     child.stderr.on('data', chunk => { if (!disposed) output.append(String(chunk)); });

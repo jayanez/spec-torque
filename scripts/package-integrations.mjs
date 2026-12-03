@@ -14,6 +14,9 @@ for (const name of ['claude', 'vscode', 'opencode', 'pi']) {
   await rm(runtime, { recursive: true, force: true });
   await mkdir(runtime, { recursive: true });
   await build({ entryPoints: ['src/cli.ts', 'src/mcp.ts', 'src/integration.ts'], bundle: true, platform: 'node', target: 'node22', format: 'esm', outdir: runtime, banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" } });
+  // The Claude pane runs the CLI but renders with the shared presentation text in the user's language (#166). A Mods
+  // hooks module has no Node, so it imports this browser-safe bundle: presentation and its catalogs only.
+  if (name === 'claude') await build({ entryPoints: ['src/core/presentation.ts'], bundle: true, platform: 'neutral', target: 'es2022', format: 'esm', outfile: runtime + '/presentation.js' });
   await rm(dir + '/web-dist', { recursive: true, force: true });
   await cp('web-dist', dir + '/web-dist', { recursive: true });
   if (['claude', 'pi'].includes(name)) await cp('skills', dir + '/skills', { recursive: true });

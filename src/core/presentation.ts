@@ -1,4 +1,5 @@
 import { canRender, render, scoped, type FindingCode } from './i18n.js';
+export { languageFor } from './i18n.js';
 import type { Assessment, Evidence, Finding, Language, MessageParams, PracticeResult } from './types.js';
 
 /**
@@ -27,7 +28,14 @@ export const titleLine = (version: string, name?: string) => `SpecTorque ${versi
 /** One-line dimension scores: "E1 2/3   E2 —   …". */
 export const dimensionsLine = (a: Pick<Assessment, 'dimensions'>) => a.dimensions.map(d => d.id + ' ' + (d.score === null ? '—' : d.score + '/3')).join('   ');
 
-export function presentation(locale: Language = 'en') {
+/** The presentation text in `locale`, built once per locale: hosts and selectors ask for it on every render. */
+export function presentation(locale: Language = 'en'): Presentation {
+  let view = views.get(locale);
+  if (!view) views.set(locale, view = build(locale));
+  return view;
+}
+
+function build(locale: Language) {
   const text = scoped(locale, 'presentation');
   /**
    * Whether a coded (98b+) record renders in this locale: every one of its keys is known and has the params it needs.
@@ -148,6 +156,9 @@ export function presentation(locale: Language = 'en') {
     notAssessed: text('notAssessed'),
   };
 }
+
+type Presentation = ReturnType<typeof build>;
+const views = new Map<Language, Presentation>();
 
 // The English set: every existing import keeps working and keeps its bytes.
 const english = presentation('en');
