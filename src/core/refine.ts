@@ -171,8 +171,9 @@ const negative = /(?<![\p{L}\p{N}_])(?:not|no|never|nunca|sin|without|unless|exc
 const joiners = [', and ', ', y ', ', e '];
 function clauses(text: string): { text: string; key: string }[] {
   return text.split(/(?<=[.!?;])\s+/u).map(clause => clause.replace(/\s+/gu, ' ').trim()).filter(Boolean)
-    // The key ignores a closing `.` or `;` and the case of its first letter, so `; a` and `. A` end and start alike.
-    .map(clause => ({ text: clause, key: clause.replace(/[.;]$/u, '').replace(/^\p{Lu}/u, letter => letter.toLowerCase()) }));
+    // The key ignores link targets, a closing `.` or `;` and the case of its first letter, so `; a` and `. A` end and
+    // start alike; `text` keeps the source wording for the refusal.
+    .map(clause => ({ text: clause, key: comparable(clause).replace(/[.;]$/u, '').replace(/^\p{Lu}/u, letter => letter.toLowerCase()) }));
 }
 /**
  * Negative clauses (prohibitions and exclusions) are kept verbatim apart from whitespace. Deliberately conservative:
@@ -183,7 +184,7 @@ function checkNegativeClauses(original: string, replacement: string): void {
   const after = clauses(replacement);
   const used = after.map(() => false);
   const modal = after.map(c => obligations(c.text).length > 0);
-  for (const clause of clauses(original).filter(c => negative.test(c.text))) {
+  for (const clause of clauses(original).filter(c => negative.test(c.key))) {
     let matched = false;
     for (let start = 0; start < after.length && !matched; start++) {
       if (used[start]) continue;
@@ -198,7 +199,7 @@ function checkNegativeClauses(original: string, replacement: string): void {
     }
     if (!matched) throw new PreservationError('negativeChanged', { clause: quote(clause.text) });
   }
-  const added = after.find((c, index) => !used[index] && negative.test(c.text));
+  const added = after.find((c, index) => !used[index] && negative.test(c.key));
   if (added) throw new PreservationError('negativeAdded', { clause: quote(added.text) });
 }
 
@@ -218,7 +219,7 @@ export function checkPreservation(original: string, replacement: string, defined
   keepTokens(obligations(beforeProse), obligations(afterProse), 'obligationRemoved', 'obligationAdded');
   checkRepeats(beforeProse, afterProse);
   checkIdentifiers(before, after, defined);
-  checkNegativeClauses(beforeProse, afterProse);
+  checkNegativeClauses(prose(original).normalize('NFC'), prose(replacement).normalize('NFC'));
 }
 export async function createProposal(path: string, content: string, line: number, replacement: string, reason: string, source: PatchProposal['source'] = 'human'): Promise<PatchProposal> {
   const original = content.split(/\r?\n/)[line - 1];

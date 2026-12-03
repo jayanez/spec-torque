@@ -169,6 +169,7 @@ test('splitting a sentence keeps a negative clause when the new sentence has its
 });
 
 test('a refusal names the negative clause that changed or was added', async () => {
+  await refuses('See [guide](a.md), never skip it.', 'See [guide](a.md), skip it.', 'negativeChanged', { clause: 'See [guide](a.md), never skip it.' });
   const long = 'The client does not alter ' + 'the address '.repeat(40).trim() + '.';
   await refuses('The client keeps the IP.', 'The client keeps the IP; ' + long, 'negativeAdded', { clause: long.slice(0, 199) + '…' });
   await refuses('The client keeps the IP.', 'The client keeps the IP; the client does not alter it.', 'negativeAdded', { clause: 'the client does not alter it.' });
