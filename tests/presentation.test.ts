@@ -163,3 +163,19 @@ test('VS Code lists features for the chosen scope, with the base a changed set n
   assert.deepEqual(featureArgs('/r', 'f:specs/001-a'), ['features', '/r', '--json']);
   assert.equal(OTHER_BASE, 'c:');
 });
+
+// #190: the native panels' new controls read the same in both languages.
+test("presentation('es') names the panel filter, navigation and apply-or-keep controls", () => {
+  const es = presentation('es');
+  assert.equal(es.LABELS.applyToFile, 'Aplicar al archivo');
+  assert.equal(es.LABELS.keepUnchanged, 'Dejar sin cambios');
+  assert.equal(es.LABELS.backToFindings, 'Volver a los hallazgos');
+  assert.equal(es.applyTo('specs/a/spec.md:5'), '¿Aplicar este cambio a specs/a/spec.md:5?');
+  assert.equal(es.allUnavailable(640, 500), '«Todos los documentos» no está disponible: este proyecto tiene 640 documentos, más de 500 analizados a la vez.');
+  assert.equal(es.featureMatches(1, 15, '013'), '1 de 15 funcionalidades coinciden con «013»');
+  const en = presentation('en');
+  assert.equal(en.applyTo('specs/a/spec.md:5'), 'Apply this change to specs/a/spec.md:5?');
+  assert.equal(en.allUnavailable(640, 500), 'All documents is unavailable: this work tree has 640 documents, more than 500 analyzed at once.');
+  const one = { findings: [{ practiceId: 'E2.1', severity: 'warning' as const, evidence: [{ path: 'specs/a/spec.md', line: 3, text: 'x' }] }] } as never;
+  assert.deepEqual(es.findingFilters(one).map((o: { label: string }) => o.label), ['Todos los hallazgos (1)', 'Práctica E2.1 (1)', 'Severidad warning (1)', 'Archivo specs/a/spec.md (1)']);
+});

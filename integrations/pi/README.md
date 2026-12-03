@@ -1,6 +1,6 @@
 # SpecTorque for Pi and ThinkRail
 
-`/spectorque [feature | folder | --changed [base]]` shows scores and a widget, lets you pick a finding and its exact evidence, and applies a refinement only after you confirm the before and after wording. In headless contexts the command returns a report without triggering a model turn. Three author/review/refine skills are included. No model or credentials are needed for the baseline.
+`/spectorque [feature | folder | --changed [base]]` shows scores and a widget, lets you pick a scope (filter long feature lists; the picker says why **All documents** is missing when the work tree is over one read), pick a finding and its exact evidence, and applies a refinement only after you choose **Apply to file** for the shown path, line, before and after wording (**Keep unchanged** writes nothing). **Back to findings** returns to the list for the same scope. In headless contexts the command returns a report without triggering a model turn. Three author/review/refine skills are included. No model or credentials are needed for the baseline.
 
 ## Install
 

@@ -2,9 +2,40 @@ import { writeFileSync } from 'node:fs';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import {
   analyze, terminalSummary, dimensionsLine, summaryLine, titleLine, PRODUCT_VERSION, readWorkspaceArtifact, createProposal, applyWorkspaceProposal, contentHash, hostIndex, parseScopeArgs,
-  defaultScope, readScope, scopeRequest, scopeLabel, scopeChoices, choiceScope, findingCard, findingChoice, replacementLabel,
-  scoreText, DISCLAIMER, LABELS, READ_LIMIT, type HostScope,
+  defaultScope, readScope, scopeRequest, scopeLabel, scopeChoices, choiceScope, findingCard, findingChoice, replacementLabel, fitsReadLimit,
+  allUnavailable, featureMatches, lastFinding, applyTo, scoreText, DISCLAIMER, LABELS, READ_LIMIT, type HostScope, type WorkspaceIndex,
 } from './runtime/integration.js';
+
+type CommandContext = Parameters<Parameters<ExtensionAPI['registerCommand']>[1]['handler']>[1];
+// Past this many features the scope picker offers a text filter, as the Claude pane does.
+const FILTER_AFTER = 12;
+
+/**
+ * The scope picker: All documents when the work tree fits one read (otherwise the title says why),
+ * the branch's changes, a text filter for long lists, then the matching features.
+ */
+async function pickScope(ctx: CommandContext, index: WorkspaceIndex): Promise<HostScope | undefined> {
+  let filter = '';
+  for (;;) {
+    const choices = scopeChoices(index, undefined, filter);
+    const features = choices.filter(choice => choice.value.startsWith('f:')).map(choice => choice.title);
+    const titles = [...choices.filter(choice => !choice.value.startsWith('f:')).map(choice => choice.title),
+      ...(index.features.length > FILTER_AFTER ? [LABELS.filterFeatures] : []), ...features];
+    const title = ['SpecTorque · ' + LABELS.selectScope,
+      ...(fitsReadLimit(index) ? [] : [allUnavailable(index.entries.length, READ_LIMIT)]),
+      ...(filter ? [featureMatches(features.length, index.features.length, filter)] : [])].join(' · ');
+    const answer = await ctx.ui.select(title, titles);
+    if (answer === undefined) return undefined;
+    if (answer === LABELS.filterFeatures) {
+      const text = await ctx.ui.input(LABELS.filterFeatures, filter);
+      if (text !== undefined) filter = text.trim();
+      continue;
+    }
+    const picked = choices.find(choice => choice.title === answer);
+    return picked && choiceScope(picked.value);
+  }
+}
+
 export default function (pi: ExtensionAPI) {
   pi.registerCommand('spectorque', {
     description: 'Review specification quality, evidence and proposed refinements. Optional: a feature, a folder or --changed [base].',
@@ -23,17 +54,11 @@ export default function (pi: ExtensionAPI) {
           else await pi.sendMessage({ customType: 'spectorque', content: summary, display: true }, { triggerTurn: false });
           return;
         }
-        let chosen: HostScope | undefined = requested ?? (index.features.length > 1 && !index.focus ? undefined : defaultScope(index));
-        if (!chosen) {
-          // The shared choices: All documents only when the work tree fits one read, then the branch's changes and the features.
-          const choices = scopeChoices(index);
-          const answer = await ctx.ui.select('SpecTorque · ' + LABELS.selectScope, choices.map(choice => choice.title));
-          const picked = choices.find(choice => choice.title === answer);
-          if (!picked) return;
-          chosen = choiceScope(picked.value);
-        }
-        const selection = chosen;
-        const report = await analyze(await readScope(index, scopeRequest(selection)));
+        const selection = requested ?? (index.features.length > 1 && !index.focus ? await pickScope(ctx, index) : defaultScope(index));
+        if (!selection) return;
+        // A later assessment indexes the work tree again: a stale source may come with added or removed files.
+        const assess = async (from?: WorkspaceIndex) => analyze(await readScope(from ?? await hostIndex(ctx.cwd), scopeRequest(selection)));
+        let report = await assess(index);
         // Title, scope, summary and dimensions, then the selected finding's card and the closing note.
         const showAssessment = (assessment: typeof report, card: string[] = []) => {
           // Compact enough for Pi's widget height: one line of dimensions, as in the Claude pane and Codex.
@@ -41,24 +66,48 @@ export default function (pi: ExtensionAPI) {
             dimensionsLine(assessment), ...(card.length ? ['', ...card] : []), DISCLAIMER]);
           ctx.ui.setStatus('spectorque', 'Specs: ' + scoreText(assessment));
         };
-        showAssessment(report);
-        const choices = report.findings.map((f, i) => findingChoice(report, i) + ' · ' + f.message);
-        const selected = await ctx.ui.select('SpecTorque · ' + LABELS.selectFinding, choices.length ? choices : ['No rule findings in this scope.']);
-        const at = choices.indexOf(selected ?? ''); if (at < 0) return;
-        const f = report.findings[at]; const evidence = f.evidence[0];
-        showAssessment(report, findingCard(report, at));
-        const content = await readWorkspaceArtifact(index.root, evidence.path);
-        // Propose only against the assessed source.
-        const source = report.artifacts.find(artifact => artifact.path === evidence.path);
-        if (!source || await contentHash(content) !== source.hash) throw new Error('Source changed since this assessment. Run /spectorque to analyze again.');
-        const replacement = await ctx.ui.editor(replacementLabel(evidence.line) + ' — ' + f.suggestion, content.split(/\r?\n/)[evidence.line - 1]);
-        if (!replacement) return;
-        const proposal = await createProposal(evidence.path, content, evidence.line, replacement, f.suggestion);
-        if (proposal.original === replacement) return;
-        if (await ctx.ui.confirm(LABELS.applyChange + '?', 'Before:\n' + proposal.original + '\n\nAfter:\n' + proposal.replacement)) {
-          await applyWorkspaceProposal(index.root, proposal);
-          showAssessment(await analyze(await readScope(await hostIndex(ctx.cwd), scopeRequest(selection))));
-          ctx.ui.notify('SpecTorque: change applied and assessment refreshed.', 'info');
+        // The last finding acted on, so Back to findings returns to the same scope and says where the reviewer was.
+        let last: string | undefined;
+        for (;;) {
+          showAssessment(report);
+          const choices = report.findings.map((f, i) => findingChoice(report, i) + ' · ' + f.message);
+          const selected = await ctx.ui.select('SpecTorque · ' + LABELS.selectFinding + (last ? ' · ' + lastFinding(last) : ''), choices.length ? choices : ['No rule findings in this scope.']);
+          const at = choices.indexOf(selected ?? ''); if (at < 0) return;
+          const f = report.findings[at]; const evidence = f.evidence[0]; const location = evidence.path + ':' + evidence.line;
+          last = findingChoice(report, at);
+          showAssessment(report, findingCard(report, at));
+          const content = await readWorkspaceArtifact(index.root, evidence.path);
+          // Propose only against the assessed source.
+          const source = report.artifacts.find(artifact => artifact.path === evidence.path);
+          if (!source || await contentHash(content) !== source.hash) {
+            // Reassess the same scope and return to its findings, instead of ending the review.
+            ctx.ui.notify('Source changed since this assessment. The findings were analyzed again.', 'warning');
+            report = await assess();
+            continue;
+          }
+          const replacement = await ctx.ui.editor(replacementLabel(evidence.line) + ' — ' + f.suggestion, content.split(/\r?\n/)[evidence.line - 1]);
+          // A refused proposal (more than one line, a changed obligation) is reported and leaves the way back to the findings.
+          const proposal = replacement !== undefined ? await createProposal(evidence.path, content, evidence.line, replacement, f.suggestion)
+            .catch(e => { ctx.ui.notify('Proposal failed: ' + String((e as Error).message), 'error'); return undefined; }) : undefined;
+          // An unchanged or cancelled edit has nothing to decide; a real one names the repository-relative path and line.
+          if (proposal && proposal.original !== replacement) {
+            const decision = await ctx.ui.select(applyTo(location) + '\n\nBefore:\n' + proposal.original + '\n\nAfter:\n' + proposal.replacement,
+              [LABELS.applyToFile, LABELS.keepUnchanged]);
+            if (decision === LABELS.applyToFile) {
+              // A refused write leaves the file unchanged; a failed reanalysis must not hide a write that happened.
+              const applied = await applyWorkspaceProposal(index.root, proposal).then(() => true,
+                e => { ctx.ui.notify('Apply failed; the file is unchanged: ' + String((e as Error).message), 'error'); return false; });
+              try {
+                report = await assess();
+                if (applied) ctx.ui.notify('SpecTorque: change applied and assessment refreshed.', 'info');
+              } catch (e) {
+                ctx.ui.notify((applied ? `Change applied to ${location}, but the analysis failed: ` : 'Analysis failed: ') + String((e as Error).message), 'error');
+                return;
+              }
+            }
+          }
+          showAssessment(report);
+          if (await ctx.ui.select('SpecTorque · ' + last, [LABELS.backToFindings, LABELS.done]) !== LABELS.backToFindings) return;
         }
       } catch (e) { if (ctx.hasUI) ctx.ui.notify(String((e as Error).message), 'error'); else throw e; }
     },
