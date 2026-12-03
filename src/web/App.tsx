@@ -14,6 +14,7 @@ import { Connect } from './Connect.js';
 import { Radar } from './Radar.js';
 import { CHANGED, SourcePanel, type ImportKind } from './SourcePanel.js';
 import { ReviewPanel } from './ReviewPanel.js';
+import { textHeight } from './textarea.js';
 import { errorMessage, errorText, InterfaceError, type ErrorMessage } from './errors.js';
 
 // `demo` marks an unedited sample: kept as the baseline for a sample edit, but not listed in History.
@@ -28,19 +29,6 @@ function firstSource(artifacts: ArtifactSet['artifacts']): string {
   return (specs.find(a => /(?:^|\/)spec\.md$/i.test(a.path)) ?? specs[0] ?? artifacts[0])?.path ?? '';
 }
 
-// The rendered height of a textarea's text before `offset`, measured in a hidden copy with the same box and wrapping.
-function textHeight(node: HTMLTextAreaElement, offset: number): number {
-  const style = getComputedStyle(node); const mirror = document.createElement('div');
-  Object.assign(mirror.style, {
-    position: 'absolute', visibility: 'hidden', boxSizing: 'border-box', width: node.clientWidth + 'px', border: '0',
-    padding: style.padding, font: style.font, lineHeight: style.lineHeight, letterSpacing: style.letterSpacing,
-    tabSize: style.tabSize, whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
-  });
-  mirror.textContent = node.value.slice(0, offset);
-  document.body.append(mirror);
-  try { return mirror.offsetHeight - parseFloat(style.paddingBottom); } finally { mirror.remove(); }
-}
-
 export function App() {
   const [language, setLanguage] = useState<Language>('en');
   // Engine messages from their codes (98b, #98); assessments and exports keep the canonical English.
@@ -50,9 +38,10 @@ export function App() {
   const [selected, setSelected] = useState('specs/booking/spec.md');
   const [result, setResult] = useState<{ input: ArtifactSet; report: Assessment }>();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [sample, setSample] = useState(true);
-  // A work tree too large to read at once, connected before a feature is chosen: nothing to assess yet.
-  const [awaitingFeature, setAwaitingFeature] = useState(false);
+  // What the current set was loaded as. `index` is a work tree too large to read at once, connected before a feature
+  // is chosen: nothing to assess yet.
+  const [loaded, setLoaded] = useState<ImportKind>('sample');
+  const sample = loaded === 'sample'; const awaitingFeature = loaded === 'index';
   const panels = usePanelLayout();
   const detailPanel = useRef<HTMLElement>(null);
   const detailContent = useRef<HTMLDivElement>(null);
@@ -156,7 +145,7 @@ export function App() {
     if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(t(current.language, 'ui.app.confirmDiscardLoad'))) return false;
     localRead.current = localScope;
     setUndo([]); replaceSet(next); setSaved(kind === 'draft' ? undefined : next);
-    setDisk(kind === 'workspace' || kind === 'index'); setSample(kind === 'sample'); setAwaitingFeature(kind === 'index'); setSelected(firstSource(next.artifacts));
+    setDisk(kind === 'workspace' || kind === 'index'); setLoaded(kind); setSelected(firstSource(next.artifacts));
     setFinding(undefined); setProposalDirty(false); setReviewContext(context => context + 1);
     setFeature(null); setError(undefined); setStatus(kind === 'index' ? 'ui.app.chooseFeature' : 'ui.app.loaded');
     if (!auto) setTab('analyze');

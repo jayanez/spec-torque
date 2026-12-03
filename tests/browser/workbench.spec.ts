@@ -488,11 +488,7 @@ for (const es of [false, true]) {
 }
 
 test('large local workspaces read nothing on connect and load one feature at a time', async ({ page, workspace }) => {
-  for (let i = 1; i <= 102; i++) {
-    const folder = join(workspace.root, 'specs', `${String(i).padStart(3, '0')}-feature`);
-    await mkdir(folder, { recursive: true });
-    for (const name of ['spec.md', 'plan.md', 'tasks.md', 'research-plan.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n`);
-  }
+  await largeTree(workspace.root);
   const reads: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/workspace')) reads.push(request.url()); });
   const indexed = page.waitForResponse('**/api/features');
@@ -517,6 +513,14 @@ async function served(root: string, preselected: string | null | Preselection, r
   try { await run(url); }
   finally { await new Promise<void>((done, reject) => { server.close(e => e ? reject(e) : done()); server.closeAllConnections(); }); }
 }
+async function largeTree(root: string) {
+  for (let i = 1; i <= 102; i++) {
+    const folder = join(root, 'specs', `${String(i).padStart(3, '0')}-feature`);
+    await mkdir(folder, { recursive: true });
+    for (const name of ['spec.md', 'plan.md', 'tasks.md', 'research-plan.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n`);
+  }
+}
+const chooseFeature = 'No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.';
 async function writeFeature(root: string, id: string, text: string) {
   await mkdir(join(root, id), { recursive: true });
   await writeFile(join(root, id, 'spec.md'), text);
@@ -1167,8 +1171,9 @@ test('Refine with evidence is in view after selecting the last finding of a long
   const review = page.locator('.review-panel');
   const editor = page.getByRole('textbox', { name: 'Source text editor' });
   await expect(review.getByRole('heading', { name: 'Refine with evidence', exact: true })).toBeInViewport();
-  await expect(review.getByRole('textbox', { name: 'Proposed replacement' })).toBeInViewport();
-  await expect(review.getByRole('textbox', { name: 'Proposed replacement' })).toHaveValue(/FR-040/);
+  const proposal = review.getByRole('textbox', { name: 'Proposed replacement' });
+  await expect(proposal).toBeInViewport();
+  await expect(proposal).toHaveValue(/FR-040/);
   // The evidence line is the selection in the editor and scrolled into its view, whichever way the panel was revealed.
   expect(await editor.evaluate((node: HTMLTextAreaElement) => node.value.slice(node.selectionStart, node.selectionEnd))).toMatch(/^- FR-040:/);
   expect(await editor.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
@@ -1189,7 +1194,7 @@ test('Refine with evidence is in view after selecting the last finding of a long
     expect(top).toBeLessThan(viewport.height / 2);
   }
   // The existing focus moves still apply inside the panel.
-  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('- FR-040: The system MUST be [NEEDS CLARIFICATION: define fast] for request 40.');
+  await proposal.fill('- FR-040: The system MUST be [NEEDS CLARIFICATION: define fast] for request 40.');
   await review.getByRole('button', { name: 'Review difference', exact: true }).click();
   const difference = review.getByRole('heading', { name: 'Proposed change' });
   await expect(difference).toBeFocused();
@@ -1199,11 +1204,7 @@ test('Refine with evidence is in view after selecting the last finding of a long
 
 for (const es of [false, true]) {
   test(`${es ? 'ES' : 'EN'} a large work tree shows an empty state on connect instead of the sample assessment`, async ({ page, workspace }) => {
-    for (let i = 1; i <= 102; i++) {
-      const folder = join(workspace.root, 'specs', `${String(i).padStart(3, '0')}-feature`);
-      await mkdir(folder, { recursive: true });
-      for (const name of ['spec.md', 'plan.md', 'tasks.md', 'research-plan.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n`);
-    }
+    await largeTree(workspace.root);
     const indexed = page.waitForResponse('**/api/features');
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
@@ -1212,7 +1213,7 @@ for (const es of [false, true]) {
     await expect(picker).toBeVisible();
     const empty = page.locator('main.analysis').getByText(es
       ? 'Aún no hay documentos cargados. Este proyecto tiene demasiados documentos para leerlos a la vez: elige una funcionalidad en Documentos para evaluarla.'
-      : 'No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.');
+      : chooseFeature);
     await expect(empty).toBeVisible();
     // Nothing of the sample remains: no assessment, no sample files, no sample name in the header.
     await expect(page.getByRole('region', { name: es ? 'Resumen de la evaluación' : 'Assessment overview' })).toHaveCount(0);
@@ -1245,15 +1246,6 @@ test('a large work tree without features to choose keeps the sample instead of a
   await expect(page.getByText('No documents loaded yet.', { exact: false })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Assessment overview' })).toBeVisible();
 });
-
-async function largeTree(root: string) {
-  for (let i = 1; i <= 102; i++) {
-    const folder = join(root, 'specs', `${String(i).padStart(3, '0')}-feature`);
-    await mkdir(folder, { recursive: true });
-    for (const name of ['spec.md', 'plan.md', 'tasks.md', 'research-plan.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n`);
-  }
-}
-const chooseFeature = 'No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.';
 
 test('a large work tree opens its preselected feature on connect, not the empty state', async ({ page, workspace }) => {
   await largeTree(workspace.root);

@@ -12,6 +12,8 @@ const WHOLE_TREE = '*';
 // The changed set as a local scope; a NUL never occurs in a feature ID.
 export const CHANGED = '\0changed';
 interface LocalInfo { total: number; features: FeatureSummary[]; preselected: string | null; changed: boolean }
+// The feature picker, and so the large-tree empty state that points to it, needs more than one feature.
+const choosable = (info: LocalInfo) => info.features.length > 1;
 // `index`: an empty set standing in for a work tree too large to read at once, until a feature is chosen.
 export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample' | 'index';
 export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void }) {
@@ -60,10 +62,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       // The whole tree is read only while it fits; otherwise fall back to the preselection or the picker.
       const whole = fitsReadLimit(info) ? null : undefined;
       target = choice === null ? whole : choice !== undefined ? choice : info.changed ? CHANGED : (preselectionGone.current ? null : info.preselected) ?? whole;
-      if (target === undefined) {
-        setLocalInfo(info); setLocalScope(undefined); standIn(info);
-        return;
-      }
+      if (target === undefined) { setLocalInfo(info); setLocalScope(undefined); standIn(info); return; }
       const loaded = await api<ArtifactSet>(target === CHANGED ? 'workspace?changed=1' : target ? 'workspace?feature=' + encodeURIComponent(target) : 'workspace');
       if (request !== localRequest.current) return;
       // The picker updates with the load, so it never flashes while a read is in flight.
@@ -81,12 +80,12 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
   // sample is not read as its assessment. Offered only with the picker (more than one feature); `load` refuses it once
   // anything else was loaded or work has started.
   function standIn(info: LocalInfo) {
-    if (!fitsReadLimit(info) && info.features.length > 1) onLoad({ name: '', artifacts: [] }, 'index', true);
+    if (!fitsReadLimit(info) && choosable(info)) onLoad({ name: '', artifacts: [] }, 'index', true);
   }
   useEffect(() => { if (local) void loadLocal(undefined, true); }, [local]);
   const loadedFeatures = listFeatures(set.artifacts);
   // The whole work tree is narrowed in memory with "Artifact set"; otherwise this picker reads another scope.
-  const picker = local && localInfo && localInfo.features.length > 1 && localScope !== null;
+  const picker = local && localInfo && choosable(localInfo) && localScope !== null;
   const fits = !!localInfo && fitsReadLimit(localInfo);
   async function remote() { setBusy(true); try { onLoad(await api<ArtifactSet>('github', { source: repo })); } catch (e) { onError(e); } finally { setBusy(false); } }
   return <aside ref={aside} className={'source-panel' + (collapsed ? ' collapsed' : '')}>
