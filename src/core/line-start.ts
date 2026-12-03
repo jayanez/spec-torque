@@ -41,15 +41,17 @@ export function definingId(text: string): string | undefined {
 /** The requirement ID a line defines, upper-cased. */
 export const definedId = (text: string) => definingId(text)?.toUpperCase();
 
-const anyId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
+/** Any requirement ID on a line (global: use with `match`, `matchAll` or `replace` only). */
+export const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
 /**
  * H171b (#171): the RF or RNF ID a line defines, upper-cased, when a word of three or more letters follows it once every
  * requirement ID is removed. A list of IDs (`RF-001, RF-002`), a trace (`RF-001 → T003`) or a bare label is no definition.
  */
 export function spanishDefinition(text: string): string | undefined {
-  const id = definingId(text);
+  leadingId.lastIndex = definingPosition(text).at;
+  const id = leadingId.exec(text)?.[0];
   if (!id || !isSpanishId(id)) return undefined;
-  const rest = text.slice(definingPosition(text).at + id.length).replace(anyId, ' ');
+  const rest = text.slice(leadingId.lastIndex).replace(requirementId, ' ');
   return /\p{L}{3,}/u.test(rest) ? id.toUpperCase() : undefined;
 }
 
