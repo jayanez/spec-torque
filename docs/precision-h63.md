@@ -5,11 +5,13 @@ Tracking: [#63](https://github.com/jayanez/spec-torque/issues/63), follow-up to 
 [precision replay](precision-replay.md) method. Format: the H52 and H52c-a entries in
 [precision decisions](precision-decisions.md).
 
-**Status (2026-11-29).** Frozen before sources are chosen or any candidate is built. Nothing has
-been measured. No engine code, rule, score or `ENGINE_VERSION` changes on this branch. The branch
-stays unmerged until after the stable release (2026-12-11). The work runs after #98 part 98b and
-#94, in the post-pilot order 98b and #130, then #94, then #63, then #52. Each precision change moves
-the replay baseline, so they run one at a time.
+**Status (2026-11-29).** Frozen before sources are chosen or any candidate is built. Revalidated on
+B63 by [Amendment H63-0](#amendment-h63-0-2026-12-03-revalidation-on-b63-before-the-selection-and-the-candidate)
+(2026-12-03). **Stopped on 2026-12-03 before the candidate: the Spanish selection keeps 34
+repositories, so B-ES cannot reach 100 lineages** ([Amendment H63-1](#amendment-h63-1-2026-12-03-stop-the-spanish-selection-cannot-reach-100-lineages);
+[decision](precision-decisions.md#h63-exceptional-scenarios-for-e33--stops-before-the-candidate-spanish-power-below-the-floor)).
+No candidate was built, no file content of the fresh set was fetched, and no label was drawn. No
+engine code, rule, score or `ENGINE_VERSION` changes.
 
 This page is its own file so that it does not conflict with the #94 work in the shared precision
 pages. The outcome is recorded in [precision decisions](precision-decisions.md) as its own section
@@ -438,3 +440,39 @@ repository per owner. So if the Spanish selection keeps fewer than 100 repositor
 whatever the candidate does. In that case H63 stops here under the stop rule and §9, before any file
 content is fetched, any candidate is built or any label is drawn. This reads only the selection's own
 counts.
+
+### Amendment H63-1 (2026-12-03): stop, the Spanish selection cannot reach 100 lineages
+
+**Status: recorded after the selection and before any file content is fetched, any candidate is built
+or any label is drawn.** It changes no definition, list, prediction, gate, threshold, query, cap or
+seed.
+
+**Selection** (`fixtures/precision/h63-sources.json`, selected with the script frozen in `86128a9`,
+committed in `95557d8`). 0 incomplete result pages, 0 metadata failures.
+
+| Lang. | Query | Code results | Seen | Kept |
+|---|---|---:|---:|---:|
+| EN | `"#### Scenario:" "**THEN**" path:openspec/specs` | 170,752 | 1,000 | 232 |
+| EN | `"### Scenario:" "THEN" filename:spec.md` | 862,208 | 327 | 68 (cap reached) |
+| ES | `"#### Escenario:" filename:spec.md` | 450 | 450 | 7 |
+| ES | `"**CUANDO**" "**ENTONCES**" filename:spec.md` | 3,208 | 1,000 | 19 |
+| ES | `"#### Scenario:" "**ENTONCES**"` | 734 | 734 | 2 |
+| ES | `"### Escenario:" filename:spec.md` | 485 | 485 | 0 |
+| ES | `"**DADO**" "**ENTONCES**" filename:spec.md` | 3,100 | 1,000 | 0 |
+| ES | `"Escenario:" "ENTONCES" path:specs` | 533 | 533 | 6 |
+
+EN keeps 300 of 300 (225 MIT, 75 Apache-2.0). **ES keeps 34 of 600** (33 MIT, 1 Apache-2.0), from 34
+owners. Across both languages, 808 repositories seen were ineligible (licence, fork, archived or
+private), 60 were earlier sources or their owners, and 26 had an owner already kept. Code search
+returns at most 1,000 results per query, so four queries were read only to that limit; the frozen
+rule takes them as served and adds no query.
+
+**Power.** One repository per owner makes each kept repository one lineage at most. With 34 Spanish
+repositories, at most 34 Spanish lineages can have an entering hit, below the floor of 100. B-ES
+therefore fails whatever the candidate does, and the [opening](#fresh-test-set) rule stops H63: the
+selection is not widened again (owner decision 2, constitution §9).
+
+**What was not done.** No fresh file was fetched or read, so neither language was measured. No
+candidate, judge or packet builder was written, no DEV round ran, and no labeler or adjudicator
+session was started. The English selection is recorded but never opened; any later attempt chooses its
+own fresh set.
