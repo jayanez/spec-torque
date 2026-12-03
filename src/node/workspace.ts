@@ -1,8 +1,8 @@
-import { lstat, readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
+import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
-import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, within, type WorkspaceIndex } from './scope.js';
+import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, resolvesInside, ScopeError, within, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import { compareChanges } from '../core/changes.js';
 import type { Artifact, ArtifactSet, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
@@ -84,7 +84,8 @@ export async function noDocumentReason(index: Pick<WorkspaceIndex, 'root' | 'ski
   const skipped = index.skipped?.filter(entry => entry === p || entry.startsWith(p + '/')) ?? [];
   const why = skipped.includes(p) ? `It is not a specification candidate: ${CANDIDATE_RULE}`
     : skipped.length ? `Its Markdown files are not specification candidates: ${CANDIDATE_RULE}`
-    : await lstat(join(index.root, p)).then(() => 'Discovery lists no Markdown file there (ignored, excluded or not Markdown).', () => 'It does not exist.');
+    // A path that resolves outside the root (through a symbolic link) reads as missing, so the reason never probes outside it.
+    : await resolvesInside(index.root, p) ? 'Discovery lists no Markdown file there (ignored, excluded or not Markdown).' : 'It does not exist.';
   return `${path} holds no analyzed document. ${why}`;
 }
 

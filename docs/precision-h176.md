@@ -5,7 +5,7 @@ Tracking: [#176](https://github.com/jayanez/spec-torque/issues/176). Method: [pr
 [#154](https://github.com/jayanez/spec-torque/issues/154) (engine slot 2, after #187 and before H171b). Found in the #8 pilot
 (0.3.1, sessions C to E and the earlier report): a repository of nested Markdown specifications without a Spec Kit layout.
 
-**Status: frozen on 2026-12-03, on baseline B176 and before the candidate exists.** Nothing in the sections before
+**Status: frozen on 2026-12-03, on baseline B176 and before the candidate exists.** Measured on 2026-12-03: **holds; lands in engine 0.1.27** ([decision](precision-decisions.md#h176-generic-markdown-specifications-instruction-files-and-requested-paths--holds-lands-in-engine-0127)). Nothing in the sections before
 [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated amendments; a gate's row keeps the
 result of the frozen harness.
 
@@ -178,4 +178,26 @@ claude plugin test integrations/claude
 
 ## Amendments
 
-None yet.
+### Amendment H176-1 (2026-12-03): judge self-run, twin harness fixes and the one corpus label change
+
+**Status: recorded after the gates ran.** It changes no rule, prediction or gate.
+
+**Judge** (`scripts/precision/h176-judge.ts`, frozen in `6d53d54`). Run with B176 on both arms: 30 roots, 1,126 features, 0
+changed, 0 violations, 0 invalid evidence.
+
+**Twins** (`tests/precision-h176.test.ts`, 13 cases: 5 per language and 3 shared). On B176 all 13 fail. Three harness defects
+were fixed after the freeze, none of which changes what a case asserts about the policy:
+- two assertions expected artifacts in the wrong order; artifacts are listed in code-point order (`deep/paging.md` before
+  `limits.md`), as everywhere else;
+- an E2.1 control assertion was removed: its fixture line is not a compound obligation on B176 either, so it controlled nothing;
+- the temporary-folder cleanup retries (`maxRetries: 5`): a background `git update-server-info` could still be writing
+  `.git/info/refs` when the folder was removed (`ENOTEMPTY`).
+
+**Corpus label change** (gate 2). `corpus:report` changes 0 of 220 metric groups and 1 of 36 observations: in the control case
+`nested-projects` (framework `generic` in the corpus), the six documents below `apps/*/specs/intake/` change their framework label
+from `spec-kit` to `generic`, and nothing else (no prediction, finding or metric). Prediction 1 named only instruction-file
+lines; this is the R2 label rule, which prediction 3 states for the roots, applied to a corpus case that B176 mislabelled. It is
+listed here as an explained change, not a new prediction.
+
+**Replay** (`replay.ts synthetic`): 0 changed rows, 0 regressions. Its oracle check lists `fence-indented-four-en:4` and
+`fence-indented-four-es:4`; the oracle check compares the fixtures with the oracle and does not depend on either engine.
