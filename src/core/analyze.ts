@@ -1,13 +1,14 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
-import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, spanishFamilies } from './line-start.js';
+import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, spanishDefinition, spanishFamilies } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.25';
+export const ENGINE_VERSION = '0.1.26';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
-// H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below).
+// H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
+// H171b admits them only in a definition.
 const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
 const requirementIdTest = new RegExp(requirementId.source, 'i');
 const spanishId = new RegExp(String.raw`\b(?:${spanishFamilies})-\d+\b`, 'gi');
@@ -46,9 +47,11 @@ function linesOf(artifact: Artifact): Line[] {
     if (fenceRun) fenced = !fenced;
     const scenario = /^\s*(?:[-*]\s*)?(?:GIVEN|WHEN|THEN|DADO|CUANDO|ENTONCES)\b/i.test(text);
     // H52c (#52): a scenario step that carries a normative modal is a requirement (label guide v2); one
-    // without a modal is acceptance, even with an ID.
+    // without a modal is acceptance, even with an ID. H171b (#171): a spec line that defines an RF or RNF ID is a
+    // requirement; a line that only mentions one is not (H2c), and FR, NFR and REQ keep their mention rule.
     const requirement = scope === 'all' && !fenced && !/^\s*(?:#|>|```|~~~)/.test(text) &&
-      (scenario ? hasNormativeModal(text) : /\b(?:FR|NFR|REQ)-\d+\b/i.test(text) || hasNormativeModal(text));
+      (scenario ? hasNormativeModal(text) : /\b(?:FR|NFR|REQ)-\d+\b/i.test(text) || hasNormativeModal(text) ||
+        (artifact.role === 'spec' && spanishDefinition(text) !== undefined));
     const textLine = !fenced && !fenceRun && text.trim() !== '' && !thematicBreak.test(text);
     // An unindented line led by a defining ID starts its own unit (one requirement per line).
     const continuation = continuable && textLine && !blockStart.test(text) && !(/^\S/.test(text) && definedId(text));

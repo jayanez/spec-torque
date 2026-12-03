@@ -12,7 +12,7 @@
 // optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
 // IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
 const definingPrefix = /^\s*(#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*/i;
-/** The requirement ID families the analysis reads (H171 adds the Spanish RF and RNF). Admission reads only FR, NFR and REQ (analyze.ts). */
+/** The requirement ID families the analysis reads (H171 adds the Spanish RF and RNF). Admission reads FR, NFR and REQ anywhere on a line, and RF and RNF only as a definition (H171b, analyze.ts). */
 export const spanishFamilies = 'RF|RNF';
 export const idFamilies = `FR|NFR|REQ|R|${spanishFamilies}`;
 /** Whether an ID, or the start of one, is a Spanish RF or RNF ID. */
@@ -38,6 +38,18 @@ export function definingId(text: string): string | undefined {
 
 /** The requirement ID a line defines, upper-cased. */
 export const definedId = (text: string) => definingId(text)?.toUpperCase();
+
+const anyId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
+/**
+ * H171b (#171): the RF or RNF ID a line defines, upper-cased, when a word of three or more letters follows it once every
+ * requirement ID is removed. A list of IDs (`RF-001, RF-002`), a trace (`RF-001 → T003`) or a bare label is no definition.
+ */
+export function spanishDefinition(text: string): string | undefined {
+  const id = definingId(text);
+  if (!id || !isSpanishId(id)) return undefined;
+  const rest = text.slice(definingPosition(text).at + id.length).replace(anyId, ' ');
+  return /\p{L}{3,}/u.test(rest) ? id.toUpperCase() : undefined;
+}
 
 // H104a (#104): quote, list, checkbox and bold markup before a role subject.
 const markupPrefix = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*/iu;
