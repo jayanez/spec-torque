@@ -11,6 +11,7 @@ import { CLARIFY_QUESTIONS, CLARIFY_REASONS } from '../src/core/clarify.js';
 import { markdownReport } from '../src/core/report.js';
 import { presentation } from '../src/core/presentation.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
+import { buildArtifacts } from '../src/core/builder.js';
 import { DIMENSIONS, PRACTICES } from '../src/core/catalog.js';
 import { TEMPLATES_NOT_ANALYZED } from '../src/core/artifacts.js';
 import { featureLabel, LABELS } from '../src/core/presentation.js';
@@ -20,7 +21,7 @@ const locales: Record<string, Tree> = { en, es };
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 // Keys built at render from an engine ID; each is checked against the engine catalog instead of the source.
 // 98b (#98): engine message groups are built from codes and checked against the engine below.
-const DYNAMIC = ['dimension.', 'practice.', 'status.', 'role.', 'finding.', 'reason.', 'fix.', 'report.', 'presentation.', 'document.', 'clarify.', 'preservation.'];
+const DYNAMIC = ['dimension.', 'practice.', 'status.', 'role.', 'finding.', 'reason.', 'fix.', 'report.', 'presentation.', 'builder.', 'clarify.', 'preservation.'];
 
 function leaves(tree: Tree, prefix = ''): Map<string, string> {
   const out = new Map<string, string>();
@@ -212,6 +213,24 @@ test('the builder and clarification text choose no language inline', async () =>
     const text = await readFile(file, 'utf8');
     assert.deepEqual(text.split('\n').flatMap((line, i) => /\bes\s*\?|'es'|locale === 1/.test(line) ? [`${file}:${i + 1}`] : []), [], file);
   }
+});
+
+// #165: the builder's text lives in the `builder` namespace, and a Spanish draft carries no English text from it. The
+// Spec Kit marker `[NEEDS CLARIFICATION: …]` stays English on purpose: tools parse it (docs/es.md).
+test('the builder namespace has the same keys in English and Spanish, and translates all but the shared words', () => {
+  const english = leaves(en.builder as Tree), spanish = leaves(es.builder as Tree);
+  assert.deepEqual([...spanish.keys()].sort(), [...english.keys()].sort());
+  // "Plan" is the same word in both languages.
+  assert.deepEqual([...english].filter(([key, text]) => spanish.get(key) === text).map(([key]) => key).sort(), ['link.plan', 'title.plan']);
+});
+
+test('a Spanish builder draft has no English text but the clarification marker', () => {
+  const english = [...leaves(en.builder as Tree)].filter(([key, text]) => leaves(es.builder as Tree).get(key) !== text).map(([, text]) => text);
+  const empty = { success: '', exclusions: '', dependencies: '', failures: '', privacy: '', actors: '' };
+  const docs = buildArtifacts({ ...empty, name: 'Reserva', purpose: 'Reservar una sala', behavior: 'El servicio DEBE rechazar reservas solapadas.', language: 'es' });
+  for (const doc of docs) assert.deepEqual(english.filter(text => doc.content.includes(text)), [], doc.path);
+  const spec = docs.find(d => d.path.endsWith('spec.md'))!.content;
+  assert.match(spec, /^- \[NEEDS CLARIFICATION: Resultados de aceptación\]$/m);
 });
 
 test('a Spanish report leaves no English engine text, status or severity, and keeps evidence and caller text', async () => {
