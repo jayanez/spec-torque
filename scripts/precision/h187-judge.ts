@@ -38,7 +38,7 @@ function minus(a: string[], b: string[]) { const m = multiset(b); return a.filte
 
 /** Evidence is valid when its line exists at its path and starts with the cited text. */
 export function invalidEvidence(result: Result, files: Map<string, string>): string[] {
-  const all = [...result.findings.flatMap(f => f.evidence), ...result.decisions, ...result.practices.flatMap(p => p.evidence)];
+  const all = [...result.findings.flatMap(f => f.evidence), ...result.decisions, ...result.practices.flatMap(p => p.evidence), ...result.traceability.map(t => t.evidence)];
   return all.filter(e => {
     const line = (files.get(e.path) ?? '').replace(/^﻿/, '').split(/\r?\n/)[e.line - 1];
     return line === undefined || !e.text.trim() || !line.trim().startsWith(e.text.trim().slice(0, 200));
@@ -57,7 +57,8 @@ export function judgeFeature(selected: { baseline: Selection; candidate: Selecti
   const nameFree = !selected.baseline.artifacts.some(a => companion.test(a.path));
   // Prediction 4: artifacts.
   for (const path of before.keys()) if (!after.has(path)) v(`4: removed document ${path}`);
-  const expectedNew = [...candidatePaths].filter(p => companion.test(p) && !isTemplate(p) && !before.has(p) && after.get(p)?.featureId === feature);
+  const featureOf = (p: string) => /^(.*?(?:^|\/)specs\/\d{3}-[^/]+)\//i.exec(p)?.[1];
+  const expectedNew = [...candidatePaths].filter(p => companion.test(p) && !isTemplate(p) && !before.has(p) && featureOf(p) === feature);
   const added = [...after.keys()].filter(p => !before.has(p));
   if (JSON.stringify(added.sort()) !== JSON.stringify(expectedNew.sort())) v(`4: added documents ${JSON.stringify(added)} ≠ new companions ${JSON.stringify(expectedNew)}`);
   for (const [path, a] of after) {
@@ -69,8 +70,11 @@ export function judgeFeature(selected: { baseline: Selection; candidate: Selecti
 
   // Practices.
   const bp = new Map(b.practices.map(p => [p.id, p]));
+  const cp = new Set(c.practices.map(p => p.id));
+  for (const id of bp.keys()) if (!cp.has(id)) v(`5: practice ${id} missing from the candidate`);
   for (const p of c.practices) {
-    const q = bp.get(p.id)!;
+    const q = bp.get(p.id);
+    if (!q) { v(`5: practice ${p.id} new in the candidate`); continue; }
     if (q.status !== p.status) counts.practices[`${p.id} ${q.status}→${p.status}`] = (counts.practices[`${p.id} ${q.status}→${p.status}`] ?? 0) + 1;
     if (p.id === 'C2.4') counts.c24.push(...p.evidence.filter(e => !q.evidence.some(x => evidenceKey(x) === evidenceKey(e))));
     if (!nameFree) continue;
@@ -115,6 +119,7 @@ export function judgeFeature(selected: { baseline: Selection; candidate: Selecti
   if (changedResolution.length && (nameFree || !companionHolds)) v(`${nameFree ? '5e' : '6'}: ${changedResolution.length} traceability resolutions changed`);
   // Scores (5f).
   const bd = new Map(b.dimensions.map(d => [d.id, d.score]));
+  if (b.dimensions.length !== c.dimensions.length) v('5f: dimension list changed');
   for (const d of c.dimensions) {
     const s = bd.get(d.id);
     if (s !== null && s !== undefined && (d.score === null || d.score < s)) { counts.scoreDown++; if (nameFree) v(`5f: ${d.id} score ${s}→${d.score}`); }
@@ -135,7 +140,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const overLimit = (set: Selection) => set.artifacts.length > LIMIT || set.artifacts.some(a => a.content.length > 1_000_000);
   const roots = rootSchema.parse(JSON.parse((await readFile(values.roots)).toString()));
   const totals = {
-    roots: 0, unreadable: [] as string[], violations: 0,
+    roots: 0, unreadable: [] as { id: string; error: string }[], violations: 0,
     documents: { baseline: 0, candidate: 0, newCompanions: 0, contracts: 0, research: 0 },
     features: { baseline: 0, candidate: 0, removed: 0, added: 0, common: 0, nameFree: 0, renamed: 0, overLimit: [] as string[], changed: 0, changedNameFree: 0, changedRenamed: 0 },
     practices: {} as Record<string, number>, findings: { added: 0, removed: 0 }, decisions: { added: 0, removed: 0 },
@@ -145,7 +150,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const root of roots) {
     if (root.restricted) throw new Error('Restricted roots are not supported: the detail names paths.');
     let snap: ReturnType<typeof snapshot>;
-    try { snap = snapshot(root); } catch { totals.unreadable.push(root.id); continue; }
+    try { snap = snapshot(root); } catch (error) { totals.unreadable.push({ id: root.id, error: error instanceof Error ? error.message.split('\n')[0] : String(error) }); continue; }
     const { sha, files } = snap;
     totals.roots++;
     const md = [...files.keys()];
@@ -210,5 +215,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const report = { revisions, engines: { baseline: arms.baseline.ENGINE_VERSION, candidate: arms.candidate.ENGINE_VERSION }, totals };
   if (values.out) await writeFile(values.out, JSON.stringify({ ...report, detail }, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
-  if (totals.violations) process.exitCode = 1;
+  // A root that cannot be read, or a run that reads none, fails the gate as a violation would.
+  if (totals.violations || totals.unreadable.length || !totals.roots) process.exitCode = 1;
 }
