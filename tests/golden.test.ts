@@ -8,7 +8,10 @@ import en from '../src/locales/en.json' with { type: 'json' };
 
 // 98b (#98): engine output, reports, presentation, builder documents and clarification text stay byte-identical to
 // the golden outputs captured from engine 0.1.22 before message codes. Only the additive 98b fields may differ.
-const golden = JSON.parse(readFileSync(new URL('../fixtures/golden/98b.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+const read = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/golden/${name}.json`, import.meta.url), 'utf8')) as Record<string, unknown>;
+// #165 translated the Spanish builder text on purpose: its documents are pinned by 165.json (scripts/capture-golden-165.ts);
+// 98b.json keeps the earlier bytes as the record of that change.
+const golden = { ...read('98b'), ...read('165') };
 const ADDED = new Set(['code', 'params', 'reasonCode', 'reasonParams']);
 const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
   : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([k]) => !ADDED.has(k)).map(([k, v]) => [k, k === 'schemaVersion' ? '1.0' : strip(v)])) : value;

@@ -528,7 +528,7 @@
     "bySeverity": "Severity {{severity}} ({{count}})",
     "byFile": "File {{path}} ({{count}})"
   },
-  "document": {
+  "builder": {
     "heading": {
       "purpose": "Purpose",
       "actors": "Actors",
@@ -551,7 +551,8 @@
     },
     "link": {
       "specification": "Specification",
-      "tasks": "Tasks"
+      "tasks": "Tasks",
+      "plan": "Plan"
     },
     "prompt": {
       "actors": "Who uses the system?",

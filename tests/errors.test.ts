@@ -87,7 +87,7 @@ test('the builder refuses exactly these answers with a BuilderError', () => {
     const missing = ['name', 'purpose'].some(k => !answers[k as 'name'].trim()) || !answers.behavior.split(/\n+/).some(line => line.replace(/^[-*]\s*/, '').trim());
     if (!missing) { assert.equal(buildArtifacts(answers).length, 3, JSON.stringify(change)); continue; }
     for (const language of ['en', 'es'] as const) assert.throws(() => buildArtifacts({ ...answers, language }), (e: unknown) => e instanceof BuilderError && e.code === 'missing-answers'
-      && e.message === t(language, 'document.missingAnswers') && errorText(language, errorMessage(e)) === t(language, 'ui.builder.required'), JSON.stringify(change));
+      && e.message === t(language, 'builder.missingAnswers') && errorText(language, errorMessage(e)) === t(language, 'ui.builder.required'), JSON.stringify(change));
   }
 });
 
