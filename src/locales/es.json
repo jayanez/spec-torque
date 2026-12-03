@@ -496,7 +496,13 @@
       "other": "Otros · ",
       "reviewChange": "Revisar cambio",
       "applyChange": "Aplicar el cambio revisado",
-      "rejectProposal": "Rechazar propuesta"
+      "rejectProposal": "Rechazar propuesta",
+      "filterFeatures": "Filtrar funcionalidades…",
+      "backToFindings": "Volver a los hallazgos",
+      "done": "Terminar",
+      "applyToFile": "Aplicar al archivo",
+      "keepUnchanged": "Dejar sin cambios",
+      "allFindings": "Todos los hallazgos"
     },
     "replacement": "Texto de reemplazo para la línea {{line}}",
     "incomplete": "Evaluación incompleta",
@@ -511,7 +517,16 @@
     "fix": "Corrección: {{suggestion}}",
     "workbench": "Banco de trabajo: {{url}}",
     "workbenchOpensOn": "Banco de trabajo: {{url}} — se abre en {{scope}}",
-    "notAssessed": "no evaluada"
+    "notAssessed": "no evaluada",
+    "allUnavailable": "«Todos los documentos» no está disponible: este proyecto tiene {{total}} documentos, más de {{limit}} analizados a la vez.",
+    "featureMatches": "{{shown}} de {{total}} funcionalidades coinciden con «{{filter}}»",
+    "lastFinding": "último: {{finding}}",
+    "applyTo": "¿Aplicar este cambio a {{location}}?",
+    "currentLine": "Línea {{line}} actual: {{text}}",
+    "findingFilter": "Filtrar hallazgos ({{shown}} de {{total}})",
+    "byPractice": "Práctica {{practice}} ({{count}})",
+    "bySeverity": "Severidad {{severity}} ({{count}})",
+    "byFile": "Archivo {{path}} ({{count}})"
   },
   "document": {
     "heading": {

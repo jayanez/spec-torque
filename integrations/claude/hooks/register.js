@@ -1,4 +1,4 @@
-import { ALL, CHANGED, DISCLAIMER, dimensionsLine, featureLabel, findingCard, replacementLabel, scopeArgs, scopeLabel, scopeValue, summaryLine, titleLine, valueScope, workbenchScope, workbenchUrl } from './text.js';
+import { ALL, CHANGED, DISCLAIMER, currentLine, dimensionsLine, featureLabel, findingCard, findingFilterLabel, findingFilters, findingMatches, replacementLabel, scopeArgs, scopeLabel, scopeValue, summaryLine, titleLine, valueScope, workbenchScope, workbenchUrl } from './text.js';
 
 const PANE = 'spectorque';
 const SHOWN = 12;
@@ -8,6 +8,8 @@ let index;
 // { kind: 'all' } | { kind: 'feature', id } | { kind: 'path', path } | { kind: 'changed', base? }
 let scope;
 let filter = '';
+// Findings filter: 'all', 'p:<practice>', 's:<severity>' or 'f:<path>'; Previous/Next move inside it.
+let findingFilter = 'all';
 let selected = 0;
 let proposal;
 let error = '';
@@ -32,6 +34,8 @@ async function run($, args, cwd) {
 let generation = 0;
 // The CLI reports the shared read limit with the index.
 const fits = () => index && index.total <= index.limit;
+// Indexes of the findings the filter shows, in assessment order.
+const visible = () => assessment?.findings.flatMap((f, i) => findingMatches(f, findingFilter) ? [i] : []) ?? [];
 const storeKey = () => 'scope:' + index.root;
 // `/spectorque specs/001-x`, `/spectorque docs/specs` or `/spectorque --changed [base]` narrow the scope.
 function parseArgs(text) {
@@ -69,7 +73,10 @@ async function refresh($, requested) {
     const focused = target.kind === 'path' && index.focus && target.path === index.focus;
     const result = await run($, focused ? ['analyze', '--json'] : ['analyze', index.root, '--json', ...scopeArgs(target)], cwd);
     if (request !== generation) return;
-    assessment = result; selected = 0; proposal = undefined; error = '';
+    assessment = result; proposal = undefined; error = '';
+    // A filter that matches nothing in the new assessment would hide every finding.
+    if (!visible().length) findingFilter = 'all';
+    selected = visible()[0] ?? 0;
     await $.store.set(storeKey(), target).catch(() => {});
   } catch (e) {
     if (request !== generation) return;
@@ -182,15 +189,24 @@ export function register(on) {
       if (!finding) children.push(Text({ children: ['No rule findings in this scope.'] }));
     }
     if (finding && ev) {
-      const last = assessment.findings.length - 1;
-      const move = to => () => { if (to === selected) return; selected = to; proposal = undefined; error = ''; redraw(); };
+      const shown = visible(), position = shown.indexOf(selected);
+      const move = to => () => { if (to === undefined || to === selected) return; selected = to; proposal = undefined; error = ''; redraw(); };
       children.push(Text({ children: [findingCard(assessment, selected).join('\n')] }));
-      // Mods Buttons have no disabled state: at either end the button is dimmed and does nothing.
+      if (assessment.findings.length > 1) children.push(Select({ key: 'finding-filter', label: findingFilterLabel(shown.length, assessment.findings.length), value: findingFilter, options: findingFilters(assessment), onSelect: value => {
+        findingFilter = value;
+        const matching = visible();
+        if (!matching.includes(selected)) selected = matching[0] ?? 0;
+        proposal = undefined; error = ''; redraw();
+      } }));
+      // Mods Buttons have no disabled state: at either end of the filtered list the button is dimmed and does nothing.
       children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
-        Button({ key: 'previous', label: 'Previous', dimColor: selected === 0, onPress: move(Math.max(0, selected - 1)) }),
-        Button({ key: 'next', label: 'Next', dimColor: selected === last, onPress: move(Math.min(last, selected + 1)) }),
+        Button({ key: 'previous', label: 'Previous', dimColor: position <= 0, onPress: move(shown[position - 1]) }),
+        Button({ key: 'next', label: 'Next', dimColor: position === shown.length - 1, onPress: move(shown[position + 1]) }),
       ] }));
-      children.push(Input({ key: 'replacement-' + selected, label: replacementLabel(ev.line), value: ev.text, submitLabel: 'Review change', onSubmit: async replacement => {
+      // The terminal field is narrow and VS Code ignores rows, so the whole current line is shown wrapped above it.
+      children.push(Text({ wrap: 'wrap', children: [currentLine(ev.line, ev.text)] }));
+      // Keyed by assessment and finding, so a draft never carries over to another finding or a refreshed assessment.
+      children.push(Input({ key: 'replacement-' + generation + '-' + selected, label: replacementLabel(ev.line), value: ev.text, rows: 4, submitLabel: 'Review change', onSubmit: async replacement => {
         // Drop a proposal whose assessment or selected finding changed meanwhile.
         const request = generation, at = selected;
         const current = () => request === generation && at === selected;
@@ -207,7 +223,7 @@ export function register(on) {
       } }));
     }
     if (proposal) {
-      children.push(Text({ children: ['Before: ' + proposal.original + '\nAfter: ' + proposal.replacement] }));
+      children.push(Text({ wrap: 'wrap', children: ['Before: ' + proposal.original + '\nAfter: ' + proposal.replacement] }));
       children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
         Button({ key: 'apply', label: 'Apply reviewed change', onPress: async () => {
           try { await run($, ['apply', '--root', index.root, '--proposal', JSON.stringify(proposal), '--apply']); await refresh($); }

@@ -496,7 +496,13 @@
       "other": "Other · ",
       "reviewChange": "Review change",
       "applyChange": "Apply reviewed change",
-      "rejectProposal": "Reject proposal"
+      "rejectProposal": "Reject proposal",
+      "filterFeatures": "Filter features…",
+      "backToFindings": "Back to findings",
+      "done": "Done",
+      "applyToFile": "Apply to file",
+      "keepUnchanged": "Keep unchanged",
+      "allFindings": "All findings"
     },
     "replacement": "Proposed replacement for line {{line}}",
     "incomplete": "Incomplete assessment",
@@ -511,7 +517,16 @@
     "fix": "Fix: {{suggestion}}",
     "workbench": "Workbench: {{url}}",
     "workbenchOpensOn": "Workbench: {{url}} — opens on {{scope}}",
-    "notAssessed": "not assessed"
+    "notAssessed": "not assessed",
+    "allUnavailable": "All documents is unavailable: this work tree has {{total}} documents, more than {{limit}} analyzed at once.",
+    "featureMatches": "{{shown}} of {{total}} features match «{{filter}}»",
+    "lastFinding": "last: {{finding}}",
+    "applyTo": "Apply this change to {{location}}?",
+    "currentLine": "Current line {{line}}: {{text}}",
+    "findingFilter": "Filter findings ({{shown}} of {{total}})",
+    "byPractice": "Practice {{practice}} ({{count}})",
+    "bySeverity": "Severity {{severity}} ({{count}})",
+    "byFile": "File {{path}} ({{count}})"
   },
   "document": {
     "heading": {

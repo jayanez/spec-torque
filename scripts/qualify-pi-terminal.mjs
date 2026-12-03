@@ -76,8 +76,9 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     await send('\x1b[B', '→ Finding 2 of'); // Move past the shared instructions finding.
     const editor = await send('\r', 'Proposed replacement for line 5');
     await waitFor(originalLine, editor);
-    const diff = await send('\u0015' + replacement + '\r', 'Apply reviewed change?');
-    for (const marker of ['Before:', originalLine, 'After:', replacement]) await waitFor(marker, diff);
+    // The decision names the repository-relative path and line and offers Apply to file / Keep unchanged (#190).
+    const diff = await send('\u0015' + replacement + '\r', `Apply this change to ${booking}/spec.md:5?`);
+    for (const marker of ['Before:', originalLine, 'After:', replacement, '→ Apply to file', 'Keep unchanged']) await waitFor(marker, diff);
   }
 
   try {
@@ -116,8 +117,11 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     }
 
     await propose(reports.get(booking));
-    await send('\x1b[B', '→ No');
-    await send('\r', '0 open decisions');
+    await send('\x1b[B', '→ Keep unchanged');
+    await send('\r', '→ Back to findings');
+    // Back to findings keeps the scope and names the finding the reviewer left.
+    await send('\r', 'Select finding · last: Finding 2 of');
+    terminal.write('\u0003');
     await expectArtifacts(initial);
 
     await propose(reports.get(booking));
@@ -126,6 +130,8 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     const updated = await analyze(selectFeature(await discoverWorkspace(workspace), booking));
     assert.equal(updated.decisions.length, 1);
     await expectWidget(updated, booking);
+    await waitFor('Back to findings');
+    terminal.write('\u0003');
     const handoff = spawnSync(process.execPath, ['--import', 'tsx',
       resolve('scripts/qualify-common-handoff.mjs'), workspace, '--feature', booking], {
       encoding: 'utf8', timeout: 90_000,
@@ -142,7 +148,7 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     await expectArtifacts(initial + concurrent);
     console.log(`${language}/terminal: ${[...reports].map(([feature, report]) =>
       `${feature ?? 'All documents'} (${terminalSummary(report)[1]})`).join(', ')}`);
-    console.log(`${language}/terminal: direct flow, scope cancellation, shared-engine widgets and findings, exact bytes on rejection, explicit approval, scoped refresh, JSON/ZIP handoff and stale-source preservation passed`);
+    console.log(`${language}/terminal: direct flow, scope cancellation, shared-engine widgets and findings, exact bytes on rejection, apply-or-keep decision, Back to findings, scoped refresh, JSON/ZIP handoff and stale-source preservation passed`);
   } finally {
     if (!exited) {
       terminal.kill();
