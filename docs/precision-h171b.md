@@ -304,3 +304,28 @@ query, seed or label.
 The owner authorized, on 2026-12-03 (asked in the orchestrating session of the post-pilot wave), the two gate-4 labelers of
 [Labelers](#labelers): two new blind Sonnet agent sessions, one packet each, no other model call, on the same terms as H171a.
 Nothing beyond those two calls is authorized.
+
+### Amendment H171b-2 (2026-12-03): fresh set, power check and gate 3 roots, before the candidate
+
+**Status: recorded before the candidate exists and before any gate is run.** It changes no rule, prediction, gate, threshold,
+query, seed or label.
+
+**Fresh set** (`fixtures/precision/h171b-sources.json`, selected with the script frozen in `5c564b6`): 14 repositories.
+`"RF-001" "El sistema permite" filename:spec.md` **0** (short: 11 code results, none eligible after the exclusions), `"RF-05"
+"El sistema" filename:spec.md` 5, `"RNF-001" "El sistema" filename:spec.md` **4** (short: 159 code results), `"RF-006" "El usuario"
+extension:md` 5. Page 1 of the last query was flagged `incomplete_results` three times and used as returned (recorded in the
+file). No repository failed a call; 481 earlier repositories and 495 owners were excluded. Short queries are recorded, not
+replaced. All 14 roots were shallow-fetched at their pinned commits into `.spec-torque/precision/roots-h94/` (git-ignored); none
+failed.
+
+**Power check** (`h171b-judge.ts power --baseline ef275c8`, counts only): **436** distinct A1 line texts (per root: 21, 383, 1,
+0, 15, 0, 7, 0, 5, 0, 0, 0, 0, 4). That exceeds the frozen margin of 100, so no reserve query is appended and the set is frozen
+as selected. One root holds 383 of the 436 lines, so the seeded draw of gate 4 will come mostly from it; this is recorded, not
+corrected (the draw rule is frozen). Gate 4's size is known only after the candidate; gate 6 still applies.
+
+**Gate 3 roots.** The repositories and commits of the sources files of H171a's gate 3 (`h3a`, `h5a`, `h6`, `h6a`, `h6a-2`, `h8`,
+`h85`, `h9`, `h9-2`, `h104`, `h104a`, `h106`, `h92`, `h92a`, `h52c`, `h52ca`, `h94`, `h152`, `h152a`, `h171`) and H171a's fresh
+set (`h171a`): 237 distinct repository commits, **236 fetched** into the same git-ignored folder. Not fetched:
+`github.com/umyunsang/UMMAYA` at `72ed9b5` (the repository no longer exists, as recorded in Amendment H94-3). The 17 H2c development
+roots (`h2c`) are in `.spec-torque/precision/roots-h171-dev/`, all 17 fetched, and are reported separately. No other commit is
+substituted; the sets are reconstructions and are not guaranteed identical to the original measurements.
