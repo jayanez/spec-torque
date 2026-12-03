@@ -391,3 +391,50 @@ in the sections above.
 4. **Evidence line.** The scenario heading: it names the case and is one stable line per scenario.
 5. **Reviewers.** Two new agent sessions label and an independent agent session adjudicates, as in
    #52. The owner audits a sample. The shared model family is a known limit.
+
+## Amendments
+
+### Amendment H63-0 (2026-12-03): revalidation on B63, before the selection and the candidate
+
+**Status: recorded before the fresh sources are selected and before any candidate exists.** It
+changes no definition, closed list, prediction, gate, threshold, query, cap or seed.
+
+**B63 = `develop` at the merge of PR #185. SHA: `ef275c8059881a1e7c70d1738f5ff9f4a52f11e6`** (engine
+0.1.25). The wave plan (#154) placed H63 after #152, so B63 also carries work the pre-registration did
+not name: H153 (#153, Spec Kit command prompts are not discovered), the #130 change report and its
+linear-time matcher fixes, H152a (#152, engine 0.1.24: E2.1 reads `DEBEN`, `DEBERÁ` and `DEBERÁN` on
+lines with two or more obligatory modals) and H171a (#171, engine 0.1.25: the Spanish requirement IDs
+`RF-` and `RNF-`). The candidate takes the next patch version, 0.1.26. The three pre-registration
+commits were cherry-picked onto B63 without conflict.
+
+1. **Twins: pass unchanged.** `node --import tsx --test tests/precision-h63.test.ts` on B63: 3 pass,
+   1 skipped (the candidate test, behind `SPECTORQUE_H63_CANDIDATE`). Every twin meets its pinned
+   comparator outcome and findings. No twin uses an `RF-`/`RNF-` ID or a Spanish plural or future
+   modal, so H152a and H171a leave the twins' findings as pinned.
+2. **E3.3 path: matches the [policy](#policy).** The `PRACTICES` entry for E3.3 has the same pattern
+   and roles (its suggestion moved to the message catalog under 98b). The generic hit filter (minimum
+   length, `NEEDS CLARIFICATION`, heading look-ahead), the `relevant` filter (role and
+   `scope !== 'validation'`), the 4-item cap and the reason selection (`reason.signals-found` with
+   hits, `reason.no-evidence` without) are unchanged. H153 changes which files are discovered and the
+   fence fix changes which lines are fenced; both act before `relevant`, identically in both arms.
+3. **Historical: `716 0`.** `npm run corpus:report -- --baseline ea001ef` with HEAD at B63, then the
+   [716 check](#commands): `716 0`. 98b, #130, #94, H153, H152a and H171a left the historical
+   predictions unchanged.
+4. **No status differs**, so no definition, prediction or twin is updated and no owner decision is
+   needed.
+
+**Selection script.** The selection in [Fresh test set](#fresh-test-set) is run by
+`scripts/precision/h63-sources.ts`, committed before it runs. It reads repository metadata and
+code-search hits (repository names and paths), never file content. It walks each query's results in
+search order, assigns each kept repository the language of its query, and stops a language at its cap
+(300 EN, 600 ES). The pilot repository owner is the maintainer, as in H94, H152a and H171a. Every
+repository and owner in an earlier `fixtures/precision/*-sources.json` file (including
+`h63-dev-sources.json` and `r52-dev-sources.json`) is excluded, which covers the development roots.
+A short language is recorded, not refilled.
+
+**Power before the candidate.** The [opening](#fresh-test-set) rule needs at least 100 Spanish
+lineages with an entering hit. Each kept repository is one lineage at most, because selection keeps one
+repository per owner. So if the Spanish selection keeps fewer than 100 repositories, B-ES cannot hold
+whatever the candidate does. In that case H63 stops here under the stop rule and §9, before any file
+content is fetched, any candidate is built or any label is drawn. This reads only the selection's own
+counts.
