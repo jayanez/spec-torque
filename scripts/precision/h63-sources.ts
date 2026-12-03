@@ -100,6 +100,7 @@ for (const { language, query } of QUERIES) {
         }
         sha = ghRetry(`repos/${full}/commits/${encodeURIComponent(repo.default_branch)}`).sha as string;
       } catch (error) { skipped[key] = `gh failed: ${String(error).split('\n')[0].slice(0, 120)}`; continue; }
+      delete skipped[key]; // a repository kept on a retry is no longer a failure
       kept.push({ language, repository: `github.com/${repo.full_name}`, commit: sha, license: repo.license.spdx_id as string, query, rank: record.seen });
       owners.add(owner);
       record.kept++;
@@ -111,4 +112,7 @@ for (const { language, query } of QUERIES) {
   write(); // progress survives a later failure
 }
 
-console.log(JSON.stringify({ counts: { en: count('en'), es: count('es') }, queries, excludedRepositories: earlier.size, excludedOwners }, null, 2));
+const failed = Object.entries(skipped).filter(([, reason]) => reason.startsWith('gh failed')).map(([key]) => key);
+console.log(JSON.stringify({ counts: { en: count('en'), es: count('es') }, queries, excludedRepositories: earlier.size, excludedOwners, metadataFailures: failed }, null, 2));
+// A failed metadata call can change which repository is kept, so the run is not a clean selection.
+if (failed.length) { console.error(`${failed.length} metadata call(s) failed; the selection is not clean.`); process.exitCode = 1; }

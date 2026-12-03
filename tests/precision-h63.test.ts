@@ -87,3 +87,25 @@ test('the H63 candidate meets every twin', { skip: process.env.SPECTORQUE_H63_CA
   }
   assert.deepEqual(unmet, []);
 });
+
+// Amendment H63-1: the stop rests on the committed selection. Pin its counts, its one-owner rule and the power claim.
+test('H63 selection: 300 EN and 34 ES repositories, one per owner, so Spanish cannot reach 100 lineages', () => {
+  const selection = z.object({
+    counts: z.strictObject({ en: z.number().int(), es: z.number().int() }),
+    queries: z.array(z.strictObject({ language: z.enum(['en', 'es']), query: z.string(), totalCount: z.number().int(), seen: z.number().int(), kept: z.number().int(), stoppedAtCap: z.boolean() })),
+    caps: z.strictObject({ en: z.literal(300), es: z.literal(600) }),
+    incompleteResults: z.array(z.unknown()).length(0),
+    skippedRepositories: z.record(z.string(), z.string()),
+    sources: z.array(z.strictObject({ language: z.enum(['en', 'es']), repository: z.string().regex(/^github\.com\/[\w.-]+\/[\w.-]+$/u), commit: z.string().regex(/^[a-f0-9]{40}$/u), license: z.enum(['MIT', 'Apache-2.0']), query: z.string(), rank: z.number().int().positive() })),
+  }).parse(JSON.parse(readFileSync(new URL('../fixtures/precision/h63-sources.json', import.meta.url), 'utf8')));
+  const of = (language: 'en' | 'es') => selection.sources.filter(s => s.language === language).length;
+  assert.deepEqual(selection.counts, { en: of('en'), es: of('es') });
+  assert.deepEqual(selection.counts, { en: 300, es: 34 });
+  assert.ok(selection.counts.es < 100, 'one repository per owner: at most 34 Spanish lineages, below the floor of 100');
+  const owners = selection.sources.map(s => s.repository.split('/')[1].toLowerCase());
+  assert.equal(new Set(owners).size, owners.length, 'one repository per owner');
+  assert.equal(selection.queries.length, 8, 'every frozen query ran: the file is not a partial progress save');
+  assert.deepEqual(Object.values(selection.skippedRepositories).filter(r => r.startsWith('gh failed')), [], 'no metadata call failed');
+  for (const q of selection.queries) assert.equal(selection.sources.filter(s => s.query === q.query).length, q.kept, q.query);
+  for (const s of selection.sources) assert.ok(!(s.repository.slice('github.com/'.length).toLowerCase() in selection.skippedRepositories), s.repository);
+});
