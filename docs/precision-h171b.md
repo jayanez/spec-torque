@@ -295,3 +295,12 @@ npm run package:integrations
   fixed in a dated amendment that reports both runs; the gate row keeps the frozen harness's result (as in H152-3 and H171-2).
 
 ## Amendments
+
+### Amendment H171b-1 (2026-12-03): labeler authorization, before the candidate
+
+**Status: recorded before the candidate exists and before any gate is run.** It changes no rule, prediction, gate, threshold,
+query, seed or label.
+
+The owner authorized, on 2026-12-03 (asked in the orchestrating session of the post-pilot wave), the two gate-4 labelers of
+[Labelers](#labelers): two new blind Sonnet agent sessions, one packet each, no other model call, on the same terms as H171a.
+Nothing beyond those two calls is authorized.
