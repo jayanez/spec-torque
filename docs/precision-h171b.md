@@ -329,3 +329,17 @@ set (`h171a`): 237 distinct repository commits, **236 fetched** into the same gi
 `github.com/umyunsang/UMMAYA` at `72ed9b5` (the repository no longer exists, as recorded in Amendment H94-3). The 17 H2c development
 roots (`h2c`) are in `.spec-torque/precision/roots-h171-dev/`, all 17 fetched, and are reported separately. No other commit is
 substituted; the sets are reconstructions and are not guaranteed identical to the original measurements.
+
+### Amendment H171b-3 (2026-12-03): the run
+
+**Status: recorded after the gates ran on the candidate `9bcf989`.** It changes no rule, prediction, gate, threshold, query, seed or
+label. Results and the decision are in [precision decisions](precision-decisions.md#h171b-admission-of-rf-rnf--definitions-in-defining-position--holds-lands-in-engine-0126).
+
+- Every gate holds; the judge found 0 violations in every set.
+- Two edits to the frozen test file, neither a change of expectation: the baseline flag compares `ENGINE_VERSION` through a `string` cast
+  (TypeScript rejects comparing the literal `'0.1.26'` with `'0.1.25'`), and the judge check that expects `E1.4 supported->partial` now
+  sets its baseline E1.4 to `supported` itself, since on the candidate the documents already read `partial`.
+- Labeling deviation: both labelers' reasons are templated (2 and 5 distinct texts); labeler B filled its quotes by script. Recorded in the
+  decision, not corrected.
+- Gate 3 lists 3 features over the 500-document limit (`raphaelmansuy/edgequake` `specs/001-benchmark`, `phenobarbital/ai-parrot`
+  `sdd/tasks/completed`, `gonzalezpazmonica/savia` `.claude/commands`) and 6 Markdown files over 1 MB, not judged.
