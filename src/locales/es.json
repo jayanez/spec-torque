@@ -599,5 +599,18 @@
       "criterion": "¿Qué criterio observable permitiría determinar si esta acción es suficientemente fácil?",
       "disappearance": "¿Qué evento o condición debe hacer que desaparezca?"
     }
+  },
+  "preservation": {
+    "singleLine": "Una propuesta debe reemplazar una sola línea.",
+    "empty": "El reemplazo no puede estar vacío.",
+    "quantityAdded": "Cambiar cantidades requiere una decisión de producto explícita; conserva las cantidades existentes: se añadió {{token}}.",
+    "quantityRemoved": "Cambiar cantidades requiere una decisión de producto explícita; conserva las cantidades existentes: se quitó {{token}}.",
+    "obligationAdded": "Obligación cambiada: conserva la redacción normativa; se añadió {{token}}.",
+    "obligationRemoved": "Obligación cambiada: conserva la redacción normativa; se quitó {{token}}.",
+    "identifierAdded": "Conserva los identificadores existentes: se añadió {{token}}.",
+    "identifierRemoved": "Conserva los identificadores existentes: se quitó {{token}}.",
+    "identifierDuplicate": "Conserva los identificadores existentes: {{token}} ya está definido en este documento.",
+    "negativeChanged": "Conserva las cláusulas negativas literalmente (salvo espacios). Reformular prohibiciones o exclusiones requiere una decisión de producto explícita: «{{clause}}» se cambió o se quitó.",
+    "negativeAdded": "Conserva las cláusulas negativas literalmente (salvo espacios). Reformular prohibiciones o exclusiones requiere una decisión de producto explícita: se añadió «{{clause}}»."
   }
 }
