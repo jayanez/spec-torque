@@ -120,11 +120,17 @@ export function inFeatureScope(artifact: Scoped, feature: string): boolean {
   return (feature.replaceAll('\\', '/') + '/').startsWith(directoryOf(artifact.path));
 }
 
+/**
+ * A requested scope path in index form: `/`-separated, without `.` segments or empty, repeated or trailing slashes, so
+ * `./specs/`, `specs//001-x` and `specs\\001-x` name `specs/…` and `.` names the root (''). Callers reject `..` and absolute paths.
+ */
+export const scopePath = (path: string) => path.replaceAll('\\', '/').split('/').filter(segment => segment !== '' && segment !== '.').join('/');
+
 /** Whether an artifact lies under one of the path prefixes, or is an active instruction file above one of them. */
 export function inPathScope(artifact: Scoped, prefixes: string[]): boolean {
   const path = artifact.path.replaceAll('\\', '/');
   return prefixes.some(prefix => {
-    const p = prefix.replaceAll('\\', '/').replace(/\/+$/, '');
+    const p = scopePath(prefix);
     if (p === '' || path === p || path.startsWith(p + '/')) return true;
     return artifact.role === 'instructions' && !artifact.archived && (p + '/').startsWith(directoryOf(path));
   });
