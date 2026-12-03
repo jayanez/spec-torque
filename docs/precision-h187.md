@@ -5,7 +5,7 @@ Tracking: [#187](https://github.com/jayanez/spec-torque/issues/187). Method: [pr
 [#154](https://github.com/jayanez/spec-torque/issues/154) (engine slot 1, before #176). Found in the #8 pilot (sessions F and
 G, 0.3.1). Generic Markdown discovery and the full "not analyzed" notice are #176 and are not part of it.
 
-**Status: frozen on 2026-12-03, on baseline B187 and before the candidate exists.** Nothing in the sections before
+**Status: frozen on 2026-12-03, on baseline B187 and before the candidate exists.** Measured on 2026-12-03: **holds; lands in engine 0.1.26** ([decision](precision-decisions.md#h187-spec-kit-contracts-and-research-are-read-with-the-feature--holds-lands-in-engine-0126)). Nothing in the sections before
 [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated amendments; a gate's row keeps
 the result of the frozen harness.
 
@@ -174,3 +174,24 @@ features with a spec (1,098 name-free, 28 renamed), 0 changed, 0 violations, 0 i
 **Twins** (`tests/precision-h187.test.ts`, 16 cases, 8 per language). On B187 all 16 fail, each at the assertion the policy
 changes (roles, discovery, C2.4 evidence, research read, the R4 reason, feature counts); their opposite-outcome controls (C2.4
 `missing` without vocabulary, E1.2 unmoved, the template reason, name rules outside feature folders) are assertions inside them.
+
+### Amendment H187-2 (2026-12-03): judge defects found by the branch review, after gate 3
+
+**Status: recorded after gate 3 ran with the frozen judge.** It changes no rule, prediction or gate; the gate row keeps the
+frozen judge's result.
+
+The silent-failure and independent reviews found harness defects that could hide a violation, none of which fired:
+- an unreadable root was listed but did not fail the run, and an empty run passed;
+- prediction 4 took a new companion's expected feature from the candidate's own classification instead of its path;
+- practices and dimensions were compared one way only (a practice missing from the candidate would not be reported);
+- prediction 7 did not check traceability evidence.
+
+Fixed in `9818c3d`. **Both runs** on the 30 roots, baseline B187:
+
+| Run | Candidate | Roots | Features | Changed | Violations | Invalid evidence |
+|---|---|---|---|---|---|---|
+| Frozen judge (`d2a682f`) | `11f9ffb` | 30 | 1,126 | 631 | 0 | 0 |
+| Fixed judge (`9818c3d`) | `9818c3d` (with the review fixes) | 30 | 1,126 | 631 | 0 | 0 |
+
+The totals are identical. The review fixes in `6dd213b` and `1c8a777` change path scopes, the change report and the Claude
+pane, not any assessment; `1c8a777` against `9818c3d` analyzes every feature identically.
