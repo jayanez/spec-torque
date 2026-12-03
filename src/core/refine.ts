@@ -4,7 +4,7 @@ import { definedId, definingPosition } from './line-start.js';
 import type { PatchProposal } from './types.js';
 
 /** Why the preservation guard refused a replacement: a message key under `preservation.` in the locale catalogs. */
-export type PreservationCode = 'singleLine' | 'empty' | 'quantityAdded' | 'quantityRemoved' | 'labelRemoved' | 'obligationAdded' | 'obligationRemoved'
+export type PreservationCode = 'singleLine' | 'empty' | 'quantityAdded' | 'quantityRemoved' | 'quantityRepeated' | 'labelRemoved' | 'obligationAdded' | 'obligationRemoved' | 'obligationRepeated'
   | 'identifierAdded' | 'identifierRemoved' | 'identifierMoved' | 'identifierDuplicate' | 'negativeChanged' | 'negativeAdded';
 
 /**
@@ -47,13 +47,73 @@ const QUOTE = 200;
 const quote = (clause: string) => clause.length > QUOTE ? clause.slice(0, QUOTE - 1) + '…' : clause;
 
 /** Numbers (with a unit, if any) not attached to a letter or digit: `2 seconds`, `#1001`, the parts of a date. */
-function quantities(text: string): string[] {
-  return (text.replace(ID, '').match(/(?<![\p{L}\p{N}_])\d+(?:[.,]\d+)?\s*(?:%|ms|seconds?|segundos?|minutes?|minutos?|hours?|horas?|days?|días?|MB|GB)?/giu) ?? []).map(s => s.replace(/\s+/g, ' ').trim().toLowerCase());
+const QUANTITY = /(?<![\p{L}\p{N}_])\d+(?:[.,]\d+)?\s*(?:%|ms|seconds?|segundos?|minutes?|minutos?|hours?|horas?|days?|días?|MB|GB)?/giu;
+/** Quantity occurrences with their position; IDs are blanked first, so positions stay those of `text`. */
+function quantityMatches(text: string): Occurrence[] {
+  return [...text.replace(ID, id => ' '.repeat(id.length)).matchAll(QUANTITY)].map(m => ({ token: m[0].replace(/\s+/g, ' ').trim().toLowerCase(), index: m.index }));
 }
+const quantities = (text: string) => quantityMatches(text).map(m => m.token);
 /** Words that start with a letter and hold a digit, such as `C2` or `SHA256`: labels, which may be added but not changed or dropped. */
 const labels = (text: string) => text.replace(ID, '').match(/(?<![\p{L}\p{N}_])\p{L}[\p{L}_]*\d[\p{L}\p{N}_]*/gu) ?? [];
-function obligations(text: string): string[] {
-  return (text.normalize('NFC').match(/(?<![\p{L}\p{N}\p{M}_])(?:MUST NOT|SHALL NOT|SHOULD NOT|NO (?:DEBERÁN|DEBERÁ|DEBEN|DEBE)|MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE)(?![\p{L}\p{N}\p{M}_])/giu) ?? []).map(s => s.toUpperCase());
+type Occurrence = { token: string; index: number };
+const MODAL = /(?<![\p{L}\p{N}\p{M}_])(?:MUST NOT|SHALL NOT|SHOULD NOT|NO (?:DEBERÁN|DEBERÁ|DEBEN|DEBE)|MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE)(?![\p{L}\p{N}\p{M}_])/giu;
+/** Modal occurrences with their position in `text`, which the caller has NFC-normalized. */
+const modalMatches = (text: string): Occurrence[] => [...text.matchAll(MODAL)].map(m => ({ token: m[0].toUpperCase(), index: m.index }));
+const obligations = (text: string) => modalMatches(text.normalize('NFC')).map(m => m.token);
+
+// The clause around a position: from the previous sentence or clause end to the next, as in `clauses` below.
+function clauseAt(text: string, index: number): string {
+  const start = Math.max(0, ...['. ', '; ', '! ', '? '].map(end => {
+    const at = text.lastIndexOf(end, index - 1);
+    return at < 0 ? 0 : at + end.length;
+  }));
+  const after = text.slice(index).search(/[.!?;](?=\s|$)/u);
+  const end = after < 0 ? text.length - 1 : index + after;
+  return quote(text.slice(start, end + 1).replace(/\s+/gu, ' ').trim());
+}
+// A statement longer than this never counts as a restatement, which keeps the scan linear and can only refuse more.
+const STATEMENT_LIMIT = 1000;
+/**
+ * What a modal states: its clause from the subject (after the last `,`, `:`, `|` or `(`, or the clause start, without a
+ * leading conjunction) to the clause end, ignoring case and whitespace. `Users MUST log` and `Admins MUST log` are different statements.
+ */
+function statement(text: string, index: number): string {
+  const head = text.slice(Math.max(0, index - STATEMENT_LIMIT), index);
+  const start = Math.max(...[...head.matchAll(/[.!?;,](?=\s)|[:|(]/gu)].map(m => m.index + 1), head.length === index ? 0 : -1);
+  // One character past the window, so a clause end on its last character sees what follows it.
+  const tail = text.slice(index, index + STATEMENT_LIMIT + 1);
+  const found = tail.search(/[.!?;](?=\s|$)/u);
+  const end = found < STATEMENT_LIMIT ? found : -1;
+  if (start < 0 || (end < 0 && index + STATEMENT_LIMIT < text.length)) return `\u0000${index}`;
+  return (head.slice(start) + tail.slice(0, end < 0 ? tail.length : end)).replace(/\s+/gu, ' ').trim().toLowerCase().replace(/^(?:and|or|but|y|e|o|u|pero) /u, '');
+}
+
+/**
+ * A repeated modal or quantity must not carry a new statement (#175, owner decision). Per modal, each occurrence that
+ * states something the original does not must pair with an original statement that the replacement rewords; a
+ * verbatim restatement of an existing statement pairs with nothing and is accepted. A quantity may occur more often
+ * only as a `#<n>` reference (an issue or decision number).
+ */
+function checkRepeats(before: string, after: string): void {
+  const [modalsBefore, modalsAfter] = [modalMatches(before), modalMatches(after)];
+  for (const token of new Set(modalsAfter.map(m => m.token))) {
+    const statements = modalsBefore.filter(m => m.token === token).map(m => statement(before, m.index));
+    const said = new Set(statements);
+    const saying = modalsAfter.filter(m => m.token === token).map(m => ({ index: m.index, text: statement(after, m.index) }));
+    const kept = new Set(saying.map(m => m.text));
+    const reworded = statements.filter(text => !kept.has(text)).length;
+    const added = saying.filter(m => !said.has(m.text));
+    if (added.length > reworded) throw new PreservationError('obligationRepeated', { token, clause: clauseAt(after, added[added.length - 1].index) });
+  }
+  // A `#<n>` reference neither counts nor uses up a plain number's occurrences.
+  const plain = (text: string) => quantityMatches(text).filter(m => text[m.index - 1] !== '#');
+  const counts = new Map<string, number>();
+  for (const { token } of plain(before)) counts.set(token, (counts.get(token) ?? 0) + 1);
+  for (const { token, index } of plain(after)) {
+    const left = counts.get(token) ?? 0;
+    counts.set(token, left - 1);
+    if (left <= 0) throw new PreservationError('quantityRepeated', { token, clause: clauseAt(after, index) });
+  }
 }
 
 /**
@@ -152,10 +212,11 @@ export function checkPreservation(original: string, replacement: string, defined
   if (!replacement.trim()) throw new PreservationError('empty');
   const before = comparable(original);
   const after = comparable(replacement);
-  const [beforeProse, afterProse] = [prose(before), prose(after)];
+  const [beforeProse, afterProse] = [prose(before).normalize('NFC'), prose(after).normalize('NFC')];
   keepTokens(quantities(beforeProse), quantities(afterProse), 'quantityRemoved', 'quantityAdded');
   keepTokens(labels(beforeProse), labels(afterProse), 'labelRemoved');
   keepTokens(obligations(beforeProse), obligations(afterProse), 'obligationRemoved', 'obligationAdded');
+  checkRepeats(beforeProse, afterProse);
   checkIdentifiers(before, after, defined);
   checkNegativeClauses(beforeProse, afterProse);
 }

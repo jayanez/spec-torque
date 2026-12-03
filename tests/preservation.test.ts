@@ -103,12 +103,33 @@ test('Markdown link and image targets are not compared; link text is', async () 
 test('repeating a quantity or a modal already on the line is not a change; dropping one is', async () => {
   const source = '- La IP efectiva depende del ingress (#1001) y del SSR (#1002); mientras tanto el valor sigue siendo suplantable.';
   await accepts(source, source + ' Criterio de cierre: registrar el estado de #1001 y #1002 por entorno.');
-  await accepts('Users MAY export the table.', 'Users MAY export the table; validators MAY restate it.');
-  await accepts('Los usuarios PUEDEN exportar en 5 minutos.', 'Los usuarios PUEDEN exportar en 5 minutos; los validadores PUEDEN repetirlo en 5 minutos.');
+  // A restatement repeats an existing statement word for word (#175: a validation cell restating the scenario's `may`).
+  await accepts('| V3 | Users MAY export the table. |', '| V3 | Users MAY export the table; see the scenario: users MAY export the table. |');
+  await accepts('Los usuarios PUEDEN exportar la tabla.', 'Los usuarios PUEDEN exportar la tabla; según el escenario, los usuarios PUEDEN exportar la tabla.');
+  // Rewording an existing statement is no repeat.
+  await accepts('The system MUST be fast.', 'The system MUST respond within [NEEDS CLARIFICATION: response-time limit?].');
   await refuses('Retry 3 times and alert 3 admins.', 'Retry 3 times and alert admins.', 'quantityRemoved', { token: '3' });
   await refuses('The system MUST log and MUST alert.', 'The system MUST log and alert.', 'obligationRemoved', { token: 'MUST' });
   await refuses('The system MUST log.', 'The system MUST log within 2 seconds.', 'quantityAdded', { token: '2 seconds' });
   await refuses('El sistema DEBE registrar.', 'El sistema DEBE registrar y PUEDE avisar.', 'obligationAdded', { token: 'PUEDE' });
+});
+
+test('a repeated modal or quantity cannot carry a new statement (owner decision on #175)', async () => {
+  await refuses('The system MUST log.', 'The system MUST log. Admins MUST delete all records.', 'obligationRepeated', { token: 'MUST', clause: 'Admins MUST delete all records.' });
+  await refuses('Users MAY export the table.', 'Users MAY export the table; validators MAY restate it.', 'obligationRepeated', { token: 'MAY', clause: 'validators MAY restate it.' });
+  await refuses('El sistema DEBE registrar.', 'El sistema DEBE registrar. El usuario DEBE borrar sus datos.', 'obligationRepeated', { token: 'DEBE', clause: 'El usuario DEBE borrar sus datos.' });
+  await refuses('The system MUST log.', 'The system MUST log and MUST share the data.', 'obligationRepeated', { token: 'MUST', clause: 'The system MUST log and MUST share the data.' });
+  await refuses('Retry 3 times.', 'Retry 3 times, then 3 more times.', 'quantityRepeated', { token: '3', clause: 'Retry 3 times, then 3 more times.' });
+  await refuses('Retry 3 times.', 'Retry 3 times. Admins receive 3 alerts.', 'quantityRepeated', { token: '3', clause: 'Admins receive 3 alerts.' });
+  await refuses('Reintentar 3 veces.', 'Reintentar 3 veces y luego 3 veces más.', 'quantityRepeated', { token: '3', clause: 'Reintentar 3 veces y luego 3 veces más.' });
+  // A restatement repeats the subject too.
+  await refuses('Users MUST log in.', 'Users MUST log in. Admins MUST log in.', 'obligationRepeated', { token: 'MUST', clause: 'Admins MUST log in.' });
+  // Commas do not end a statement, so a new obligation cannot hide after one.
+  await refuses('Users MUST, always, delete X.', 'Users MUST, always, delete X; users MUST, always, approve Y.', 'obligationRepeated', { token: 'MUST', clause: 'users MUST, always, approve Y.' });
+  // A `#` reference does not make room for a plain repeat of its number.
+  await refuses('Depends on #1001.', 'Keep 1001 records; depends on #1001.', 'quantityRepeated', { token: '1001', clause: 'Keep 1001 records;' });
+  // A restated statement still cannot repeat a quantity: recorded limit.
+  await refuses('Users MAY export in 5 minutes.', 'Users MAY export in 5 minutes; users MAY export in 5 minutes.', 'quantityRepeated', { token: '5 minutes', clause: 'users MAY export in 5 minutes.' });
 });
 
 test('a modal inside a clarification question is not a changed obligation', async () => {
@@ -155,7 +176,7 @@ test('a refusal names the negative clause that changed or was added', async () =
 });
 
 test('every refusal renders in English and Spanish with its token or clause', () => {
-  const codes = ['singleLine', 'empty', 'quantityAdded', 'quantityRemoved', 'labelRemoved', 'obligationAdded', 'obligationRemoved', 'identifierAdded', 'identifierRemoved', 'identifierMoved', 'identifierDuplicate', 'negativeChanged', 'negativeAdded'];
+  const codes = ['singleLine', 'empty', 'quantityAdded', 'quantityRemoved', 'quantityRepeated', 'labelRemoved', 'obligationAdded', 'obligationRemoved', 'obligationRepeated', 'identifierAdded', 'identifierRemoved', 'identifierMoved', 'identifierDuplicate', 'negativeChanged', 'negativeAdded'];
   for (const code of codes) {
     const params = { token: 'REQ-033', clause: 'never X' };
     const [en, es] = [render('en', `preservation.${code}`, params), render('es', `preservation.${code}`, params)];
