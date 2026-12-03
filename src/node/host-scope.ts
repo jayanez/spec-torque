@@ -1,7 +1,7 @@
 import { hasFeature, indexWorkspace, resolveImplicitRoot, type WorkspaceIndex } from './scope.js';
 import type { ScopeRequest } from './workspace.js';
 import { featureLabel, LABELS } from '../core/presentation.js';
-import { fitsReadLimit, scopePath } from '../core/artifacts.js';
+import { fitsReadLimit, holdsDocuments } from '../core/artifacts.js';
 export { READ_LIMIT, fitsReadLimit } from '../core/artifacts.js';
 
 /** A scope chosen in a host: everything, one feature, a folder, or the features changed on the branch. */
@@ -23,14 +23,12 @@ export function parseScopeArgs(text: string | undefined, index: WorkspaceIndex):
   return hasFeature(index.features, target) ? { kind: 'feature', id: target } : { kind: 'path', path: target };
 }
 
-const holdsDocuments = (index: WorkspaceIndex, path: string) => { const p = scopePath(path); return p === '' || index.entries.some(e => e.path === p || e.path.startsWith(p + '/')); };
-
 /** A still-valid remembered scope, else the focus folder, everything when it fits, or a single feature. */
 export function defaultScope(index: WorkspaceIndex, remembered?: HostScope): HostScope | undefined {
   if (remembered?.kind === 'feature' && hasFeature(index.features, remembered.id)) return remembered;
   if (remembered?.kind === 'changed') return remembered;
   // H187: a remembered folder that no longer holds an indexed document would fail each time; fall back instead.
-  if (remembered?.kind === 'path' && holdsDocuments(index, remembered.path)) return remembered;
+  if (remembered?.kind === 'path' && holdsDocuments(index.entries, remembered.path)) return remembered;
   if (remembered?.kind === 'all' && fitsReadLimit(index)) return remembered;
   if (index.focus) return { kind: 'path', path: index.focus };
   if (fitsReadLimit(index)) return { kind: 'all' };

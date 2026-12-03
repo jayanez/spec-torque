@@ -64,7 +64,10 @@ async function refresh($, requested) {
     if (target?.kind === 'all' && !fits()) target = undefined;
     scope = target;
     if (!target) { assessment = undefined; error = ''; selected = 0; $.ui.invalidate('ui.render'); return; }
-    const result = await run($, ['analyze', index.root, '--json', ...scopeArgs(target)], cwd);
+    // The focus folder (the session's working folder) is read implicitly, from that folder: it keeps reading the
+    // instruction files above it even when it holds no document (#187), where an explicit --path would say so.
+    const focused = target.kind === 'path' && index.focus && target.path === index.focus;
+    const result = await run($, focused ? ['analyze', '--json'] : ['analyze', index.root, '--json', ...scopeArgs(target)], cwd);
     if (request !== generation) return;
     assessment = result; selected = 0; proposal = undefined; error = '';
     await $.store.set(storeKey(), target).catch(() => {});

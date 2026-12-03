@@ -84,12 +84,15 @@ test('H187 review: a bound stated only in a contract is never E1.2 evidence', ()
   assert.equal(a.practices.find(p => p.id === 'E1.2')!.evidence.some(e => e.path.includes('contracts/')), false);
 }));
 
-test('H187 review: a host running the CLI from its working folder with an explicit root keeps that folder\'s reading', () => workTree(FILES, async root => {
-  const { stdout } = await exec(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('src/cli.ts'), 'analyze', root, '--path', 'src', '--json'], { cwd: join(root, 'src') });
-  assert.deepEqual(JSON.parse(stdout).artifacts.map((a: { path: string }) => a.path), ['AGENTS.md']);
+test('H187 review: a host analyzing its working folder implicitly keeps that folder\'s reading', () => workTree(FILES, async root => {
+  const cli = (args: string[]) => exec(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('src/cli.ts'), ...args], { cwd: join(root, 'src') });
+  // The Claude hook runs `analyze --json` from the session folder for its focus scope.
+  assert.deepEqual(JSON.parse((await cli(['analyze', '--json'])).stdout).artifacts.map((a: { path: string }) => a.path), ['AGENTS.md']);
+  // Named explicitly with a root, the same folder says so.
+  await assert.rejects(cli(['analyze', root, '--path', 'src', '--json']), (error: { stderr: string }) => error.stderr.includes('src holds no analyzed document.'));
   // A focus written with a trailing slash is the same folder.
-  const index = await indexWorkspace(root);
-  assert.deepEqual((await readScope(index, { paths: ['src'] }, 'src/')).artifacts.map(a => a.path), ['AGENTS.md']);
+  const index = await indexWorkspace(root, 'src/');
+  assert.deepEqual((await readScope(index, { paths: ['src'] })).artifacts.map(a => a.path), ['AGENTS.md']);
 }));
 
 test('H187 review: a remembered host folder that no longer holds a document falls back to the default scope', () => workTree(FILES, async root => {

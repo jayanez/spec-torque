@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { PRODUCT_VERSION } from './version.js';
 import { parseArgs } from 'node:util';
-import { resolve, dirname, basename, relative, isAbsolute, sep } from 'node:path';
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { resolve, dirname, basename, relative } from 'node:path';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { analyze, classifyArtifact, buildArtifacts, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
 import { applyWorkspaceProposal, readChanges, readScope, writeNewArtifacts } from './node/workspace.js';
 import { changeReportText } from './core/changes.js';
@@ -85,10 +85,7 @@ async function main() {
         : [`Workspace: ${index.root} (${index.mode}${index.focus ? `, focus ${index.focus}` : ''})`, ...features.map(f => `${f.id}  ${f.framework} · ${f.artifacts} artifacts`)].join('\n') || 'No features.');
       return;
     }
-    // H187: a host runs `analyze <root> --path <its working folder>`; that folder keeps its implicit reading.
-    const cwd = relative(index.root, await realpath(process.cwd()).catch(() => process.cwd())).split(sep).join('/');
-    const workingFolder = focus ?? (cwd && !cwd.startsWith('..') && !isAbsolute(cwd) ? cwd : null);
-    discovered = await readScope(index, { feature, paths: values.path, changed: values.changed, base: values.base }, workingFolder);
+    discovered = await readScope(index, { feature, paths: values.path, changed: values.changed, base: values.base });
   }
   // The same rule as every feature list: a feature exists when it has an active specification.
   if (feature !== null && !hasFeature(listFeatures(discovered.artifacts), feature)) throw new Error(`Unknown feature: ${feature}`);

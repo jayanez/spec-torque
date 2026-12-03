@@ -1,7 +1,7 @@
 import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
+import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
 import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, within, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import { compareChanges } from '../core/changes.js';
@@ -84,9 +84,9 @@ function checkExplicitScope(feature: string | null, paths: string[] | undefined,
   const template = [feature, ...(paths ?? []), focus].find(p => p && isFrameworkTemplate(p) && !folder(p));
   if (template) throw new Error(notAnalyzedReason(template));
   // H187 (#187): a requested path with no indexed document would read only the instruction files above it; say so. The
-  // focus folder (a subfolder working directory, which hosts pass on as a path) is implicit and keeps that reading. Why a
-  // document is not analyzed is #176.
-  const empty = paths?.find(p => { const path = scopePath(p); return path !== '' && (implicitFocus === null || path !== scopePath(implicitFocus)) && !folder(p) && !entries.some(entry => entry.path === path); });
+  // focus folder (the index's subfolder working directory, which library hosts pass on as a path) is implicit and keeps that
+  // reading. Why a document is not analyzed is #176.
+  const empty = paths?.find(p => !holdsDocuments(entries, p) && (implicitFocus === null || scopePath(p) !== scopePath(implicitFocus)));
   if (empty !== undefined) throw new ScopeError('path', `${empty} holds no analyzed document.`);
 }
 
@@ -94,15 +94,11 @@ function checkExplicitScope(feature: string | null, paths: string[] | undefined,
  * Turns invocation modifiers into a read. Modifiers only narrow: one of feature, paths or changed;
  * otherwise the index focus (a subfolder cwd) or the whole boundary.
  */
-/**
- * `workingFolder` is the caller's root-relative working folder when it differs from the index focus (a host that runs the CLI
- * with an explicit root from its working directory): like the focus, it is exempt from the "holds no analyzed document" reason.
- */
-export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {}, workingFolder: string | null = index.focus): Promise<ArtifactSet> {
+export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {}): Promise<ArtifactSet> {
   const feature = request.feature ?? null;
   const paths = request.paths?.length ? request.paths : undefined;
   checkScopeRequest(request);
-  checkExplicitScope(feature, paths, feature === null && !paths && !request.changed ? index.focus : null, index.entries, workingFolder);
+  checkExplicitScope(feature, paths, feature === null && !paths && !request.changed ? index.focus : null, index.entries, index.focus);
   if (feature !== null) {
     checkFeature(index, feature);
     return discoverWorkspace(index.root, { feature }, index);
