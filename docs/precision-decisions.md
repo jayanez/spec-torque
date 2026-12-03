@@ -2293,13 +2293,14 @@ Tracking: [#63](https://github.com/jayanez/spec-torque/issues/63). Pre-registere
 | Selection, ES | **34 of 600 repositories** (six queries: 7, 19, 2, 0, 0, 6), 34 owners |
 | B-ES lineage floor (100) | **cannot hold**: at most 34 Spanish lineages can have an entering hit |
 
-**Why it stops.** Spanish OpenSpec-style scenarios are rare in public, permissively licensed repositories. The six Spanish queries
-return 8,510 code results in all, but the frozen eligibility rule (MIT or Apache-2.0, no fork, not archived, one repository per
+**Why it stops.** Spanish scenario specifications are scarce among the public, permissively licensed repositories code search serves. The six Spanish queries
+return 8,510 code results, of which code search serves 4,202 (two queries stop at its 1,000-result limit), and the frozen eligibility rule (MIT or Apache-2.0, no fork, not archived, one repository per
 owner, earlier sources excluded) keeps 34 repositories. Each is one lineage at most, so B-ES fails whatever the candidate does,
 and the opening rule stops H63 without widening the selection again (owner decision 2, constitution §9).
 
 **Not run.** No candidate, judge or packet builder; no DEV round; no fresh file fetched; no labeler, adjudicator or owner audit.
-English was not measured, so this record says nothing about the rule's English precision.
+English was not measured, so this record says nothing about the rule's English precision. The Spanish count is bounded by the code-search limit as well as by the data: about half of the Spanish
+code results were never served, a recorded limit.
 
 **Decision.** H63 stops under its stop rule: `ENGINE_VERSION` stays 0.1.25 and E3.3 is unchanged. Proposed: #63 closes with
 this limit. A heading-and-steps exceptional scenario (`WHEN …` / `THEN …` with the cue in the title or the condition) still

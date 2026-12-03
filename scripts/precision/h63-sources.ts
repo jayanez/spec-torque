@@ -87,7 +87,8 @@ for (const { language, query } of QUERIES) {
     for (const item of result.items) {
       record.seen++;
       const full = item.repository.full_name, key = full.toLowerCase(), owner = key.split('/')[0];
-      if (skipped[key] || kept.some(k => k.repository.toLowerCase() === `github.com/${key}`)) continue;
+      // A repository already judged is not judged again; one whose metadata call failed is retried.
+      if ((skipped[key] && !skipped[key].startsWith('gh failed')) || kept.some(k => k.repository.toLowerCase() === `github.com/${key}`)) continue;
       if (earlier.has(key) || earlierOwners.has(owner)) { skipped[key] = 'earlier source or owner'; continue; }
       if (owners.has(owner)) { skipped[key] = 'owner already kept'; continue; }
       let repo, sha: string;

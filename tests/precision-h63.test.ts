@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { analyze, classifyArtifact } from '../src/core.js';
 
-// H63 (#63), pre-registration only: the twins and the intake record are frozen before any candidate exists
-// (docs/precision-h63.md). The engine is unchanged, so the comparator outcome is pinned here. Rebasing onto a new
-// comparator (98b, #94) re-runs this test; a failure means the pre-registration must be revalidated by amendment.
+// H63 (#63): the twins and the intake record were frozen before any candidate existed (docs/precision-h63.md). H63 stopped
+// before the candidate (Amendment H63-1: Spanish power below the floor), so the engine is unchanged and the comparator outcome
+// stays pinned here. A failure after an engine change means the twins no longer describe the engine.
 const outcome = z.strictObject({ status: z.strictObject({ 'E3.3': z.enum(['missing', 'partial']) }), evidence: z.strictObject({ 'E3.3': z.array(z.number().int().positive()).max(4) }) });
 const twins = z.strictObject({ version: z.literal(1), description: z.string(), cases: z.array(z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+-(?:en|es)$/u), construct: z.enum(['target', 'counterexample', 'control']), language: z.enum(['en', 'es']),
@@ -77,9 +77,9 @@ test('H63 intake record: pinned locators, licences and the hashes quoted in #63'
   for (const term of ['syncthing', 'NixOS', 'anime', 'cairn', 'APP_CONFIG']) assert.ok(!text.toLowerCase().includes(term.toLowerCase()), term);
 });
 
-// The candidate does not exist yet. With SPECTORQUE_H63_CANDIDATE=1 this test shows the red state: it fails on exactly the
-// targets. The candidate commit removes the flag, and this test replaces the comparator pin above (listed in the pre-registration).
-test('the H63 candidate meets every twin', { skip: process.env.SPECTORQUE_H63_CANDIDATE === '1' ? false : 'no H63 candidate yet (pre-registration)' }, async () => {
+// No candidate was built (H63 stopped). With SPECTORQUE_H63_CANDIDATE=1 this test shows the red state: it fails on exactly the
+// targets. A later attempt that builds the rule removes the flag and replaces the comparator pin above.
+test('the H63 candidate meets every twin', { skip: process.env.SPECTORQUE_H63_CANDIDATE === '1' ? false : 'H63 stopped before the candidate (Amendment H63-1)' }, async () => {
   const unmet: string[] = [];
   for (const twin of twins) {
     const got = await run(twin);

@@ -13,9 +13,7 @@ repositories, so B-ES cannot reach 100 lineages** ([Amendment H63-1](#amendment-
 No candidate was built, no file content of the fresh set was fetched, and no label was drawn. No
 engine code, rule, score or `ENGINE_VERSION` changes.
 
-This page is its own file so that it does not conflict with the #94 work in the shared precision
-pages. The outcome is recorded in [precision decisions](precision-decisions.md) as its own section
-when the hypothesis is decided.
+This page is its own file. The outcome is recorded in [precision decisions](precision-decisions.md) as its own section.
 
 ## Baseline engine
 
@@ -464,8 +462,10 @@ committed in `95557d8`). 0 incomplete result pages, 0 metadata failures.
 EN keeps 300 of 300 (225 MIT, 75 Apache-2.0). **ES keeps 34 of 600** (33 MIT, 1 Apache-2.0), from 34
 owners. Across both languages, 808 repositories seen were ineligible (licence, fork, archived or
 private), 60 were earlier sources or their owners, and 26 had an owner already kept. Code search
-returns at most 1,000 results per query, so four queries were read only to that limit; the frozen
-rule takes them as served and adds no query.
+returns at most 1,000 results per query. Three queries were read only to that limit (EN
+`"#### Scenario:"`, ES `"**CUANDO**"` and ES `"**DADO**"`); the second EN query stopped at the cap.
+Of 8,510 Spanish code results, 4,202 were seen. The frozen rule takes the queries as served and adds
+none, so the Spanish count is a count of what code search serves, not of every public repository.
 
 **Power.** One repository per owner makes each kept repository one lineage at most. With 34 Spanish
 repositories, at most 34 Spanish lineages can have an entering hit, below the floor of 100. B-ES
