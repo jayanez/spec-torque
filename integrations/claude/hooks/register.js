@@ -207,7 +207,6 @@ export function register(on) {
         if (!scope && !fits()) children.push(Text({ children: ['This work tree has ' + index.total + ' documents, more than ' + index.limit + ' analyzed at once. Choose a feature, or run /spectorque <feature | folder | --changed>.'] }));
       }
     }
-    if (error) children.push(Text({ children: [error] }));
     // Summary and dimensions, then the selected finding's card.
     if (assessment) {
       children.push(Text({ children: [summaryLine(assessment)] }));
@@ -264,6 +263,8 @@ export function register(on) {
         Button({ key: 'reject', label: 'Reject proposal', onPress: () => { proposal = undefined; redraw(); } }),
       ] }));
     }
+    // The status sits beside the controls that caused it, so a taller finding area cannot scroll it out of view.
+    if (error) children.push(Text({ wrap: 'wrap', children: [error] }));
     // Actions: refresh and the common workbench in one row, then its address.
     children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
       Button({ key: 'refresh', label: 'Refresh analysis', onPress: () => refresh($) }),
