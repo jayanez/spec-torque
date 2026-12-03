@@ -225,12 +225,23 @@ test('the builder namespace has the same keys in English and Spanish, and transl
 });
 
 test('a Spanish builder draft has no English text but the clarification marker', () => {
-  const english = [...leaves(en.builder as Tree)].filter(([key, text]) => leaves(es.builder as Tree).get(key) !== text).map(([, text]) => text);
-  const empty = { success: '', exclusions: '', dependencies: '', failures: '', privacy: '', actors: '' };
-  const docs = buildArtifacts({ ...empty, name: 'Reserva', purpose: 'Reservar una sala', behavior: 'El servicio DEBE rechazar reservas solapadas.', language: 'es' });
-  for (const doc of docs) assert.deepEqual(english.filter(text => doc.content.includes(text)), [], doc.path);
-  const spec = docs.find(d => d.path.endsWith('spec.md'))!.content;
-  assert.match(spec, /^- \[NEEDS CLARIFICATION: Resultados de aceptación\]$/m);
+  const spanish = leaves(es.builder as Tree);
+  const english = [...leaves(en.builder as Tree)].filter(([key, text]) => spanish.get(key) !== text).map(([, text]) => text);
+  // English written into builder.ts itself, outside the catalog, is caught by these words.
+  const words = /\b(?:Purpose|Actors|Requirements|Acceptance|Specification|Tasks|Implement|Delivery|Dependencies|Verification|Definition|Open questions)\b/;
+  const base = { name: 'Reserva', purpose: 'Reservar una sala', behavior: 'El servicio DEBE rechazar reservas solapadas.', language: 'es' as const };
+  const empty = { actors: '', success: '', exclusions: '', dependencies: '', failures: '', privacy: '' };
+  const full = { actors: 'Visitantes', success: 'Se rechaza la reserva solapada.', exclusions: 'Pagos.', dependencies: 'Calendario.', failures: 'Sin cambios.', privacy: 'Solo participantes.' };
+  const open = (docs: { path: string; content: string }[]) => docs.find(d => d.path.endsWith('spec.md'))!.content.match(/^- \[NEEDS CLARIFICATION: .*\]$/gm) ?? [];
+  for (const answers of [empty, { ...empty, exclusions: 'Pagos.' }, full]) {
+    const docs = buildArtifacts({ ...answers, ...base });
+    for (const doc of docs) {
+      assert.deepEqual(english.filter(text => doc.content.includes(text)), [], doc.path);
+      assert.doesNotMatch(doc.content.replaceAll('[NEEDS CLARIFICATION: ', '['), words, doc.path);
+    }
+  }
+  assert.deepEqual(open(buildArtifacts({ ...empty, ...base })), ['Resultados de aceptación', 'Exclusiones de alcance', 'Dependencias', 'Comportamiento ante fallos', 'Aplicabilidad de seguridad y privacidad'].map(s => `- [NEEDS CLARIFICATION: ${s}]`));
+  assert.match(buildArtifacts({ ...full, ...base })[0].content, /^Sin decisiones pendientes declaradas\./m);
 });
 
 test('a Spanish report leaves no English engine text, status or severity, and keeps evidence and caller text', async () => {
