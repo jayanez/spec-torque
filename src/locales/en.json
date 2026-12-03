@@ -39,6 +39,8 @@
       "confirmDiscardLoad": "Discard unsaved work and load other artifacts? Cancel to return and export your work.",
       "confirmDiscardProposal": "Discard the unaccepted proposed replacement?",
       "loaded": "Artifacts loaded.",
+      "localWorkTree": "Local work tree",
+      "chooseFeature": "No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.",
       "scopeUpdated": "Scope updated.",
       "sourceNotLoaded": "Source artifact is not loaded.",
       "changedOnDisk": "The file changed on disk. Reload the workspace explicitly to inspect it.",

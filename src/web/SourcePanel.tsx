@@ -12,7 +12,8 @@ const WHOLE_TREE = '*';
 // The changed set as a local scope; a NUL never occurs in a feature ID.
 export const CHANGED = '\0changed';
 interface LocalInfo { total: number; features: FeatureSummary[]; preselected: string | null; changed: boolean }
-export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample';
+// `index`: an empty set standing in for a work tree too large to read at once, until a feature is chosen.
+export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample' | 'index';
 export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void }) {
   const input = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
   const collapsed = panels.layout.left.collapsed;
@@ -59,7 +60,12 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       // The whole tree is read only while it fits; otherwise fall back to the preselection or the picker.
       const whole = fitsReadLimit(info) ? null : undefined;
       target = choice === null ? whole : choice !== undefined ? choice : info.changed ? CHANGED : (preselectionGone.current ? null : info.preselected) ?? whole;
-      if (target === undefined) { setLocalInfo(info); setLocalScope(undefined); return; }
+      if (target === undefined) {
+        setLocalInfo(info); setLocalScope(undefined);
+        // On connect, the sample would read as this work tree's assessment (#177): show an empty state until a feature is chosen.
+        if (auto) onLoad({ name: '', artifacts: [] }, 'index', true);
+        return;
+      }
       const loaded = await api<ArtifactSet>(target === CHANGED ? 'workspace?changed=1' : target ? 'workspace?feature=' + encodeURIComponent(target) : 'workspace');
       if (request !== localRequest.current) return;
       // The picker updates with the load, so it never flashes while a read is in flight.

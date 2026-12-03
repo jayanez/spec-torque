@@ -1152,3 +1152,69 @@ test('a failed read of the preselected feature keeps the preselection for Reload
     expect(reads).toBe(3);
   });
 });
+
+// #177: the reviewer acts on a finding without scrolling back to the panel, at every layout width.
+test('Refine with evidence is in view after selecting the last finding of a long list', async ({ page, workspace }, testInfo) => {
+  const lines = Array.from({ length: 40 }, (_, i) => `- FR-${String(i + 1).padStart(3, '0')}: The system MUST be fast for request ${i + 1}.`);
+  await writeFile(join(workspace.root, 'spec.md'), '# Requests\n\n' + lines.join('\n') + '\n');
+  await page.goto(workspace.url);
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/FR-040/);
+  const findings = page.locator('.findings-list .finding');
+  expect(await findings.count()).toBeGreaterThanOrEqual(30);
+  const last = findings.last();
+  await last.click();
+  await expect(last).toHaveClass(/selected/);
+  const review = page.locator('.review-panel');
+  await expect(review.getByRole('heading', { name: 'Refine with evidence', exact: true })).toBeInViewport();
+  await expect(review.getByRole('textbox', { name: 'Proposed replacement' })).toBeInViewport();
+  await expect(review.getByRole('textbox', { name: 'Proposed replacement' })).toHaveValue(/FR-040/);
+  if ((testInfo.project.use.viewport?.width ?? 0) >= 1280) {
+    // The wide layout keeps the panel beside the list: the selected finding stays where the reviewer left it,
+    // and the source editor remains reachable inside the panel's own scroll.
+    await expect(last).toBeInViewport();
+    expect(await page.locator('.detail-content').evaluate(node => getComputedStyle(node).position)).toBe('sticky');
+    await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeInViewport();
+  }
+  // The existing focus moves still apply inside the panel.
+  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('- FR-040: The system MUST be [NEEDS CLARIFICATION: define fast] for request 40.');
+  await review.getByRole('button', { name: 'Review difference', exact: true }).click();
+  const difference = review.getByRole('heading', { name: 'Proposed change' });
+  await expect(difference).toBeFocused();
+  await expect(difference).toBeInViewport();
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+});
+
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} a large work tree shows an empty state on connect instead of the sample assessment`, async ({ page, workspace }) => {
+    for (let i = 1; i <= 102; i++) {
+      const folder = join(workspace.root, 'specs', `${String(i).padStart(3, '0')}-feature`);
+      await mkdir(folder, { recursive: true });
+      for (const name of ['spec.md', 'plan.md', 'tasks.md', 'research-plan.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n`);
+    }
+    const indexed = page.waitForResponse('**/api/features');
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    await indexed;
+    const picker = page.getByRole('combobox', { name: es ? 'Funcionalidad del proyecto local' : 'Local workspace feature' });
+    await expect(picker).toBeVisible();
+    const empty = page.locator('main.analysis').getByText(es
+      ? 'Aún no hay documentos cargados. Este proyecto tiene demasiados documentos para leerlos a la vez: elige una funcionalidad en Documentos para evaluarla.'
+      : 'No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.');
+    await expect(empty).toBeVisible();
+    // Nothing of the sample remains: no assessment, no sample files, no sample name in the header.
+    await expect(page.getByRole('region', { name: es ? 'Resumen de la evaluación' : 'Assessment overview' })).toHaveCount(0);
+    await expect(page.locator('.findings-list')).toHaveCount(0);
+    await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
+    await expect(page.locator('.workspace-name strong')).toHaveText(es ? 'Proyecto local' : 'Local work tree');
+    await expect(page.getByRole('status')).not.toContainText(es ? 'Analizando' : 'Analyzing');
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+    // Choosing a feature replaces the empty state with its assessment; the sample is not in History.
+    await picker.fill('042');
+    await page.getByRole('option', { name: 'specs/042-feature', exact: true }).click();
+    await expect(page.getByRole('region', { name: es ? 'Resumen de la evaluación' : 'Assessment overview' })).toBeVisible();
+    await expect(empty).toHaveCount(0);
+    await page.getByRole('button', { name: es ? 'Evolución' : 'History', exact: true }).click();
+    await expect(page.locator('.history-row')).toHaveCount(1);
+  });
+}

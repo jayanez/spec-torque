@@ -38,8 +38,11 @@ export function App() {
   const [result, setResult] = useState<{ input: ArtifactSet; report: Assessment }>();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [sample, setSample] = useState(true);
+  // A work tree too large to read at once, connected before a feature is chosen: nothing to assess yet.
+  const [awaitingFeature, setAwaitingFeature] = useState(false);
   const panels = usePanelLayout();
   const detailPanel = useRef<HTMLElement>(null);
+  const detailContent = useRef<HTMLDivElement>(null);
   const initialSet = useRef(set);
   // The local scope the current set was read with, recorded with each assessment in history.
   const localRead = useRef<string | null>(null);
@@ -123,6 +126,7 @@ export function App() {
   useEffect(() => { document.documentElement.lang = language; document.title = 'SpecTorque — ' + t(language, 'ui.app.title'); }, [language]);
   useEffect(() => { void connectLocal().then(setLocal); }, []);
   useEffect(() => {
+    if (awaitingFeature) return;
     let cancelled = false;
     // Read now: a later load changes the ref before this analysis resolves.
     const local = localRead.current;
@@ -132,16 +136,16 @@ export function App() {
       setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, local, demo: sample && !artifactsDirty }]);
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
-  }, [scoped, feature, sample, artifactsDirty]);
+  }, [scoped, feature, sample, artifactsDirty, awaitingFeature]);
   function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false, localScope: string | null = null): boolean {
     if (operation.current || currentSet.current !== set || (auto && !untouched())) return false;
     const current = loadState.current;
     if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(t(current.language, 'ui.app.confirmDiscardLoad'))) return false;
     localRead.current = localScope;
     setUndo([]); replaceSet(next); setSaved(kind === 'draft' ? undefined : next);
-    setDisk(kind === 'workspace'); setSample(kind === 'sample'); setSelected(firstSource(next.artifacts));
+    setDisk(kind === 'workspace'); setSample(kind === 'sample'); setAwaitingFeature(kind === 'index'); setSelected(firstSource(next.artifacts));
     setFinding(undefined); setProposalDirty(false); setReviewContext(context => context + 1);
-    setFeature(null); setError(undefined); setStatus('ui.app.loaded');
+    setFeature(null); setError(undefined); setStatus(kind === 'index' ? undefined : 'ui.app.loaded');
     if (!auto) setTab('analyze');
     return true;
   }
@@ -167,7 +171,11 @@ export function App() {
   useLayoutEffect(() => {
     const node = editor.current; if (!reveal || !node) return;
     const lines = node.value.split(/\r?\n/); const start = lines.slice(0, reveal.line - 1).reduce((n, l) => n + l.length + 1, 0);
-    node.focus(); node.setSelectionRange(start, start + (lines[reveal.line - 1]?.length ?? 0));
+    // At wide layouts the panel is sticky beside the findings, so the editor is already in view. Where the panel
+    // sits below the findings, bring the panel itself to the top so the editor and Refine with evidence are both visible.
+    const content = detailContent.current; const sticky = content && getComputedStyle(content).position === 'sticky';
+    node.focus({ preventScroll: !sticky }); node.setSelectionRange(start, start + (lines[reveal.line - 1]?.length ?? 0));
+    if (!sticky) detailPanel.current?.scrollIntoView({ block: 'start' });
   }, [reveal]);
   function pickFinding(f: Finding) {
     if (operation.current) return;
@@ -229,7 +237,7 @@ export function App() {
   // A history row names the feature narrowed in memory, else the local scope read (none for the whole tree).
   const historyScope = ({ scope, local }: HistoryEntry) => scope ?? (local === CHANGED ? t(language, 'ui.app.historyChanged') : local);
   // Built-in samples are named in the view's language; the user's sets keep their own names.
-  const displayName = sample ? sampleName(set.name, language) : set.name;
+  const displayName = awaitingFeature ? t(language, 'ui.app.localWorkTree') : sample ? sampleName(set.name, language) : set.name;
   const version = assessment ? t(language, 'ui.app.versions', { engine: assessment.engineVersion, rubric: assessment.rubricVersion }) : t(language, 'ui.app.heuristic');
   const incomplete = t(language, 'ui.app.incomplete');
   const findingCount = (count: number) => t(language, 'ui.common.findings', { count });
@@ -237,12 +245,13 @@ export function App() {
     <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
     <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <button disabled={pending && id === 'build'} key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{t(language, key)}</button>)}<span className="version">{version}</span></nav>
     {error && <div className="notice error" role="alert">{errorText(language, error)}<button onClick={() => setError(undefined)}>{t(language, 'ui.app.dismiss')}</button></div>}
-    <p className="sr-only" role="status">{assessment ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
+    <p className="sr-only" role="status">{assessment || awaitingFeature ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
     {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail}/><main className="analysis">
       <div className="page-heading"><h1 className="panel-title">{t(language, 'ui.app.heading')}</h1><button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button></div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
+      {awaitingFeature && <p className="empty">{t(language, 'ui.app.chooseFeature')}</p>}
       {assessment && <><section className="overview" aria-label={t(language, 'ui.app.overview')}><div className="score"><span className="score-label">{t(language, 'ui.app.epicAssessment')}</span><div className="score-value">{assessment.summary.score === null ? '—' : assessment.summary.score}<span>/{assessment.summary.maximum}</span></div><span className="pill">{t(language, assessment.summary.score === null ? 'ui.app.partialAssessment' : 'ui.app.heuristicRubric')}</span><p>{t(language, 'ui.app.dimensionsAssessed', { assessed: assessment.summary.assessedDimensions })}</p>{assessment.summary.score !== null && <p>{t(language, 'ui.app.reachable', { value: assessment.summary.reachable ?? '' })}</p>}<small>{t(language, 'ui.app.unknownsVisible')}</small></div><Radar assessment={assessment} language={language}/><div className="dimension-bars">{assessment.dimensions.map(d => <div key={d.id}><span><strong>{d.id}</strong> <span>{label(language, 'dimension', d.id)}</span></span><b>{d.score === null ? t(language, 'ui.app.unknown') : <>{d.score}<small>/3</small></>}</b><div className="track"><i style={{ width: (d.score === null ? 0 : d.score / 3 * 100) + '%' }}/></div></div>)}</div></section>
       <div className="metrics-strip"><span><strong>{assessment.findings.length}</strong> {t(language, 'ui.app.findingsLabel', { count: assessment.findings.length })}</span><span><strong>{assessment.decisions.length}</strong> {t(language, 'ui.app.openDecisions')}</span><span><strong>{assessment.traceability.length}</strong> {t(language, 'ui.app.references')}</span><span><strong>{assessment.summary.unknown}</strong> {t(language, 'ui.app.unassessed')}</span></div>
       <p className="method-note">{t(language, 'ui.app.methodNote')}</p>
@@ -251,7 +260,7 @@ export function App() {
       {view === 'findings' ? <div className="findings-list">{findings.length ? findings.map(f => <button disabled={pending} className={'finding ' + (finding?.id === f.id ? 'selected' : '')} key={f.id} onClick={() => pickFinding(f)}><span className={'severity ' + f.severity}>{f.severity === 'error' ? '!' : '◐'}</span><div><span className="finding-meta">{f.practiceId} · {f.evidence[0]?.path}:{f.evidence[0]?.line}</span><strong>{messages.findingText(f)}</strong><p>{messages.findingSuggestion(f)}</p></div><span className="open-arrow">↗</span></button>) : <p className="empty">{t(language, 'ui.app.noFindings')}</p>}</div> : view === 'checklist' ? <div className="checklist">{assessment.practices.map(p => <details key={p.id}><summary><span className={'status-dot ' + p.status}/><strong>{p.id}</strong> {label(language, 'practice', p.id)}<small>{label(language, 'status', p.status)}</small></summary><p>{messages.reasonText(p)}</p>{p.evidence.map(e => <blockquote key={e.path + e.line}>{e.path}:{e.line}<br/>{e.text}</blockquote>)}<p>{messages.suggestionText(p)}</p></details>)}</div> : view === 'questions' ? <div className="findings-list">{assessment.decisions.length ? assessment.decisions.map((e, i) => <button disabled={pending} className="finding" key={e.path + e.line} onClick={() => pickFinding(messages.decisionFinding(e, i))}><div><span className="finding-meta">{e.path}:{e.line}</span><strong className="decision-text">{e.text}</strong></div></button>) : <p className="empty">{t(language, 'ui.app.noDecisions')}</p>}</div> : <div className="trace-list">{assessment.traceability.length ? assessment.traceability.map((link, i) => <p key={i}><span className={'pill ' + (link.resolved ? '' : 'warning')}>{t(language, link.resolved ? 'ui.app.linked' : 'ui.app.unresolved')}</span> {link.from}:{link.evidence.line} → <strong>{link.to}</strong></p>) : <p>{t(language, 'ui.app.noReferences')}</p>}<p className="fine">{t(language, 'ui.app.linkNote')}</p></div>}
       {previous && <p className="fine">{t(language, 'ui.app.previous')}: {previous.summary.score === null ? incomplete.toLowerCase() : previous.summary.score + '/' + previous.summary.maximum} · {findingCount(previous.findings.length)} · {previous.id.slice(0, 8)} · {t(language, 'ui.app.rubric', { version: previous.rubricVersion })}</p>}
       </>}
-    </main><aside ref={detailPanel} className={'detail-panel' + (panels.layout.right.collapsed ? ' collapsed' : '')}><div className="panel-header"><h2 className="panel-title" ref={sourceHeading} tabIndex={-1}>{t(language, 'ui.common.sourceText')}</h2><span className="pill">{t(language, disk ? 'ui.common.workspace' : 'ui.app.inMemory')}</span><PanelToggle side="right" panels={panels} language={language} controls="source-panel-body"/></div><div className="panel-body" id="source-panel-body" hidden={panels.layout.right.collapsed}><section className="editor-panel"><p className="fine">{selected || t(language, 'ui.app.selectArtifact')}</p><textarea disabled={pending} readOnly={!artifact} ref={editor} aria-label={t(language, 'ui.app.editor')} spellCheck={false} value={artifact?.content ?? ''} onChange={e => edit(e.target.value)} rows={15}/><p className="fine">{t(language, 'ui.app.directEdits')}</p></section><fieldset disabled={pending} className="mutation-controls"><ReviewPanel key={reviewContext} active={tab === 'analyze'} onDraftChange={setProposalDirty} onReject={() => setStatus('ui.app.proposalRejected')} artifact={artifact} finding={selectedFinding} clarification={clarification} local={local} disk={disk} language={language} onApply={accept} onError={fail}/></fieldset></div><PanelResizer side="right" panels={panels} language={language} panel={() => detailPanel.current}/></aside></div>
+    </main><aside ref={detailPanel} className={'detail-panel' + (panels.layout.right.collapsed ? ' collapsed' : '')}><div className="detail-content" ref={detailContent}><div className="panel-header"><h2 className="panel-title" ref={sourceHeading} tabIndex={-1}>{t(language, 'ui.common.sourceText')}</h2><span className="pill">{t(language, disk ? 'ui.common.workspace' : 'ui.app.inMemory')}</span><PanelToggle side="right" panels={panels} language={language} controls="source-panel-body"/></div><div className="panel-body" id="source-panel-body" hidden={panels.layout.right.collapsed}><section className="editor-panel"><p className="fine">{selected || t(language, 'ui.app.selectArtifact')}</p><textarea disabled={pending} readOnly={!artifact} ref={editor} aria-label={t(language, 'ui.app.editor')} spellCheck={false} value={artifact?.content ?? ''} onChange={e => edit(e.target.value)} rows={15}/><p className="fine">{t(language, 'ui.app.directEdits')}</p></section><fieldset disabled={pending} className="mutation-controls"><ReviewPanel key={reviewContext} active={tab === 'analyze'} onDraftChange={setProposalDirty} onReject={() => setStatus('ui.app.proposalRejected')} artifact={artifact} finding={selectedFinding} clarification={clarification} local={local} disk={disk} language={language} onApply={accept} onError={fail}/></fieldset></div></div><PanelResizer side="right" panels={panels} language={language} panel={() => detailPanel.current}/></aside></div>
     <footer>SpecTorque · Apache-2.0 <span>{t(language, 'ui.app.footer')}</span></footer>
   </div>;
 }
