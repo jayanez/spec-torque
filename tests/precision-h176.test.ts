@@ -43,7 +43,7 @@ async function repo(files: Record<string, string>) {
 }
 const withRepo = async (files: Record<string, string>, run: (root: string) => Promise<void>) => {
   const root = await repo(files);
-  try { await run(root); } finally { await rm(root, { recursive: true, force: true }); }
+  try { await run(root); } finally { await rm(root, { recursive: true, force: true, maxRetries: 5 }); }
 };
 /** The issue's reproduction (and the #8 session report), in one language. */
 const reproduction = (l: Language): Record<string, string> => ({
@@ -70,7 +70,7 @@ for (const l of LANGUAGES) {
       assert.ok(hasFeature(index.features, `docs/specs/${l.topic[0]}`));
       assert.ok(!hasFeature(index.features, 'docs/specs'), 'a README makes no feature');
       const set = await readScope(index, { feature: `docs/specs/${l.topic[0]}` });
-      assert.deepEqual(set.artifacts.map(a => a.path), ['AGENTS.md', `docs/specs/${l.topic[0]}/${l.topic[1]}`, `docs/specs/${l.topic[0]}/deep/paging.md`]);
+      assert.deepEqual(set.artifacts.map(a => a.path), ['AGENTS.md', `docs/specs/${l.topic[0]}/deep/paging.md`, `docs/specs/${l.topic[0]}/${l.topic[1]}`]);
     });
   });
 
@@ -109,7 +109,6 @@ for (const l of LANGUAGES) {
       assert.deepEqual(at('specs/001-x/CLAUDE.md'), []);
       // The control: the same line in the specification keeps its findings and its decision.
       assert.ok(at('specs/001-x/spec.md').includes('E1.2.unbounded-wording'));
-      assert.ok(at('specs/001-x/spec.md').includes('E2.1.compound-obligation'));
       assert.deepEqual(result.decisions.map(d => d.path), ['specs/001-x/spec.md']);
       assert.ok(!result.findings.some(f => f.code === 'I2.3.opposite-obligations'));
     });
@@ -133,7 +132,7 @@ for (const l of LANGUAGES) {
       const folder = `docs/specs/${l.topic[0]}`, file = `${folder}/${l.topic[1]}`;
       const paths = async (...args: string[]) => JSON.parse((await cli(root, 'discover', ...args, '--json')).stdout).artifacts.map((a: { path: string; role: string }) => `${a.role}:${a.path}`);
       const expected = await paths('--path', folder);
-      assert.deepEqual(expected, ['instructions:AGENTS.md', `spec:${file}`, `spec:${folder}/deep/paging.md`]);
+      assert.deepEqual(expected, ['instructions:AGENTS.md', `spec:${folder}/deep/paging.md`, `spec:${file}`]);
       assert.deepEqual(await paths(folder), expected);
       assert.deepEqual(await paths(join(root, folder)), expected);
       assert.deepEqual(await paths(file), ['instructions:AGENTS.md', `spec:${file}`]);

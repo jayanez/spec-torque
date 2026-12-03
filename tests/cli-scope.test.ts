@@ -5,16 +5,17 @@ import { promisify } from 'node:util';
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { analyze, contentHash, discoverWorkspace, selectFeature } from '../src/integration.js';
+import { analyze, contentHash, indexWorkspace, readScope } from '../src/integration.js';
 
 const exec = promisify(execFile);
 const cli = (...args: string[]) => exec(process.execPath, ['--import', 'tsx', 'src/cli.ts', ...args]);
 const withoutTime = ({ createdAt, ...rest }: { createdAt: string }) => rest;
 
 test('CLI --feature matches selectFeature and rejects unknown features', async () => {
-  const workspace = await discoverWorkspace(resolve('fixtures'));
-  const feature = workspace.artifacts.find(a => a.role === 'spec' && a.path.startsWith('es-draft/'))!.featureId;
-  const expected = await analyze(selectFeature(workspace, feature));
+  // H176 (#176): a folder argument inside a git work tree is read from its toplevel, so feature IDs are repository-relative.
+  const index = await indexWorkspace(resolve('.'));
+  const feature = index.features.find(f => f.id.startsWith('fixtures/es-draft/'))!.id;
+  const expected = { ...await analyze(await readScope(index, { feature })), name: 'fixtures' };
   const scoped = JSON.parse((await cli('analyze', 'fixtures', '--feature', feature, '--json')).stdout);
   assert.deepEqual(withoutTime(scoped), withoutTime(expected as any));
   assert.ok(scoped.artifacts.every((a: any) => a.featureId === feature || a.role === 'instructions'));

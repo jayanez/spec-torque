@@ -41,7 +41,7 @@ test('H187 review: a host opened in a folder with no document keeps reading the 
   assert.deepEqual(scope, { kind: 'path', path: 'src' });
   assert.deepEqual((await readScope(index, scopeRequest(scope!))).artifacts.map(a => a.path), ['AGENTS.md']);
   // The same folder named explicitly from the root says so.
-  await assert.rejects(readScope(await indexWorkspace(root), { paths: ['src'] }), { message: 'src holds no analyzed document.' });
+  await assert.rejects(readScope(await indexWorkspace(root), { paths: ['src'] }), { message: 'src holds no analyzed document. Discovery lists no Markdown file there (ignored, excluded or not Markdown).' });
 }));
 
 test('H187 review: requested paths are read in index form', () => workTree(FILES, async root => {
@@ -73,7 +73,8 @@ test('H187 review: classification edges', () => {
   assert.equal(classifyPath(`${FEATURE}/Research.md`).role, 'context');
   assert.equal(isSpecCandidate(`${FEATURE}/contracts/api.yaml`, true), false);
   assert.equal(isSpecCandidate(`${FEATURE}/research/notes.md`, true), false);
-  assert.equal(isSpecCandidate(`specs/x/contracts/record.md`, true), false, 'a feature folder without a number is not a Spec Kit feature');
+  // H176 (#176): a folder without a number is not a Spec Kit feature, so its contract is no companion: it is a generic specification.
+  assert.deepEqual([classifyPath('specs/x/contracts/record.md').framework, classifyPath('specs/x/contracts/record.md').role], ['generic', 'spec'], 'a feature folder without a number is not a Spec Kit feature');
 });
 
 test('H187 review: a bound stated only in a contract is never E1.2 evidence', () => workTree({

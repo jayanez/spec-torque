@@ -5,7 +5,7 @@ import { boundedQuantity, compoundObligation, conjoinedObligation } from './line
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.26';
+export const ENGINE_VERSION = '0.1.27';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below).
 const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');

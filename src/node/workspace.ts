@@ -1,4 +1,4 @@
-import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
+import { lstat, readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
@@ -50,7 +50,7 @@ async function readEntries(workspace: WorkspaceIndex, selected: PathClassificati
     // A file gone since indexing fails on its own error, as before, not as an escape.
     if (!within(workspace.root, await realpath(full))) throw new Error(`Artifact resolves outside the workspace: ${basename(entry.path)}`);
     if ((await stat(full)).size > 1_000_000) throw new ScopeError('size', `Artifact exceeds 1 MB: ${basename(entry.path)}`);
-    artifacts.push(classifyArtifact(entry.path, await readFile(full, 'utf8')));
+    artifacts.push(classifyArtifact(entry.path, await readFile(full, 'utf8'), workspace));
   }
   return { name: workspace.name, artifacts };
 }
@@ -72,22 +72,38 @@ function checkRelativePaths(paths: string[] | undefined): void {
   if (paths?.some(p => isAbsolute(p) || p.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
 }
 
+/** H176 (#176): the rule a Markdown file must meet to be read as a specification document. */
+export const CANDIDATE_RULE = 'discovery reads a Markdown file that is named like a specification document (spec, plan, tasks, requirements…), lies below a specs/ folder, or lies below a folder that .spectorque.json declares in specs.folders.';
+
+/**
+ * H187 (#187), H176 (#176): why a requested path holds no analyzed document: its Markdown files are not specification
+ * candidates, discovery lists no Markdown file there (ignored, excluded or none), or it does not exist.
+ */
+export async function noDocumentReason(index: Pick<WorkspaceIndex, 'root' | 'skipped'>, path: string): Promise<string> {
+  const p = scopePath(path);
+  const skipped = index.skipped?.filter(entry => entry === p || entry.startsWith(p + '/')) ?? [];
+  const why = skipped.includes(p) ? `It is not a specification candidate: ${CANDIDATE_RULE}`
+    : skipped.length ? `Its Markdown files are not specification candidates: ${CANDIDATE_RULE}`
+    : await lstat(join(index.root, p)).then(() => 'Discovery lists no Markdown file there (ignored, excluded or not Markdown).', () => 'It does not exist.');
+  return `${path} holds no analyzed document. ${why}`;
+}
+
 /**
  * Rejects paths outside the workspace and an explicit scope that names framework scaffolding. A scope that names a
  * folder holding indexed documents is a folder, never a command file, even when its name looks like one (#5): template
  * folders and command files hold no indexed document.
  */
-function checkExplicitScope(feature: string | null, paths: string[] | undefined, focus: string | null, entries: readonly { path: string }[], implicitFocus: string | null = null): void {
+async function checkExplicitScope(index: Pick<WorkspaceIndex, 'root' | 'skipped'>, feature: string | null, paths: string[] | undefined, focus: string | null, entries: readonly { path: string }[], implicitFocus: string | null = null): Promise<void> {
   checkRelativePaths(paths);
   const folder = (scope: string) => { const prefix = scopePath(scope) + '/'; return entries.some(entry => entry.path.startsWith(prefix)); };
   // H92 (#92), H153 (#153): an explicit scope naming framework scaffolding would read nothing; say why.
   const template = [feature, ...(paths ?? []), focus].find(p => p && isFrameworkTemplate(p) && !folder(p));
   if (template) throw new Error(notAnalyzedReason(template));
-  // H187 (#187): a requested path with no indexed document would read only the instruction files above it; say so. The
-  // focus folder (the index's subfolder working directory, which library hosts pass on as a path) is implicit and keeps that
-  // reading. Why a document is not analyzed is #176.
+  // H187 (#187), H176 (#176): a requested path with no indexed document would read only the instruction files above it; say
+  // so, and why. The focus folder (the index's subfolder working directory, which library hosts pass on as a path) is
+  // implicit and keeps that reading.
   const empty = paths?.find(p => !holdsDocuments(entries, p) && (implicitFocus === null || scopePath(p) !== scopePath(implicitFocus)));
-  if (empty !== undefined) throw new ScopeError('path', `${empty} holds no analyzed document.`);
+  if (empty !== undefined) throw new ScopeError('path', await noDocumentReason(index, empty));
 }
 
 /**
@@ -98,7 +114,7 @@ export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {
   const feature = request.feature ?? null;
   const paths = request.paths?.length ? request.paths : undefined;
   checkScopeRequest(request);
-  checkExplicitScope(feature, paths, feature === null && !paths && !request.changed ? index.focus : null, index.entries, index.focus);
+  await checkExplicitScope(index, feature, paths, feature === null && !paths && !request.changed ? index.focus : null, index.entries, index.focus);
   if (feature !== null) {
     checkFeature(index, feature);
     return discoverWorkspace(index.root, { feature }, index);
@@ -134,12 +150,13 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
   const comparable = await comparablePaths(index.root);
   const headEntries = index.entries.filter(entry => comparable.committable.has(entry.path));
   const head = { ...index, entries: headEntries, features: listFeatures(headEntries) };
-  const revision = await indexRevision(index.root, base.commit);
+  const options = { specFolders: index.specFolders };
+  const revision = await indexRevision(index.root, base.commit, options);
   revision.entries = revision.entries.filter(entry => !comparable.sparse.has(entry.path));
   revision.features = listFeatures(revision.entries);
-  checkExplicitScope(feature, paths, null, [...head.entries, ...revision.entries]);
-  const candidate = (path: string) => isIndexedPath(path) && !isFrameworkTemplate(path) && !comparable.sparse.has(path);
-  const changedSince = (await pathsChangedSince(index.root, base.commit)).filter(candidate).map(path => classifyPath(path));
+  await checkExplicitScope(index, feature, paths, null, [...head.entries, ...revision.entries]);
+  const candidate = (path: string) => isIndexedPath(path, options) && !isFrameworkTemplate(path) && !comparable.sparse.has(path);
+  const changedSince = (await pathsChangedSince(index.root, base.commit)).filter(candidate).map(path => classifyPath(path, '', options));
   const changed = [...new Set(changedSince.filter(entry => entry.role !== 'instructions').map(entry => entry.featureId))].sort(byCodePoint);
 
   let mode: ChangeScope['mode'];
@@ -157,7 +174,7 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
     mode = 'changed'; selects = entry => changed.some(id => inFeatureScope(entry, id));
   }
   const headSet = await readEntries(head, head.entries.filter(selects), '--path');
-  const baseSet = await readRevision(index.root, index.name, base.commit, revision.entries.filter(selects));
+  const baseSet = await readRevision(index.root, index.name, base.commit, revision.entries.filter(selects), options);
 
   let features: string[];
   switch (mode) {
@@ -170,7 +187,7 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
   // Paths can select part of a feature: its other documents may cite a changed ID and are not read.
   const allEntries = [...head.entries, ...revision.entries].filter(entry => entry.role !== 'instructions');
   const partial = mode === 'paths' ? [...new Set(allEntries.filter(entry => !selects(entry) && features.includes(entry.featureId)).map(entry => entry.featureId))].sort(byCodePoint) : [];
-  const uncommitted = (await pathsChangedSince(index.root, 'HEAD')).some(path => candidate(path) && selects(classifyPath(path)));
+  const uncommitted = (await pathsChangedSince(index.root, 'HEAD')).some(path => candidate(path) && selects(classifyPath(path, '', options)));
   return compareChanges(baseSet, headSet, {
     base, uncommitted,
     scope: { mode, features, paths: paths ?? null },

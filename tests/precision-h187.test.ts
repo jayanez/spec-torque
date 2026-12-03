@@ -140,11 +140,11 @@ for (const l of LANGUAGES) {
   }, async root => {
     const index = await indexWorkspace(root);
     for (const path of [`${FEATURE}/missing`, `${FEATURE}/notes.txt`, 'docs']) {
-      await assert.rejects(readScope(index, { paths: [path] }), { message: `${path} holds no analyzed document.` });
-      await assert.rejects(readChanges(index, { base: 'HEAD', paths: [path] }), { message: `${path} holds no analyzed document.` });
+      await assert.rejects(readScope(index, { paths: [path] }), { message: new RegExp(`^${path} holds no analyzed document\\. `) });
+      await assert.rejects(readChanges(index, { base: 'HEAD', paths: [path] }), { message: new RegExp(`^${path} holds no analyzed document\\. `) });
     }
     // One path with no analyzed document among several still says so.
-    await assert.rejects(readScope(index, { paths: [`${FEATURE}/contracts`, `${FEATURE}/missing`] }), { message: `${FEATURE}/missing holds no analyzed document.` });
+    await assert.rejects(readScope(index, { paths: [`${FEATURE}/contracts`, `${FEATURE}/missing`] }), { message: `${FEATURE}/missing holds no analyzed document. It does not exist.` });
     // Controls: the template reason is kept; a folder or file with documents reads them.
     await assert.rejects(readScope(index, { paths: ['.specify/templates'] }), /template folder/);
     assert.ok((await readScope(index, { paths: [`${FEATURE}/spec.md`] })).artifacts.some(a => a.path === `${FEATURE}/spec.md`));

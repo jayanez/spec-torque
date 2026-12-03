@@ -10,7 +10,7 @@
         {
           "path": "specs/booking/plan.md",
           "role": "plan",
-          "framework": "spec-kit",
+          "framework": "generic",
           "featureId": "specs/booking",
           "archived": false,
           "hash": "abfae3b5f1fa362da4406e48455ed351af71599779a123c852a18a603baf169c"
@@ -18,7 +18,7 @@
         {
           "path": "specs/booking/spec.md",
           "role": "spec",
-          "framework": "spec-kit",
+          "framework": "generic",
           "featureId": "specs/booking",
           "archived": false,
           "hash": "932cf755d83c56d861292c2bd536eacad744a95cee9595da88a58656289a99ed"
@@ -26,7 +26,7 @@
         {
           "path": "specs/booking/tasks.md",
           "role": "tasks",
-          "framework": "spec-kit",
+          "framework": "generic",
           "featureId": "specs/booking",
           "archived": false,
           "hash": "83cdbea514e32fdab24c926ae0b198c37c7d30935f01af9e8b727907d5c6eeeb"
@@ -1186,7 +1186,7 @@
         {
           "path": "specs/booking/spec.md",
           "role": "spec",
-          "framework": "spec-kit",
+          "framework": "generic",
           "featureId": "specs/booking",
           "archived": false,
           "hash": "167d560585e4e20824f2e5e96cbafb543a0bc6ee38d68f4e17023c841b5c5552"
@@ -2072,7 +2072,7 @@
         {
           "path": "specs/booking/spec.md",
           "role": "spec",
-          "framework": "spec-kit",
+          "framework": "generic",
           "featureId": "specs/booking",
           "archived": false,
           "hash": "f1a591283ca8b971b5d8969920c3bb7168d094aa5fe1edba3dde5337460568e0"
@@ -2952,38 +2952,38 @@
       "schemaVersion": "1.0",
       "engineVersion": "0.1.22",
       "rubricVersion": "epic-heuristic-1",
-      "id": "2925e515c2c02cf08d80752a9a316a9745dfff084e3f3537d585fa8db313b653",
+      "id": "18fa2f03a318be287705e01dc8403ffa46f15b0cd9ac554e26b60e90d52abd00",
       "name": "spec-kit-en",
       "artifacts": [
         {
-          "path": "apps/spec-kit-en/specs/booking/spec.md",
+          "path": "apps/spec-kit-en/specs/001-booking/spec.md",
           "role": "spec",
           "framework": "spec-kit",
-          "featureId": "apps/spec-kit-en/specs/booking",
+          "featureId": "apps/spec-kit-en/specs/001-booking",
           "archived": false,
           "hash": "f0b17e0cf5417ddade490ba56248334bf06c44d79471e8ad7e6d934c943b272f"
         },
         {
-          "path": "apps/spec-kit-en/specs/booking/plan.md",
+          "path": "apps/spec-kit-en/specs/001-booking/plan.md",
           "role": "plan",
           "framework": "spec-kit",
-          "featureId": "apps/spec-kit-en/specs/booking",
+          "featureId": "apps/spec-kit-en/specs/001-booking",
           "archived": false,
           "hash": "96f562aee5f5eaf88748d23b149bebc2f6bb60c16c02a9fa24fb155b97a21045"
         },
         {
-          "path": "apps/spec-kit-en/specs/booking/tasks.md",
+          "path": "apps/spec-kit-en/specs/001-booking/tasks.md",
           "role": "tasks",
           "framework": "spec-kit",
-          "featureId": "apps/spec-kit-en/specs/booking",
+          "featureId": "apps/spec-kit-en/specs/001-booking",
           "archived": false,
           "hash": "f122653aa21b69ed54b0cfec7ab166989bfba5e9b5dfcede19bf8872a8cc2b18"
         },
         {
-          "path": "apps/spec-kit-en/specs/booking/archive/spec.md",
+          "path": "apps/spec-kit-en/specs/001-booking/archive/spec.md",
           "role": "spec",
           "framework": "spec-kit",
-          "featureId": "apps/spec-kit-en/specs/booking",
+          "featureId": "apps/spec-kit-en/specs/001-booking",
           "archived": true,
           "hash": "e58acd87274455e669ec5ded26f8865426195842e3b78e9445ced4af932dc25d"
         }
@@ -3006,7 +3006,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/spec.md",
+              "path": "apps/spec-kit-en/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: The service MUST respond within 2 seconds."
             }
@@ -3030,7 +3030,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/spec.md",
+              "path": "apps/spec-kit-en/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: The service MUST respond within 2 seconds."
             }
@@ -3054,7 +3054,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/spec.md",
+              "path": "apps/spec-kit-en/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: The service MUST respond within 2 seconds."
             }
@@ -3222,7 +3222,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/plan.md",
+              "path": "apps/spec-kit-en/specs/001-booking/plan.md",
               "line": 1,
               "text": "# Architecture"
             }
@@ -3237,7 +3237,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/spec.md",
+              "path": "apps/spec-kit-en/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: The service MUST respond within 2 seconds."
             }
@@ -3270,7 +3270,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/spec.md",
+              "path": "apps/spec-kit-en/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: The service MUST respond within 2 seconds."
             }
@@ -3285,12 +3285,12 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/plan.md",
+              "path": "apps/spec-kit-en/specs/001-booking/plan.md",
               "line": 2,
               "text": "The service uses a local component. Implements FR-001."
             },
             {
-              "path": "apps/spec-kit-en/specs/booking/tasks.md",
+              "path": "apps/spec-kit-en/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verify FR-001."
             }
@@ -3314,7 +3314,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/plan.md",
+              "path": "apps/spec-kit-en/specs/001-booking/plan.md",
               "line": 1,
               "text": "# Architecture"
             }
@@ -3356,17 +3356,17 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/plan.md",
+              "path": "apps/spec-kit-en/specs/001-booking/plan.md",
               "line": 1,
               "text": "# Architecture"
             },
             {
-              "path": "apps/spec-kit-en/specs/booking/plan.md",
+              "path": "apps/spec-kit-en/specs/001-booking/plan.md",
               "line": 2,
               "text": "The service uses a local component. Implements FR-001."
             },
             {
-              "path": "apps/spec-kit-en/specs/booking/tasks.md",
+              "path": "apps/spec-kit-en/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verify FR-001."
             }
@@ -3381,7 +3381,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/tasks.md",
+              "path": "apps/spec-kit-en/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verify FR-001."
             }
@@ -3396,7 +3396,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/plan.md",
+              "path": "apps/spec-kit-en/specs/001-booking/plan.md",
               "line": 1,
               "text": "# Architecture"
             }
@@ -3411,7 +3411,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/tasks.md",
+              "path": "apps/spec-kit-en/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verify FR-001."
             }
@@ -3426,7 +3426,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-en/specs/booking/tasks.md",
+              "path": "apps/spec-kit-en/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verify FR-001."
             }
@@ -3540,20 +3540,20 @@
       "decisions": [],
       "traceability": [
         {
-          "from": "apps/spec-kit-en/specs/booking/plan.md",
+          "from": "apps/spec-kit-en/specs/001-booking/plan.md",
           "to": "FR-001",
           "evidence": {
-            "path": "apps/spec-kit-en/specs/booking/plan.md",
+            "path": "apps/spec-kit-en/specs/001-booking/plan.md",
             "line": 2,
             "text": "The service uses a local component. Implements FR-001."
           },
           "resolved": true
         },
         {
-          "from": "apps/spec-kit-en/specs/booking/tasks.md",
+          "from": "apps/spec-kit-en/specs/001-booking/tasks.md",
           "to": "FR-001",
           "evidence": {
-            "path": "apps/spec-kit-en/specs/booking/tasks.md",
+            "path": "apps/spec-kit-en/specs/001-booking/tasks.md",
             "line": 1,
             "text": "- [ ] Verify FR-001."
           },
@@ -3561,7 +3561,7 @@
         }
       ]
     },
-    "report": "# SpecTorque report: spec-kit-en\n\nRevision: `2925e515c2c02cf08d80752a9a316a9745dfff084e3f3537d585fa8db313b653`\nEngine: 0.1.22 · Rubric: epic-heuristic-1\n\nScore: 8/30 · highest reachable for this scope: 20\n\nThis is an evidence-based heuristic, not an EPIC author score, ISO certification or a prediction of software correctness. Most practices reach partial at most, so the highest reachable total is below 30 and depends on which practices apply.\n\n## Dimensions\n\n- E1 Unambiguity: 1\n- E2 Singularity: 1\n- E3 Verifiability: 0\n- P1 Dependency control: 0\n- P2 Completeness: 0\n- I1 Conformance: 2\n- I2 Consistency: 1\n- I3 Comprehensibility: 1\n- C1 Scope discipline: 1\n- C2 Implementation planning: 1\n\n## Practices\n\n### E1.1 Explicit clarification-seeking — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record unresolved decisions as specific questions, or explicitly state that none remain.\n\n### E1.2 Quantified and measurable requirements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: State the measurable outcome and operating conditions; ask for unknown values.\n\n### E1.3 Bounded vocabulary and enumerations — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define domain terms and enumerate supported values.\n\n### E1.4 Normative and structural consistency — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: Use intentional MUST, SHOULD or MAY wording consistently; preserve the chosen obligation.\n\n### E1.5 Scope and verification boundaries — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State explicit exclusions and the boundaries of verification.\n\n### E2.1 Atomic behavioral statements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: Split independent obligations while keeping conditions of the same obligation together.\n\n### E2.2 Singular architecture and design facts — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record each design fact as a separate statement in the plan.\n\n### E2.3 Isolated risks, assumptions and edge cases — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Give each risk, assumption or edge case its own entry.\n\n### E2.4 Singular definitions and scenarios — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define one behavior per scenario and one concept per definition.\n\n### E2.5 Singular security and privacy properties — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State applicable security and privacy obligations as separate, testable requirements.\n\n### E3.1 Verification criteria and outcomes — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Connect each requirement to observable acceptance criteria.\n\n### E3.2 Validation methods — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe an executable or manual method for checking each outcome.\n\n### E3.3 Verification coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Cover normal, exceptional and boundary scenarios.\n\n### E3.4 Verification completion and readiness — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State what evidence is required to consider verification complete.\n\n### P1.1 Declared assumptions and dependencies — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare dependencies and assumptions, including an explicit absence where applicable.\n\n### P1.2 Explicit constraints and scope — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Document constraints that affect feasible solutions.\n\n### P1.3 Requirement-level dependency traceability — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link each dependency or risk to the requirement or task it affects.\n\n### P1.4 Dependency verification and failure handling — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State how dependencies are checked and what happens when they fail.\n\n### P2.1 Functional and user requirement coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Identify intended actors, capabilities and scope; completeness still needs domain review.\n\n### P2.2 Exceptional behavior and scope definition — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant invalid input, failures, empty states and exclusions.\n\n### P2.3 Operational and quality constraints — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe applicable operational and non-functional expectations.\n\n### P2.4 Dependency and delivery planning — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe a delivery order and its prerequisites.\n\n### P2.5 Completeness management — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Track unanswered questions until a decision and owner are recorded.\n\n### I1.1 Standardized document structure — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/booking/plan.md:1: # Architecture\nNext: Organize documents by purpose using recognizable headings.\n\n### I1.2 Stable unique requirement identifiers — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: Give each requirement a stable, unique identifier.\n\n### I1.3 Explicit template declaration — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare the document convention and validate it.\n\n### I2.1 Shared terminology — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a shared glossary and consistent domain names.\n\n### I2.2 Uniform identifiers and notation — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: Keep identifier syntax and references consistent.\n\n### I2.3 Cross-artifact alignment — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/booking/plan.md:2: The service uses a local component. Implements FR-001.\n- apps/spec-kit-en/specs/booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Reference requirement identifiers from plans and tasks, then inspect semantic agreement.\n\n### I2.4 Consistent organization — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a predictable organization across related artifacts.\n\n### I3.1 Structured document organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/booking/plan.md:1: # Architecture\nNext: Group information in navigable sections with meaningful headings.\n\n### I3.2 Cross-document navigation — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link related specifications, plans and tasks.\n\n### I3.3 Comprehension support — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Explain the product purpose and include a concrete example.\n\n### C1.1 Behavioral product specification — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State required behavior from the user or system perspective.\n\n### C1.2 Separation of product and project concerns — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/booking/plan.md:1: # Architecture\n- apps/spec-kit-en/specs/booking/plan.md:2: The service uses a local component. Implements FR-001.\n- apps/spec-kit-en/specs/booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Keep behavior identifiable and place implementation choices in supporting artifacts.\n\n### C1.3 Traceable transition to implementation — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Connect tasks to the requirements they implement.\n\n### C2.1 Technical context and foundations — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/booking/plan.md:1: # Architecture\nNext: Document the technical context and required compatibility in the plan.\n\n### C2.2 Task organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Break delivery into individually checkable tasks.\n\n### C2.3 Requirements-to-implementation traceability — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Record the requirement IDs served by each task; links alone do not prove implementation.\n\n### C2.4 Data models and evolution — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant data or interface contracts and evolution requirements.\n\n## Findings\n\n\n\n## Open decisions\n\nNo explicit clarification markers detected; this does not establish completeness.\n",
+    "report": "# SpecTorque report: spec-kit-en\n\nRevision: `18fa2f03a318be287705e01dc8403ffa46f15b0cd9ac554e26b60e90d52abd00`\nEngine: 0.1.22 · Rubric: epic-heuristic-1\n\nScore: 8/30 · highest reachable for this scope: 20\n\nThis is an evidence-based heuristic, not an EPIC author score, ISO certification or a prediction of software correctness. Most practices reach partial at most, so the highest reachable total is below 30 and depends on which practices apply.\n\n## Dimensions\n\n- E1 Unambiguity: 1\n- E2 Singularity: 1\n- E3 Verifiability: 0\n- P1 Dependency control: 0\n- P2 Completeness: 0\n- I1 Conformance: 2\n- I2 Consistency: 1\n- I3 Comprehensibility: 1\n- C1 Scope discipline: 1\n- C2 Implementation planning: 1\n\n## Practices\n\n### E1.1 Explicit clarification-seeking — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record unresolved decisions as specific questions, or explicitly state that none remain.\n\n### E1.2 Quantified and measurable requirements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/001-booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: State the measurable outcome and operating conditions; ask for unknown values.\n\n### E1.3 Bounded vocabulary and enumerations — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define domain terms and enumerate supported values.\n\n### E1.4 Normative and structural consistency — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/001-booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: Use intentional MUST, SHOULD or MAY wording consistently; preserve the chosen obligation.\n\n### E1.5 Scope and verification boundaries — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State explicit exclusions and the boundaries of verification.\n\n### E2.1 Atomic behavioral statements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/001-booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: Split independent obligations while keeping conditions of the same obligation together.\n\n### E2.2 Singular architecture and design facts — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record each design fact as a separate statement in the plan.\n\n### E2.3 Isolated risks, assumptions and edge cases — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Give each risk, assumption or edge case its own entry.\n\n### E2.4 Singular definitions and scenarios — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define one behavior per scenario and one concept per definition.\n\n### E2.5 Singular security and privacy properties — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State applicable security and privacy obligations as separate, testable requirements.\n\n### E3.1 Verification criteria and outcomes — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Connect each requirement to observable acceptance criteria.\n\n### E3.2 Validation methods — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe an executable or manual method for checking each outcome.\n\n### E3.3 Verification coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Cover normal, exceptional and boundary scenarios.\n\n### E3.4 Verification completion and readiness — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State what evidence is required to consider verification complete.\n\n### P1.1 Declared assumptions and dependencies — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare dependencies and assumptions, including an explicit absence where applicable.\n\n### P1.2 Explicit constraints and scope — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Document constraints that affect feasible solutions.\n\n### P1.3 Requirement-level dependency traceability — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link each dependency or risk to the requirement or task it affects.\n\n### P1.4 Dependency verification and failure handling — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State how dependencies are checked and what happens when they fail.\n\n### P2.1 Functional and user requirement coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Identify intended actors, capabilities and scope; completeness still needs domain review.\n\n### P2.2 Exceptional behavior and scope definition — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant invalid input, failures, empty states and exclusions.\n\n### P2.3 Operational and quality constraints — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe applicable operational and non-functional expectations.\n\n### P2.4 Dependency and delivery planning — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe a delivery order and its prerequisites.\n\n### P2.5 Completeness management — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Track unanswered questions until a decision and owner are recorded.\n\n### I1.1 Standardized document structure — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/001-booking/plan.md:1: # Architecture\nNext: Organize documents by purpose using recognizable headings.\n\n### I1.2 Stable unique requirement identifiers — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/001-booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: Give each requirement a stable, unique identifier.\n\n### I1.3 Explicit template declaration — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare the document convention and validate it.\n\n### I2.1 Shared terminology — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a shared glossary and consistent domain names.\n\n### I2.2 Uniform identifiers and notation — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-en/specs/001-booking/spec.md:1: FR-001: The service MUST respond within 2 seconds.\nNext: Keep identifier syntax and references consistent.\n\n### I2.3 Cross-artifact alignment — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/001-booking/plan.md:2: The service uses a local component. Implements FR-001.\n- apps/spec-kit-en/specs/001-booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Reference requirement identifiers from plans and tasks, then inspect semantic agreement.\n\n### I2.4 Consistent organization — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a predictable organization across related artifacts.\n\n### I3.1 Structured document organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/001-booking/plan.md:1: # Architecture\nNext: Group information in navigable sections with meaningful headings.\n\n### I3.2 Cross-document navigation — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link related specifications, plans and tasks.\n\n### I3.3 Comprehension support — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Explain the product purpose and include a concrete example.\n\n### C1.1 Behavioral product specification — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State required behavior from the user or system perspective.\n\n### C1.2 Separation of product and project concerns — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/001-booking/plan.md:1: # Architecture\n- apps/spec-kit-en/specs/001-booking/plan.md:2: The service uses a local component. Implements FR-001.\n- apps/spec-kit-en/specs/001-booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Keep behavior identifiable and place implementation choices in supporting artifacts.\n\n### C1.3 Traceable transition to implementation — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/001-booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Connect tasks to the requirements they implement.\n\n### C2.1 Technical context and foundations — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/001-booking/plan.md:1: # Architecture\nNext: Document the technical context and required compatibility in the plan.\n\n### C2.2 Task organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/001-booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Break delivery into individually checkable tasks.\n\n### C2.3 Requirements-to-implementation traceability — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-en/specs/001-booking/tasks.md:1: - [ ] Verify FR-001.\nNext: Record the requirement IDs served by each task; links alone do not prove implementation.\n\n### C2.4 Data models and evolution — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant data or interface contracts and evolution requirements.\n\n## Findings\n\n\n\n## Open decisions\n\nNo explicit clarification markers detected; this does not establish completeness.\n",
     "terminal": [
       "SpecTorque 0.3.1 · spec-kit-en",
       "8/30 (highest reachable 20) · 0 findings · 0 open decisions · engine 0.1.22",
@@ -3606,38 +3606,38 @@
       "schemaVersion": "1.0",
       "engineVersion": "0.1.22",
       "rubricVersion": "epic-heuristic-1",
-      "id": "830332147516205a8e3b961fabf362e941bf5e24fef8a872ab0af5d4be09b3cc",
+      "id": "db2b4751b861b57ad643754a0b4e9dafaeea03393ec674484e1412d59a5aa857",
       "name": "spec-kit-es",
       "artifacts": [
         {
-          "path": "apps/spec-kit-es/specs/booking/spec.md",
+          "path": "apps/spec-kit-es/specs/001-booking/spec.md",
           "role": "spec",
           "framework": "spec-kit",
-          "featureId": "apps/spec-kit-es/specs/booking",
+          "featureId": "apps/spec-kit-es/specs/001-booking",
           "archived": false,
           "hash": "a427de6a1a963ca5ec7674519143602c4e61f9335e00fc13a9e2c9a2060673ea"
         },
         {
-          "path": "apps/spec-kit-es/specs/booking/plan.md",
+          "path": "apps/spec-kit-es/specs/001-booking/plan.md",
           "role": "plan",
           "framework": "spec-kit",
-          "featureId": "apps/spec-kit-es/specs/booking",
+          "featureId": "apps/spec-kit-es/specs/001-booking",
           "archived": false,
           "hash": "17bcbb9766b12cc417312f440fcc9d4018f1b4db376f6541a8d7b27d0c4e71e8"
         },
         {
-          "path": "apps/spec-kit-es/specs/booking/tasks.md",
+          "path": "apps/spec-kit-es/specs/001-booking/tasks.md",
           "role": "tasks",
           "framework": "spec-kit",
-          "featureId": "apps/spec-kit-es/specs/booking",
+          "featureId": "apps/spec-kit-es/specs/001-booking",
           "archived": false,
           "hash": "b7ce7248abba85cd069a6460b12bef4bfc930798311c4f7105cbc24c3edca7f3"
         },
         {
-          "path": "apps/spec-kit-es/specs/booking/archive/spec.md",
+          "path": "apps/spec-kit-es/specs/001-booking/archive/spec.md",
           "role": "spec",
           "framework": "spec-kit",
-          "featureId": "apps/spec-kit-es/specs/booking",
+          "featureId": "apps/spec-kit-es/specs/001-booking",
           "archived": true,
           "hash": "e58acd87274455e669ec5ded26f8865426195842e3b78e9445ced4af932dc25d"
         }
@@ -3660,7 +3660,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/spec.md",
+              "path": "apps/spec-kit-es/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: El servicio DEBERÁ responder dentro de 2 segundos."
             }
@@ -3684,7 +3684,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/spec.md",
+              "path": "apps/spec-kit-es/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: El servicio DEBERÁ responder dentro de 2 segundos."
             }
@@ -3708,7 +3708,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/spec.md",
+              "path": "apps/spec-kit-es/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: El servicio DEBERÁ responder dentro de 2 segundos."
             }
@@ -3876,7 +3876,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/plan.md",
+              "path": "apps/spec-kit-es/specs/001-booking/plan.md",
               "line": 1,
               "text": "# Arquitectura"
             }
@@ -3891,7 +3891,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/spec.md",
+              "path": "apps/spec-kit-es/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: El servicio DEBERÁ responder dentro de 2 segundos."
             }
@@ -3924,7 +3924,7 @@
           "status": "supported",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/spec.md",
+              "path": "apps/spec-kit-es/specs/001-booking/spec.md",
               "line": 1,
               "text": "FR-001: El servicio DEBERÁ responder dentro de 2 segundos."
             }
@@ -3939,12 +3939,12 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/plan.md",
+              "path": "apps/spec-kit-es/specs/001-booking/plan.md",
               "line": 2,
               "text": "El servicio usa un componente local. Implementa FR-001."
             },
             {
-              "path": "apps/spec-kit-es/specs/booking/tasks.md",
+              "path": "apps/spec-kit-es/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verificar FR-001."
             }
@@ -3968,7 +3968,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/plan.md",
+              "path": "apps/spec-kit-es/specs/001-booking/plan.md",
               "line": 1,
               "text": "# Arquitectura"
             }
@@ -4010,17 +4010,17 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/plan.md",
+              "path": "apps/spec-kit-es/specs/001-booking/plan.md",
               "line": 1,
               "text": "# Arquitectura"
             },
             {
-              "path": "apps/spec-kit-es/specs/booking/plan.md",
+              "path": "apps/spec-kit-es/specs/001-booking/plan.md",
               "line": 2,
               "text": "El servicio usa un componente local. Implementa FR-001."
             },
             {
-              "path": "apps/spec-kit-es/specs/booking/tasks.md",
+              "path": "apps/spec-kit-es/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verificar FR-001."
             }
@@ -4035,7 +4035,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/tasks.md",
+              "path": "apps/spec-kit-es/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verificar FR-001."
             }
@@ -4050,7 +4050,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/plan.md",
+              "path": "apps/spec-kit-es/specs/001-booking/plan.md",
               "line": 1,
               "text": "# Arquitectura"
             }
@@ -4065,7 +4065,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/tasks.md",
+              "path": "apps/spec-kit-es/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verificar FR-001."
             }
@@ -4080,7 +4080,7 @@
           "status": "partial",
           "evidence": [
             {
-              "path": "apps/spec-kit-es/specs/booking/tasks.md",
+              "path": "apps/spec-kit-es/specs/001-booking/tasks.md",
               "line": 1,
               "text": "- [ ] Verificar FR-001."
             }
@@ -4194,20 +4194,20 @@
       "decisions": [],
       "traceability": [
         {
-          "from": "apps/spec-kit-es/specs/booking/plan.md",
+          "from": "apps/spec-kit-es/specs/001-booking/plan.md",
           "to": "FR-001",
           "evidence": {
-            "path": "apps/spec-kit-es/specs/booking/plan.md",
+            "path": "apps/spec-kit-es/specs/001-booking/plan.md",
             "line": 2,
             "text": "El servicio usa un componente local. Implementa FR-001."
           },
           "resolved": true
         },
         {
-          "from": "apps/spec-kit-es/specs/booking/tasks.md",
+          "from": "apps/spec-kit-es/specs/001-booking/tasks.md",
           "to": "FR-001",
           "evidence": {
-            "path": "apps/spec-kit-es/specs/booking/tasks.md",
+            "path": "apps/spec-kit-es/specs/001-booking/tasks.md",
             "line": 1,
             "text": "- [ ] Verificar FR-001."
           },
@@ -4215,7 +4215,7 @@
         }
       ]
     },
-    "report": "# SpecTorque report: spec-kit-es\n\nRevision: `830332147516205a8e3b961fabf362e941bf5e24fef8a872ab0af5d4be09b3cc`\nEngine: 0.1.22 · Rubric: epic-heuristic-1\n\nScore: 8/30 · highest reachable for this scope: 20\n\nThis is an evidence-based heuristic, not an EPIC author score, ISO certification or a prediction of software correctness. Most practices reach partial at most, so the highest reachable total is below 30 and depends on which practices apply.\n\n## Dimensions\n\n- E1 Unambiguity: 1\n- E2 Singularity: 1\n- E3 Verifiability: 0\n- P1 Dependency control: 0\n- P2 Completeness: 0\n- I1 Conformance: 2\n- I2 Consistency: 1\n- I3 Comprehensibility: 1\n- C1 Scope discipline: 1\n- C2 Implementation planning: 1\n\n## Practices\n\n### E1.1 Explicit clarification-seeking — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record unresolved decisions as specific questions, or explicitly state that none remain.\n\n### E1.2 Quantified and measurable requirements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: State the measurable outcome and operating conditions; ask for unknown values.\n\n### E1.3 Bounded vocabulary and enumerations — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define domain terms and enumerate supported values.\n\n### E1.4 Normative and structural consistency — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: Use intentional MUST, SHOULD or MAY wording consistently; preserve the chosen obligation.\n\n### E1.5 Scope and verification boundaries — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State explicit exclusions and the boundaries of verification.\n\n### E2.1 Atomic behavioral statements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: Split independent obligations while keeping conditions of the same obligation together.\n\n### E2.2 Singular architecture and design facts — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record each design fact as a separate statement in the plan.\n\n### E2.3 Isolated risks, assumptions and edge cases — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Give each risk, assumption or edge case its own entry.\n\n### E2.4 Singular definitions and scenarios — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define one behavior per scenario and one concept per definition.\n\n### E2.5 Singular security and privacy properties — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State applicable security and privacy obligations as separate, testable requirements.\n\n### E3.1 Verification criteria and outcomes — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Connect each requirement to observable acceptance criteria.\n\n### E3.2 Validation methods — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe an executable or manual method for checking each outcome.\n\n### E3.3 Verification coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Cover normal, exceptional and boundary scenarios.\n\n### E3.4 Verification completion and readiness — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State what evidence is required to consider verification complete.\n\n### P1.1 Declared assumptions and dependencies — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare dependencies and assumptions, including an explicit absence where applicable.\n\n### P1.2 Explicit constraints and scope — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Document constraints that affect feasible solutions.\n\n### P1.3 Requirement-level dependency traceability — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link each dependency or risk to the requirement or task it affects.\n\n### P1.4 Dependency verification and failure handling — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State how dependencies are checked and what happens when they fail.\n\n### P2.1 Functional and user requirement coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Identify intended actors, capabilities and scope; completeness still needs domain review.\n\n### P2.2 Exceptional behavior and scope definition — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant invalid input, failures, empty states and exclusions.\n\n### P2.3 Operational and quality constraints — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe applicable operational and non-functional expectations.\n\n### P2.4 Dependency and delivery planning — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe a delivery order and its prerequisites.\n\n### P2.5 Completeness management — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Track unanswered questions until a decision and owner are recorded.\n\n### I1.1 Standardized document structure — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/booking/plan.md:1: # Arquitectura\nNext: Organize documents by purpose using recognizable headings.\n\n### I1.2 Stable unique requirement identifiers — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: Give each requirement a stable, unique identifier.\n\n### I1.3 Explicit template declaration — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare the document convention and validate it.\n\n### I2.1 Shared terminology — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a shared glossary and consistent domain names.\n\n### I2.2 Uniform identifiers and notation — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: Keep identifier syntax and references consistent.\n\n### I2.3 Cross-artifact alignment — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/booking/plan.md:2: El servicio usa un componente local. Implementa FR-001.\n- apps/spec-kit-es/specs/booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Reference requirement identifiers from plans and tasks, then inspect semantic agreement.\n\n### I2.4 Consistent organization — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a predictable organization across related artifacts.\n\n### I3.1 Structured document organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/booking/plan.md:1: # Arquitectura\nNext: Group information in navigable sections with meaningful headings.\n\n### I3.2 Cross-document navigation — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link related specifications, plans and tasks.\n\n### I3.3 Comprehension support — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Explain the product purpose and include a concrete example.\n\n### C1.1 Behavioral product specification — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State required behavior from the user or system perspective.\n\n### C1.2 Separation of product and project concerns — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/booking/plan.md:1: # Arquitectura\n- apps/spec-kit-es/specs/booking/plan.md:2: El servicio usa un componente local. Implementa FR-001.\n- apps/spec-kit-es/specs/booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Keep behavior identifiable and place implementation choices in supporting artifacts.\n\n### C1.3 Traceable transition to implementation — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Connect tasks to the requirements they implement.\n\n### C2.1 Technical context and foundations — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/booking/plan.md:1: # Arquitectura\nNext: Document the technical context and required compatibility in the plan.\n\n### C2.2 Task organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Break delivery into individually checkable tasks.\n\n### C2.3 Requirements-to-implementation traceability — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Record the requirement IDs served by each task; links alone do not prove implementation.\n\n### C2.4 Data models and evolution — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant data or interface contracts and evolution requirements.\n\n## Findings\n\n\n\n## Open decisions\n\nNo explicit clarification markers detected; this does not establish completeness.\n",
+    "report": "# SpecTorque report: spec-kit-es\n\nRevision: `db2b4751b861b57ad643754a0b4e9dafaeea03393ec674484e1412d59a5aa857`\nEngine: 0.1.22 · Rubric: epic-heuristic-1\n\nScore: 8/30 · highest reachable for this scope: 20\n\nThis is an evidence-based heuristic, not an EPIC author score, ISO certification or a prediction of software correctness. Most practices reach partial at most, so the highest reachable total is below 30 and depends on which practices apply.\n\n## Dimensions\n\n- E1 Unambiguity: 1\n- E2 Singularity: 1\n- E3 Verifiability: 0\n- P1 Dependency control: 0\n- P2 Completeness: 0\n- I1 Conformance: 2\n- I2 Consistency: 1\n- I3 Comprehensibility: 1\n- C1 Scope discipline: 1\n- C2 Implementation planning: 1\n\n## Practices\n\n### E1.1 Explicit clarification-seeking — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record unresolved decisions as specific questions, or explicitly state that none remain.\n\n### E1.2 Quantified and measurable requirements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/001-booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: State the measurable outcome and operating conditions; ask for unknown values.\n\n### E1.3 Bounded vocabulary and enumerations — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define domain terms and enumerate supported values.\n\n### E1.4 Normative and structural consistency — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/001-booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: Use intentional MUST, SHOULD or MAY wording consistently; preserve the chosen obligation.\n\n### E1.5 Scope and verification boundaries — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State explicit exclusions and the boundaries of verification.\n\n### E2.1 Atomic behavioral statements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/001-booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: Split independent obligations while keeping conditions of the same obligation together.\n\n### E2.2 Singular architecture and design facts — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record each design fact as a separate statement in the plan.\n\n### E2.3 Isolated risks, assumptions and edge cases — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Give each risk, assumption or edge case its own entry.\n\n### E2.4 Singular definitions and scenarios — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define one behavior per scenario and one concept per definition.\n\n### E2.5 Singular security and privacy properties — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State applicable security and privacy obligations as separate, testable requirements.\n\n### E3.1 Verification criteria and outcomes — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Connect each requirement to observable acceptance criteria.\n\n### E3.2 Validation methods — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe an executable or manual method for checking each outcome.\n\n### E3.3 Verification coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Cover normal, exceptional and boundary scenarios.\n\n### E3.4 Verification completion and readiness — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State what evidence is required to consider verification complete.\n\n### P1.1 Declared assumptions and dependencies — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare dependencies and assumptions, including an explicit absence where applicable.\n\n### P1.2 Explicit constraints and scope — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Document constraints that affect feasible solutions.\n\n### P1.3 Requirement-level dependency traceability — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link each dependency or risk to the requirement or task it affects.\n\n### P1.4 Dependency verification and failure handling — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State how dependencies are checked and what happens when they fail.\n\n### P2.1 Functional and user requirement coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Identify intended actors, capabilities and scope; completeness still needs domain review.\n\n### P2.2 Exceptional behavior and scope definition — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant invalid input, failures, empty states and exclusions.\n\n### P2.3 Operational and quality constraints — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe applicable operational and non-functional expectations.\n\n### P2.4 Dependency and delivery planning — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe a delivery order and its prerequisites.\n\n### P2.5 Completeness management — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Track unanswered questions until a decision and owner are recorded.\n\n### I1.1 Standardized document structure — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/001-booking/plan.md:1: # Arquitectura\nNext: Organize documents by purpose using recognizable headings.\n\n### I1.2 Stable unique requirement identifiers — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/001-booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: Give each requirement a stable, unique identifier.\n\n### I1.3 Explicit template declaration — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare the document convention and validate it.\n\n### I2.1 Shared terminology — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a shared glossary and consistent domain names.\n\n### I2.2 Uniform identifiers and notation — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- apps/spec-kit-es/specs/001-booking/spec.md:1: FR-001: El servicio DEBERÁ responder dentro de 2 segundos.\nNext: Keep identifier syntax and references consistent.\n\n### I2.3 Cross-artifact alignment — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/001-booking/plan.md:2: El servicio usa un componente local. Implementa FR-001.\n- apps/spec-kit-es/specs/001-booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Reference requirement identifiers from plans and tasks, then inspect semantic agreement.\n\n### I2.4 Consistent organization — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a predictable organization across related artifacts.\n\n### I3.1 Structured document organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/001-booking/plan.md:1: # Arquitectura\nNext: Group information in navigable sections with meaningful headings.\n\n### I3.2 Cross-document navigation — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link related specifications, plans and tasks.\n\n### I3.3 Comprehension support — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Explain the product purpose and include a concrete example.\n\n### C1.1 Behavioral product specification — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State required behavior from the user or system perspective.\n\n### C1.2 Separation of product and project concerns — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/001-booking/plan.md:1: # Arquitectura\n- apps/spec-kit-es/specs/001-booking/plan.md:2: El servicio usa un componente local. Implementa FR-001.\n- apps/spec-kit-es/specs/001-booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Keep behavior identifiable and place implementation choices in supporting artifacts.\n\n### C1.3 Traceable transition to implementation — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/001-booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Connect tasks to the requirements they implement.\n\n### C2.1 Technical context and foundations — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/001-booking/plan.md:1: # Arquitectura\nNext: Document the technical context and required compatibility in the plan.\n\n### C2.2 Task organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/001-booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Break delivery into individually checkable tasks.\n\n### C2.3 Requirements-to-implementation traceability — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- apps/spec-kit-es/specs/001-booking/tasks.md:1: - [ ] Verificar FR-001.\nNext: Record the requirement IDs served by each task; links alone do not prove implementation.\n\n### C2.4 Data models and evolution — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant data or interface contracts and evolution requirements.\n\n## Findings\n\n\n\n## Open decisions\n\nNo explicit clarification markers detected; this does not establish completeness.\n",
     "terminal": [
       "SpecTorque 0.3.1 · spec-kit-es",
       "8/30 (highest reachable 20) · 0 findings · 0 open decisions · engine 0.1.22",
@@ -14306,7 +14306,7 @@
         {
           "path": "specs/booking/plan.md",
           "role": "plan",
-          "framework": "spec-kit",
+          "framework": "generic",
           "featureId": "specs/booking",
           "archived": false,
           "hash": "abfae3b5f1fa362da4406e48455ed351af71599779a123c852a18a603baf169c"
@@ -14314,7 +14314,7 @@
         {
           "path": "specs/booking/spec.md",
           "role": "spec",
-          "framework": "spec-kit",
+          "framework": "generic",
           "featureId": "specs/booking",
           "archived": false,
           "hash": "932cf755d83c56d861292c2bd536eacad744a95cee9595da88a58656289a99ed"
@@ -14322,7 +14322,7 @@
         {
           "path": "specs/booking/tasks.md",
           "role": "tasks",
-          "framework": "spec-kit",
+          "framework": "generic",
           "featureId": "specs/booking",
           "archived": false,
           "hash": "83cdbea514e32fdab24c926ae0b198c37c7d30935f01af9e8b727907d5c6eeeb"

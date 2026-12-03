@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
-import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { byCodePoint, classifyArtifact, classifyPath, isSpecCandidate, listFeatures, READ_LIMIT, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
+import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { byCodePoint, classifyArtifact, classifyPath, isFrameworkTemplate, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
 import type { ArtifactSet } from '../core/types.js';
 
 /** Directory names never read as project input, in git and walk mode alike. */
@@ -18,6 +18,10 @@ export interface WorkspaceIndex {
   focus: string | null;
   entries: PathClassification[];
   features: FeatureSummary[];
+  /** H176 (#176): the specification folders `.spectorque.json` declares, which classification takes into account. */
+  specFolders?: readonly string[];
+  /** H176 (#176): listed Markdown paths that are not specification candidates, so a requested path can say why it is not read. */
+  skipped?: readonly string[];
 }
 
 /**
@@ -67,7 +71,34 @@ export async function resolveImplicitRoot(cwd: string): Promise<{ root: string; 
   return { root: tree.toplevel, focus: tree.prefix || null };
 }
 
-export interface ScopeConfig { include: string[]; submodules: boolean }
+/**
+ * `.spectorque.json`: `include` and `submodules` widen the listing; `specs` says how specifications are read. H176 (#176)
+ * defines `specs.folders`; #188 extends the same object with project decision markers.
+ */
+/**
+ * H176 (#176): where an explicit local target (a CLI folder or file argument) lies in a git work tree: its toplevel and the
+ * target's repository-relative path, so classification and reported paths are the repository's. A target that does not
+ * exist is placed by its nearest existing folder, so the notice can say so. Null outside a work tree, or when the
+ * repository ignores the target: it is then read as a plain folder, as before.
+ */
+export async function workTreeTarget(target: string): Promise<{ root: string; path: string } | null> {
+  let folder = resolve(target);
+  const rest: string[] = [];
+  while (!await stat(folder).then(info => info.isDirectory(), () => false)) {
+    const up = dirname(folder);
+    if (up === folder) return null;
+    rest.unshift(basename(folder));
+    folder = up;
+  }
+  const tree = await gitWorkTree(folder);
+  if (!tree) return null;
+  const path = [tree.prefix, ...rest].filter(Boolean).join('/');
+  if (path && await git(tree.toplevel, ['check-ignore', '-q', '--', path]).then(() => true, () => false)) return null;
+  return { root: tree.toplevel, path };
+}
+
+export interface ScopeConfig { include: string[]; submodules: boolean; specFolders: string[] }
+const NO_CONFIG: ScopeConfig = { include: [], submodules: false, specFolders: [] };
 
 // Validated by hand: discovery stays dependency-free so archived engine revisions can be replayed.
 function parseScopeConfig(raw: unknown): ScopeConfig {
@@ -75,8 +106,8 @@ function parseScopeConfig(raw: unknown): ScopeConfig {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ScopeError('config', `Invalid ${CONFIG_FILE}: root: expected an object`);
   const value = raw as Record<string, unknown>;
   // Key names are repository text that hosts may show to a model, so they are counted, not repeated.
-  const unknown = Object.keys(value).filter(key => key !== 'include' && key !== 'submodules').length;
-  if (unknown) problems.push(`${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: include, submodules)`);
+  const unknown = Object.keys(value).filter(key => !['include', 'submodules', 'specs'].includes(key)).length;
+  if (unknown) problems.push(`${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: include, submodules, specs)`);
   const include = value.include ?? [];
   if (!Array.isArray(include) || include.length > 50) problems.push('include: expected at most 50 glob strings');
   else include.forEach((glob, i) => {
@@ -85,15 +116,33 @@ function parseScopeConfig(raw: unknown): ScopeConfig {
   });
   const submodules = value.submodules ?? false;
   if (typeof submodules !== 'boolean') problems.push('submodules: expected a boolean');
+  const specFolders = parseSpecs(value.specs ?? {}, problems);
   if (problems.length) throw new ScopeError('config', `Invalid ${CONFIG_FILE}: ${problems.join('; ')}`);
-  return { include: include as string[], submodules: submodules as boolean };
+  return { include: include as string[], submodules: submodules as boolean, specFolders };
+}
+
+/** H176 (#176): `specs.folders`, folders below the root that hold specifications (plain relative paths, no globs). */
+function parseSpecs(specs: unknown, problems: string[]): string[] {
+  if (typeof specs !== 'object' || specs === null || Array.isArray(specs)) { problems.push('specs: expected an object'); return []; }
+  const value = specs as Record<string, unknown>;
+  const unknown = Object.keys(value).filter(key => key !== 'folders').length;
+  if (unknown) problems.push(`specs: ${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: folders)`);
+  const folders = value.folders ?? [];
+  if (!Array.isArray(folders) || folders.length > 50) { problems.push('specs.folders: expected at most 50 folder paths'); return []; }
+  const valid: string[] = [];
+  folders.forEach((folder, i) => {
+    if (typeof folder !== 'string' || !folder || folder.length > 500) problems.push(`specs.folders.${i}: expected a non-empty string up to 500 characters`);
+    else if (/^[\\/]|^[A-Za-z]:|^:|\\|[*?[\]{}!]/.test(folder) || folder.split('/').includes('..') || scopePath(folder) === '') problems.push(`specs.folders.${i}: use a relative folder below the root (no "..", absolute paths, backslashes, globs or the root itself)`);
+    else valid.push(scopePath(folder));
+  });
+  return valid;
 }
 
 /** Reads `.spectorque.json` at the root. Configuration may only widen discovery inside the work tree. */
 export async function loadScopeConfig(root: string): Promise<ScopeConfig> {
   const file = join(root, CONFIG_FILE);
   const info = await lstat(file).catch(() => null);
-  if (!info) return { include: [], submodules: false };
+  if (!info) return NO_CONFIG;
   if (!info.isFile()) throw new ScopeError('config', `${CONFIG_FILE} must be a regular file.`);
   if (info.size > 65_536) throw new ScopeError('config', `${CONFIG_FILE} exceeds 64 KB.`);
   let raw: unknown;
@@ -108,7 +157,7 @@ export const excludedPath = (path: string) => path.split('/').some(segment => ex
  * candidates). Paths are `/`-separated; a literal backslash in a name (possible in git on POSIX, impossible to check out
  * on Windows) would read as a folder separator, so such a path is a fixed exclusion (#3).
  */
-export const isIndexedPath = (path: string) => !path.includes('\\') && isSpecCandidate(path, true) && !excludedPath(path);
+export const isIndexedPath = (path: string, options: DiscoveryOptions = {}) => !path.includes('\\') && isSpecCandidate(path, true, options) && !excludedPath(path);
 /** Whether `path` is `root` or lies below it (a child folder named `..drafts` is inside). */
 export const within = (root: string, path: string) => { const rel = relative(root, path); return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel); };
 /**
@@ -155,7 +204,9 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   const ignored = tree?.prefix ? await git(tree.toplevel, ['check-ignore', '-q', '--', tree.prefix + '/']).then(() => true, () => false) : false;
   const mode: DiscoveryMode = tree && !ignored ? 'git' : 'walk';
   const listed = mode === 'git' ? await listWithGit(root, config) : await listWithWalk(root);
-  const candidates = listed.filter(isIndexedPath).sort(byCodePoint);
+  const options = { specFolders: config.specFolders };
+  const candidates = listed.filter(path => isIndexedPath(path, options)).sort(byCodePoint);
+  const skipped = listed.filter(path => /\.md$/i.test(path) && !path.includes('\\') && !excludedPath(path) && !isFrameworkTemplate(path) && !isIndexedPath(path, options));
   if (candidates.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
   const entries: PathClassification[] = [];
   for (const path of candidates) {
@@ -163,9 +214,9 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
     // Sparse checkouts list paths absent from disk; symbolic links are never followed, in the path or a parent folder.
     const info = await lstat(join(root, path)).catch(() => null);
     if (!info?.isFile() || !await resolvesInside(root, path)) continue;
-    entries.push(classifyPath(path));
+    entries.push(classifyPath(path, '', options));
   }
-  return { root, name: basename(root), mode, focus, entries, features: listFeatures(entries) };
+  return { root, name: basename(root), mode, focus, entries, features: listFeatures(entries), specFolders: config.specFolders, skipped };
 }
 
 /**
@@ -221,7 +272,7 @@ export async function changedPaths(root: string, base?: string): Promise<string[
  * by design, which would read as removed.
  */
 export async function comparablePaths(root: string): Promise<{ committable: Set<string>; sparse: Set<string> }> {
-  const committable = new Set(await listWithGit(root, { include: [], submodules: false }));
+  const committable = new Set(await listWithGit(root, NO_CONFIG));
   const tagged = lines0(await gitStep(root, ['ls-files', '-z', '-t', '--cached', '--', '.'], 'list the work tree'));
   return { committable, sparse: new Set(tagged.filter(line => line.startsWith('S ')).map(line => line.slice(2))) };
 }
@@ -235,20 +286,20 @@ export interface RevisionIndex extends WorkspaceIndex { commit: string; entries:
  * a submodule (gitlink) is never crossed and a symbolic link never followed. Nothing is read, so a partial clone
  * fetches no blob here.
  */
-export async function indexRevision(root: string, commit: string): Promise<RevisionIndex> {
+export async function indexRevision(root: string, commit: string, options: DiscoveryOptions = {}): Promise<RevisionIndex> {
   const at = `at base ${commit.slice(0, 7)}`;
   const entries: RevisionEntry[] = [];
   for (const record of lines0(await gitStep(root, ['ls-tree', '-r', '-z', commit, '--', '.'], `list the documents ${at}`))) {
     const tab = record.indexOf('\t');
     const [mode, type, blob] = record.slice(0, tab).split(' ');
     const path = record.slice(tab + 1);
-    if (type !== 'blob' || mode === '120000' || !isIndexedPath(path)) continue;
+    if (type !== 'blob' || mode === '120000' || !isIndexedPath(path, options)) continue;
     if (path.split('/').length - 1 > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH} ${at}; choose a smaller folder.`);
-    entries.push({ ...classifyPath(path), blob });
+    entries.push({ ...classifyPath(path, '', options), blob });
   }
   if (entries.length > MAX_INDEXED) throw new ScopeError('limit', `More than ${MAX_INDEXED} candidate documents ${at}; choose a smaller folder.`);
   entries.sort((a, b) => byCodePoint(a.path, b.path));
-  return { root, name: basename(root), mode: 'git', focus: null, commit, entries, features: listFeatures(entries) };
+  return { root, name: basename(root), mode: 'git', focus: null, commit, entries, features: listFeatures(entries), specFolders: options.specFolders };
 }
 
 /** Runs `task` on every item, 16 at a time, keeping their order. */
@@ -262,7 +313,7 @@ async function batched<T, R>(items: T[], task: (item: T) => Promise<R>): Promise
  * Reads selected documents of a commit under the read limits: the count first, then every size (`cat-file -s`) before
  * any content. `git cat-file blob` applies no textconv, smudge or external filter.
  */
-export async function readRevision(root: string, name: string, commit: string, selected: RevisionEntry[]): Promise<ArtifactSet> {
+export async function readRevision(root: string, name: string, commit: string, selected: RevisionEntry[], options: DiscoveryOptions = {}): Promise<ArtifactSet> {
   const at = `at base ${commit.slice(0, 7)}`;
   if (selected.length > READ_LIMIT) throw new ScopeError('limit', `More than ${READ_LIMIT} artifacts in this scope ${at} (${selected.length}). Select a feature with --feature, or narrow with --path.`);
   const what = (entry: RevisionEntry) => `read ${basename(entry.path)} ${at}`;
@@ -274,7 +325,7 @@ export async function readRevision(root: string, name: string, commit: string, s
   const sizes = await batched(selected, async entry => Number((await size(entry)).trim()));
   const large = selected.find((_, i) => !(sizes[i] <= 1_000_000));
   if (large) throw new ScopeError('size', `Artifact exceeds 1 MB ${at}: ${basename(large.path)}`);
-  const artifacts = await batched(selected, async entry => classifyArtifact(entry.path, await gitStep(root, ['cat-file', 'blob', entry.blob], what(entry))));
+  const artifacts = await batched(selected, async entry => classifyArtifact(entry.path, await gitStep(root, ['cat-file', 'blob', entry.blob], what(entry)), options));
   return { name, artifacts };
 }
 
