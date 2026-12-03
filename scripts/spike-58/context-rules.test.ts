@@ -38,11 +38,11 @@ test('a Spanish passage can emit multiple practices and multiple reasons', () =>
   ]);
 });
 
-test('a Spanish ID can be a lead even when the engine returns unknown', async () => {
+test('a Spanish ID is a lead, and from H171b (engine 0.1.26) the engine reads its modal-less definition as identified', async () => {
   const text = 'RF-1: El servicio guardará el registro.';
   assert.deepEqual(leadsFor(parse(text)[0]), [{ practice: 'I1.2', cues: ['known-spanish-id'] }]);
   const result = await analyze({ name: 'synthetic', artifacts: [classifyArtifact('spec.md', text)] });
-  assert.equal(result.practices.find(item => item.id === 'I1.2')?.status, 'unknown');
+  assert.equal(result.practices.find(item => item.id === 'I1.2')?.status, 'supported');
 });
 
 test('CLI reports a missing local download and rejects out-of-scope index entries', async () => {

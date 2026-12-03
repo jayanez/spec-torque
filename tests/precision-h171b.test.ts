@@ -18,7 +18,7 @@ import { admittedLines, judge, spanishDefinition } from '../scripts/precision/h1
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };
 const cases = (JSON.parse(readFileSync(new URL('../fixtures/precision/h171b-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] }).cases;
 const B171B = 'ef275c8059881a1e7c70d1738f5ff9f4a52f11e6';
-const onBaseline = ENGINE_VERSION === '0.1.25';
+const onBaseline = (ENGINE_VERSION as string) === '0.1.25';
 const artifactsOf = (twin: Twin) => Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n'));
 const run = async (twin: Twin) => {
   const a = await analyze({ name: twin.id, artifacts: artifactsOf(twin) });
@@ -97,7 +97,9 @@ test('the judge accepts an unchanged assessment and rejects changes the predicti
   assert.match(judge(before, moved, plain).join('|'), /without an admitted RF\/RNF line/);
   // With an admitted line: E1.4 must take the predicted status; I1.2 follows the finding counts; other practices stay.
   const docs = [doc('specs/001-demo/spec.md', 'spec', '# Demo\n\n- RF-001: El servicio DEBE guardar registros.\n- RF-002: El servicio exporta informes.\n')];
+  // The B171b reading of these documents, whichever engine runs the test: E1.4 is supported (the only admitted line has a modal).
   const was = await make(docs);
+  Object.assign(was.practices.find(p => p.id === 'E1.4')!, { status: 'supported', reasonCode: 'reason.check-satisfied' });
   const clone = (): Assessment => structuredClone(was);
   const e14 = clone();
   assert.match(judge(was, e14, docs).join('|'), /E1\.4 supported->supported, expected partial/);
