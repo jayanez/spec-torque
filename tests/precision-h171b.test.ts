@@ -165,3 +165,25 @@ test('the judge compares B171b with this checkout on the twins without a violati
     assert.deepEqual(violations, []);
   } finally { await rm(temp, { recursive: true, force: true }); }
 });
+
+test('the engine and the judge read the same Spanish definitions on every fixture line and the edge cases (review, after the gates)', async () => {
+  const { spanishDefinition: engineDefinition } = await import('../src/core/line-start.js');
+  const fixtures = ['h171b-pairs.json', 'h171a-pairs.json', 'h171-pairs.json', 'minimal-pairs.json'];
+  const lines = fixtures.flatMap(name => {
+    const data = JSON.parse(readFileSync(new URL(`../fixtures/precision/${name}`, import.meta.url), 'utf8')) as { cases: { files?: Record<string, string[]>; lines?: string[] }[] };
+    return data.cases.flatMap(c => c.lines ?? Object.values(c.files ?? {}).flat());
+  });
+  const edges = ['  - RF-1 abc', '- RF-1 ab', '- RF-1 → TASK-12', '`RF-9` Exporta datos', '- [x] RNF-2: Cifra', '- RF-1 ñññ', 'RF-1\tGuardar', '- RF-1:', '- RF-1 — RF-2 — RF-3'];
+  const disagreements = [...lines, ...edges].filter(text => engineDefinition(text) !== spanishDefinition(text));
+  assert.deepEqual(disagreements, []);
+});
+
+test('the engine admission stays linear on long lines (review, after the gates)', async () => {
+  const { spanishDefinition: engineDefinition } = await import('../src/core/line-start.js');
+  const length = 200_000;
+  for (const text of [' '.repeat(length) + 'x', '- RF-1 ' + 'RF-2 '.repeat(length / 5), '- RF-1 ' + 'ab '.repeat(length / 3), '- **RF-1**' + ' '.repeat(length)]) {
+    const started = performance.now();
+    engineDefinition(text);
+    assert.ok(performance.now() - started < 1_000, text.slice(0, 20));
+  }
+});
