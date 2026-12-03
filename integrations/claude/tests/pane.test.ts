@@ -44,11 +44,21 @@ function stubHost(on: any, cli: (args: string[]) => unknown | Promise<unknown>, 
   on('ui.open', () => ({ value: undefined }));
   on('store.get', (_: unknown, e: { key: string }) => ({ value: saved.get(e.key) }));
   on('store.set', (_: unknown, e: { key: string; value: unknown }) => { saved.set(e.key, e.value); return { value: undefined }; });
-  on('process.run', (_: unknown, e: { argv: string[] }) => {
+  // The pane reads each evidence file whole (`discover <file> --json`). Unless a test answers it, the stub serves a
+  // file whose evidence lines are those of the last assessment. Reads are not recorded in `calls`.
+  let assessed: { findings?: { evidence: { path: string; line: number; text: string }[] }[] } = {};
+  on('process.run', async (_: unknown, e: { argv: string[] }) => {
     if (e.argv[1] === '--version') return ok('v22.20.0\n');
     const args = e.argv.slice(2);
-    calls.push(args);
-    return args[0] === 'features' ? ok(index) : cli(args);
+    if (args[0] === 'features') { calls.push(args); return ok(index); }
+    if (args[0] !== 'discover') calls.push(args);
+    const answer: any = await cli(args);
+    if (args[0] === 'analyze' && !answer.value.exitCode) assessed = JSON.parse(answer.value.stdout);
+    if (args[0] !== 'discover' || !String(answer.value.stderr).startsWith('unexpected')) return answer;
+    const path = args[1].slice(String((index as { root: string }).root).length + 1);
+    const lines: string[] = [];
+    for (const f of assessed.findings ?? []) for (const ev of f.evidence) if (ev.path === path) lines[ev.line - 1] = ev.text;
+    return ok({ name: path, artifacts: [{ path, content: Array.from(lines, line => line ?? '').join('\n') }] });
   });
   return calls;
 }
@@ -489,5 +499,79 @@ test('the replacement field is multiline beside the full current line, and a dra
   const refreshed = await field();
   expect(refreshed?.key).not.toBe(first!.key);
   expect(refreshed?.props.value).toBe(line);
+  await ui.unmount();
+});
+
+test('a line longer than the 300-character evidence is read whole before the field opens', async ($, on) => {
+  const whole = '- FR-001: ' + 'The system MUST keep each booking record readable and complete for the reviewer. '.repeat(4);
+  expect(whole.length).toBeGreaterThan(300);
+  let content = '# Booking\n\n\n\n' + whole + '\n';
+  const reads: string[][] = [];
+  stubHost(on, args => {
+    if (args[0] === 'analyze') return ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, whole.slice(0, 300))] });
+    if (args[0] === 'discover') { reads.push(args); return ok({ name: 'spec.md', artifacts: [{ path: 'spec.md', content }] }); }
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await until(() => reads.length > 0);
+  expect(reads[0]).toEqual(['discover', '/sample/specs/booking/spec.md', '--json']);
+  for (let i = 0; i < 100 && !(await replacementField(ui)); i++) await new Promise(done => setTimeout(done, 5));
+  expect((await replacementField(ui))?.props.value).toBe(whole);
+  expect(await ui.find({ type: 'Text', text: 'Current line 5: ' + whole })).toBeDefined();
+  await ui.unmount();
+
+  // A line that no longer starts with the evidence opens no field and says why.
+  content = '# Booking\n\n\n\n- FR-001: changed.\n';
+  await $.command.run({ command: 'spectorque', args: '' });
+  const stale = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  for (let i = 0; i < 100 && !(await stale.find({ type: 'Text', text: /Could not read the source line/ })); i++) await new Promise(done => setTimeout(done, 5));
+  expect(await stale.find({ type: 'Text', text: 'Could not read the source line: the line no longer matches the assessment. Refresh the analysis.' })).toBeDefined();
+  expect(await replacementField(stale)).toBeUndefined();
+  await stale.unmount();
+});
+
+test('the findings filter resets when a refresh leaves it empty, and changing it drops a pending proposal', async ($, on) => {
+  let findings = [coded('E2.1', 'warning', 'specs/booking/spec.md', 3), coded('I1.2', 'info', 'specs/booking/spec.md', 5)];
+  stubHost(on, args => {
+    if (args[0] === 'analyze') return ok({ ...report(null), findings });
+    if (args[0] === 'refine') return ok({ applied: false, proposal: { id: 'p1', path: 'specs/booking/spec.md', line: 5, original: 'FR-001: The system MUST be fast.', replacement: 'x', baseHash: 'a'.repeat(64) } });
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await ui.select({ key: 'finding-filter', value: 'p:I1.2' });
+  await propose(ui, 'FR-001: The system MUST respond. [NEEDS CLARIFICATION: limit?]');
+  expect(await ui.find({ key: 'apply' })).toBeDefined();
+  await ui.select({ key: 'finding-filter', value: 'all' });
+  expect(await ui.find({ key: 'apply' })).toBeUndefined();
+
+  await ui.select({ key: 'finding-filter', value: 'p:I1.2' });
+  findings = [coded('E2.1', 'warning', 'specs/booking/spec.md', 3), coded('E2.1', 'warning', 'specs/booking/spec.md', 4)];
+  await ui.press({ key: 'refresh' });
+  expect((await ui.find({ key: 'finding-filter' }))?.props.value).toBe('all');
+  expect((await ui.find({ key: 'finding-filter' }))?.props.label).toBe('Filter findings (2 of 2)');
+  expect((await ui.find({ key: 'next' }))?.props.dimColor).toBe(false);
+
+  // One finding: no filter control, and no hidden filter left behind.
+  findings = [coded('I1.2', 'info', 'specs/booking/spec.md', 5)];
+  await ui.press({ key: 'refresh' });
+  expect(await ui.find({ key: 'finding-filter' })).toBeUndefined();
+  await ui.unmount();
+});
+
+test('an applied change is reported even when the refreshed analysis fails', async ($, on) => {
+  let broken = false;
+  stubHost(on, args => {
+    if (args[0] === 'analyze') return broken ? fail('read limit exceeded') : ok(report(null));
+    if (args[0] === 'refine') return ok({ applied: false, proposal: { id: 'p1', path: 'specs/booking/spec.md', line: 5, original: 'FR-001: The system MUST be fast.', replacement: 'x', baseHash: 'a'.repeat(64) } });
+    if (args[0] === 'apply') { broken = true; return ok({ applied: true, id: 'p1' }); }
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await propose(ui, 'FR-001: The system MUST respond. [NEEDS CLARIFICATION: limit?]');
+  await ui.press({ key: 'apply' });
+  expect(await ui.find({ type: 'Text', text: 'Change applied. Analysis failed: read limit exceeded' })).toBeDefined();
   await ui.unmount();
 });

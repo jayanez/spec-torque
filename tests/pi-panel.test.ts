@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { registerHooks } from 'node:module';
+import { writeFileSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -114,5 +115,89 @@ test('Pi panel: a large work tree says why All documents is unavailable and filt
     assert.deepEqual(filtered.options, ['Changed on this branch', 'Filter features…', 'specs/013-feature']);
     assert.match(filtered.title, /1 of 15 features match «013»/);
     assert.match(findings.title, /Select finding/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('Pi panel: cancelled, unchanged and dismissed edits write nothing; a refreshed report and stale sources keep the loop', async () => {
+  const root = await repository(1);
+  try {
+    const spec = join(root, 'specs/001-feature/spec.md');
+    const pi = host(root, [
+      // Cancelled editor and an unchanged line go straight to the way back, without a decision.
+      pick(first), type('editor', undefined), pick('Back to findings'),
+      pick(first), type('editor', '- FR-001: The system MUST be fast.'), pick('Back to findings'),
+      // A dismissed decision keeps the file.
+      pick(first), type('editor', REPLACEMENT), pick(() => undefined), pick('Back to findings'),
+      // An external edit after the analysis: reported, analyzed again, back at the findings.
+      dialog => { writeFileSync(spec, SPEC + '\nAn external edit.\n'); return pick(first)(dialog); },
+      pick(() => undefined),
+    ]);
+    await pi.run();
+    assert.equal(pi.remaining(), 0, pi.notices.join('\n'));
+    assert.equal(await readFile(spec, 'utf8'), SPEC + '\nAn external edit.\n');
+    const methods = pi.dialogs.map(d => d.method === 'select' ? (d as { options: string[] }).options.join('|') : d.method);
+    assert.equal(methods.filter(m => m === 'Apply to file|Keep unchanged').length, 1, methods.join('\n'));
+    assert.deepEqual(methods.slice(0, 3), [methods[0], 'editor', 'Back to findings|Done']);
+    assert.deepEqual(methods.slice(3, 6), [methods[0], 'editor', 'Back to findings|Done']);
+    assert.match(String(pi.notices.at(-1) ?? ''), /Source changed since this assessment\. The findings were analyzed again\./);
+    assert.equal(pi.dialogs.filter(d => d.method === 'editor').length, 3, 'a stale source opens no editor');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('Pi panel: after Apply the list comes from the refreshed assessment, and a second edit of the same file is accepted', async () => {
+  const root = await repository(1);
+  try {
+    const pi = host(root, [
+      pick(first), type('editor', REPLACEMENT), pick('Apply to file'), pick('Back to findings'),
+      pick(first), type('editor', REPLACEMENT + ' Logged.'), pick('Keep unchanged'), pick('Done'),
+    ]);
+    await pi.run();
+    assert.equal(pi.remaining(), 0, pi.notices.join('\n') + JSON.stringify(pi.dialogs.at(-1)));
+    assert.ok(!pi.notices.some(notice => /Source changed|failed/.test(notice)), pi.notices.join('\n'));
+    const lists = pi.dialogs.filter(d => d.method === 'select' && /Select finding/.test(d.title)) as Extract<Dialog, { method: 'select' }>[];
+    assert.notDeepEqual(lists[1].options, lists[0].options);
+    assert.equal(await readFile(join(root, 'specs/001-feature/spec.md'), 'utf8'), '# Feature\n\n' + REPLACEMENT + '\n');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('Pi panel: the feature filter keeps its text on cancel, clears on empty input and can match nothing', async () => {
+  const root = await repository(13);
+  try {
+    const pi = host(root, [
+      pick('Filter features…'), type('input', '01'), pick('Filter features…'), type('input', undefined),
+      pick('Filter features…'), type('input', 'zzz'), pick('Filter features…'), type('input', ''), pick(() => undefined),
+    ]);
+    await pi.run();
+    assert.equal(pi.remaining(), 0);
+    const pickers = pi.dialogs.filter(d => d.method === 'select') as Extract<Dialog, { method: 'select' }>[];
+    // Twelve features or fewer need no filter; thirteen get one.
+    assert.ok(pickers[0].options.includes('Filter features…'));
+    assert.equal(pickers[1].options.filter(o => o.startsWith('specs/')).length, 5);
+    assert.deepEqual(pickers[2].options, pickers[1].options);
+    assert.deepEqual(pickers[3].options, ['All documents', 'Changed on this branch', 'Filter features…']);
+    assert.match(pickers[3].title, /0 of 13 features match «zzz»/);
+    assert.deepEqual(pickers[4].options, pickers[0].options);
+    assert.equal(pi.dialogs[3].method === 'input' && pi.dialogs[3].value, '01');
+  } finally { await rm(root, { recursive: true, force: true }); }
+  const twelve = await repository(12);
+  try {
+    const pi = host(twelve, [pick(() => undefined)]);
+    await pi.run();
+    assert.ok(!(pi.dialogs[0] as { options: string[] }).options.includes('Filter features…'));
+  } finally { await rm(twelve, { recursive: true, force: true }); }
+});
+
+test('Pi panel: a refused write says the file is unchanged and returns to the findings', async () => {
+  const root = await repository(1);
+  try {
+    const spec = join(root, 'specs/001-feature/spec.md');
+    const edited = SPEC + '\nAn external edit.\n';
+    const pi = host(root, [
+      pick(first), type('editor', REPLACEMENT), dialog => { writeFileSync(spec, edited); return pick('Apply to file')(dialog); }, pick('Back to findings'), pick(() => undefined),
+    ]);
+    await pi.run();
+    assert.equal(pi.remaining(), 0, pi.notices.join('\n'));
+    assert.match(pi.notices[0], /^Apply failed; the file is unchanged: /);
+    assert.equal(await readFile(spec, 'utf8'), edited);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

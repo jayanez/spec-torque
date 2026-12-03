@@ -129,8 +129,7 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     await expectArtifacts(initial.replace(originalLine, replacement));
     const updated = await analyze(selectFeature(await discoverWorkspace(workspace), booking));
     assert.equal(updated.decisions.length, 1);
-    await expectWidget(updated, booking);
-    await waitFor('Back to findings');
+    await waitFor('→ Back to findings', await expectWidget(updated, booking));
     terminal.write('\u0003');
     const handoff = spawnSync(process.execPath, ['--import', 'tsx',
       resolve('scripts/qualify-common-handoff.mjs'), workspace, '--feature', booking], {

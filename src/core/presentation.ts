@@ -130,16 +130,17 @@ export function presentation(locale: Language = 'en') {
      * Values: 'all', 'p:<practice>', 's:<severity>' or 'f:<path>'; `findingMatches` reads them.
      */
     findingFilters(a: { findings: readonly Finding[] }): { value: string; label: string }[] {
-      const counts = (key: (f: Finding) => string | undefined) => {
+      const byName = (x: string, y: string) => x < y ? -1 : x > y ? 1 : 0;
+      const counts = (key: (f: Finding) => string | undefined, order: (x: string, y: string) => number = byName) => {
         const seen = new Map<string, number>();
         for (const f of a.findings) { const k = key(f); if (k !== undefined) seen.set(k, (seen.get(k) ?? 0) + 1); }
-        return [...seen].sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0);
+        return [...seen].sort(([x], [y]) => order(x, y));
       };
       const rank = (severity: string) => ['error', 'warning', 'info'].indexOf(severity);
       return [
         { value: 'all', label: `${LABELS.allFindings} (${a.findings.length})` },
         ...counts(f => f.practiceId).map(([practice, count]) => ({ value: 'p:' + practice, label: text('byPractice', { practice, count }) })),
-        ...counts(f => f.severity).sort(([x], [y]) => rank(x) - rank(y)).map(([severity, count]) => ({ value: 's:' + severity, label: text('bySeverity', { severity, count }) })),
+        ...counts(f => f.severity, (x, y) => rank(x) - rank(y)).map(([severity, count]) => ({ value: 's:' + severity, label: text('bySeverity', { severity, count }) })),
         ...counts(f => f.evidence[0]?.path).map(([path, count]) => ({ value: 'f:' + path, label: text('byFile', { path, count }) })),
       ];
     },
