@@ -1154,7 +1154,7 @@ test('a failed read of the preselected feature keeps the preselection for Reload
 });
 
 // #177: the reviewer acts on a finding without scrolling back to the panel, at every layout width.
-test('Refine with evidence is in view after selecting the last finding of a long list', async ({ page, workspace }, testInfo) => {
+test('Refine with evidence is in view after selecting the last finding of a long list', async ({ page, workspace }) => {
   const lines = Array.from({ length: 40 }, (_, i) => `- FR-${String(i + 1).padStart(3, '0')}: The system MUST be fast for request ${i + 1}.`);
   await writeFile(join(workspace.root, 'spec.md'), '# Requests\n\n' + lines.join('\n') + '\n');
   await page.goto(workspace.url);
@@ -1165,16 +1165,28 @@ test('Refine with evidence is in view after selecting the last finding of a long
   await last.click();
   await expect(last).toHaveClass(/selected/);
   const review = page.locator('.review-panel');
+  const editor = page.getByRole('textbox', { name: 'Source text editor' });
   await expect(review.getByRole('heading', { name: 'Refine with evidence', exact: true })).toBeInViewport();
   await expect(review.getByRole('textbox', { name: 'Proposed replacement' })).toBeInViewport();
   await expect(review.getByRole('textbox', { name: 'Proposed replacement' })).toHaveValue(/FR-040/);
-  if ((testInfo.project.use.viewport?.width ?? 0) >= 1280) {
-    // The wide layout keeps the panel beside the list: the selected finding stays where the reviewer left it,
-    // and the source editor remains reachable inside the panel's own scroll.
+  // The evidence line is the selection in the editor and scrolled into its view, whichever way the panel was revealed.
+  expect(await editor.evaluate((node: HTMLTextAreaElement) => node.value.slice(node.selectionStart, node.selectionEnd))).toMatch(/^- FR-040:/);
+  expect(await editor.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await expect(editor).toBeFocused();
+  await expect(editor).toBeInViewport();
+  const viewport = page.viewportSize()!;
+  if (viewport.width > 1250) {
+    // The wide layout keeps the panel beside the list: the selected finding stays where the reviewer left it, and the
+    // panel content ends inside the window, so its own scroll reaches everything in it.
     await expect(last).toBeInViewport();
-    expect(await page.locator('.detail-content').evaluate(node => getComputedStyle(node).position)).toBe('sticky');
-    await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeFocused();
-    await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeInViewport();
+    const box = (await page.locator('.detail-content').boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  } else {
+    // Below the findings, the panel is brought to the top of the window, as far as the page can scroll: near the end
+    // of the page it starts in the upper half.
+    const top = (await page.locator('.detail-panel').boundingBox())!.y;
+    expect(top).toBeGreaterThanOrEqual(-2);
+    expect(top).toBeLessThan(viewport.height / 2);
   }
   // The existing focus moves still apply inside the panel.
   await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('- FR-040: The system MUST be [NEEDS CLARIFICATION: define fast] for request 40.');
@@ -1207,8 +1219,12 @@ for (const es of [false, true]) {
     await expect(page.locator('.findings-list')).toHaveCount(0);
     await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
     await expect(page.locator('.workspace-name strong')).toHaveText(es ? 'Proyecto local' : 'Local work tree');
-    await expect(page.getByRole('status')).not.toContainText(es ? 'Analizando' : 'Analyzing');
+    await expect(page.getByRole('status')).toContainText(es ? 'Aún no hay documentos cargados.' : 'No documents loaded yet.');
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+    // Reload reads nothing more: the empty state and the picker stay until a feature is chosen.
+    await page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true }).click();
+    await expect(picker).toBeVisible();
+    await expect(empty).toBeVisible();
     // Choosing a feature replaces the empty state with its assessment; the sample is not in History.
     await picker.fill('042');
     await page.getByRole('option', { name: 'specs/042-feature', exact: true }).click();
@@ -1218,3 +1234,67 @@ for (const es of [false, true]) {
     await expect(page.locator('.history-row')).toHaveCount(1);
   });
 }
+
+test('a large work tree without features to choose keeps the sample instead of an empty state that cannot be left', async ({ page, workspace }) => {
+  await mkdir(join(workspace.root, 'notes'), { recursive: true });
+  for (let i = 1; i <= 501; i++) await writeFile(join(workspace.root, 'notes', `note-${i}.md`), `# Note ${i}\n\nThe system MUST record note ${i}.\n`);
+  const indexed = page.waitForResponse('**/api/features');
+  await page.goto(workspace.url);
+  await indexed;
+  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toHaveCount(0);
+  await expect(page.getByText('No documents loaded yet.', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Assessment overview' })).toBeVisible();
+});
+
+async function largeTree(root: string) {
+  for (let i = 1; i <= 102; i++) {
+    const folder = join(root, 'specs', `${String(i).padStart(3, '0')}-feature`);
+    await mkdir(folder, { recursive: true });
+    for (const name of ['spec.md', 'plan.md', 'tasks.md', 'research-plan.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n`);
+  }
+}
+const chooseFeature = 'No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.';
+
+test('a large work tree opens its preselected feature on connect, not the empty state', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  await served(workspace.root, 'specs/042-feature', async url => {
+    await page.goto(url);
+    await expect(page.getByTitle('specs/042-feature/spec.md')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Assessment overview' })).toBeVisible();
+    await expect(page.getByText(chooseFeature)).toHaveCount(0);
+    await expect(page.locator('.workspace-name strong')).not.toHaveText('Local work tree');
+  });
+});
+
+test('a large work tree whose preselected feature is gone shows the empty state, not the sample', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  await served(workspace.root, 'specs/042-feature', async url => {
+    // 101 features and 505 documents remain: still too many to read at once.
+    await rm(join(workspace.root, 'specs/042-feature'), { recursive: true });
+    await page.goto(url);
+    await expect(page.getByRole('alert')).toContainText('specs/042-feature is no longer in this work tree.');
+    await expect(page.locator('main.analysis').getByText(chooseFeature)).toBeVisible();
+    await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+    // Reload reads nothing more and keeps the empty state and the picker.
+    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+    await expect(page.locator('main.analysis').getByText(chooseFeature)).toBeVisible();
+  });
+});
+
+test('an edit made before a large work tree is indexed is kept, with no empty state', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  let release!: () => void; const held = new Promise<void>(done => { release = done; });
+  await page.route('**/api/features', async route => { await held; await route.continue(); });
+  await page.goto(workspace.url);
+  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  await expect(editor).toHaveValue(/Room booking/);
+  await editor.press('End');
+  await editor.pressSequentially(' edited');
+  release();
+  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+  await expect(editor).toHaveValue(/ edited/);
+  await expect(page.getByText(chooseFeature)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Assessment overview' })).toBeVisible();
+});

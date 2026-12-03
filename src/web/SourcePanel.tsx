@@ -61,9 +61,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       const whole = fitsReadLimit(info) ? null : undefined;
       target = choice === null ? whole : choice !== undefined ? choice : info.changed ? CHANGED : (preselectionGone.current ? null : info.preselected) ?? whole;
       if (target === undefined) {
-        setLocalInfo(info); setLocalScope(undefined);
-        // On connect, the sample would read as this work tree's assessment (#177): show an empty state until a feature is chosen.
-        if (auto) onLoad({ name: '', artifacts: [] }, 'index', true);
+        setLocalInfo(info); setLocalScope(undefined); standIn(info);
         return;
       }
       const loaded = await api<ArtifactSet>(target === CHANGED ? 'workspace?changed=1' : target ? 'workspace?feature=' + encodeURIComponent(target) : 'workspace');
@@ -75,8 +73,15 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       if (request !== localRequest.current) return;
       if (info) setLocalInfo(info);
       if (choice === undefined && info?.preselected && target === info.preselected && e instanceof ApiError && e.reason === 'feature') preselectionGone.current = true;
+      if (info) standIn(info);
       onError(e);
     }
+  }
+  // #177: until a feature is chosen, an empty state stands in for a work tree too large to read at once, so the untouched
+  // sample is not read as its assessment. Offered only with the picker (more than one feature); `load` refuses it once
+  // anything else was loaded or work has started.
+  function standIn(info: LocalInfo) {
+    if (!fitsReadLimit(info) && info.features.length > 1) onLoad({ name: '', artifacts: [] }, 'index', true);
   }
   useEffect(() => { if (local) void loadLocal(undefined, true); }, [local]);
   const loadedFeatures = listFeatures(set.artifacts);

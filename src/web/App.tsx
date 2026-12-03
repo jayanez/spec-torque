@@ -28,6 +28,19 @@ function firstSource(artifacts: ArtifactSet['artifacts']): string {
   return (specs.find(a => /(?:^|\/)spec\.md$/i.test(a.path)) ?? specs[0] ?? artifacts[0])?.path ?? '';
 }
 
+// The rendered height of a textarea's text before `offset`, measured in a hidden copy with the same box and wrapping.
+function textHeight(node: HTMLTextAreaElement, offset: number): number {
+  const style = getComputedStyle(node); const mirror = document.createElement('div');
+  Object.assign(mirror.style, {
+    position: 'absolute', visibility: 'hidden', boxSizing: 'border-box', width: node.clientWidth + 'px', border: '0',
+    padding: style.padding, font: style.font, lineHeight: style.lineHeight, letterSpacing: style.letterSpacing,
+    tabSize: style.tabSize, whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
+  });
+  mirror.textContent = node.value.slice(0, offset);
+  document.body.append(mirror);
+  try { return mirror.offsetHeight - parseFloat(style.paddingBottom); } finally { mirror.remove(); }
+}
+
 export function App() {
   const [language, setLanguage] = useState<Language>('en');
   // Engine messages from their codes (98b, #98); assessments and exports keep the canonical English.
@@ -143,9 +156,9 @@ export function App() {
     if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(t(current.language, 'ui.app.confirmDiscardLoad'))) return false;
     localRead.current = localScope;
     setUndo([]); replaceSet(next); setSaved(kind === 'draft' ? undefined : next);
-    setDisk(kind === 'workspace'); setSample(kind === 'sample'); setAwaitingFeature(kind === 'index'); setSelected(firstSource(next.artifacts));
+    setDisk(kind === 'workspace' || kind === 'index'); setSample(kind === 'sample'); setAwaitingFeature(kind === 'index'); setSelected(firstSource(next.artifacts));
     setFinding(undefined); setProposalDirty(false); setReviewContext(context => context + 1);
-    setFeature(null); setError(undefined); setStatus(kind === 'index' ? undefined : 'ui.app.loaded');
+    setFeature(null); setError(undefined); setStatus(kind === 'index' ? 'ui.app.chooseFeature' : 'ui.app.loaded');
     if (!auto) setTab('analyze');
     return true;
   }
@@ -175,6 +188,8 @@ export function App() {
     // sits below the findings, bring the panel itself to the top so the editor and Refine with evidence are both visible.
     const content = detailContent.current; const sticky = content && getComputedStyle(content).position === 'sticky';
     node.focus({ preventScroll: !sticky }); node.setSelectionRange(start, start + (lines[reveal.line - 1]?.length ?? 0));
+    // Browsers differ on scrolling a textarea to its selection; place the evidence line a third of the way down.
+    node.scrollTop = Math.max(0, textHeight(node, start) - node.clientHeight / 3);
     if (!sticky) detailPanel.current?.scrollIntoView({ block: 'start' });
   }, [reveal]);
   function pickFinding(f: Finding) {
