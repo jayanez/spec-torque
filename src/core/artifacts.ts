@@ -12,6 +12,14 @@ const specKitDataModel = /(?:^|\/)specs\/\d{3}-[^/]+\/data-model\.md$/i;
 const specKitQuickstart = /(?:^|\/)specs\/\d{3}-[^/]+\/quickstart\.md$/i;
 // H7 (#79): a Spec Kit checklist reviews the feature's specification and cites its IDs.
 const specKitChecklist = /(?:^|\/)specs\/\d{3}-[^/]+\/checklists\/[^/]+\.md$/i;
+// H187 (#187): the plan's Phase 1 interface contracts (any depth under `contracts/`) and its Phase 0 research.
+const specKitContract = /(?:^|\/)specs\/\d{3}-[^/]+\/contracts\/(?:[^/]+\/)*[^/]+\.md$/i;
+const specKitResearch = /(?:^|\/)specs\/\d{3}-[^/]+\/research\.md$/i;
+/**
+ * H7a (#79), H187 (#187): documents whose lines are context evidence only, never requirements text or open decisions: a Spec
+ * Kit checklist reviews the specification, and research records decisions already taken and the clarifications it resolves.
+ */
+const contextOnly = (path: string) => specKitChecklist.test(path) || specKitResearch.test(path);
 const byName = /spec|requirement|prd|plan|design|task|todo|agents|claude|gemini|constitution|architecture|what|where|when|who|why|how/i;
 // H92 (#92): the template folders that Spec Kit (`.specify/`, with presets and extensions) and Spec Kitty (`.kittify/`,
 // with missions and their overrides) install, at any depth of the repository. Only these layouts: a `templates` folder
@@ -37,7 +45,9 @@ export function classifyPath(path: string, content = ''): PathClassification {
     : /(?:^|\/)(?:_bmad|_bmad-output)\//.test(lower) ? 'bmad'
     : mission || /(?:^|\/)\.kittify\//.test(lower) || /spec[- ]kitty/i.test(content.slice(0, 500)) ? 'spec-kitty'
     : /(?:^|\/)specs\/[^/]+\//.test(lower) || lower.includes('.specify/') ? 'spec-kit' : 'generic';
-  const role: Role = specKitChecklist.test(p) ? 'context'
+  // Path rules first: a Spec Kit checklist or research file is context, a contract a plan document, whatever its name.
+  const role: Role = contextOnly(p) ? 'context'
+    : specKitContract.test(p) ? 'plan'
     : /^(agents|claude|gemini|copilot-instructions)\.md$/.test(base) ? 'instructions'
     : (framework === 'spec-kitty' && kittyWorkPackage.test(p)) || (framework === 'bmad' && bmadTask.test(p)) ||
       /task|todo|work.?package/i.test(base) ? 'tasks'
@@ -67,7 +77,7 @@ export const isValidationGuide = (path: string) => specKitQuickstart.test(path.r
 export const isReviewChecklist = (path: string) => specKitChecklist.test(path.replaceAll('\\', '/'));
 /** What a document's lines may count for: requirements text, validation methods only, or context evidence only. */
 export type LineScope = 'all' | 'validation' | 'context';
-export const lineScope = (path: string): LineScope => isReviewChecklist(path) ? 'context' : isValidationGuide(path) ? 'validation' : 'all';
+export const lineScope = (path: string): LineScope => contextOnly(path.replaceAll('\\', '/')) ? 'context' : isValidationGuide(path) ? 'validation' : 'all';
 
 /**
  * H92 (#92), H153 (#153): whether a path is framework scaffolding, never discovered: a file or folder in a framework
@@ -89,7 +99,7 @@ export function isSpecCandidate(path: string, basenameOnly = false): boolean {
   const legacyPath = basenameOnly ? normalized.slice(normalized.lastIndexOf('/') + 1) : normalized;
   return /\.md$/i.test(normalized) && !isFrameworkTemplate(normalized) && (byName.test(legacyPath) || kittyWorkPackage.test(normalized) ||
     openSpecProposal.test(normalized) || bmadTask.test(normalized) || zeeContext.test(normalized) ||
-    specKitDataModel.test(normalized) || specKitQuickstart.test(normalized));
+    specKitDataModel.test(normalized) || specKitQuickstart.test(normalized) || specKitContract.test(normalized) || specKitResearch.test(normalized));
 }
 export async function contentHash(content: string): Promise<string> {
   const bytes = new TextEncoder().encode(content);
@@ -110,11 +120,22 @@ export function inFeatureScope(artifact: Scoped, feature: string): boolean {
   return (feature.replaceAll('\\', '/') + '/').startsWith(directoryOf(artifact.path));
 }
 
+/**
+ * A requested scope path in index form: `/`-separated, without `.` segments or empty, repeated or trailing slashes, so
+ * `./specs/`, `specs//001-x` and `specs\\001-x` name `specs/…` and `.` names the root (''). Callers reject `..` and absolute paths.
+ */
+export const scopePath = (path: string) => path.replaceAll('\\', '/').split('/').filter(segment => segment !== '' && segment !== '.').join('/');
+/** Whether a requested path names an indexed document, or a folder holding one; the root ('') always does. */
+export const holdsDocuments = (entries: readonly { path: string }[], path: string) => {
+  const p = scopePath(path);
+  return p === '' || entries.some(entry => entry.path === p || entry.path.startsWith(p + '/'));
+};
+
 /** Whether an artifact lies under one of the path prefixes, or is an active instruction file above one of them. */
 export function inPathScope(artifact: Scoped, prefixes: string[]): boolean {
   const path = artifact.path.replaceAll('\\', '/');
   return prefixes.some(prefix => {
-    const p = prefix.replaceAll('\\', '/').replace(/\/+$/, '');
+    const p = scopePath(prefix);
     if (p === '' || path === p || path.startsWith(p + '/')) return true;
     return artifact.role === 'instructions' && !artifact.archived && (p + '/').startsWith(directoryOf(path));
   });
