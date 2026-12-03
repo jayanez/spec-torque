@@ -39,9 +39,9 @@ test('negative markers use Unicode word boundaries and preserve duplicates', asy
 });
 
 // #175: what the guard accepts and refuses, as minimal pairs. `document` is the refined file; line 1 is edited.
-const accepts = (document: string, replacement: string) => () => createProposal('spec.md', document, 1, replacement, 'test');
+const accepts = (document: string, replacement: string) => createProposal('spec.md', document, 1, replacement, 'test');
 async function refuses(document: string, replacement: string, code: string, params: Record<string, string>) {
-  const original = document.split('\n')[0];
+  const original = document.split(/\r?\n/)[0];
   const expected = { code, params, message: render('en', `preservation.${code}`, params) };
   await assert.rejects(createProposal('spec.md', document, 1, replacement, 'test'), (error: unknown) => {
     assert.ok(error instanceof PreservationError);
@@ -53,11 +53,11 @@ async function refuses(document: string, replacement: string, code: string, para
 }
 
 test('a line without an ID may gain exactly one new requirement ID (EN and ES)', async () => {
-  await accepts('The system MUST log every request.\n- FR-001: The system MUST be fast.', 'REQ-033: The system MUST log every request.')();
-  await accepts('- El sistema DEBE registrar cada solicitud.\n- RF-001: El sistema DEBE responder.', '- RF-002: El sistema DEBE registrar cada solicitud.')();
-  await accepts('**The system MUST log.**', '**REQ-033: The system MUST log.**')();
+  await accepts('The system MUST log every request.\n- FR-001: The system MUST be fast.', 'REQ-033: The system MUST log every request.');
+  await accepts('- El sistema DEBE registrar cada solicitud.\n- RF-001: El sistema DEBE responder.', '- RF-002: El sistema DEBE registrar cada solicitud.');
+  await accepts('**The system MUST log.**', '**REQ-033: The system MUST log.**');
   // Its existing references stay; a new ID in the defining position is the line's own.
-  await accepts('The system MUST log per FR-001.\n- FR-001: Logs.', 'REQ-033: The system MUST log per FR-001.')();
+  await accepts('The system MUST log per FR-001.\n- FR-001: Logs.', 'REQ-033: The system MUST log per FR-001.');
 });
 
 test('a new ID is refused when it duplicates a defined ID, is not the line’s own, or is one of two', async () => {
@@ -72,27 +72,39 @@ test('a new ID is refused when it duplicates a defined ID, is not the line’s o
   await refuses('FR-001: The system MUST log.', 'fr-001: The system MUST log.', 'identifierRemoved', { token: 'FR-001' });
 });
 
+test('a line keeps its own ID, and a cited ID moved to the defining position must not duplicate one', async () => {
+  await refuses('FR-001: Depends on FR-002.\n- FR-002: x.', 'FR-002: Depends on FR-001.', 'identifierMoved', { token: 'FR-001' });
+  await refuses('RF-001: Depende de RF-002.\n- RF-002: x.', 'RF-002: Depende de RF-001.', 'identifierMoved', { token: 'RF-001' });
+  await refuses('The system MUST log per FR-001.\n- FR-001: Logs.', 'FR-001: The system MUST log per FR-001.', 'identifierDuplicate', { token: 'FR-001' });
+  await refuses('See FR-001 for details.\n- FR-001: Logs.', 'FR-001: See for details.', 'identifierDuplicate', { token: 'FR-001' });
+  await refuses('The system MUST log.\r\n- REQ-033: The system MUST be fast.\r\n', 'REQ-033: The system MUST log.', 'identifierDuplicate', { token: 'REQ-033' });
+  // A cited ID that no line defines may become the line's own.
+  await accepts('The system MUST log per FR-009.', 'FR-009: The system MUST log per FR-009.');
+});
+
 test('a reference to an ID defined in the document is not a changed identifier', async () => {
-  await accepts('The validation MUST pass.\n- FR-012: The form MUST validate.', 'The validation MUST pass (see FR-012).')();
-  await accepts('- SC-001: La validación DEBE pasar.\n- FR-012: El formulario DEBE validar.', '- SC-001: La validación DEBE pasar (ver FR-012).')();
+  await accepts('The validation MUST pass.\n- FR-012: The form MUST validate.', 'The validation MUST pass (see FR-012).');
+  await accepts('- SC-001: La validación DEBE pasar.\n- FR-012: El formulario DEBE validar.', '- SC-001: La validación DEBE pasar (ver FR-012).');
   await refuses('The validation MUST pass.\n- FR-012: The form MUST validate.', 'The validation MUST pass (see FR-013).', 'identifierAdded', { token: 'FR-013' });
   // A citation of the ID elsewhere is not a definition.
   await refuses('The validation MUST pass.\n- See FR-012 in plan.', 'The validation MUST pass (see FR-012).', 'identifierAdded', { token: 'FR-012' });
 });
 
 test('Markdown link and image targets are not compared; link text is', async () => {
-  await accepts('See 006 FR-121/122 for enrichment.', 'See [006 FR-121/122](../006-opensim-enrichment/spec.md#functional-requirements) for enrichment.')();
-  await accepts('Ver 006 FR-121/122.', 'Ver [006 FR-121/122](../006-x/spec.md) y ![diagrama](img/v2-007.png).')();
-  await accepts('The API MUST answer.', 'The API MUST answer ([guide](docs/must-read-2.md)).')();
+  await accepts('See 006 FR-121/122 for enrichment.', 'See [006 FR-121/122](../006-opensim-enrichment/spec.md#functional-requirements) for enrichment.');
+  await accepts('Ver 006 FR-121/122.', 'Ver [006 FR-121/122](../006-x/spec.md) y ![diagrama](img/v2-007.png).');
+  await accepts('The API MUST answer.', 'The API MUST answer ([guide](docs/must-read-2.md)).');
   await refuses('See 006 FR-121/122 for enrichment.', 'See [007 FR-121/122](../006-opensim-enrichment/spec.md) for enrichment.', 'quantityRemoved', { token: '006' });
+  // Prose in parentheses after `]` is not a link target.
+  await refuses('Data MUST NOT be kept [note](except 5 days).', 'Data MUST NOT be kept [note](except 9 days).', 'quantityRemoved', { token: '5 days' });
   await refuses('Ver [006 FR-121](../006-x/spec.md).', 'Ver [006 FR-122](../006-x/spec.md).', 'identifierRemoved', { token: 'FR-121' });
 });
 
 test('repeating a quantity or a modal already on the line is not a change; dropping one is', async () => {
   const source = '- La IP efectiva depende del ingress (#1001) y del SSR (#1002); mientras tanto el valor sigue siendo suplantable.';
-  await accepts(source, source + ' Criterio de cierre: registrar el estado de #1001 y #1002 por entorno.')();
-  await accepts('Users MAY export the table.', 'Users MAY export the table; validators MAY restate it.')();
-  await accepts('Los usuarios PUEDEN exportar en 5 minutos.', 'Los usuarios PUEDEN exportar en 5 minutos; los validadores PUEDEN repetirlo en 5 minutos.')();
+  await accepts(source, source + ' Criterio de cierre: registrar el estado de #1001 y #1002 por entorno.');
+  await accepts('Users MAY export the table.', 'Users MAY export the table; validators MAY restate it.');
+  await accepts('Los usuarios PUEDEN exportar en 5 minutos.', 'Los usuarios PUEDEN exportar en 5 minutos; los validadores PUEDEN repetirlo en 5 minutos.');
   await refuses('Retry 3 times and alert 3 admins.', 'Retry 3 times and alert admins.', 'quantityRemoved', { token: '3' });
   await refuses('The system MUST log and MUST alert.', 'The system MUST log and alert.', 'obligationRemoved', { token: 'MUST' });
   await refuses('The system MUST log.', 'The system MUST log within 2 seconds.', 'quantityAdded', { token: '2 seconds' });
@@ -100,38 +112,50 @@ test('repeating a quantity or a modal already on the line is not a change; dropp
 });
 
 test('a modal inside a clarification question is not a changed obligation', async () => {
-  await accepts('- Confirmar que el conjunto cubre todos los endpoints públicos.', '- Confirmar que el conjunto cubre todos los endpoints públicos. [NEEDS CLARIFICATION: ¿qué convención de identificadores debe aplicar?]')();
-  await accepts('- Confirm the set covers every public endpoint.', '- Confirm the set covers every public endpoint. [NEEDS CLARIFICATION: which ID convention must apply?]')();
+  await accepts('- Confirmar que el conjunto cubre todos los endpoints públicos.', '- Confirmar que el conjunto cubre todos los endpoints públicos. [NEEDS CLARIFICATION: ¿qué convención de identificadores debe aplicar?]');
+  await accepts('- Confirm the set covers every public endpoint.', '- Confirm the set covers every public endpoint. [NEEDS CLARIFICATION: which ID convention must apply?]');
+  // An unclosed marker is no question: its text stays compared.
+  await refuses('Users log in.', 'Users log in. [NEEDS CLARIFICATION: must they', 'obligationAdded', { token: 'MUST' });
+  // Numbers and negative words in a question are not quantities or prohibitions; IDs in one are still compared.
+  await accepts('Users MUST log in.', 'Users MUST log in. [NEEDS CLARIFICATION: are guests not included, or only 2 roles?]');
+  await refuses('Users MUST log in.', 'Users MUST log in. [NEEDS CLARIFICATION: same as FR-404?]', 'identifierAdded', { token: 'FR-404' });
   // Outside the question the modal still counts, and a modal cannot hide in one.
   await refuses('- Confirm the set covers every endpoint.', '- The set must cover every endpoint.', 'obligationAdded', { token: 'MUST' });
   await refuses('The system MUST log.', 'The system [NEEDS CLARIFICATION: MUST it log?] logs.', 'obligationRemoved', { token: 'MUST' });
 });
 
 test('a digit-bearing label is not a quantity, but an existing one is preserved', async () => {
-  await accepts('Choose a deployment option.', 'Choose a deployment option (C2).')();
-  await accepts('Elegir una opción de despliegue.', 'Elegir una opción de despliegue (C2).')();
-  await refuses('Sign tokens with SHA256.', 'Sign tokens with SHA512.', 'quantityRemoved', { token: 'SHA256' });
-  await refuses('Choose option C22.', 'Choose option C23.', 'quantityRemoved', { token: 'C22' });
+  await accepts('Choose a deployment option.', 'Choose a deployment option (C2).');
+  await accepts('Elegir una opción de despliegue.', 'Elegir una opción de despliegue (C2).');
+  await refuses('Sign tokens with SHA256.', 'Sign tokens with SHA512.', 'labelRemoved', { token: 'SHA256' });
+  await refuses('Choose option C22.', 'Choose option C23.', 'labelRemoved', { token: 'C22' });
   await refuses('Choose a deployment option.', 'Choose 2 deployment options.', 'quantityAdded', { token: '2' });
 });
 
 test('splitting a sentence keeps a negative clause when the new sentence has its own modal', async () => {
-  await accepts('Runs never overlap; a run MUST finish first.', 'Runs never overlap. A run MUST finish first.')();
-  await accepts('Runs MUST finish first; a run never overlaps.', 'Runs MUST finish first. A run never overlaps.')();
-  await accepts('Records are not shared, and the record MUST stay local.', 'Records are not shared. The record MUST stay local.')();
-  await accepts('Los registros no se comparten, y el registro DEBE quedar local.', 'Los registros no se comparten. El registro DEBE quedar local.')();
+  await accepts('Runs never overlap; a run MUST finish first.', 'Runs never overlap. A run MUST finish first.');
+  await accepts('Runs MUST finish first; a run never overlaps.', 'Runs MUST finish first. A run never overlaps.');
+  await accepts('Records are not shared, and the record MUST stay local.', 'Records are not shared. The record MUST stay local.');
+  await accepts('Los registros no se comparten, y el registro DEBE quedar local.', 'Los registros no se comparten. El registro DEBE quedar local.');
+  // A prohibition does not become a question or an exclamation.
+  await refuses('Data is never shared.', 'Data is never shared?', 'negativeChanged', { clause: 'Data is never shared.' });
+  await accepts('Records are not shared, and the record MUST stay local, and the log MUST rotate.', 'Records are not shared. The record MUST stay local. The log MUST rotate.');
+  await refuses('Records are not shared, and the record MUST stay local, unless archived.', 'Records are not shared. The record MUST stay local.', 'negativeChanged', { clause: 'Records are not shared, and the record MUST stay local, unless archived.' });
+  await refuses('El sistema nunca guarda nombres, y correos.', 'El sistema nunca guarda nombres. Los correos se guardan.', 'negativeChanged', { clause: 'El sistema nunca guarda nombres, y correos.' });
   // Joining sentences, or splitting off a part without its own modal, can change what the prohibition covers.
   await refuses('The system never stores names, and emails.', 'The system never stores names. Emails are kept.', 'negativeChanged', { clause: 'The system never stores names, and emails.' });
   await refuses('Runs never overlap. A run MUST finish first.', 'Runs never overlap, and a run MUST finish first.', 'negativeChanged', { clause: 'Runs never overlap.' });
 });
 
 test('a refusal names the negative clause that changed or was added', async () => {
+  const long = 'The client does not alter ' + 'the address '.repeat(40).trim() + '.';
+  await refuses('The client keeps the IP.', 'The client keeps the IP; ' + long, 'negativeAdded', { clause: long.slice(0, 199) + '…' });
   await refuses('The client keeps the IP.', 'The client keeps the IP; the client does not alter it.', 'negativeAdded', { clause: 'the client does not alter it.' });
   await refuses('FR-001: El sistema NO DEBE publicar datos.', 'FR-001: El sistema NO DEBE publicar errores.', 'negativeChanged', { clause: 'FR-001: El sistema NO DEBE publicar datos.' });
 });
 
 test('every refusal renders in English and Spanish with its token or clause', () => {
-  const codes = ['singleLine', 'empty', 'quantityAdded', 'quantityRemoved', 'obligationAdded', 'obligationRemoved', 'identifierAdded', 'identifierRemoved', 'identifierDuplicate', 'negativeChanged', 'negativeAdded'];
+  const codes = ['singleLine', 'empty', 'quantityAdded', 'quantityRemoved', 'labelRemoved', 'obligationAdded', 'obligationRemoved', 'identifierAdded', 'identifierRemoved', 'identifierMoved', 'identifierDuplicate', 'negativeChanged', 'negativeAdded'];
   for (const code of codes) {
     const params = { token: 'REQ-033', clause: 'never X' };
     const [en, es] = [render('en', `preservation.${code}`, params), render('es', `preservation.${code}`, params)];
@@ -140,7 +164,7 @@ test('every refusal renders in English and Spanish with its token or clause', ()
     else if (!['singleLine', 'empty'].includes(code)) assert.ok(en.includes('REQ-033') && es.includes('REQ-033'), code);
   }
   assert.equal(render('en', 'preservation.identifierAdded', { token: 'REQ-033' }), 'Preserve existing identifiers: REQ-033 was added.');
-  assert.throws(() => checkPreservation('a', 'b\nc'), { message: 'A proposal must replace a single line.' });
+  assert.throws(() => checkPreservation('a', 'b\nc', new Set()), { message: 'A proposal must replace a single line.' });
 });
 
 test('CLI refine, MCP propose_refinement and the workbench API give the same result', async t => {
