@@ -79,10 +79,15 @@ function checkRelativePaths(paths: string[] | undefined): void {
  */
 function checkExplicitScope(feature: string | null, paths: string[] | undefined, focus: string | null, entries: readonly { path: string }[]): void {
   checkRelativePaths(paths);
-  const folder = (scope: string) => { const prefix = scope.replaceAll('\\', '/').replace(/\/+$/, '') + '/'; return entries.some(entry => entry.path.startsWith(prefix)); };
+  const trimmed = (scope: string) => scope.replaceAll('\\', '/').replace(/\/+$/, '');
+  const folder = (scope: string) => { const prefix = trimmed(scope) + '/'; return entries.some(entry => entry.path.startsWith(prefix)); };
   // H92 (#92), H153 (#153): an explicit scope naming framework scaffolding would read nothing; say why.
   const template = [feature, ...(paths ?? []), focus].find(p => p && isFrameworkTemplate(p) && !folder(p));
   if (template) throw new Error(notAnalyzedReason(template));
+  // H187 (#187): a requested path with no indexed document would read only the instruction files above it; say so. The
+  // focus folder is implicit and keeps that reading. Why a document is not analyzed is #176.
+  const empty = paths?.find(p => trimmed(p) !== '' && !folder(p) && !entries.some(entry => entry.path === trimmed(p)));
+  if (empty !== undefined) throw new Error(`${empty} holds no analyzed document.`);
 }
 
 /**
