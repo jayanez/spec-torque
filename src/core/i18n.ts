@@ -97,10 +97,11 @@ export function render(locale: Language, key: string, params: MessageParams = {}
 
 /**
  * The display language for a host's locale signal (#166): a BCP 47 tag (`es-MX`), a POSIX locale (`es_ES.UTF-8`) or a
- * language name, as Claude Code's `language` setting holds it (`spanish`). Spanish when it names Spanish; anything else,
+ * language name, as Claude Code's free-text `language` setting holds it (`spanish`). Spanish when it names Spanish; anything else,
  * or nothing, is English, the default.
  */
 export function languageFor(signal: string | null | undefined): Language {
   const value = String(signal ?? '').trim().toLowerCase();
-  return /^es(?:[-_.@]|$)/.test(value) || /^(?:spanish|español|espanol)$/.test(value) ? 'es' : 'en';
+  // A language name may carry more words ("Spanish (Mexico)", "español latino"), so only its first word must name Spanish.
+  return /^es(?:[-_.@]|$)/.test(value) || /^(?:spanish|español|espanol)(?!\p{L})/u.test(value) ? 'es' : 'en';
 }

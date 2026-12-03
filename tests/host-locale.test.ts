@@ -11,8 +11,8 @@ const sample = () => analyze({ name: 'Sample', artifacts: [classifyArtifact('spe
 const index = { total: 2, limit: 500, features: [{ id: 'specs/001-a', layout: true }, { id: 'docs/notes', layout: false }] };
 
 test('languageFor reads Spanish from locale tags and language names; anything else is English', () => {
-  for (const tag of ['es', 'es-ES', 'es-419', 'ES_mx.UTF-8', 'es_ES@euro', 'spanish', 'Español', 'espanol']) assert.equal(languageFor(tag), 'es', tag);
-  for (const tag of [undefined, null, '', 'en-US', 'C', 'POSIX', 'japanese', 'fr', 'esperanto', 'est', 'eus']) assert.equal(languageFor(tag), 'en', String(tag));
+  for (const tag of ['es', 'es-ES', 'es-419', 'ES_mx.UTF-8', 'es_ES@euro', 'spanish', 'Español', 'espanol', 'Spanish (Mexico)', 'spanish, please', 'español latino']) assert.equal(languageFor(tag), 'es', tag);
+  for (const tag of [undefined, null, '', 'en-US', 'C', 'POSIX', 'japanese', 'fr', 'esperanto', 'est', 'eus', 'spanishy', 'españolito', 'not spanish']) assert.equal(languageFor(tag), 'en', String(tag));
 });
 
 test('systemLanguage: SPECTORQUE_LANGUAGE, then LC_ALL, LC_MESSAGES and LANG, then the Intl locale; the first one set decides', () => {
@@ -39,7 +39,12 @@ test('OpenCode and Pi: terminalSummary renders Spanish engine text, and English 
   assert.match(spanish[1], / hallazgos? · .* decisi(ón|ones) pendientes? · motor /);
   assert.ok(spanish.some(line => line.startsWith('Hallazgo 1 de ') && line.endsWith(' · ' + presentation('es').findingText(finding))), spanish.join('\n'));
   assert.ok(spanish.some(line => line.startsWith('E1  Sin ambigüedad')), spanish.join('\n'));
+  // Spanish titles are longer; the bars still start in one column.
+  const bars = spanish.filter(line => /^[A-Z]\d /.test(line)).map(line => line.search(/[●○]|no evaluada/));
+  assert.equal(new Set(bars).size, 1, spanish.join('\n'));
   assert.ok(!spanish.join('\n').includes(finding.message));
+  // A dimension this build does not name keeps its stored title.
+  assert.ok(terminalSummary({ ...a, dimensions: [{ ...a.dimensions[0], id: 'Z9', title: 'Custom' }] }, 'es').some(line => line.startsWith('Z9  Custom ')));
   // The assessment itself stays the canonical English record.
   assert.equal(finding.message, 'Unbounded wording: “fast”.');
 });

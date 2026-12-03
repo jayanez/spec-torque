@@ -112,13 +112,13 @@ export function activate(context: vscode.ExtensionContext) {
       void vscode.env.asExternalUri(vscode.Uri.parse(match[1])).then(uri => {
         if (disposed) return;
         const origin = new URL(uri.toString()).origin;
-        // The workbench opens in the editor's language; its own toggle still switches it.
+        // The workbench opens in the editor's language, in the tab and in the browser; its own toggle still switches it.
         const frame = new URL(uri.toString());
         frame.searchParams.set('lang', language);
         const src = frame.toString().replaceAll('&', '&amp;').replaceAll('"', '&quot;');
         // Offer the same loopback workbench outside the editor; the browser opens the address shown.
         void vscode.window.showInformationMessage(workbenchLine(uri.toString(), scope === 'all' ? null : label), 'Open in browser').then(choice => {
-          if (choice === 'Open in browser' && !disposed) void vscode.env.openExternal(vscode.Uri.parse(workbenchUrl(uri.toString())));
+          if (choice === 'Open in browser' && !disposed) void vscode.env.openExternal(vscode.Uri.parse(workbenchUrl(frame.toString())));
         });
         panel.webview.html = '<!doctype html><html lang="' + language + '"><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; frame-src ' + origin + '; style-src \'unsafe-inline\'"><style>html,body,iframe{width:100%;height:100%;margin:0;border:0}body{overflow:hidden}</style></head><body><iframe title="SpecTorque workbench" src="' + src + '"></iframe></body></html>';
       }, () => { fail(); stopChild(); });

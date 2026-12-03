@@ -29,7 +29,7 @@ const zip = resolve(zipPath);
 const bytes = await readFile(zip);
 const sha256 = createHash('sha256').update(bytes).digest('hex');
 const files = unzipSync(bytes);
-for (const name of ['.claude-plugin/plugin.json', '.mcp.json', 'hooks/hooks.json', 'hooks/register.js', 'hooks/text.js', 'dist/cli.js', 'dist/mcp.js', 'web-dist/index.html', 'skills/spec-review/SKILL.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']) {
+for (const name of ['.claude-plugin/plugin.json', '.mcp.json', 'hooks/hooks.json', 'hooks/register.js', 'hooks/text.js', 'dist/presentation.js', 'dist/cli.js', 'dist/mcp.js', 'web-dist/index.html', 'skills/spec-review/SKILL.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']) {
   assert.ok(files[name]?.length, 'Required archive entry: ' + name);
 }
 assert.ok(!Object.keys(files).some(name => name.startsWith('tests/')), 'Tests must not be packaged.');

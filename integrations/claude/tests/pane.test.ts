@@ -38,12 +38,12 @@ function refineOptions(args: string[]) {
 }
 
 // The pane's language signals (#166): Claude Code's `language` setting and the locale variables. English unless a test sets one.
-type Locale = { setting?: string; env?: Record<string, string> };
+type Locale = { setting?: string; env?: Record<string, string>; fail?: boolean };
 function stubHost(on: any, cli: (args: string[]) => unknown | Promise<unknown>, index: unknown = twoFeatures, locale: Locale = {}) {
   const calls: string[][] = [];
   const saved = new Map<string, unknown>();
-  on('settings.read', () => ({ value: locale.setting === undefined ? {} : { language: locale.setting } }));
-  on('env.get', (_: unknown, e: { name: string }) => ({ value: locale.env?.[e.name] }));
+  on('settings.read', () => { if (locale.fail) return { deny: 'settings unavailable' }; return { value: locale.setting === undefined ? {} : { language: locale.setting } }; });
+  on('env.get', (_: unknown, e: { name: string }) => { if (locale.fail) return { deny: 'environment unavailable' }; return { value: locale.env?.[e.name] }; });
   on('session.cwd', () => ({ value: '/sample' }));
   on('ui.open', () => ({ value: undefined }));
   on('store.get', (_: unknown, e: { key: string }) => ({ value: saved.get(e.key) }));
@@ -606,5 +606,24 @@ test('the pane stays in English by default, and an explicit non-Spanish language
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
   expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 open decisions · engine 0.1.9' })).toBeDefined();
   expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Select scope');
+  await ui.unmount();
+});
+
+test('a language signal that cannot be read leaves the pane open in English and says why', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { fail: true });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 open decisions · engine 0.1.9' })).toBeDefined();
+  expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Select scope');
+  expect(await ui.find({ type: 'Text', text: /^Could not read the language \(.*settings unavailable\); the pane may show English\.$/ })).toBeDefined();
+  await ui.unmount();
+});
+
+test('SPECTORQUE_LANGUAGE overrides the language setting', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { setting: 'english', env: { SPECTORQUE_LANGUAGE: 'es' } });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 decisiones pendientes · motor 0.1.9' })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /^Could not read the language/ })).toBeUndefined();
   await ui.unmount();
 });

@@ -10,7 +10,9 @@ export async function reviewWorkspace(root: string) { return analyze(await disco
 /** One bar per dimension: "E1  Explicit requirements        ●●○"; a dimension this build does not name keeps its stored title. */
 export function dimensionLines(a: Assessment, language: Language = 'en'): string[] {
   const title = (d: Assessment['dimensions'][number]) => language !== 'en' && hasMessage(language, 'dimension.' + d.id) ? label(language, 'dimension', d.id) : d.title;
-  return a.dimensions.map(d => `${d.id.padEnd(3)} ${title(d).padEnd(26)} ${d.score === null ? presentation(language).notAssessed : '●'.repeat(d.score) + '○'.repeat(3 - d.score)}`);
+  // Spanish titles run longer than English ones (C2 has 34 characters), so the bars line up after the longest.
+  const width = Math.max(26, ...a.dimensions.map(d => title(d).length));
+  return a.dimensions.map(d => `${d.id.padEnd(3)} ${title(d).padEnd(width)} ${d.score === null ? presentation(language).notAssessed : '●'.repeat(d.score) + '○'.repeat(3 - d.score)}`);
 }
 /** Title, summary, dimension bars and the first findings, for terminal hosts and the CLI, in a host's language. */
 export function terminalSummary(a: Assessment, language: Language = 'en'): string[] {

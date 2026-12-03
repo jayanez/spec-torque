@@ -225,6 +225,19 @@ for (const es of [false, true]) {
   });
 }
 
+// #166: VS Code opens the workbench with ?lang=<editor language>; the toggle still switches it.
+test('the workbench opens in the language a host asks for with ?lang=es, and its toggle switches back', async ({ page, workspace }) => {
+  await mkdir(join(workspace.root, 'specs', 'booking'), { recursive: true });
+  await writeFile(join(workspace.root, 'specs', 'booking', 'spec.md'), 'FR-001: The system MUST be fast.\n');
+  await page.goto(workspace.url + '/?lang=es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('button').filter({ hasText: 'Expresión sin límite: «fast».' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(page.getByRole('button').filter({ hasText: 'Unbounded wording: “fast”.' })).toBeVisible();
+  await page.goto(workspace.url);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
 test('reviewed disk writes reject stale sources and undo preserves external changes', async ({ page, workspace }) => {
   const dir = join(workspace.root, 'specs', 'booking');
   await mkdir(dir, { recursive: true });

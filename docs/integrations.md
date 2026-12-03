@@ -10,13 +10,13 @@ Each host shows the engine's text (summary, finding card, finding text and fix, 
 
 | Host | Signal, in order; the first one set decides | Why |
 |---|---|---|
-| VS Code | `vscode.env.language`, the editor's display language ([API](https://code.visualstudio.com/api/references/vscode-api#env.language)). The workbench in the editor tab opens with `?lang=es` or `?lang=en`; its language toggle still switches it. | VS Code restarts when its display language changes, so it is read once. |
-| Claude Code pane | `SPECTORQUE_LANGUAGE`; Claude Code's [`language` setting](https://code.claude.com/docs/en/settings-reference#language) (a language name such as `"spanish"`), read with `$.settings.read`; then `LC_ALL`, `LC_MESSAGES` and `LANG`, read with `$.env.get`. | Mods expose no locale of their own. A `language` set to another language keeps English even under a Spanish `LANG`. Read on each `/spectorque`. |
+| VS Code | `vscode.env.language`, the editor's display language ([API](https://code.visualstudio.com/api/references/vscode-api#env.language)). The workbench opens with `?lang=es` or `?lang=en`, in the editor tab and with **Open in browser**; its language toggle still switches it. | VS Code restarts when its display language changes, so it is read once. |
+| Claude Code pane | `SPECTORQUE_LANGUAGE`; Claude Code's [`language` setting](https://code.claude.com/docs/en/settings-reference#language) (a language name such as `"spanish"`), read with `$.settings.read`; then `LC_ALL`, `LC_MESSAGES` and `LANG`, read with `$.env.get`. | Mods expose no locale of their own. A `language` set to another language keeps English even under a Spanish `LANG`; a name with more words counts by its first (`"Spanish (Mexico)"`). Read when the session starts and on each `/spectorque`. A signal that cannot be read counts as unset, and the pane says so in a dimmed line. |
 | OpenCode | `SPECTORQUE_LANGUAGE`; `LC_ALL`, `LC_MESSAGES`, `LANG`; then the runtime's `Intl` locale. | The TUI plugin context has no locale ([`context.ts`](https://github.com/anomalyco/opencode/blob/dev/packages/plugin/src/tui/context.ts)), and Bun's `Intl` reports `en-US` whatever the system says ([F16](https://github.com/anomalyco/opencode/blob/dev/packages/cli-rs/parity/deviations/F16-plugin-locale.md)). Read when the plugin loads. |
 | Pi and ThinkRail | The same as OpenCode. | Pi's extension API has no locale ([`types.ts`](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/extensions/types.ts)). Read on each `/spectorque`, headless reports included. |
 | Codex Desktop | The viewer's `hostContext.locale`, else the browser language. | Unchanged. |
 
-`SPECTORQUE_LANGUAGE=es` (or `en`) chooses explicitly where a host reads the environment. The common workbench opened from a browser starts in English unless its address carries `?lang=es`. Mocked host tests cover the choice; interactive acceptance in each host is pending ([compatibility](compatibility.md#host-language-166)).
+`SPECTORQUE_LANGUAGE=es` (or `en`) chooses explicitly where a host reads the environment. GNU `LANGUAGE` is not read. The common workbench opened from a browser starts in English unless its address carries `?lang=es`. Mocked host tests cover the choice; interactive acceptance in each host is pending ([compatibility](compatibility.md#host-language-166)).
 
 ## MCP and skills
 

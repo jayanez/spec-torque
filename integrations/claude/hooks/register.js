@@ -17,18 +17,22 @@ let error = '';
 const modulePath = decodeURIComponent(new URL('../dist/cli.js', import.meta.url).pathname);
 const cli = /^\/[A-Za-z]:/.test(modulePath) ? modulePath.slice(1) : modulePath;
 const message = e => String(e?.message || e);
-// The pane's text, in the user's language: chosen on each /spectorque run (#166).
+// The pane's text, in the user's language: chosen when the session starts (a reload included) and on each /spectorque (#166).
 let view = presentation('en');
+// Why the language could not be read, shown dimmed; empty when every signal was read.
+let languageNote = '';
 const scopeLabel = value => labelScope(value, view.LABELS);
 // SPECTORQUE_LANGUAGE chooses explicitly; then Claude Code's `language` setting (a language name such as "spanish");
 // then the locale variables, as POSIX reads them. The first one set decides; English otherwise. Mods expose no locale
-// of their own, and a signal that cannot be read counts as unset: the pane still opens, in English at worst.
-async function paneLanguage($) {
-  const env = pending => pending.catch(() => undefined);
-  const setting = await $.settings.read({ key: 'language' }).catch(() => undefined);
-  const signals = [await env($.env.get('SPECTORQUE_LANGUAGE')), typeof setting === 'string' ? setting : undefined,
-    await env($.env.get('LC_ALL')), await env($.env.get('LC_MESSAGES')), await env($.env.get('LANG'))];
-  return languageFor(signals.find(value => value?.trim()));
+// of their own. A signal that cannot be read counts as unset, so the pane still opens, in English at worst, and says why.
+async function chooseLanguage($) {
+  const failures = [];
+  const read = async call => { try { return await call(); } catch (e) { failures.push(message(e)); return undefined; } };
+  const setting = await read(() => $.settings.read({ key: 'language' }));
+  const signals = [await read(() => $.env.get('SPECTORQUE_LANGUAGE')), typeof setting === 'string' ? setting : undefined,
+    await read(() => $.env.get('LC_ALL')), await read(() => $.env.get('LC_MESSAGES')), await read(() => $.env.get('LANG'))];
+  view = presentation(languageFor(signals.find(value => value?.trim())));
+  languageNote = failures.length ? 'Could not read the language (' + failures[0] + '); the pane may show English.' : '';
 }
 async function checkNode($) {
   let output;
@@ -172,6 +176,7 @@ async function openWorkbench($) {
 }
 export function register(on) {
   on('session.start', async ($, e, next) => {
+    await chooseLanguage($);
     await $.command.register({ name: PANE, description: 'Review specification quality and evidence', argumentHint: '[feature | folder | --changed [base]]' });
     return next(e);
   });
@@ -184,7 +189,7 @@ export function register(on) {
     return next(e);
   });
   on('command.run', { command: PANE }, async ($, e) => {
-    view = presentation(await paneLanguage($));
+    await chooseLanguage($);
     if (e.args?.trim()) {
       // Resolve the arguments against a fresh index of the session's work tree.
       try { await checkNode($); index = await run($, ['features', '--json'], await $.session.cwd()); await refresh($, parseArgs(e.args)); }
@@ -306,6 +311,7 @@ export function register(on) {
       if (details.length) children.push(Text({ dimColor: true, children: [details.join(' · ')] }));
     }
     if (workbenchNote) children.push(Text({ children: [workbenchNote] }));
+    if (languageNote) children.push(Text({ dimColor: true, wrap: 'wrap', children: [languageNote] }));
     children.push(Text({ children: [view.DISCLAIMER + ' No model is called by this pane.'] }));
     return Box({ flexDirection: 'column', rowGap: 1, children });
   });
