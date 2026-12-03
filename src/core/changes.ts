@@ -6,7 +6,7 @@
  * says, so a change to it bumps `ENGINE_VERSION`, like a rule change in `analyze.ts` (docs/releases.md).
  */
 import { analyze, ENGINE_VERSION, RUBRIC_VERSION } from './analyze.js';
-import { byCodePoint, isReviewChecklist } from './artifacts.js';
+import { byCodePoint, lineScope } from './artifacts.js';
 import { definingPosition } from './line-start.js';
 import { isOwnSpec, qualifierOf, textBefore } from './references.js';
 import type { Artifact, ArtifactSet, ChangeCheck, ChangeContext, ChangeReport, ChangeScope, Citation, CitationForm, DefinitionChange, DefinitionChangeKind, DefinitionSide, Finding } from './types.js';
@@ -62,8 +62,8 @@ function linesOf(content: string): string[] {
   if (lines.at(-1) === '') lines.pop();
   return lines;
 }
-/** Documents whose lines are counted and checked: active ones, without Spec Kit checklists (review context, H7a). */
-const countable = (set: ArtifactSet) => set.artifacts.filter(artifact => !artifact.archived && !isReviewChecklist(artifact.path));
+/** Documents whose lines are counted and checked: active ones, without context-only documents (Spec Kit checklists, H7a, and research, H187). */
+const countable = (set: ArtifactSet) => set.artifacts.filter(artifact => !artifact.archived && lineScope(artifact.path) !== 'context');
 
 // ---- Definitions ----
 

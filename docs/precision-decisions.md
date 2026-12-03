@@ -2276,6 +2276,66 @@ citations, and `RF-01a`.
 `docs/rubric.md` updated. No rule, threshold, query, seed or label was changed after the candidate existed. #171 stays open for the
 owner (ranges are #173; a defining-position admission for `RF`/`RNF` is a separate hypothesis).
 
+### H187: Spec Kit contracts and research are read with the feature — **holds; lands in engine 0.1.26**
+
+Tracking: [#187](https://github.com/jayanez/spec-torque/issues/187). Pre-registered in [docs/precision-h187.md](precision-h187.md) (frozen in
+`d2a682f` before the candidate, with Amendment H187-1: roots, judge and twins). Found in the #8 pilot (sessions F and G, 0.3.1).
+Engine slot 1 of the post-pilot wave (#154), before #176. A `develop`-only change for 0.4.0: no 0.3.2 backport.
+- Baseline B187 = `develop` at `ef275c8` (engine 0.1.25). Candidate `11f9ffb` (engine 0.1.26); review fixes `6dd213b` and `1c8a777`
+  (path scopes, change report, Claude pane; no assessment change), judge fixes `9818c3d` (Amendment H187-2).
+- **Design.** How the roles feed the practices was read from `analyze.ts` and `catalog.ts`: C2.4 reads plan lines only and the E1.2,
+  E1.4, E2.1, I1.2 and I2.2 ratios read spec requirement lines only, so a `context` document (`data-model.md`, `quickstart.md`) never
+  supplies C2.4 or E1.2 evidence. Evidence must cite a document and a line (CONSTITUTION §3), so a contract can supply C2.4 evidence
+  only with a role C2.4 reads. **Contracts are plan documents** by path (Spec Kit writes them in the plan's Phase 1), whatever their
+  file name: they count toward the score through the plan-role practices (C2.4, C2.1, C1.2, I2.4, I3.2 and the reference practices)
+  and never toward the spec ratios; a bound stated only in a contract does not make E1.2 `supported`. **Research is context** with
+  context-only lines (as checklists, H7a): it counts through the all-role practices and is never requirements text, an open decision
+  or a change-report check. Alternatives not taken: `context` for contracts (no C2.4 evidence, the issue's gap stays), `spec` (their
+  modal lines would enter the spec ratios and raise `missing-identifier` warnings), a new role (a schema change for every host).
+- **R4.** A requested path with no indexed document fails with `<path> holds no analyzed document.` (`ScopeError`, reason `path`). The
+  focus folder keeps its implicit reading; the Claude pane now reads its focus implicitly rather than as `--path`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, suites | holds: 16 of 16 EN/ES twins (all 16 fail on B187, at the assertion the policy changes); 9 review tests; `npm run check` (525 tests: 520 pass, 5 skipped, 0 fail), `npm run package:integrations` and `claude plugin test integrations/claude` (15 pass) |
+| 2. History | holds: 716 historical predictions unchanged (0 of 36 observations, 0 of 220 metric groups; the corpus has no `contracts/` or `research.md`, so this says nothing about the change); `replay.ts synthetic` 0 rows changed, 0 regressions |
+| 3. Earlier Spec Kit roots | holds: 30 roots, 1,126 features (1,098 name-free, 28 renamed), 631 changed, **0 violations**, 0 invalid evidence, no feature added or removed, no dimension score or total lowered. Same result with the fixed judge (Amendment H187-2) |
+
+**Measured effect (gate 3).** 1,254 documents newly read (711 contracts, 543 research files) in 19 roots. Name-free features (607 changed):
+C2.4 `missing`→`partial` 54 and `unknown`→`partial` 3 (499 new C2.4 evidence lines, all on contract lines), E2.3 30, E1.1 21, P2.5 21, P1.4 20,
+E2.2 17, I1.3 10, E3.3 9, I2.3 5 `missing`→`partial`; C2.1 11 and C2.4 8 `unknown`→`missing` where contracts bring the first plan document;
+386 findings added on contract lines (line rules on their modal lines, references), 0 removed; 1 decision added; 1,280 traceability edges added,
+none removed. The total rose in 58 features. Renamed features (24 changed, contracts that B187 read by name as spec or tasks): 45 findings
+added and 52 removed, and practices moved both ways (E1.2 and P2.3 `partial`→`missing` once each, E1.4 `partial`→`supported` once, C1.3, C2.2
+and C2.3 `missing`→`unknown` where a `tasks-…` contract was the only task document).
+
+**Branch review** (code review, simplification, test and silent-failure review, and an independent reviewer that had not seen the design;
+agent sessions). Fixed:
+- *Host regression:* a host opened in a folder with no document failed, because hosts pass their focus folder as an explicit path; the
+  focus keeps its reading, and the Claude pane analyzes its focus implicitly (`1c8a777`, mod test updated).
+- `./specs`, `specs//001-x` and `.` were rejected as holding no document; requested paths are read in index form (`scopePath`), in the
+  reason and in `inPathScope`.
+- Research lines were change-report checks; the report now skips context-only documents, as it skipped checklists.
+- A remembered host folder with no document now falls back to the default scope (library hosts; the Claude pane keeps its own copy).
+- The reason is a `ScopeError` (`path`), so the workbench server reports it with a reason.
+- Judge: Amendment H187-2. One `holdsDocuments` and one context-only predicate (simplification).
+
+Recorded, not changed:
+- E1.2 clarification guidance reads contract lines as it reads any plan line (R2), so a contract with another bound can make it decline
+  with `conflicting-evidence`.
+- A contract named like an instruction file (`contracts/AGENTS.md`) is a plan document; a `contracts/README.md` is read too.
+- The GitHub source's folder argument gives no "holds no analyzed document" reason (#176); the reason is English only, like the other scope
+  errors; a requested path equal to the focus is exempt even when typed.
+- The judge keeps its own multiset and evidence helpers (a frozen harness is not refactored); the efficiency pass found no cost that
+  matters at 25,000 entries (`inPathScope` normalizes each prefix per entry).
+
+**Known limits.** `data-model.md` stays context and supplies no C2.4 evidence (a separate hypothesis). The roots are earlier sets chosen for
+H6/H7, not a fresh set; no blind labels were run (no model call was authorized), so the new C2.4 evidence is counted, not adjudicated. A
+feature folder that is not `specs/<NNN-name>/` is not covered (#176).
+
+**Decision.** H187 holds every gate and lands: `ENGINE_VERSION` 0.1.26, with the README and `docs/rubric.md` engine badges,
+`docs/architecture.md`, `docs/es.md` and `CHANGELOG.md` updated. No rule, prediction or gate was changed after the candidate existed.
+
 ### H63: exceptional scenarios for E3.3 — **stops before the candidate (Spanish power below the floor)**
 
 Tracking: [#63](https://github.com/jayanez/spec-torque/issues/63). Pre-registered in [docs/precision-h63.md](precision-h63.md)
@@ -2302,7 +2362,7 @@ and the opening rule stops H63 without widening the selection again (owner decis
 English was not measured, so this record says nothing about the rule's English precision. The Spanish count is bounded by the code-search limit as well as by the data: about half of the Spanish
 code results were never served, a recorded limit.
 
-**Decision.** H63 stops under its stop rule: `ENGINE_VERSION` stays 0.1.25 and E3.3 is unchanged. Proposed: #63 closes with
+**Decision.** H63 stops under its stop rule: it changes no engine code or `ENGINE_VERSION`, and E3.3 is unchanged. Proposed: #63 closes with
 this limit. A heading-and-steps exceptional scenario (`WHEN …` / `THEN …` with the cue in the title or the condition) still
 gets no E3.3 signal, and E3.3 stays capped at `partial`, so the gap only ever costs a `missing` where a `partial` was due. Any
 later attempt needs a Spanish source the frozen rule can reach 100 lineages in, for example the owner accepting more licences

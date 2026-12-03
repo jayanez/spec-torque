@@ -201,7 +201,8 @@ test('large work trees wait for a feature, filter the list and accept command ar
 test('a subfolder session focuses its folder and the last scope is remembered per work tree', async ($, on) => {
   const calls = stubHost(on, args => args[0] === 'analyze' ? ok(report(null)) : fail('unexpected'), { ...twoFeatures, focus: 'specs/payments' });
   await $.command.run({ command: 'spectorque', args: '' });
-  expect(calls.at(-1)).toEqual(['analyze', '/sample', '--json', '--path', 'specs/payments']);
+  // The focus folder is read implicitly from the session folder (#187), so a folder with no document keeps its reading.
+  expect(calls.at(-1)).toEqual(['analyze', '--json']);
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
   await ui.select({ key: 'scope', value: 'f:specs/booking' });
   await until(lastIs(calls, ['analyze', '/sample', '--json', '--feature', 'specs/booking']));
