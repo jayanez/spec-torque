@@ -1,4 +1,4 @@
-import { ALL, CHANGED, DISCLAIMER, dimensionsLine, featureLabel, findingCard, replacementLabel, scopeArgs, scopeLabel, scopeValue, summaryLine, titleLine, valueScope, workbenchScope, workbenchUrl } from './text.js';
+import { ALL, CHANGED, DISCLAIMER, currentLine, dimensionsLine, featureLabel, findingCard, findingFilterLabel, findingFilters, findingMatches, replacementLabel, scopeArgs, scopeLabel, scopeValue, summaryLine, titleLine, valueScope, workbenchScope, workbenchUrl } from './text.js';
 
 const PANE = 'spectorque';
 const SHOWN = 12;
@@ -8,6 +8,8 @@ let index;
 // { kind: 'all' } | { kind: 'feature', id } | { kind: 'path', path } | { kind: 'changed', base? }
 let scope;
 let filter = '';
+// Findings filter: 'all', 'p:<practice>', 's:<severity>' or 'f:<path>'; Previous/Next move inside it.
+let findingFilter = 'all';
 let selected = 0;
 let proposal;
 let error = '';
@@ -32,6 +34,31 @@ async function run($, args, cwd) {
 let generation = 0;
 // The CLI reports the shared read limit with the index.
 const fits = () => index && index.total <= index.limit;
+// Indexes of the findings the filter shows, in assessment order.
+const visible = () => assessment?.findings.flatMap((f, i) => findingMatches(f, findingFilter) ? [i] : []) ?? [];
+// Re-select the first finding the filter shows when the current one is hidden.
+function reselect() { const shown = visible(); if (!shown.includes(selected)) selected = shown[0] ?? 0; }
+// Evidence text is a citation, cut by the engine; the field starts from the source line, read once per file and
+// assessment (cleared on refresh), as Pi does. A stale source is still refused by `refine --expect-hash`.
+const sources = new Map();
+async function loadSource($, request, path) {
+  sources.set(path, { pending: true });
+  let entry;
+  try { entry = { lines: (await run($, ['discover', index.root + '/' + path, '--json'])).artifacts[0].content.split(/\r?\n/) }; }
+  catch (e) { entry = { failed: 'Could not read the source line: ' + message(e) }; }
+  if (request !== generation) return;
+  sources.set(path, entry);
+  $.ui.invalidate('ui.render');
+}
+// The source line for a finding's evidence: { text }, { failed } or undefined while it is read.
+function sourceLine($, ev) {
+  const entry = sources.get(ev.path);
+  if (!entry) loadSource($, generation, ev.path);
+  if (!entry || entry.pending) return undefined;
+  if (entry.failed) return entry;
+  const text = entry.lines[ev.line - 1];
+  return typeof text === 'string' && text.startsWith(ev.text) ? { text } : { failed: 'Could not read the source line: the line no longer matches the assessment. Refresh the analysis.' };
+}
 const storeKey = () => 'scope:' + index.root;
 // `/spectorque specs/001-x`, `/spectorque docs/specs` or `/spectorque --changed [base]` narrow the scope.
 function parseArgs(text) {
@@ -50,6 +77,7 @@ async function defaultScope($) {
   if (fits()) return { kind: 'all' };
   return index.features.length === 1 ? { kind: 'feature', id: index.features[0].id } : undefined;
 }
+// Returns the failure message when this refresh fails, so a caller can add what already happened.
 async function refresh($, requested) {
   const request = ++generation;
   proposal = undefined;
@@ -69,11 +97,16 @@ async function refresh($, requested) {
     const focused = target.kind === 'path' && index.focus && target.path === index.focus;
     const result = await run($, focused ? ['analyze', '--json'] : ['analyze', index.root, '--json', ...scopeArgs(target)], cwd);
     if (request !== generation) return;
-    assessment = result; selected = 0; proposal = undefined; error = '';
+    assessment = result; proposal = undefined; error = ''; sources.clear();
+    // A filter that matches nothing would hide every finding, and with one finding its control is not shown.
+    if (result.findings.length < 2 || !visible().length) findingFilter = 'all';
+    selected = visible()[0] ?? 0;
     await $.store.set(storeKey(), target).catch(() => {});
   } catch (e) {
     if (request !== generation) return;
     assessment = undefined; proposal = undefined; error = 'Analysis failed: ' + message(e);
+    $.ui.invalidate('ui.render');
+    return error;
   }
   $.ui.invalidate('ui.render');
 }
@@ -174,7 +207,6 @@ export function register(on) {
         if (!scope && !fits()) children.push(Text({ children: ['This work tree has ' + index.total + ' documents, more than ' + index.limit + ' analyzed at once. Choose a feature, or run /spectorque <feature | folder | --changed>.'] }));
       }
     }
-    if (error) children.push(Text({ children: [error] }));
     // Summary and dimensions, then the selected finding's card.
     if (assessment) {
       children.push(Text({ children: [summaryLine(assessment)] }));
@@ -182,40 +214,57 @@ export function register(on) {
       if (!finding) children.push(Text({ children: ['No rule findings in this scope.'] }));
     }
     if (finding && ev) {
-      const last = assessment.findings.length - 1;
-      const move = to => () => { if (to === selected) return; selected = to; proposal = undefined; error = ''; redraw(); };
+      const shown = visible(), position = shown.indexOf(selected);
+      const move = to => () => { if (to === undefined || to === selected) return; selected = to; proposal = undefined; error = ''; redraw(); };
       children.push(Text({ children: [findingCard(assessment, selected).join('\n')] }));
-      // Mods Buttons have no disabled state: at either end the button is dimmed and does nothing.
-      children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
-        Button({ key: 'previous', label: 'Previous', dimColor: selected === 0, onPress: move(Math.max(0, selected - 1)) }),
-        Button({ key: 'next', label: 'Next', dimColor: selected === last, onPress: move(Math.min(last, selected + 1)) }),
-      ] }));
-      children.push(Input({ key: 'replacement-' + selected, label: replacementLabel(ev.line), value: ev.text, submitLabel: 'Review change', onSubmit: async replacement => {
-        // Drop a proposal whose assessment or selected finding changed meanwhile.
-        const request = generation, at = selected;
-        const current = () => request === generation && at === selected;
-        let result, failure;
-        try {
-          const root = index.root;
-          const source = assessment.artifacts.find(a => a.path === ev.path);
-          if (!source) throw new Error('Evidence source is not in this assessment. Refresh the analysis.');
-          result = (await run($, ['refine', root + '/' + ev.path, '--root', root, '--line', String(ev.line), '--replacement=' + replacement, '--expect-hash', source.hash])).proposal;
-        } catch (e) { failure = 'Proposal failed: ' + message(e); }
-        if (!current()) return;
-        proposal = result; error = failure ?? '';
-        redraw();
+      if (assessment.findings.length > 1) children.push(Select({ key: 'finding-filter', label: findingFilterLabel(shown.length, assessment.findings.length), value: findingFilter, options: findingFilters(assessment), onSelect: value => {
+        findingFilter = value; reselect();
+        proposal = undefined; error = ''; redraw();
       } }));
+      // Mods Buttons have no disabled state: at either end of the filtered list the button is dimmed and does nothing.
+      children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
+        Button({ key: 'previous', label: 'Previous', dimColor: position <= 0, onPress: move(shown[position - 1]) }),
+        Button({ key: 'next', label: 'Next', dimColor: position === shown.length - 1, onPress: move(shown[position + 1]) }),
+      ] }));
+      const line = sourceLine($, ev);
+      if (line?.failed) children.push(Text({ children: [line.failed] }));
+      // The field opens only on the whole source line, so a submitted draft never drops the line's end.
+      if (line?.text !== undefined) {
+        // The terminal field is narrow and VS Code ignores rows, so the whole current line is shown wrapped above it.
+        children.push(Text({ wrap: 'wrap', children: [currentLine(ev.line, line.text)] }));
+        // Keyed by assessment and finding, so a draft never carries over to another finding or a refreshed assessment.
+        children.push(Input({ key: 'replacement-' + generation + '-' + selected, label: replacementLabel(ev.line), value: line.text, rows: 4, submitLabel: 'Review change', onSubmit: async replacement => {
+          // Drop a proposal whose assessment or selected finding changed meanwhile.
+          const request = generation, at = selected;
+          const current = () => request === generation && at === selected;
+          let result, failure;
+          try {
+            const root = index.root;
+            const source = assessment.artifacts.find(a => a.path === ev.path);
+            if (!source) throw new Error('Evidence source is not in this assessment. Refresh the analysis.');
+            result = (await run($, ['refine', root + '/' + ev.path, '--root', root, '--line', String(ev.line), '--replacement=' + replacement, '--expect-hash', source.hash])).proposal;
+          } catch (e) { failure = 'Proposal failed: ' + message(e); }
+          if (!current()) return;
+          proposal = result; error = failure ?? '';
+          redraw();
+        } }));
+      }
     }
     if (proposal) {
-      children.push(Text({ children: ['Before: ' + proposal.original + '\nAfter: ' + proposal.replacement] }));
+      children.push(Text({ wrap: 'wrap', children: ['Before: ' + proposal.original + '\nAfter: ' + proposal.replacement] }));
       children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
         Button({ key: 'apply', label: 'Apply reviewed change', onPress: async () => {
-          try { await run($, ['apply', '--root', index.root, '--proposal', JSON.stringify(proposal), '--apply']); await refresh($); }
-          catch (e) { error = 'Apply failed: ' + message(e) + ' Refresh the analysis before proposing again.'; proposal = undefined; redraw(); }
+          try { await run($, ['apply', '--root', index.root, '--proposal', JSON.stringify(proposal), '--apply']); }
+          catch (e) { error = 'Apply failed: ' + message(e) + ' Refresh the analysis before proposing again.'; proposal = undefined; redraw(); return; }
+          // The file was written even when the refreshed analysis fails; say so before its error.
+          const failure = await refresh($);
+          if (failure) { error = 'Change applied. ' + failure; redraw(); }
         } }),
         Button({ key: 'reject', label: 'Reject proposal', onPress: () => { proposal = undefined; redraw(); } }),
       ] }));
     }
+    // The status sits beside the controls that caused it, so a taller finding area cannot scroll it out of view.
+    if (error) children.push(Text({ wrap: 'wrap', children: [error] }));
     // Actions: refresh and the common workbench in one row, then its address.
     children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
       Button({ key: 'refresh', label: 'Refresh analysis', onPress: () => refresh($) }),

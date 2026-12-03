@@ -15,4 +15,4 @@ For an offline install, load a release archive for one session with `claude --pl
 
 ## What it does
 
-The pane shows heuristic evidence and requires reviewed differences before writing. No model is called by the pane. The MCP tools never write files. See the repository's [integration guide](https://github.com/jayanez/spec-torque/blob/develop/docs/integrations.md#claude-code) and [compatibility matrix](https://github.com/jayanez/spec-torque/blob/develop/docs/compatibility.md) for the exact observed validation and remaining client qualification.
+The pane shows heuristic evidence and requires reviewed differences before writing. Findings can be filtered by practice, severity or file next to **Previous**/**Next**, and the replacement field is multiline with the full current line shown above it. No model is called by the pane. The MCP tools never write files. See the repository's [integration guide](https://github.com/jayanez/spec-torque/blob/develop/docs/integrations.md#claude-code) and [compatibility matrix](https://github.com/jayanez/spec-torque/blob/develop/docs/compatibility.md) for the exact observed validation and remaining client qualification.

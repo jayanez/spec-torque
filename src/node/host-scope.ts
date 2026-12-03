@@ -58,20 +58,25 @@ export function scopeLabel(scope: HostScope | undefined): string {
 }
 
 export interface ScopeChoice { title: string; value: string; category: string }
-/**
- * Selector entries: everything when it fits, the branch's changes, then features with known
- * layouts first. A current folder or based branch scope is listed too, so a selector can always
- * show the scope in use.
- */
 /** Accepts a work-tree index, or a host's `features --json` listing with its document total. */
 export type ScopeSource = { features: readonly { id: string; layout: boolean }[] } & Parameters<typeof fitsReadLimit>[0];
-export function scopeChoices(index: ScopeSource, current?: HostScope): ScopeChoice[] {
+/** Features whose ID contains the filter text, ignoring case and surrounding spaces; an empty filter keeps all. */
+export function matchFeatures<T extends { id: string }>(features: readonly T[], filter = ''): T[] {
+  const needle = filter.trim().toLowerCase();
+  return features.filter(f => f.id.toLowerCase().includes(needle));
+}
+/**
+ * Selector entries: everything when it fits, the branch's changes, then the features matching
+ * `filter`. A current folder or based branch scope is listed too, so a selector can always
+ * show the scope in use.
+ */
+export function scopeChoices(index: ScopeSource, current?: HostScope, filter?: string): ScopeChoice[] {
   return [
     ...(current?.kind === 'path' ? [{ title: scopeLabel(current), value: scopeValue(current), category: 'Scope' }] : []),
     ...(fitsReadLimit(index) ? [{ title: LABELS.allDocuments, value: 'all', category: 'Scope' }] : []),
     { title: LABELS.changed, value: 'changed', category: 'Scope' },
     ...(current?.kind === 'changed' && current.base ? [{ title: scopeLabel(current), value: scopeValue(current), category: 'Scope' }] : []),
-    ...index.features.map(f => ({ title: featureLabel(f), value: 'f:' + f.id, category: f.layout ? 'Features' : 'Other documents' })),
+    ...matchFeatures(index.features, filter).map(f => ({ title: featureLabel(f), value: 'f:' + f.id, category: f.layout ? 'Features' : 'Other documents' })),
   ];
 }
 export function choiceScope(value: string): HostScope {

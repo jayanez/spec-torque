@@ -36,6 +36,29 @@ export const scopeArgs = value => value.kind === 'feature' ? ['--feature', value
   : value.kind === 'changed' ? ['--changed', ...(value.base ? ['--base', value.base] : [])] : [];
 export const workbenchScope = value => value?.kind === 'feature' || value?.kind === 'changed' ? value : { kind: 'all' };
 export const replacementLabel = line => 'Proposed replacement for line ' + line;
+export const currentLine = (line, text) => 'Current line ' + line + ': ' + text;
+// Finding filter: values 'all', 'p:<practice>', 's:<severity>' or 'f:<path>', as in presentation.ts.
+export const findingFilterLabel = (shown, total) => 'Filter findings (' + shown + ' of ' + total + ')';
+export function findingFilters(a) {
+  const byName = (x, y) => x < y ? -1 : x > y ? 1 : 0;
+  const counts = (key, order = byName) => {
+    const seen = new Map();
+    for (const f of a.findings) { const k = key(f); if (k !== undefined) seen.set(k, (seen.get(k) ?? 0) + 1); }
+    return [...seen].sort(([x], [y]) => order(x, y));
+  };
+  const rank = severity => ['error', 'warning', 'info'].indexOf(severity);
+  return [
+    { value: 'all', label: 'All findings (' + a.findings.length + ')' },
+    ...counts(f => f.practiceId).map(([practice, n]) => ({ value: 'p:' + practice, label: 'Practice ' + practice + ' (' + n + ')' })),
+    ...counts(f => f.severity, (x, y) => rank(x) - rank(y)).map(([severity, n]) => ({ value: 's:' + severity, label: 'Severity ' + severity + ' (' + n + ')' })),
+    ...counts(f => f.evidence[0]?.path).map(([path, n]) => ({ value: 'f:' + path, label: 'File ' + path + ' (' + n + ')' })),
+  ];
+}
+export function findingMatches(finding, filter) {
+  const value = filter.slice(2);
+  return filter.startsWith('p:') ? finding.practiceId === value : filter.startsWith('s:') ? finding.severity === value
+    : filter.startsWith('f:') ? finding.evidence[0]?.path === value : true;
+}
 export function workbenchUrl(url) {
   const parsed = new URL(url);
   if (parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') parsed.hostname = 'localhost';
