@@ -1,7 +1,7 @@
 {
   "name": "spectorque",
   "interface": {
-    "displayName": "SpecTorque (preview)"
+    "displayName": "SpecTorque"
   },
   "plugins": [
     {

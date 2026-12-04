@@ -1,0 +1,90 @@
+# Listing search measurements
+
+Measurement log format for [#202](https://github.com/jayanez/spec-torque/issues/202). The immutable pre-change baseline is [4 December 2026](listing-search-baseline-2026-12-04.md). Keep later measurements separate from that baseline and from listing availability checks.
+
+## Schedule
+
+Set a separate publication timestamp for every surface because listings can be submitted, reviewed, published and indexed on different dates. At the publication event, record the exact public version, URL and client/provider result. Repeat the same searches at seven and thirty calendar days after that surface's publication timestamp. Keep the baseline queries, locale, sorting and filters fixed. Record the first observed indexing date separately if indexing happens after publication; continue the scheduled measurements from the publication date.
+
+| Surface | Listing/version | Published at (local time and UTC) | Publication observation | +7 days | +30 days |
+|---|---|---|---|---|---|
+| GitHub repository About metadata | Description and topics updated; software release remains 0.3.2 | 2026-12-05 00:02:22 CET / 2026-12-04 23:02:22Z | Captured 2026-12-05 00:05:13–00:05:27 CET / 2026-12-04 23:05:13–23:05:27Z | 2026-12-12 00:02:22 CET | 2027-01-04 00:02:22 CET |
+| npm packages | Pending per package | Pending | Pending | Pending | Pending |
+| Codex repository catalog | Pending | Pending | Pending | Pending | Pending |
+| Claude Code repository catalog | Pending | Pending | Pending | Pending | Pending |
+| VS Code Marketplace | Pending | Pending | Pending | Pending | Pending |
+| Open VSX | Pending | Pending | Pending | Pending | Pending |
+| MCP Registry | Pending | Pending | Pending | Pending | Pending |
+| Pi package directory | Pending | Pending | Pending | Pending | Pending |
+| ThinkRail gallery | Pending | Pending | Pending | Pending | Pending |
+| OpenAI public directory | Pending | Pending | Pending | Pending | Pending |
+| Claude public directory | Pending | Pending | Pending | Pending | Pending |
+| OpenCode ecosystem / Awesome OpenCode | Pending per destination | Pending | Pending | Pending | Pending |
+| skills.sh | Pending per skill | Pending | Pending | Pending | Pending |
+| FindSkills.org | Pending per skill | Pending | Pending | Pending | Pending |
+
+The dated baseline covers npm, MCP Registry, Open VSX, Pi, FindSkills and skills.sh. For surfaces not searchable or accessible there, the baseline states `unknown` or records a direct page check. Search rank is not inferred from a direct listing URL.
+
+GitHub repository search was not included in that 4 December baseline, so a pre-change rank for GitHub cannot be reconstructed. Its 5 December observation below is the first GitHub search measurement, after the About metadata update; do not treat it as a before/after comparison.
+
+## GitHub repository search · publication observation
+
+The repository About description and four discovery topics were updated at the timestamp above, after the 4 December baseline. This event only measures the GitHub repository search result; it is not the 0.4.0 software publication. Searches used the unauthenticated GitHub Search API, `per_page=10`, no qualifiers or filters, the API's default relevance order and the exact fixed queries below. The returned `full_name` identifies SpecTorque at its observed one-based position; `outside first ten` means the target did not appear in the ten returned rows (or no rows were returned). The exact listing URL for every match is <https://github.com/jayanez/spec-torque>. The API request set no locale override.
+
+| Query | Search URL | Results read | Position | Top ten |
+|---|---|---:|---|---|
+| `SpecTorque` | [search](https://api.github.com/search/repositories?q=SpecTorque&per_page=10) | 0 | outside first ten | No |
+| `Spec Torque` | [search](https://api.github.com/search/repositories?q=Spec+Torque&per_page=10) | 10 | 10 | Yes |
+| `spec review` | [search](https://api.github.com/search/repositories?q=spec+review&per_page=10) | 10 | outside first ten | No |
+| `spec-driven development` | [search](https://api.github.com/search/repositories?q=spec-driven+development&per_page=10) | 10 | outside first ten | No |
+| `requirements traceability` | [search](https://api.github.com/search/repositories?q=requirements+traceability&per_page=10) | 10 | outside first ten | No |
+| `acceptance criteria` | [search](https://api.github.com/search/repositories?q=acceptance+criteria&per_page=10) | 10 | outside first ten | No |
+| `revisión de especificaciones` | [search](https://api.github.com/search/repositories?q=revisi%C3%B3n+de+especificaciones&per_page=10) | 3 | outside first ten | No |
+| `criterios de aceptación` | [search](https://api.github.com/search/repositories?q=criterios+de+aceptaci%C3%B3n&per_page=10) | 10 | outside first ten | No |
+
+The queries were read successfully in the recorded observation window. A later repeat reached GitHub's unauthenticated search rate limit on six queries; that retry is not substituted for the complete successful capture above. This rank is one surface's metric and makes no ranking promise.
+
+## One search observation
+
+Copy one record per query and surface; use one of the baseline queries or the additional canonical skill/repository query listed for that directory.
+
+```text
+surface:
+event: baseline | publication | +7 days | +30 days | first indexed | direct availability
+observed_at_local: YYYY-MM-DD HH:MM:SS TZ
+observed_at_utc: YYYY-MM-DD HH:MM:SSZ
+listing_version:
+listing_url:
+query:
+query_url:
+locale:
+profile: signed out | signed in (identify account type, not personal credentials) | isolated client
+filters: none | exact filters
+sort: platform default | exact alternative
+results_read: 0-10
+match_position: 1-10 | outside first ten | unknown
+top_ten: yes | no | unknown | not searchable
+evidence: screenshot, saved response, or recording link
+notes: include access/parse errors and relevant client/package version
+```
+
+Use the platform's first ten organic results in its native ordering. For a match, store its exact listing URL and one-based position. When there is no match, record the number of results inspected. Record `outside first ten` after inspecting ten results or confirming that the platform returned a complete result set of fewer than ten. Use `unknown` for errors, blocked access, incomplete results or an unverified match. A direct page check records availability and content, not search rank. A surface with no search is `not searchable` for ranking and receives a separately dated direct-entry verification.
+
+## Fixed cross-catalog queries
+
+Use the eight issue queries on each surface that supports them. Also repeat the two Spanish task queries where they were measured at baseline, so those results stay comparable.
+
+- `SpecTorque`
+- `Spec Torque`
+- `spec review`
+- `spec-driven development`
+- `requirements traceability`
+- `acceptance criteria`
+- `revisión de especificaciones`
+- `criterios de aceptación`
+
+Baseline extensions: `desarrollo guiado por especificaciones` and `trazabilidad de requisitos`.
+
+On skills directories, also search `jayanez/spec-torque`, `spec-author`, `spec-review` and `spec-refine` as separate records. Do not combine repository results with individual skill results.
+
+Top-ten presence for task queries is an improvement metric. It is not a promised position or a publication gate.
