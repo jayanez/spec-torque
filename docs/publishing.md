@@ -28,6 +28,12 @@ A new npm trusted publisher stays *pending validation* until a publish through i
 3. Check the listings: [npm](https://www.npmjs.com/package/spectorque?activeTab=versions), [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) and the GitHub release.
 4. Install through each catalog on a clean profile: `claude plugin marketplace add jayanez/spec-torque`, `codex plugin marketplace add jayanez/spec-torque` and `pi install npm:pi-spectorque@<version> --local`. Record observed results in [compatibility](compatibility.md).
 
+## Promote a pilot release on npm
+
+After recording `Proceed` in the pilot issue, run [Promote npm packages](../.github/workflows/promote-npm.yml) from the default branch. Enter the exact version already under `next` for all five packages. `preview` reads current tags and shows the proposed changes. `promote` waits for approval in the `release` environment and moves only `latest`. It verifies each package and attempts to restore its previous tag if a later update fails. Avoid editing these tags manually during the run. If it reports an incomplete rollback, inspect all five tags before retrying.
+
+For one-time setup, add a separate GitHub Actions trusted publisher on each of the five npm packages. Use owner `jayanez`, repository `spec-torque`, workflow `promote-npm.yml`, and environment `release`. Select **Allow npm dist-tag** and leave **Allow npm publish** clear. Keep the existing `release.yml` publisher. npm requires maintainer authentication and 2FA to save the settings. Run `verify-oidc` from the default branch and approve it in the `release` environment to test token exchange for all five packages without updating any tags. This verifies the trust relationship. Check **Allow npm dist-tag** in npm settings before using `promote`.
+
 ## Directories and galleries
 
 | Listing | Status | How |
