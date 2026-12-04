@@ -1,0 +1,61 @@
+# SpecTorque listing kit
+
+Status for 0.4.0: copy and media candidate for [#202](https://github.com/jayanez/spec-torque/issues/202). Check the released package and the target host before using any capability claim. See the [provider documentation](listing-platforms.md) for channel requirements.
+
+## Shared copy
+
+| | English | Español |
+|---|---|---|
+| Display name | SpecTorque | SpecTorque |
+| Short description | Review specs before coding | Revisa specs antes de programar |
+| Description | Draft and review software specifications in English and Spanish. Find unclear requirements, missing acceptance evidence and references that need review. Follow findings to their source lines and preview a change before deciding whether to apply it. The SpecTorque engine runs locally. Model assistance is optional in integrations that offer it. | Redacta y revisa especificaciones de software en inglés y español. Detecta requisitos ambiguos, criterios de aceptación sin evidencia y referencias que conviene revisar. Ve a la línea del hallazgo y previsualiza el cambio antes de decidir si lo aplicas. El motor de SpecTorque se ejecuta en local. La asistencia de un modelo es opcional en las integraciones que la ofrecen. |
+
+Use the short descriptions where they fit. For a 30-character cap use **Revisa specs antes del código** in Spanish.
+
+Use these keywords where a catalog supports them, in its documented format: `spec-driven-development`, `spec-review`, `requirements-engineering`, `acceptance-criteria`, `requirements-traceability`, `agent-specifications`.
+
+| English | Español |
+|---|---|
+| spec-driven development | desarrollo guiado por especificaciones |
+| specification review | revisión de especificaciones |
+| source-line evidence | evidencia en la línea de origen |
+| acceptance criteria | criterios de aceptación |
+| requirements traceability | trazabilidad de requisitos |
+| proposed change | cambio propuesto |
+| open decision | decisión pendiente |
+
+## Copy by installation route
+
+| Route | English | Español |
+|---|---|---|
+| Browser workbench and VS Code | Review local specifications, inspect source-line evidence and preview edits before applying them. The workbench also guides drafting from questions. | Revisa especificaciones locales, consulta la línea que sustenta cada hallazgo y previsualiza las ediciones antes de aplicarlas. El banco de trabajo también guía la redacción mediante preguntas. |
+| CLI and MCP Registry | Run local checks on Markdown specs, plans and tasks. Get findings with file and line evidence. The MCP server is read-only. | Ejecuta comprobaciones locales sobre especificaciones, planes y tareas en Markdown. Obtén hallazgos con archivo y línea. El servidor MCP es de solo lectura. |
+| Codex repository catalog | Bind a trusted worktree and open the inline SpecTorque viewer in Codex Desktop. Inspect findings and preview changes in context. | Vincula un árbol de trabajo de confianza y abre el visor integrado en Codex Desktop. Consulta los hallazgos y previsualiza cambios en su contexto. |
+| Public Codex ZIP and portable skills candidate | Use three agent skills to draft, review and propose revisions to documents you provide. For local engine checks and the inline viewer, install the full Codex integration from the repository. | Usa tres skills del agente para redactar, revisar y proponer mejoras en los documentos que proporciones. Para usar el motor local y el visor integrado, instala la integración completa de Codex desde el repositorio. |
+| Claude Code, OpenCode and Pi packages | Open the host's specification review with `/spectorque`. Inspect evidence and review a proposed refinement before choosing whether to apply it. | Abre la revisión de especificaciones con `/spectorque`. Consulta la evidencia y revisa el cambio propuesto antes de decidir si lo aplicas. |
+| ThinkRail gallery candidate | Review specifications in the active workspace and get findings with file and line evidence. Review runs locally in read-only mode. | Revisa las especificaciones del espacio de trabajo activo y obtén hallazgos con archivo y línea. La revisión se ejecuta en local y es de solo lectura. |
+
+For a skills-only package, using the host assistant can involve the host's model. Claims about local engine checks apply to an integration that includes or invokes that engine. Scores and findings are advisory.
+
+## Media
+
+Use the project's existing square icon ([256 px](https://raw.githubusercontent.com/jayanez/spec-torque/261c9e831f20cccd4a961f4edbfaa282ade7c071/docs/assets/brand/icon-256.png), [128 px](https://raw.githubusercontent.com/jayanez/spec-torque/261c9e831f20cccd4a961f4edbfaa282ade7c071/docs/assets/brand/icon-128.png)). Existing host screenshots and their provenance are in the [image inventory](assets/README.md). For external URLs use `https://raw.githubusercontent.com/jayanez/spec-torque/<full-commit-sha>/<asset-path>` and verify the fetched image or video before staging a listing. Pin new media to the public commit containing the files once it is available. The [Pi capture](https://raw.githubusercontent.com/jayanez/spec-torque/261c9e831f20cccd4a961f4edbfaa282ade7c071/docs/assets/panels/pi.png) is an existing panel capture with its historical version recorded in the inventory.
+
+| Asset | English alt text | Texto alternativo en español |
+|---|---|---|
+| [Line evidence](assets/listing/booking-evidence.png) | SpecTorque flags “fast” as unbounded wording and selects requirement FR-001 at line 5 of the room booking specification. | SpecTorque señala que «fast» carece de un límite medible y selecciona el requisito FR-001 en la línea 5 de la especificación de reservas. |
+| [Review difference](assets/listing/booking-difference.png) | A preview compares FR-001 with a proposed line that asks for a response-time limit and measurement conditions. The source remains unchanged. | Una vista previa compara FR-001 con una línea propuesta que pide definir el límite de tiempo de respuesta y las condiciones de medición. El archivo fuente sigue intacto. |
+
+[Silent workbench demo](assets/listing/booking-review.mp4). Transcript: Open the public room booking draft in the workbench. Select the unbounded wording finding for `specs/booking/spec.md:5`. The source panel selects FR-001. Enter a proposed clarification about the response-time limit and measurement conditions. Open **Review difference**, read both versions, then choose **Reject**. The original source is unchanged.
+
+Transcripción: Abre el borrador público de reservas en el banco de trabajo. Selecciona el hallazgo de expresión sin límite en `specs/booking/spec.md:5`. El panel de origen selecciona FR-001. Introduce una aclaración sobre el límite de tiempo de respuesta y las condiciones de medición. Abre **Revisar diferencia**, lee ambas versiones y elige **Rechazar**. El archivo original sigue intacto. La grabación muestra la interfaz en inglés.
+
+Reproduction: from a temporary copy of [the booking fixture](https://github.com/jayanez/spec-torque/blob/c3c4ea58eb86ae891869c447a1d91a888a703506/fixtures/en-draft/specs/booking/spec.md), serve it with the workbench built from `c3c4ea58eb86ae891869c447a1d91a888a703506` (product 0.3.2, engine 0.1.26). Follow the transcript, using `FR-001: The system MUST be [NEEDS CLARIFICATION: define the response-time limit and measurement conditions].` as the proposed line. The Chromium capture ran at 1440 × 900 with requests outside the loopback workbench blocked. Use a Pi-specific capture for the Pi gallery video.
+
+## Verification
+
+Record the published version and URL, then open the listing in the stated client or public site. Verify title, summary, category and tags where available, image/video, install links and the promised action in an isolated profile. Retain the client and package versions and a fixture result. Use [tested compatibility](compatibility.md) to scope claims. Record preparation, submission, review, publication and indexing as separate dated events.
+
+Measure search at baseline, publication, +7 days and +30 days per surface. If a listing indexes later, record its first observed indexing date and continue the scheduled measurements. Use the fixed [baseline queries and surface settings](listing-search-baseline-2026-12-04.md) each time. Use a signed-out profile when possible, default sorting and no extra filters. Record locale, account state, version filters, the exact date/time and time zone, query text and query URL, matching listing URL, position, top-ten status and the evidence link. Use positions 1–10 for the first ten organic results in the surface's native ordering. Record “outside first ten” if no verified match appears there, or “unknown” for access and parsing failures. A direct page verifies availability only. A surface with no search uses a direct entry check.
+
+The initial goal is brand visibility. Task-query top-ten presence is a metric. Directory review timelines and search placement are independent of release approval.
