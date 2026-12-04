@@ -34,6 +34,10 @@ For npm's `SpecTorque`, positions 1–5 were [pi-spectorque](https://www.npmjs.c
 | OpenCode | `opencode-spectorque` appears in the npm baseline. Ecosystem and Awesome OpenCode placement remain unmeasured. | Check the [official ecosystem page](https://opencode.ai/docs/ecosystem/) and the [community directory](https://github.com/awesome-opencode/awesome-opencode), then confirm installation. |
 | FindSkills and skills.sh | No verified project listing in the completed queries. For FindSkills, several API queries required authorization and [the submit path](https://findskills.org/submit) returned HTTP 404. | Check each canonical skill by repository and slug, and record direct listing, search and any duplicate separately. |
 
+## Isolated skills installation baseline
+
+The skills CLI 1.10.1 installed `spec-author`, `spec-review` and `spec-refine` from repository revision `c3c4ea58eb86ae891869c447a1d91a888a703506` into a temporary project under `.agents/skills/` for Codex with `DISABLE_TELEMETRY=1`. All three installed `SKILL.md` files matched their canonical source bytes. This check covers the develop snapshot before the #206 changes. Indexing and the eventual 0.4.0 candidate remain separate checks.
+
 Recording template (one row per surface, query and observation):
 
 | Stage | Timestamp and zone | Surface and client | Query and locale | Filters and account state | Listing URL | Position | Top ten | Evidence and observations |
