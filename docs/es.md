@@ -14,7 +14,7 @@ Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu 
 
 ## Instalación
 
-SpecTorque 0.3.2 es una **versión preliminar**, publicada en el canal `next` hasta superar el [gate de candidato estable](pilot-operations.md#stable-candidate-gate). En npm, `latest` sigue apuntando a 0.3.0, así que instala esta versión por su número exacto (como abajo) o con `spectorque@next`. Todas las rutas usan el mismo motor local y necesitan Node.js 22.20 o superior en el `PATH`.
+En npm, `latest` apunta a **0.3.2** para los cinco paquetes de SpecTorque. Una instalación con npm sin versión ni etiqueta usa `latest`; fija `@0.3.2` si quieres volver a instalar esa versión exacta más adelante. En GitHub y en VS Code Marketplace, la 0.3.2 sigue marcada como **versión preliminar**. Todas las rutas usan el mismo motor local y necesitan Node.js 22.20 o superior en el `PATH`.
 
 | Plataforma | Instalación | Después |
 |---|---|---|
