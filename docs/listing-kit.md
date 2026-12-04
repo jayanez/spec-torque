@@ -37,6 +37,19 @@ Use these keywords where a catalog supports them, in its documented format: `spe
 
 For a skills-only package, using the host assistant can involve the host's model. Claims about local engine checks apply to an integration that includes or invokes that engine. Scores and findings are advisory.
 
+## Requirements for each publication
+
+Apply the following to every catalog listing, package publication and repository entry for SpecTorque.
+
+| Element | How to publish it |
+|---|---|
+| Product icon | Use the project icon in the catalog's icon or logo field, or in the linked repository or package README when the surface lacks one. |
+| Representative image | Use a screenshot of SpecTorque in that host or of the workflow that the published package actually supports. Add alt text where supported. If the surface has no image field, place the screenshot in the linked README or documentation. |
+| Description | Explain what this integration does and name its main entry point. Use the shared English and Spanish copy where the surface supports localization. |
+| Discovery tags | Set relevant keywords, tags or topics in the supported metadata. Use GitHub topics for the repository and package keywords for npm. Record an unavailable field in the listing verification. |
+
+Check the published card and detail page to confirm that the text and tags appear as expected and that the icon and screenshot URLs load.
+
 ## Media
 
 Use the project's existing square icon ([256 px](https://raw.githubusercontent.com/jayanez/spec-torque/261c9e831f20cccd4a961f4edbfaa282ade7c071/docs/assets/brand/icon-256.png), [128 px](https://raw.githubusercontent.com/jayanez/spec-torque/261c9e831f20cccd4a961f4edbfaa282ade7c071/docs/assets/brand/icon-128.png)). Existing host screenshots and their provenance are in the [image inventory](assets/README.md). For external URLs use `https://raw.githubusercontent.com/jayanez/spec-torque/<full-commit-sha>/<asset-path>` and verify the fetched image or video before staging a listing. Pin new media to the public commit containing the files once it is available. The [Pi capture](https://raw.githubusercontent.com/jayanez/spec-torque/261c9e831f20cccd4a961f4edbfaa282ade7c071/docs/assets/panels/pi.png) is an existing panel capture with its historical version recorded in the inventory.
