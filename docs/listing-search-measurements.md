@@ -25,6 +25,8 @@ Set a separate publication timestamp for every surface because listings can be s
 
 The dated baseline covers npm, MCP Registry, Open VSX, Pi, FindSkills and skills.sh. For surfaces not searchable or accessible there, the baseline states `unknown` or records a direct page check. Search rank is not inferred from a direct listing URL.
 
+GitHub repository search was not included in that 4 December baseline, so a pre-change rank for GitHub cannot be reconstructed. Its 5 December observation below is the first GitHub search measurement, after the About metadata update; do not treat it as a before/after comparison.
+
 ## GitHub repository search · publication observation
 
 The repository About description and four discovery topics were updated at the timestamp above, after the 4 December baseline. This event only measures the GitHub repository search result; it is not the 0.4.0 software publication. Searches used the unauthenticated GitHub Search API, `per_page=10`, no qualifiers or filters, the API's default relevance order and the exact fixed queries below. The returned `full_name` identifies SpecTorque at its observed one-based position; `outside first ten` means the target did not appear in the ten returned rows (or no rows were returned). The exact listing URL for every match is <https://github.com/jayanez/spec-torque>.
