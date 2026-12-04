@@ -6,15 +6,19 @@ On npm, `latest` points to **0.3.2** for all five SpecTorque packages. npm selec
 
 | Host | Package | Install |
 |---|---|---|
-| CLI, browser workbench, any MCP client | `spectorque` | `npx -y spectorque@<version> serve --root .` or `npx -y spectorque@<version> mcp` |
+| CLI, browser workbench, any MCP client | `spectorque` | `npx -y spectorque@latest serve --root .` or `npx -y spectorque@latest mcp` |
 | Claude Code (CLI and Desktop) | `spectorque-claude` through `.claude-plugin/marketplace.json` | `claude plugin marketplace add jayanez/spec-torque`, then `claude plugin install spectorque@spectorque` |
 | Codex (CLI and Desktop) | `spectorque-codex` through `.agents/plugins/marketplace.json` | `codex plugin marketplace add jayanez/spec-torque`, then `codex plugin add spectorque@spectorque` and [bind a worktree](../integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` |
-| OpenCode | `opencode-spectorque` | Add `"opencode-spectorque@<version>"` to `plugins` in `~/.config/opencode/cli.json` |
-| Pi and ThinkRail | `pi-spectorque` | `pi install npm:pi-spectorque@<version>` |
+| OpenCode | `opencode-spectorque` | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` |
+| Pi and ThinkRail | `pi-spectorque` | `pi install npm:pi-spectorque` |
 | VS Code | `jayanez.spectorque` | Marketplace, *Switch to Pre-Release*; or `code --install-extension jayanez.spectorque --pre-release` |
 | Cursor, Windsurf, VSCodium | `spectorque-<version>.vsix` from the GitHub release; `jayanez/spectorque` on Open VSX once the namespace is approved | *Install from VSIX…* (installable, not yet qualified) |
 
-Use `0.3.2` in place of `<version>` to install this exact release, even after npm `latest` moves. The two catalogs pin the npm version they install, so a catalog update is the upgrade path for Claude Code and Codex.
+The Claude Code and Codex catalogs pin their npm package versions. Update those catalogs to upgrade the plugins.
+
+### Install an exact npm version
+
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. For example, `npx -y spectorque@0.3.2 mcp` selects 0.3.2 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 
