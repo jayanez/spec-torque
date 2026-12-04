@@ -1,7 +1,7 @@
 {
   "name": "pi-spectorque",
   "version": "0.3.2",
-  "description": "SpecTorque for Pi and ThinkRail: /spectorque review command, widget, reviewed refinements and three skills.",
+  "description": "Review software specifications with file and line evidence in Pi and ThinkRail.",
   "type": "module",
   "author": {
     "name": "jayanez",
@@ -35,10 +35,12 @@
     "skills",
     "pi",
     "pi-coding-agent",
-    "thinkrail"
+    "thinkrail",
+    "thinkrail-extension"
   ],
   "files": [
     "index.ts",
+    "thinkrail.ts",
     "runtime",
     "web-dist",
     "skills",
@@ -62,5 +64,10 @@
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
+  },
+  "thinkrail": {
+    "api": "1.0",
+    "title": "SpecTorque",
+    "server": "./thinkrail.ts"
   }
 }

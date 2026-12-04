@@ -37,7 +37,11 @@ test('host npm packages carry publish metadata', async () => {
     assert.deepEqual(pkg.publishConfig, { access: 'public', provenance: true }, host);
     for (const required of ['README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'assets']) assert.ok(pkg.files.includes(required), `${host} files ${required}`);
   }
-  assert.ok((await json('integrations/pi/package.json')).keywords.includes('pi-package'), 'Pi gallery and ThinkRail list packages by this keyword');
+  const pi = await json('integrations/pi/package.json');
+  assert.ok(pi.keywords.includes('pi-package'), 'Pi gallery uses the pi-package keyword');
+  assert.ok(pi.keywords.includes('thinkrail-extension'), 'ThinkRail gallery uses the thinkrail-extension keyword');
+  assert.deepEqual(pi.thinkrail, { api: '1.0', title: 'SpecTorque', server: './thinkrail.ts' });
+  assert.ok(pi.files.includes(pi.thinkrail.server.slice(2)), 'The ThinkRail server entry must ship with the Pi package');
 });
 
 test('MCP Registry entry matches the npm package it lists', async () => {

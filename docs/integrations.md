@@ -95,7 +95,10 @@ From a checkout: Load `integrations/pi/index.ts` with Pi's extension option, or 
 
 ## ThinkRail
 
-ThinkRail runs Pi natively and installs Pi packages from npm, git or a local folder; `pi-spectorque` is listed in its extensions catalog from npm. Trust the project, then run `/spectorque` and the three skills. In ThinkRail's RPC mode the scope picker offers **All documents** and each feature. Observed behavior and limits: [ThinkRail/Pi qualification](host-common-qualification.md#thinkrail-desktop-with-pi-package).
+In ThinkRail, use **Settings → Extensions & skills → Install package…** with `npm:pi-spectorque@<version>`. When installed as a Pi package, use `/spectorque` in a trusted project. A package version with the ThinkRail manifest also provides `/spectorque-review [feature | folder | --changed [base]]` for local read-only review with file and line evidence. ThinkRail Browse and the public gallery depend on the published version carrying the `thinkrail-extension` keyword and a valid manifest. See [ThinkRail/Pi qualification](host-common-qualification.md#thinkrail-desktop-with-pi-package) for the observed Pi compatibility route and [ThinkRail's extension reference](https://thinkrail.ai/docs/extension-reference/) for the gallery contract.
+
+
+Qualification for [#205](https://github.com/jayanez/spec-torque/issues/205), 2026-12-04: ThinkRail Desktop 0.5.0 on macOS arm64 loaded the unpacked npm candidate from a local folder in an isolated profile. Its bundled UI, exercised in Chromium, showed `/spectorque-review` in the composer and five findings for the public room booking draft, including `specs/booking/spec.md:5`. The workspace remained clean. This was an unpublished candidate carrying the develop version `0.3.2`, npm archive SHA-256 `78a705912d501ee9553ba6da176382413214a674564ba52bc88712e0e04f6395`. Pi 1.6.1 independently installed the same candidate locally and returned the expected source line with `/spectorque` in offline text mode. The full Pi qualification script stopped on the no-models stderr warning, which also occurs on the unchanged develop base. Browse and public gallery placement await publication.
 
 ## Other hosts
 
