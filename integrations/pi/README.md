@@ -18,6 +18,6 @@ Review local software specifications with `/spectorque`. Inspect file and line e
 pi install npm:pi-spectorque@<version>
 ```
 
-Add `--local` to install for one project. In ThinkRail, install `pi-spectorque` from the extensions catalog or with the same command, then trust the project. Remove with `pi remove npm:pi-spectorque`.
+Add `--local` to install for one project. In ThinkRail, install `pi-spectorque` by npm package name, then trust the project. Remove with `pi remove npm:pi-spectorque`.
 
 From a source checkout, build and package the repository first, then load `pi --extension /absolute/spectorque/integrations/pi/index.ts` or install the generated package. Consult the repository [compatibility matrix](https://github.com/jayanez/spec-torque/blob/develop/docs/compatibility.md) before claiming full host acceptance.

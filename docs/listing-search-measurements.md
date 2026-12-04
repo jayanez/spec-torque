@@ -29,7 +29,7 @@ GitHub repository search was not included in that 4 December baseline, so a pre-
 
 ## GitHub repository search · publication observation
 
-The repository About description and four discovery topics were updated at the timestamp above, after the 4 December baseline. This event only measures the GitHub repository search result; it is not the 0.4.0 software publication. Searches used the unauthenticated GitHub Search API, `per_page=10`, no qualifiers or filters, the API's default relevance order and the exact fixed queries below. The returned `full_name` identifies SpecTorque at its observed one-based position; `outside first ten` means the target did not appear in the ten returned rows (or no rows were returned). The exact listing URL for every match is <https://github.com/jayanez/spec-torque>.
+The repository About description and four discovery topics were updated at the timestamp above, after the 4 December baseline. This event only measures the GitHub repository search result; it is not the 0.4.0 software publication. Searches used the unauthenticated GitHub Search API, `per_page=10`, no qualifiers or filters, the API's default relevance order and the exact fixed queries below. The returned `full_name` identifies SpecTorque at its observed one-based position; `outside first ten` means the target did not appear in the ten returned rows (or no rows were returned). The exact listing URL for every match is <https://github.com/jayanez/spec-torque>. The API request set no locale override.
 
 | Query | Search URL | Results read | Position | Top ten |
 |---|---|---:|---|---|
@@ -68,11 +68,11 @@ evidence: screenshot, saved response, or recording link
 notes: include access/parse errors and relevant client/package version
 ```
 
-Use the platform's first ten organic results in its native ordering. For a match, store its exact listing URL and one-based position. When there is no match, read and record the actual number of results inspected; record `outside first ten` only after ten results were inspected. Use `unknown` for errors, blocked access, incomplete results or an unverified match. A direct page check records availability and content, not search rank. A surface with no search is `not searchable` for ranking and receives a separately dated direct-entry verification.
+Use the platform's first ten organic results in its native ordering. For a match, store its exact listing URL and one-based position. When there is no match, record the number of results inspected. Record `outside first ten` after inspecting ten results or confirming that the platform returned a complete result set of fewer than ten. Use `unknown` for errors, blocked access, incomplete results or an unverified match. A direct page check records availability and content, not search rank. A surface with no search is `not searchable` for ranking and receives a separately dated direct-entry verification.
 
 ## Fixed cross-catalog queries
 
-Use all eight issue queries, unchanged, on each surface that supports them:
+Use the eight issue queries on each surface that supports them. Also repeat the two Spanish task queries where they were measured at baseline, so those results stay comparable.
 
 - `SpecTorque`
 - `Spec Torque`
@@ -82,6 +82,8 @@ Use all eight issue queries, unchanged, on each surface that supports them:
 - `acceptance criteria`
 - `revisión de especificaciones`
 - `criterios de aceptación`
+
+Baseline extensions: `desarrollo guiado por especificaciones` and `trazabilidad de requisitos`.
 
 On skills directories, also search `jayanez/spec-torque`, `spec-author`, `spec-review` and `spec-refine` as separate records. Do not combine repository results with individual skill results.
 
