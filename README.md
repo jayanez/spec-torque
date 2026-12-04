@@ -1,7 +1,7 @@
 # SpecTorque
 
 <p align="center">
-  <img src="docs/assets/brand/icon-128.png" width="72" height="72" alt="">
+  <img src="docs/assets/brand/icon-128.png" width="72" height="72" alt="SpecTorque icon">
 </p>
 
 <p align="center">
@@ -73,7 +73,7 @@ SpecTorque 0.3.2 is a **prerelease**, published on the `next` channel until the 
 | **Any MCP client** | `npx -y spectorque@0.3.2 mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Six read-only tools |
 | **Browser workbench / CLI** | `npx -y spectorque@0.3.2 serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). The Pi and ThinkRail galleries list `pi-spectorque` from npm. Open VSX follows once its namespace is approved.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). ThinkRail's public gallery listing is still being prepared; Open VSX follows once its namespace is approved.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -122,6 +122,12 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 3. **Keep the decision open.** Preview the change before accepting it. The proposed wording preserves the requirement ID and obligation and records what the team still needs to decide.
 
    > **FR-001** The system MUST be [NEEDS CLARIFICATION: define the response-time limit and measurement conditions].
+
+![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-evidence.png)
+
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-difference.png)
+
+Watch the [silent review demonstration](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-review.mp4) for the full local workflow. It uses the public booking fixture; the capture is in English.
 
 Once the team answers, it can write a testable requirement. For example, if the team chooses booking confirmation, a 500 ms limit at the 95th percentile and a load of 50 concurrent users, the requirement could read:
 

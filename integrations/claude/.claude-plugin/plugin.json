@@ -1,7 +1,7 @@
 {
   "name": "spectorque",
   "version": "0.3.2",
-  "description": "Traceable specification review with a native pane, shared EPIC analysis and reviewed refinements.",
+  "description": "Review specifications in Claude Code with a native pane, source-line evidence, three author, review and refinement skills, and six read-only MCP tools. Analysis runs locally; the host assistant may provide optional model help.",
   "author": {
     "name": "jayanez",
     "url": "https://github.com/jayanez"
@@ -12,6 +12,11 @@
   "keywords": [
     "specification",
     "spec-driven-development",
+    "spec-review",
+    "requirements-engineering",
+    "acceptance-criteria",
+    "requirements-traceability",
+    "agent-specifications",
     "requirements",
     "review",
     "mcp",

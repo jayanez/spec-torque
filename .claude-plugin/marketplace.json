@@ -4,17 +4,26 @@
     "name": "jayanez",
     "url": "https://github.com/jayanez"
   },
-  "description": "SpecTorque preview: traceable review of agent-ready specifications for Claude Code.",
+  "description": "SpecTorque for Claude Code: native specification review with source-line evidence and reviewed changes.",
   "plugins": [
     {
       "name": "spectorque",
-      "description": "Native review pane, author/review/refine skills and six read-only MCP tools backed by the shared SpecTorque engine (preview).",
+      "displayName": "SpecTorque",
+      "description": "Review specifications in Claude Code with a native pane, source-line evidence, three author, review and refinement skills, and six read-only MCP tools. Analysis runs locally; the host assistant may provide optional model help.",
       "source": {
         "source": "npm",
         "package": "spectorque-claude",
         "version": "0.3.2"
       },
       "category": "development",
+      "tags": [
+        "spec-driven-development",
+        "spec-review",
+        "requirements-engineering",
+        "acceptance-criteria",
+        "requirements-traceability",
+        "agent-specifications"
+      ],
       "homepage": "https://github.com/jayanez/spec-torque#readme"
     }
   ]
