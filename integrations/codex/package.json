@@ -1,7 +1,7 @@
 {
   "name": "spectorque-codex",
   "version": "0.3.2",
-  "description": "SpecTorque for Codex: inline specification review with source-line evidence, reviewed changes, three skills and a local workbench.",
+  "description": "SpecTorque for spec-driven development (SDD) in Codex. Review specs inline with source-line evidence, preview changes and use three skills and a local workbench.",
   "type": "module",
   "author": {
     "name": "jayanez",
@@ -28,6 +28,7 @@
     "spectorque",
     "specification",
     "spec-driven-development",
+    "sdd",
     "spec-review",
     "requirements-engineering",
     "acceptance-criteria",

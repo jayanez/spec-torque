@@ -1,6 +1,6 @@
 ---
 name: spec-review
-description: Review software specifications, plans and tasks in English or Spanish. Use for a qualitative review of supplied documents or a SpecTorque engine review of a repository scope.
+description: Review software specifications, plans and tasks for spec-driven development (SDD) in English or Spanish. Use for a qualitative review of supplied documents or a SpecTorque engine review of a repository scope.
 compatibility: Works with user-provided documents in a skills-capable host. Engine checks and repository scopes require the SpecTorque CLI, MCP server or workbench.
 argument-hint: "[feature | folder | --changed [base] | --all]"
 ---

@@ -1,7 +1,7 @@
 {
   "name": "spectorque",
   "version": "0.3.2",
-  "description": "Create, inspect and refine agent-ready specifications with traceable evidence.",
+  "description": "Create, inspect and refine agent-ready specifications for spec-driven development (SDD) with traceable evidence.",
   "mcpName": "io.github.jayanez/spectorque",
   "type": "module",
   "license": "Apache-2.0",
@@ -13,6 +13,7 @@
     "spectorque",
     "specification",
     "spec-driven-development",
+    "sdd",
     "spec-review",
     "requirements-engineering",
     "acceptance-criteria",

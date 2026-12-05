@@ -1,6 +1,6 @@
 ---
 name: spec-refine
-description: Propose evidence-based revisions to ambiguous requirements in English or Spanish. Use for before-and-after wording on supplied text or to act on a SpecTorque finding.
+description: Propose evidence-based revisions to ambiguous requirements for spec-driven development (SDD) in English or Spanish. Use for before-and-after wording on supplied text or to act on a SpecTorque finding.
 compatibility: Works with user-provided text in a skills-capable host. Engine validation and guarded file edits require the SpecTorque installation.
 argument-hint: "[feature | path:line]"
 ---

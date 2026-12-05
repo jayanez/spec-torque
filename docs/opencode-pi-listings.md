@@ -18,7 +18,7 @@ The [contribution rules](https://github.com/awesome-opencode/awesome-opencode/bl
 name: SpecTorque
 repo: https://github.com/jayanez/spec-torque
 tagline: Review software specifications in OpenCode with exact source evidence.
-description: OpenCode V2 terminal plugin for local specification review. Run /spectorque to choose a scope, see findings at their source lines, and preview proposed changes before applying them.
+description: OpenCode V2 terminal plugin for local specification review in spec-driven development (SDD). Run /spectorque to choose a scope, see findings at their source lines, and preview proposed changes before applying them.
 ```
 
 ## Pi

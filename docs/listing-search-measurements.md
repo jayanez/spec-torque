@@ -48,6 +48,17 @@ The queries were read successfully in the recorded observation window. A later r
 
 On 5 December 2026 at 08:41 CET (07:41 UTC), the public [Pi package catalog](https://pi.dev/packages?name=SpecTorque) returned one organic result for `SpecTorque` under **All types** and **Most downloads**. The first result was [pi-spectorque 0.3.2](https://pi.dev/packages/pi-spectorque?name=SpecTorque), so top-ten presence was yes. Locale was English and the browser was signed out. The package detail page opened its screenshot dialog, but the old image URL returned HTTP 404 and the browser reported zero natural dimensions. This browser observation precedes the 0.4.0 package and retains the original HTTP-only baseline separately.
 
+### Short Pi queries
+
+On 5 December 2026, the signed-out English Pi catalog used **All types** and **Most downloads**. The target was [pi-spectorque 0.3.2](https://pi.dev/packages/pi-spectorque).
+
+| Query | Organic results | Position | Top ten |
+|---|---:|---|---|
+| [`spec`](https://pi.dev/packages?name=spec) | 186 | [117, page 3](https://pi.dev/packages?name=spec&page=3) | No |
+| [`specs`](https://pi.dev/packages?name=specs) | 25 | Absent from all 25 results | No |
+
+Repeat these supplemental queries with the same filters at publication, +7 days and +30 days. The catalog searches package name, description and author. The candidate description contains “review specs before coding” and “spec-driven development (SDD)”. Check whether the package is returned once the catalog indexes the description. The selected ordering ranks matching packages by downloads.
+
 ## One search observation
 
 Copy one record per query and surface; use one of the baseline queries or the additional canonical skill/repository query listed for that directory.

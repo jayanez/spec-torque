@@ -2,7 +2,7 @@
   "name": "spectorque",
   "displayName": "SpecTorque",
   "version": "0.3.2",
-  "description": "Review specifications in Claude Code with a native pane, source-line evidence, three author, review and refinement skills, and six read-only MCP tools. Analysis runs locally; the host assistant may provide optional model help.",
+  "description": "Review specs for spec-driven development (SDD) in Claude Code with a native pane, source-line evidence, three author, review and refinement skills, and six read-only MCP tools. Analysis runs locally. The host assistant may provide optional model help.",
   "author": {
     "name": "jayanez",
     "url": "https://github.com/jayanez"
@@ -13,6 +13,7 @@
   "keywords": [
     "specification",
     "spec-driven-development",
+    "sdd",
     "spec-review",
     "requirements-engineering",
     "acceptance-criteria",

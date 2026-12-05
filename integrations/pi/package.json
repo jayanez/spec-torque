@@ -1,7 +1,7 @@
 {
   "name": "pi-spectorque",
   "version": "0.3.2",
-  "description": "Review software specifications with file and line evidence in Pi and ThinkRail. Pi supports a widget and reviewed changes. ThinkRail offers local read-only review.",
+  "description": "Review specs before coding with SpecTorque for spec-driven development (SDD). Inspect source-line findings and preview changes in Pi. ThinkRail offers local read-only review.",
   "type": "module",
   "author": {
     "name": "jayanez",
@@ -29,6 +29,7 @@
     "spectorque",
     "specification",
     "spec-driven-development",
+    "sdd",
     "spec-review",
     "requirements-engineering",
     "acceptance-criteria",
