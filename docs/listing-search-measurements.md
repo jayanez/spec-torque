@@ -44,6 +44,10 @@ The repository About description and four discovery topics were updated at the t
 
 The queries were read successfully in the recorded observation window. A later repeat reached GitHub's unauthenticated search rate limit on six queries; that retry is not substituted for the complete successful capture above. This rank is one surface's metric and makes no ranking promise.
 
+## Pi brand search · prepublication observation
+
+On 5 December 2026 at 08:41 CET (07:41 UTC), the public [Pi package catalog](https://pi.dev/packages?name=SpecTorque) returned one organic result for `SpecTorque` under **All types** and **Most downloads**. The first result was [pi-spectorque 0.3.2](https://pi.dev/packages/pi-spectorque?name=SpecTorque), so top-ten presence was yes. Locale was English and the browser was signed out. The package detail page opened its screenshot dialog, but the old image URL returned HTTP 404 and the browser reported zero natural dimensions. This browser observation precedes the 0.4.0 package and retains the original HTTP-only baseline separately.
+
 ## One search observation
 
 Copy one record per query and surface; use one of the baseline queries or the additional canonical skill/repository query listed for that directory.

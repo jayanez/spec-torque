@@ -25,10 +25,9 @@ description: OpenCode V2 terminal plugin for local specification review. Run /sp
 
 The [Pi package page](https://pi.dev/packages/pi-spectorque) belongs to the existing npm package. The 0.4.0 candidate retains `pi-package` and uses an immutable PNG link. Record whether the image loads on the published card and on its detail page.
 
-For the gallery video, use an isolated Pi client and the public [room booking draft](../fixtures/en-draft/specs/booking/spec.md). Open the `/spectorque` widget, select the unbounded wording finding for FR-001, show the file and line evidence, then preview a clarification and choose **Keep unchanged**. Show the observed Pi and SpecTorque versions in the video caption or nearby copy. Verify that the source stays unchanged. Use an immutable public video URL only after checking that the host serves a video type the gallery can play.
+The candidate `pi.video` points to the [silent MP4](https://cdn.jsdelivr.net/gh/jayanez/spec-torque@af6cacfaa449742f91ad7c595f382fab96a77715/docs/assets/listing/pi-booking-review.mp4) at the immutable GitHub commit that added it. The CDN returned HTTP 200 as `video/mp4`, supported a 64-byte range request with HTTP 206 and served bytes matching the committed file. The in-app browser played the MP4 directly and reported 22.96 seconds, 1440 × 810 and no media error. The published Pi card still needs a playback check after the package is indexed.
 
 Coordinate the Pi manifest with [#205](https://github.com/jayanez/spec-torque/issues/205). Record installation, direct page and search visibility separately in the [measurement log](listing-search-measurements.md).
-
 
 ## Candidate checks on 5 December 2026
 
@@ -37,10 +36,10 @@ Coordinate the Pi manifest with [#205](https://github.com/jayanez/spec-torque/is
 | OpenCode V2 local ZIP | OpenCode 2.1.4 on macOS arm64 with Node 22.20.0 installed the extracted candidate in isolated profiles. The EN and ES walkthroughs passed. The qualifier covered terminal panels, reviewed changes and the workbench handoff. Source commit `4639078`, version 0.3.2, ZIP SHA-256 `6b0bf7196f8de2456317ebf56c540fe7953ff8c425d138270367711e939a4c24`. |
 | Pi published npm package | Pi 1.6.1 installed `npm:pi-spectorque@0.3.2` in a temporary project. Offline `/spectorque` returned the expected finding at `specs/booking/spec.md:5`. The source matched the original bytes. |
 | Pi local tarball and video | Pi 1.6.1 installed the packed candidate from `4639078` offline and opened the interactive review. The [silent MP4](assets/listing/pi-booking-review.mp4) reproduces four observed terminal screens from that run, cropped to omit startup diagnostics and temporary paths. It shows the finding picker, source evidence, before and after wording, and **Keep unchanged**. A byte comparison after rejection confirmed the original source. Tarball SHA-256 `16027ebf38669cdd2727174cc4c886279ac99d45359ed5cf75f0e6c4f112c195`. |
-| Pi direct listing and media | The public 0.3.2 page returned HTTP 200. Its npm metadata still references `pi.jpg`, which returned 404. The replacement PNG at the pinned revision returned HTTP 200 as `image/png`. Gallery search for `SpecTorque` returned HTTP 403, so its rank remains unknown. |
+| Pi direct listing and media | The public 0.3.2 page returned HTTP 200. Its npm metadata still references `pi.jpg`, which returned 404. The replacement PNG at the pinned revision returned HTTP 200 as `image/png`. A direct HTTP query returned 403. The browser search later returned the package first for `SpecTorque`; the public screenshot dialog loaded no image pixels. See the [dated observation](listing-search-measurements.md#pi-brand-search--prepublication-observation). |
 
 MP4 transcript: Run `/spectorque` on the booking draft, select finding 1 and read line 5. Preview a proposal to ask for a maximum response time. Choose **Keep unchanged** to leave FR-001 intact.
 
 Transcripción: Ejecuta `/spectorque` en el borrador de reservas, selecciona el primer hallazgo y consulta la línea 5. Previsualiza una propuesta que pide definir el tiempo máximo de respuesta. Elige **Keep unchanged** para conservar FR-001.
 
-The public 0.4.0 media and install checks are pending. Set `pi.video` once an immutable URL has been verified for playback by the Pi gallery.
+The public 0.4.0 install and gallery playback checks are pending. Preserve the media commit when merging this PR so its pinned URL stays reachable.
