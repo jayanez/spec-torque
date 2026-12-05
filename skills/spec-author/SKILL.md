@@ -1,6 +1,6 @@
 ---
 name: spec-author
-description: Draft editable software specifications, plans and tasks in English or Spanish. Use when defining a feature from a brief, pasted notes or supplied documents.
+description: Draft editable software specifications, plans and tasks for spec-driven development (SDD) in English or Spanish. Use when defining a feature from a brief, pasted notes or supplied documents.
 compatibility: Works with user-provided text in a skills-capable host. The SpecTorque builder requires the full installation.
 ---
 

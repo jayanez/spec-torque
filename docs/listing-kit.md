@@ -8,15 +8,15 @@ Status for 0.4.0: copy and media candidate for [#202](https://github.com/jayanez
 |---|---|---|
 | Display name | SpecTorque | SpecTorque |
 | Short description | Review specs before coding | Revisa specs antes de programar |
-| Description | Draft and review software specifications in English and Spanish. Find unclear requirements, missing acceptance evidence and references that need review. Follow findings to their source lines and preview a change before deciding whether to apply it. The SpecTorque engine runs locally. Model assistance is optional in integrations that offer it. | Redacta y revisa especificaciones de software en inglés y español. Detecta requisitos ambiguos, criterios de aceptación sin evidencia y referencias que conviene revisar. Ve a la línea del hallazgo y previsualiza el cambio antes de decidir si lo aplicas. El motor de SpecTorque se ejecuta en local. La asistencia de un modelo es opcional en las integraciones que la ofrecen. |
+| Description | Draft and review software specifications for spec-driven development (SDD) in English and Spanish. Find unclear requirements, missing acceptance evidence and references that need review. Follow findings to their source lines and preview a change before deciding whether to apply it. The SpecTorque engine runs locally. Model assistance is optional in integrations that offer it. | Redacta y revisa especificaciones de software en inglés y español para el desarrollo guiado por especificaciones (SDD). Detecta requisitos ambiguos, criterios de aceptación sin evidencia y referencias que conviene revisar. Ve a la línea del hallazgo y previsualiza el cambio antes de decidir si lo aplicas. El motor de SpecTorque se ejecuta en local. La asistencia de un modelo es opcional en las integraciones que la ofrecen. |
 
 Use the short descriptions where they fit. For a 30-character cap use **Revisa specs antes del código** in Spanish.
 
-Use these keywords where a catalog supports them, in its documented format: `spec-driven-development`, `spec-review`, `requirements-engineering`, `acceptance-criteria`, `requirements-traceability`, `agent-specifications`.
+Use these keywords where a catalog supports them, in its documented format: `spec-driven-development`, `sdd`, `spec-review`, `requirements-engineering`, `acceptance-criteria`, `requirements-traceability`, `agent-specifications`.
 
 | English | Español |
 |---|---|
-| spec-driven development | desarrollo guiado por especificaciones |
+| spec-driven development (SDD) | desarrollo guiado por especificaciones (SDD) |
 | specification review | revisión de especificaciones |
 | source-line evidence | evidencia en la línea de origen |
 | acceptance criteria | criterios de aceptación |
@@ -45,7 +45,7 @@ Apply the following to every catalog listing, package publication and repository
 |---|---|
 | Product icon | Use the project icon in the catalog's icon or logo field, or in the linked repository or package README when the surface lacks one. |
 | Representative image | Use a screenshot of SpecTorque in that host or of the workflow that the published package actually supports. Add alt text where supported. If the surface has no image field, place the screenshot in the linked README or documentation. |
-| Description | Explain what this integration does and name its main entry point. Use the shared English and Spanish copy where the surface supports localization. |
+| Description | Explain what this integration does and name its main entry point. Use spec-driven development (SDD) in the full description. Use the shared English and Spanish copy where the surface supports localization. |
 | Discovery tags | Set relevant keywords, tags or topics in the supported metadata. Use GitHub topics for the repository and package keywords for npm. Record an unavailable field in the listing verification. |
 
 Check the published card and detail page to confirm that the text and tags appear as expected and that the icon and screenshot URLs load.
