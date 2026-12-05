@@ -40,6 +40,14 @@ Claude Code 2.1.311 validated the extracted Claude bundle outside the checkout. 
 
 In three read-only Codex CLI 0.170.0 sessions, the installed skills handled the public booking fixture or its one-sentence brief. The first run exposed two grounding gaps. Authoring promoted unconfirmed overlap and input validation behavior into requirements, and refinement chose booking confirmation as the measured operation. The revised skills kept these decisions open on rerun. `spec-author` drafted an FR with an open acceptance question. `spec-review` cited the exact line and identified the review as qualitative. `spec-refine` preserved `FR-001` and `MUST`, and used placeholders for the operation, limit and measurement conditions. The source matched its original bytes. Revised ZIP SHA-256: `0be0cf7b44871c0f92a29108568d4910a86970a06b8db1a821743143cf3e1b9c`. These are observations from the tested prompts. A later `spec-refine` replay using ZIP SHA-256 `c95e5f0ca9cd24867a8cd98ca1468644d746cb8ee3fef00c754f6c51ef37d076` confirmed that the assistant reported its own source comparison without claiming engine validation or human review. The file stayed unchanged.
 
+### SDD metadata validation
+
+On 5 December 2026, Codex CLI 0.170.0 installed both 0.3.2 development ZIPs from an isolated local marketplace. The real app server returned the SpecTorque display name, short and long descriptions, readable logo and composer icon paths, and both `spec-driven-development` and `sdd` for each entry. The skills-only ZIP carried the three canonical skills, the 256 × 256 icon and Spanish listing metadata. Skills-only ZIP SHA-256: `19b26a5b245ea33da845d0612a7268ba613d1100299192be3e29c4fcf860e15c`. Full Codex ZIP SHA-256: `6309a013aab35f5219f14ede4ffa685826f38e3ff846af3940d52692fbe02082`.
+
+Claude Code 2.1.311 passed strict validation with the directory profile on the extracted bundle. The real terminal client passed 21 cases with an isolated profile, including the native panel in English and Spanish, marketplace installation and removal, discovery of the three skills and seven MCP tools, and reviewed changes. The driver called all seven tools over stdio without writes. The run submitted no model prompts. Its loopback trap rejected the four observed client requests. Claude ZIP SHA-256: `8aafb99796268cd8944843e307452ddc2ef92645efc5f3ba27a45d51afb5d376`.
+
+Use this evidence for local installation and listing data. Desktop screenshots and provider validation with the actual 0.4.0 artifacts are pending. Claude's directory portal also checks the bundled Mods hook module.
+
 ## Public search check for the skills
 
 On 5 December 2026, requests used the provider APIs signed out with default sorting. The target is a listing attributable to `jayanez/spec-torque`. This check precedes publication of the candidate.

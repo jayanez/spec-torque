@@ -9,7 +9,7 @@
     {
       "name": "spectorque",
       "displayName": "SpecTorque",
-      "description": "Review specs for spec-driven development (SDD) in Claude Code with a native pane, source-line evidence, three author, review and refinement skills, and six read-only MCP tools. Analysis runs locally. The host assistant may provide optional model help.",
+      "description": "Review specs for spec-driven development (SDD) in Claude Code with a native pane, source-line evidence, three author, review and refinement skills, and seven read-only MCP tools. Analysis runs locally. The host assistant may provide optional model help.",
       "source": {
         "source": "npm",
         "package": "spectorque-claude",
