@@ -1,0 +1,43 @@
+{
+  "name": "spectorque-skills",
+  "description": "Draft, review and refine software specifications in English and Spanish using briefs, notes and documents you provide.",
+  "author": { "name": "jayanez", "url": "https://github.com/jayanez" },
+  "homepage": "https://github.com/jayanez/spec-torque",
+  "repository": "https://github.com/jayanez/spec-torque",
+  "license": "Apache-2.0",
+  "keywords": [
+    "spec-driven-development",
+    "spec-review",
+    "requirements-engineering",
+    "acceptance-criteria",
+    "requirements-traceability",
+    "agent-specifications"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "SpecTorque",
+    "shortDescription": "Review specs before coding",
+    "longDescription": "Draft specifications from briefs, review supplied documents with source evidence, and preview proposed wording changes. These skills use the host assistant. Install the full SpecTorque integration from the project website for local engine checks and the Codex Desktop viewer.",
+    "developerName": "jayanez",
+    "category": "Developer Tools",
+    "capabilities": ["Draft specifications", "Review documents", "Preview revisions"],
+    "websiteURL": "https://github.com/jayanez/spec-torque/blob/develop/integrations/codex/README.md",
+    "supportURL": "https://github.com/jayanez/spec-torque/issues",
+    "privacyPolicyURL": "https://github.com/jayanez/spec-torque/blob/develop/docs/privacy.md",
+    "brandColor": "#173f4f",
+    "logo": "./assets/icon.png",
+    "composerIcon": "./assets/icon.png"
+  },
+  "extensions": {
+    "com.openai": {
+      "publication": {
+        "translations": {
+          "es-ES": {
+            "subtitle": "Revisa specs antes del código",
+            "description": "Redacta especificaciones desde un resumen, revisa los documentos que proporciones con citas de la fuente y previsualiza cambios de redacción. Estas skills usan el asistente de la plataforma. Instala la integración completa de SpecTorque desde el sitio del proyecto para usar el motor local y el visor de Codex Desktop."
+          }
+        }
+      }
+    }
+  }
+}
