@@ -74,6 +74,7 @@
     "qualify:claude": "npm run verify:node && node scripts/qualify-claude.mjs",
     "package:opencode": "npm run package:integrations && node scripts/package-opencode.mjs",
     "verify:codex-package": "npm run verify:node && node scripts/verify-codex-package.mjs",
+    "package:codex-skills": "npm run verify:node && node scripts/package-codex-skills.mjs",
     "package:codex": "npm run package:integrations && node scripts/package-codex.mjs",
     "package:claude": "npm run package:integrations && node scripts/package-claude.mjs",
     "qualify:opencode": "npm run verify:node && node scripts/qualify-opencode.mjs",
