@@ -16,7 +16,7 @@ export const PACKAGES = {
     'skills/spec-review/SKILL.md', 'skills/spec-view/SKILL.md', 'skills/spec-view/agents/openai.yaml',
     'skills/spec-workbench/SKILL.md', 'skills/spec-workbench/agents/openai.yaml', 'skills/spec-setup/SKILL.md', 'skills/spec-setup/agents/openai.yaml'],
   'integrations/opencode': ['tui.tsx', 'runtime/integration.js', 'web-dist/index.html', 'assets/icon.png'],
-  'integrations/pi': ['index.ts', 'runtime/integration.js', 'skills/spec-review/SKILL.md', 'assets/icon.png'],
+  'integrations/pi': ['index.ts', 'thinkrail.ts', 'runtime/integration.js', 'skills/spec-review/SKILL.md', 'assets/icon.png'],
 };
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const tarballs = [];

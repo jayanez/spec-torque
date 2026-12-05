@@ -12,11 +12,15 @@ import { pathToFileURL } from 'node:url';
 // The Pi extension imports its packaged runtime; in tests that is the source integration module.
 const runtime = pathToFileURL(resolve('src/integration.ts')).href;
 registerHooks({
-  resolve: (specifier, context, next) => specifier === './runtime/integration.js' && context.parentURL?.endsWith('/integrations/pi/index.ts')
+  resolve: (specifier, context, next) => specifier === './runtime/integration.js' && /\/integrations\/pi\/(index|thinkrail)\.ts$/u.test(context.parentURL ?? '')
     ? { url: runtime, shortCircuit: true } : next(specifier, context),
 });
 // Imported by URL: the extension's own types come from Pi, which this repository does not install.
 const { default: extension } = await import(new URL('../integrations/pi/index.ts', import.meta.url).href) as { default: (pi: unknown) => void };
+
+const { default: thinkrail } = await import(new URL('../integrations/pi/thinkrail.ts', import.meta.url).href) as {
+  default: { name: string; extensions: ((pi: unknown) => void)[] };
+};
 
 const exec = promisify(execFile);
 const git = (cwd: string, ...args: string[]) => exec('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd });
@@ -199,5 +203,31 @@ test('Pi panel: a refused write says the file is unchanged and returns to the fi
     assert.equal(pi.remaining(), 0, pi.notices.join('\n'));
     assert.match(pi.notices[0], /^Apply failed; the file is unchanged: /);
     assert.equal(await readFile(spec, 'utf8'), edited);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('ThinkRail review sends scoped evidence without a model turn or source changes', async () => {
+  const root = await repository(2);
+  try {
+    let handler: ((args: string, context: { cwd: string }) => Promise<void>) | undefined;
+    const messages: { message: { content: string; display: boolean }; options: { triggerTurn: boolean } }[] = [];
+    assert.equal(thinkrail.name, 'pi-spectorque');
+    for (const register of thinkrail.extensions) register({
+      registerCommand: (name: string, command: { handler: typeof handler }) => {
+        assert.equal(name, 'spectorque-review');
+        handler = command.handler;
+      },
+      sendMessage: (message: typeof messages[number]['message'], options: typeof messages[number]['options']) => {
+        messages.push({ message, options });
+      },
+    });
+    assert.ok(handler);
+    await handler('specs/002-feature', { cwd: root });
+    assert.equal(messages.length, 1);
+    assert.deepEqual(messages[0].options, { triggerTurn: false });
+    assert.equal(messages[0].message.display, true);
+    assert.match(messages[0].message.content, /specs\/002-feature\/spec\.md:3/);
+    assert.doesNotMatch(messages[0].message.content, /specs\/001-feature\//);
+    assert.equal((await git(root, 'status', '--porcelain')).stdout, '');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
