@@ -36,7 +36,9 @@ Track local packaging, client verification, portal upload and public availabilit
 
 On 5 December 2026, Codex CLI 0.170.0 installed the skills-only ZIP from an extracted local marketplace into an isolated profile. In a separate temporary project, skills CLI 1.10.1 installed the same three skills from the candidate checkout with `DISABLE_TELEMETRY=1`. All installed skill files matched the canonical bytes in both routes. The ZIP passed archive integrity and SHA-256 checks.
 
-Claude Code 2.1.311 validated the extracted Claude bundle outside the checkout. The bundle carried byte-identical copies of the three skills. The builders used Node 22.20.0 and product version 0.3.2 from the development branch. Model behavior with the booking fixture, visual checks in the desktop clients, portal validation and public indexing are pending.
+Claude Code 2.1.311 validated the extracted Claude bundle outside the checkout. The bundle carried byte-identical copies of the three skills. The builders used Node 22.20.0 and product version 0.3.2 from the development branch. Visual checks in the desktop clients, portal validation and public indexing are pending.
+
+In three read-only Codex CLI 0.170.0 sessions, the installed skills handled the public booking fixture or its one-sentence brief. The first run exposed two grounding gaps. Authoring promoted unconfirmed overlap and input validation behavior into requirements, and refinement chose booking confirmation as the measured operation. The revised skills kept these decisions open on rerun. `spec-author` drafted an FR with an open acceptance question. `spec-review` cited the exact line and identified the review as qualitative. `spec-refine` preserved `FR-001` and `MUST`, and used placeholders for the operation, limit and measurement conditions. The source matched its original bytes. Revised ZIP SHA-256: `0be0cf7b44871c0f92a29108568d4910a86970a06b8db1a821743143cf3e1b9c`. These are observations from the tested prompts.
 
 ## Public search check for the skills
 
