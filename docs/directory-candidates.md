@@ -13,7 +13,7 @@ Extract the ZIP into a local Codex marketplace to verify discovery and installat
 | Skill | Prompt or input | Expected evidence |
 |---|---|---|
 | `spec-author` | Draft a booking spec from the one-sentence brief and ask about acceptance. | Editable text with stable requirement IDs and unanswered questions. |
-| `spec-review` | Revisa la especificación de reservas adjunta y cita qué falta para verificar FR-001. | Qualitative findings with a line or an exact quote. Unknowns stay open. |
+| `spec-review` | Review the attached booking specification and cite what is missing to verify FR-001. | Qualitative findings with a line or an exact quote. Unknowns stay open. |
 | `spec-refine` | Propose a revision to FR-001 in the supplied draft that preserves the obligation and asks for a measurable limit. | Original and proposed wording appear in the response. The fixture stays unchanged. |
 
 ## Canonical skills
@@ -39,6 +39,14 @@ On 5 December 2026, Codex CLI 0.170.0 installed the skills-only ZIP from an extr
 Claude Code 2.1.311 validated the extracted Claude bundle outside the checkout. The bundle carried byte-identical copies of the three skills. The builders used Node 22.20.0 and product version 0.3.2 from the development branch. Visual checks in the desktop clients, portal validation and public indexing are pending.
 
 In three read-only Codex CLI 0.170.0 sessions, the installed skills handled the public booking fixture or its one-sentence brief. The first run exposed two grounding gaps. Authoring promoted unconfirmed overlap and input validation behavior into requirements, and refinement chose booking confirmation as the measured operation. The revised skills kept these decisions open on rerun. `spec-author` drafted an FR with an open acceptance question. `spec-review` cited the exact line and identified the review as qualitative. `spec-refine` preserved `FR-001` and `MUST`, and used placeholders for the operation, limit and measurement conditions. The source matched its original bytes. Revised ZIP SHA-256: `0be0cf7b44871c0f92a29108568d4910a86970a06b8db1a821743143cf3e1b9c`. These are observations from the tested prompts. A later `spec-refine` replay using ZIP SHA-256 `c95e5f0ca9cd24867a8cd98ca1468644d746cb8ee3fef00c754f6c51ef37d076` confirmed that the assistant reported its own source comparison without claiming engine validation or human review. The file stayed unchanged.
+
+### SDD metadata validation
+
+On 5 December 2026, Codex CLI 0.170.0 installed both 0.3.2 development ZIPs from an isolated local marketplace. The real app server returned the SpecTorque display name, short and long descriptions, readable logo and composer icon paths, and both `spec-driven-development` and `sdd` for each entry. The skills-only ZIP carried the three canonical skills, the 256 × 256 icon and Spanish listing metadata. Skills-only ZIP SHA-256: `19b26a5b245ea33da845d0612a7268ba613d1100299192be3e29c4fcf860e15c`. Full Codex ZIP SHA-256: `6309a013aab35f5219f14ede4ffa685826f38e3ff846af3940d52692fbe02082`.
+
+Claude Code 2.1.311 passed strict validation with the directory profile on the extracted bundle. The real terminal client passed 21 cases with an isolated profile, including the native panel in English and Spanish, marketplace installation and removal, discovery of the three skills and seven MCP tools, and reviewed changes. The driver called all seven tools over stdio without writes. The run submitted no model prompts. Its loopback trap rejected the four observed client requests. Claude ZIP SHA-256: `8aafb99796268cd8944843e307452ddc2ef92645efc5f3ba27a45d51afb5d376`.
+
+Use this evidence for local installation and listing data. Desktop screenshots and provider validation with the actual 0.4.0 artifacts are pending. Claude's directory portal also checks the bundled Mods hook module.
 
 ## Public search check for the skills
 
