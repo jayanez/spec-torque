@@ -95,7 +95,7 @@ From a checkout: Load `integrations/pi/index.ts` with Pi's extension option, or 
 
 ## ThinkRail
 
-ThinkRail runs Pi natively and installs Pi packages from npm, git or a local folder; `pi-spectorque` is listed in its extensions catalog from npm. Trust the project, then run `/spectorque` and the three skills. In ThinkRail's RPC mode the scope picker offers **All documents** and each feature. Observed behavior and limits: [ThinkRail/Pi qualification](host-common-qualification.md#thinkrail-desktop-with-pi-package).
+ThinkRail runs Pi natively. Install `pi-spectorque` by npm package name. The public gallery entry is tracked in [#205](https://github.com/jayanez/spec-torque/issues/205). Trust the project, then run `/spectorque` and the three skills. In ThinkRail's RPC mode the scope picker offers **All documents** and each feature. Observed behavior and limits: [ThinkRail/Pi qualification](host-common-qualification.md#thinkrail-desktop-with-pi-package).
 
 ## Other hosts
 

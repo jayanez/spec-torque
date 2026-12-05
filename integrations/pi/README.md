@@ -1,5 +1,15 @@
 # SpecTorque for Pi and ThinkRail
 
+![SpecTorque icon](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-256.png)
+
+Review local software specifications with `/spectorque`. Inspect file and line evidence and review a proposed refinement before choosing whether to apply it. The analysis is local and needs no model turn. Three author, review and refinement skills are included.
+
+**Español:** Revisa especificaciones locales con `/spectorque`. Consulta la evidencia con archivo y línea y revisa la mejora propuesta antes de decidir si la aplicas. El análisis se ejecuta en local y no necesita un turno de modelo. Incluye tres skills de redacción, revisión y mejora.
+
+![SpecTorque widget and finding picker in Pi, from the 0.3.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/pi.png)
+
+![SpecTorque finding picker in ThinkRail running Pi, from the 0.3.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/thinkrail.jpg)
+
 `/spectorque [feature | folder | --changed [base]]` shows scores and a widget, lets you pick a scope (filter long feature lists; the picker says why **All documents** is missing when the work tree is over one read), pick a finding and its exact evidence, and applies a refinement only after you choose **Apply to file** for the shown path, line, before and after wording (**Keep unchanged** writes nothing). **Back to findings** returns to the list for the same scope. In headless contexts the command returns a report without triggering a model turn. Three author/review/refine skills are included. No model or credentials are needed for the baseline.
 
 ## Install
@@ -8,6 +18,6 @@
 pi install npm:pi-spectorque@<version>
 ```
 
-Add `--local` to install for one project. In ThinkRail, install `pi-spectorque` from the extensions catalog or with the same command, then trust the project. Remove with `pi remove npm:pi-spectorque`.
+Add `--local` to install for one project. In ThinkRail, install `pi-spectorque` by npm package name, then trust the project. Remove with `pi remove npm:pi-spectorque`.
 
 From a source checkout, build and package the repository first, then load `pi --extension /absolute/spectorque/integrations/pi/index.ts` or install the generated package. Consult the repository [compatibility matrix](https://github.com/jayanez/spec-torque/blob/develop/docs/compatibility.md) before claiming full host acceptance.

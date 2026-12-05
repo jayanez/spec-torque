@@ -1,6 +1,6 @@
 # Releases and installation
 
-On npm, `latest` points to **0.3.2** for all five SpecTorque packages. npm selects `latest` when no version or tag is specified. GitHub and the VS Code Marketplace still list 0.3.2 as a **pre-release**. Open VSX follows once the `jayanez` namespace is approved. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.3.2 is the current **prerelease**. Both npm dist-tags `latest` and `next` point to 0.3.2. GitHub and the VS Code Marketplace mark it as a prerelease. Open VSX remains pending namespace approval, and the [stable candidate gate](pilot-operations.md#stable-candidate-gate) tracks readiness for a stable release. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -10,7 +10,8 @@ On npm, `latest` points to **0.3.2** for all five SpecTorque packages. npm selec
 | Claude Code (CLI and Desktop) | `spectorque-claude` through `.claude-plugin/marketplace.json` | `claude plugin marketplace add jayanez/spec-torque`, then `claude plugin install spectorque@spectorque` |
 | Codex (CLI and Desktop) | `spectorque-codex` through `.agents/plugins/marketplace.json` | `codex plugin marketplace add jayanez/spec-torque`, then `codex plugin add spectorque@spectorque` and [bind a worktree](../integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` |
 | OpenCode | `opencode-spectorque` | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` |
-| Pi and ThinkRail | `pi-spectorque` | `pi install npm:pi-spectorque` |
+| Pi | `pi-spectorque` | `pi install npm:pi-spectorque` |
+| ThinkRail | `pi-spectorque` | Install by npm package name in ThinkRail. See the [ThinkRail guide](integrations.md#thinkrail). |
 | VS Code | `jayanez.spectorque` | Marketplace, *Switch to Pre-Release*; or `code --install-extension jayanez.spectorque --pre-release` |
 | Cursor, Windsurf, VSCodium | `spectorque-<version>.vsix` from the GitHub release; `jayanez/spectorque` on Open VSX once the namespace is approved | *Install from VSIX…* (installable, not yet qualified) |
 

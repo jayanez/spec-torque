@@ -18,6 +18,7 @@ The terminal and VS Code captures need the tools folder `.spec-torque/capture-to
 | `panels/opencode.png` | `docs:capture` (`opencode`): the packed `opencode-spectorque` tarball in an active session | `fixtures/en-draft` | 0.3.0 in OpenCode 2.1.4 |
 | `panels/pi.png` | `docs:capture` (`pi`): the packed `pi-spectorque` tarball, Pi offline | `fixtures/en-draft` | 0.3.0 in Pi 1.6.1 |
 | `panels/vscode.png` | `docs:capture` (`vscode`): end of the `test:vscode` extension-host walkthrough | `fixtures/en-draft` | 0.3.0 in VS Code 1.147.0 |
+| `listing/booking-evidence.png`, `booking-difference.png`, `booking-review.mp4` | Local workbench captured in Chromium at 1440 × 900. Workflow and transcript in the [listing kit](../listing-kit.md#media). | `fixtures/en-draft` | 0.3.2, engine 0.1.26 (develop `c3c4ea58`) |
 | `panels/claude-desktop.png` | Manual capture, Claude Desktop Code tab | `fixtures/en-draft` | 0.2.0 qualification |
 | `panels/codex-desktop.jpg` | Manual capture, Codex Desktop conversation | Disposable public fixture | 0.2.0 qualification |
 | `panels/thinkrail.jpg` | Desktop capture driven by Claude on 2026-11-26: the packed `pi-spectorque` tarball installed with `--local` in a disposable trusted project, `/spectorque` run as an extension command, project closed and deleted afterwards | `fixtures/en-draft` | 0.3.0 in ThinkRail |
