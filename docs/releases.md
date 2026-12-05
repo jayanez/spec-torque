@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.3.2 is the current **prerelease**. It is published to npm under the `next` dist-tag, to the VS Code Marketplace as a pre-release (Open VSX follows once the `jayanez` namespace is approved), and as a GitHub pre-release, until the [stable candidate gate](pilot-operations.md#stable-candidate-gate) passes. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.3.2 is the current **prerelease**. Both npm dist-tags `latest` and `next` point to 0.3.2. GitHub and the VS Code Marketplace mark it as a prerelease. Open VSX remains pending namespace approval, and the [stable candidate gate](pilot-operations.md#stable-candidate-gate) tracks readiness for a stable release. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 

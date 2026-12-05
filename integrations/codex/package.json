@@ -1,7 +1,7 @@
 {
   "name": "spectorque-codex",
   "version": "0.3.2",
-  "description": "SpecTorque plugin for Codex: inline viewer, workspace MCP server, review skills and local workbench.",
+  "description": "SpecTorque for Codex: inline specification review with source-line evidence, reviewed changes, three skills and a local workbench.",
   "type": "module",
   "author": {
     "name": "jayanez",
@@ -28,6 +28,11 @@
     "spectorque",
     "specification",
     "spec-driven-development",
+    "spec-review",
+    "requirements-engineering",
+    "acceptance-criteria",
+    "requirements-traceability",
+    "agent-specifications",
     "requirements",
     "epic",
     "mcp",
