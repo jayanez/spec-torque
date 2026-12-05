@@ -1,0 +1,39 @@
+# SpecTorque directory candidates
+
+The candidate ZIP and validation below cover the skills-only route in [#203](https://github.com/jayanez/spec-torque/issues/203) and reuse the canonical skills from [#206](https://github.com/jayanez/spec-torque/issues/206).
+
+## Codex skills-only ZIP
+
+Run `npm ci --ignore-scripts` and `npm run package:codex-skills` with Node.js 22.20 or newer. The archive and SHA-256 file appear in `artifacts/`. The builder reads the product version from the root package manifest and includes the three canonical `SKILL.md` files, the icon, and license notices. The package ID is `spectorque-skills` and the display name is SpecTorque. The full [Codex integration](../integrations/codex/README.md) provides the viewer and local engine.
+
+The ZIP provides English listing copy and Spanish translation metadata. OpenAI retains imported translations. Check which text the portal and directory display when the candidate is submitted. The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission) documents the archive format and submission stages.
+
+Extract the ZIP into a local Codex marketplace to verify discovery and installation without uploading it. Try these tasks in an isolated client session with the public [booking draft](../fixtures/en-draft/specs/booking/spec.md):
+
+| Skill | Prompt or input | Expected evidence |
+|---|---|---|
+| `spec-author` | Draft a booking spec from the one-sentence brief and ask about acceptance. | Editable text with stable requirement IDs and unanswered questions. |
+| `spec-review` | Revisa la especificación de reservas adjunta y cita qué falta para verificar FR-001. | Qualitative findings with a line or an exact quote. Unknowns stay open. |
+| `spec-refine` | Propose a revision to FR-001 in the supplied draft that preserves the obligation and asks for a measurable limit. | Original and proposed wording appear in the response. The fixture stays unchanged. |
+
+## Canonical skills
+
+In an isolated project, use the [skills CLI](https://www.skills.sh/docs/cli):
+
+```sh
+DISABLE_TELEMETRY=1 npx skills@1.10.1 add jayanez/spec-torque --agent codex --skill spec-author spec-review spec-refine --copy --yes
+```
+
+Compare the installed files to the intended repository revision. While qualifying an unpublished checkout, replace `jayanez/spec-torque` with its local path. Use the [search measurement log](listing-search-measurements.md) to record public index results for each skill after the candidate is in the public default branch.
+
+## Claude plugin bundle
+
+Run `npm run package:claude`, extract its ZIP into a clean directory, and run `claude plugin validate <directory>`. The bundle includes the generated engine, hooks, workbench, canonical skills, icon and notices. A source tag alone does not include those generated files. Prepare a public tag that contains the built plugin directory and give Anthropic that exact tag and folder. Record the package digest and tag commit before checking the portal. See the [Claude submission guide](https://claude.com/docs/plugins/submit).
+
+Track local packaging, client verification, portal upload and public availability as separate observations.
+
+## Local candidate evidence
+
+On 5 December 2026, Codex CLI 0.170.0 installed the skills-only ZIP from an extracted local marketplace into an isolated profile. In a separate temporary project, skills CLI 1.10.1 installed the same three skills from the candidate checkout with `DISABLE_TELEMETRY=1`. All installed skill files matched the canonical bytes in both routes. The ZIP passed archive integrity and SHA-256 checks.
+
+Claude Code 2.1.311 validated the extracted Claude bundle outside the checkout. The bundle carried byte-identical copies of the three skills. The builders used Node 22.20.0 and product version 0.3.2 from the development branch. Model behavior with the booking fixture, visual checks in the desktop clients, portal validation and public indexing are pending.
