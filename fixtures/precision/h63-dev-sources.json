@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-29",
+  "purpose": "H63 (#63) intake sightings. Development evidence only: never part of a test set, never copied into fixtures. Only locators, licences and hashes are recorded; the observations are paraphrases from the issue.",
+  "rule": "The two intake documents and the two corroborating passages named in #63, pinned at the revisions the issue cites. SHA-256 of the raw document bytes as served by raw.githubusercontent.com at that revision. One lineage per project: cairn and aniseek are two lineages. `passageLineSha256` holds the SHA-256 of each cited line (NFC, trailing whitespace removed), so tests can check that no twin line copies a cited passage without storing its text.",
+  "sources": [
+    {
+      "kind": "intake",
+      "language": "en",
+      "repository": "github.com/kcalvelli/cairn",
+      "commit": "712dc76d47efd44f2affc5a07865cd26231ef3e6",
+      "path": "openspec/specs/syncthing-xdg-sync/spec.md",
+      "lines": [61, 64],
+      "license": "MIT",
+      "sha256": "80337b80d4a8973b681c553d85aecaf4dd655152dc7037f1e90ae634a7c239e2",
+      "observed": "An unsupported folder name produces a NixOS module evaluation type error.",
+      "predicted": "counted: the scenario heading carries a cue and a content word; WHEN and THEN are bold list steps; the outcome is observable",
+      "passageLineSha256": [
+        "08576e92cbec513bd54902988e07c83a139e75ee6f6c2485c8ed238ec4574883",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "09ce22cb0c41a91b310c5c1a7cc9ad9c4947c19f4481199b67b8f0eabdf2b91a",
+        "6a5d62f59dd8c54cc5792e9e9510d052807b639501ea43ea10ed1b850106a5e3"
+      ]
+    },
+    {
+      "kind": "intake",
+      "language": "es",
+      "repository": "github.com/ElPitagoras14/aniseek",
+      "commit": "8010a757eab11db7fca993b88b97901cd426569b",
+      "path": "openspec/specs/anime-catalog/spec.md",
+      "lines": [40, 44],
+      "license": "Apache-2.0",
+      "sha256": "2e876515a900c7f0337aeba257797f663759ea433aff95ff997d4b9caf7d4e72",
+      "observed": "A failed write during synchronization leaves the previous persisted state intact.",
+      "predicted": "counted: the heading and the WHEN step both carry a cue; the THEN step is observable (the AND step is not read)",
+      "passageLineSha256": [
+        "8cb31dc7ac9d8d16a6c5fd8a6e6ff642042c9acf034f0641829c988e76e67481",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "cc466095e54e67f4c7943a4b89c83537dc98c108d59329ca8583cd87c80190fa",
+        "5872c394ffd0f8e107ac81f02fc87423fff430f7a685f21cbb231f868128f2da",
+        "edb4d01473c55fbdb544e44f60dbb5abc809d1524c09e711d794b4cda7a772c4"
+      ]
+    },
+    {
+      "kind": "corroborating",
+      "language": "en",
+      "repository": "github.com/kcalvelli/cairn",
+      "commit": "712dc76d47efd44f2affc5a07865cd26231ef3e6",
+      "path": "openspec/specs/remote-desktop/spec.md",
+      "lines": [125, 127],
+      "license": "MIT",
+      "sha256": "799e35c4b856a357fdeb33b5f598cab7af62b58831efdae51fa72359dfdd7f74",
+      "observed": "The command exits nonzero when neither lookup resolves the user's port and no port is supplied.",
+      "predicted": "counted: the scenario heading carries a cue and a content word; the THEN step is observable",
+      "passageLineSha256": [
+        "e71af7f936bad770d1dcbd682bdbc704c64729b6b8e124ddfbeaf55b7767c031",
+        "70e41ff96d29adea96a3e3b6d25c145f04a1731e81994eb87c7c764b053edc7e",
+        "e669bc695f37f069e8c08a3de330e310963bb6c67c4235f09f50ab299a1dbbe7"
+      ]
+    },
+    {
+      "kind": "corroborating",
+      "language": "es",
+      "repository": "github.com/ElPitagoras14/aniseek",
+      "commit": "8010a757eab11db7fca993b88b97901cd426569b",
+      "path": "openspec/specs/frontend-runtime-config/spec.md",
+      "lines": [24, 27],
+      "license": "Apache-2.0",
+      "sha256": "10509757debe13511568b9e4355c4b4f0b76f0bd96acaf4f1d29b7dec787578e",
+      "observed": "An unconfigured key uses its declared default.",
+      "predicted": "not counted: neither the heading nor the condition carries a word from the closed cue list (a known miss, kept as a limit)",
+      "passageLineSha256": [
+        "bea766376a49ce4d5608f0d13833a666dadcb4f1710442a0ca641a583a646f29",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "fbd0c893aed450444ae17b19e1ca4d0b5c7e3e59047f0ff54aa8885efba5fcb0",
+        "cd3d50993527cd2344eac633f3ecb5aeb83793077a5f489e30b9eadab69789a6"
+      ]
+    }
+  ]
+}
