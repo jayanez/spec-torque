@@ -599,5 +599,22 @@
       "criterion": "What observable criterion would establish that this action is easy enough?",
       "disappearance": "What event or condition should make it disappear?"
     }
+  },
+  "preservation": {
+    "singleLine": "A proposal must replace a single line.",
+    "empty": "A replacement cannot be empty.",
+    "quantityAdded": "Changed quantities require an explicit product decision; preserve existing quantities: {{token}} was added.",
+    "quantityRemoved": "Changed quantities require an explicit product decision; preserve existing quantities: {{token}} was removed.",
+    "quantityRepeated": "Changed quantities require an explicit product decision; preserve existing quantities: {{token}} was repeated in “{{clause}}”.",
+    "labelRemoved": "Changed labels require an explicit product decision; preserve existing labels: {{token}} was removed.",
+    "obligationAdded": "Changed obligation: preserve normative wording; {{token}} was added.",
+    "obligationRemoved": "Changed obligation: preserve normative wording; {{token}} was removed.",
+    "obligationRepeated": "Changed obligation: preserve normative wording; “{{clause}}” adds a new {{token}} statement.",
+    "identifierAdded": "Preserve existing identifiers: {{token}} was added.",
+    "identifierRemoved": "Preserve existing identifiers: {{token}} was removed.",
+    "identifierMoved": "Preserve existing identifiers: {{token}} must stay this line's own ID.",
+    "identifierDuplicate": "Preserve existing identifiers: {{token}} is already defined in this document.",
+    "negativeChanged": "Preserve negative clauses verbatim (apart from whitespace). Rewording prohibitions or exclusions requires an explicit product decision: “{{clause}}” was changed or removed.",
+    "negativeAdded": "Preserve negative clauses verbatim (apart from whitespace). Rewording prohibitions or exclusions requires an explicit product decision: “{{clause}}” was added."
   }
 }
