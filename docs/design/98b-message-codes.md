@@ -170,6 +170,8 @@ How each host picks the locale. 98b wires only the two hosts that already know t
 
 ## 4. `builder.ts` through the catalogs
 
+Later change (#165): the namespace is now `builder.*`, and the Spanish open-question entries are translated. The English `[NEEDS CLARIFICATION: …]` marker stays.
+
 `buildArtifacts` produces specification text that the engine then analyses. Its document strings move to `document.*`: headings, clarification prompts, the open-questions fallback, plan and tasks lines, and the definition of done. They are read with `t(a.language, …)`. The generated `spec.md`, `plan.md` and `tasks.md` must be byte-identical in both languages. A golden test enforces it: `fixtures/builder-en.json` plus an equivalent Spanish answers fixture, with the outputs captured from engine `0.1.21` in the first 98b commit, before any refactor.
 
 The Spanish documents keep today's mixed text, so the catalog reproduces it rather than fixing it:
