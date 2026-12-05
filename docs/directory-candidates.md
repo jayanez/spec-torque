@@ -37,3 +37,17 @@ Track local packaging, client verification, portal upload and public availabilit
 On 5 December 2026, Codex CLI 0.170.0 installed the skills-only ZIP from an extracted local marketplace into an isolated profile. In a separate temporary project, skills CLI 1.10.1 installed the same three skills from the candidate checkout with `DISABLE_TELEMETRY=1`. All installed skill files matched the canonical bytes in both routes. The ZIP passed archive integrity and SHA-256 checks.
 
 Claude Code 2.1.311 validated the extracted Claude bundle outside the checkout. The bundle carried byte-identical copies of the three skills. The builders used Node 22.20.0 and product version 0.3.2 from the development branch. Model behavior with the booking fixture, visual checks in the desktop clients, portal validation and public indexing are pending.
+
+## Public search check for the skills
+
+On 5 December 2026, requests used the provider APIs signed out with default sorting. The target is a listing attributable to `jayanez/spec-torque`. This check precedes publication of the candidate.
+
+| Query | skills.sh | FindSkills |
+|---|---|---|
+| `spectorque` | [0 returned](https://www.skills.sh/api/search?q=spectorque) | [0 returned](https://findskills.org/api/v1/search?q=spectorque&limit=10) |
+| `jayanez/spec-torque` | [0 returned](https://www.skills.sh/api/search?q=jayanez%2Fspec-torque) | [10 read, source unverified](https://findskills.org/api/v1/search?q=jayanez%2Fspec-torque&limit=10) |
+| `spec-author` | [No match in first 10](https://www.skills.sh/api/search?q=spec-author) | [10 read, source unverified](https://findskills.org/api/v1/search?q=spec-author&limit=10) |
+| `spec-review` | [No match in first 10](https://www.skills.sh/api/search?q=spec-review) | [10 read, source unverified](https://findskills.org/api/v1/search?q=spec-review&limit=10) |
+| `spec-refine` | [No match in first 10](https://www.skills.sh/api/search?q=spec-refine) | [HTTP 401, unknown](https://findskills.org/api/v1/search?q=spec-refine&limit=10) |
+
+Anonymous FindSkills results omit author and URL fields. Treat rows with unverified sources as unknown for repository attribution. No public SpecTorque skill URL was verified on either directory.
