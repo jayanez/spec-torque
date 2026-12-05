@@ -35,7 +35,7 @@ Los recursos de cada versión para instalaciones sin conexión y la política de
 
 ## Uso
 
-1. Prueba una muestra, crea una spec con el asistente o importa tus documentos.
+1. Prueba una muestra, crea una spec con el asistente o importa tus documentos. Con el asistente en español, la spec, el plan y las tareas generados están en español (#165), salvo lo que leen las herramientas: el marcador `[NEEDS CLARIFICATION: …]` de Spec Kit se mantiene en inglés porque Spec Kit y otras herramientas lo buscan con ese texto (la pregunta dentro del marcador sí está en español), igual que `Schema: spectorque-1` y los identificadores `FR-` y `T-`.
 2. Revisa las prácticas, sus evidencias y las decisiones pendientes. Selecciona una funcionalidad cuando haya varias.
 3. Selecciona un hallazgo. Propón una redacción o solicita una aclaración. El modelo del agente puede preparar la propuesta; un proveedor adicional es opcional.
 4. Revisa la diferencia antes de aceptar. Las cifras, obligaciones e identificadores existentes se conservan y los cambios concurrentes se rechazan.
