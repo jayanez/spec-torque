@@ -16,8 +16,12 @@ export async function packageArchive({ host, version, files, directories, normal
     const bytes = await readFile(join(root, path));
     return [path, normalizeText(path) ? Buffer.from(bytes.toString('utf8').replaceAll('\r\n', '\n')) : bytes];
   })));
+  return writeArchive(host, version, zip);
+}
+
+export async function writeArchive(host, version, entries) {
   const archive = resolve('artifacts/spectorque-' + host + '-' + version + '.zip');
-  const bytes = zipSync(zip, { mtime: new Date(2000, 0, 1) });
+  const bytes = zipSync(entries, { mtime: new Date(2000, 0, 1) });
   await mkdir(resolve('artifacts'), { recursive: true });
   await writeFile(archive, bytes);
   return { archive, sha256: createHash('sha256').update(bytes).digest('hex') };

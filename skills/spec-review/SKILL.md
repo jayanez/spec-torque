@@ -1,6 +1,7 @@
 ---
 name: spec-review
-description: Review agent specifications with exact evidence and explicit unknowns. Use when assessing spec, plan and task clarity or EPIC coverage, for one feature, the features changed on a branch, or a whole repository.
+description: Review software specifications, plans and tasks in English or Spanish. Use for a qualitative review of supplied documents or a SpecTorque engine review of a repository scope.
+compatibility: Works with user-provided documents in a skills-capable host. Engine checks and repository scopes require the SpecTorque CLI, MCP server or workbench.
 argument-hint: "[feature | folder | --changed [base] | --all]"
 ---
 
@@ -8,7 +9,15 @@ argument-hint: "[feature | folder | --changed [base] | --all]"
 
 Scope requested (hosts that support skill arguments fill this in; otherwise take it from the request): $ARGUMENTS
 
-## Choose the scope
+## Review supplied documents
+
+When the user asks to review supplied documents, or the engine is unavailable and these documents are the available source, ask for the relevant text if it is missing. Limit the review to the supplied material. Identify ambiguous obligations, missing acceptance evidence, contradicted statements and unresolved references. Cite document and line where available, or section and exact quote otherwise. Keep missing companion evidence explicit. Label the review qualitative and leave engine scores and practice results unreported.
+
+Example (EN): “Review this booking spec for testable acceptance criteria. Cite each issue.”
+
+Example (ES): «Revisa estos requisitos de reserva. Indica qué criterios de aceptación faltan y cita el fragmento correspondiente».
+
+## Choose the repository scope
 
 SpecTorque reads the git work tree you are in, on its current branch, as it is on disk. Ignored paths, nested work trees and submodules stay outside unless the repository's `.spectorque.json` includes them.
 
@@ -40,7 +49,7 @@ Respect the repository's own specification workflow:
 
 End with a prioritized set of source-grounded questions or changes per feature.
 
-## Review sequence
+## Review sequence with the installed engine
 
 Use this sequence when a model reviews a specification set and its fixes. It is a recommendation without a controlled evaluation behind it. Every fix and commit below needs the user's approval, as in spec-refine.
 
