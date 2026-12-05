@@ -13,7 +13,7 @@ Extract the ZIP into a local Codex marketplace to verify discovery and installat
 | Skill | Prompt or input | Expected evidence |
 |---|---|---|
 | `spec-author` | Draft a booking spec from the one-sentence brief and ask about acceptance. | Editable text with stable requirement IDs and unanswered questions. |
-| `spec-review` | Revisa la especificación de reservas adjunta y cita qué falta para verificar FR-001. | Qualitative findings with a line or an exact quote. Unknowns stay open. |
+| `spec-review` | Review the attached booking specification and cite what is missing to verify FR-001. | Qualitative findings with a line or an exact quote. Unknowns stay open. |
 | `spec-refine` | Propose a revision to FR-001 in the supplied draft that preserves the obligation and asks for a measurable limit. | Original and proposed wording appear in the response. The fixture stays unchanged. |
 
 ## Canonical skills
