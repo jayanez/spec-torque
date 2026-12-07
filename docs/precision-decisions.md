@@ -2336,3 +2336,34 @@ feature folder that is not `specs/<NNN-name>/` is not covered (#176).
 **Decision.** H187 holds every gate and lands: `ENGINE_VERSION` 0.1.26, with the README and `docs/rubric.md` engine badges,
 `docs/architecture.md`, `docs/es.md` and `CHANGELOG.md` updated. No rule, prediction or gate was changed after the candidate existed.
 
+### H63: exceptional scenarios for E3.3 — **stops before the candidate (Spanish power below the floor)**
+
+Tracking: [#63](https://github.com/jayanez/spec-torque/issues/63). Pre-registered in [docs/precision-h63.md](precision-h63.md)
+(2026-11-29, owner decisions of the same day), revalidated on B63 by Amendment H63-0 (`fd53150`) and stopped by Amendment H63-1.
+- Baseline B63 = `develop` at `ef275c8` (merge of #185, engine 0.1.25), which adds H153, #130, H152a and H171a to the
+  pre-registration's 98b and #94. Revalidation: the 44 twins meet their pinned comparator outcomes, the E3.3 path matches the
+  policy, and the 716 check against `ea001ef` prints `716 0`.
+- Fresh selection (`fixtures/precision/h63-sources.json`, script frozen in `86128a9` before it ran): repository metadata and
+  code-search hits only, eight frozen queries without cue words, caps 300 EN and 600 ES, one repository per owner.
+
+| Step | Result |
+|---|---|
+| H63-0 revalidation | holds: twins unchanged (3 pass, the candidate test skipped), E3.3 path unchanged, `716 0` |
+| Selection, EN | 300 of 300 repositories (two queries; the cap was reached in the second) |
+| Selection, ES | **34 of 600 repositories** (six queries: 7, 19, 2, 0, 0, 6), 34 owners |
+| B-ES lineage floor (100) | **cannot hold**: at most 34 Spanish lineages can have an entering hit |
+
+**Why it stops.** Spanish scenario specifications are scarce among the public, permissively licensed repositories code search serves. The six Spanish queries
+return 8,510 code results, of which code search serves 4,202 (two queries stop at its 1,000-result limit), and the frozen eligibility rule (MIT or Apache-2.0, no fork, not archived, one repository per
+owner, earlier sources excluded) keeps 34 repositories. Each is one lineage at most, so B-ES fails whatever the candidate does,
+and the opening rule stops H63 without widening the selection again (owner decision 2, constitution §9).
+
+**Not run.** No candidate, judge or packet builder; no DEV round; no fresh file fetched; no labeler, adjudicator or owner audit.
+English was not measured, so this record says nothing about the rule's English precision. The Spanish count is bounded by the code-search limit as well as by the data: about half of the Spanish
+code results were never served, a recorded limit.
+
+**Decision.** H63 stops under its stop rule: it changes no engine code or `ENGINE_VERSION`, and E3.3 is unchanged. Proposed: #63 closes with
+this limit. A heading-and-steps exceptional scenario (`WHEN …` / `THEN …` with the cue in the title or the condition) still
+gets no E3.3 signal, and E3.3 stays capped at `partial`, so the gap only ever costs a `missing` where a `partial` was due. Any
+later attempt needs a Spanish source the frozen rule can reach 100 lineages in, for example the owner accepting more licences
+or another document family, and is a new pre-registration. The twins, the intake record and the selection script stay.
