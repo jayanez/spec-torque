@@ -1,0 +1,46 @@
+{
+  "builder": [
+    [
+      {
+        "path": "specs/room-booking/spec.md",
+        "content": "# Room booking\n\nSchema: spectorque-1\n\n## Purpose\nReserve an available room\n\n## Actors\nVisitors and room administrators\n\n## Requirements\n- FR-001: The service MUST reject overlapping reservations.\n\n## Acceptance criteria\nGiven an existing reservation, when a visitor requests the same room and interval, then the service rejects the request.\n\n## Out of scope\nPayment processing is outside scope.\n\n## Exceptional behavior\nA calendar outage MUST leave existing reservations unchanged.\n\n## Security and privacy\nBooking details are visible only to authorized participants.\n\n## Open questions\nNo unresolved decisions declared. Confirm with the product owner.\n"
+      },
+      {
+        "path": "specs/room-booking/plan.md",
+        "content": "# Room booking — Plan\n\nSchema: spectorque-1\n\n[Specification](spec.md) · [Tasks](tasks.md)\n\n## Technical context\n[NEEDS CLARIFICATION: Choose architecture and technical constraints.]\n\n## Dependencies\nCalendar service availability\n\n## Delivery\n- Implement and verify FR-001.\n\n## Data model\n[NEEDS CLARIFICATION: Define applicable data contracts.]\n"
+      },
+      {
+        "path": "specs/room-booking/tasks.md",
+        "content": "# Room booking — Tasks\n\n[Specification](spec.md) · [Plan](plan.md)\n\n- [ ] T-001: Implement and verify FR-001.\n\n## Definition of done\nEach requirement has verification evidence and decisions affecting the work are resolved.\n\n## Verification method\n[NEEDS CLARIFICATION: Provide commands or manual checks.]\n"
+      }
+    ],
+    [
+      {
+        "path": "specs/reserva-de-salas/spec.md",
+        "content": "# Reserva de salas\n\nSchema: spectorque-1\n\n## Objetivo\nReservar una sala disponible\n\n## Actores\n[NEEDS CLARIFICATION: ¿Quién utiliza el sistema?]\n\n## Requisitos\n- FR-001: El servicio DEBE rechazar reservas solapadas.\n- FR-002: El servicio DEBE notificar al organizador.\n\n## Criterios de aceptación\n[NEEDS CLARIFICATION: ¿Qué resultado observable demuestra cada requisito?]\n\n## Fuera de alcance\nEl pago queda fuera de alcance.\n\n## Comportamiento excepcional\n[NEEDS CLARIFICATION: ¿Qué ocurre ante fallos y datos inválidos?]\n\n## Seguridad y privacidad\n[NEEDS CLARIFICATION: ¿Qué datos y obligaciones de seguridad son aplicables?]\n\n## Decisiones pendientes\n- [NEEDS CLARIFICATION: Resultados de aceptación]\n- [NEEDS CLARIFICATION: Dependencias]\n- [NEEDS CLARIFICATION: Comportamiento ante fallos]\n- [NEEDS CLARIFICATION: Aplicabilidad de seguridad y privacidad]\n"
+      },
+      {
+        "path": "specs/reserva-de-salas/plan.md",
+        "content": "# Reserva de salas — Plan\n\nSchema: spectorque-1\n\n[Especificación](spec.md) · [Tareas](tasks.md)\n\n## Contexto técnico\n[NEEDS CLARIFICATION: Elegir arquitectura y restricciones técnicas.]\n\n## Dependencias\n[NEEDS CLARIFICATION: ¿Qué dependencias y supuestos deben cumplirse?]\n\n## Entrega\n- Implementar y verificar FR-001.\n- Implementar y verificar FR-002.\n\n## Modelo de datos\n[NEEDS CLARIFICATION: Definir los contratos de datos aplicables.]\n"
+      },
+      {
+        "path": "specs/reserva-de-salas/tasks.md",
+        "content": "# Reserva de salas — Tareas\n\n[Especificación](spec.md) · [Plan](plan.md)\n\n- [ ] T-001: Implementar y verificar FR-001.\n- [ ] T-002: Implementar y verificar FR-002.\n\n## Definición de terminado\nCada requisito tiene evidencia de verificación y las decisiones que afecten al trabajo están resueltas.\n\n## Método de verificación\n[NEEDS CLARIFICATION: Indicar comandos o comprobaciones manuales.]\n"
+      }
+    ],
+    [
+      {
+        "path": "specs/room-booking/spec.md",
+        "content": "# Room booking\n\nSchema: spectorque-1\n\n## Purpose\nReserve an available room\n\n## Actors\n[NEEDS CLARIFICATION: Who uses the system?]\n\n## Requirements\n- FR-001: The service MUST reject overlapping reservations.\n\n## Acceptance criteria\n[NEEDS CLARIFICATION: What observable outcome verifies each requirement?]\n\n## Out of scope\n[NEEDS CLARIFICATION: What is explicitly excluded?]\n\n## Exceptional behavior\n[NEEDS CLARIFICATION: What happens on failure and invalid input?]\n\n## Security and privacy\n[NEEDS CLARIFICATION: Which data and security obligations apply?]\n\n## Open questions\n- [NEEDS CLARIFICATION: Acceptance outcomes]\n- [NEEDS CLARIFICATION: Scope exclusions]\n- [NEEDS CLARIFICATION: Dependencies]\n- [NEEDS CLARIFICATION: Failure behavior]\n- [NEEDS CLARIFICATION: Security and privacy applicability]\n"
+      },
+      {
+        "path": "specs/room-booking/plan.md",
+        "content": "# Room booking — Plan\n\nSchema: spectorque-1\n\n[Specification](spec.md) · [Tasks](tasks.md)\n\n## Technical context\n[NEEDS CLARIFICATION: Choose architecture and technical constraints.]\n\n## Dependencies\n[NEEDS CLARIFICATION: Which dependencies and assumptions must hold?]\n\n## Delivery\n- Implement and verify FR-001.\n\n## Data model\n[NEEDS CLARIFICATION: Define applicable data contracts.]\n"
+      },
+      {
+        "path": "specs/room-booking/tasks.md",
+        "content": "# Room booking — Tasks\n\n[Specification](spec.md) · [Plan](plan.md)\n\n- [ ] T-001: Implement and verify FR-001.\n\n## Definition of done\nEach requirement has verification evidence and decisions affecting the work are resolved.\n\n## Verification method\n[NEEDS CLARIFICATION: Provide commands or manual checks.]\n"
+      }
+    ]
+  ]
+}

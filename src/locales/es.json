@@ -528,7 +528,7 @@
     "bySeverity": "Severidad {{severity}} ({{count}})",
     "byFile": "Archivo {{path}} ({{count}})"
   },
-  "document": {
+  "builder": {
     "heading": {
       "purpose": "Objetivo",
       "actors": "Actores",
@@ -551,7 +551,8 @@
     },
     "link": {
       "specification": "Especificación",
-      "tasks": "Tareas"
+      "tasks": "Tareas",
+      "plan": "Plan"
     },
     "prompt": {
       "actors": "¿Quién utiliza el sistema?",
@@ -568,11 +569,11 @@
     "implement": "Implementar y verificar",
     "done": "Cada requisito tiene evidencia de verificación y las decisiones que afecten al trabajo están resueltas.",
     "unresolved": {
-      "acceptance": "Acceptance outcomes",
-      "exclusions": "Scope exclusions",
-      "dependencies": "Dependencies",
-      "failures": "Failure behavior",
-      "privacy": "Security and privacy applicability"
+      "acceptance": "Resultados de aceptación",
+      "exclusions": "Exclusiones de alcance",
+      "dependencies": "Dependencias",
+      "failures": "Comportamiento ante fallos",
+      "privacy": "Aplicabilidad de seguridad y privacidad"
     },
     "missingAnswers": "Indica nombre, objetivo y al menos un comportamiento."
   },
