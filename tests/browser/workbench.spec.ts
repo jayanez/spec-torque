@@ -1313,8 +1313,9 @@ test('a large work tree whose preselected feature is gone shows the empty state,
     await expect(emptyState(page)).toBeVisible();
     await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
-    // Reload reads nothing more and keeps the empty state and the picker.
+    // Reload reads the index again: the earlier failure is cleared, and the empty state and the picker stay.
     await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
     await expect(emptyState(page)).toBeVisible();
   });
