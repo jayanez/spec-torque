@@ -12,14 +12,16 @@ const cli = (...args: string[]) => exec(process.execPath, ['--import', 'tsx', 's
 const withoutTime = ({ createdAt, ...rest }: { createdAt: string }) => rest;
 
 test('CLI --feature matches selectFeature and rejects unknown features', async () => {
-  // H176 (#176): a folder argument inside a git work tree is read from its toplevel, so feature IDs are repository-relative.
+  // H176 (#176): a folder argument inside a git work tree is read from its toplevel: feature IDs are reported repository-relative,
+  // and --feature takes them as well as IDs relative to the folder.
   const index = await indexWorkspace(resolve('.'));
   const feature = index.features.find(f => f.id.startsWith('fixtures/es-draft/'))!.id;
   const expected = { ...await analyze(await readScope(index, { feature })), name: 'fixtures' };
   const scoped = JSON.parse((await cli('analyze', 'fixtures', '--feature', feature, '--json')).stdout);
+  assert.deepEqual(JSON.parse((await cli('analyze', 'fixtures', '--feature', feature.slice('fixtures/'.length), '--json')).stdout).artifacts, scoped.artifacts);
   assert.deepEqual(withoutTime(scoped), withoutTime(expected as any));
   assert.ok(scoped.artifacts.every((a: any) => a.featureId === feature || a.role === 'instructions'));
-  await assert.rejects(cli('analyze', 'fixtures', '--feature', 'missing/feature', '--json'), (e: any) => e.code === 1 && /Unknown feature: missing\/feature/.test(e.stderr));
+  await assert.rejects(cli('analyze', 'fixtures', '--feature', 'missing/feature', '--json'), (e: any) => e.code === 1 && /Unknown feature: fixtures\/missing\/feature/.test(e.stderr));
 });
 
 test('CLI refine --expect-hash rejects a source changed since the assessment', async () => {

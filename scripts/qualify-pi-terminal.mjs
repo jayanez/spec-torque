@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFile, cp, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { analyze, dimensionsLine, discoverWorkspace, findingChoice, selectFeature, summaryLine, terminalSummary, DISCLAIMER } from '../dist/integration.js';
+import { analyze, dimensionsLine, discoverWorkspace, featureLabel, findingChoice, hostIndex, selectFeature, summaryLine, terminalSummary, DISCLAIMER } from '../dist/integration.js';
 
 export async function qualifyTerminal(pty, { client, args, env, workspace, language }) {
   const source = join(workspace, 'specs/booking/spec.md');
@@ -52,6 +52,8 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     return offset;
   }
 
+  // H176 (#176): the picker shows each feature by its shared label (`Other · ` when it has no known layout).
+  const label = async id => featureLabel((await hostIndex(workspace)).features.find(f => f.id === id));
   async function openScopePicker() {
     const offset = await send('/spectorque\r', 'Select scope');
     for (const marker of ['→ All documents', 'Changed on this branch', booking, other]) {
@@ -61,8 +63,8 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
 
   async function chooseScope(feature, report) {
     // Shared order: All documents, Changed on this branch, then the features.
-    if (feature !== null) { await send('\x1b[B', '→ Changed on this branch'); await send('\x1b[B', `→ ${booking}`); }
-    if (feature === other) await send('\x1b[B', `→ ${other}`);
+    if (feature !== null) { await send('\x1b[B', '→ Changed on this branch'); await send('\x1b[B', `→ ${await label(booking)}`); }
+    if (feature === other) await send('\x1b[B', `→ ${await label(other)}`);
     await send('\r', 'Select finding');
     const offset = await expectWidget(report, feature ?? 'All documents');
     for (const [index, finding] of report.findings.entries()) {

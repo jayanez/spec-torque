@@ -123,7 +123,8 @@ test('a CLI folder target bounds --path, --feature and --changed', () => workTre
   const paths = async (...args: string[]) => JSON.parse((await cli(root, 'discover', ...args, '--json')).stdout).artifacts.map((a: { path: string }) => a.path);
   assert.deepEqual(await paths('docs', '--path', 'specs/platform'), ['AGENTS.md', 'docs/specs/platform/spec.md']);
   assert.deepEqual(await paths('docs', '--feature', 'docs/specs/platform'), ['AGENTS.md', 'docs/specs/platform/spec.md']);
-  await assert.rejects(cli(root, 'discover', 'docs', '--feature', 'other/specs/x', '--json'), (e: { stderr: string }) => /other\/specs\/x is not in docs/.test(e.stderr));
+  assert.deepEqual(await paths('docs', '--feature', 'specs/platform'), ['AGENTS.md', 'docs/specs/platform/spec.md']);
+  await assert.rejects(cli(root, 'discover', 'docs', '--feature', 'other/specs/x', '--json'), (e: { stderr: string }) => /Unknown feature: docs\/other\/specs\/x/.test(e.stderr));
   await assert.rejects(cli(root, 'discover', 'docs', '--path', '../other', '--json'), (e: { stderr: string }) => /Paths must be relative/.test(e.stderr));
   await git(root, 'checkout', '-qb', 'work');
   await writeFile(join(root, 'other/specs/x/spec.md'), '# X\n\nFR-001: X MUST log in 3 seconds.\n');
