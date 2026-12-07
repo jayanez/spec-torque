@@ -333,7 +333,7 @@ substituted; the sets are reconstructions and are not guaranteed identical to th
 ### Amendment H171b-3 (2026-12-03): the run
 
 **Status: recorded after the gates ran on the candidate `9bcf989`.** It changes no rule, prediction, gate, threshold, query, seed or
-label. Results and the decision are in [precision decisions](precision-decisions.md#h171b-admission-of-rf-rnf--definitions-in-defining-position--holds-lands-in-engine-0126).
+label. Results and the decision are in [precision decisions](precision-decisions.md#h171b-admission-of-rf-rnf--definitions-in-defining-position--holds-lands-in-engine-0128).
 
 - Every gate holds; the judge found 0 violations in every set.
 - Two edits to the frozen test file, neither a change of expectation: the baseline flag compares `ENGINE_VERSION` through a `string` cast
@@ -343,3 +343,24 @@ label. Results and the decision are in [precision decisions](precision-decisions
   decision, not corrected.
 - Gate 3 lists 3 features over the 500-document limit (`raphaelmansuy/edgequake` `specs/001-benchmark`, `phenobarbital/ai-parrot`
   `sdd/tasks/completed`, `gonzalezpazmonica/savia` `.claude/commands`) and 6 Markdown files over 1 MB, not judged.
+
+### Amendment H171b-4 (2026-12-07): rebase on B171b′ before the slot
+
+**Status: recorded after the rebase and the re-run, as [Baseline engine](#baseline-engine) states.** It changes no rule, prediction,
+gate, threshold, query, seed or label.
+
+**B171b′ = `develop` at the merge of PR #212 (#176). SHA: `7c5c7fe6d2ac05461789eb296bdd02df03a522d1`** (engine 0.1.27; #187 landed 0.1.26
+and #176 0.1.27 after B171b). The candidate is rebased on it and takes engine 0.1.28. The only engine conflict was `ENGINE_VERSION`; the
+admission rule is unchanged. `tests/precision-h171b.test.ts` pins B171b′ for the judge-against-baseline test and the baseline flag reads
+engine 0.1.27.
+
+**Re-run** (same judge, roots, seed; baseline `7c5c7fe`, candidate `717b88a`): twins 38/38, B171b′ meets the same 25 (13 unmet); judge on
+the twins 0 violations; `replay.ts synthetic` changes the same 3 rows (Spanish admission errors 31 → 28, 0 regressions); `corpus:report`
+0 of 36 observations and 0 of 220 metric groups changed; gate 3 roots 0 violations (236 roots, 17,770 features, 170 with an A1 line, 169
+changed; 3 features over the limit and 6 files over 1 MB listed); development roots 0 violations (422 features, 39 with an A1 line, 38
+changed); fresh set 0 violations (193 features, 36 with an A1 line, 36 changed, 436 admitted lines).
+
+**Gate 4 labels.** The fresh set's admitted lines are the same 436 as in the labeled run (ef275c8 against `9bcf989`), and `h171b-packet.ts`
+with seed 71174 builds a packet and key byte-identical to the labeled ones, so the stop rule of [Baseline engine](#baseline-engine) does not
+apply and the labels stand. No model call was made.
+

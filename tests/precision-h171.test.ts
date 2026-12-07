@@ -25,7 +25,7 @@ const run = async (twin: Twin) => {
     findings: a.findings.map(f => `${f.practiceId}|${f.evidence[0]?.path}|${f.evidence[0]?.line}`).sort(),
   };
 };
-// H171b (#171, engine 0.1.26): a modal-less `RF-001:` definition is a requirement line, so the two cases whose only spec line
+// H171b (#171, engine 0.1.28): a modal-less `RF-001:` definition is a requirement line, so the two cases whose only spec line
 // is one read I1.2 `supported` (docs/precision-h171b.md, prediction 1c). Every other expectation is unchanged.
 const H171B = { 'modal-less-cited-es': { 'I1.2': 'supported' }, 'modal-less-defined-only-es': { 'I1.2': 'supported' } } as Record<string, Record<string, string>>;
 const expectedOf = (twin: Twin) => ({ ...twin.expected, ...H171B[twin.id] });

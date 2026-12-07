@@ -12,7 +12,7 @@ import type { Artifact, Assessment } from '../src/core.js';
 import { admittedLines, judge, spanishDefinition } from '../scripts/precision/h171b-judge.js';
 
 // H171b (#171): admission of modal-less RF-/RNF- definitions in defining position (docs/precision-h171b.md). Frozen before
-// the candidate with the B171b pin: on B171b (engine 0.1.25) the H171b expectations run only with SPECTORQUE_H171B_TESTS=1
+// the candidate with the B171b pin: on B171b (engine 0.1.25; B171b′ 0.1.27 after Amendment H171b-4) the H171b expectations run only with SPECTORQUE_H171B_TESTS=1
 // (and fail there); from the candidate on they are always on, and the B171b pin runs with SPECTORQUE_H171B_BASELINE=1 on a
 // B171b engine.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };

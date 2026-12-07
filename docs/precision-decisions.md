@@ -2445,7 +2445,7 @@ supplied text (MCP `set`, the server's `/api/analyze`) is classified without `.s
 **Decision.** H176 holds every gate and lands: `ENGINE_VERSION` 0.1.27, with the README and `docs/rubric.md` engine badges,
 `docs/architecture.md`, `docs/es.md` and `CHANGELOG.md` updated. No rule, prediction or gate was changed after the candidate existed.
 
-### H171b: admission of `RF-`/`RNF-` definitions in defining position — **holds; lands in engine 0.1.26**
+### H171b: admission of `RF-`/`RNF-` definitions in defining position — **holds; lands in engine 0.1.28**
 
 Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171). Pre-registered in [docs/precision-h171b.md](precision-h171b.md) (frozen in
 `5c564b6` before the candidate; Amendment H171b-1 in `3e5fc32` recorded the owner's authorization of the two labelers, Amendment H171b-2
@@ -2493,7 +2493,17 @@ of the 100 drawn items (recorded before the candidate in Amendment H171b-2). The
 table rows and bare labels stay English-only admissions; `- RF-433: antena …` (a radio code in defining position) is admitted; a narrative
 paragraph that starts with an `RF-` ID is admitted (the one negative of gate 4); a Spanish tasks line is not admitted.
 
-**Decision.** H171b holds every gate and lands: `ENGINE_VERSION` 0.1.26, with `docs/architecture.md`, `docs/es.md`, `CHANGELOG.md`, the
+**Rebase before the slot (Amendment H171b-4, 2026-12-07).** #187 (engine 0.1.26) and #176 (engine 0.1.27) merged first, so the
+candidate was rebased on `develop` at `7c5c7fe` (B171b′) and takes engine 0.1.28. Every gate was re-run against B171b′ with the same judge,
+roots and seed, and holds: twins 38/38 (B171b′ meets the same 25), judge on the twins 0 violations; `replay.ts synthetic` the same 3 rows
+(Spanish admission errors 31 → 28, 0 regressions); 716 predictions unchanged (0/36, 0/220); 236 earlier roots (17,770 features, 170 with an
+A1 line, 169 changed; E1.4 `supported`→`partial` 147, `unknown`→`missing` 22; 67 duplicate-identifier errors), 17 development roots and the
+14 fresh roots with **0 violations**. The fresh set is unchanged: 436 admitted lines, the same as the labeled run, and the packet rebuilt from
+the rebased scan is byte-identical to the labeled packet, so the gate 4 labels stand without a new model call. The small gate 3 differences
+(five fewer features, one more with an A1 line) come from #187 and #176's discovery changes in the baseline, not from H171b.
+`npm run check` (601 tests, 0 fail), `npm run package:integrations` and `claude plugin test integrations/claude` (25 pass) pass.
+
+**Decision.** H171b holds every gate and lands: `ENGINE_VERSION` 0.1.28 (0.1.26 before the rebase), with `docs/architecture.md`, `docs/es.md`, `CHANGELOG.md`, the
 README and `docs/rubric.md` updated. No rule, threshold, query, seed or label was changed after the candidate existed (the candidate's
 only edit to a frozen test is a type cast for the version comparison and a baseline reading of E1.4 in one judge check, so they run on
 both engines). The orchestrator rebases it before its slot (after #187 and #176) and the replay is re-run as the page states. With
