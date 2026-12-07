@@ -2415,7 +2415,9 @@ moved to `specs/001-booking`) and `fixtures/golden/98b.json` (those probe paths 
 **Known limits.** The roots say little about R1 (few generic folders); the twins carry it, and no blind labels were run (no model call was
 authorized). GitHub mode and the workbench's folder import read no `.spectorque.json`. Companion anchors keep `\d{3}` while the label needs
 `\d{3,}`. Outside a git work tree a file target is read alone. The reasons are English only, like the other scope errors. Behavior change:
-`analyze <subfolder> --feature` takes repository-relative feature IDs.
+`analyze <subfolder>` with `--feature`, `--path` or `--changed` reads like the command run from that folder: repository-relative
+IDs and paths, and `--changed` covers the work tree. The change report reads the base revision with the work tree's `specs.folders`;
+supplied text (MCP `set`, the server's `/api/analyze`) is classified without `.spectorque.json`.
 
 **Decision.** H176 holds every gate and lands: `ENGINE_VERSION` 0.1.27, with the README and `docs/rubric.md` engine badges,
 `docs/architecture.md`, `docs/es.md` and `CHANGELOG.md` updated. No rule, prediction or gate was changed after the candidate existed.

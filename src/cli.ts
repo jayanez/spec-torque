@@ -6,7 +6,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { analyze, classifyArtifact, buildArtifacts, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
 import { applyWorkspaceProposal, noDocumentReason, readChanges, readScope, writeNewArtifacts } from './node/workspace.js';
 import { changeReportText } from './core/changes.js';
-import { changedFeatures, hasFeature, indexWorkspace, resolveImplicitRoot, within, workTreeTarget } from './node/scope.js';
+import { changedFeatures, hasFeature, indexWorkspace, resolveImplicitRoot, resolvesInside, within, workTreeTarget } from './node/scope.js';
 import { importGitHub } from './node/github.js';
 import { startServer } from './node/server.js';
 import { terminalSummary } from './integration.js';
@@ -71,9 +71,11 @@ async function main() {
   const full = resolve(source);
   // H176 (#176): a local folder or file inside a git work tree is read from the work tree's toplevel, so its paths and
   // classification are the repository's, as with --path.
-  const local = isRemote || explicitSource === undefined ? null : await workTreeTarget(full);
-  const info = isRemote ? null : await stat(full).catch(() => null);
-  if (!isRemote && explicitSource !== undefined && !info && !local) throw new Error(`${source} does not exist.`);
+  const explicit = explicitSource !== undefined && !isRemote;
+  const local = explicit ? await workTreeTarget(full) : null;
+  const info = explicit ? await stat(full).catch(() => null) : null;
+  // A missing target is an error, except where a requested path explains it (a folder read inside a work tree).
+  if (explicit && !info && (!local || command === 'features')) throw new Error(`${source} does not exist.`);
   const isFile = Boolean(info && !info.isDirectory());
   if ((isRemote || isFile) && (scopeFlags || command === 'features') && values.feature === undefined) throw new Error('Scope options and features need a local folder.');
   const feature = values.feature ?? null;
@@ -84,7 +86,7 @@ async function main() {
     const { root, focus } = explicitSource === undefined ? await resolveImplicitRoot(process.cwd()) : local ? { root: local.root, focus: local.path || null } : { root: full, focus: null };
     // `features <folder>` focuses the list on the folder, as running in it does; the other commands read it as a requested
     // path, so a folder with nothing to analyze gets the notice.
-    const target = explicitSource !== undefined && focus !== null;
+    const target = explicit && focus !== null;
     const index = await indexWorkspace(root, target && command !== 'features' ? null : focus);
     const changed = values.changed ? await changedFeatures(index, values.base) : undefined;
     if (command === 'features') {
@@ -126,7 +128,9 @@ async function readFileTarget(full: string, local: { root: string; path: string 
   }
   const index = await indexWorkspace(local.root);
   if (index.entries.some(entry => entry.path === local.path)) return readScope(index, { paths: [local.path] });
-  console.error(isFrameworkTemplate(local.path) ? notAnalyzedReason(local.path) : await noDocumentReason(index, local.path));
+  // A symbolic link out of the work tree is refused, as discovery refuses it.
+  if (!await resolvesInside(local.root, local.path)) throw new Error(`${local.path} resolves outside the work tree.`);
+  console.error(`${isFrameworkTemplate(local.path) ? notAnalyzedReason(local.path) : await noDocumentReason(index, local.path)} It is read alone, as explicit input.`);
   return { name: index.name, artifacts: [classifyArtifact(local.path, await readFile(full, 'utf8'), index)] };
 }
 main().catch(error => { console.error(error instanceof Error ? error.message : 'Operation failed.'); process.exitCode = 1; });

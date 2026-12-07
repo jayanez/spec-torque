@@ -73,20 +73,27 @@ function checkRelativePaths(paths: string[] | undefined): void {
 }
 
 /** H176 (#176): the rule a Markdown file must meet to be read as a specification document. */
+/** The same rule in GitHub mode, which reads no `.spectorque.json`. */
+export const GITHUB_CANDIDATE_RULE = 'discovery reads a Markdown file that is named like a specification document (spec, plan, tasks, requirements…) or lies below a specs/ folder; GitHub mode reads no .spectorque.json.';
 export const CANDIDATE_RULE = 'discovery reads a Markdown file that is named like a specification document (spec, plan, tasks, requirements…), lies below a specs/ folder, or lies below a folder that .spectorque.json declares in specs.folders.';
 
+/** H176 (#176): why a requested path holds no analyzed document, in the words every source uses. */
+export type NoDocumentCause = 'not-candidate' | 'no-candidates' | 'not-listed' | 'missing';
+export const noDocumentMessage = (path: string, cause: NoDocumentCause, rule = CANDIDATE_RULE) => `${path} holds no analyzed document. ${
+  cause === 'not-candidate' ? `It is not a specification candidate: ${rule}`
+  : cause === 'no-candidates' ? `Its Markdown files are not specification candidates: ${rule}`
+  : cause === 'not-listed' ? 'Discovery lists no Markdown file there (ignored, excluded or not Markdown).' : 'It does not exist.'}`;
+
 /**
- * H187 (#187), H176 (#176): why a requested path holds no analyzed document: its Markdown files are not specification
- * candidates, discovery lists no Markdown file there (ignored, excluded or none), or it does not exist.
+ * H187 (#187), H176 (#176): why a requested work-tree path holds no analyzed document: its Markdown files are not
+ * specification candidates, discovery lists no Markdown file there (ignored, excluded or none), or it does not exist.
  */
 export async function noDocumentReason(index: Pick<WorkspaceIndex, 'root' | 'skipped'>, path: string): Promise<string> {
   const p = scopePath(path);
   const skipped = index.skipped?.filter(entry => entry === p || entry.startsWith(p + '/')) ?? [];
-  const why = skipped.includes(p) ? `It is not a specification candidate: ${CANDIDATE_RULE}`
-    : skipped.length ? `Its Markdown files are not specification candidates: ${CANDIDATE_RULE}`
-    // A path that resolves outside the root (through a symbolic link) reads as missing, so the reason never probes outside it.
-    : await resolvesInside(index.root, p) ? 'Discovery lists no Markdown file there (ignored, excluded or not Markdown).' : 'It does not exist.';
-  return `${path} holds no analyzed document. ${why}`;
+  // A path that resolves outside the root (through a symbolic link) reads as missing, so the reason never probes outside it.
+  return noDocumentMessage(path, skipped.includes(p) ? 'not-candidate' : skipped.length ? 'no-candidates'
+    : await resolvesInside(index.root, p) ? 'not-listed' : 'missing');
 }
 
 /**

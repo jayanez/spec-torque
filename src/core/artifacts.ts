@@ -52,22 +52,23 @@ const declaredFolder = (path: string, options: DiscoveryOptions) =>
 /** Path-derived classification. Content can only refine the framework label (Spec Kitty banner). */
 export interface PathClassification { path: string; role: Role; framework: Framework; featureId: string; archived: boolean }
 
-const frameworkOf = (lower: string, content: string, mission: boolean): Framework => /(?:^|\/)\.kiro\/specs\//.test(lower) ? 'kiro'
+// The framework a path's layout implies. A Spec Kitty banner in the content only refines the label (`classifyPath`).
+const pathFramework = (lower: string, mission: boolean): Framework => /(?:^|\/)\.kiro\/specs\//.test(lower) ? 'kiro'
   : /(?:^|\/)openspec\//.test(lower) ? 'openspec'
   : /(?:^|\/)\.spec\//.test(lower) ? 'zeespec'
   : /(?:^|\/)(?:_bmad|_bmad-output)\//.test(lower) ? 'bmad'
-  : mission || /(?:^|\/)\.kittify\//.test(lower) || /spec[- ]kitty/i.test(content.slice(0, 500)) ? 'spec-kitty'
+  : mission || /(?:^|\/)\.kittify\//.test(lower) ? 'spec-kitty'
   : specKitFeature.test(lower) || lower.includes('.specify/') ? 'spec-kit' : 'generic';
 /**
- * H176 (#176): the generic specification folder that holds a path: the longest declared folder, else the path up to its
- * first `specs` segment. Only outside known layouts.
+ * H176 (#176): the generic specification folder that holds a path, decided by the path alone: the longest declared folder,
+ * else the path up to its first `specs` segment. Only outside known layouts. `declared` says which one named it.
  */
-function genericFolder(p: string, lower: string, framework: Framework, options: DiscoveryOptions): string | undefined {
+function genericFolder(p: string, lower: string, framework: Framework, options: DiscoveryOptions): { folder: string; declared: boolean } | undefined {
   if (framework !== 'generic') return undefined;
   const declared = declaredFolder(p, options);
-  if (declared !== undefined) return declared;
+  if (declared !== undefined) return { folder: declared, declared: true };
   const segment = specsSegment.exec(lower);
-  return segment ? p.slice(0, segment.index + segment[0].length - 1) : undefined;
+  return segment ? { folder: p.slice(0, segment.index + segment[0].length - 1), declared: false } : undefined;
 }
 
 export function classifyPath(path: string, content = '', options: DiscoveryOptions = {}): PathClassification {
@@ -75,8 +76,10 @@ export function classifyPath(path: string, content = '', options: DiscoveryOptio
   const lower = p.toLowerCase();
   const base = lower.split('/').at(-1) ?? '';
   const mission = kittyMission.exec(p);
-  const framework = frameworkOf(lower, content, Boolean(mission));
-  const folder = genericFolder(p, lower, framework, options);
+  const layout = pathFramework(lower, Boolean(mission));
+  // The folder is decided by the path alone, as discovery decides it: a Spec Kitty banner only changes the label.
+  const generic = genericFolder(p, lower, layout, options);
+  const framework: Framework = (layout === 'generic' || layout === 'spec-kit') && /spec[- ]kitty/i.test(content.slice(0, 500)) ? 'spec-kitty' : layout;
   // Path rules first: a Spec Kit checklist or research file is context, a contract a plan document, whatever its name.
   // H176: below a generic specification folder, a file that no name rule claims is a spec, and a folder guide context.
   const role: Role = reviewOrResearch(p) ? 'context'
@@ -87,14 +90,13 @@ export function classifyPath(path: string, content = '', options: DiscoveryOptio
     : (framework === 'zeespec' && zeePlan.test(p)) || /plan|design|architecture/i.test(base) ? 'plan'
     : (framework === 'zeespec' && zeeContext.test(p)) || (framework === 'openspec' && openSpecProposal.test(p)) ? 'context'
     : /spec|requirement|prd|proposal|what|who|when|where|why|how/i.test(base) ? 'spec'
-    : folder !== undefined && !folderGuide.test(base) ? 'spec' : 'context';
+    : generic !== undefined && !folderGuide.test(base) ? 'spec' : 'context';
   const scopedPath = framework === 'spec-kitty' ? mission : framework === 'openspec' ? openSpecArchive.exec(p) : null;
   const marker = framework === 'kiro' ? '.kiro/specs/' : framework === 'openspec' ? 'openspec/changes/' : 'specs/';
   const markerAt = lower.indexOf(marker);
   // H176: a declared folder names its features from the first entry below it, as `specs/` does.
-  const declared = folder !== undefined && declaredFolder(p, options) === folder;
   const featureId = scopedPath ? p.slice(0, scopedPath.index + scopedPath[0].length - 1)
-    : declared ? folder + '/' + p.slice(folder.length + 1).split('/')[0]
+    : generic?.declared ? generic.folder + '/' + p.slice(generic.folder.length + 1).split('/')[0]
     : markerAt >= 0 ? p.slice(0, markerAt + marker.length) + p.slice(markerAt + marker.length).split('/')[0]
     : p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '(root)';
   return { path: p, role, framework, featureId, archived: /(?:^|\/)(archive|archives|archived)(?:\/|$)/i.test(p) };
@@ -137,7 +139,8 @@ export function isSpecCandidate(path: string, basenameOnly = false, options: Dis
   const legacyPath = basenameOnly ? normalized.slice(normalized.lastIndexOf('/') + 1) : normalized;
   const lower = normalized.toLowerCase();
   // H176 (#176): every Markdown file below a generic specification folder (path only: a framework banner is never read here).
-  const generic = () => genericFolder(normalized, lower, frameworkOf(lower, '', kittyMission.test(normalized)), options) !== undefined;
+  const generic = () => (specsSegment.test(lower) || Boolean(options.specFolders?.length)) &&
+    genericFolder(normalized, lower, pathFramework(lower, kittyMission.test(normalized)), options) !== undefined;
   return /\.md$/i.test(normalized) && !isFrameworkTemplate(normalized) && (byName.test(legacyPath) || generic() || kittyWorkPackage.test(normalized) ||
     openSpecProposal.test(normalized) || bmadTask.test(normalized) || zeeContext.test(normalized) ||
     specKitDataModel.test(normalized) || specKitQuickstart.test(normalized) || specKitContract.test(normalized) || specKitResearch.test(normalized));

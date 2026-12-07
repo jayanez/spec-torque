@@ -72,10 +72,6 @@ export async function resolveImplicitRoot(cwd: string): Promise<{ root: string; 
 }
 
 /**
- * `.spectorque.json`: `include` and `submodules` widen the listing; `specs` says how specifications are read. H176 (#176)
- * defines `specs.folders`; #188 extends the same object with project decision markers.
- */
-/**
  * H176 (#176): where an explicit local target (a CLI folder or file argument) lies in a git work tree: its toplevel and the
  * target's repository-relative path, so classification and reported paths are the repository's. A target that does not
  * exist is placed by its nearest existing folder, so the notice can say so. Null outside a work tree, or when the
@@ -97,6 +93,10 @@ export async function workTreeTarget(target: string): Promise<{ root: string; pa
   return { root: tree.toplevel, path };
 }
 
+/**
+ * `.spectorque.json`: `include` and `submodules` widen the listing; `specs` says how specifications are read. H176 (#176)
+ * defines `specs.folders`; #188 extends the same object with project decision markers.
+ */
 export interface ScopeConfig { include: string[]; submodules: boolean; specFolders: string[] }
 const NO_CONFIG: ScopeConfig = { include: [], submodules: false, specFolders: [] };
 
@@ -116,7 +116,7 @@ function parseScopeConfig(raw: unknown): ScopeConfig {
   });
   const submodules = value.submodules ?? false;
   if (typeof submodules !== 'boolean') problems.push('submodules: expected a boolean');
-  const specFolders = parseSpecs(value.specs ?? {}, problems);
+  const specFolders = parseSpecs(value.specs === undefined ? {} : value.specs, problems);
   if (problems.length) throw new ScopeError('config', `Invalid ${CONFIG_FILE}: ${problems.join('; ')}`);
   return { include: include as string[], submodules: submodules as boolean, specFolders };
 }
@@ -127,7 +127,7 @@ function parseSpecs(specs: unknown, problems: string[]): string[] {
   const value = specs as Record<string, unknown>;
   const unknown = Object.keys(value).filter(key => key !== 'folders').length;
   if (unknown) problems.push(`specs: ${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: folders)`);
-  const folders = value.folders ?? [];
+  const folders = value.folders === undefined ? [] : value.folders;
   if (!Array.isArray(folders) || folders.length > 50) { problems.push('specs.folders: expected at most 50 folder paths'); return []; }
   const valid: string[] = [];
   folders.forEach((folder, i) => {
