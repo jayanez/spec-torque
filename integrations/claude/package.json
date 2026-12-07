@@ -1,7 +1,7 @@
 {
   "name": "spectorque-claude",
   "version": "0.3.2",
-  "description": "SpecTorque plugin for Claude Code: native review pane, author/review/refine skills and read-only MCP tools.",
+  "description": "SpecTorque for spec-driven development (SDD) in Claude Code. Includes a native review pane, source-line evidence, reviewed changes, three skills and seven read-only MCP tools.",
   "type": "module",
   "author": {
     "name": "jayanez",
@@ -28,6 +28,12 @@
     "spectorque",
     "specification",
     "spec-driven-development",
+    "sdd",
+    "spec-review",
+    "requirements-engineering",
+    "acceptance-criteria",
+    "requirements-traceability",
+    "agent-specifications",
     "requirements",
     "epic",
     "mcp",

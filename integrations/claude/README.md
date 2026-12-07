@@ -1,6 +1,12 @@
 # SpecTorque for Claude Code
 
-A native Mod pane, three author/review/refine skills and six read-only MCP tools, all backed by the shared SpecTorque engine.
+![SpecTorque icon](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-256.png)
+
+A native pane, three author/review/refine skills and seven read-only MCP tools, all backed by the shared SpecTorque engine.
+
+**Español:** Revisa especificaciones con un panel nativo, evidencia en las líneas de origen y cambios que puedes revisar antes de aplicarlos. Incluye tres skills y seis herramientas MCP de solo lectura. El análisis se ejecuta en local; el asistente del host puede ofrecer ayuda opcional con modelos.
+
+![SpecTorque 0.3.0 review pane in Claude Code CLI, showing findings beside the conversation](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/claude.png)
 
 ## Install
 
@@ -15,4 +21,4 @@ For an offline install, load a release archive for one session with `claude --pl
 
 ## What it does
 
-The pane shows heuristic evidence and requires reviewed differences before writing. No model is called by the pane. The MCP tools never write files. See the repository's [integration guide](https://github.com/jayanez/spec-torque/blob/develop/docs/integrations.md#claude-code) and [compatibility matrix](https://github.com/jayanez/spec-torque/blob/develop/docs/compatibility.md) for the exact observed validation and remaining client qualification.
+The pane shows heuristic evidence and requires reviewed differences before writing. Findings can be filtered by practice, severity or file next to **Previous**/**Next**, and the replacement field is multiline with the full current line shown above it. No model is called by the pane. The MCP tools never write files. See the repository's [integration guide](https://github.com/jayanez/spec-torque/blob/develop/docs/integrations.md#claude-code) and [compatibility matrix](https://github.com/jayanez/spec-torque/blob/develop/docs/compatibility.md) for the exact observed validation and remaining client qualification.

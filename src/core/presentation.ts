@@ -53,6 +53,12 @@ export function presentation(locale: Language = 'en') {
     reviewChange: text('labels.reviewChange'),
     applyChange: text('labels.applyChange'),
     rejectProposal: text('labels.rejectProposal'),
+    filterFeatures: text('labels.filterFeatures'),
+    backToFindings: text('labels.backToFindings'),
+    done: text('labels.done'),
+    applyToFile: text('labels.applyToFile'),
+    keepUnchanged: text('labels.keepUnchanged'),
+    allFindings: text('labels.allFindings'),
   } as const;
   const findingText = (f: Coded) => findingPart(f, 'message');
   const findingSuggestion = (f: Coded) => findingPart(f, 'suggestion');
@@ -107,6 +113,37 @@ export function presentation(locale: Language = 'en') {
     workbenchUrl,
     /** "Workbench: http://localhost:PORT/ — opens on <feature or changed set>". */
     workbenchLine: (url: string, opensOn?: string | null) => opensOn ? text('workbenchOpensOn', { url: workbenchUrl(url), scope: opensOn }) : text('workbench', { url: workbenchUrl(url) }),
+    /** Why a scope selector does not offer All documents (#190). */
+    allUnavailable: (total: number, limit: number) => text('allUnavailable', { total, limit }),
+    /** "3 of 90 features match «pay»", for a filtered scope selector. */
+    featureMatches: (shown: number, total: number, filter: string) => text('featureMatches', { shown, total, filter }),
+    /** "last: <finding choice>", so a returning findings list says where the reviewer was. */
+    lastFinding: (finding: string) => text('lastFinding', { finding }),
+    /** "Apply this change to specs/a/spec.md:5?", the apply-or-keep decision's title. */
+    applyTo: (location: string) => text('applyTo', { location }),
+    /** The full current line next to a replacement field that may be too narrow to show it. */
+    currentLine: (line: number, value: string) => text('currentLine', { line, text: value }),
+    /** "Filter findings (52 of 56)". */
+    findingFilterLabel: (shown: number, total: number) => text('findingFilter', { shown, total }),
+    /**
+     * Finding filter options: all findings, then each practice, severity and file with its count.
+     * Values: 'all', 'p:<practice>', 's:<severity>' or 'f:<path>'; `findingMatches` reads them.
+     */
+    findingFilters(a: { findings: readonly Finding[] }): { value: string; label: string }[] {
+      const byName = (x: string, y: string) => x < y ? -1 : x > y ? 1 : 0;
+      const counts = (key: (f: Finding) => string | undefined, order: (x: string, y: string) => number = byName) => {
+        const seen = new Map<string, number>();
+        for (const f of a.findings) { const k = key(f); if (k !== undefined) seen.set(k, (seen.get(k) ?? 0) + 1); }
+        return [...seen].sort(([x], [y]) => order(x, y));
+      };
+      const rank = (severity: string) => ['error', 'warning', 'info'].indexOf(severity);
+      return [
+        { value: 'all', label: `${LABELS.allFindings} (${a.findings.length})` },
+        ...counts(f => f.practiceId).map(([practice, count]) => ({ value: 'p:' + practice, label: text('byPractice', { practice, count }) })),
+        ...counts(f => f.severity, (x, y) => rank(x) - rank(y)).map(([severity, count]) => ({ value: 's:' + severity, label: text('bySeverity', { severity, count }) })),
+        ...counts(f => f.evidence[0]?.path).map(([path, count]) => ({ value: 'f:' + path, label: text('byFile', { path, count }) })),
+      ];
+    },
     /** "not assessed", for a dimension without a score. */
     notAssessed: text('notAssessed'),
   };
@@ -114,4 +151,12 @@ export function presentation(locale: Language = 'en') {
 
 // The English set: every existing import keeps working and keeps its bytes.
 const english = presentation('en');
-export const { DISCLAIMER, LABELS, replacementLabel, featureLabel, scoreText, summaryLine, findingCard, findingChoice, workbenchLine, notAssessed } = english;
+export const { DISCLAIMER, LABELS, replacementLabel, featureLabel, scoreText, summaryLine, findingCard, findingChoice, workbenchLine, notAssessed,
+  allUnavailable, featureMatches, lastFinding, applyTo, currentLine, findingFilterLabel, findingFilters } = english;
+
+/** Whether a finding passes a `findingFilters` value: 'all', 'p:<practice>', 's:<severity>' or 'f:<path>'. */
+export function findingMatches(finding: Pick<Finding, 'practiceId' | 'severity' | 'evidence'>, filter: string): boolean {
+  const value = filter.slice(2);
+  return filter.startsWith('p:') ? finding.practiceId === value : filter.startsWith('s:') ? finding.severity === value
+    : filter.startsWith('f:') ? finding.evidence[0]?.path === value : true;
+}

@@ -23,11 +23,11 @@ export interface WorkspaceIndex {
 /**
  * A scope that cannot be read, by cause: no git work tree, an unusable base revision, more documents
  * than one read takes, an unknown feature, an invalid `.spectorque.json`, folders nested too deeply,
- * or a document over 1 MB. Messages carry only IDs, revisions and file names, never absolute paths,
+ * a document over 1 MB, or (H187) a requested path that holds no analyzed document. Messages carry only IDs, revisions and file names, never absolute paths,
  * so hosts may show them.
  */
 export class ScopeError extends Error {
-  constructor(readonly reason: 'git' | 'base' | 'limit' | 'feature' | 'config' | 'depth' | 'size', message: string, options?: ErrorOptions) { super(message, options); }
+  constructor(readonly reason: 'git' | 'base' | 'limit' | 'feature' | 'config' | 'depth' | 'size' | 'path', message: string, options?: ErrorOptions) { super(message, options); }
 }
 
 /** Whether a feature ID names a selectable feature: one with an active (non-archived) specification, as every feature list shows. */

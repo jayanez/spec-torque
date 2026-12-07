@@ -8,6 +8,8 @@ Public GitHub import makes explicit unauthenticated requests to api.github.com, 
 
 Optional provider rewriting sends the selected source line and bounded supplied context to the chosen endpoint. Ollama uses loopback port 11434; OpenAI uses api.openai.com and the key supplied in that session. Keys are held in browser memory, passed only to the local server and never intentionally logged or saved. Host-model mode exports a prompt for the host; the host's own privacy settings govern processing. No provider is contacted until explicitly requested.
 
+The public directory skills use the host assistant to process the text the user supplies. The host’s data controls apply. The skills bundle contains instructions and listing assets. It ships without the SpecTorque engine, an MCP server or analytics code.
+
 Imported text is untrusted data. It may contain hostile instructions. Prompts label it as source data; no model output is executed. Numbers, identifiers and normative words are mechanically checked, but semantic preservation requires review.
 
 The local API checks Host, Origin and a session token, has request bounds and does not enable CORS. This prevents ordinary cross-origin web access; it is not an authentication boundary against another process running as your user. Do not expose the port publicly. Disk writes require explicit actions, source hashes and path validation. A bounded local undo stack can reject undo if the current file changed.

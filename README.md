@@ -1,12 +1,12 @@
 # SpecTorque
 
 <p align="center">
-  <img src="docs/assets/brand/icon-128.png" width="72" height="72" alt="">
+  <img src="docs/assets/brand/icon-128.png" width="72" height="72" alt="SpecTorque icon">
 </p>
 
 <p align="center">
   <a href="https://github.com/jayanez/spec-torque/releases"><img src="https://img.shields.io/github/v/release/jayanez/spec-torque?include_prereleases&amp;label=release&amp;logo=github" alt="Latest GitHub release, including previews"></a>
-  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque/next?label=npm%20next&amp;logo=npm" alt="npm prerelease version of spectorque"></a>
+  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque?label=npm%20latest&amp;logo=npm" alt="npm latest version of spectorque"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque"><img src="https://img.shields.io/badge/VS%20Code%20Marketplace-jayanez.spectorque-007ACC" alt="SpecTorque on the VS Code Marketplace"></a>
   <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque"><img src="https://img.shields.io/badge/MCP%20Registry-io.github.jayanez%2Fspectorque-1f6feb" alt="Listed in the MCP Registry"></a>
   <a href="https://github.com/jayanez/spec-torque/actions/workflows/check.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/jayanez/spec-torque/check.yml?branch=develop&amp;label=Validate%20repository&amp;logo=githubactions&amp;logoColor=white" alt="Validate repository on develop"></a>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.3.2-173f4f" alt="Product version 0.3.2"></a>
-  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.25-196d83" alt="Engine version 0.1.25"></a>
+  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.26-196d83" alt="Engine version 0.1.26"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--1-196d83" alt="Rubric epic-heuristic-1"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
@@ -42,38 +42,38 @@ SpecTorque is a local workbench for writing and reviewing software specification
 From the root of a git repository that holds your specs (Node.js 22.20+):
 
 ```bash
-npx -y spectorque serve --root .
+npx -y spectorque@latest serve --root .
 ```
 
 It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the seven read-only tools instead, add the MCP server in one line:
 
 ```bash
-claude mcp add spectorque -- npx -y spectorque mcp
+claude mcp add spectorque -- npx -y spectorque@latest mcp
 ```
 
 ```bash
-codex mcp add spectorque -- npx -y spectorque mcp
+codex mcp add spectorque -- npx -y spectorque@latest mcp
 ```
 
-Other MCP clients take the same command (`npx -y spectorque mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
+Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
 
 ## Install
 
-SpecTorque 0.3.2 is a **prerelease**, published on the `next` channel until the [pilot's stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) passes. On npm, `latest` still points to 0.3.0, so install this prerelease by its exact version (as below) or with `spectorque@next`. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis.
+SpecTorque 0.3.2 is a **prerelease** on GitHub and the VS Code Marketplace. On npm, both `latest` and `next` point to 0.3.2. The [pilot's stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) tracks readiness for a stable release. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
 | **Claude Code** (CLI and Desktop Code tab) | `claude plugin marketplace add jayanez/spec-torque`<br>`claude plugin install spectorque@spectorque` | `/spectorque` |
 | **Codex** (CLI and Desktop) | `codex plugin marketplace add jayanez/spec-torque`<br>`codex plugin add spectorque@spectorque` | [Bind a worktree](integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` (inline viewer: Desktop only) |
-| **OpenCode** | Add `"opencode-spectorque@0.3.2"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
-| **Pi** | `pi install npm:pi-spectorque@0.3.2` | `/spectorque` |
-| **ThinkRail** (runs Pi) | Install the Pi package `pi-spectorque` from ThinkRail's extensions, or run the Pi command above | `/spectorque` in a trusted project |
+| **OpenCode** | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
+| **Pi** | `pi install npm:pi-spectorque` | `/spectorque` |
+| **ThinkRail** (runs Pi) | Install `pi-spectorque` by npm package name in ThinkRail; see the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
 | **VS Code** | Extensions view → search **SpecTorque** → *Switch to Pre-Release*, or `code --install-extension jayanez.spectorque --pre-release` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | The VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*); the Open VSX listing follows once the `jayanez` namespace is approved. Installable, not yet qualified | Same command |
-| **Any MCP client** | `npx -y spectorque@0.3.2 mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Six read-only tools |
-| **Browser workbench / CLI** | `npx -y spectorque@0.3.2 serve --root .` | Open the printed loopback URL |
+| **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Seven read-only tools |
+| **Browser workbench / CLI** | `npx -y spectorque@latest serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). The Pi and ThinkRail galleries list `pi-spectorque` from npm. Open VSX follows once its namespace is approved.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). ThinkRail's public gallery listing is still being prepared; Open VSX follows once its namespace is approved.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -107,7 +107,7 @@ Open the printed loopback URL. Select the finding for `FR-001`, jump to its sour
 ## What's new in 0.3.0
 
 - **Native marketplace installs** for Claude Code and Codex (this repository is a marketplace for both), npm packages for OpenCode, Pi and ThinkRail, and the VS Code Marketplace for editors (Open VSX once its namespace is approved). One [release workflow](.github/workflows/release.yml) publishes them all from one commit with npm provenance.
-- **Engine 0.1.25** after the 0.2.x precision series, H106, H104a, H92a, H52, H52c-a, H153, the fixes of the independent 0.4.0 review, H152a and H171a: requirement IDs count only in a defining position (H3a), hard-wrapped continuations stay with their item (H5a), acceptance scenarios and validation tables count as verification evidence (H6, H6a), plan-local `R-n` labels and references qualified by another specification are no longer reported as undefined (H8, H9), demonstratives no longer read as pronoun subjects (H85), and Spec Kit `checklists/` are review context, not requirements (H7a), and a labeled `Dependencies: T001` field counts for P1.3 (H106), and actors named by role (developer, operator, maintainer…) count for P2.1 and C1.1 when they act on the product, not on the spec (H104a), and the templates that Spec Kit and Spec Kitty install under `.specify/` and `.kittify/` are no longer discovered, listed or scored (H92a), and a specification heading that carries a requirement ID (`### REQ-001 — …`) counts as an identified requirement for I1.2 and I2.2 even when only scenario steps follow it (H52), and a scenario step that carries a modal (`- THEN the system SHALL lock the account`) is a requirement line (H52c-a), and the agent command prompts Spec Kit writes and ships in presets (`speckit.plan.md`, `speckit.plan.prompt.md`…) are no longer discovered (H153), and E2.1 (independent obligations) also reads the Spanish plural and future modals `DEBEN`, `DEBERÁ` and `DEBERÁN` on lines with two or more obligatory modals, so `El sistema DEBERÁ registrar el pedido y DEBERÁ enviar un correo.` is reported like its English twin, while a one-modal Spanish line such as `Los administradores y los auditores DEBEN poder consultar el historial.` is not, unlike its English twin (H152a). Each change went through the pre-registered replay, and those from engine 0.1.10 on show no change in corpus predictions; see [precision decisions](docs/precision-decisions.md). Engine 0.1.23 fixes the change report and discovery after the independent 0.4.0 review (exact ID ranges, fence lengths, moved conflicts, a SPEC number shared by several features, no lazy fetch, no symbolic-link parents); these are bug fixes, not a pre-registered hypothesis, and the same replay shows no change.
+- **Engine 0.1.26** after the 0.2.x precision series, H106, H104a, H92a, H52, H52c-a, H153, the fixes of the independent 0.4.0 review, H152a, H171a and H187: requirement IDs count only in a defining position (H3a), hard-wrapped continuations stay with their item (H5a), acceptance scenarios and validation tables count as verification evidence (H6, H6a), plan-local `R-n` labels and references qualified by another specification are no longer reported as undefined (H8, H9), demonstratives no longer read as pronoun subjects (H85), and Spec Kit `checklists/` are review context, not requirements (H7a), and a labeled `Dependencies: T001` field counts for P1.3 (H106), and actors named by role (developer, operator, maintainer…) count for P2.1 and C1.1 when they act on the product, not on the spec (H104a), and the templates that Spec Kit and Spec Kitty install under `.specify/` and `.kittify/` are no longer discovered, listed or scored (H92a), and a specification heading that carries a requirement ID (`### REQ-001 — …`) counts as an identified requirement for I1.2 and I2.2 even when only scenario steps follow it (H52), and a scenario step that carries a modal (`- THEN the system SHALL lock the account`) is a requirement line (H52c-a), and the agent command prompts Spec Kit writes and ships in presets (`speckit.plan.md`, `speckit.plan.prompt.md`…) are no longer discovered (H153), and E2.1 (independent obligations) also reads the Spanish plural and future modals `DEBEN`, `DEBERÁ` and `DEBERÁN` on lines with two or more obligatory modals, so `El sistema DEBERÁ registrar el pedido y DEBERÁ enviar un correo.` is reported like its English twin, while a one-modal Spanish line such as `Los administradores y los auditores DEBEN poder consultar el historial.` is not, unlike its English twin (H152a), and a Spec Kit feature is read with its `research.md` (context lines, never requirements or open decisions) and its `contracts/` documents, which are plan documents whatever their name: they can supply C2.4 data-model evidence but never count toward the spec ratios such as E1.2 (H187). Each change went through the pre-registered replay, and those from engine 0.1.10 on show no change in corpus predictions; see [precision decisions](docs/precision-decisions.md). Engine 0.1.23 fixes the change report and discovery after the independent 0.4.0 review (exact ID ranges, fence lengths, moved conflicts, a SPEC number shared by several features, no lazy fetch, no symbolic-link parents); these are bug fixes, not a pre-registered hypothesis, and the same replay shows no change.
 - **Work-tree-scoped discovery** with feature, folder and changed-on-branch scopes in every host, a shared presentation layer so every panel shows the same title, summary, finding card and disclaimer, and a refined workbench with collapsible, resizable panels.
 - **One product version** across the CLI, every host package, the catalogs and the citation, checked in CI. See the [changelog](CHANGELOG.md) and the [versioning policy](docs/releases.md#versioning-and-releases).
 
@@ -122,6 +122,12 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 3. **Keep the decision open.** Preview the change before accepting it. The proposed wording preserves the requirement ID and obligation and records what the team still needs to decide.
 
    > **FR-001** The system MUST be [NEEDS CLARIFICATION: define the response-time limit and measurement conditions].
+
+![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-evidence.png)
+
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-difference.png)
+
+Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-review.mp4) for the full local workflow. It uses the public booking fixture; the capture is in English.
 
 Once the team answers, it can write a testable requirement. For example, if the team chooses booking confirmation, a 500 ms limit at the 95th percentile and a load of 50 concurrent users, the requirement could read:
 

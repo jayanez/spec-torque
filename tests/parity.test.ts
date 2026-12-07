@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { analyze, classifyArtifact } from '../src/core.js';
-import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, featureLabel, findingCard, summaryLine, dimensionsLine, titleLine, workbenchLine, DISCLAIMER, LABELS, replacementLabel } from '../src/integration.js';
+import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, featureLabel, findingCard, summaryLine, dimensionsLine, titleLine, workbenchLine, DISCLAIMER, LABELS, replacementLabel, currentLine, findingFilterLabel, findingFilters, findingMatches, matchFeatures } from '../src/integration.js';
 import * as pane from '../integrations/claude/hooks/text.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
 import { startServer } from '../src/node/server.js';
@@ -244,6 +244,18 @@ test('the Claude pane text matches the shared presentation helpers', async () =>
   assert.equal(pane.titleLine('0.2.2', assessment.name), titleLine('0.2.2', assessment.name));
   assert.equal(pane.DISCLAIMER, DISCLAIMER);
   assert.equal(pane.replacementLabel(5), replacementLabel(5));
+  assert.equal(pane.currentLine(5, 'FR-001: x'), currentLine(5, 'FR-001: x'));
+  assert.equal(pane.findingFilterLabel(2, 7), findingFilterLabel(2, 7));
+  // The finding filter (#190): same options, and every option selects the same findings.
+  const mixed = { ...assessment, findings: [...assessment.findings, { ...assessment.findings[0], practiceId: 'A0.1', severity: 'error' as const, evidence: [{ path: 'specs/002-b/spec.md', line: 2, text: 'x' }] }] };
+  assert.deepEqual(pane.findingFilters(mixed), findingFilters(mixed));
+  assert.equal(findingFilters(mixed)[0].value, 'all');
+  assert.ok(findingFilters(mixed).some(o => o.value === 's:error'));
+  for (const { value } of findingFilters(mixed)) {
+    const picked = mixed.findings.filter(f => findingMatches(f, value));
+    assert.deepEqual(mixed.findings.filter(f => pane.findingMatches(f, value)), picked);
+    assert.equal(picked.length, Number(/\((\d+)\)$/.exec(findingFilters(mixed).find(o => o.value === value)!.label)![1]));
+  }
   for (const url of ['http://127.0.0.1:4321', 'http://localhost:4321/']) {
     assert.equal(pane.workbenchLine(url, 'specs/001-a'), workbenchLine(url, 'specs/001-a'));
     assert.equal(pane.workbenchLine(url), workbenchLine(url));
@@ -260,4 +272,7 @@ test('the Claude pane text matches the shared presentation helpers', async () =>
   // Host selectors use the same labels as the pane.
   const index = { root: '/r', name: 'r', mode: 'git' as const, focus: null, entries: [], features: [{ id: 'specs/001-a', framework: 'spec-kit' as const, layout: true, artifacts: 1 }, { id: 'docs/notes', framework: 'generic' as const, layout: false, artifacts: 1 }] };
   assert.deepEqual(scopeChoices(index).map(c => c.title), [pane.ALL, pane.CHANGED, 'specs/001-a', 'Other · docs/notes']);
+  // A filtered selector keeps its scope entries and lists only the matching features, ignoring case and spaces.
+  assert.deepEqual(scopeChoices(index, undefined, ' NOTES ').map(c => c.title), [pane.ALL, pane.CHANGED, 'Other · docs/notes']);
+  assert.deepEqual(matchFeatures(index.features, '').map(f => f.id), ['specs/001-a', 'docs/notes']);
 });

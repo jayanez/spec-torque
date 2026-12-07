@@ -2,7 +2,9 @@
 
 Find where your coding agent would have to guess. SpecTorque scores specifications, plans and tasks against 40 EPIC practices, cites the exact source line for every finding and applies a refinement only after you review the difference.
 
-![SpecTorque workbench in a VS Code editor tab](https://raw.githubusercontent.com/jayanez/spec-torque/develop/docs/assets/panels/vscode.png)
+**Español:** Detecta dónde tendría que adivinar tu agente de programación. SpecTorque revisa especificaciones, planes y tareas, cita la línea de cada hallazgo y solo aplica una mejora después de que revises la diferencia.
+
+![SpecTorque workbench in a VS Code editor tab, from the 0.3.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/vscode.png)
 
 ## Use
 

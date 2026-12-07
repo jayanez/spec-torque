@@ -498,7 +498,13 @@
       "other": "Other · ",
       "reviewChange": "Review change",
       "applyChange": "Apply reviewed change",
-      "rejectProposal": "Reject proposal"
+      "rejectProposal": "Reject proposal",
+      "filterFeatures": "Filter features…",
+      "backToFindings": "Back to findings",
+      "done": "Done",
+      "applyToFile": "Apply to file",
+      "keepUnchanged": "Keep unchanged",
+      "allFindings": "All findings"
     },
     "replacement": "Proposed replacement for line {{line}}",
     "incomplete": "Incomplete assessment",
@@ -513,9 +519,18 @@
     "fix": "Fix: {{suggestion}}",
     "workbench": "Workbench: {{url}}",
     "workbenchOpensOn": "Workbench: {{url}} — opens on {{scope}}",
-    "notAssessed": "not assessed"
+    "notAssessed": "not assessed",
+    "allUnavailable": "All documents is unavailable: this work tree has {{total}} documents, more than {{limit}} analyzed at once.",
+    "featureMatches": "{{shown}} of {{total}} features match «{{filter}}»",
+    "lastFinding": "last: {{finding}}",
+    "applyTo": "Apply this change to {{location}}?",
+    "currentLine": "Current line {{line}}: {{text}}",
+    "findingFilter": "Filter findings ({{shown}} of {{total}})",
+    "byPractice": "Practice {{practice}} ({{count}})",
+    "bySeverity": "Severity {{severity}} ({{count}})",
+    "byFile": "File {{path}} ({{count}})"
   },
-  "document": {
+  "builder": {
     "heading": {
       "purpose": "Purpose",
       "actors": "Actors",
@@ -538,7 +553,8 @@
     },
     "link": {
       "specification": "Specification",
-      "tasks": "Tasks"
+      "tasks": "Tasks",
+      "plan": "Plan"
     },
     "prompt": {
       "actors": "Who uses the system?",
@@ -586,5 +602,22 @@
       "criterion": "What observable criterion would establish that this action is easy enough?",
       "disappearance": "What event or condition should make it disappear?"
     }
+  },
+  "preservation": {
+    "singleLine": "A proposal must replace a single line.",
+    "empty": "A replacement cannot be empty.",
+    "quantityAdded": "Changed quantities require an explicit product decision; preserve existing quantities: {{token}} was added.",
+    "quantityRemoved": "Changed quantities require an explicit product decision; preserve existing quantities: {{token}} was removed.",
+    "quantityRepeated": "Changed quantities require an explicit product decision; preserve existing quantities: {{token}} was repeated in “{{clause}}”.",
+    "labelRemoved": "Changed labels require an explicit product decision; preserve existing labels: {{token}} was removed.",
+    "obligationAdded": "Changed obligation: preserve normative wording; {{token}} was added.",
+    "obligationRemoved": "Changed obligation: preserve normative wording; {{token}} was removed.",
+    "obligationRepeated": "Changed obligation: preserve normative wording; “{{clause}}” adds a new {{token}} statement.",
+    "identifierAdded": "Preserve existing identifiers: {{token}} was added.",
+    "identifierRemoved": "Preserve existing identifiers: {{token}} was removed.",
+    "identifierMoved": "Preserve existing identifiers: {{token}} must stay this line's own ID.",
+    "identifierDuplicate": "Preserve existing identifiers: {{token}} is already defined in this document.",
+    "negativeChanged": "Preserve negative clauses verbatim (apart from whitespace). Rewording prohibitions or exclusions requires an explicit product decision: “{{clause}}” was changed or removed.",
+    "negativeAdded": "Preserve negative clauses verbatim (apart from whitespace). Rewording prohibitions or exclusions requires an explicit product decision: “{{clause}}” was added."
   }
 }
