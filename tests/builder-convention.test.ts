@@ -64,6 +64,77 @@ test('references to existing IDs resolve: the draft names the feature that defin
   assert.deepEqual(unresolved, ['FR-150']);
 });
 
+test('review fixes: the draft\'s own IDs stay local, an existing global ID is cited, and markers anywhere are declared', () => {
+  const perFeature = repo({
+    'specs/007-salas/spec.md': '# Salas\n\n- REQ-001: El sistema DEBE listar salas.\n',
+    'specs/008-reservas/spec.md': '# Reservas\n\n- REQ-001: El sistema DEBE reservar.\n- REQ-002: El sistema DEBE cancelar.\n',
+  });
+  // Per-feature numbering: the draft defines REQ-001 itself, so its citation stays local; REQ-002 is the other feature's.
+  const own = doc(buildArtifacts({ ...es, behavior: 'El sistema DEBE ofrecer lista de espera.', dependencies: 'REQ-001 usa REQ-002.', feature: 'specs/008-reservas' }, perFeature), 'plan.md');
+  assert.match(own, /^REQ-001 usa SPEC-008\/REQ-002\.$/m);
+  // Global numbering: a statement led by an ID another feature defines cites it and takes the next number; markup before
+  // a kept ID never gets a qualifier.
+  const cited = requirementLines(doc(buildArtifacts({ ...en, behavior: 'FR-150 extended: the service MUST offer a waitlist.', feature: 'specs/002-rooms' }, globalRepo), 'spec.md'));
+  assert.deepEqual(cited, ['- FR-191: SPEC-002/FR-150 extended: the service MUST offer a waitlist.']);
+  assert.match(doc(buildArtifacts({ ...en, behavior: '`FR-200`: The service MUST notify after FR-200 and FR-121.', feature: 'specs/002-rooms' }, globalRepo), 'spec.md'), /^- `FR-200`: The service MUST notify after FR-200 and SPEC-002\/FR-121\.$/m);
+  const full = { success: 'A full room offers the waitlist.', exclusions: 'Payments.', dependencies: 'Calendar.', failures: 'No change.', privacy: 'Participants only.' };
+  for (const field of ['purpose', 'dependencies'] as const) {
+    const spec = doc(buildArtifacts({ ...en, ...full, behavior: 'The service MUST offer a waitlist.', [field]: 'Calendar. [NEEDS CLARIFICATION: which version?]' }), 'spec.md');
+    assert.match(spec, /^Open questions are marked in the sections above\.$/m, field);
+  }
+  // A blank answer is unanswered in Open questions too.
+  assert.match(doc(buildArtifacts({ ...en, ...full, exclusions: '  ', behavior: 'The service MUST offer a waitlist.' }), 'spec.md'), /^- \[NEEDS CLARIFICATION: Template prompt: Scope exclusions\]$/m);
+  // A generic folder right below the root is a supported layout; its sibling goes next to it.
+  const top = repo({ 'booking/spec.md': '# Booking\n\n- FR-001: The service MUST book.\n' });
+  assert.equal(buildArtifacts({ ...en, behavior: 'The service MUST offer a waitlist.', feature: 'booking' }, top)[0].path, 'waitlist/spec.md');
+});
+
+test('a reference goes to the feature drafted against first, then to the only other definer, else stays as written', () => {
+  const shared = repo({
+    'specs/001-a/spec.md': '# A\n\n- REQ-001: The service MUST list.\n- REQ-002: The service MUST sort.\n',
+    'specs/002-b/spec.md': '# B\n\n- REQ-001: The service MUST book.\n- REQ-002: The service MUST page.\n',
+    'specs/003-c/spec.md': '# C\n\n- REQ-001: The service MUST pay.\n- REQ-003: The service MUST refund.\n',
+    'specs/plain/spec.md': '# Plain\n\n- REQ-007: The service MUST log.\n',
+  });
+  const plan = (feature: string) => doc(buildArtifacts({ ...en, behavior: 'The service MUST offer a waitlist.', dependencies: 'Uses REQ-002, REQ-003 and REQ-007.', feature }, shared), 'plan.md');
+  assert.match(plan('specs/002-b'), /^Uses SPEC-002\/REQ-002, SPEC-003\/REQ-003 and REQ-007\.$/m);
+  assert.match(plan('specs/003-c'), /^Uses REQ-002, SPEC-003\/REQ-003 and REQ-007\.$/m);
+});
+
+test('the convention: no IDs, a family from the repository, global tasks, fenced and archived IDs', () => {
+  const mixed = repo({
+    'specs/001-a/spec.md': '# A\n\n- REQ-010: The service MUST list.\n\n```\n- REQ-900: an example\n```\n',
+    'specs/001-a/tasks.md': '# Tasks\n\n- [ ] T001 List.\n- [ ] T002 Sort.\n',
+    'specs/002-b/spec.md': '# B\n\nNo identifiers yet.\n',
+    'specs/002-b/tasks.md': '# Tasks\n\n- [ ] T003 Book.\n',
+    'specs/archive/009-old/spec.md': '# Old\n\n- REQ-500: The service MUST fax.\n',
+  });
+  const convention = readConvention(mixed, 'specs/002-b');
+  assert.deepEqual([convention.folderPrefix, convention.requirement, convention.task], ['specs/003-', { prefix: 'REQ-', width: 3, next: 11, numbering: 'global' }, { prefix: 'T', width: 3, next: 4, numbering: 'global' }]);
+  const bare = readConvention(repo({ 'specs/004-x/spec.md': '# X\n\nPlain text.\n' }), 'specs/004-x');
+  assert.deepEqual([bare.folderPrefix, bare.requirement, bare.success, bare.task], ['specs/005-', { prefix: 'FR-', width: 3, next: 1, numbering: 'feature' }, null, { prefix: 'T-', width: 3, next: 1, numbering: 'feature' }]);
+  assert.throws(() => readConvention(repo({ 'spec.md': '# Root\n' }), '(root)'), (e: unknown) => e instanceof BuilderError && e.code === 'unsupported-layout');
+});
+
+test('only an ID of the series followed by a colon is kept; T- tasks and one restated ID keep the convention', () => {
+  const tasks = repo({
+    'specs/001-a/spec.md': '# A\n\n- FR-001: The service MUST list.\n- FR-002: The service MUST sort.\n',
+    'specs/002-b/spec.md': '# B\n\n- FR-003: The service MUST book.\n- FR-001 also applies here.\n',
+    'specs/002-b/tasks.md': '# Tasks\n\n- [ ] T-001: Book.\n',
+    'specs/001-a/tasks.md': '# Tasks\n\n- [ ] T-002: List.\n',
+  });
+  const convention = readConvention(tasks, 'specs/002-b');
+  assert.deepEqual([convention.requirement, convention.task], [{ prefix: 'FR-', width: 3, next: 4, numbering: 'global' }, { prefix: 'T-', width: 3, next: 3, numbering: 'global' }]);
+  const docs = buildArtifacts({ ...en, behavior: 'FR-009 MUST also apply to admins.\nFR-010: The service MUST notify.', success: 'FR-010 holds within 2 s.', feature: 'specs/002-b' }, tasks);
+  assert.deepEqual(requirementLines(doc(docs, 'spec.md')), ['- FR-004: FR-009 MUST also apply to admins.', '- FR-010: The service MUST notify.']);
+  assert.match(doc(docs, 'spec.md'), /^## Acceptance criteria\nFR-010 holds within 2 s\.$/m);
+  assert.match(doc(docs, 'tasks.md'), /^- \[ \] T-003: Implement and verify FR-004\.\n- \[ \] T-004: Implement and verify FR-010\.$/m);
+  // With SC- criteria, a line that starts with a requirement ID is a criterion that cites it.
+  const sc = repo({ 'specs/001-a/spec.md': '# A\n\n- FR-001: The service MUST list.\n- SC-001: Lists load in 1 s.\n' });
+  const spec = doc(buildArtifacts({ ...en, behavior: 'The service MUST notify.', success: 'FR-002 holds within 2 s.', feature: 'specs/001-a' }, sc), 'spec.md');
+  assert.match(spec, /^- SC-001: FR-002 holds within 2 s\.$/m);
+});
+
 test('a Spanish REQ-/SC- repository keeps its families, numbers per feature and numbers the success criteria', () => {
   const reqRepo = repo({
     'specs/007-salas/spec.md': '# Salas\n\n## Requisitos\n- REQ-001: El sistema DEBE listar salas.\n- REQ-002: El sistema DEBE filtrar salas.\n\n## Criterios de éxito\n- SC-001: El 95 % de las búsquedas responde en 1 s.\n',
@@ -127,6 +198,10 @@ test('CLI, MCP and the server draft against a feature of the work tree alike, an
   const root = await mkdtemp(join(tmpdir(), 'spectorque-191-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const artifact of globalRepo) { await mkdir(join(root, artifact.path, '..'), { recursive: true }); await writeFile(join(root, artifact.path), artifact.content); }
+  // A folder with only a plan is passed by path: it takes a prefix of its own.
+  await mkdir(join(root, 'specs/003-later'), { recursive: true }); await writeFile(join(root, 'specs/003-later/plan.md'), '# Later plan\n');
+  // A folder with no indexed document at all is seen on disk: it takes 004-, so the draft goes to 005-.
+  await mkdir(join(root, 'specs/004-assets'), { recursive: true }); await writeFile(join(root, 'specs/004-assets/diagram.svg'), '<svg/>');
   await initScratchRepository(root); await commitScratchRepository(root);
   const answers = { ...en, behavior: ['The service MUST offer a waitlist.', 'The service MUST extend FR-121.'], feature: 'specs/002-rooms' };
   const file = join(root, 'answers.json');
@@ -142,7 +217,7 @@ test('CLI, MCP and the server draft against a feature of the work tree alike, an
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const mcp = JSON.parse((await request('tools/call', { name: 'create_specs', arguments: answers })).result.content[0].text);
   const plain = JSON.parse((await request('tools/call', { name: 'create_specs', arguments: { ...answers, feature: undefined } })).result.content[0].text);
-  assert.ok(Array.isArray(plain) && plain[0].path === 'specs/waitlist/spec.md');
+  assert.deepEqual(plain, JSON.parse(JSON.stringify(buildArtifacts({ ...answers, feature: undefined }))));
 
   const { server, url, token } = await startServer(root, 0);
   t.after(() => new Promise(done => server.close(done)));
@@ -153,8 +228,11 @@ test('CLI, MCP and the server draft against a feature of the work tree alike, an
   assert.deepEqual(cli.convention.requirement, { prefix: 'FR-', width: 3, next: 191, numbering: 'global' });
   assert.deepEqual(mcp, { convention: cli.convention, artifacts: cli.artifacts });
   assert.deepEqual(api, mcp);
-  assert.match(await readFile(join(root, 'specs/003-waitlist/spec.md'), 'utf8'), /^- FR-192: The service MUST extend SPEC-002\/FR-121\.$/m);
+  assert.match(await readFile(join(root, 'specs/005-waitlist/spec.md'), 'utf8'), /^- FR-192: The service MUST extend SPEC-002\/FR-121\.$/m);
   // The written draft is now a sibling: the next draft takes the next prefix rather than writing over it.
-  assert.equal(JSON.parse((await spectorque('create', '--answers', file, '--root', root)).stdout).artifacts[0].path, 'specs/004-waitlist/spec.md');
+  const again = JSON.parse((await spectorque('create', '--answers', file, '--root', root)).stdout);
+  assert.deepEqual([again.artifacts[0].path, again.convention.folderPrefix, again.convention.requirement.next], ['specs/006-waitlist/spec.md', 'specs/006-', 193]);
+  const refused = await fetch(url + '/api/build', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SpecTorque-Token': token }, body: JSON.stringify({ ...answers, feature: 'specs/404-missing' }) });
+  assert.deepEqual([refused.status, (await refused.json()).reason], [400, 'feature']);
   await assert.rejects(spectorque('create', '--answers', file, '--root', root, '--feature', 'specs/404-missing'), (e: any) => /Unknown feature: specs\/404-missing\./.test(e.stderr));
 });

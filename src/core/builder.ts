@@ -2,7 +2,7 @@ import { requirementId } from './analyze.js';
 import { classifyArtifact } from './artifacts.js';
 import { definingId as changeDefinition } from './changes.js';
 import { scoped } from './i18n.js';
-import { definingId } from './line-start.js';
+import { definingId, definingPosition } from './line-start.js';
 import { qualifierOf, textBefore } from './references.js';
 import type { Artifact, BuilderAnswers, Framework } from './types.js';
 
@@ -39,6 +39,9 @@ const numberPrefix = /^(\d+)-/;
 const parentOf = (folder: string) => folder.slice(0, folder.lastIndexOf('/') + 1);
 const nameOf = (folder: string) => folder.slice(folder.lastIndexOf('/') + 1);
 const fence = /^ {0,3}(?:`{3,}|~{3,})/;
+// The builder's own task IDs (`T-001`), which the change report's grammar does not read.
+const dashTask = /T-\d+\b/y;
+const taskId = (text: string) => { dashTask.lastIndex = definingPosition(text).at; return dashTask.exec(text)?.[0]; };
 
 interface Defined { prefix: string; digits: string; feature: string }
 /**
@@ -54,7 +57,7 @@ function definedIds(artifacts: readonly Artifact[]): Defined[] {
       if (fence.test(text)) { fenced = !fenced; continue; }
       if (fenced) continue;
       const change = changeDefinition(text)?.id;
-      const id = artifact.role === 'spec' ? definingId(text) ?? (change?.startsWith('SC-') ? change : undefined) : change?.startsWith('T') ? change : undefined;
+      const id = artifact.role === 'spec' ? definingId(text) ?? (change?.startsWith('SC-') ? change : undefined) : change?.startsWith('T') ? change : taskId(text);
       const parts = id && /^([A-Za-z]+-?)(\d+)$/.exec(id);
       if (parts) found.push({ prefix: parts[1].toUpperCase(), digits: parts[2], feature: artifact.featureId });
     }
@@ -63,16 +66,19 @@ function definedIds(artifacts: readonly Artifact[]): Defined[] {
 }
 
 /**
- * The series of one prefix. IDs repeated across features mean per-feature numbering, so a new feature starts at 1; IDs
- * in several features without a repeat run on globally. In one feature only, requirement IDs run on (a new feature that
- * reused them would collide where they are numbered globally); success criteria and tasks start again, as in Spec Kit.
+ * The series of one prefix. Where several features open with the series' lowest number (their first ID in document
+ * order), each feature numbers from 1, so a new feature does too; where IDs span several features otherwise, they run on
+ * globally, and an ID restated later in another feature does not change that. In one feature only, requirement IDs run on (a new feature that reused them would collide where
+ * they are numbered globally); success criteria and tasks start again, as in Spec Kit.
  */
 function seriesOf(ids: Defined[], prefix: string, alone: IdSeries['numbering']): IdSeries {
   const own = ids.filter(id => id.prefix === prefix);
-  const byNumber = new Map<number, Set<string>>();
-  for (const id of own) byNumber.set(Number(id.digits), (byNumber.get(Number(id.digits)) ?? new Set()).add(id.feature));
+  const lowest = Math.min(...own.map(id => Number(id.digits)));
+  const first = new Map<string, Defined>();
+  for (const id of own) if (!first.has(id.feature)) first.set(id.feature, id);
+  const restarts = [...first.values()].filter(id => Number(id.digits) === lowest).length;
   const features = new Set(own.map(id => id.feature)).size;
-  const numbering = [...byNumber.values()].some(f => f.size > 1) ? 'feature' : features > 1 ? 'global' : alone;
+  const numbering = restarts > 1 ? 'feature' : features > 1 ? 'global' : alone;
   const highest = own.reduce((top, id) => Number(id.digits) > Number(top.digits) ? id : top, own[0]);
   return { prefix, width: highest?.digits.length ?? 3, next: numbering === 'global' ? Number(highest?.digits ?? 0) + 1 : 1, numbering };
 }
@@ -93,30 +99,31 @@ export function readConvention(artifacts: readonly Artifact[], feature: string, 
   const own = artifacts.filter(a => a.featureId === feature && !a.archived);
   if (!own.length) throw new BuilderError('unknown-feature', text('unknownFeature', { feature }), { feature });
   const framework = own[0].framework;
-  if (!supported.includes(framework) || !feature.includes('/')) throw new BuilderError('unsupported-layout', text('unsupportedLayout', { feature }), { feature });
+  if (!supported.includes(framework) || feature === '(root)') throw new BuilderError('unsupported-layout', text('unsupportedLayout', { feature }), { feature });
   const parent = parentOf(feature);
   const digits = numberPrefix.exec(nameOf(feature))?.[1];
   const siblings = artifacts.map(a => a.featureId).filter(id => parentOf(id) === parent).map(id => Number(numberPrefix.exec(nameOf(id))?.[1] ?? 0));
   const folderPrefix = parent + (digits === undefined ? '' : String(Math.max(...siblings) + 1).padStart(digits.length, '0') + '-');
   const ids = definedIds(artifacts.filter(a => a.featureId.startsWith(parent)));
   const family = familyOf(ids, feature);
-  const tasks = ids.some(id => id.prefix === 'T');
+  const tasks = ['T', 'T-'].find(prefix => ids.some(id => id.prefix === prefix));
   return {
     feature, framework, folderPrefix,
     requirement: family ? seriesOf(ids, family, 'global') : { ...ownConvention.requirement },
     success: ids.some(id => id.prefix === 'SC-') ? seriesOf(ids, 'SC-', 'feature') : null,
-    task: tasks ? seriesOf(ids, 'T', 'feature') : { ...ownConvention.task },
+    task: tasks ? seriesOf(ids, tasks, 'feature') : { ...ownConvention.task },
   };
 }
 
 /**
  * Qualifies each requirement ID that another feature defines with that feature's `SPEC-<n>` folder number (references.ts),
- * so it resolves instead of reading as undefined (#191). The feature drafted against is preferred; an ID defined in
- * several other features, in a folder without a number, already qualified, or defined nowhere, stays as written.
+ * so it resolves instead of reading as undefined (#191). The feature drafted against is preferred; an ID the draft defines
+ * itself, defined in several other features, in a folder without a number, already qualified, or defined nowhere, stays
+ * as written.
  */
-function resolveReferences(line: string, definers: ReadonlyMap<string, ReadonlySet<string>>, feature: string, skip = 0): string {
+function resolveReferences(line: string, definers: ReadonlyMap<string, ReadonlySet<string>>, feature: string, own: ReadonlySet<string>): string {
   return line.replace(requirementId, (id, at: number) => {
-    if (at < skip || qualifierOf(textBefore(line, at), id) !== undefined) return id;
+    if (own.has(id.toUpperCase()) || qualifierOf(textBefore(line, at), id) !== undefined) return id;
     const owners = [...definers.get(id.toUpperCase()) ?? []];
     const owner = owners.includes(feature) ? feature : owners.length === 1 ? owners[0] : undefined;
     const number = owner && numberPrefix.exec(nameOf(owner))?.[1];
@@ -144,38 +151,48 @@ export function buildArtifacts(a: BuilderAnswers, repository: readonly Artifact[
   if (!a.name.trim() || !a.purpose.trim() || !behaviors.length) throw new BuilderError('missing-answers', text('missingAnswers'));
   const convention = a.feature ? readConvention(repository, a.feature, a.language) : null;
   const { folderPrefix, requirement, success, task } = convention ?? ownConvention;
-  const slug = a.name.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'project';
+  const slug = a.name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'project';
   const folder = folderPrefix + slug;
   if (repository.some(doc => doc.path.startsWith(folder + '/'))) throw new BuilderError('output-exists', text('outputExists', { folder }), { folder });
   const definers = new Map<string, Set<string>>();
   if (convention) for (const d of definedIds(repository)) definers.set(d.prefix + d.digits, (definers.get(d.prefix + d.digits) ?? new Set()).add(d.feature));
-  const resolve = (line: string, skip = 0) => convention ? resolveReferences(line, definers, convention.feature, skip) : line;
-  const user = (value: string) => value.split('\n').map(line => resolve(line)).join('\n');
 
-  // Statements that start with an ID keep it (#191); the others take the next free numbers of their series.
+  // A statement that starts with an ID of its series and a colon keeps it (#191), unless the repository numbers that series
+  // globally and another feature already defines the ID. Any other leading ID is a citation: the statement takes the
+  // next free number of its series, like the others.
   const numbered = (series: IdSeries, lines: string[]) => {
-    const kept = lines.map(line => definingId(line) ?? changeDefinition(line)?.id);
-    const taken = new Set(kept.filter(id => id?.toUpperCase().startsWith(series.prefix)).map(id => Number(id!.slice(series.prefix.length))));
+    const kept = lines.map(line => {
+      const at = definingPosition(line).at;
+      const id = definingId(line) ?? changeDefinition(line)?.id;
+      const defines = id?.toUpperCase().startsWith(series.prefix) && /^(?:\*\*|__|`)?\s*:/.test(line.slice(at + id.length));
+      return defines && !(series.numbering === 'global' && definers.has(id!.toUpperCase())) ? id : undefined;
+    });
+    const taken = new Set(kept.filter(id => id !== undefined).map(id => Number(id.slice(series.prefix.length))));
     let next = series.next;
     return lines.map((line, i) => {
-      if (kept[i]) return { id: kept[i]!, line: resolve(line, kept[i]!.length) };
+      if (kept[i]) return { id: kept[i]!, line };
       while (taken.has(next)) next++;
       const id = series.prefix + String(next++).padStart(series.width, '0');
-      return { id, line: `${id}: ${resolve(line)}` };
+      return { id, line: `${id}: ${line}` };
     });
   };
   const requirements = numbered(requirement, behaviors);
-  const acceptance = success && a.success.trim() ? numbered(success, statements(a.success)).map(s => `- ${s.line}`).join('\n') : question(user(a.success), 'success');
+  const criteria = success && a.success.trim() ? numbered(success, statements(a.success)) : null;
   const taskIds = numbered(task, requirements.map(() => '')).map(s => s.id);
+  // References resolve after numbering, so an ID the draft defines itself is never sent to another feature.
+  const own = new Set([...requirements, ...criteria ?? []].map(r => r.id.toUpperCase()));
+  const resolve = (line: string) => convention ? resolveReferences(line, definers, convention.feature, own) : line;
+  const user = (value: string) => value.split('\n').map(resolve).join('\n');
+  const acceptance = criteria ? criteria.map(s => `- ${resolve(s.line)}`).join('\n') : question(user(a.success), 'success');
 
   // Open questions: the user's own first, then the template prompts left unanswered. Only when neither exists, and no answer
   // carries a marker of its own, are no decisions declared.
   const asked = statements(a.questions ?? '').map(q => marker(resolve(clarification.exec(q)?.[1].trim() ?? q)));
   const answered = { acceptance: a.success, exclusions: a.exclusions, dependencies: a.dependencies, failures: a.failures, privacy: a.privacy };
-  const unresolved = Object.entries(answered).filter(([, value]) => !value).map(([key]) => template(text(`unresolved.${key}`)));
+  const unresolved = Object.entries(answered).filter(([, value]) => !value.trim()).map(([key]) => template(text(`unresolved.${key}`)));
   const open = [...asked, ...unresolved].map(s => `- ${s}`);
-  const markedAbove = [a.actors, a.success, a.exclusions, a.failures, a.privacy, ...behaviors].some(value => clarification.test(value));
-  const spec = `# ${a.name}\n\nSchema: spectorque-1\n\n## ${text('heading.purpose')}\n${user(a.purpose)}\n\n## ${text('heading.actors')}\n${question(user(a.actors), 'actors')}\n\n## ${text('heading.requirements')}\n${requirements.map(r => `- ${r.line}`).join('\n')}\n\n## ${text('heading.acceptance')}\n${acceptance}\n\n## ${text('heading.outOfScope')}\n${question(user(a.exclusions), 'exclusions')}\n\n## ${text('heading.exceptional')}\n${question(user(a.failures), 'failures')}\n\n## ${text('heading.security')}\n${question(user(a.privacy), 'privacy')}\n\n## ${text('heading.openQuestions')}\n${open.length ? open.join('\n') : text(markedAbove ? 'questionsAbove' : 'noOpenQuestions')}\n`;
+  const markedAbove = [a.purpose, a.actors, a.success, a.exclusions, a.dependencies, a.failures, a.privacy, ...behaviors].some(value => clarification.test(value));
+  const spec = `# ${a.name}\n\nSchema: spectorque-1\n\n## ${text('heading.purpose')}\n${user(a.purpose)}\n\n## ${text('heading.actors')}\n${question(user(a.actors), 'actors')}\n\n## ${text('heading.requirements')}\n${requirements.map(r => `- ${resolve(r.line)}`).join('\n')}\n\n## ${text('heading.acceptance')}\n${acceptance}\n\n## ${text('heading.outOfScope')}\n${question(user(a.exclusions), 'exclusions')}\n\n## ${text('heading.exceptional')}\n${question(user(a.failures), 'failures')}\n\n## ${text('heading.security')}\n${question(user(a.privacy), 'privacy')}\n\n## ${text('heading.openQuestions')}\n${open.length ? open.join('\n') : text(markedAbove ? 'questionsAbove' : 'noOpenQuestions')}\n`;
   const plan = `# ${a.name} — ${text('title.plan')}\n\nSchema: spectorque-1\n\n[${text('link.specification')}](spec.md) · [${text('link.tasks')}](tasks.md)\n\n## ${text('heading.technicalContext')}\n${template(text('prompt.architecture'))}\n\n## ${text('heading.dependencies')}\n${question(user(a.dependencies), 'dependencies')}\n\n## ${text('heading.delivery')}\n${requirements.map(r => `- ${text('implement')} ${r.id}.`).join('\n')}\n\n## ${text('heading.dataModel')}\n${template(text('prompt.dataModel'))}\n`;
   const tasks = `# ${a.name} — ${text('title.tasks')}\n\n[${text('link.specification')}](spec.md) · [${text('link.plan')}](plan.md)\n\n${requirements.map((r, i) => `- [ ] ${taskIds[i]}: ${text('implement')} ${r.id}.`).join('\n')}\n\n## ${text('heading.definitionOfDone')}\n${text('done')}\n\n## ${text('heading.verification')}\n${template(text('prompt.verification'))}\n`;
   return [classifyArtifact(`${folder}/spec.md`, spec), classifyArtifact(`${folder}/plan.md`, plan), classifyArtifact(`${folder}/tasks.md`, tasks)];

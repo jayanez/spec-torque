@@ -1,4 +1,4 @@
-import { readFile, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
@@ -114,15 +114,25 @@ export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {
 }
 
 /**
- * The builder's draft (#191). With `answers.feature`, it reads the documents of the feature's parent folder, where its
- * sibling features are, and follows their convention; `index` is only built then.
+ * The builder's draft (#191). With `answers.feature`, it reads the specifications and task lists under the feature's parent
+ * folder, where its sibling features are, and passes every other document there by path only: their folders count for the
+ * next `NNN-` prefix and for the refusal to write over a folder. `index` is only built then.
  */
 export async function draftSpecs(answers: BuilderAnswers, index: () => Promise<WorkspaceIndex>): Promise<{ artifacts: Artifact[]; convention?: DraftConvention }> {
   if (!answers.feature) return { artifacts: buildArtifacts(answers) };
   const workspace = await index();
   checkFeature(workspace, answers.feature);
   const parent = answers.feature.slice(0, Math.max(0, answers.feature.lastIndexOf('/')));
-  const repository = (await discoverWorkspace(workspace.root, parent ? { paths: [parent] } : {}, workspace)).artifacts;
+  const under = workspace.entries.filter(entry => entry.role !== 'instructions' && inPathScope(entry, [parent]));
+  const read = under.filter(entry => !entry.archived && (entry.role === 'spec' || entry.role === 'tasks'));
+  const contents = new Map((await readEntries(workspace, read)).artifacts.map(a => [a.path, a]));
+  const repository: Artifact[] = under.map(entry => contents.get(entry.path) ?? { ...entry, content: '' });
+  // Sibling folders that hold no indexed document still take a number and are never written into.
+  const known = new Set(repository.map(a => a.featureId));
+  for (const folder of await readdir(join(workspace.root, parent), { withFileTypes: true })) {
+    const id = parent ? `${parent}/${folder.name}` : folder.name;
+    if (folder.isDirectory() && !known.has(id)) repository.push({ path: `${id}/`, content: '', role: 'context', framework: 'generic', featureId: id, archived: false });
+  }
   return { convention: readConvention(repository, answers.feature, answers.language), artifacts: buildArtifacts(answers, repository) };
 }
 

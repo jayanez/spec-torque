@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { buildArtifacts } from '../core/builder.js';
 import { api } from './api.js';
 import { t, type MessageKey } from '../core/i18n.js';
@@ -23,6 +23,8 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
   const [form, setForm] = useState(() => emptyAnswers(language));
   const [error, setError] = useState<ErrorMessage>();
   const [against, setAgainst] = useState(false);
+  // A choice made for one feature never carries over to another, or to no feature.
+  useEffect(() => setAgainst(false), [feature]);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { if (active) stepHeading.current?.focus(); }, [step, active]);
   const fields: [Field, MessageKey, MessageKey][][] = [
