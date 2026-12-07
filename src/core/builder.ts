@@ -141,7 +141,8 @@ function resolveReferences(line: string, definers: ReadonlyMap<string, ReadonlyS
 // One statement per line or array item, without its list marker: `-` or `*` as before (98b), or a number (#191).
 const statements = (value: string | readonly string[]) => (typeof value === 'string' ? [value] : value).flatMap(s => s.split(/\n+/))
   .map(s => s.replace(/^[-*]\s*/, '').replace(/^\d+[.)]\s+/, '').trim()).filter(Boolean);
-const clarification = /\[NEEDS CLARIFICATION:\s*([^\]]*)\]/;
+// The question inside a marker, trimmed by its reader: one quantifier, so a long run of spaces stays linear.
+const clarification = /\[NEEDS CLARIFICATION:([^\]]*)\]/;
 
 /**
  * The guided builder's spec, plan and tasks, with their text from `builder.*` in the answers' language (#165). Only the

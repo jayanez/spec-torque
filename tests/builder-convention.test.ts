@@ -236,3 +236,12 @@ test('CLI, MCP and the server draft against a feature of the work tree alike, an
   assert.deepEqual([refused.status, (await refused.json()).reason], [400, 'feature']);
   await assert.rejects(spectorque('create', '--answers', file, '--root', root, '--feature', 'specs/404-missing'), (e: any) => /Unknown feature: specs\/404-missing\./.test(e.stderr));
 });
+
+// CodeQL (PR #214): a marker followed by a long run of spaces and no closing bracket is read in linear time.
+test('a long unclosed clarification marker in an answer stays fast', () => {
+  const long = '[NEEDS CLARIFICATION:' + ' '.repeat(200_000);
+  const started = performance.now();
+  const spec = doc(buildArtifacts({ ...en, behavior: 'The service MUST offer a waitlist.', failures: long, questions: long }), 'spec.md');
+  assert.ok(performance.now() - started < 2000);
+  assert.match(spec, /^- \[NEEDS CLARIFICATION: \[NEEDS CLARIFICATION:\]$/m);
+});
