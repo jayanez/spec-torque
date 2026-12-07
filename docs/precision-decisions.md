@@ -2399,7 +2399,7 @@ Engine slot 2 of the post-pilot wave (#154), after #187. A `develop`-only change
 
 | Gate | Result |
 |---|---|
-| 1. Twins, suites | holds: 13 of 13 EN/ES twins (all 13 fail on B176 and on B176') and the new parity case (fails on both); `npm run check` (539 tests: 534 pass, 5 skipped, 0 fail; 575 with the review tests: 570 pass, 5 skipped), `npm run package:integrations` and `claude plugin test integrations/claude` (15 pass) |
+| 1. Twins, suites | holds: 13 of 13 EN/ES twins (all 13 fail on B176 and on B176') and the new parity case (fails on both); `npm run check` (539 tests: 534 pass, 5 skipped, 0 fail; 575 with the review tests: 570 pass, 5 skipped), `npm run package:integrations` and `claude plugin test integrations/claude` (15 pass; 20 after the rebase) |
 | 2. History | holds: 716 historical predictions unchanged (0 of 220 metric groups; 1 of 36 observations changes only the framework label of six documents in the `nested-projects` control, `spec-kit`→`generic`, the R2 rule; Amendment H176-1); `replay.ts synthetic` 0 rows changed, 0 regressions. The same on B176' |
 | 3. Earlier Spec Kit roots | holds: 30 roots, 1,126 common features, **0 violations**, 0 invalid evidence, none over the 500-document limit, no feature removed, no dimension score or total lowered. On B176' the totals are identical |
 
