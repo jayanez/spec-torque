@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { classifyArtifact, classifyPath, isSpecCandidate } from '../src/core/artifacts.js';
 import { indexWorkspace, ScopeError } from '../src/node/scope.js';
 import { readChanges, readScope } from '../src/node/workspace.js';
@@ -24,6 +24,8 @@ async function workTree(files: Record<string, string>, run: (root: string) => Pr
     await run(root);
   } finally { await rm(root, { recursive: true, force: true, maxRetries: 5 }); }
 }
+const tsx = import.meta.resolve('tsx');
+const cli = (cwd: string, ...args: string[]) => exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), ...args], { cwd });
 const config = (specs: unknown) => ({ '.spectorque.json': JSON.stringify({ specs }), 'README.md': '# R\n' });
 
 test('a Spec Kitty banner in a generic specification folder changes the label, not the role or feature', () => {
@@ -107,3 +109,28 @@ test('a GitHub folder URL with nothing to analyze says why, without the work-tre
     await reason('docs/none', /^docs\/none holds no analyzed document\. It does not exist\.$/);
   } finally { globalThis.fetch = original; }
 });
+
+test('a folder named like specs is not a specs segment', () => {
+  assert.equal(classifyPath('myspecs/x/specs/feat/a.md').featureId, 'myspecs/x/specs/feat');
+  assert.equal(classifyPath('myspecs/x/specs/other/b.md').featureId, 'myspecs/x/specs/other');
+});
+
+test('a CLI folder target bounds --path, --feature and --changed', () => workTree({
+  'AGENTS.md': '# Agents\n',
+  'docs/specs/platform/spec.md': '# Platform\n\nFR-001: The platform MUST log in 2 seconds.\n',
+  'other/specs/x/spec.md': '# X\n\nFR-001: X MUST log in 2 seconds.\n',
+}, async root => {
+  const paths = async (...args: string[]) => JSON.parse((await cli(root, 'discover', ...args, '--json')).stdout).artifacts.map((a: { path: string }) => a.path);
+  assert.deepEqual(await paths('docs', '--path', 'specs/platform'), ['AGENTS.md', 'docs/specs/platform/spec.md']);
+  assert.deepEqual(await paths('docs', '--feature', 'docs/specs/platform'), ['AGENTS.md', 'docs/specs/platform/spec.md']);
+  await assert.rejects(cli(root, 'discover', 'docs', '--feature', 'other/specs/x', '--json'), (e: { stderr: string }) => /other\/specs\/x is not in docs/.test(e.stderr));
+  await assert.rejects(cli(root, 'discover', 'docs', '--path', '../other', '--json'), (e: { stderr: string }) => /Paths must be relative/.test(e.stderr));
+  await git(root, 'checkout', '-qb', 'work');
+  await writeFile(join(root, 'other/specs/x/spec.md'), '# X\n\nFR-001: X MUST log in 3 seconds.\n');
+  await git(root, 'commit', '-qam', 'x');
+  await assert.rejects(cli(root, 'discover', 'docs', '--changed', '--base', 'main', '--json'), (e: { stderr: string }) => /No feature changed in docs/.test(e.stderr));
+  assert.deepEqual(await paths('other', '--changed', '--base', 'main'), ['AGENTS.md', 'other/specs/x/spec.md']);
+  const report = JSON.parse((await cli(root, 'changes', 'docs', '--base', 'main', '--json')).stdout);
+  assert.deepEqual(report.definitions, []);
+  await assert.rejects(cli(root, 'features', 'typo', '--json'), (e: { stderr: string }) => /typo does not exist/.test(e.stderr));
+}));

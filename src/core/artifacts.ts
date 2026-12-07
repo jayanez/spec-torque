@@ -61,14 +61,14 @@ const pathFramework = (lower: string, mission: boolean): Framework => /(?:^|\/)\
   : specKitFeature.test(lower) || lower.includes('.specify/') ? 'spec-kit' : 'generic';
 /**
  * H176 (#176): the generic specification folder that holds a path, decided by the path alone: the longest declared folder,
- * else the path up to its first `specs` segment. Only outside known layouts. `declared` says which one named it.
+ * else the path up to its first `specs` segment. Only outside known layouts.
  */
-function genericFolder(p: string, lower: string, framework: Framework, options: DiscoveryOptions): { folder: string; declared: boolean } | undefined {
+function genericFolder(p: string, lower: string, framework: Framework, options: DiscoveryOptions): string | undefined {
   if (framework !== 'generic') return undefined;
   const declared = declaredFolder(p, options);
-  if (declared !== undefined) return { folder: declared, declared: true };
+  if (declared !== undefined) return declared;
   const segment = specsSegment.exec(lower);
-  return segment ? { folder: p.slice(0, segment.index + segment[0].length - 1), declared: false } : undefined;
+  return segment ? p.slice(0, segment.index + segment[0].length - 1) : undefined;
 }
 
 export function classifyPath(path: string, content = '', options: DiscoveryOptions = {}): PathClassification {
@@ -94,9 +94,9 @@ export function classifyPath(path: string, content = '', options: DiscoveryOptio
   const scopedPath = framework === 'spec-kitty' ? mission : framework === 'openspec' ? openSpecArchive.exec(p) : null;
   const marker = framework === 'kiro' ? '.kiro/specs/' : framework === 'openspec' ? 'openspec/changes/' : 'specs/';
   const markerAt = lower.indexOf(marker);
-  // H176: a declared folder names its features from the first entry below it, as `specs/` does.
+  // H176: a generic specification folder (declared, or the first `specs` segment) names its features from the first entry below it.
   const featureId = scopedPath ? p.slice(0, scopedPath.index + scopedPath[0].length - 1)
-    : generic?.declared ? generic.folder + '/' + p.slice(generic.folder.length + 1).split('/')[0]
+    : generic !== undefined ? generic + '/' + p.slice(generic.length + 1).split('/')[0]
     : markerAt >= 0 ? p.slice(0, markerAt + marker.length) + p.slice(markerAt + marker.length).split('/')[0]
     : p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '(root)';
   return { path: p, role, framework, featureId, archived: /(?:^|\/)(archive|archives|archived)(?:\/|$)/i.test(p) };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { PRODUCT_VERSION } from './version.js';
 import { parseArgs } from 'node:util';
-import { resolve, dirname, basename, relative, sep } from 'node:path';
+import { resolve, dirname, basename, relative, sep, posix } from 'node:path';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { analyze, classifyArtifact, buildArtifacts, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
 import { applyWorkspaceProposal, noDocumentReason, readChanges, readScope, writeNewArtifacts } from './node/workspace.js';
@@ -59,8 +59,11 @@ async function main() {
     if (values.changed) throw new Error('A change report is scoped by --base; --changed does not apply.');
     if (!values.base) throw new Error('A change report needs --base <revision>.');
     if (explicitSource !== undefined && !(await stat(resolve(source)).then(info => info.isDirectory(), () => false))) throw new Error('A change report needs a folder in a git work tree.');
-    const { root, focus } = explicitSource === undefined ? await resolveImplicitRoot(process.cwd()) : { root: resolve(source), focus: null };
-    const report = await readChanges(await indexWorkspace(root, focus), { base: values.base, feature: values.feature ?? null, paths: values.path });
+    // H176 (#176): a folder in a work tree is read from its toplevel, bounded by the folder, as `analyze <folder>` is.
+    const local = explicitSource === undefined ? null : await workTreeTarget(resolve(source));
+    const { root, focus } = explicitSource === undefined ? await resolveImplicitRoot(process.cwd()) : local ? { root: local.root, focus: null } : { root: resolve(source), focus: null };
+    const bound = folderBound(local?.path || null, source, values.feature ?? null, values.path);
+    const report = await readChanges(await indexWorkspace(root, focus), { base: values.base, feature: values.feature ?? null, paths: bound.paths ?? (local?.path && values.feature === undefined ? [local.path] : undefined) });
     const output = values.json ? JSON.stringify(report, null, 2) : changeReportText(report).join('\n');
     if (values.output) await writeFile(resolve(values.output), output, { flag: 'wx' }); else console.log(output);
     return;
@@ -95,8 +98,12 @@ async function main() {
         : [`Workspace: ${index.root} (${index.mode}${index.focus ? `, focus ${index.focus}` : ''})`, ...features.map(f => `${f.id}  ${f.framework} · ${f.artifacts} artifacts`)].join('\n') || 'No features.');
       return;
     }
-    const paths = values.path ?? (target && !scopeFlags ? [focus] : undefined);
-    discovered = await readScope(index, { feature, paths, changed: values.changed, base: values.base });
+    // A folder target bounds every scope option: `--path` is relative to it, and features must lie in it.
+    const bound = folderBound(target ? focus : null, source, feature, values.path);
+    const inFolder = changed?.filter(bound.holds);
+    if (inFolder && target && !inFolder.length) throw new Error(`No feature changed in ${source} on this branch.`);
+    discovered = inFolder && target ? await readScope(index, { paths: inFolder })
+      : await readScope(index, { feature, paths: bound.paths ?? (target && !scopeFlags ? [focus] : undefined), changed: values.changed, base: values.base });
   }
   // An explicit local target keeps naming the result, as when it was its own root.
   if (local) discovered = { ...discovered, name: basename(full) };
@@ -115,6 +122,16 @@ async function main() {
   const incompleteEvidence = values['require-complete'] && result.summary.score === null;
   const unresolvedDecisions = values['fail-on-open'] && result.decisions.length > 0;
   if (incompleteEvidence || unresolvedDecisions) process.exitCode = 2;
+}
+/**
+ * H176 (#176): a folder target (repository-relative `folder`, null for none) bounds the scope options: `--path` values are
+ * relative to it, and a `--feature` outside it is refused. Feature IDs stay repository-relative, as every list shows them.
+ */
+function folderBound(folder: string | null, source: string, feature: string | null, paths: string[] | undefined) {
+  const holds = (id: string) => folder === null || id === folder || id.startsWith(folder + '/');
+  if (folder !== null && paths?.some(path => posix.isAbsolute(path) || path.replaceAll('\\', '/').split('/').includes('..'))) throw new Error('Paths must be relative to the workspace.');
+  if (feature !== null && !holds(feature)) throw new Error(`Unknown feature: ${feature} is not in ${source}.`);
+  return { holds, paths: folder === null ? paths : paths?.map(path => posix.join(folder, path.replaceAll('\\', '/'))) };
 }
 /**
  * H176 (#176): a single file argument. In a git work tree an indexed document is read as `--path` reads it (with its
