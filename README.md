@@ -1,12 +1,12 @@
 # SpecTorque
 
 <p align="center">
-  <img src="docs/assets/brand/icon-128.png" width="72" height="72" alt="">
+  <img src="docs/assets/brand/icon-128.png" width="72" height="72" alt="SpecTorque icon">
 </p>
 
 <p align="center">
   <a href="https://github.com/jayanez/spec-torque/releases"><img src="https://img.shields.io/github/v/release/jayanez/spec-torque?include_prereleases&amp;label=release&amp;logo=github" alt="Latest GitHub release, including previews"></a>
-  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque/next?label=npm%20next&amp;logo=npm" alt="npm prerelease version of spectorque"></a>
+  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque?label=npm%20latest&amp;logo=npm" alt="npm latest version of spectorque"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque"><img src="https://img.shields.io/badge/VS%20Code%20Marketplace-jayanez.spectorque-007ACC" alt="SpecTorque on the VS Code Marketplace"></a>
   <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque"><img src="https://img.shields.io/badge/MCP%20Registry-io.github.jayanez%2Fspectorque-1f6feb" alt="Listed in the MCP Registry"></a>
   <a href="https://github.com/jayanez/spec-torque/actions/workflows/check.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/jayanez/spec-torque/check.yml?branch=develop&amp;label=Validate%20repository&amp;logo=githubactions&amp;logoColor=white" alt="Validate repository on develop"></a>
@@ -42,38 +42,38 @@ SpecTorque is a local workbench for writing and reviewing software specification
 From the root of a git repository that holds your specs (Node.js 22.20+):
 
 ```bash
-npx -y spectorque serve --root .
+npx -y spectorque@latest serve --root .
 ```
 
 It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the seven read-only tools instead, add the MCP server in one line:
 
 ```bash
-claude mcp add spectorque -- npx -y spectorque mcp
+claude mcp add spectorque -- npx -y spectorque@latest mcp
 ```
 
 ```bash
-codex mcp add spectorque -- npx -y spectorque mcp
+codex mcp add spectorque -- npx -y spectorque@latest mcp
 ```
 
-Other MCP clients take the same command (`npx -y spectorque mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
+Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
 
 ## Install
 
-SpecTorque 0.3.2 is a **prerelease**, published on the `next` channel until the [pilot's stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) passes. On npm, `latest` still points to 0.3.0, so install this prerelease by its exact version (as below) or with `spectorque@next`. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis.
+SpecTorque 0.3.2 is a **prerelease** on GitHub and the VS Code Marketplace. On npm, both `latest` and `next` point to 0.3.2. The [pilot's stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) tracks readiness for a stable release. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
 | **Claude Code** (CLI and Desktop Code tab) | `claude plugin marketplace add jayanez/spec-torque`<br>`claude plugin install spectorque@spectorque` | `/spectorque` |
 | **Codex** (CLI and Desktop) | `codex plugin marketplace add jayanez/spec-torque`<br>`codex plugin add spectorque@spectorque` | [Bind a worktree](integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` (inline viewer: Desktop only) |
-| **OpenCode** | Add `"opencode-spectorque@0.3.2"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
-| **Pi** | `pi install npm:pi-spectorque@0.3.2` | `/spectorque` |
-| **ThinkRail** (runs Pi) | Install the Pi package `pi-spectorque` from ThinkRail's extensions, or run the Pi command above | `/spectorque` in a trusted project |
+| **OpenCode** | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
+| **Pi** | `pi install npm:pi-spectorque` | `/spectorque` |
+| **ThinkRail** (runs Pi) | Install `pi-spectorque` by npm package name in ThinkRail; see the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
 | **VS Code** | Extensions view → search **SpecTorque** → *Switch to Pre-Release*, or `code --install-extension jayanez.spectorque --pre-release` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | The VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*); the Open VSX listing follows once the `jayanez` namespace is approved. Installable, not yet qualified | Same command |
-| **Any MCP client** | `npx -y spectorque@0.3.2 mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Six read-only tools |
-| **Browser workbench / CLI** | `npx -y spectorque@0.3.2 serve --root .` | Open the printed loopback URL |
+| **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Seven read-only tools |
+| **Browser workbench / CLI** | `npx -y spectorque@latest serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). The Pi and ThinkRail galleries list `pi-spectorque` from npm. Open VSX follows once its namespace is approved.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). ThinkRail's public gallery listing is still being prepared; Open VSX follows once its namespace is approved.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -122,6 +122,12 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 3. **Keep the decision open.** Preview the change before accepting it. The proposed wording preserves the requirement ID and obligation and records what the team still needs to decide.
 
    > **FR-001** The system MUST be [NEEDS CLARIFICATION: define the response-time limit and measurement conditions].
+
+![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-evidence.png)
+
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-difference.png)
+
+Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-review.mp4) for the full local workflow. It uses the public booking fixture; the capture is in English.
 
 Once the team answers, it can write a testable requirement. For example, if the team chooses booking confirmation, a 500 ms limit at the 95th percentile and a load of 50 concurrent users, the requirement could read:
 

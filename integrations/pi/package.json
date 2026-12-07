@@ -1,7 +1,7 @@
 {
   "name": "pi-spectorque",
   "version": "0.3.2",
-  "description": "SpecTorque for Pi and ThinkRail: /spectorque review command, widget, reviewed refinements and three skills.",
+  "description": "Review specs before coding with SpecTorque for spec-driven development (SDD). Inspect source-line findings and preview changes in Pi. ThinkRail offers local read-only review.",
   "type": "module",
   "author": {
     "name": "jayanez",
@@ -29,16 +29,24 @@
     "spectorque",
     "specification",
     "spec-driven-development",
+    "sdd",
+    "spec-review",
+    "requirements-engineering",
+    "acceptance-criteria",
+    "requirements-traceability",
+    "agent-specifications",
     "requirements",
     "epic",
     "mcp",
     "skills",
     "pi",
     "pi-coding-agent",
-    "thinkrail"
+    "thinkrail",
+    "thinkrail-extension"
   ],
   "files": [
     "index.ts",
+    "thinkrail.ts",
     "runtime",
     "web-dist",
     "skills",
@@ -55,12 +63,18 @@
     "skills": [
       "./skills"
     ],
-    "image": "https://raw.githubusercontent.com/jayanez/spec-torque/develop/docs/assets/panels/pi.jpg"
+    "image": "https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/pi.png",
+    "video": "https://cdn.jsdelivr.net/gh/jayanez/spec-torque@af6cacfaa449742f91ad7c595f382fab96a77715/docs/assets/listing/pi-booking-review.mp4"
   },
   "dependencies": {
     "zod": "^4.0.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
+  },
+  "thinkrail": {
+    "api": "1.0",
+    "title": "SpecTorque",
+    "server": "./thinkrail.ts"
   }
 }

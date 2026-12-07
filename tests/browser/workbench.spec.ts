@@ -266,11 +266,11 @@ test('a rejected proposal explains why next to Review difference', async ({ page
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   const review = page.locator('.review-panel');
-  // Adding an identifier is refused by the preservation guard; the reason must be visible where the reviewer acted.
-  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast.');
+  // Citing an undefined identifier is refused by the preservation guard; the reason must be visible where the reviewer acted.
+  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast (see REQ-002).');
   await review.getByRole('button', { name: 'Review difference', exact: true }).click();
   const reason = review.getByRole('alert');
-  await expect(reason).toContainText('Preserve existing identifiers.');
+  await expect(reason).toContainText('Preserve existing identifiers: REQ-002 was added.');
   await expect(reason).toBeInViewport();
   await expect(page.getByRole('alert')).toHaveCount(1);
   await expect(review.getByRole('heading', { name: 'Proposed change' })).toHaveCount(0);
@@ -288,9 +288,9 @@ test('a model request replaces an earlier refusal instead of stacking alerts', a
   await page.goto(workspace.url);
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   const review = page.locator('.review-panel');
-  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast.');
+  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast (see REQ-002).');
   await review.getByRole('button', { name: 'Review difference', exact: true }).click();
-  await expect(review.getByRole('alert')).toContainText('Preserve existing identifiers.');
+  await expect(review.getByRole('alert')).toContainText('Preserve existing identifiers: REQ-002 was added.');
   await page.getByText('Model assistance', { exact: true }).click();
   await page.getByRole('combobox', { name: /^Model route/ }).selectOption('ollama');
   await page.getByRole('textbox', { name: 'Model', exact: true }).fill('test');

@@ -1,5 +1,13 @@
 # SpecTorque for OpenCode
 
+![SpecTorque icon](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-256.png)
+
+Review local software specifications in OpenCode. The `/spectorque` TUI shows findings with file and line evidence; inspect a proposed refinement before choosing whether to apply it. Analysis runs locally and requires no model turn.
+
+**Español:** Revisa especificaciones de software locales en OpenCode. El panel TUI `/spectorque` muestra hallazgos con archivo y línea; consulta la mejora propuesta antes de decidir si la aplicas. El análisis se ejecuta en local y no necesita un turno de modelo.
+
+![SpecTorque panel in OpenCode's terminal UI, showing the summary and findings in the 0.3.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/opencode.png)
+
 ## Install
 
 SpecTorque is a terminal-only plugin. Add it to `plugins` in the CLI settings,

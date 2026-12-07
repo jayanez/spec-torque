@@ -1,20 +1,25 @@
 # Releases and installation
 
-SpecTorque 0.3.2 is the current **prerelease**. It is published to npm under the `next` dist-tag, to the VS Code Marketplace as a pre-release (Open VSX follows once the `jayanez` namespace is approved), and as a GitHub pre-release, until the [stable candidate gate](pilot-operations.md#stable-candidate-gate) passes. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.3.2 is the current **prerelease**. Both npm dist-tags `latest` and `next` point to 0.3.2. GitHub and the VS Code Marketplace mark it as a prerelease. Open VSX remains pending namespace approval, and the [stable candidate gate](pilot-operations.md#stable-candidate-gate) tracks readiness for a stable release. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
 | Host | Package | Install |
 |---|---|---|
-| CLI, browser workbench, any MCP client | `spectorque` | `npx -y spectorque@<version> serve --root .` or `npx -y spectorque@<version> mcp` |
+| CLI, browser workbench, any MCP client | `spectorque` | `npx -y spectorque@latest serve --root .` or `npx -y spectorque@latest mcp` |
 | Claude Code (CLI and Desktop) | `spectorque-claude` through `.claude-plugin/marketplace.json` | `claude plugin marketplace add jayanez/spec-torque`, then `claude plugin install spectorque@spectorque` |
 | Codex (CLI and Desktop) | `spectorque-codex` through `.agents/plugins/marketplace.json` | `codex plugin marketplace add jayanez/spec-torque`, then `codex plugin add spectorque@spectorque` and [bind a worktree](../integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` |
-| OpenCode | `opencode-spectorque` | Add `"opencode-spectorque@<version>"` to `plugins` in `~/.config/opencode/cli.json` |
-| Pi and ThinkRail | `pi-spectorque` | `pi install npm:pi-spectorque@<version>` |
+| OpenCode | `opencode-spectorque` | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` |
+| Pi | `pi-spectorque` | `pi install npm:pi-spectorque` |
+| ThinkRail | `pi-spectorque` | Install by npm package name in ThinkRail. See the [ThinkRail guide](integrations.md#thinkrail). |
 | VS Code | `jayanez.spectorque` | Marketplace, *Switch to Pre-Release*; or `code --install-extension jayanez.spectorque --pre-release` |
 | Cursor, Windsurf, VSCodium | `spectorque-<version>.vsix` from the GitHub release; `jayanez/spectorque` on Open VSX once the namespace is approved | *Install from VSIX…* (installable, not yet qualified) |
 
-`<version>` is the release you install, `0.3.2` for this prerelease. The two catalogs pin the npm version they install, so a catalog update is the upgrade path for Claude Code and Codex.
+The Claude Code and Codex catalogs pin their npm package versions. Update those catalogs to upgrade the plugins.
+
+### Install an exact npm version
+
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. For example, `npx -y spectorque@0.3.2 mcp` selects 0.3.2 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 
@@ -42,7 +47,7 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 
 **Engine and rubric versions are independent.** `ENGINE_VERSION` in `src/core/analyze.ts` gets a patch bump for every rule change that can alter findings, scores or change reports (`src/core/changes.ts`), with its decision recorded in [precision decisions](precision-decisions.md). `RUBRIC_VERSION` (`epic-heuristic-1`) changes only when the practice catalog or scoring policy changes. Both appear in the workbench header, in every host panel and in each exported assessment, so a report always names the rules that produced it. The README engine badge is checked against `ENGINE_VERSION`. The constitution version and the Codex desktop probe version are also separate.
 
-**Channels.** Until a gate in [pilot operations](pilot-operations.md) passes, a release is a prerelease: npm dist-tag `next`, VS Code Marketplace and Open VSX pre-release, GitHub pre-release. Promotion to stable moves npm with `npm dist-tag add <package>@<version> latest` without republishing; the VS Code Marketplace needs a new version number for a stable listing of the same code.
+**Channels.** npm can publish a candidate under `next` and promote that same package version to `latest` without republishing. Follow the [pilot gates](pilot-operations.md#stable-candidate-gate) and the [npm promotion workflow](../.github/workflows/promote-npm.yml). Moving an npm tag does not change the GitHub or editor marketplace listings; the VS Code Marketplace needs a new version number for a stable listing of the same code.
 
 **Release steps.**
 

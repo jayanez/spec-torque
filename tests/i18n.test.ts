@@ -20,7 +20,7 @@ const locales: Record<string, Tree> = { en, es };
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 // Keys built at render from an engine ID; each is checked against the engine catalog instead of the source.
 // 98b (#98): engine message groups are built from codes and checked against the engine below.
-const DYNAMIC = ['dimension.', 'practice.', 'status.', 'role.', 'finding.', 'reason.', 'fix.', 'report.', 'presentation.', 'document.', 'clarify.'];
+const DYNAMIC = ['dimension.', 'practice.', 'status.', 'role.', 'finding.', 'reason.', 'fix.', 'report.', 'presentation.', 'document.', 'clarify.', 'preservation.'];
 
 function leaves(tree: Tree, prefix = ''): Map<string, string> {
   const out = new Map<string, string>();
