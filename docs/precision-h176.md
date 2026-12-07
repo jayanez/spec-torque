@@ -201,3 +201,23 @@ listed here as an explained change, not a new prediction.
 
 **Replay** (`replay.ts synthetic`): 0 changed rows, 0 regressions. Its oracle check lists `fence-indented-four-en:4` and
 `fence-indented-four-es:4`; the oracle check compares the fixtures with the oracle and does not depend on either engine.
+
+### Amendment H176-2 (2026-12-07): `develop` moved; rebase, reruns and review fixes
+
+**Status: recorded after the gates ran.** It changes no rule, prediction or gate.
+
+While H176 waited, `develop` gained #190 (`a4ba9e3`, native panels), #175 (`ffc0bfd`, preservation guard) and the docs PR #210,
+all engine 0.1.26 and none touching discovery or classification. The branch was rebased onto **B176' = `develop` at
+`ffc0bfd852352da2ff75a2c98c7ca804a912fc3e`** (pre-registration `d310436`, candidate `08fce03`, the same source as `75e8f6d`), and
+every gate was rerun with B176' as the comparator:
+
+| Gate | B176 (`7b56a66`) → `75e8f6d` | B176' (`ffc0bfd`) → `08fce03` |
+|---|---|---|
+| 1. Twins | 13/13 fail on B176, pass on the candidate; parity case likewise | 13/13 fail on B176', pass on the candidate; parity case likewise |
+| 2. History | 0/220 metric groups; 1/36 observations (the R2 label in `nested-projects`, H176-1); 0 synthetic rows | identical |
+| 3. Roots | 30 roots, 1,126 common features, 595 changed, 1,411 findings removed (instruction lines), 4 added, 1 relabelled, 0 violations, 0 invalid evidence | identical |
+
+**Review fixes** (`52e414b`, `35b936e`; see the decision). Judged against the frozen candidate on the same 30 roots
+(`--baseline 08fce03 --candidate 35b936e`): 1,130 features, **0 changed**, 0 violations, 0 invalid evidence. Against B176',
+`corpus:report` and `replay.ts synthetic` give the same result as the candidate (0/220 metric groups, the one `nested-projects`
+label change, 0 rows).
