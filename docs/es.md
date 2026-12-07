@@ -92,6 +92,8 @@ Para desarrollar y verificar usa Node 22.20.0, fijado en `.nvmrc`. `npm run chec
 
 Los refinamientos conservan literalmente las cláusulas negativas detectadas, salvo espacios. Reformular una prohibición o exclusión exige una decisión explícita; el rechazo conservador no significa que el sistema comprenda toda la semántica del texto.
 
+Desde #175 la guarda acepta, además, cuatro cambios que no alteran el sentido: repetir una referencia `#<n>` (`#1001`) o repetir literalmente una declaración con modal que la línea ya tenía (sujeto incluido; cualquier otra repetición se rechaza nombrando la cláusula, como `DEBE registrar.` → `DEBE registrar. El usuario DEBE borrar sus datos.`); el texto de una pregunta `[NEEDS CLARIFICATION: …]`, salvo sus identificadores; una etiqueta con dígitos como `C2` (una existente se conserva); y dividir una frase en `; a` → `. A` o `, y el registro DEBE …` → `. El registro DEBE …` cuando la frase nueva tiene su propio modal. Los destinos de enlaces e imágenes Markdown (`](…)`) no se comparan; el texto del enlace sí. Una línea sin identificador puede recibir uno nuevo (`REQ-033: …`) si ninguna otra línea del documento lo define, y una línea puede citar un identificador que otra línea del documento define; una línea que define un identificador lo conserva en esa posición; cualquier otro cambio de identificador se rechaza. «Documento» es el archivo refinado: un identificador definido solo en otro archivo de la funcionalidad no cuenta. Cada rechazo nombra el elemento o la cláusula que lo provocó, por ejemplo `Conserva los identificadores existentes: se añadió REQ-033.` [Arquitectura](architecture.md#preservation-guard)
+
 ## Visor de Codex Desktop
 
 Genera el ZIP con `npm run check`, `npm run package:integrations` y `npm run package:codex`. `npm run verify:codex-package` comprueba el paquete fuera del checkout. Instala el ZIP desde un marketplace local. Abre el worktree local y confía en la carpeta. En un chat local, escribe `$` y elige **Spectorque: Spec Setup** (`$spec-setup`). Confirma la raíz que se muestra, revisa el bloque MCP y autoriza la escritura protegida en `.codex/config.toml` cuando se te pida. Abre un chat local nuevo en el mismo worktree y elige `$spec-view`. Después de actualizar el plugin o Node, vuelve a ejecutar `$spec-setup` para reparar las rutas si hace falta.
@@ -167,7 +169,7 @@ En Pi 1.5.2, genera el ZIP con `npm run package:integrations` y `npm run package
 
 ## Gates de corrección
 
-Las operaciones de aplicar, deshacer y guardar bloquean temporalmente las mutaciones; las respuestas tardías no sustituyen el documento activo. Las propuestas modifican una sola línea y conservan exactamente los identificadores. Los cuerpos HTTP superiores a 6 MB se rechazan con 413. La detección de contradicciones sigue siendo acotada, no semántica general.
+Las operaciones de aplicar, deshacer y guardar bloquean temporalmente las mutaciones; las respuestas tardías no sustituyen el documento activo. Las propuestas modifican una sola línea y conservan exactamente los identificadores existentes. Los cuerpos HTTP superiores a 6 MB se rechazan con 413. La detección de contradicciones sigue siendo acotada, no semántica general.
 
 Consulta [las fases, evidencias y condiciones de parada](corrective-gates.md). G5 no se cierra hasta disponer de la revisión independiente final y de los resultados técnicos de la revisión concreta; las aceptaciones de los cuatro agentes siguen siendo independientes.
 
