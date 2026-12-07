@@ -7,8 +7,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { analyze, classifyArtifact } from '../src/core.js';
-import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, featureLabel, findingCard, summaryLine, dimensionsLine, titleLine, workbenchLine, DISCLAIMER, LABELS, replacementLabel, currentLine, findingFilterLabel, findingFilters, findingMatches, matchFeatures } from '../src/integration.js';
-import * as pane from '../integrations/claude/hooks/text.js';
+import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, findingFilters, findingMatches, matchFeatures, presentation, LABELS } from '../src/integration.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
 import { startServer } from '../src/node/server.js';
 import { serveArgs } from '../integrations/vscode/src/scope-items.js';
@@ -158,13 +157,11 @@ test('"Changed on this branch" reads the same documents in VS Code, Codex and ev
 
     // The Claude pane, VS Code and OpenCode open the workbench on the same part of a scope.
     for (const scope of [{ kind: 'all' }, { kind: 'feature', id: 'specs/001-booking' }, { kind: 'path', path: 'specs' }, { kind: 'changed' }, { kind: 'changed', base: 'main' }] as const) {
-      assert.deepEqual(pane.workbenchScope(scope), workbenchScope(scope));
-      assert.deepEqual(pane.scopeArgs(scope), scopeArgs(scope));
-      assert.deepEqual(['serve', '--root', root, '--port', '0', ...pane.scopeArgs(pane.workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
+      assert.deepEqual(['serve', '--root', root, '--port', '0', ...scopeArgs(workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
     }
 
     // The Claude pane starts the workbench process with the arguments for its changed scope.
-    const child = spawn(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'serve', '--root', root, '--port', '0', ...pane.scopeArgs(pane.workbenchScope({ kind: 'changed' }))], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'serve', '--root', root, '--port', '0', ...scopeArgs(workbenchScope({ kind: 'changed' }))], { stdio: ['ignore', 'pipe', 'pipe'] });
     try {
       const url = await new Promise<string>((done, fail) => {
         let text = '';
@@ -231,48 +228,26 @@ test('serve --feature rejects an unknown feature at start, and the workbench nev
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('the Claude pane text matches the shared presentation helpers', async () => {
+// The pane renders with the shared presentation and scope helpers themselves (dist/presentation.js, #166).
+test('shared host selectors: finding filters, scope values and choices', async () => {
   const set = { name: 'Parity', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] };
   const assessment = await analyze(set);
-  assert.ok(assessment.findings.length >= 2);
-  for (const at of [0, assessment.findings.length - 1]) assert.deepEqual(pane.findingCard(assessment, at), findingCard(assessment, at));
-  assert.equal(pane.summaryLine(assessment), summaryLine(assessment));
-  const scored = { ...assessment, summary: { ...assessment.summary, score: 12 } };
-  assert.equal(pane.summaryLine(scored), summaryLine(scored));
-  assert.match(pane.summaryLine(scored), /^12\/30 \(highest reachable 20\) · /);
-  assert.equal(pane.dimensionsLine(assessment), dimensionsLine(assessment));
-  assert.equal(pane.titleLine('0.2.2', assessment.name), titleLine('0.2.2', assessment.name));
-  assert.equal(pane.DISCLAIMER, DISCLAIMER);
-  assert.equal(pane.replacementLabel(5), replacementLabel(5));
-  assert.equal(pane.currentLine(5, 'FR-001: x'), currentLine(5, 'FR-001: x'));
-  assert.equal(pane.findingFilterLabel(2, 7), findingFilterLabel(2, 7));
-  // The finding filter (#190): same options, and every option selects the same findings.
+  // The finding filter (#190): every option selects the findings its count names.
   const mixed = { ...assessment, findings: [...assessment.findings, { ...assessment.findings[0], practiceId: 'A0.1', severity: 'error' as const, evidence: [{ path: 'specs/002-b/spec.md', line: 2, text: 'x' }] }] };
-  assert.deepEqual(pane.findingFilters(mixed), findingFilters(mixed));
   assert.equal(findingFilters(mixed)[0].value, 'all');
   assert.ok(findingFilters(mixed).some(o => o.value === 's:error'));
   for (const { value } of findingFilters(mixed)) {
     const picked = mixed.findings.filter(f => findingMatches(f, value));
-    assert.deepEqual(mixed.findings.filter(f => pane.findingMatches(f, value)), picked);
     assert.equal(picked.length, Number(/\((\d+)\)$/.exec(findingFilters(mixed).find(o => o.value === value)!.label)![1]));
   }
-  for (const url of ['http://127.0.0.1:4321', 'http://localhost:4321/']) {
-    assert.equal(pane.workbenchLine(url, 'specs/001-a'), workbenchLine(url, 'specs/001-a'));
-    assert.equal(pane.workbenchLine(url), workbenchLine(url));
-  }
-  for (const feature of [{ id: 'specs/001-a', layout: true }, { id: 'docs/notes', layout: false }]) assert.equal(pane.featureLabel(feature), featureLabel(feature));
-  assert.equal(pane.ALL, LABELS.allDocuments);
-  assert.equal(pane.CHANGED, LABELS.changed);
-  for (const scope of [undefined, { kind: 'all' }, { kind: 'feature', id: 'specs/001-a' }, { kind: 'path', path: 'docs' }, { kind: 'changed' }, { kind: 'changed', base: 'develop' }] as const) {
-    assert.equal(pane.scopeLabel(scope), scopeLabel(scope));
-    // The pane's Select values round-trip exactly like the shared host selectors.
-    assert.equal(pane.scopeValue(scope) ?? '', scopeValue(scope));
-    if (scope) assert.deepEqual(pane.valueScope(pane.scopeValue(scope)!), choiceScope(scopeValue(scope)));
+  // Select values round-trip to their scope.
+  for (const scope of [{ kind: 'all' }, { kind: 'feature', id: 'specs/001-a' }, { kind: 'path', path: 'docs' }, { kind: 'changed' }, { kind: 'changed', base: 'develop' }] as const) {
+    assert.deepEqual(choiceScope(scopeValue(scope)), scope);
   }
   // Host selectors use the same labels as the pane.
   const index = { root: '/r', name: 'r', mode: 'git' as const, focus: null, entries: [], features: [{ id: 'specs/001-a', framework: 'spec-kit' as const, layout: true, artifacts: 1 }, { id: 'docs/notes', framework: 'generic' as const, layout: false, artifacts: 1 }] };
-  assert.deepEqual(scopeChoices(index).map(c => c.title), [pane.ALL, pane.CHANGED, 'specs/001-a', 'Other · docs/notes']);
+  assert.deepEqual(scopeChoices(index).map(c => c.title), [LABELS.allDocuments, LABELS.changed, 'specs/001-a', 'Other · docs/notes']);
   // A filtered selector keeps its scope entries and lists only the matching features, ignoring case and spaces.
-  assert.deepEqual(scopeChoices(index, undefined, ' NOTES ').map(c => c.title), [pane.ALL, pane.CHANGED, 'Other · docs/notes']);
+  assert.deepEqual(scopeChoices(index, undefined, ' NOTES ').map(c => c.title), [LABELS.allDocuments, LABELS.changed, 'Other · docs/notes']);
   assert.deepEqual(matchFeatures(index.features, '').map(f => f.id), ['specs/001-a', 'docs/notes']);
 });

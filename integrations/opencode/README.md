@@ -34,6 +34,10 @@ changed feature together for **Changed on this branch**; a folder scope opens th
 whole work tree. Reconnect and rerun `/spectorque`
 if the session becomes unavailable.
 
+The panel shows the engine's text in Spanish when `LC_ALL`, `LC_MESSAGES` or
+`LANG` names Spanish (OpenCode gives plugins no locale of its own);
+`SPECTORQUE_LANGUAGE=es` or `en` overrides them.
+
 The package contains the TUI entry, shared runtime and web assets. The TUI
 works with the local filesystem of the terminal client and requires no model
 turn. Installation tests and platform limits are recorded in the repository's

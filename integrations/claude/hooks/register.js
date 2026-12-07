@@ -1,4 +1,5 @@
-import { ALL, CHANGED, DISCLAIMER, currentLine, dimensionsLine, featureLabel, findingCard, findingFilterLabel, findingFilters, findingMatches, replacementLabel, scopeArgs, scopeLabel, scopeValue, summaryLine, titleLine, valueScope, workbenchScope, workbenchUrl } from './text.js';
+import { choiceScope, dimensionsLine, findingMatches, languageFrom, presentation, scopeArgs, scopeLabel as labelScope, scopeValue, titleLine, workbenchScope,
+  workbenchUrl } from '../dist/presentation.js';
 
 const PANE = 'spectorque';
 const SHOWN = 12;
@@ -16,6 +17,26 @@ let error = '';
 const modulePath = decodeURIComponent(new URL('../dist/cli.js', import.meta.url).pathname);
 const cli = /^\/[A-Za-z]:/.test(modulePath) ? modulePath.slice(1) : modulePath;
 const message = e => String(e?.message || e);
+// The pane's text, in the user's language: chosen when the session starts (a reload included) and on each /spectorque (#166).
+let view = presentation('en');
+// Why the language could not be read, shown dimmed; empty when every signal was read.
+let languageNote = '';
+let language = 'en';
+const scopeLabel = value => labelScope(value, language);
+// SPECTORQUE_LANGUAGE chooses explicitly; then Claude Code's `language` setting (a language name such as "spanish");
+// then the locale variables, as POSIX reads them. The first one set decides; English otherwise. Mods expose no locale
+// of their own, and `$.env.get` takes literal names, so the order is spelled out here as in src/node/locale.ts. A signal
+// that cannot be read counts as unset, so the pane still opens, in English at worst, and says why.
+async function chooseLanguage($) {
+  // Read together; each result holds its value or its failure, kept in precedence order.
+  const read = async call => { try { return { value: await call() }; } catch (e) { return { failure: message(e) }; } };
+  const results = await Promise.all([read(() => $.env.get('SPECTORQUE_LANGUAGE')), read(() => $.settings.read({ key: 'language' })),
+    read(() => $.env.get('LC_ALL')), read(() => $.env.get('LC_MESSAGES')), read(() => $.env.get('LANG'))]);
+  language = languageFrom(results.map(({ value }) => typeof value === 'string' ? value : undefined));
+  view = presentation(language);
+  const failure = results.find(result => 'failure' in result)?.failure;
+  languageNote = failure ? 'Could not read the language (' + failure + '); the pane may show English.' : '';
+}
 async function checkNode($) {
   let output;
   try { output = await $.process.run(['node', '--version']); }
@@ -158,6 +179,7 @@ async function openWorkbench($) {
 }
 export function register(on) {
   on('session.start', async ($, e, next) => {
+    await chooseLanguage($);
     await $.command.register({ name: PANE, description: 'Review specification quality and evidence', argumentHint: '[feature | folder | --changed [base]]' });
     return next(e);
   });
@@ -170,6 +192,7 @@ export function register(on) {
     return next(e);
   });
   on('command.run', { command: PANE }, async ($, e) => {
+    await chooseLanguage($);
     if (e.args?.trim()) {
       // Resolve the arguments against a fresh index of the session's work tree.
       try { await checkNode($); index = await run($, ['features', '--json'], await $.session.cwd()); await refresh($, parseArgs(e.args)); }
@@ -185,7 +208,7 @@ export function register(on) {
     const choose = value => refresh($, value);
     const finding = assessment?.findings[selected];
     const ev = finding?.evidence[0];
-    const children = [Text({ children: [titleLine(index?.version, assessment?.name)] })];
+    const children = [Text({ children: [index ? titleLine(index.version, assessment?.name) : 'SpecTorque'] })];
     // Scope: the current scope is always an option, so the Select never shows another one.
     if (index) {
       children.push(Text({ children: ['Scope: ' + scopeLabel(scope) + ' · ' + index.features.length + ' features · ' + index.mode] }));
@@ -197,27 +220,27 @@ export function register(on) {
         const listed = index.features.filter(f => f.id === current || shown.has(f.id));
         const options = [
           ...(scope?.kind === 'path' ? [{ value: scopeValue(scope), label: scopeLabel(scope) }] : []),
-          ...(fits() ? [{ value: 'all', label: ALL }] : []),
-          { value: 'changed', label: CHANGED },
+          ...(fits() ? [{ value: 'all', label: view.LABELS.allDocuments }] : []),
+          { value: 'changed', label: view.LABELS.changed },
           ...(scope?.kind === 'changed' && scope.base ? [{ value: scopeValue(scope), label: scopeLabel(scope) }] : []),
-          ...listed.map(f => ({ value: 'f:' + f.id, label: featureLabel(f) })),
+          ...listed.map(f => ({ value: 'f:' + f.id, label: view.featureLabel(f) })),
         ];
         if (index.features.length > SHOWN) children.push(Input({ key: 'scope-filter', label: 'Filter features (' + matches.length + ' of ' + index.features.length + ')', value: filter, submitLabel: 'Filter', onInput: text => { filter = text; redraw(); }, onSubmit: text => { filter = text; redraw(); } }));
-        children.push(Select({ key: 'scope', label: 'Select scope', value: scopeValue(scope), options, onSelect: value => choose(valueScope(value)) }));
+        children.push(Select({ key: 'scope', label: view.LABELS.selectScope, value: scopeValue(scope) || undefined, options, onSelect: value => choose(choiceScope(value)) }));
         if (!scope && !fits()) children.push(Text({ children: ['This work tree has ' + index.total + ' documents, more than ' + index.limit + ' analyzed at once. Choose a feature, or run /spectorque <feature | folder | --changed>.'] }));
       }
     }
     // Summary and dimensions, then the selected finding's card.
     if (assessment) {
-      children.push(Text({ children: [summaryLine(assessment)] }));
+      children.push(Text({ children: [view.summaryLine(assessment)] }));
       children.push(Text({ children: [dimensionsLine(assessment)] }));
       if (!finding) children.push(Text({ children: ['No rule findings in this scope.'] }));
     }
     if (finding && ev) {
       const shown = visible(), position = shown.indexOf(selected);
       const move = to => () => { if (to === undefined || to === selected) return; selected = to; proposal = undefined; error = ''; redraw(); };
-      children.push(Text({ children: [findingCard(assessment, selected).join('\n')] }));
-      if (assessment.findings.length > 1) children.push(Select({ key: 'finding-filter', label: findingFilterLabel(shown.length, assessment.findings.length), value: findingFilter, options: findingFilters(assessment), onSelect: value => {
+      children.push(Text({ children: [view.findingCard(assessment, selected).join('\n')] }));
+      if (assessment.findings.length > 1) children.push(Select({ key: 'finding-filter', label: view.findingFilterLabel(shown.length, assessment.findings.length), value: findingFilter, options: view.findingFilters(assessment), onSelect: value => {
         findingFilter = value; reselect();
         proposal = undefined; error = ''; redraw();
       } }));
@@ -231,9 +254,9 @@ export function register(on) {
       // The field opens only on the whole source line, so a submitted draft never drops the line's end.
       if (line?.text !== undefined) {
         // The terminal field is narrow and VS Code ignores rows, so the whole current line is shown wrapped above it.
-        children.push(Text({ wrap: 'wrap', children: [currentLine(ev.line, line.text)] }));
+        children.push(Text({ wrap: 'wrap', children: [view.currentLine(ev.line, line.text)] }));
         // Keyed by assessment and finding, so a draft never carries over to another finding or a refreshed assessment.
-        children.push(Input({ key: 'replacement-' + generation + '-' + selected, label: replacementLabel(ev.line), value: line.text, rows: 4, submitLabel: 'Review change', onSubmit: async replacement => {
+        children.push(Input({ key: 'replacement-' + generation + '-' + selected, label: view.replacementLabel(ev.line), value: line.text, rows: 4, submitLabel: view.LABELS.reviewChange, onSubmit: async replacement => {
           // Drop a proposal whose assessment or selected finding changed meanwhile.
           const request = generation, at = selected;
           const current = () => request === generation && at === selected;
@@ -253,14 +276,14 @@ export function register(on) {
     if (proposal) {
       children.push(Text({ wrap: 'wrap', children: ['Before: ' + proposal.original + '\nAfter: ' + proposal.replacement] }));
       children.push(Box({ flexDirection: 'row', columnGap: 2, children: [
-        Button({ key: 'apply', label: 'Apply reviewed change', onPress: async () => {
+        Button({ key: 'apply', label: view.LABELS.applyChange, onPress: async () => {
           try { await run($, ['apply', '--root', index.root, '--proposal', JSON.stringify(proposal), '--apply']); }
           catch (e) { error = 'Apply failed: ' + message(e) + ' Refresh the analysis before proposing again.'; proposal = undefined; redraw(); return; }
           // The file was written even when the refreshed analysis fails; say so before its error.
           const failure = await refresh($);
           if (failure) { error = 'Change applied. ' + failure; redraw(); }
         } }),
-        Button({ key: 'reject', label: 'Reject proposal', onPress: () => { proposal = undefined; redraw(); } }),
+        Button({ key: 'reject', label: view.LABELS.rejectProposal, onPress: () => { proposal = undefined; redraw(); } }),
       ] }));
     }
     // The status sits beside the controls that caused it, so a taller finding area cannot scroll it out of view.
@@ -291,7 +314,8 @@ export function register(on) {
       if (details.length) children.push(Text({ dimColor: true, children: [details.join(' · ')] }));
     }
     if (workbenchNote) children.push(Text({ children: [workbenchNote] }));
-    children.push(Text({ children: [DISCLAIMER + ' No model is called by this pane.'] }));
+    if (languageNote) children.push(Text({ dimColor: true, wrap: 'wrap', children: [languageNote] }));
+    children.push(Text({ children: [view.DISCLAIMER + ' No model is called by this pane.'] }));
     return Box({ flexDirection: 'column', rowGap: 1, children });
   });
 }

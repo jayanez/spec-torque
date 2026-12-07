@@ -5,7 +5,7 @@ import type { ArtifactSet, Assessment, Finding, Language, PatchProposal } from '
 import { api, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
 import { listFeatures, samePaths, selectFeature } from '../core/artifacts.js';
-import { LanguageToggle } from './LanguageToggle.js';
+import { languageParam, LanguageToggle } from './LanguageToggle.js';
 import { label, t, type MessageKey } from '../core/i18n.js';
 import { PanelResizer, PanelToggle, usePanelLayout } from './Panels.js';
 import { artifactArchive } from './archive.js';
@@ -30,7 +30,8 @@ function firstSource(artifacts: ArtifactSet['artifacts']): string {
 }
 
 export function App() {
-  const [language, setLanguage] = useState<Language>('en');
+  // English unless the host that opened the workbench asked for its user's language (#166).
+  const [language, setLanguage] = useState<Language>(() => languageParam(location.search) ?? 'en');
   // Engine messages from their codes (98b, #98); assessments and exports keep the canonical English.
   const messages = useMemo(() => presentation(language), [language]);
   const [tab, setTab] = useState<'analyze' | 'build' | 'history' | 'connect'>('analyze');
