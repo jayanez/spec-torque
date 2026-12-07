@@ -17,8 +17,9 @@ import { admittedLines, judge, spanishDefinition } from '../scripts/precision/h1
 // B171b engine.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };
 const cases = (JSON.parse(readFileSync(new URL('../fixtures/precision/h171b-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] }).cases;
-const B171B = 'ef275c8059881a1e7c70d1738f5ff9f4a52f11e6';
-const onBaseline = (ENGINE_VERSION as string) === '0.1.25';
+// Amendment H171b-4: B171b re-pinned to develop at the merge of #212 (engine 0.1.27) after the rebase; it was ef275c8 (engine 0.1.25).
+const B171B = '7c5c7fe6d2ac05461789eb296bdd02df03a522d1';
+const onBaseline = (ENGINE_VERSION as string) === '0.1.27';
 const artifactsOf = (twin: Twin) => Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n'));
 const run = async (twin: Twin) => {
   const a = await analyze({ name: twin.id, artifacts: artifactsOf(twin) });
