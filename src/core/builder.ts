@@ -141,8 +141,14 @@ function resolveReferences(line: string, definers: ReadonlyMap<string, ReadonlyS
 // One statement per line or array item, without its list marker: `-` or `*` as before (98b), or a number (#191).
 const statements = (value: string | readonly string[]) => (typeof value === 'string' ? [value] : value).flatMap(s => s.split(/\n+/))
   .map(s => s.replace(/^[-*]\s*/, '').replace(/^\d+[.)]\s+/, '').trim()).filter(Boolean);
-// The question inside a marker, trimmed by its reader: one quantifier, so a long run of spaces stays linear.
-const clarification = /\[NEEDS CLARIFICATION:([^\]]*)\]/;
+// The question inside the first closed marker of a text, or undefined. Parsed with indexOf, in linear time: a regex search
+// for an unclosed marker restarts at every repeated opening (CodeQL js/polynomial-redos).
+const OPEN_MARKER = '[NEEDS CLARIFICATION:';
+const markedQuestion = (text: string) => {
+  const at = text.indexOf(OPEN_MARKER);
+  const end = at < 0 ? -1 : text.indexOf(']', at + OPEN_MARKER.length);
+  return end < 0 ? undefined : text.slice(at + OPEN_MARKER.length, end);
+};
 
 /**
  * The guided builder's spec, plan and tasks, with their text from `builder.*` in the answers' language (#165). Only the
@@ -201,11 +207,11 @@ export function draftArtifacts(a: BuilderAnswers, repository: readonly Artifact[
 
   // Open questions: the user's own first, then the template prompts left unanswered. Only when neither exists, and no answer
   // carries a marker of its own, are no decisions declared.
-  const asked = statements(a.questions ?? '').map(q => marker(resolve(clarification.exec(q)?.[1].trim() ?? q)));
+  const asked = statements(a.questions ?? '').map(q => marker(resolve(markedQuestion(q)?.trim() ?? q)));
   const answered = { acceptance: a.success, exclusions: a.exclusions, dependencies: a.dependencies, failures: a.failures, privacy: a.privacy };
   const unresolved = Object.entries(answered).filter(([, value]) => !value.trim()).map(([key]) => template(text(`unresolved.${key}`)));
   const open = [...asked, ...unresolved].map(s => `- ${s}`);
-  const markedAbove = [a.purpose, a.actors, a.success, a.exclusions, a.dependencies, a.failures, a.privacy, ...behaviors].some(value => clarification.test(value));
+  const markedAbove = [a.purpose, a.actors, a.success, a.exclusions, a.dependencies, a.failures, a.privacy, ...behaviors].some(value => markedQuestion(value) !== undefined);
   const spec = `# ${a.name}\n\nSchema: spectorque-1\n\n## ${text('heading.purpose')}\n${user(a.purpose)}\n\n## ${text('heading.actors')}\n${question(user(a.actors), 'actors')}\n\n## ${text('heading.requirements')}\n${requirements.map(r => `- ${resolve(r.line)}`).join('\n')}\n\n## ${text('heading.acceptance')}\n${acceptance}\n\n## ${text('heading.outOfScope')}\n${question(user(a.exclusions), 'exclusions')}\n\n## ${text('heading.exceptional')}\n${question(user(a.failures), 'failures')}\n\n## ${text('heading.security')}\n${question(user(a.privacy), 'privacy')}\n\n## ${text('heading.openQuestions')}\n${open.length ? open.join('\n') : text(markedAbove ? 'questionsAbove' : 'noOpenQuestions')}\n`;
   const plan = `# ${a.name} — ${text('title.plan')}\n\nSchema: spectorque-1\n\n[${text('link.specification')}](spec.md) · [${text('link.tasks')}](tasks.md)\n\n## ${text('heading.technicalContext')}\n${template(text('prompt.architecture'))}\n\n## ${text('heading.dependencies')}\n${question(user(a.dependencies), 'dependencies')}\n\n## ${text('heading.delivery')}\n${requirements.map(r => `- ${text('implement')} ${r.id}.`).join('\n')}\n\n## ${text('heading.dataModel')}\n${template(text('prompt.dataModel'))}\n`;
   const tasks = `# ${a.name} — ${text('title.tasks')}\n\n[${text('link.specification')}](spec.md) · [${text('link.plan')}](plan.md)\n\n${requirements.map((r, i) => `- [ ] ${taskIds[i]}: ${text('implement')} ${r.id}.`).join('\n')}\n\n## ${text('heading.definitionOfDone')}\n${text('done')}\n\n## ${text('heading.verification')}\n${template(text('prompt.verification'))}\n`;

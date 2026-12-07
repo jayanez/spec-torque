@@ -238,10 +238,16 @@ test('CLI, MCP and the server draft against a feature of the work tree alike, an
 });
 
 // CodeQL (PR #214): a marker followed by a long run of spaces and no closing bracket is read in linear time.
-test('a long unclosed clarification marker in an answer stays fast', () => {
-  const long = '[NEEDS CLARIFICATION:' + ' '.repeat(200_000);
-  const started = performance.now();
-  const spec = doc(buildArtifacts({ ...en, behavior: 'The service MUST offer a waitlist.', failures: long, questions: long }), 'spec.md');
-  assert.ok(performance.now() - started < 2000);
-  assert.match(spec, /^- \[NEEDS CLARIFICATION: \[NEEDS CLARIFICATION:\]$/m);
+test('long unclosed clarification markers in an answer stay fast', () => {
+  const spaces = '[NEEDS CLARIFICATION:' + ' '.repeat(200_000);
+  const openings = '[NEEDS CLARIFICATION:\\'.repeat(20_000);
+  for (const long of [spaces, openings]) {
+    const started = performance.now();
+    const spec = doc(buildArtifacts({ ...en, behavior: 'The service MUST offer a waitlist.', failures: long, questions: long }), 'spec.md');
+    assert.ok(performance.now() - started < 2000);
+    assert.doesNotMatch(spec, /No unresolved decisions|marked in the sections above/);
+  }
+  // A closed marker is still read: its question, trimmed, and the answer counts as declaring one.
+  const closed = doc(buildArtifacts({ ...en, behavior: 'The service MUST offer a waitlist.', questions: '[NEEDS CLARIFICATION: [x  who decides?  ]', success: 'a', exclusions: 'b', dependencies: 'c', failures: 'd', privacy: 'e', actors: 'f [NEEDS CLARIFICATION: g]' }), 'spec.md');
+  assert.match(closed, /^## Open questions\n- \[NEEDS CLARIFICATION: \[x  who decides\?\]$/m);
 });
