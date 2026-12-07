@@ -21,14 +21,19 @@ const ARCHIVE_KEYS: Record<ArchiveErrorCode, MessageKey> = {
   tooLarge: 'ui.archive.tooLarge',
 };
 
-const BUILDER_KEYS: Record<BuilderError['code'], MessageKey> = { 'missing-answers': 'ui.builder.required' };
+const BUILDER_KEYS: Record<BuilderError['code'], MessageKey> = {
+  'missing-answers': 'ui.builder.required',
+  'unknown-feature': 'ui.builder.unknownFeature',
+  'unsupported-layout': 'ui.builder.unsupportedLayout',
+  'output-exists': 'ui.builder.outputExists',
+};
 
 /** `fallback` names the failure when the error has no usable text. */
 export function errorMessage(error: unknown, fallback: MessageKey = 'ui.common.operationFailed'): ErrorMessage {
   if (error instanceof InterfaceError) return { key: error.key, params: error.params };
   if (error instanceof ArchiveError) return { key: ARCHIVE_KEYS[error.code] };
   // The engine names the refusal by code (98b), so the builder banner follows a language change.
-  if (error instanceof BuilderError) return { key: BUILDER_KEYS[error.code] };
+  if (error instanceof BuilderError) return { key: BUILDER_KEYS[error.code], params: error.params };
   const text = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   if (text.trim()) return { verbatim: text };
   // Nothing usable to show: name the failure rather than raise a blank banner, and keep the cause for debugging.

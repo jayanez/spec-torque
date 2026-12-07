@@ -5,7 +5,8 @@ import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit
 import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, within, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import { compareChanges } from '../core/changes.js';
-import type { Artifact, ArtifactSet, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
+import { buildArtifacts, readConvention, type DraftConvention } from '../core/builder.js';
+import type { Artifact, ArtifactSet, BuilderAnswers, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
 function lexicalPath(root: string, path: string): string {
   if (!path || isAbsolute(path) || path.includes('\0')) throw new Error('Invalid relative artifact path.');
   const target = resolve(root, path);
@@ -110,6 +111,19 @@ export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {
     return discoverWorkspace(index.root, { features }, index);
   }
   return discoverWorkspace(index.root, index.focus ? { paths: [index.focus] } : {}, index);
+}
+
+/**
+ * The builder's draft (#191). With `answers.feature`, it reads the documents of the feature's parent folder, where its
+ * sibling features are, and follows their convention; `index` is only built then.
+ */
+export async function draftSpecs(answers: BuilderAnswers, index: () => Promise<WorkspaceIndex>): Promise<{ artifacts: Artifact[]; convention?: DraftConvention }> {
+  if (!answers.feature) return { artifacts: buildArtifacts(answers) };
+  const workspace = await index();
+  checkFeature(workspace, answers.feature);
+  const parent = answers.feature.slice(0, Math.max(0, answers.feature.lastIndexOf('/')));
+  const repository = (await discoverWorkspace(workspace.root, parent ? { paths: [parent] } : {}, workspace)).artifacts;
+  return { convention: readConvention(repository, answers.feature, answers.language), artifacts: buildArtifacts(answers, repository) };
 }
 
 /** A change report request: a base revision and at most one of feature or paths. */

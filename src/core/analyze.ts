@@ -8,7 +8,8 @@ import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Findi
 export const ENGINE_VERSION = '0.1.26';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below).
-const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
+/** A requirement ID of any family the analysis reads, as references and definitions match it. The builder resolves the same IDs (#191). */
+export const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
 const requirementIdTest = new RegExp(requirementId.source, 'i');
 const spanishId = new RegExp(String.raw`\b(?:${spanishFamilies})-\d+\b`, 'gi');
 const spanishIdTest = new RegExp(spanishId.source, 'i');

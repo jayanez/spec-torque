@@ -28,9 +28,14 @@ export interface PatchProposal {
   source: 'human' | 'host' | 'provider' | 'rule';
 }
 export interface BuilderAnswers {
-  name: string; purpose: string; actors: string; behavior: string; success: string;
+  /** One behavior per line, or one per array item (#191): each becomes its own requirement. */
+  name: string; purpose: string; actors: string; behavior: string | readonly string[]; success: string;
   exclusions: string; dependencies: string; failures: string; privacy: string;
   language: Language;
+  /** The user's own open questions, one per line (#191). */
+  questions?: string;
+  /** A feature ID to draft against: the draft follows its convention and goes into a new sibling folder (#191). */
+  feature?: string;
 }
 export interface AnalyzeOptions { notApplicable?: Record<string, string> }
 

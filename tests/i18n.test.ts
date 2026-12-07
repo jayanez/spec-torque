@@ -240,7 +240,7 @@ test('a Spanish builder draft has no English text but the clarification marker',
       assert.doesNotMatch(doc.content.replaceAll('[NEEDS CLARIFICATION: ', '['), words, doc.path);
     }
   }
-  assert.deepEqual(open(buildArtifacts({ ...empty, ...base })), ['Resultados de aceptación', 'Exclusiones de alcance', 'Dependencias', 'Comportamiento ante fallos', 'Aplicabilidad de seguridad y privacidad'].map(s => `- [NEEDS CLARIFICATION: ${s}]`));
+  assert.deepEqual(open(buildArtifacts({ ...empty, ...base })), ['Resultados de aceptación', 'Exclusiones de alcance', 'Dependencias', 'Comportamiento ante fallos', 'Aplicabilidad de seguridad y privacidad'].map(s => `- [NEEDS CLARIFICATION: Pregunta de la plantilla: ${s}]`));
   assert.match(buildArtifacts({ ...full, ...base })[0].content, /^Sin decisiones pendientes declaradas\./m);
 });
 

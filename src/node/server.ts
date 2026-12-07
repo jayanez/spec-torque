@@ -7,10 +7,9 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
-import { buildArtifacts } from '../core/builder.js';
 import { createProposal, applyProposal } from '../core/refine.js';
 import { changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
-import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
+import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
@@ -91,7 +90,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (req.method !== 'POST') { send(405, { error: 'Method not allowed.' }); return; }
         const input = await body(req);
         if (url.pathname === '/api/analyze') { send(200, await analyze(parseSet(input))); return; }
-        if (url.pathname === '/api/build') { send(200, { artifacts: buildArtifacts(builderSchema.parse(input)) }); return; }
+        if (url.pathname === '/api/build') { send(200, await draftSpecs(builderSchema.parse(input), () => indexWorkspace(root))); return; }
         if (url.pathname === '/api/github') { send(200, await importGitHub(z.object({ source: z.string().max(1000) }).parse(input).source)); return; }
         if (url.pathname === '/api/rewrite') {
           const value = rewriteSchema.parse(input);
