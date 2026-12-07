@@ -105,3 +105,8 @@ export function languageFor(signal: string | null | undefined): Language {
   // A language name may carry more words ("Spanish (Mexico)", "español latino"), so only its first word must name Spanish.
   return /^es(?:[-_.@]|$)/.test(value) || /^(?:spanish|español|espanol)(?!\p{L})/u.test(value) ? 'es' : 'en';
 }
+
+/** The language of the first signal that is set and not blank, in precedence order; English when none is (#166). */
+export function languageFrom(signals: readonly (string | null | undefined)[]): Language {
+  return languageFor(signals.find(value => value?.trim()));
+}

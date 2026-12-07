@@ -615,7 +615,8 @@ test('a language signal that cannot be read leaves the pane open in English and 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
   expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 open decisions · engine 0.1.9' })).toBeDefined();
   expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Select scope');
-  expect(await ui.find({ type: 'Text', text: /^Could not read the language \(.*settings unavailable\); the pane may show English\.$/ })).toBeDefined();
+  // The reads run together; the note names the first failure in precedence order (SPECTORQUE_LANGUAGE comes first).
+  expect(await ui.find({ type: 'Text', text: /^Could not read the language \(.*environment unavailable\); the pane may show English\.$/ })).toBeDefined();
   await ui.unmount();
 });
 

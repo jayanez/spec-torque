@@ -4,15 +4,15 @@ import { startServer } from './node/server.js';
 import { scopeRequest, workbenchScope, type HostScope } from './node/host-scope.js';
 import { PRODUCT_VERSION } from './version.js';
 import { presentation, titleLine } from './core/presentation.js';
-import { hasMessage, label } from './core/i18n.js';
 import type { Assessment, Language } from './core/types.js';
 export async function reviewWorkspace(root: string) { return analyze(await discoverWorkspace(root)); }
 /** One bar per dimension: "E1  Explicit requirements        ●●○"; a dimension this build does not name keeps its stored title. */
 export function dimensionLines(a: Assessment, language: Language = 'en'): string[] {
-  const title = (d: Assessment['dimensions'][number]) => language !== 'en' && hasMessage(language, 'dimension.' + d.id) ? label(language, 'dimension', d.id) : d.title;
+  const view = presentation(language);
+  const titles = a.dimensions.map(d => view.title('dimension', d.id, d.title));
   // Spanish titles run longer than English ones (C2 has 34 characters), so the bars line up after the longest.
-  const width = Math.max(26, ...a.dimensions.map(d => title(d).length));
-  return a.dimensions.map(d => `${d.id.padEnd(3)} ${title(d).padEnd(width)} ${d.score === null ? presentation(language).notAssessed : '●'.repeat(d.score) + '○'.repeat(3 - d.score)}`);
+  const width = Math.max(26, ...titles.map(title => title.length));
+  return a.dimensions.map((d, i) => `${d.id.padEnd(3)} ${titles[i].padEnd(width)} ${d.score === null ? view.notAssessed : '●'.repeat(d.score) + '○'.repeat(3 - d.score)}`);
 }
 /** Title, summary, dimension bars and the first findings, for terminal hosts and the CLI, in a host's language. */
 export function terminalSummary(a: Assessment, language: Language = 'en'): string[] {

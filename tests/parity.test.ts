@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { analyze, classifyArtifact } from '../src/core.js';
 import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, findingFilters, findingMatches, matchFeatures, presentation, LABELS } from '../src/integration.js';
-import * as pane from '../integrations/claude/hooks/text.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
 import { startServer } from '../src/node/server.js';
 import { serveArgs } from '../integrations/vscode/src/scope-items.js';
@@ -158,13 +157,11 @@ test('"Changed on this branch" reads the same documents in VS Code, Codex and ev
 
     // The Claude pane, VS Code and OpenCode open the workbench on the same part of a scope.
     for (const scope of [{ kind: 'all' }, { kind: 'feature', id: 'specs/001-booking' }, { kind: 'path', path: 'specs' }, { kind: 'changed' }, { kind: 'changed', base: 'main' }] as const) {
-      assert.deepEqual(pane.workbenchScope(scope), workbenchScope(scope));
-      assert.deepEqual(pane.scopeArgs(scope), scopeArgs(scope));
-      assert.deepEqual(['serve', '--root', root, '--port', '0', ...pane.scopeArgs(pane.workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
+      assert.deepEqual(['serve', '--root', root, '--port', '0', ...scopeArgs(workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
     }
 
     // The Claude pane starts the workbench process with the arguments for its changed scope.
-    const child = spawn(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'serve', '--root', root, '--port', '0', ...pane.scopeArgs(pane.workbenchScope({ kind: 'changed' }))], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'serve', '--root', root, '--port', '0', ...scopeArgs(workbenchScope({ kind: 'changed' }))], { stdio: ['ignore', 'pipe', 'pipe'] });
     try {
       const url = await new Promise<string>((done, fail) => {
         let text = '';
@@ -231,8 +228,8 @@ test('serve --feature rejects an unknown feature at start, and the workbench nev
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-// The pane renders with the shared presentation module itself (dist/presentation.js, #166); only its scope plumbing is its own.
-test('the Claude pane scope helpers match the shared host scopes, in English and Spanish', async () => {
+// The pane renders with the shared presentation and scope helpers themselves (dist/presentation.js, #166).
+test('shared host selectors: finding filters, scope values and choices', async () => {
   const set = { name: 'Parity', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] };
   const assessment = await analyze(set);
   // The finding filter (#190): every option selects the findings its count names.
@@ -243,14 +240,9 @@ test('the Claude pane scope helpers match the shared host scopes, in English and
     const picked = mixed.findings.filter(f => findingMatches(f, value));
     assert.equal(picked.length, Number(/\((\d+)\)$/.exec(findingFilters(mixed).find(o => o.value === value)!.label)![1]));
   }
-  for (const language of ['en', 'es'] as const) {
-    const { LABELS } = presentation(language);
-    for (const scope of [undefined, { kind: 'all' }, { kind: 'feature', id: 'specs/001-a' }, { kind: 'path', path: 'docs' }, { kind: 'changed' }, { kind: 'changed', base: 'develop' }] as const) {
-      assert.equal(pane.scopeLabel(scope, LABELS), scopeLabel(scope, language));
-      // The pane's Select values round-trip exactly like the shared host selectors.
-      assert.equal(pane.scopeValue(scope) ?? '', scopeValue(scope));
-      if (scope) assert.deepEqual(pane.valueScope(pane.scopeValue(scope)!), choiceScope(scopeValue(scope)));
-    }
+  // Select values round-trip to their scope.
+  for (const scope of [{ kind: 'all' }, { kind: 'feature', id: 'specs/001-a' }, { kind: 'path', path: 'docs' }, { kind: 'changed' }, { kind: 'changed', base: 'develop' }] as const) {
+    assert.deepEqual(choiceScope(scopeValue(scope)), scope);
   }
   // Host selectors use the same labels as the pane.
   const index = { root: '/r', name: 'r', mode: 'git' as const, focus: null, entries: [], features: [{ id: 'specs/001-a', framework: 'spec-kit' as const, layout: true, artifacts: 1 }, { id: 'docs/notes', framework: 'generic' as const, layout: false, artifacts: 1 }] };

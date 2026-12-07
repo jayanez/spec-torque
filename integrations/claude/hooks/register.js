@@ -1,5 +1,5 @@
-import { dimensionsLine, findingMatches, languageFor, presentation, titleLine, workbenchUrl } from '../dist/presentation.js';
-import { scopeArgs, scopeLabel as labelScope, scopeValue, valueScope, workbenchScope } from './text.js';
+import { choiceScope, dimensionsLine, findingMatches, languageFrom, presentation, scopeArgs, scopeLabel as labelScope, scopeValue, titleLine, workbenchScope,
+  workbenchUrl } from '../dist/presentation.js';
 
 const PANE = 'spectorque';
 const SHOWN = 12;
@@ -21,18 +21,21 @@ const message = e => String(e?.message || e);
 let view = presentation('en');
 // Why the language could not be read, shown dimmed; empty when every signal was read.
 let languageNote = '';
-const scopeLabel = value => labelScope(value, view.LABELS);
+let language = 'en';
+const scopeLabel = value => labelScope(value, language);
 // SPECTORQUE_LANGUAGE chooses explicitly; then Claude Code's `language` setting (a language name such as "spanish");
 // then the locale variables, as POSIX reads them. The first one set decides; English otherwise. Mods expose no locale
-// of their own. A signal that cannot be read counts as unset, so the pane still opens, in English at worst, and says why.
+// of their own, and `$.env.get` takes literal names, so the order is spelled out here as in src/node/locale.ts. A signal
+// that cannot be read counts as unset, so the pane still opens, in English at worst, and says why.
 async function chooseLanguage($) {
-  const failures = [];
-  const read = async call => { try { return await call(); } catch (e) { failures.push(message(e)); return undefined; } };
-  const setting = await read(() => $.settings.read({ key: 'language' }));
-  const signals = [await read(() => $.env.get('SPECTORQUE_LANGUAGE')), typeof setting === 'string' ? setting : undefined,
-    await read(() => $.env.get('LC_ALL')), await read(() => $.env.get('LC_MESSAGES')), await read(() => $.env.get('LANG'))];
-  view = presentation(languageFor(signals.find(value => value?.trim())));
-  languageNote = failures.length ? 'Could not read the language (' + failures[0] + '); the pane may show English.' : '';
+  // Read together; each result holds its value or its failure, kept in precedence order.
+  const read = async call => { try { return { value: await call() }; } catch (e) { return { failure: message(e) }; } };
+  const results = await Promise.all([read(() => $.env.get('SPECTORQUE_LANGUAGE')), read(() => $.settings.read({ key: 'language' })),
+    read(() => $.env.get('LC_ALL')), read(() => $.env.get('LC_MESSAGES')), read(() => $.env.get('LANG'))]);
+  language = languageFrom(results.map(({ value }) => typeof value === 'string' ? value : undefined));
+  view = presentation(language);
+  const failure = results.find(result => 'failure' in result)?.failure;
+  languageNote = failure ? 'Could not read the language (' + failure + '); the pane may show English.' : '';
 }
 async function checkNode($) {
   let output;
@@ -223,7 +226,7 @@ export function register(on) {
           ...listed.map(f => ({ value: 'f:' + f.id, label: view.featureLabel(f) })),
         ];
         if (index.features.length > SHOWN) children.push(Input({ key: 'scope-filter', label: 'Filter features (' + matches.length + ' of ' + index.features.length + ')', value: filter, submitLabel: 'Filter', onInput: text => { filter = text; redraw(); }, onSubmit: text => { filter = text; redraw(); } }));
-        children.push(Select({ key: 'scope', label: view.LABELS.selectScope, value: scopeValue(scope), options, onSelect: value => choose(valueScope(value)) }));
+        children.push(Select({ key: 'scope', label: view.LABELS.selectScope, value: scopeValue(scope) || undefined, options, onSelect: value => choose(choiceScope(value)) }));
         if (!scope && !fits()) children.push(Text({ children: ['This work tree has ' + index.total + ' documents, more than ' + index.limit + ' analyzed at once. Choose a feature, or run /spectorque <feature | folder | --changed>.'] }));
       }
     }

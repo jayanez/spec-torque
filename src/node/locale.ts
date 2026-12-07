@@ -1,4 +1,4 @@
-import { languageFor } from '../core/i18n.js';
+import { languageFrom } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 
 /**
@@ -10,6 +10,5 @@ import type { Language } from '../core/types.js';
  */
 export function systemLanguage(env: Readonly<Record<string, string | undefined>> = process.env,
   runtime: string | undefined = Intl.DateTimeFormat().resolvedOptions().locale): Language {
-  const signal = ['SPECTORQUE_LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG'].map(name => env[name]).find(value => value?.trim());
-  return languageFor(signal ?? runtime);
+  return languageFrom([env.SPECTORQUE_LANGUAGE, env.LC_ALL, env.LC_MESSAGES, env.LANG, runtime]);
 }

@@ -1,4 +1,4 @@
-import { hasMessage, label, scoped } from './i18n.js';
+import { scoped } from './i18n.js';
 import { presentation } from './presentation.js';
 import type { Assessment, Finding, Language, PracticeResult } from './types.js';
 /** Drops the spaces and tabs that end a line, in linear time (a backtracking regex is quadratic on long space runs). */
@@ -15,8 +15,7 @@ function trimLineEnd(line: string): string {
 export function markdownReport(a: Assessment, locale: Language = 'en'): string {
   const r = scoped(locale, 'report');
   const view = presentation(locale);
-  // English prints the assessment's own titles; another locale names a known ID in its language.
-  const title = (kind: 'dimension' | 'practice', id: string, stored: string) => locale !== 'en' && hasMessage(locale, `${kind}.${id}`) ? label(locale, kind, id) : stored;
+  const { title } = view;
   const score = a.summary.score === null ? r('scoreIncomplete', { assessed: a.summary.assessedDimensions })
     : r('score', { score: a.summary.score, maximum: a.summary.maximum, reachable: String(a.summary.reachable) });
   const practice = (p: PracticeResult) => [

@@ -1,5 +1,5 @@
-import { canRender, render, scoped, type FindingCode } from './i18n.js';
-export { languageFor } from './i18n.js';
+import { canRender, hasMessage, label, render, scoped, type FindingCode } from './i18n.js';
+export { languageFor, languageFrom } from './i18n.js';
 import type { Assessment, Evidence, Finding, Language, MessageParams, PracticeResult } from './types.js';
 
 /**
@@ -154,6 +154,8 @@ function build(locale: Language) {
     },
     /** "not assessed", for a dimension without a score. */
     notAssessed: text('notAssessed'),
+    /** A dimension or practice title: English keeps the stored one; another language names an ID it knows. */
+    title: (kind: 'dimension' | 'practice', id: string, stored: string) => locale !== 'en' && hasMessage(locale, `${kind}.${id}`) ? label(locale, kind, id) : stored,
   };
 }
 
@@ -162,8 +164,7 @@ const views = new Map<Language, Presentation>();
 
 // The English set: every existing import keeps working and keeps its bytes.
 const english = presentation('en');
-export const { DISCLAIMER, LABELS, replacementLabel, featureLabel, scoreText, summaryLine, findingCard, findingChoice, workbenchLine, notAssessed,
-  allUnavailable, featureMatches, lastFinding, applyTo, currentLine, findingFilterLabel, findingFilters } = english;
+export const { DISCLAIMER, LABELS, featureLabel, scoreText, summaryLine, findingCard, findingChoice, workbenchLine, findingFilters } = english;
 
 /** Whether a finding passes a `findingFilters` value: 'all', 'p:<practice>', 's:<severity>' or 'f:<path>'. */
 export function findingMatches(finding: Pick<Finding, 'practiceId' | 'severity' | 'evidence'>, filter: string): boolean {

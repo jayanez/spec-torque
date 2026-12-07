@@ -1,6 +1,6 @@
 import { PRODUCT_VERSION } from '../../src/version.js';
 import { fitsReadLimit, READ_LIMIT } from '../../src/core/artifacts.js';
-import { dimensionsLine, presentation, titleLine } from '../../src/core/presentation.js';
+import { dimensionsLine, languageFor, presentation, titleLine } from '../../src/core/presentation.js';
 import type { Assessment, Evidence, Finding, PatchProposal } from '../../src/core/types.js';
 
 interface AssessmentView {
@@ -37,7 +37,7 @@ let nextId = 0;
 let hostOrigin: string | undefined;
 let feature: string | null = null;
 let selectedFinding: string | undefined;
-let isSpanish = navigator.language.toLowerCase().startsWith('es');
+let isSpanish = languageFor(navigator.language) === 'es';
 
 function label(en: string, es: string) { return isSpanish ? es : en; }
 
@@ -375,7 +375,7 @@ async function initialize() {
     }) as { protocolVersion?: string; hostContext?: { locale?: string } };
     if (result?.protocolVersion !== '2026-01-26') throw new Error('Unsupported bridge protocol');
     const locale = result.hostContext?.locale;
-    if (typeof locale === 'string') isSpanish = locale.toLowerCase().startsWith('es');
+    if (typeof locale === 'string') isSpanish = languageFor(locale) === 'es';
     document.documentElement.lang = isSpanish ? 'es' : 'en';
     document.querySelector('h1')!.textContent = titleLine(PRODUCT_VERSION);
     document.querySelector('#scope-caption')!.textContent = messages().LABELS.selectScope;
