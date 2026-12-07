@@ -2437,8 +2437,8 @@ moved to `specs/001-booking`) and `fixtures/golden/98b.json` (those probe paths 
 **Known limits.** The roots say little about R1 (few generic folders); the twins carry it, and no blind labels were run (no model call was
 authorized). GitHub mode and the workbench's folder import read no `.spectorque.json`. Companion anchors keep `\d{3}` while the label needs
 `\d{3,}`. Outside a git work tree a file target is read alone. The reasons are English only, like the other scope errors. Behavior change:
-`analyze <subfolder> --feature` takes a repository-relative ID inside the folder; `--path` stays relative to the folder and
-`--changed` stays inside it; `changes <folder>` now reads the repository's `.spectorque.json`. `serve --root <subfolder>` and
+`analyze <subfolder>` reports repository-relative paths and feature IDs; `--path` and `--feature` stay relative to the folder (a
+repository-relative feature ID inside it is accepted too) and `--changed` stays inside it; `changes <folder>` now reads the repository's `.spectorque.json`. `serve --root <subfolder>` and
 `SPECTORQUE_ROOT=<subfolder>` still index the subfolder as its own root, with its own configuration. The change report reads the base revision with the work tree's `specs.folders`;
 supplied text (MCP `set`, the server's `/api/analyze`) is classified without `.spectorque.json`.
 
