@@ -45,7 +45,7 @@ async function main() {
     const root = resolve(values.root ?? '.');
     const { artifacts, convention } = await draftSpecs({ ...answers, feature: values.feature ?? answers.feature }, () => indexWorkspace(root));
     if (values.apply) await writeNewArtifacts(root, artifacts);
-    console.log(JSON.stringify({ written: Boolean(values.apply), ...(convention && { convention }), artifacts }, null, 2)); return;
+    console.log(JSON.stringify({ written: Boolean(values.apply), convention, artifacts }, null, 2)); return;
   }
   if (command === 'refine') {
     if (!values.line || !values.replacement) throw new Error('Provide --line and --replacement.');

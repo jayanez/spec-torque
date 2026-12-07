@@ -1,11 +1,11 @@
 import { readFile, readdir, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { byCodePoint, classifyArtifact, classifyPath, contentHash, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
-import { changedFeatures, comparablePaths, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, within, type WorkspaceIndex } from './scope.js';
+import { byCodePoint, classifyArtifact, classifyPath, contentHash, directoryOf, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
+import { changedFeatures, comparablePaths, excludedPath, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, ScopeError, within, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
 import { compareChanges } from '../core/changes.js';
-import { buildArtifacts, readConvention, type DraftConvention } from '../core/builder.js';
+import { draftArtifacts, type DraftConvention } from '../core/builder.js';
 import type { Artifact, ArtifactSet, BuilderAnswers, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
 function lexicalPath(root: string, path: string): string {
   if (!path || isAbsolute(path) || path.includes('\0')) throw new Error('Invalid relative artifact path.');
@@ -115,25 +115,21 @@ export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {
 
 /**
  * The builder's draft (#191). With `answers.feature`, it reads the specifications and task lists under the feature's parent
- * folder, where its sibling features are, and passes every other document there by path only: their folders count for the
- * next `NNN-` prefix and for the refusal to write over a folder. `index` is only built then.
+ * folder, where its sibling features are, passes the other documents there by path only, and lists the sibling folders on
+ * disk that hold none: every folder counts for the next `NNN-` prefix and for the refusal to write into it. `index` is only
+ * built then.
  */
 export async function draftSpecs(answers: BuilderAnswers, index: () => Promise<WorkspaceIndex>): Promise<{ artifacts: Artifact[]; convention?: DraftConvention }> {
-  if (!answers.feature) return { artifacts: buildArtifacts(answers) };
+  if (!answers.feature) return draftArtifacts(answers);
   const workspace = await index();
   checkFeature(workspace, answers.feature);
-  const parent = answers.feature.slice(0, Math.max(0, answers.feature.lastIndexOf('/')));
+  const parent = directoryOf(answers.feature);
   const under = workspace.entries.filter(entry => entry.role !== 'instructions' && inPathScope(entry, [parent]));
   const read = under.filter(entry => !entry.archived && (entry.role === 'spec' || entry.role === 'tasks'));
-  const contents = new Map((await readEntries(workspace, read)).artifacts.map(a => [a.path, a]));
-  const repository: Artifact[] = under.map(entry => contents.get(entry.path) ?? { ...entry, content: '' });
-  // Sibling folders that hold no indexed document still take a number and are never written into.
-  const known = new Set(repository.map(a => a.featureId));
-  for (const folder of await readdir(join(workspace.root, parent), { withFileTypes: true })) {
-    const id = parent ? `${parent}/${folder.name}` : folder.name;
-    if (folder.isDirectory() && !known.has(id)) repository.push({ path: `${id}/`, content: '', role: 'context', framework: 'generic', featureId: id, archived: false });
-  }
-  return { convention: readConvention(repository, answers.feature, answers.language), artifacts: buildArtifacts(answers, repository) };
+  const [{ artifacts }, listed] = await Promise.all([readEntries(workspace, read), readdir(join(workspace.root, parent), { withFileTypes: true })]);
+  const contents = new Map(artifacts.map(a => [a.path, a]));
+  const folders = listed.filter(entry => entry.isDirectory() && !excludedPath(parent + entry.name)).map(entry => parent + entry.name);
+  return draftArtifacts(answers, under.map(entry => contents.get(entry.path) ?? { ...entry, content: '' }), folders);
 }
 
 /** A change report request: a base revision and at most one of feature or paths. */

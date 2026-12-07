@@ -33,5 +33,8 @@ export function qualifierOf(prefix: string, following = ''): string | undefined 
 /** Whether `SPEC-<n>` is the feature itself by its folder number (`specs/028-…`). */
 export const isOwnSpec = (qualifier: string, featureId: string) => {
   const spec = /^SPEC-(\d+)$/.exec(qualifier)?.[1];
-  return spec !== undefined && Number(spec) === Number(/(?:^|\/)(\d+)-[^/]*$/.exec(featureId)?.[1]);
+  return spec !== undefined && Number(spec) === Number(specNumber(featureId));
 };
+
+/** A feature's folder number as written (`028` in `specs/028-…`), which `SPEC-<n>` names; the builder writes it (#191). */
+export const specNumber = (featureId: string) => /(?:^|\/)(\d+)-[^/]*$/.exec(featureId)?.[1];

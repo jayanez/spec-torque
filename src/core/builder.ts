@@ -1,9 +1,8 @@
-import { requirementId } from './analyze.js';
-import { classifyArtifact } from './artifacts.js';
-import { definingId as changeDefinition } from './changes.js';
+import { classifyArtifact, directoryOf, listFeatures } from './artifacts.js';
+import { definingId as changeDefinition, fenceStep } from './changes.js';
 import { scoped } from './i18n.js';
-import { definingId, definingPosition } from './line-start.js';
-import { qualifierOf, textBefore } from './references.js';
+import { definingId, definingPosition, requirementId } from './line-start.js';
+import { qualifierOf, specNumber, textBefore } from './references.js';
 import type { Artifact, BuilderAnswers, Framework } from './types.js';
 
 export type BuilderErrorCode = 'missing-answers' | 'unknown-feature' | 'unsupported-layout' | 'output-exists';
@@ -35,29 +34,28 @@ export interface DraftConvention {
 // Without a feature to draft against, the builder keeps its own convention (98b): `specs/<slug>`, FR-001 and T-001.
 const ownConvention = { folderPrefix: 'specs/', requirement: { prefix: 'FR-', width: 3, next: 1, numbering: 'feature' }, success: null, task: { prefix: 'T-', width: 3, next: 1, numbering: 'feature' } } as const;
 const supported: Framework[] = ['spec-kit', 'generic'];
-const numberPrefix = /^(\d+)-/;
-const parentOf = (folder: string) => folder.slice(0, folder.lastIndexOf('/') + 1);
-const nameOf = (folder: string) => folder.slice(folder.lastIndexOf('/') + 1);
-const fence = /^ {0,3}(?:`{3,}|~{3,})/;
 // The builder's own task IDs (`T-001`), which the change report's grammar does not read.
 const dashTask = /T-\d+\b/y;
 const taskId = (text: string) => { dashTask.lastIndex = definingPosition(text).at; return dashTask.exec(text)?.[0]; };
 
 interface Defined { prefix: string; digits: string; feature: string }
 /**
- * The IDs a repository defines: requirement families (line-start.ts) and `SC-` on specification lines, `T###` on task
- * lines (the change report's grammar, changes.ts), each in a defining position and outside code fences.
+ * The IDs a repository defines: requirement families (line-start.ts) and `SC-` on specification lines, `T###` (the change
+ * report's grammar, changes.ts) or `T-###` on task lines, each in a defining position and outside code fences (changes.ts).
  */
 function definedIds(artifacts: readonly Artifact[]): Defined[] {
   const found: Defined[] = [];
   for (const artifact of artifacts) {
     if (artifact.archived || (artifact.role !== 'spec' && artifact.role !== 'tasks')) continue;
-    let fenced = false;
+    let fence: string | null = null;
     for (const text of artifact.content.split(/\r?\n/)) {
-      if (fence.test(text)) { fenced = !fenced; continue; }
-      if (fenced) continue;
+      const step = fenceStep(fence, text);
+      fence = step.fence;
+      if (step.fenced) continue;
       const change = changeDefinition(text)?.id;
-      const id = artifact.role === 'spec' ? definingId(text) ?? (change?.startsWith('SC-') ? change : undefined) : change?.startsWith('T') ? change : taskId(text);
+      const specId = () => definingId(text) ?? (change?.startsWith('SC-') ? change : undefined);
+      const taskLineId = () => change?.startsWith('T') ? change : taskId(text);
+      const id = artifact.role === 'spec' ? specId() : taskLineId();
       const parts = id && /^([A-Za-z]+-?)(\d+)$/.exec(id);
       if (parts) found.push({ prefix: parts[1].toUpperCase(), digits: parts[2], feature: artifact.featureId });
     }
@@ -68,8 +66,9 @@ function definedIds(artifacts: readonly Artifact[]): Defined[] {
 /**
  * The series of one prefix. Where several features open with the series' lowest number (their first ID in document
  * order), each feature numbers from 1, so a new feature does too; where IDs span several features otherwise, they run on
- * globally, and an ID restated later in another feature does not change that. In one feature only, requirement IDs run on (a new feature that reused them would collide where
- * they are numbered globally); success criteria and tasks start again, as in Spec Kit.
+ * globally, and an ID restated later in another feature does not change that. In one feature only, requirement IDs run
+ * on (a new feature that reused them would collide where they are numbered globally); success criteria and tasks start
+ * again, as in Spec Kit. Callers pass a prefix that `ids` holds.
  */
 function seriesOf(ids: Defined[], prefix: string, alone: IdSeries['numbering']): IdSeries {
   const own = ids.filter(id => id.prefix === prefix);
@@ -79,39 +78,47 @@ function seriesOf(ids: Defined[], prefix: string, alone: IdSeries['numbering']):
   const restarts = [...first.values()].filter(id => Number(id.digits) === lowest).length;
   const features = new Set(own.map(id => id.feature)).size;
   const numbering = restarts > 1 ? 'feature' : features > 1 ? 'global' : alone;
-  const highest = own.reduce((top, id) => Number(id.digits) > Number(top.digits) ? id : top, own[0]);
-  return { prefix, width: highest?.digits.length ?? 3, next: numbering === 'global' ? Number(highest?.digits ?? 0) + 1 : 1, numbering };
+  const highest = own.reduce((top, id) => Number(id.digits) > Number(top.digits) ? id : top);
+  return { prefix, width: highest.digits.length, next: numbering === 'global' ? Number(highest.digits) + 1 : 1, numbering };
 }
 
 /** The prefix written most often, first in the feature itself, then in the repository. */
 function familyOf(ids: Defined[], feature: string): string | undefined {
-  const count = (list: Defined[]) => [...list.reduce((n, id) => n.set(id.prefix, (n.get(id.prefix) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const count = (list: Defined[]) => {
+    const tally = new Map<string, number>();
+    for (const id of list) tally.set(id.prefix, (tally.get(id.prefix) ?? 0) + 1);
+    return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0];
+  };
   const requirements = ids.filter(id => id.prefix !== 'SC-' && !/^T-?$/.test(id.prefix));
   return count(requirements.filter(id => id.feature === feature)) ?? count(requirements);
 }
 
 /**
- * Reads the convention of `feature` and its sibling folders from the repository's documents (#191). Throws a BuilderError
- * when the feature is unknown or its layout is not a folder of Spec Kit or generic documents.
+ * Reads the convention of `feature` and its sibling folders from the repository's documents (#191), and from `folders`,
+ * sibling folders that hold no document. Throws a BuilderError when the feature is unknown or its layout is not a folder
+ * of Spec Kit or generic documents.
  */
-export function readConvention(artifacts: readonly Artifact[], feature: string, language: BuilderAnswers['language'] = 'en'): DraftConvention {
+export function readConvention(artifacts: readonly Artifact[], feature: string, language: BuilderAnswers['language'] = 'en', folders: readonly string[] = []): DraftConvention {
+  return conventionOf(artifacts, definedIds(artifacts), feature, language, folders);
+}
+
+function conventionOf(artifacts: readonly Artifact[], ids: Defined[], feature: string, language: BuilderAnswers['language'], folders: readonly string[]): DraftConvention {
   const text = scoped(language, 'builder');
-  const own = artifacts.filter(a => a.featureId === feature && !a.archived);
-  if (!own.length) throw new BuilderError('unknown-feature', text('unknownFeature', { feature }), { feature });
-  const framework = own[0].framework;
+  const summary = listFeatures(artifacts).find(f => f.id === feature);
+  if (!summary) throw new BuilderError('unknown-feature', text('unknownFeature', { feature }), { feature });
+  const { framework } = summary;
   if (!supported.includes(framework) || feature === '(root)') throw new BuilderError('unsupported-layout', text('unsupportedLayout', { feature }), { feature });
-  const parent = parentOf(feature);
-  const digits = numberPrefix.exec(nameOf(feature))?.[1];
-  const siblings = artifacts.map(a => a.featureId).filter(id => parentOf(id) === parent).map(id => Number(numberPrefix.exec(nameOf(id))?.[1] ?? 0));
+  const parent = directoryOf(feature);
+  const digits = specNumber(feature);
+  const siblings = [...artifacts.map(a => a.featureId), ...folders].filter(id => directoryOf(id) === parent).map(id => Number(specNumber(id) ?? 0));
   const folderPrefix = parent + (digits === undefined ? '' : String(Math.max(...siblings) + 1).padStart(digits.length, '0') + '-');
-  const ids = definedIds(artifacts.filter(a => a.featureId.startsWith(parent)));
   const family = familyOf(ids, feature);
   const tasks = ['T', 'T-'].find(prefix => ids.some(id => id.prefix === prefix));
   return {
     feature, framework, folderPrefix,
-    requirement: family ? seriesOf(ids, family, 'global') : { ...ownConvention.requirement },
+    requirement: family ? seriesOf(ids, family, 'global') : ownConvention.requirement,
     success: ids.some(id => id.prefix === 'SC-') ? seriesOf(ids, 'SC-', 'feature') : null,
-    task: tasks ? seriesOf(ids, tasks, 'feature') : { ...ownConvention.task },
+    task: tasks ? seriesOf(ids, tasks, 'feature') : ownConvention.task,
   };
 }
 
@@ -126,7 +133,7 @@ function resolveReferences(line: string, definers: ReadonlyMap<string, ReadonlyS
     if (own.has(id.toUpperCase()) || qualifierOf(textBefore(line, at), id) !== undefined) return id;
     const owners = [...definers.get(id.toUpperCase()) ?? []];
     const owner = owners.includes(feature) ? feature : owners.length === 1 ? owners[0] : undefined;
-    const number = owner && numberPrefix.exec(nameOf(owner))?.[1];
+    const number = owner && specNumber(owner);
     return number ? `SPEC-${number}/${id}` : id;
   });
 }
@@ -141,7 +148,12 @@ const clarification = /\[NEEDS CLARIFICATION:\s*([^\]]*)\]/;
  * Spec Kit marker `[NEEDS CLARIFICATION: …]`, `Schema: spectorque-1` and the IDs stay English in a Spanish draft: tools
  * and the engine parse them. With `answers.feature`, the draft follows that feature's convention in `repository` (#191).
  */
-export function buildArtifacts(a: BuilderAnswers, repository: readonly Artifact[] = []): Artifact[] {
+export function buildArtifacts(a: BuilderAnswers, repository: readonly Artifact[] = [], folders: readonly string[] = []): Artifact[] {
+  return draftArtifacts(a, repository, folders).artifacts;
+}
+
+/** `buildArtifacts` with the convention the draft followed, when it was drafted against a feature (#191). */
+export function draftArtifacts(a: BuilderAnswers, repository: readonly Artifact[] = [], folders: readonly string[] = []): { artifacts: Artifact[]; convention?: DraftConvention } {
   const text = scoped(a.language, 'builder');
   const marker = (body: string) => `[NEEDS CLARIFICATION: ${body}]`;
   // #191: a prompt of the builder's template, marked apart from the user's own questions.
@@ -149,13 +161,14 @@ export function buildArtifacts(a: BuilderAnswers, repository: readonly Artifact[
   const question = (value: string, prompt: string) => value.trim() || template(text(`prompt.${prompt}`));
   const behaviors = statements(a.behavior);
   if (!a.name.trim() || !a.purpose.trim() || !behaviors.length) throw new BuilderError('missing-answers', text('missingAnswers'));
-  const convention = a.feature ? readConvention(repository, a.feature, a.language) : null;
+  const ids = a.feature ? definedIds(repository) : [];
+  const convention = a.feature ? conventionOf(repository, ids, a.feature, a.language, folders) : undefined;
   const { folderPrefix, requirement, success, task } = convention ?? ownConvention;
   const slug = a.name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'project';
   const folder = folderPrefix + slug;
-  if (repository.some(doc => doc.path.startsWith(folder + '/'))) throw new BuilderError('output-exists', text('outputExists', { folder }), { folder });
+  if (folders.includes(folder) || repository.some(doc => doc.path.startsWith(folder + '/'))) throw new BuilderError('output-exists', text('outputExists', { folder }), { folder });
   const definers = new Map<string, Set<string>>();
-  if (convention) for (const d of definedIds(repository)) definers.set(d.prefix + d.digits, (definers.get(d.prefix + d.digits) ?? new Set()).add(d.feature));
+  for (const { prefix, digits, feature } of ids) definers.set(prefix + digits, (definers.get(prefix + digits) ?? new Set()).add(feature));
 
   // A statement that starts with an ID of its series and a colon keeps it (#191), unless the repository numbers that series
   // globally and another feature already defines the ID. Any other leading ID is a citation: the statement takes the
@@ -178,7 +191,7 @@ export function buildArtifacts(a: BuilderAnswers, repository: readonly Artifact[
   };
   const requirements = numbered(requirement, behaviors);
   const criteria = success && a.success.trim() ? numbered(success, statements(a.success)) : null;
-  const taskIds = numbered(task, requirements.map(() => '')).map(s => s.id);
+  const taskIds = requirements.map((_, i) => task.prefix + String(task.next + i).padStart(task.width, '0'));
   // References resolve after numbering, so an ID the draft defines itself is never sent to another feature.
   const own = new Set([...requirements, ...criteria ?? []].map(r => r.id.toUpperCase()));
   const resolve = (line: string) => convention ? resolveReferences(line, definers, convention.feature, own) : line;
@@ -195,5 +208,5 @@ export function buildArtifacts(a: BuilderAnswers, repository: readonly Artifact[
   const spec = `# ${a.name}\n\nSchema: spectorque-1\n\n## ${text('heading.purpose')}\n${user(a.purpose)}\n\n## ${text('heading.actors')}\n${question(user(a.actors), 'actors')}\n\n## ${text('heading.requirements')}\n${requirements.map(r => `- ${resolve(r.line)}`).join('\n')}\n\n## ${text('heading.acceptance')}\n${acceptance}\n\n## ${text('heading.outOfScope')}\n${question(user(a.exclusions), 'exclusions')}\n\n## ${text('heading.exceptional')}\n${question(user(a.failures), 'failures')}\n\n## ${text('heading.security')}\n${question(user(a.privacy), 'privacy')}\n\n## ${text('heading.openQuestions')}\n${open.length ? open.join('\n') : text(markedAbove ? 'questionsAbove' : 'noOpenQuestions')}\n`;
   const plan = `# ${a.name} — ${text('title.plan')}\n\nSchema: spectorque-1\n\n[${text('link.specification')}](spec.md) · [${text('link.tasks')}](tasks.md)\n\n## ${text('heading.technicalContext')}\n${template(text('prompt.architecture'))}\n\n## ${text('heading.dependencies')}\n${question(user(a.dependencies), 'dependencies')}\n\n## ${text('heading.delivery')}\n${requirements.map(r => `- ${text('implement')} ${r.id}.`).join('\n')}\n\n## ${text('heading.dataModel')}\n${template(text('prompt.dataModel'))}\n`;
   const tasks = `# ${a.name} — ${text('title.tasks')}\n\n[${text('link.specification')}](spec.md) · [${text('link.plan')}](plan.md)\n\n${requirements.map((r, i) => `- [ ] ${taskIds[i]}: ${text('implement')} ${r.id}.`).join('\n')}\n\n## ${text('heading.definitionOfDone')}\n${text('done')}\n\n## ${text('heading.verification')}\n${template(text('prompt.verification'))}\n`;
-  return [classifyArtifact(`${folder}/spec.md`, spec), classifyArtifact(`${folder}/plan.md`, plan), classifyArtifact(`${folder}/tasks.md`, tasks)];
+  return { artifacts: [classifyArtifact(`${folder}/spec.md`, spec), classifyArtifact(`${folder}/plan.md`, plan), classifyArtifact(`${folder}/tasks.md`, tasks)], convention };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { buildArtifacts } from '../core/builder.js';
 import { api } from './api.js';
 import { t, type MessageKey } from '../core/i18n.js';
@@ -22,9 +22,9 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(() => emptyAnswers(language));
   const [error, setError] = useState<ErrorMessage>();
-  const [against, setAgainst] = useState(false);
-  // A choice made for one feature never carries over to another, or to no feature.
-  useEffect(() => setAgainst(false), [feature]);
+  // The feature the user chose to draft against: a choice never carries over to another feature, or to none.
+  const [againstFeature, setAgainstFeature] = useState<string | null>(null);
+  const against = feature !== null && againstFeature === feature ? feature : null;
   const stepHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { if (active) stepHeading.current?.focus(); }, [step, active]);
   const fields: [Field, MessageKey, MessageKey][][] = [
@@ -43,7 +43,7 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
     const answers = { ...form, language };
     try {
       // Drafting against a feature reads its sibling folders on disk, so the local server builds it (#191).
-      const artifacts = against && feature !== null ? (await api<{ artifacts: Artifact[] }>('build', { ...answers, feature })).artifacts : buildArtifacts(answers);
+      const artifacts = against !== null ? (await api<{ artifacts: Artifact[] }>('build', { ...answers, feature: against })).artifacts : buildArtifacts(answers);
       if (onCreate({ name: form.name, artifacts })) {
         setForm(emptyAnswers(language)); setStep(0); setError(undefined); onDraftChange(false);
       }
@@ -52,7 +52,7 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
   return <section className="builder"><div className="section-heading"><div><h2>{t(language, 'ui.builder.title')}</h2><p>{t(language, 'ui.builder.intro')}</p></div><span className="pill">{step + 1} / 4</span></div>
     <nav className="steps" aria-label={t(language, 'ui.builder.steps')}>{steps.map((s, i) => <button key={s} aria-current={step === i ? 'step' : undefined} className={step === i ? 'active' : ''} onClick={() => setStep(i)}>{i + 1}. {s}</button>)}</nav>
     <h3 ref={stepHeading} tabIndex={-1}>{steps[step]}</h3>
-    {step === 0 && feature !== null && <label className="check"><input type="checkbox" checked={against} onChange={e => setAgainst(e.target.checked)}/> {t(language, 'ui.builder.against', { feature })}</label>}
+    {step === 0 && feature !== null && <label className="check"><input type="checkbox" checked={against !== null} onChange={e => setAgainstFeature(e.target.checked ? feature : null)}/> {t(language, 'ui.builder.against', { feature })}</label>}
     {fields[step].map(([key, label, placeholder]) => <label className="field" key={key}><span>{t(language, label)}</span>{key === 'name' ? <input value={form[key] as string} placeholder={t(language, placeholder)} maxLength={120} onChange={e => changeField(key, e.target.value)}/> : <textarea value={form[key] as string} placeholder={t(language, placeholder)} rows={key === 'behavior' ? 8 : 3} maxLength={20000} onChange={e => changeField(key, e.target.value)}/>}</label>)}
     {step === 3 && /api|service|servicio|network|red\b/i.test(form.behavior + form.purpose) && <p className="callout">{t(language, 'ui.builder.timeoutHint')}</p>}
     {error && <p role="alert" className="error">{errorText(language, error)}</p>}

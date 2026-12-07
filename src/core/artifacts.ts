@@ -111,7 +111,8 @@ export async function contentHash(content: string): Promise<string> {
 export const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 type Scoped = Pick<PathClassification, 'path' | 'role' | 'featureId' | 'archived'>;
-const directoryOf = (path: string) => { const p = path.replaceAll('\\', '/'); return p.slice(0, p.lastIndexOf('/') + 1); };
+/** The folder of a path, with its trailing slash (`specs/` for `specs/001-a`). */
+export const directoryOf = (path: string) => { const p = path.replaceAll('\\', '/'); return p.slice(0, p.lastIndexOf('/') + 1); };
 
 /** Whether an artifact belongs to a feature scope: the feature's own artifacts plus active ancestor instructions. */
 export function inFeatureScope(artifact: Scoped, feature: string): boolean {
@@ -158,7 +159,7 @@ export const fitsReadLimit = (index: { entries: readonly unknown[] } | { total: 
 export interface FeatureSummary { id: string; framework: Framework; layout: boolean; artifacts: number }
 
 /** The selectable features: non-archived spec-role feature IDs. Known layouts first, then generic groups, each by ID. */
-export function listFeatures(artifacts: Pick<PathClassification, 'role' | 'framework' | 'featureId' | 'archived'>[]): FeatureSummary[] {
+export function listFeatures(artifacts: readonly Pick<PathClassification, 'role' | 'framework' | 'featureId' | 'archived'>[]): FeatureSummary[] {
   const byId = new Map<string, FeatureSummary>();
   for (const a of artifacts) if (!a.archived && a.role === 'spec' && !byId.has(a.featureId)) byId.set(a.featureId, { id: a.featureId, framework: a.framework, layout: a.framework !== 'generic', artifacts: 0 });
   for (const a of artifacts) { const f = byId.get(a.featureId); if (f && a.role !== 'instructions') f.artifacts++; }

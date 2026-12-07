@@ -48,6 +48,17 @@ const headingPattern = /^ {0,3}(#{1,6})[ \t]/;
 /** A fence opens with three or more backticks or tildes and closes on a run of the same character at least as long, with nothing after it (#1). */
 const fencePattern = /^ {0,3}(`{3,}|~{3,})([^]*)$/;
 const continuationPattern = /^[ \t]+\S/;
+/**
+ * One line of fence tracking: the open fence after `text` (null outside one) and whether `text` is fenced or a fence
+ * line. Shared with the builder (#191), so both read the same lines as definitions.
+ */
+export function fenceStep(fence: string | null, text: string): { fence: string | null; fenced: boolean } {
+  const marker = fencePattern.exec(text);
+  if (!marker) return { fence, fenced: fence !== null };
+  const [, delimiter, rest] = marker;
+  if (fence === null) return { fence: delimiter, fenced: true };
+  return { fence: delimiter[0] === fence[0] && delimiter.length >= fence.length && !rest.trim() ? null : fence, fenced: true };
+}
 
 const familyOf = (id: string) => (id.startsWith('T') ? 'T' : id.slice(0, id.indexOf('-')));
 /** Exact: the grammar allows numbers beyond `Number.MAX_SAFE_INTEGER` (#7). */
@@ -76,14 +87,9 @@ function definitionsOf(set: ArtifactSet): Map<string, DefinitionSide> {
     let sections: { level: number; owned: DefinitionSide }[] = [];
     let item: DefinitionSide | null = null;
     linesOf(artifact.content).forEach((text, index) => {
-      const marker = fencePattern.exec(text);
-      let fenced = fence !== null;
-      if (marker) {
-        const [, delimiter, rest] = marker;
-        if (fence === null) fence = delimiter;
-        else if (delimiter[0] === fence[0] && delimiter.length >= fence.length && !rest.trim()) fence = null;
-        fenced = true;
-      }
+      const step = fenceStep(fence, text);
+      const fenced = step.fenced;
+      fence = step.fence;
       const heading = fenced ? null : headingPattern.exec(text);
       const defining = fenced ? null : definingId(text);
       if (heading) sections = sections.filter(section => section.level < heading[1].length);
