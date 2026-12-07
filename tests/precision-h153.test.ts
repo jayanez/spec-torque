@@ -18,8 +18,11 @@ test('Spec Kit command prompts are not discovery candidates in either mode', () 
   for (const path of twins.excluded) for (const basenameOnly of [true, false]) assert.equal(isSpecCandidate(path, basenameOnly), false, `${path} (${basenameOnly ? 'workspace' : 'GitHub'})`);
 });
 
+// H176 (#176, R4): a preset's or extension's `commands/` folder is scaffolding whatever the file name, so that kept path moved.
+const presetCommand = (path: string) => /(?:^|\/)\.specify\/(?:presets|extensions)\/[^/]+\/commands\//i.test(path);
 test('specs named like commands and other command-folder files stay candidates', () => {
-  for (const path of twins.kept) for (const basenameOnly of [true, false]) assert.equal(isSpecCandidate(path, basenameOnly), true, `${path} (${basenameOnly ? 'workspace' : 'GitHub'})`);
+  for (const path of twins.kept) for (const basenameOnly of [true, false]) assert.equal(isSpecCandidate(path, basenameOnly), !presetCommand(path), `${path} (${basenameOnly ? 'workspace' : 'GitHub'})`);
+  assert.ok(twins.kept.some(presetCommand), 'the H176 change is exercised');
 });
 
 test('the EN/ES scope twins discover only the real documents and change nothing else', async () => {
@@ -33,7 +36,7 @@ test('the EN/ES scope twins discover only the real documents and change nothing 
   }
 });
 
-test('an explicit scope naming a command prompt fails with a reason; its folder still reads', async () => {
+test('an explicit scope naming a command prompt or a preset command folder fails with a reason', async () => {
   const root = await mkdtemp(join(tmpdir(), 'spectorque-h153-'));
   const put = async (path: string, text: string) => { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), text); };
   try {
@@ -41,13 +44,14 @@ test('an explicit scope naming a command prompt fails with a reason; its folder 
     await put('.specify/presets/lean/commands/plan.md', '# Plan notes\n');
     await put('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST export.\n');
     const index = await indexWorkspace(root);
-    assert.deepEqual(index.entries.map(e => e.path), ['.specify/presets/lean/commands/plan.md', 'specs/001-a/spec.md']);
+    assert.deepEqual(index.entries.map(e => e.path), ['specs/001-a/spec.md']);
     await assert.rejects(readScope(index, { paths: ['.specify/presets/lean/commands/speckit.implement.md'] }),
       /speckit\.implement\.md is a Spec Kit command file\. Spec Kit command files are not analyzed\./);
     await assert.rejects(readScope(index, { paths: ['.specify/presets/lean/commands/speckit.implement.md/'] }), /is a Spec Kit command file/);
     await assert.rejects(readScope(index, { paths: ['.specify\\presets\\lean\\commands\\SPECKIT.IMPLEMENT.MD'] }), /is a Spec Kit command file/);
     await assert.rejects(readScope(index, { feature: '.specify/presets/lean/commands/speckit.implement.md' }), /is a Spec Kit command file/);
-    assert.deepEqual((await readScope(index, { paths: ['.specify/presets/lean/commands'] })).artifacts.map(a => a.path), ['.specify/presets/lean/commands/plan.md']);
+    await assert.rejects(readScope(index, { paths: ['.specify/presets/lean/commands'] }), /\.specify\/presets\/lean\/commands is a Spec Kit command folder\. Spec Kit command files are not analyzed\./);
+    await assert.rejects(readScope(index, { paths: ['.specify/presets/lean/commands/plan.md'] }), /plan\.md is a Spec Kit command file\./);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

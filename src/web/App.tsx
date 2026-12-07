@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { analyze, applyProposal, badgeSvg, clarifyE12, classifyArtifact, markdownReport, presentation } from '../core.js';
+import { analyze, applyProposal, badgeSvg, clarifyE12, markdownReport, presentation } from '../core.js';
 import type { Clarification } from '../core.js';
 import type { ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
 import { api, connectLocal, download } from './api.js';
@@ -187,7 +187,8 @@ export function App() {
       if (currentSet.current !== initial) throw new InterfaceError(persist ? 'ui.app.changedOnDisk' : 'ui.app.changedReviewAgain');
       setUndo(h => [...h, { set: initial, diskUndo: undoId ? { id: undoId, path: p.path } : undefined }]);
       if (undoId) markWritten(p.path, content);
-      replaceSet({ ...initial, artifacts: initial.artifacts.map(a => a.path === p.path ? classifyArtifact(a.path, content) : a) });
+      // H176 (#176): discovery classified the document (with the work tree's `.spectorque.json`); an edit keeps that.
+      replaceSet({ ...initial, artifacts: initial.artifacts.map(a => a.path === p.path ? { ...a, content } : a) });
       setError(undefined); setFocusAfterMutation(true);
       setFinding(undefined); setStatus('ui.app.accepted');
     });
@@ -219,7 +220,7 @@ export function App() {
   function edit(content: string) {
     if (operation.current || !artifact || !discardWording()) return;
     setUndo(h => [...h.slice(-49), { set }]);
-    replaceSet({ ...set, artifacts: set.artifacts.map(a => a.path === artifact.path ? classifyArtifact(a.path, content) : a) });
+    replaceSet({ ...set, artifacts: set.artifacts.map(a => a.path === artifact.path ? { ...a, content } : a) });
     setFinding(undefined);
   }
   const findings = assessment?.findings.filter(f => filter === 'all' || f.severity === filter) ?? [];

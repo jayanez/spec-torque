@@ -7,31 +7,31 @@
       "language": "en",
       "artifacts": [
         {
-          "path": "apps/spec-kit-en/specs/booking/spec.md",
+          "path": "apps/spec-kit-en/specs/001-booking/spec.md",
           "content": "FR-001: The service MUST respond within 2 seconds.",
           "role": "spec",
-          "featureId": "apps/spec-kit-en/specs/booking",
+          "featureId": "apps/spec-kit-en/specs/001-booking",
           "archived": false
         },
         {
-          "path": "apps/spec-kit-en/specs/booking/plan.md",
+          "path": "apps/spec-kit-en/specs/001-booking/plan.md",
           "content": "# Architecture\nThe service uses a local component. Implements FR-001.",
           "role": "plan",
-          "featureId": "apps/spec-kit-en/specs/booking",
+          "featureId": "apps/spec-kit-en/specs/001-booking",
           "archived": false
         },
         {
-          "path": "apps/spec-kit-en/specs/booking/tasks.md",
+          "path": "apps/spec-kit-en/specs/001-booking/tasks.md",
           "content": "- [ ] Verify FR-001.",
           "role": "tasks",
-          "featureId": "apps/spec-kit-en/specs/booking",
+          "featureId": "apps/spec-kit-en/specs/001-booking",
           "archived": false
         },
         {
-          "path": "apps/spec-kit-en/specs/booking/archive/spec.md",
+          "path": "apps/spec-kit-en/specs/001-booking/archive/spec.md",
           "content": "FR-001: The service MUST NOT respond within 2 seconds.",
           "role": "spec",
-          "featureId": "apps/spec-kit-en/specs/booking",
+          "featureId": "apps/spec-kit-en/specs/001-booking",
           "archived": true
         }
       ]
@@ -42,31 +42,31 @@
       "language": "es",
       "artifacts": [
         {
-          "path": "apps/spec-kit-es/specs/booking/spec.md",
+          "path": "apps/spec-kit-es/specs/001-booking/spec.md",
           "content": "FR-001: El servicio DEBERÁ responder dentro de 2 segundos.",
           "role": "spec",
-          "featureId": "apps/spec-kit-es/specs/booking",
+          "featureId": "apps/spec-kit-es/specs/001-booking",
           "archived": false
         },
         {
-          "path": "apps/spec-kit-es/specs/booking/plan.md",
+          "path": "apps/spec-kit-es/specs/001-booking/plan.md",
           "content": "# Arquitectura\nEl servicio usa un componente local. Implementa FR-001.",
           "role": "plan",
-          "featureId": "apps/spec-kit-es/specs/booking",
+          "featureId": "apps/spec-kit-es/specs/001-booking",
           "archived": false
         },
         {
-          "path": "apps/spec-kit-es/specs/booking/tasks.md",
+          "path": "apps/spec-kit-es/specs/001-booking/tasks.md",
           "content": "- [ ] Verificar FR-001.",
           "role": "tasks",
-          "featureId": "apps/spec-kit-es/specs/booking",
+          "featureId": "apps/spec-kit-es/specs/001-booking",
           "archived": false
         },
         {
-          "path": "apps/spec-kit-es/specs/booking/archive/spec.md",
+          "path": "apps/spec-kit-es/specs/001-booking/archive/spec.md",
           "content": "FR-001: The service MUST NOT respond within 2 seconds.",
           "role": "spec",
-          "featureId": "apps/spec-kit-es/specs/booking",
+          "featureId": "apps/spec-kit-es/specs/001-booking",
           "archived": true
         }
       ]

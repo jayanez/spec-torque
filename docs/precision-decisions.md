@@ -2367,3 +2367,80 @@ this limit. A heading-and-steps exceptional scenario (`WHEN …` / `THEN …` wi
 gets no E3.3 signal, and E3.3 stays capped at `partial`, so the gap only ever costs a `missing` where a `partial` was due. Any
 later attempt needs a Spanish source the frozen rule can reach 100 lineages in, for example the owner accepting more licences
 or another document family, and is a new pre-registration. The twins, the intake record and the selection script stay.
+
+### H176: generic Markdown specifications, instruction files and requested paths — **holds; lands in engine 0.1.27**
+
+Tracking: [#176](https://github.com/jayanez/spec-torque/issues/176). Pre-registered in [docs/precision-h176.md](precision-h176.md) (frozen in
+`6d53d54` before the candidate, with its twins and judge; Amendment H176-1 after the gates). Found in the #8 pilot (0.3.1, sessions C to E).
+Engine slot 2 of the post-pilot wave (#154), after #187. A `develop`-only change for 0.4.0: no 0.3.2 backport.
+- Baseline B176 = `develop` at `7b56a66` (engine 0.1.26). Candidate `75e8f6d` (engine 0.1.27). After #190, #175 and #210 landed on
+  `develop`, the branch was rebased and every gate rerun on **B176' = `ffc0bfd`** (candidate `08fce03`, the same source); review fixes
+  `52e414b` and `35b936e` (Amendment H176-2).
+- **R1, generic specification folders.** Discovery stays path-only. Every Markdown file below a `specs/` folder is a candidate; name rules
+  still decide its role first (`plan.md`, `tasks.md`, `research.md`, instruction files), `README.md` and `index.md` there are context, and
+  every other file is a spec. The feature is the first entry below the folder (`docs/specs/platform/auth/login.md` → `docs/specs/platform`;
+  a file directly in the folder is its own feature). `.spectorque.json` may declare other folders in `specs.folders` (at most 50,
+  repository-relative, no `..`, globs or root; the `specs` object rejects other keys, so #188 adds its project decisions to the same
+  object); the longest declared folder wins over a `specs` segment. GitHub mode reads no configuration. Alternatives not taken: every
+  Markdown file in the repository (READMEs, changelogs and guides would become specs), a content probe (discovery must stay path-only and
+  identical in every host).
+- **R2.** The `spec-kit` label needs `.specify/` or `specs/<\d{3,}-name>/`; a lone `specs/<name>/spec.md` is `generic`.
+- **R3, instruction files.** `AGENTS.md` and `CLAUDE.md` keep role `instructions` and their ancestor scope, so the actor and context
+  practices still read them, but their lines are context only (like research, H187): no finding, no open decision, no change-report check.
+  A separate output group was rejected (a schema change for every host).
+- **R4.** `.specify/presets/<name>/commands/` and `.specify/extensions/<name>/commands/` are scaffolding (the #153 follow-up); a project
+  `commands/plan.md` stays a plan.
+- **R5, requested paths.** A path with no analyzed document says why: it does not exist, discovery lists no Markdown there (ignored,
+  excluded, not Markdown), or its Markdown files are not candidates (with the candidate rule). A GitHub folder URL gets the same reason.
+  `analyze <folder>` and `analyze <file>` in a git work tree read from the repository root with the folder or file as the path scope, so
+  paths and feature IDs are repository-relative and the documents are those of `--path`; a file that is not a candidate is still read
+  alone with a stderr notice. A new parity case checks `listFeatures` and `hasFeature` across the CLI, MCP, workbench, Codex and library
+  hosts.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, suites | holds: 13 of 13 EN/ES twins (all 13 fail on B176 and on B176') and the new parity case (fails on both); `npm run check` (539 tests: 534 pass, 5 skipped, 0 fail; 575 with the review tests: 570 pass, 5 skipped), `npm run package:integrations` and `claude plugin test integrations/claude` (15 pass; 20 after the rebase) |
+| 2. History | holds: 716 historical predictions unchanged (0 of 220 metric groups; 1 of 36 observations changes only the framework label of six documents in the `nested-projects` control, `spec-kit`→`generic`, the R2 rule; Amendment H176-1); `replay.ts synthetic` 0 rows changed, 0 regressions. The same on B176' |
+| 3. Earlier Spec Kit roots | holds: 30 roots, 1,126 common features, **0 violations**, 0 invalid evidence, none over the 500-document limit, no feature removed, no dimension score or total lowered. On B176' the totals are identical |
+
+**Measured effect (gate 3).** 595 common features in 5 roots change, all by findings removed from instruction-file lines (1,411 in all); no
+practice, decision, traceability entry or score changes in them (P2.1 and C1.1 were allowed to rise and did not). 4 features added below a
+generic `specs` folder with 9 new R1 documents, 1 feature relabelled `spec-kit`→`generic`, 0 R4 documents removed (the 35 preset and
+extension command files were not in any feature's scope on B176).
+
+**Branch review** (code review, simplification, test and silent-failure review, and an independent reviewer that had not seen the
+design; agent sessions). Fixed (`52e414b`, `35b936e`), each with a test in `tests/h176-review.test.ts`:
+- The workbench re-classified an edited document without `.spectorque.json`, so a declared-folder document became context after an
+  accepted fix; an edit now keeps discovery's classification.
+- A Spec Kitty banner in a generic folder made the read role differ from the indexed one (`Unknown feature` for a listed feature); the
+  folder, role and feature now follow the path, and the banner changes only the label.
+- A folder target ignored the folder with `--path`, `--feature` or `--changed` (reading changes outside it), and `changes <folder>`
+  read the folder as its own root without the repository's configuration; the folder now bounds every scope option.
+- `myspecs/x/specs/feat/a.md` was cut at `myspecs/` (a substring match); features are named from the `specs` segment.
+- `specs: null` and `folders: null` passed validation; a CLI file argument linking outside the work tree was called missing and then
+  read (now refused); `features <missing folder>` listed the repository; the GitHub reason named `.spectorque.json`, which GitHub mode
+  does not read (it now states its own rule); the notice for a file read alone now says it is read as explicit input.
+- Simplification: one path framework and one folder computation per path, one no-document message for both sources.
+
+Recorded, not changed: a git error other than "not a work tree" still falls back to reading the folder as its own root (as discovery
+always has); a stat error other than a missing path reads as "does not exist"; a declared folder that matches nothing is not reported;
+the frozen judge does not fail a run with no common feature nor clean its temporary folder on a throw (neither fired: 1,126 common
+features); GitHub's 100-file limit and the 500-document read limit are reached sooner by repositories with many Markdown files below
+`specs/`; the larger refactors proposed (one bound classifier on the index, a shared `readTarget` for every host) are left for #188.
+
+**Changed existing assertions** (prediction 1 allows those this policy changes): `tests/precision-h153.test.ts` (a preset
+`commands/plan.md` is now excluded, and its folder is "a Spec Kit command folder"); `tests/h187-review.test.ts` and
+`tests/precision-h187.test.ts` (the notice now gives its reason; `specs/x/contracts/record.md` outside a Spec Kit feature is a generic
+spec); `tests/cli-scope.test.ts` (repository-relative feature IDs for `analyze fixtures`); `fixtures/formats/layouts.json` (Spec Kit probes
+moved to `specs/001-booking`) and `fixtures/golden/98b.json` (those probe paths and the `spec-kit`→`generic` labels it implies).
+
+**Known limits.** The roots say little about R1 (few generic folders); the twins carry it, and no blind labels were run (no model call was
+authorized). GitHub mode and the workbench's folder import read no `.spectorque.json`. Companion anchors keep `\d{3}` while the label needs
+`\d{3,}`. Outside a git work tree a file target is read alone. The reasons are English only, like the other scope errors. Behavior change:
+`analyze <subfolder>` reports repository-relative paths and feature IDs; `--path` and `--feature` stay relative to the folder (a
+repository-relative feature ID inside it is accepted too) and `--changed` stays inside it; `changes <folder>` now reads the repository's `.spectorque.json`. `serve --root <subfolder>` and
+`SPECTORQUE_ROOT=<subfolder>` still index the subfolder as its own root, with its own configuration. The change report reads the base revision with the work tree's `specs.folders`;
+supplied text (MCP `set`, the server's `/api/analyze`) is classified without `.spectorque.json`.
+
+**Decision.** H176 holds every gate and lands: `ENGINE_VERSION` 0.1.27, with the README and `docs/rubric.md` engine badges,
+`docs/architecture.md`, `docs/es.md` and `CHANGELOG.md` updated. No rule, prediction or gate was changed after the candidate existed.

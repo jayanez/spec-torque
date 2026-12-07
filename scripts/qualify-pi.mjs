@@ -8,7 +8,7 @@ import { qualifyTerminal } from './qualify-pi-terminal.mjs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { unzipSync } from 'fflate';
-import { analyze, discoverWorkspace, findingChoice, reviewWorkspace, selectFeature, summaryLine, terminalSummary, DISCLAIMER } from '../dist/integration.js';
+import { analyze, discoverWorkspace, featureLabel, findingChoice, hostIndex, reviewWorkspace, selectFeature, summaryLine, terminalSummary, DISCLAIMER } from '../dist/integration.js';
 
 const [cli, option, packagePath, terminalOption, ptyPath, ...extra] = process.argv.slice(2);
 if (!cli || extra.length || (option !== undefined && (!['--installed-package', '--installed-archive'].includes(option) || !packagePath)) ||
@@ -191,9 +191,11 @@ try {
       const other = join(workspace, 'specs/other');
       await cp(resolve('fixtures/en-complete/specs/booking'), other, { recursive: true });
       const scoped = await analyze(selectFeature(await discoverWorkspace(workspace), 'specs/booking'));
-      const seen = await verifyRpcScope(workspace, agent, load, 'specs/booking');
+      // H176 (#176): the scope picker shows each feature by its shared label (`Other · ` when it has no known layout).
+      const labels = Object.fromEntries((await hostIndex(workspace)).features.map(f => [f.id, featureLabel(f)]));
+      const seen = await verifyRpcScope(workspace, agent, load, labels['specs/booking']);
       // The shared scope labels and order, the scope on its own line, the summary and the closing note.
-      assert.deepEqual(seen.scopes, ['All documents', 'Changed on this branch', 'specs/booking', 'specs/other']);
+      assert.deepEqual(seen.scopes, ['All documents', 'Changed on this branch', labels['specs/booking'], labels['specs/other']]);
       assert.deepEqual(seen.widget?.slice(0, 3), [terminalSummary(scoped)[0], 'Scope: specs/booking', summaryLine(scoped)]);
       assert.equal(seen.widget?.at(-1), DISCLAIMER);
       assert.deepEqual(seen.evidence, scoped.findings.map((f, i) => `${findingChoice(scoped, i)} · ${f.message}`));
@@ -201,7 +203,7 @@ try {
       // Proposals are bound to the assessed source: a later edit is reported before any editor opens.
       const target = join(workspace, scoped.findings[0].evidence[0].path);
       const original = await readFile(target);
-      const staleRun = await verifyRpcScope(workspace, agent, load, 'specs/booking', target);
+      const staleRun = await verifyRpcScope(workspace, agent, load, labels['specs/booking'], target);
       assert.match(String(staleRun.notice), /Source changed since this assessment/);
       await writeFile(target, original);
       await rm(other, { recursive: true });
