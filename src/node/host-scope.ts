@@ -1,11 +1,11 @@
 import { hasFeature, indexWorkspace, resolveImplicitRoot, type WorkspaceIndex } from './scope.js';
 import type { ScopeRequest } from './workspace.js';
-import { featureLabel, LABELS } from '../core/presentation.js';
+import { presentation } from '../core/presentation.js';
+import type { Language } from '../core/types.js';
 import { fitsReadLimit, holdsDocuments } from '../core/artifacts.js';
+import { scopeLabel, scopeValue, type HostScope } from '../core/host-scope.js';
 export { READ_LIMIT, fitsReadLimit } from '../core/artifacts.js';
-
-/** A scope chosen in a host: everything, one feature, a folder, or the features changed on the branch. */
-export type HostScope = { kind: 'all' } | { kind: 'feature'; id: string } | { kind: 'path'; path: string } | { kind: 'changed'; base?: string };
+export { choiceScope, scopeArgs, scopeLabel, scopeValue, workbenchScope, type HostScope } from '../core/host-scope.js';
 
 /** Indexes the work tree that contains a host's working directory, focused on it when it is a subfolder. */
 export async function hostIndex(directory: string): Promise<WorkspaceIndex> {
@@ -40,23 +40,6 @@ export function scopeRequest(scope: HostScope): ScopeRequest {
     : scope.kind === 'changed' ? { changed: true, ...(scope.base ? { base: scope.base } : {}) } : {};
 }
 
-/** CLI scope options for a host scope: `--feature`, `--path` or `--changed [--base]`; none for everything. */
-export function scopeArgs(scope: HostScope): string[] {
-  return scope.kind === 'feature' ? ['--feature', scope.id] : scope.kind === 'path' ? ['--path', scope.path]
-    : scope.kind === 'changed' ? ['--changed', ...(scope.base ? ['--base', scope.base] : [])] : [];
-}
-
-/** The part of a host scope the workbench opens on: a feature or the changed set; folders and everything open the whole work tree. */
-export function workbenchScope(scope: HostScope | undefined): HostScope {
-  return scope?.kind === 'feature' || scope?.kind === 'changed' ? scope : { kind: 'all' };
-}
-
-export function scopeLabel(scope: HostScope | undefined): string {
-  if (!scope) return 'not selected';
-  return scope.kind === 'all' ? LABELS.allDocuments : scope.kind === 'feature' ? scope.id
-    : scope.kind === 'path' ? LABELS.folder + scope.path : LABELS.changed + (scope.base ? ` (vs ${scope.base})` : '');
-}
-
 export interface ScopeChoice { title: string; value: string; category: string }
 /** Accepts a work-tree index, or a host's `features --json` listing with its document total. */
 export type ScopeSource = { features: readonly { id: string; layout: boolean }[] } & Parameters<typeof fitsReadLimit>[0];
@@ -70,21 +53,13 @@ export function matchFeatures<T extends { id: string }>(features: readonly T[], 
  * `filter`. A current folder or based branch scope is listed too, so a selector can always
  * show the scope in use.
  */
-export function scopeChoices(index: ScopeSource, current?: HostScope, filter?: string): ScopeChoice[] {
+export function scopeChoices(index: ScopeSource, current?: HostScope, filter?: string, language: Language = 'en'): ScopeChoice[] {
+  const { LABELS, featureLabel } = presentation(language);
   return [
-    ...(current?.kind === 'path' ? [{ title: scopeLabel(current), value: scopeValue(current), category: 'Scope' }] : []),
+    ...(current?.kind === 'path' ? [{ title: scopeLabel(current, language), value: scopeValue(current), category: 'Scope' }] : []),
     ...(fitsReadLimit(index) ? [{ title: LABELS.allDocuments, value: 'all', category: 'Scope' }] : []),
     { title: LABELS.changed, value: 'changed', category: 'Scope' },
-    ...(current?.kind === 'changed' && current.base ? [{ title: scopeLabel(current), value: scopeValue(current), category: 'Scope' }] : []),
+    ...(current?.kind === 'changed' && current.base ? [{ title: scopeLabel(current, language), value: scopeValue(current), category: 'Scope' }] : []),
     ...matchFeatures(index.features, filter).map(f => ({ title: featureLabel(f), value: 'f:' + f.id, category: f.layout ? 'Features' : 'Other documents' })),
   ];
-}
-export function choiceScope(value: string): HostScope {
-  return value === 'all' ? { kind: 'all' } : value === 'changed' ? { kind: 'changed' }
-    : value.startsWith('c:') ? { kind: 'changed', base: value.slice(2) }
-    : value.startsWith('p:') ? { kind: 'path', path: value.slice(2) } : { kind: 'feature', id: value.replace(/^f:/, '') };
-}
-export function scopeValue(scope: HostScope | undefined): string {
-  return !scope ? '' : scope.kind === 'feature' ? 'f:' + scope.id : scope.kind === 'path' ? 'p:' + scope.path
-    : scope.kind === 'changed' && scope.base ? 'c:' + scope.base : scope.kind;
 }

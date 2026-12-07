@@ -50,6 +50,17 @@ Observed on 2026-11-26 after release [v0.3.0](https://github.com/jayanez/spec-to
 
 OpenCode was not reinstalled from npm in this pass.
 
+## Host language (#166)
+
+Observed on 2026-12-03 (macOS 27.2 arm64, Node 22.20.0, Claude Code 2.1.311) from the working tree of #166, before merge. These are automated checks with simulated hosts, not real-client acceptance, and do not extend the qualification rows above. Interactive acceptance in each host is pending.
+
+| Host | Observed | Pending |
+|---|---|---|
+| Claude Code pane | `claude plugin test integrations/claude`: 25 of 25 pass. With stubbed signals, the `language` setting `spanish` and, with no setting, `LANG=es_ES.UTF-8` render the summary, finding card, scope selector, current line and closing note in Spanish; `language` set to `english` keeps English under a Spanish `LANG`; `SPECTORQUE_LANGUAGE=es` overrides the setting; refused reads leave the pane in English with a dimmed note. `claude plugin validate integrations/claude` passes and lists the variables the pane reads. | The pane in a real terminal and in Claude Desktop with a Spanish `language` setting or locale. |
+| Pi | `tests/pi-panel.test.ts` with a scripted Pi UI: under `LC_ALL=es_ES.UTF-8` the scope picker, finding list, widget summary and closing note are Spanish; under `en_US.UTF-8` they are English. | Pi CLI and ThinkRail with a Spanish locale. |
+| OpenCode | The shared functions the panel calls (`systemLanguage`, `terminalSummary`, `scopeChoices`, `presentation`) are tested in `tests/host-locale.test.ts`; the TUI itself has no harness in this repository. | The TUI under a Spanish `LANG`. |
+| VS Code | `scopeItems` with `languageFor(vscode.env.language)` is tested in `tests/host-locale.test.ts`; the served workbench opened at `/?lang=es` renders Spanish and its toggle switches to English in Playwright (Chromium 1280 px, WebKit 375 px). `npm run test:vscode` was not run. | The extension host with `--locale es`. |
+
 ## Detected layout hints
 
 | Family | Main hint | Caveat |
