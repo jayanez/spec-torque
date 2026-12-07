@@ -1,6 +1,8 @@
 import { PRODUCT_VERSION } from '../version.js';
 import { classifyArtifact, isFrameworkTemplate, isSpecCandidate, notAnalyzedReason } from '../core/artifacts.js';
 import type { Artifact, ArtifactSet } from '../core/types.js';
+import { ScopeError } from './scope.js';
+import { GITHUB_CANDIDATE_RULE, noDocumentMessage } from './workspace.js';
 import { boundedJson } from './http.js';
 interface Repo { default_branch: string; private: boolean }
 interface Entry { path: string; type: string; size?: number; sha: string }
@@ -36,7 +38,15 @@ export async function importGitHub(input: string): Promise<ArtifactSet> {
   const commit = await request<{ sha: string }>(`${base}/commits/${encodeURIComponent(ref ?? metadata.default_branch)}`);
   const tree = await request<{ tree: Entry[]; truncated: boolean }>(`${base}/git/trees/${commit.sha}?recursive=1`);
   if (tree.truncated) throw new Error('GitHub returned a truncated tree. Import a local feature folder instead.');
-  const entries = tree.tree.filter(e => e.type === 'blob' && isSpecCandidate(e.path) && (!folder || e.path.startsWith(folder + '/')) && !githubExcluded(e.path));
+  const below = (path: string) => !folder || path.startsWith(folder + '/');
+  const entries = tree.tree.filter(e => below(e.path) && e.type === 'blob' && isSpecCandidate(e.path) && !githubExcluded(e.path));
+  // H176 (#176): a folder URL with nothing to analyze says why, as a requested work-tree path does. GitHub mode reads no
+  // `.spectorque.json`, so declared folders do not apply here.
+  if (folder && !entries.length) {
+    const inside = tree.tree.filter(e => below(e.path));
+    const markdown = inside.some(e => e.type === 'blob' && /\.md$/i.test(e.path) && !githubExcluded(e.path));
+    throw new ScopeError('path', noDocumentMessage(folder, markdown ? 'no-candidates' : inside.length ? 'not-listed' : 'missing', GITHUB_CANDIDATE_RULE));
+  }
   if (entries.length > 100) throw new Error('More than 100 candidate files. Use a feature folder URL.');
   if (entries.some(e => (e.size ?? 0) > 1_000_000)) throw new Error('A candidate file exceeds 1 MB. Import a smaller selection.');
   const artifacts: Artifact[] = [];

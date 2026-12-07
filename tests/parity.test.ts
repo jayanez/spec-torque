@@ -93,6 +93,50 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test('H176 (#176): every host lists and accepts the same generic and declared specification features', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-parity-h176-'));
+  try {
+    await git(root, 'init', '-q');
+    await put(root, '.spectorque.json', JSON.stringify({ specs: { folders: ['docs/requisitos'] } }));
+    await put(root, 'AGENTS.md', '# Agents\nThe agent MUST run tests quickly and commit.\n');
+    await put(root, 'docs/specs/platform/limits.md', '# Limits\n\n- The system MUST answer within 2 seconds.\n');
+    await put(root, 'docs/specs/platform/deep/paging.md', '# Paging\n\n- The system MUST page results.\n');
+    await put(root, 'docs/specs/search/spec.md', '# Search\n\n- El sistema debe buscar.\n');
+    await put(root, 'docs/requisitos/pagos/cobro.md', '# Cobro\n\n- El sistema DEBE cobrar en 5 segundos.\n');
+    await put(root, 'specs/001-booking/spec.md', '# Booking\n\n- FR-001: The system MUST book.\n');
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'fixture');
+    const feature = 'docs/specs/platform';
+
+    const index = await hostIndex(root);
+    const features = index.features.map(f => f.id);
+    assert.deepEqual(features, ['specs/001-booking', 'docs/requisitos/pagos', 'docs/specs/platform', 'docs/specs/search']);
+    assert.deepEqual(listFeatures(index.entries).map(f => f.id), features);
+    const expected: any = withoutTime(await analyze(await readScope(index, scopeRequest({ kind: 'feature', id: feature }))) as any);
+    assert.deepEqual(expected.artifacts.map((a: { path: string }) => a.path), ['AGENTS.md', 'docs/specs/platform/deep/paging.md', 'docs/specs/platform/limits.md']);
+    assert.ok(!expected.findings.some((f: { evidence: { path: string }[] }) => f.evidence[0].path === 'AGENTS.md'));
+
+    const cliFeatures = JSON.parse((await exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'features', '--json'], { cwd: root })).stdout);
+    assert.deepEqual(cliFeatures.features.map((f: { id: string }) => f.id), features);
+    assert.deepEqual(withoutTime(JSON.parse((await exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'analyze', '--feature', feature, '--json'], { cwd: root })).stdout)), expected);
+    const mcp = await mcpAnalyze(root, { feature });
+    assert.deepEqual(mcp.features, features);
+    assert.deepEqual(withoutTime(mcp.assessment), expected);
+    const codex = await (await bindWorkspace(root)).assess(feature);
+    assert.deepEqual(codex.features, features);
+    assert.deepEqual(withoutTime(codex.assessment as any), expected);
+    const { server, url } = await startServer(root, 0, { feature });
+    try {
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const headers = { 'X-SpecTorque-Token': token };
+      assert.deepEqual((await (await fetch(url + '/api/features', { headers })).json()).features.map((f: { id: string }) => f.id), features);
+      assert.deepEqual(withoutTime(await analyze(await (await fetch(url + '/api/workspace?feature=' + encodeURIComponent(feature), { headers })).json()) as any), expected);
+    } finally { server.close(); server.closeAllConnections(); }
+    // hasFeature: an ID outside the list is rejected the same way everywhere.
+    await assert.rejects(exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'analyze', '--feature', 'docs/specs', '--json'], { cwd: root }), /Unknown feature: docs\/specs/);
+    await assert.rejects(startServer(root, 0, { feature: 'docs/specs' }), /Unknown feature: docs\/specs/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 async function workbenchSet(url: string) {
   const token = (await (await fetch(url + '/api/session')).json()).token;
   const headers = { 'X-SpecTorque-Token': token };

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFile, cp, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { analyze, dimensionsLine, discoverWorkspace, findingChoice, selectFeature, summaryLine, terminalSummary, DISCLAIMER } from '../dist/integration.js';
+import { analyze, dimensionsLine, discoverWorkspace, featureLabel, findingChoice, hostIndex, selectFeature, summaryLine, terminalSummary, DISCLAIMER } from '../dist/integration.js';
 
 export async function qualifyTerminal(pty, { client, args, env, workspace, language }) {
   const source = join(workspace, 'specs/booking/spec.md');
@@ -52,6 +52,8 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     return offset;
   }
 
+  // H176 (#176): the picker shows each feature by its shared label (`Other · ` when it has no known layout).
+  const label = async id => featureLabel((await hostIndex(workspace)).features.find(f => f.id === id));
   async function openScopePicker() {
     const offset = await send('/spectorque\r', 'Select scope');
     for (const marker of ['→ All documents', 'Changed on this branch', booking, other]) {
@@ -61,8 +63,8 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
 
   async function chooseScope(feature, report) {
     // Shared order: All documents, Changed on this branch, then the features.
-    if (feature !== null) { await send('\x1b[B', '→ Changed on this branch'); await send('\x1b[B', `→ ${booking}`); }
-    if (feature === other) await send('\x1b[B', `→ ${other}`);
+    if (feature !== null) { await send('\x1b[B', '→ Changed on this branch'); await send('\x1b[B', `→ ${await label(booking)}`); }
+    if (feature === other) await send('\x1b[B', `→ ${await label(other)}`);
     await send('\r', 'Select finding');
     const offset = await expectWidget(report, feature ?? 'All documents');
     for (const [index, finding] of report.findings.entries()) {
@@ -70,10 +72,16 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     }
   }
 
+  // The finding the proposal acts on: the one on the booking spec's line 5, found by its evidence, not by its position.
+  const target = report => {
+    const at = report.findings.findIndex(finding => finding.evidence[0].path === `${booking}/spec.md` && finding.evidence[0].line === 5);
+    assert.ok(at >= 0, `no finding on ${booking}/spec.md:5`);
+    return at;
+  };
   async function propose(report) {
     await openScopePicker();
     await chooseScope(booking, report);
-    await send('\x1b[B', '→ Finding 2 of'); // Move past the shared instructions finding.
+    for (let i = 1; i <= target(report); i++) await send('\x1b[B', `→ Finding ${i + 1} of`);
     const editor = await send('\r', 'Proposed replacement for line 5');
     await waitFor(originalLine, editor);
     // The decision names the repository-relative path and line and offers Apply to file / Keep unchanged (#190).
@@ -92,8 +100,11 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     const full = await discoverWorkspace(workspace);
     const reports = new Map();
     for (const feature of [null, booking, other]) {
-      reports.set(feature, await analyze(selectFeature(full, feature)));
-      assert.ok(reports.get(feature).findings.some(finding => finding.evidence[0].path === 'AGENTS.md'));
+      const scoped = selectFeature(full, feature);
+      reports.set(feature, await analyze(scoped));
+      // H176 (#176): the shared instructions are read with every scope, as context only: they never raise a finding.
+      assert.ok(scoped.artifacts.some(artifact => artifact.path === 'AGENTS.md' && artifact.role === 'instructions'));
+      assert.ok(!reports.get(feature).findings.some(finding => finding.evidence.some(evidence => evidence.path === 'AGENTS.md')));
     }
     const companion = ['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3'];
     for (const [feature, status] of [[null, 'unknown'], [other, 'partial']]) {
@@ -120,7 +131,7 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     await send('\x1b[B', '→ Keep unchanged');
     await send('\r', '→ Back to findings');
     // Back to findings keeps the scope and names the finding the reviewer left.
-    await send('\r', 'Select finding · last: Finding 2 of');
+    await send('\r', `Select finding · last: Finding ${target(reports.get(booking)) + 1} of`);
     terminal.write('\u0003');
     await expectArtifacts(initial);
 
