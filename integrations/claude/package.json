@@ -46,7 +46,6 @@
     ".mcp.json",
     "hooks/hooks.json",
     "hooks/register.js",
-    "hooks/text.js",
     "dist",
     "web-dist",
     "skills",

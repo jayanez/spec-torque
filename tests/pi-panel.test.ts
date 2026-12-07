@@ -23,6 +23,12 @@ const { default: thinkrail } = await import(new URL('../integrations/pi/thinkrai
 };
 
 const exec = promisify(execFile);
+// The extension follows the system locale (#166); these tests start from English whatever the machine says.
+const ENGLISH = { SPECTORQUE_LANGUAGE: undefined, LC_ALL: 'en_US.UTF-8', LC_MESSAGES: undefined, LANG: undefined };
+function setLocale(values: Record<string, string | undefined>) {
+  for (const [name, value] of Object.entries(values)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
+}
+setLocale(ENGLISH);
 const git = (cwd: string, ...args: string[]) => exec('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd });
 async function put(root: string, path: string, content: string) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), content); }
 const SPEC = '# Feature\n\n- FR-001: The system MUST be fast.\n';
@@ -230,4 +236,29 @@ test('ThinkRail review sends scoped evidence without a model turn or source chan
     assert.doesNotMatch(messages[0].message.content, /specs\/001-feature\//);
     assert.equal((await git(root, 'status', '--porcelain')).stdout, '');
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('Pi panel: a Spanish system locale renders the engine text in Spanish; English stays the default', async () => {
+  const root = await repository(2);
+  try {
+    setLocale({ LC_ALL: 'es_ES.UTF-8' });
+    const pi = host(root, [pick('specs/002-feature'), pick(() => undefined)]);
+    await pi.run();
+    assert.equal(pi.remaining(), 0, pi.notices.join('\n') + JSON.stringify(pi.dialogs.at(-1)));
+    const [picker, findings] = pi.dialogs as Extract<Dialog, { method: 'select' }>[];
+    assert.equal(picker.title, 'SpecTorque · Selecciona el alcance');
+    assert.deepEqual(picker.options.slice(0, 2), ['Todos los documentos', 'Cambiado en esta rama']);
+    assert.equal(findings.title, 'SpecTorque · Selecciona un hallazgo');
+    assert.match(findings.options[0], /^Hallazgo 1 de \d+ · E1\.2 · warning · specs\/002-feature\/spec\.md:3 · Expresión sin límite: «fast»\.$/);
+    const widget = pi.widgets.at(-1)!;
+    assert.match(widget[2], / hallazgos? · .* motor /);
+    assert.equal(widget.at(-1), 'Evidencia heurística, no un certificado de corrección.');
+    // The same run in English.
+    setLocale(ENGLISH);
+    const english = host(root, [pick('specs/002-feature'), pick(() => undefined)]);
+    await english.run();
+    const [, englishFindings] = english.dialogs as Extract<Dialog, { method: 'select' }>[];
+    assert.match(englishFindings.options[0], / · Unbounded wording: “fast”\.$/);
+    assert.equal(english.widgets.at(-1)!.at(-1), 'Heuristic evidence, not a correctness certificate.');
+  } finally { setLocale(ENGLISH); await rm(root, { recursive: true, force: true }); }
 });

@@ -8,7 +8,7 @@ Find where your coding agent would have to guess. SpecTorque scores specificatio
 
 ## Use
 
-Open a trusted project and run **SpecTorque: Open Specification Workbench** from the command palette. Choose **All documents**, **Changed on this branch** or a feature. **Changed on this branch, against another base…** asks for the base branch or revision to compare with, as `--changed <base>` does in the other hosts. The extension starts a loopback server with the bundled shared engine and displays the common workbench in an editor tab. No model or credentials are needed for analysis, and nothing leaves your machine.
+Open a trusted project and run **SpecTorque: Open Specification Workbench** from the command palette. Choose **All documents**, **Changed on this branch** or a feature. **Changed on this branch, against another base…** asks for the base branch or revision to compare with, as `--changed <base>` does in the other hosts. The extension starts a loopback server with the bundled shared engine and displays the common workbench in an editor tab. No model or credentials are needed for analysis, and nothing leaves your machine. When VS Code's display language is Spanish, the scope picker and the workbench open in Spanish; the workbench's language toggle still switches it.
 
 Requires a trusted workspace (the workbench can apply explicitly reviewed edits) and VS Code 1.100 or later. Cursor, Windsurf and VSCodium can install the same extension from the VSIX attached to each GitHub release, and from Open VSX once the `jayanez` namespace is approved; they are not yet qualified.
 

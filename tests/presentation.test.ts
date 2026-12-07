@@ -6,7 +6,6 @@ import { choiceScope, scopeChoices, scopeValue, terminalSummary, type HostScope 
 import { listFeatures } from '../src/core/artifacts.js';
 import { markdownReport } from '../src/core/report.js';
 import { spanishLine } from './golden-support.js';
-import * as pane from '../integrations/claude/hooks/text.js';
 
 const sample = () => analyze({ name: 'Sample', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] });
 
@@ -20,17 +19,13 @@ test('summaryLine uses the summary maximum, singular counts and the engine versi
 });
 
 // #134: the Codex viewer translates the shared English score text with regular expressions. If either side
-// changes its wording, the Spanish view would silently show English; this pins both shared copies to the translation.
+// changes its wording, the Spanish view would silently show English; this pins the shared text to the translation.
 test('the Codex viewer Spanish text matches the shared English score text', async () => {
   const a = await sample();
   const scored = { ...a, summary: { ...a.summary, score: 12 } }, incomplete = { ...a, summary: { ...a.summary, score: null } };
-  for (const text of [scoreText, pane.scoreText]) {
-    assert.equal(spanishLine(text(scored)), '12/30 (máximo alcanzable 20)');
-    assert.equal(spanishLine(text(incomplete)), 'Evaluación incompleta');
-  }
-  for (const line of [summaryLine, pane.summaryLine]) {
-    assert.equal(spanishLine(line({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 decisiones pendientes · motor ${a.engineVersion}`);
-  }
+  assert.equal(spanishLine(scoreText(scored)), '12/30 (máximo alcanzable 20)');
+  assert.equal(spanishLine(scoreText(incomplete)), 'Evaluación incompleta');
+  assert.equal(spanishLine(summaryLine({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 decisiones pendientes · motor ${a.engineVersion}`);
 });
 
 // 98b (#98): presentation('es') replaces the Codex translation and keeps its fixed text; only engine messages change.
