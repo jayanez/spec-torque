@@ -126,7 +126,8 @@ export function definitionsIn(artifacts: readonly Artifact[]): OutsideDefinition
 export function selectFeature(set: ArtifactSet, feature: string | null): ArtifactSet {
   if (feature === null) return set;
   const artifacts = set.artifacts.filter(artifact => inFeatureScope(artifact, feature));
-  const outside = [...(set.outside ?? []), ...definitionsIn(set.artifacts.filter(artifact => !artifacts.includes(artifact)))];
+  const kept = new Set(artifacts);
+  const outside = [...(set.outside ?? []), ...definitionsIn(set.artifacts.filter(artifact => !kept.has(artifact)))];
   return { ...set, artifacts, ...outside.length ? { outside } : {} };
 }
 /**
@@ -349,7 +350,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   // H189 (#189): the first definition of each ID outside the scope, if the host listed any.
   const outside = [...set.outside ?? []].sort(byLocation);
   const elsewhere = new Map<string, OutsideDefinition>();
-  for (const definition of outside) if (!elsewhere.has(definition.id)) elsewhere.set(definition.id, definition);
+  for (const definition of outside) { const id = definition.id.toUpperCase(); if (!elsewhere.has(id)) elsewhere.set(id, definition); }
   const traceability: Assessment['traceability'] = [];
   for (const [line, matches] of references) {
     for (const match of matches) {

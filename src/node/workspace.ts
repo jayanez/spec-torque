@@ -52,12 +52,17 @@ async function outsideDefinitions(workspace: WorkspaceIndex, scope: ReadonlySet<
   const artifacts: Artifact[] = [];
   for (const entry of workspace.entries) {
     if (entry.role !== 'spec' || entry.archived || scope.has(entry.path)) continue;
-    const full = join(workspace.root, entry.path);
-    const target = await realpath(full).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return null; throw error; });
-    if (target === null || !within(workspace.root, target) || (await stat(target)).size > 1_000_000) continue;
-    artifacts.push(classifyArtifact(entry.path, await readFile(target, 'utf8')));
+    const content = await readOutside(workspace.root, entry.path).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return null; throw error; });
+    if (content !== null) artifacts.push(classifyArtifact(entry.path, content, workspace));
   }
   return definitionsIn(artifacts);
+}
+
+/** An out-of-scope document's text, or null when it resolves outside the work tree or exceeds 1 MB. */
+async function readOutside(root: string, path: string): Promise<string | null> {
+  const target = await realpath(join(root, path));
+  if (!within(root, target) || (await stat(target)).size > 1_000_000) return null;
+  return readFile(target, 'utf8');
 }
 
 /** Reads selected work-tree entries under the read limits: 500 documents, 1 MB each. */

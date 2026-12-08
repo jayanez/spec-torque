@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -104,7 +104,7 @@ test('the defined-outside-scope finding carries exactly its template params and 
   assert.equal(finding.severity, 'warning');
   assert.equal(finding.message, 'Reference RF-032 has no definition in this scope; it is defined outside it, at specs/002-platform/spec.md:6.');
   const spanish = presentation('es').findingText(finding);
-  assert.match(spanish, /La referencia RF-032 no tiene definición en este ámbito; está definida fuera de él, en specs\/002-platform\/spec\.md:6\./u);
+  assert.match(spanish, /La referencia RF-032 no tiene definición en este alcance; está definida fuera de él, en specs\/002-platform\/spec\.md:6\./u);
 });
 
 test('the node layer reads no definition from an outside document over 1 MB or gone since indexing', { skip: onBaseline ? 'H189 candidate only' : false }, async () => {
@@ -121,4 +121,38 @@ test('the node layer reads no definition from an outside document over 1 MB or g
     assert.equal(set.outside, undefined);
     assert.deepEqual((await analyze(set)).findings.filter(f => f.practiceId === 'I2.3').map(f => f.code), [UNDEFINED, UNDEFINED]);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('the node layer reads outside definitions with the discovery options, in path scopes, and never through a link out of the tree', { skip: onBaseline ? 'H189 candidate only' : false }, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-h189-node-'));
+  const elsewhere = await mkdtemp(join(tmpdir(), 'spectorque-h189-out-'));
+  try {
+    const put = async (path: string, content: string) => { await mkdir(join(root, dirname(path)), { recursive: true }); await writeFile(join(root, path), content); };
+    await put('.spectorque.json', JSON.stringify({ specs: { folders: ['requisitos'] } }));
+    await put('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST log.\n');
+    await put('specs/001-a/plan.md', '# Plan\n\n- Reuse FR-032, FR-033 and FR-034.\n');
+    await put('requisitos/plataforma/limites.md', '# Límites\n\n- FR-032: El sistema DEBE limitar.\n');
+    await writeFile(join(elsewhere, 'spec.md'), '# X\n\n- FR-033: The system MUST export.\n');
+    await mkdir(join(root, 'specs/003-c'), { recursive: true });
+    await symlink(join(elsewhere, 'spec.md'), join(root, 'specs/003-c/spec.md'));
+    const codes = async (scope: Parameters<typeof discoverWorkspace>[1]) => (await analyze(await discoverWorkspace(root, scope))).findings
+      .filter(f => f.practiceId === 'I2.3').map(f => `${f.code}|${f.params.id}|${f.params.path ?? ''}`);
+    const expected = [`${OUTSIDE}|FR-032|requisitos/plataforma/limites.md`, `${UNDEFINED}|FR-033|`, `${UNDEFINED}|FR-034|`];
+    assert.deepEqual(await codes({ feature: 'specs/001-a' }), expected);
+    assert.deepEqual(await codes({ paths: ['specs/001-a'] }), expected);
+    assert.deepEqual(await codes({ features: ['specs/001-a'] }), expected);
+  } finally { await rm(root, { recursive: true, force: true }); await rm(elsewhere, { recursive: true, force: true }); }
+});
+
+test('selectFeature keeps a set\'s outside definitions and the assessment ID covers them', { skip: onBaseline ? 'H189 candidate only' : false }, async () => {
+  const docs = [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST log.\n'), classifyArtifact('specs/001-a/plan.md', '# Plan\n\n- Reuse FR-032 and FR-040.\n'),
+    classifyArtifact('specs/002-b/spec.md', '# B\n\n- FR-032: The system MUST limit.\n')];
+  const set = { name: 'x', artifacts: docs, outside: [{ id: 'fr-040', path: 'specs/009-z/spec.md', line: 7 }, { id: 'FR-032', path: 'specs/000-first/spec.md', line: 9 }] };
+  const selected = selectFeature(set, 'specs/001-a');
+  assert.deepEqual(selected.outside, [...set.outside, { id: 'FR-032', path: 'specs/002-b/spec.md', line: 3 }]);
+  const a = await analyze(selected);
+  assert.deepEqual(a.findings.filter(f => f.code === OUTSIDE).map(f => [f.params.id, f.params.path]), [['FR-032', 'specs/000-first/spec.md'], ['FR-040', 'specs/009-z/spec.md']]);
+  const plain = { name: 'x', artifacts: selected.artifacts };
+  assert.notEqual(a.id, (await analyze({ ...selected, outside: selected.outside!.slice(1) })).id);
+  assert.equal((await analyze({ ...plain, outside: [] })).id, (await analyze(plain)).id);
 });

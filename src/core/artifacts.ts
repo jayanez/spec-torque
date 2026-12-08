@@ -1,4 +1,4 @@
-import type { Artifact, ArtifactSet, Framework, Role } from './types.js';
+import type { Artifact, Framework, Role } from './types.js';
 
 const kittyMission = /(?:^|\/)kitty-specs\/[^/]+\//i;
 const kittyWorkPackage = /(?:^|\/)kitty-specs\/[^/]+\/tasks\/WP\d+(?:-[^/]+)?\.md$/i;
@@ -185,7 +185,6 @@ export function inPathScope(artifact: Scoped, prefixes: string[]): boolean {
     return artifact.role === 'instructions' && !artifact.archived && (p + '/').startsWith(directoryOf(path));
   });
 }
-
 
 /** Whether two artifact lists (sets or assessments) name the same documents in the same order. */
 export const samePaths = (a: { artifacts: readonly { path: string }[] }, b: { artifacts: readonly { path: string }[] }) =>
