@@ -25,7 +25,7 @@ export const ROWS = {
 };
 const SOURCES = ['open-vsx', 'marketplace', 'github-release', 'local-vsix'];
 // Shapes of credentials that must never be filed: the log is committed and cannot be redacted without breaking its chain.
-const SECRET = /\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}|npm_[A-Za-z0-9]{30,}|xox[abp]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}|(?:Bearer|Basic)\s+[A-Za-z0-9._=+/-]{20,})|-----BEGIN [A-Z ]*PRIVATE KEY-----/u;
+const SECRET = /\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}|npm_[A-Za-z0-9]{30,}|xox[abp]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}|(?:Bearer|Basic) [A-Za-z0-9._=+/]{20,})|-----BEGIN [A-Z ]*PRIVATE KEY-----/u;
 
 export function template(row) {
   if (!ROWS[row]) throw new Error(`Unknown row "${row}". Rows: ${Object.keys(ROWS).join(', ')}.`);
@@ -41,7 +41,11 @@ export function template(row) {
   };
 }
 
-const isCalendarDate = text => /^\d{4}-\d{2}-\d{2}$/u.test(text) && new Date(`${text}T00:00:00Z`).toISOString().startsWith(text);
+const isCalendarDate = text => {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(text)) return false;
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+};
 
 /** The problems found in a pasted record; an empty list means it can be filed. */
 export function validate(record) {
@@ -138,10 +142,19 @@ export function file(record, log = DEFAULT_LOG, now = new Date()) {
   return entry;
 }
 
+class UsageError extends Error {}
+
 function main(argv) {
   const [command, ...rest] = argv;
-  const option = name => { const at = rest.indexOf(name); return at < 0 ? undefined : rest[at + 1]; };
+  // A flag without its value is a usage error: silently dropping `--head` would defeat the check it asks for.
+  const option = name => {
+    const at = rest.indexOf(name);
+    if (at < 0) return undefined;
+    if (rest[at + 1] === undefined || rest[at + 1].startsWith('--')) throw new UsageError(`${name} needs a value.`);
+    return rest[at + 1];
+  };
   const log = resolve(option('--log') ?? DEFAULT_LOG);
+  const head = option('--head');
   const source = rest.find((word, at) => !word.startsWith('--') && rest[at - 1] !== '--log' && rest[at - 1] !== '--head');
   const read = () => JSON.parse(source === '-' ? readFileSync(0, 'utf8') : readFileSync(resolve(source), 'utf8'));
   if (command === 'template') console.log(JSON.stringify(template(source), null, 2));
@@ -151,11 +164,11 @@ function main(argv) {
   } else if (command === 'file') { const entry = file(read(), log); console.log(`Filed ${entry.id} as line ${entry.seq} of ${log}\nHead ${logHead(log)}`); }
   else if (command === 'verify') {
     if (!existsSync(log) && !rest.includes('--allow-empty')) throw new Error(`No evidence log at ${log}.`);
-    const entries = verifyLog(log, { head: option('--head') });
+    const entries = verifyLog(log, { head });
     if (!entries.length && !rest.includes('--allow-empty')) throw new Error(`${log} holds no entries.`);
     console.log(`${entries.length} entries, chain intact (${log}).\nHead ${logHead(log)}`);
   } else { console.error('Usage: editor-evidence.mjs template <row> | validate <file|-> | file <file|-> [--log path] | verify [--log path] [--head sha256] [--allow-empty]'); process.exitCode = 2; }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  try { main(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exitCode = 1; }
+  try { main(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exitCode = error instanceof UsageError ? 2 : 1; }
 }

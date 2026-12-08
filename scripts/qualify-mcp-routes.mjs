@@ -78,12 +78,9 @@ const services = [];
 const scratchHome = join(base, 'version-home');
 await mkdir(scratchHome, { recursive: true });
 if (host === 'codex') await mkdir(join(scratchHome, '.codex'), { recursive: true }); // Codex exits when CODEX_HOME does not exist
-const versionRun = hostRun(['--version'], repository, isolatedEnvironment(host, scratchHome));
-const version = versionRun.output.trim().split('\n')[0];
-assert.equal(versionRun.status, 0, `The host did not report its version:\n${versionRun.output}`);
-if (option('--expect-version')) assert.ok(version.includes(option('--expect-version')), `Expected host version ${option('--expect-version')}, found ${version}.`);
+let version = null;
 const evidence = {
-  host, hostVersion: version, hostExecutable: executableArgument, platform: `${process.platform}/${process.arch}`, node: process.version,
+  host, hostVersion: null, hostExecutable: executableArgument, platform: `${process.platform}/${process.arch}`, node: process.version,
   serverCli: { path: cli, sha256: await sha256(cli) }, modelTurns: 'none: only configuration and listing commands run', cases: [],
 };
 
@@ -151,6 +148,10 @@ async function recordCase(label, scope, expectations) {
 
 const out = resolve(option('--out') ?? join(repository, '.spec-torque', `mcp-route-${host}-${process.platform}-${process.arch}`));
 try {
+  const versionRun = hostRun(['--version'], repository, isolatedEnvironment(host, scratchHome));
+  version = evidence.hostVersion = versionRun.output.trim().split('\n')[0];
+  assert.equal(versionRun.status, 0, `The host did not report its version:\n${versionRun.output}`);
+  if (option('--expect-version')) assert.ok(version.includes(option('--expect-version')), `Expected host version ${option('--expect-version')}, found ${version}.`);
   const first = await scratch('protocol');
   evidence.protocol = await inventory(first.project);
   assert.equal(evidence.protocol.server.name, SERVER_NAME);
@@ -177,8 +178,8 @@ try {
   evidence.failure = error instanceof Error ? error.message : String(error);
   throw error;
 } finally {
-  for (const context of services) hostRun(['service', 'stop'], context.project, context.env);
+  for (const context of services) { try { hostRun(['service', 'stop'], context.project, context.env); } catch (error) { console.error(`OpenCode service stop failed: ${error.message}`); } }
   await mkdir(out, { recursive: true });
-  await writeFile(join(out, 'evidence.json'), JSON.stringify({ ...evidence, limits: 'Configuration route and host listing only: no model turn, no credentials, no tool call through the host. Interactive trust dialogs and conversational use are owner-run.' }, null, 2));
+  await writeFile(join(out, 'evidence.json'), JSON.stringify({ ...evidence, limits: 'Configuration route and host listing only: no model turn, no credentials, no tool call through the host. Interactive trust dialogs and conversational use are owner-run. Only Claude Code is told to disable its non-essential traffic and updater; any other host-side network traffic (update checks, usage statistics) is neither suppressed nor measured.' }, null, 2));
 }
 console.log(JSON.stringify({ host, version, cases: evidence.cases.map(c => c.label), evidence: join(out, 'evidence.json') }, null, 2));

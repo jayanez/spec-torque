@@ -65,7 +65,7 @@ test('contradictory records are refused: language, baseline model use, editor na
   codexNamedCopilot.editor.name = 'Visual Studio Code with GitHub Copilot';
   assert.match(validate(codexNamedCopilot).join(), /does not match the codex-ide row/);
 
-  assert.match(validate({ ...complete(), date: '2026-02-31' }).join(), /real calendar date/);
+  for (const date of ['2026-02-31', '2026-13-05', '2026-01-00', '26-1-1']) assert.match(validate({ ...complete(), date }).join(), /real calendar date/, date);
   const file = complete();
   file.spectorque.vsixSource = 'github-release';
   assert.match(validate(file).join(), /vsixSha256 is required/);
@@ -80,6 +80,12 @@ test('a handoff cannot pass without an authenticated model turn, while failures 
   record.checks.find((c: { id: string }) => c.id === 'handoff').result = 'not-run';
   assert.deepEqual(validate(record), []);
   record.checks[0] = { id: 'install', result: 'fail', observed: 'The VSIX was rejected by the editor.' };
+  assert.deepEqual(validate(record), []);
+});
+
+test('ordinary observations that mention Basic or Bearer are not mistaken for a credential', () => {
+  const record = complete();
+  record.checks[2].observed = 'Basic install-activate-render-reject-accept path passed; Bearer tokens were not used.';
   assert.deepEqual(validate(record), []);
 });
 
@@ -173,6 +179,8 @@ test('the CLI honours --log, fails on a missing or empty log and rejects an unkn
   assert.equal(cli('verify', '--log', empty, '--allow-empty').status, 0);
   assert.notEqual(cli('verify', '--log', log, '--head', 'f'.repeat(64)).status, 0);
   assert.equal(cli('bogus').status, 2);
+  assert.equal(cli('verify', '--log', log, '--head').status, 2, 'a flag without its value is a usage error, not an unpinned pass');
+  assert.equal(cli('verify', '--head').status, 2);
   const input = join(mkdtempSync(join(tmpdir(), 'stq-in-')), 'record.json');
   writeFileSync(input, JSON.stringify(complete('codex-ide')));
   const filed = cli('file', input, '--log', log);

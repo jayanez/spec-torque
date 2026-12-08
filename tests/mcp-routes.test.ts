@@ -49,6 +49,8 @@ test('listing status separates a connection from a pending approval, a disabled 
   assert.equal(listingStatus('codex', entry({ enabled: false })), 'disabled');
   assert.equal(listingStatus('codex', 'WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp"\n' + entry({})), 'configured', 'a warning before the JSON');
   assert.equal(listingStatus('codex', entry({}) + '\nWARNING: [x] trailing'), 'configured', 'a warning after the JSON');
+  assert.equal(listingStatus('codex', '[2026-12-09T10:00:00Z WARN codex] could not create PATH aliases\n' + entry({})), 'configured', 'a log line that starts with a bracket');
+  assert.equal(listingStatus('codex', JSON.stringify([{ name: 'spectorque', enabled: true }])), 'configured', 'compact output');
   assert.equal(listingStatus('codex', '[]'), 'absent');
   assert.equal(listingStatus('codex', 'Error: failed to resolve CODEX_HOME'), 'absent');
 });

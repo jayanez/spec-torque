@@ -45,6 +45,8 @@ const withCodex = Boolean(process.env.CODEX_VSCODE_EXTENSION) && !restricted;
 // The coexistence step sets SPECTORQUE_REQUIRE_CODEX so that a missing Codex extension fails it instead of running a plain pass.
 if (process.env.SPECTORQUE_REQUIRE_CODEX === '1' && !withCodex) throw new Error('SPECTORQUE_REQUIRE_CODEX is set, but CODEX_VSCODE_EXTENSION is not.');
 const evidenceFolder = join(root, '.spec-torque', `vscode-run-${process.platform}-${process.arch}-${language}${restricted ? '-restricted' : ''}${withCodex ? '-codex' : ''}`);
+// A run that fails before it can copy anything must not leave an earlier run's passing record behind.
+await rm(evidenceFolder, { recursive: true, force: true });
 async function copyEvidence(outcome) {
   await rm(evidenceFolder, { recursive: true, force: true });
   await mkdir(evidenceFolder, { recursive: true });
