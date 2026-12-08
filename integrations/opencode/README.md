@@ -52,4 +52,4 @@ The panel shows the engine's text in Spanish when `LC_ALL`, `LC_MESSAGES` or
 
 The package contains the TUI entry, shared runtime and web assets. The TUI
 works with the local filesystem of the terminal client and requires no model
-turn. Installation tests and platform limits are recorded in the compatibility matrix above.
+turn.
