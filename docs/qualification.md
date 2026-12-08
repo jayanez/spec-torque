@@ -94,3 +94,7 @@ their provenance and abstentions. Human validation remains separate.
 See [the bounded Claude, OpenCode and Pi walkthroughs](host-common-qualification.md)
 for real terminal interactions and the separate `qualify:handoff` browser check.
 These results do not close four-host, package-discovery or cross-platform acceptance.
+
+## Hosted editor and route qualification
+
+`npm run test:vscode -- --locale es` runs the same installed-extension walkthrough with the Spanish display language: it installs Microsoft's Spanish language pack into the isolated profile, starts the editor once so that it registers the pack, then asserts `vscode.env.language === 'es'` and the Spanish workbench. The hosted workflows that run these checks on Linux and macOS, the documented MCP routes of the terminal hosts and the owner-run Cursor, Copilot and Codex IDE checklists are in the [editor and host matrix](editor-matrix.md).

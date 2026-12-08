@@ -122,6 +122,8 @@ Cursor and Copilot in VS Code can use the standard extension and their documente
 
 See [compatibility](compatibility.md) for observed versions and limits; package generation is not native qualification.
 
+The [editor and host matrix](editor-matrix.md) ([español](editor-matrix.es.md)) records, per host, the documented MCP and skills route with its configuration paths, scopes and trust prompts, what the hosted workflows automate on Linux and macOS, and the owner-run checklists for Cursor, GitHub Copilot and the Codex IDE.
+
 ### Pi headless qualification
 
 After `npm run check` and `npm run package:integrations`, run
