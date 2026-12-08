@@ -160,7 +160,16 @@ Record fields: `row`, `date`, `operator`, `evidenceClass` (`installed-editor`), 
 
 ## Successor issues
 
-Drafts (not filed): [editor-matrix-successors.md](editor-matrix-successors.md).
+Drafted for the maintainer to file after the stable decision (none is filed yet):
+
+1. Cursor: installed-editor qualification with the `cursor` checklist, naming the classic editor or the Agents Window.
+2. GitHub Copilot in VS Code: installed-editor qualification with the `copilot` checklist, native `.mcp.json` first.
+3. Codex IDE: authenticated handoff turn in an installed VS Code (`codex-ide` checklist).
+4. Controlled handoff turns for Claude Code, OpenCode, Pi and Gemini CLI inside the VS Code integrated terminal (needs accounts or keys).
+5. Human Spanish walkthrough of the extension in an installed editor with a screen reader; the harness already covers the Spanish extension host.
+6. Gemini CLI interactive session (`/mcp`, tool call) with an API key, beyond the headless listing.
+7. Antigravity CLI: decide whether it joins the matrix and qualify its documented route.
+8. VS Code on other operating systems and versions: Windows is [#34](https://github.com/jayanez/spec-torque/issues/34); Linux arm64, the stable channel and older engines remain.
 
 ## Limits
 

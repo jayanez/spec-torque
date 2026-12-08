@@ -50,8 +50,10 @@ export function listingStatus(host, output, name = SERVER_NAME) {
   const text = output.replace(/\u001b\[[0-9;]*m/g, '');
   if (host === 'codex') {
     // `codex mcp list --json` is an array of configured servers; it reports configuration, not a connection.
+    // Codex prints warnings (for example about PATH aliases under a temporary directory) around the JSON.
     let entries;
-    try { entries = JSON.parse(text); } catch { return 'absent'; }
+    // The pretty-printed array opens and closes at the start of a line; nested arrays are indented.
+    try { entries = JSON.parse(text.match(/^\[[\s\S]*?^\]/mu)?.[0] ?? '[]'); } catch { return 'absent'; }
     const entry = Array.isArray(entries) ? entries.find(e => e.name === name) : undefined;
     return !entry ? 'absent' : entry.enabled === false ? 'disabled' : 'configured';
   }

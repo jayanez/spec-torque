@@ -38,9 +38,11 @@ test('listing status separates a connection from a pending approval, a disabled 
   assert.equal(listingStatus('opencode', '✗ spectorque  failed'), 'failed');
   assert.equal(listingStatus('opencode', 'No MCP servers configured'), 'absent');
 
-  const entry = (extra: object) => JSON.stringify([{ name: 'spectorque', enabled: true, transport: { type: 'stdio' }, ...extra }]);
+  const entry = (extra: object) => JSON.stringify([{ name: 'spectorque', enabled: true, transport: { type: 'stdio', args: ['/x/dist/cli.js', 'mcp'] }, ...extra }], null, 2);
   assert.equal(listingStatus('codex', entry({})), 'configured', 'Codex lists configuration, not a connection');
   assert.equal(listingStatus('codex', entry({ enabled: false })), 'disabled');
+  assert.equal(listingStatus('codex', 'WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp"\n' + entry({})), 'configured', 'a warning before the JSON');
+  assert.equal(listingStatus('codex', entry({}) + '\nWARNING: [x] trailing'), 'configured', 'a warning after the JSON');
   assert.equal(listingStatus('codex', '[]'), 'absent');
   assert.equal(listingStatus('codex', 'Error: failed to resolve CODEX_HOME'), 'absent');
 });
