@@ -17,6 +17,10 @@ on:
         description: 'Build and validate without publishing'
         type: boolean
         default: true
+      require_open_vsx:
+        description: 'Fail before publishing when OVSX_PAT is unset (a latest publication only)'
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -25,6 +29,7 @@ concurrency:
 env:
   CHANNEL: ${{ inputs.channel || 'next' }}
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+  REQUIRE_OPEN_VSX: ${{ github.event_name == 'workflow_dispatch' && inputs.channel == 'latest' && inputs.require_open_vsx || false }}
   VSCE: '@vscode/vsce@4.1.1'
   OVSX: 'ovsx@1.4.0'
 jobs:
@@ -46,6 +51,10 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Tag $GITHUB_REF_NAME does not match package.json $version" >&2; exit 1
+          fi
+          # Publishing is irreversible (a Marketplace version cannot change channel), and the GitHub release needs the tag.
+          if [[ "$DRY_RUN" != true && "$GITHUB_REF_TYPE" != tag ]]; then
+            echo "Publishing needs a v<version> tag ref. Start the run from the tag, or check dry_run." >&2; exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: npm ci --ignore-scripts
@@ -122,6 +131,16 @@ jobs:
         with:
           name: release-${{ needs.build.outputs.version }}
           path: release
+      - name: Check the Open VSX credential before anything is published
+        shell: bash
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          set -euo pipefail
+          # A stable release fails here, ahead of the irreversible Marketplace upload, instead of skipping Open VSX quietly.
+          if [[ -z "${OVSX_PAT:-}" && "$REQUIRE_OPEN_VSX" == true ]]; then
+            echo "::error::OVSX_PAT is not set. Add it to the release environment, or run with require_open_vsx unchecked."; exit 1
+          fi
       - name: Publish to the VS Code Marketplace
         shell: bash
         run: |
@@ -129,7 +148,8 @@ jobs:
           vsix="$(ls release/*.vsix)"
           pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
           if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
-          npx --yes "$VSCE" publish --oidc --packagePath "$vsix" "${pre[@]}"
+          # --skip-duplicate lets a re-run continue to Open VSX after the Marketplace already has this version.
+          npx --yes "$VSCE" publish --oidc --skip-duplicate --packagePath "$vsix" "${pre[@]}"
       - name: Publish to Open VSX
         shell: bash
         env:
@@ -138,10 +158,10 @@ jobs:
           set -euo pipefail
           vsix="$(ls release/*.vsix)"
           pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
-          if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
           # Open VSX issues tokens only for verified namespaces (docs/publishing.md).
           if [[ -z "${OVSX_PAT:-}" ]]; then echo "::warning::OVSX_PAT is not set; Open VSX skipped"; exit 0; fi
-          npx --yes "$OVSX" publish "$vsix" "${pre[@]}"
+          if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
+          npx --yes "$OVSX" publish "$vsix" --skip-duplicate "${pre[@]}"
 
   mcp-registry:
     needs: [build, npm]
