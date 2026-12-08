@@ -192,6 +192,8 @@ export const samePaths = (a: { artifacts: readonly { path: string }[] }, b: { ar
 
 /** Documents read at once. Larger work trees are read one feature (or folder) at a time. */
 export const READ_LIMIT = 500;
+/** The largest document read, in bytes. */
+export const SIZE_LIMIT = 1_000_000;
 /** Whether a whole work tree fits one read: an index with its entries, or a host's document total. */
 export const fitsReadLimit = (index: { entries: readonly unknown[] } | { total: number }) => ('total' in index ? index.total : index.entries.length) <= READ_LIMIT;
 

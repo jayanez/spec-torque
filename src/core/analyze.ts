@@ -113,11 +113,11 @@ function definitionsOf(lines: Line[]): Map<string, Line[]> {
 const byLocation = (a: OutsideDefinition, b: OutsideDefinition) => byCodePoint(a.path, b.path) || a.line - b.line;
 /**
  * H189 (#189): the defining positions of the active specification documents among `artifacts`, as a scope reads its own
- * (`definitionsOf`). A host lists those of the documents a scope does not read in `ArtifactSet.outside`.
+ * (`definitionsOf`), in no set order (`analyze` orders them). A host lists those of the documents a scope does not read in `ArtifactSet.outside`.
  */
 export function definitionsIn(artifacts: readonly Artifact[]): OutsideDefinition[] {
   const lines = artifacts.filter(a => a.role === 'spec' && !a.archived).flatMap(linesOf);
-  return [...definitionsOf(lines)].flatMap(([key, entries]) => entries.map(l => ({ id: key.slice(key.lastIndexOf(':') + 1), path: l.path, line: l.line }))).sort(byLocation);
+  return [...definitionsOf(lines)].flatMap(([key, entries]) => entries.map(l => ({ id: key.slice(key.lastIndexOf(':') + 1), path: l.path, line: l.line })));
 }
 /**
  * One feature of a set, or the whole set for `null`. H189 (#189): the result keeps the set's `outside` definitions and adds

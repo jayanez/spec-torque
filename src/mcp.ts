@@ -23,11 +23,11 @@ const scope = {
   changed: scopedSelection.changed.describe('Only features changed on the current branch, including uncommitted edits.'),
   base: scopedSelection.base.describe('Base revision for changed; defaults to the remote default branch.'),
 };
-type ScopeInput = { feature?: string; paths?: string[]; changed?: boolean; base?: string };
+type ScopeInput = { feature?: string; paths?: string[]; changed?: boolean; base?: string; outside?: boolean };
 const read = async (input: ScopeInput) => readScope(await indexWorkspace(root, focus), input);
 register('discover_specs', 'Find specification artifacts in the current work tree. With index:true, list features and paths without reading content.', z.object({ index: z.boolean().optional(), ...scope }), async ({ index, ...input }) => {
-  // The definitions outside the scope (H189) feed the analysis; discovery lists the scope's documents only.
-  if (!index) { const { name, artifacts } = await read(input); return { name, artifacts }; }
+  // Discovery lists the scope's documents only, without the definitions outside it (H189).
+  if (!index) return read({ ...input, outside: false });
   const workspace = await indexWorkspace(root, focus);
   return { root: workspace.root, mode: workspace.mode, focus: workspace.focus, features: workspace.features, artifacts: workspace.entries };
 });
