@@ -5,15 +5,16 @@ import { DISCLAIMER, presentation, findingCard, findingChoice, scoreText, summar
 import { choiceScope, scopeChoices, scopeValue, terminalSummary, type HostScope } from '../src/integration.js';
 import { listFeatures } from '../src/core/artifacts.js';
 import { markdownReport } from '../src/core/report.js';
+import { t } from '../src/core/i18n.js';
 import { spanishLine } from './golden-support.js';
 
 const sample = () => analyze({ name: 'Sample', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] });
 
 test('summaryLine uses the summary maximum, singular counts and the engine version', async () => {
   const a = await sample();
-  assert.equal(summaryLine(a), `${a.summary.score === null ? 'Incomplete assessment' : `${a.summary.score}/${a.summary.maximum} (highest reachable ${a.summary.reachable})`} · ${a.findings.length} findings · ${a.decisions.length} open decisions · engine ${a.engineVersion}`);
+  assert.equal(summaryLine(a), `${a.summary.score === null ? 'Incomplete assessment' : `${a.summary.score}/${a.summary.maximum} (highest reachable ${a.summary.reachable})`} · ${a.findings.length} findings · ${a.decisions.length} recognized decision markers · engine ${a.engineVersion}`);
   const one = { ...a, summary: { ...a.summary, score: 12 }, findings: a.findings.slice(0, 1), decisions: [a.findings[0].evidence[0]] };
-  assert.equal(summaryLine(one), `12/30 (highest reachable 20) · 1 finding · 1 open decision · engine ${a.engineVersion}`);
+  assert.equal(summaryLine(one), `12/30 (highest reachable 20) · 1 finding · 1 recognized decision marker · engine ${a.engineVersion}`);
   // #125: the Markdown report states the reachable maximum next to the score.
   assert.match(markdownReport(one), /^Score: 12\/30 · highest reachable for this scope: 20$/m);
 });
@@ -25,7 +26,7 @@ test('the Codex viewer Spanish text matches the shared English score text', asyn
   const scored = { ...a, summary: { ...a.summary, score: 12 } }, incomplete = { ...a, summary: { ...a.summary, score: null } };
   assert.equal(spanishLine(scoreText(scored)), '12/30 (máximo alcanzable 20)');
   assert.equal(spanishLine(scoreText(incomplete)), 'Evaluación incompleta');
-  assert.equal(spanishLine(summaryLine({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 decisiones pendientes · motor ${a.engineVersion}`);
+  assert.equal(spanishLine(summaryLine({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 marcadores de decisión reconocidos · motor ${a.engineVersion}`);
 });
 
 // 98b (#98): presentation('es') replaces the Codex translation and keeps its fixed text; only engine messages change.
@@ -173,4 +174,19 @@ test("presentation('es') names the panel filter, navigation and apply-or-keep co
   assert.equal(en.allUnavailable(640, 500), 'All documents is unavailable: this work tree has 640 documents, more than 500 analyzed at once.');
   const one = { findings: [{ practiceId: 'E2.1', severity: 'warning' as const, evidence: [{ path: 'specs/a/spec.md', line: 3, text: 'x' }] }] } as never;
   assert.deepEqual(es.findingFilters(one).map((o: { label: string }) => o.label), ['Todos los hallazgos (1)', 'Práctica E2.1 (1)', 'Severidad warning (1)', 'Archivo specs/a/spec.md (1)']);
+});
+
+// #188: a zero is a count of recognized markers, not a statement that no decision is open. Every surface labels it so,
+// and each empty state names the markers that are recognized, in English and Spanish.
+test('the decision count is labelled as recognized markers, and empty states name them', async () => {
+  const a = await sample();
+  const none = { ...a, decisions: [] };
+  for (const locale of ['en', 'es'] as const) {
+    const report = markdownReport(none, locale);
+    assert.match(report, locale === 'en' ? /^## Open decisions \(recognized markers\)$/m : /^## Decisiones pendientes \(marcadores reconocidos\)$/m);
+    assert.match(report, /NEEDS CLARIFICATION (?:or|o) PENDIENTE DE ACLARAR/);
+    assert.match(t(locale, 'ui.app.noDecisions'), /NEEDS CLARIFICATION (?:or|o) PENDIENTE DE ACLARAR/);
+  }
+  assert.equal(t('en', 'ui.app.decisionMarkers', { count: 1 }), 'recognized decision marker');
+  assert.equal(t('es', 'ui.app.decisionMarkers', { count: 2 }), 'marcadores de decisión reconocidos');
 });
