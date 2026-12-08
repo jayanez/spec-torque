@@ -39,6 +39,8 @@
       "confirmDiscardLoad": "¿Descartar los cambios sin guardar y cargar otros documentos? Cancela para volver y exportarlos.",
       "confirmDiscardProposal": "¿Descartar el texto propuesto sin aceptar?",
       "loaded": "Documentos cargados.",
+      "localWorkTree": "Proyecto local",
+      "chooseFeature": "Aún no hay documentos cargados. Este proyecto tiene demasiados documentos para leerlos a la vez: elige una funcionalidad en Documentos para evaluarla.",
       "scopeUpdated": "Alcance actualizado.",
       "sourceNotLoaded": "El documento de origen no está cargado.",
       "changedOnDisk": "El archivo cambió en el disco. Recarga el proyecto de forma explícita para revisarlo.",
