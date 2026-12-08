@@ -30,6 +30,16 @@ export const spanishLine = (line: string) => line
   .replace(/^Incomplete assessment/, 'Evaluación incompleta').replace(/ \(highest reachable ([\d.]+)\)/, ' (máximo alcanzable $1)').replace(/ (\d+) findings?/, (_, n) => ` ${n} hallazgo${n === '1' ? '' : 's'}`)
   .replace(/ (\d+) open decisions?/, (_, n) => ` ${n} decisi${n === '1' ? 'ón pendiente' : 'ones pendientes'}`).replace(/ · engine /, ' · motor ');
 
+/** The 98b fields, which the golden outputs captured before them do not hold; `strip` hides them from the byte comparison. */
+const ADDED = new Set(['code', 'params', 'reasonCode', 'reasonParams']);
+export const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([k]) => !ADDED.has(k)).map(([k, v]) => [k, k === 'schemaVersion' ? '1.0' : strip(v)])) : value;
+
+// The engine and product versions move with every rule change and release (docs/releases.md); the golden outputs pin
+// message bytes, so the running versions are read as the captured ones.
+export const CAPTURED_ENGINE = '0.1.22';
+export const CAPTURED_PRODUCT = '0.3.1';
+
 /** The assessment without its creation time. */
 export const stable = (a: Assessment) => ({ ...a, createdAt: undefined });
 

@@ -9,7 +9,7 @@ import { analyze } from '../../src/core/analyze.js';
 import { readScope } from '../../src/node/workspace.js';
 import { indexWorkspace } from '../../src/node/scope.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
-import { dimensionsLine, presentation, summaryLine } from '../../src/core/presentation.js';
+import { presentation, summaryLine } from '../../src/core/presentation.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
 
 // The Codex viewer inside a minimal MCP Apps host: it answers initialize and assess_worktree.
@@ -65,7 +65,9 @@ for (const locale of ['en-US', 'es-ES']) test(`${locale} Codex viewer shows the 
     // 98b (#98): the viewer shows the shared presentation text, engine messages included, in its language.
     const { findingCard, summaryLine: localSummary } = presentation(es ? 'es' : 'en');
     await expect(viewer.getByText(localSummary(expected), { exact: true })).toBeVisible();
-    await expect(viewer.getByText(dimensionsLine(expected), { exact: true })).toBeVisible();
+    // #172: the same segmented bars and legend as every host.
+    const local = presentation(es ? 'es' : 'en');
+    await expect(viewer.locator('pre').first()).toHaveText([...local.dimensionLines(expected), local.barLegend].join('\n'));
     const [heading, location, message, evidence, fix] = findingCard(expected, 0);
     await expect(viewer.getByText(heading, { exact: true })).toBeVisible();
     await expect(viewer.getByText(location, { exact: true })).toBeVisible();

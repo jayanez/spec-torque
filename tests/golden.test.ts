@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { capture, goldenSets } from './golden-support.js';
+import { capture, CAPTURED_ENGINE, CAPTURED_PRODUCT, goldenSets, strip } from './golden-support.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import { analyze, ENGINE_VERSION, FINDING_CODES, REASON_CODES } from '../src/core/analyze.js';
 import { PRODUCT_VERSION } from '../src/version.js';
@@ -13,16 +13,10 @@ const read = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/gold
 // #165 translated the Spanish builder text on purpose: its documents are pinned by 165.json (scripts/capture-golden-165.ts);
 // 98b.json keeps the earlier bytes as the record of that change. #191 marked the template prompts in every draft: 191.json
 // (scripts/capture-golden-191.ts) pins them, and 165.json keeps the bytes from before.
-const golden98b = read('98b'), golden165 = read('165'), golden191 = read('191');
-const golden = { ...golden98b, ...golden165, ...golden191 };
-const ADDED = new Set(['code', 'params', 'reasonCode', 'reasonParams']);
-const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
-  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([k]) => !ADDED.has(k)).map(([k, v]) => [k, k === 'schemaVersion' ? '1.0' : strip(v)])) : value;
-
-// The engine and product versions move with every rule change and release (docs/releases.md); the golden outputs pin
-// message bytes, so the running versions are read as the captured ones.
-const CAPTURED_ENGINE = '0.1.22';
-const CAPTURED_PRODUCT = '0.3.1';
+// #172 (rubric epic-heuristic-2) changed scores, totals and dimension bars on purpose: 172.json
+// (scripts/capture-golden-172.ts) pins the sets it changed, and the earlier files keep the bytes from before.
+const golden98b = read('98b'), golden165 = read('165'), golden191 = read('191'), golden172 = read('172');
+const golden = { ...golden98b, ...golden165, ...golden191, ...golden172 };
 
 test('every golden output is reproduced byte for byte', async () => {
   const now = JSON.parse(JSON.stringify(await capture()).replaceAll(ENGINE_VERSION, CAPTURED_ENGINE).replaceAll(PRODUCT_VERSION, CAPTURED_PRODUCT)) as Record<string, unknown>;

@@ -252,6 +252,10 @@ test('Pi panel: a Spanish system locale renders the engine text in Spanish; Engl
     assert.match(findings.options[0], /^Hallazgo 1 de \d+ · E1\.2 · warning · specs\/002-feature\/spec\.md:3 · Expresión sin límite: «fast»\.$/);
     const widget = pi.widgets.at(-1)!;
     assert.match(widget[2], / hallazgos? · .* motor /);
+    // #172: one segmented bar per dimension and the legend, the lines every host shows.
+    const { analyze, hostIndex, presentation, readScope, scopeRequest } = await import('../src/integration.js');
+    const shown = await analyze(await readScope(await hostIndex(root), scopeRequest({ kind: 'feature', id: 'specs/002-feature' })));
+    for (const line of [...presentation('es').dimensionLines(shown), presentation('es').barLegend]) assert.ok(widget.includes(line), line);
     assert.equal(widget.at(-1), 'Evidencia heurística, no un certificado de corrección.');
     // The same run in English.
     setLocale(ENGLISH);

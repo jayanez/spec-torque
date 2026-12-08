@@ -11,6 +11,7 @@ import { startServer, type Preselection } from '../../src/node/server.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
 import { badgeSvg, markdownReport } from '../../src/core/report.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
+import { presentation } from '../../src/core/presentation.js';
 
 const test = base.extend<{ workspace: { root: string; url: string } }>({
   workspace: async ({}, use) => {
@@ -1021,7 +1022,7 @@ for (const es of [false, true]) {
     }
     await writeFeature(workspace.root, 'specs/002-draft', 'FR-001: The system MUST be fast.\n');
     const binding = await bindWorkspace(workspace.root);
-    const complete = (await binding.assess('specs/001-booking')).assessment.summary;
+    const assessed = (await binding.assess('specs/001-booking')).assessment, complete = assessed.summary;
     const draft = (await binding.assess('specs/002-draft')).assessment.summary;
     expect(complete.score).not.toBe(complete.reachable);
     await page.goto(workspace.url);
@@ -1032,6 +1033,10 @@ for (const es of [false, true]) {
     await scope.selectOption('specs/001-booking');
     await expect(overview.getByText(`${complete.score}/${complete.maximum}`, { exact: true })).toBeVisible();
     await expect(reachable).toHaveText(`${es ? 'Máximo alcanzable' : 'Highest reachable'}: ${complete.reachable}`);
+    // #172: each dimension bar names its signal, verified and missing segments, and a legend names the colors.
+    const view = presentation(es ? 'es' : 'en');
+    for (const d of assessed.dimensions) await expect(overview.getByRole('img', { name: view.segmentsText(d.score!), exact: true }).first()).toBeVisible();
+    for (const part of ['signal', 'verified', 'missing'] as const) await expect(overview.locator('.bar-legend').getByText(view.segmentNames[part], { exact: true })).toBeVisible();
     await scope.selectOption('specs/002-draft');
     await expect(overview.getByText(`—/${draft.maximum}`, { exact: true })).toBeVisible();
     await expect(reachable).toHaveCount(0);
