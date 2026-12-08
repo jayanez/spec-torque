@@ -20,7 +20,7 @@ const hosts: Host[] = [
     install: ['pi install npm:pi-spectorque@' + PRODUCT_VERSION],
     then: 'ui.connect.piThen' },
   { name: 'VS Code', surface: 'ui.connect.vscodeSurface',
-    install: ['code --install-extension jayanez.spectorque --pre-release'],
+    install: ['code --install-extension jayanez.spectorque'],
     then: 'ui.connect.vscodeThen' },
 ];
 

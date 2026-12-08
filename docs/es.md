@@ -14,7 +14,7 @@ Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu 
 
 ## Instalación
 
-SpecTorque 0.3.3 es la **versión estable** actual: npm `latest`, GitHub y VS Code Marketplace la listan como estable, no como preliminar. Lleva el código del candidato 0.3.2 del piloto (motor 0.1.21, rúbrica `epic-heuristic-1`) con un número de versión nuevo, porque VS Code Marketplace no permite convertir en estable una versión ya publicada como pre-release. Para reproducir una instalación, usa un número exacto como abajo. Todas las rutas usan el mismo motor local y necesitan Node.js 22.20 o superior en el `PATH`.
+SpecTorque 0.3.3 es la **versión estable** actual: npm `latest`, GitHub y VS Code Marketplace la listan como estable, no como preliminar. Es el candidato 0.3.2 del piloto (motor 0.1.21, rúbrica `epic-heuristic-1`) con un número de versión nuevo; solo cambian la versión, el texto «estable» y el comando de instalación de VS Code, porque VS Code Marketplace no permite convertir en estable una versión ya publicada como pre-release. Para reproducir una instalación, usa un número exacto como abajo. Todas las rutas usan el mismo motor local y necesitan Node.js 22.20 o superior en el `PATH`.
 
 | Plataforma | Instalación | Después |
 |---|---|---|

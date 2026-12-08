@@ -59,7 +59,7 @@ Other MCP clients take the same command (`npx -y spectorque mcp`) as a stdio ser
 
 ## Install
 
-SpecTorque 0.3.3 is the current **stable** release: npm `latest`, GitHub and the VS Code Marketplace list it as stable, not as a prerelease. It carries the code of the 0.3.2 pilot candidate (engine 0.1.21, rubric `epic-heuristic-1`) under a new version number, because the VS Code Marketplace cannot turn a published pre-release version into a stable one. For reproducible installs, use an exact version as below. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis.
+SpecTorque 0.3.3 is the current **stable** release: npm `latest`, GitHub and the VS Code Marketplace list it as stable, not as a prerelease. It is the 0.3.2 pilot candidate (engine 0.1.21, rubric `epic-heuristic-1`) under a new version number, with only the version, the stable wording and the VS Code install command changed, because the VS Code Marketplace cannot turn a published pre-release version into a stable one. For reproducible installs, use an exact version as below. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis.
 
 | Platform | Install | Then |
 |---|---|---|
@@ -93,7 +93,7 @@ Open the printed loopback URL. Select the finding for `FR-001`, jump to its sour
 
 ## What's new in 0.3.3
 
-- **Stable listings:** 0.3.3 repackages the 0.3.2 code under a new version number so npm `latest`, GitHub and the VS Code Marketplace can list a stable build. There are no engine, rubric or behavior changes (engine 0.1.21, rubric `epic-heuristic-1`). See the [changelog](CHANGELOG.md) and the [release checklist](docs/releases.md#maintainer-checklist-for-a-stable-release).
+- **Stable listings:** 0.3.3 repackages the 0.3.2 code under a new version number so npm `latest`, GitHub and the VS Code Marketplace can list a stable build. There are no engine, rubric or analysis changes (engine 0.1.21, rubric `epic-heuristic-1`). The workbench's *Connect agents* panel now says stable and shows the VS Code install command without `--pre-release`. See the [changelog](CHANGELOG.md) and the [release checklist](docs/releases.md#maintainer-checklist-for-a-stable-release).
 
 ## What's new in 0.3.2
 

@@ -909,7 +909,8 @@ test('Connect agents shows the released install commands for each host in both l
   await expect(card('OpenCode')).toContainText('{"plugins":["opencode-spectorque@' + PRODUCT_VERSION + '"]}');
   await expect(card('OpenCode')).toContainText('~/.config/opencode/cli.json');
   await expect(card('Pi / ThinkRail')).toContainText('pi install npm:pi-spectorque@' + PRODUCT_VERSION);
-  await expect(card('VS Code')).toContainText('code --install-extension jayanez.spectorque --pre-release');
+  await expect(card('VS Code')).toContainText('code --install-extension jayanez.spectorque');
+  await expect(card('VS Code')).not.toContainText('--pre-release'); // 0.3.3 is a stable listing
   await expect(page.getByText('"spectorque@' + PRODUCT_VERSION + '"')).toBeAttached();
   await expect(page.getByText('/absolute/path/to/spectorque/dist/mcp.js', { exact: false })).toBeAttached();
   await expect(view).not.toContainText(/integrations\/(claude|vscode|opencode|pi)/);
