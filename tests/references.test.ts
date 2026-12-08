@@ -41,3 +41,19 @@ test('the analysis cites each range\'s IDs once per line within the budget, and 
   assert.equal(a.traceability.length, 199 + 2 * 79_999);
   assert.ok(performance.now() - started < 10_000, 'a 1 MB line of ranges is analyzed in linear time');
 });
+
+test('a range on a plan line cites its IDs, in English and in Spanish', async () => {
+  for (const [id, prefix, plan] of [['FR', 'FR', 'Covers FR-001-FR-003.'], ['RF', 'RF', 'Cubre RF-001 a RF-003.']] as const) {
+    const spec = classifyArtifact('specs/001-a/spec.md', [1, 2, 3].map(n => `- ${prefix}-00${n}: The system MUST log ${n}.`).join('\n') + '\n');
+    const a = await analyze({ name: 'x', artifacts: [spec, classifyArtifact('specs/001-a/plan.md', `# Plan\n\n${plan}\n`), classifyArtifact('specs/001-a/tasks.md', '# Tasks\n\n- [ ] T001 Build it.\n')] });
+    assert.deepEqual(a.traceability.filter(t => t.from.endsWith('plan.md')).map(t => `${t.to}:${t.resolved}`), [`${id}-001:true`, `${id}-002:true`, `${id}-003:true`], id);
+  }
+});
+
+test('a range of a family the specification does not use is not a citation (H8, H171)', async () => {
+  const spec = classifyArtifact('specs/001-a/spec.md', '- FR-001: The system MUST log.\n');
+  const tasks = classifyArtifact('specs/001-a/tasks.md', '# Tasks\n\n- [ ] T001 Tune RF-433 to RF-435 and R-1 to R-3.\n');
+  const a = await analyze({ name: 'x', artifacts: [spec, tasks] });
+  assert.deepEqual(a.traceability, []);
+  assert.deepEqual(a.findings.filter(f => f.practiceId === 'I2.3'), []);
+});

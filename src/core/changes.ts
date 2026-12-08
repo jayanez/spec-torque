@@ -27,7 +27,7 @@ const AFTER = '(?![A-Za-z0-9-]|\\.\\d)';
 const idPattern = new RegExp(BEFORE + FAMILY + AFTER, 'g');
 const wholeId = new RegExp(`^${FAMILY}$`);
 /** The shared range grammar (references.ts) over this grammar's families. `SC-002 to 95%` is not a range. */
-const ranges = rangePattern('(?:FR|NFR|REQ|SC)-|T');
+const idRange = rangePattern('(?:FR|NFR|REQ|SC)-|T');
 const definedHere = new RegExp(FAMILY + AFTER, 'y');
 /**
  * line-start.ts `definingId` (H3a, used by the analysis) with this grammar: first on the line after a heading, list marker, checkbox and bold or
@@ -128,7 +128,7 @@ interface Occurrence { id: string; form: 'direct' | 'range'; at: number }
 function occurrences(text: string): Occurrence[] {
   const found: Occurrence[] = [];
   const spans: [number, number][] = [];
-  for (const range of idRanges(text, ranges)) {
+  for (const range of idRanges(text, idRange)) {
     spans.push([range.index, range.end]);
     const endpoints = [range.first, range.last].filter(id => wholeId.test(id));
     for (const id of endpoints) found.push({ id, form: 'direct', at: range.index });

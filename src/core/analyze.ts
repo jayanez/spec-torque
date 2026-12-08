@@ -140,8 +140,9 @@ interface Reference { id: string; index: number }
 function citedIds(text: string): Reference[] {
   const ranges = idRanges(text, idRange, RANGE_BUDGET).filter(range => range.covered.length);
   const inRange = (index: number) => ranges.some(range => index >= range.index && index < range.end);
-  return [...[...text.matchAll(requirementId)].filter(match => !inRange(match.index)).map(match => ({ id: match[0], index: match.index })),
-    ...ranges.flatMap(range => range.covered.map(id => ({ id, index: range.index })))].sort((a, b) => a.index - b.index);
+  const direct = [...text.matchAll(requirementId)].filter(match => !inRange(match.index)).map(match => ({ id: match[0], index: match.index }));
+  const expanded = ranges.flatMap(range => range.covered.map(id => ({ id, index: range.index })));
+  return [...direct, ...expanded].sort((a, b) => a.index - b.index);
 }
 /**
  * Requirement references per plan or tasks line. H8 (#80): a bare R-n is a reference only when the
@@ -365,8 +366,8 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   const elsewhere = new Map<string, OutsideDefinition>();
   for (const definition of outside) { const id = definition.id.toUpperCase(); if (!elsewhere.has(id)) elsewhere.set(id, definition); }
   const traceability: Assessment['traceability'] = [];
-  for (const [line, matches] of references) {
-    for (const reference of matches) {
+  for (const [line, cited] of references) {
+    for (const reference of cited) {
       const id = reference.id.toUpperCase(); const resolved = resolvable.has(line.artifact.featureId + ':' + id);
       traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
       if (resolved || !roles.has('spec') || external(line.artifact.featureId, textBefore(line.text, reference.index), reference.id)) continue;
