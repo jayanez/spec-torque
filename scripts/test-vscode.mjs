@@ -35,7 +35,7 @@ const executable = process.env.VSCODE_EXECUTABLE;
 if (!executable) throw new Error('Set VSCODE_EXECUTABLE to an installed VS Code executable; this test does not download or change your editor.');
 const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(executable);
 // Evidence survives a failed run: it is copied to the checkout's ignored .spec-torque folder on the way out.
-const keep = async () => { const to = join(root, '.spec-torque', `vscode-run-${process.platform}-${process.arch}-${language}${restricted ? '-restricted' : ''}`); await mkdir(to, { recursive: true }); for (const f of (await readdir(run)).filter(f => /\.(json|png)$/u.test(f))) await cp(join(run, f), join(to, f)); return to; };
+const keep = async () => { const to = join(root, '.spec-torque', `vscode-run-${process.platform}-${process.arch}-${language}${restricted ? '-restricted' : ''}${process.env.CODEX_VSCODE_EXTENSION && !restricted ? '-codex' : ''}`); await mkdir(to, { recursive: true }); for (const f of (await readdir(run)).filter(f => /\.(json|png)$/u.test(f))) await cp(join(run, f), join(to, f)); return to; };
 const installation = spawnSync(cli, [...cliArgs, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
 if (installation.error) throw installation.error;
 if (installation.status !== 0) throw new Error('VSIX installation failed.');

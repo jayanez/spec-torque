@@ -69,6 +69,16 @@ jobs:
           npm run test:vscode
           npm run test:vscode -- --locale es
           npm run test:vscode -- --restricted
+      - name: Install the Codex extension into its own folder, outside the test profile
+        run: node scripts/download-vscode.mjs "$VSCODE_VERSION" --codex
+      - name: Codex extension coexistence on Linux (its sidebar opens beside the workbench; no sign-in, no turn)
+        if: runner.os == 'Linux'
+        env:
+          SPECTORQUE_VSCODE_ARGS: --no-sandbox --disable-gpu --disable-dev-shm-usage
+        run: xvfb-run -a npm run test:vscode
+      - name: Codex extension coexistence on macOS
+        if: runner.os == 'macOS'
+        run: npm run test:vscode
       - uses: actions/upload-artifact@v4
         if: always()
         with:
