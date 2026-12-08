@@ -127,7 +127,13 @@
       "back": "Anterior",
       "continue": "Siguiente",
       "create": "Crear y analizar borrador",
-      "required": "Indica nombre, objetivo y al menos un comportamiento."
+      "required": "Indica nombre, objetivo y al menos un comportamiento.",
+      "questions": "¿Qué preguntas siguen abiertas?",
+      "questionsPlaceholder": "Una pregunta por línea. Quedan abiertas en el borrador.",
+      "against": "Redactar sobre {{feature}}: sus familias de ID, los siguientes números libres y el prefijo de carpeta",
+      "unknownFeature": "Característica desconocida: {{feature}}.",
+      "unsupportedLayout": "Este borrador no se puede alinear con {{feature}}: solo se admiten carpetas de Spec Kit y genéricas.",
+      "outputExists": "{{folder}} ya contiene documentos; elige otro nombre."
     },
     "review": {
       "title": "Refinar con evidencia",
@@ -577,7 +583,12 @@
       "failures": "Comportamiento ante fallos",
       "privacy": "Aplicabilidad de seguridad y privacidad"
     },
-    "missingAnswers": "Indica nombre, objetivo y al menos un comportamiento."
+    "missingAnswers": "Indica nombre, objetivo y al menos un comportamiento.",
+    "template": "Pregunta de la plantilla",
+    "questionsAbove": "Las decisiones pendientes están marcadas en las secciones anteriores.",
+    "unknownFeature": "Característica desconocida: {{feature}}.",
+    "unsupportedLayout": "Este borrador no se puede alinear con {{feature}}: solo se admiten carpetas de Spec Kit y genéricas.",
+    "outputExists": "{{folder}} ya contiene documentos; elige otro nombre."
   },
   "clarify": {
     "reason": {

@@ -3,8 +3,8 @@ import { PRODUCT_VERSION } from './version.js';
 import { parseArgs } from 'node:util';
 import { resolve, dirname, basename, relative, sep, posix } from 'node:path';
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { analyze, classifyArtifact, buildArtifacts, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
-import { applyWorkspaceProposal, noDocumentReason, readChanges, readScope, writeNewArtifacts } from './node/workspace.js';
+import { analyze, classifyArtifact, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
+import { applyWorkspaceProposal, draftSpecs, noDocumentReason, readChanges, readScope, writeNewArtifacts } from './node/workspace.js';
 import { changeReportText } from './core/changes.js';
 import { changedFeatures, hasFeature, indexWorkspace, resolveImplicitRoot, resolvesInside, within, workTreeTarget } from './node/scope.js';
 import { importGitHub } from './node/github.js';
@@ -24,7 +24,7 @@ async function main() {
   const [command = 'help', explicitSource] = positionals;
   const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'serve') {
     const port = Number(values.port ?? 4317);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port.');
@@ -42,9 +42,10 @@ async function main() {
   if (command === 'create') {
     if (!values.answers) throw new Error('Provide --answers answers.json, or use the guided dashboard.');
     const answers = builderSchema.parse(JSON.parse(await readFile(resolve(values.answers), 'utf8')));
-    const artifacts = buildArtifacts(answers);
-    if (values.apply) await writeNewArtifacts(resolve(values.root ?? '.'), artifacts);
-    console.log(JSON.stringify({ written: Boolean(values.apply), artifacts }, null, 2)); return;
+    const root = resolve(values.root ?? '.');
+    const { artifacts, convention } = await draftSpecs({ ...answers, feature: values.feature ?? answers.feature }, () => indexWorkspace(root));
+    if (values.apply) await writeNewArtifacts(root, artifacts);
+    console.log(JSON.stringify({ written: Boolean(values.apply), convention, artifacts }, null, 2)); return;
   }
   if (command === 'refine') {
     if (!values.line || !values.replacement) throw new Error('Provide --line and --replacement.');

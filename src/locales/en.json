@@ -127,7 +127,13 @@
       "back": "Back",
       "continue": "Continue",
       "create": "Create and analyze draft",
-      "required": "Provide a name, purpose and at least one behavior."
+      "required": "Provide a name, purpose and at least one behavior.",
+      "questions": "Which questions are still open?",
+      "questionsPlaceholder": "One question per line. They stay open in the draft.",
+      "against": "Draft against {{feature}}: its ID families, next free numbers and folder prefix",
+      "unknownFeature": "Unknown feature: {{feature}}.",
+      "unsupportedLayout": "This draft cannot follow {{feature}}: only Spec Kit and generic folders are supported.",
+      "outputExists": "{{folder}} already holds documents; choose another name."
     },
     "review": {
       "title": "Refine with evidence",
@@ -577,7 +583,12 @@
       "failures": "Failure behavior",
       "privacy": "Security and privacy applicability"
     },
-    "missingAnswers": "Provide a name, purpose and at least one behavior."
+    "missingAnswers": "Provide a name, purpose and at least one behavior.",
+    "template": "Template prompt",
+    "questionsAbove": "Open questions are marked in the sections above.",
+    "unknownFeature": "Unknown feature: {{feature}}.",
+    "unsupportedLayout": "This draft cannot follow {{feature}}: only Spec Kit and generic folders are supported.",
+    "outputExists": "{{folder}} already holds documents; choose another name."
   },
   "clarify": {
     "reason": {
