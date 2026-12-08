@@ -93,7 +93,7 @@ async function trust(workspace) {
   await writeFile(configFile, JSON.stringify(config));
 }
 const evidence = { zip: relative(process.cwd(), zip), sha256, claude: version, node: process.version, platform: `${process.platform}/${process.arch}`, osRelease: release(), profile: isolated ? 'isolated' : 'operator', modelPrompts: 0, cases: [], trustDialogs: [] };
-const record = (name, details = {}) => { evidence.cases.push({ name, ...details }); console.log('✓ ' + name); };
+const record = (name, details = {}) => { evidence.cases.push({ name, ...details }); console.log((details.skipped ? '- ' : '✓ ') + name); };
 
 const cols = 186, rows = 48;
 // The trust dialog also draws a ❯ cursor, so it is recognised by its header as well as its option.
@@ -450,6 +450,8 @@ try {
       });
     } finally { await chmod(join(unreadable, 'specs/booking/spec.md'), 0o644); }
     record('unreadable source reports the read failure');
+  } else {
+    record('unreadable source reports the read failure: skipped on Windows', { skipped: true, reason: 'chmod 000 cannot make a file unreadable to its owner on Windows' });
   }
 
   const noNode = join(scratch, 'no-node');
@@ -459,7 +461,7 @@ try {
   for (const dir of [bin, ...systemDirs]) if ((await readdir(dir).catch(() => [])).some(name => /^node(\.exe)?$/i.test(name))) nodeElsewhere.push(dir);
   const pathWithoutNode = [bin, ...systemDirs].join(process.platform === 'win32' ? ';' : ':');
   if (nodeElsewhere.length) {
-    record('missing Node.js on PATH: skipped, a node executable is in a required system directory', { skipped: true, nodeElsewhere });
+    record('missing Node.js on PATH: skipped, a node executable is in a required system directory', { skipped: true, reason: 'a node executable is in a directory the client requires on PATH, so Node.js cannot be hidden', nodeElsewhere });
   } else {
     await session('missing-node', noNode, ['--plugin-dir', zip], async ui => {
       await openPane(ui);

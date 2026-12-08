@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createInterface } from 'node:readline';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { startServer } from '../src/node/server.ts';
 import { commitScratchRepository } from './scratch-git.mjs';
 
 const repository = resolve(import.meta.dirname, '..');
+const execFileAsync = promisify(execFile);
+// Codex may report a Windows path in a verbatim form (\\?\C:\...) with other separators or case.
+const canonical = path => path.replace(/^\\\\\?\\/, '').replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
+const within = (path, directory) => canonical(path).startsWith(canonical(directory) + '/');
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(repository, '.spec-torque/browsers');
 const { chromium, expect } = await import('@playwright/test');
 const executable = process.env.CODEX_EXECUTABLE ?? 'codex';
@@ -57,7 +63,7 @@ try {
       const client = await request('initialize', { clientInfo: { name: 'spectorque_qualification', version: '0.1.0' }, capabilities: { experimentalApi: true } });
       child.stdin.write(JSON.stringify({ method: 'initialized', params: {} }) + '\n');
       const skills = await request('skills/list', { cwds: [root], forceReload: true });
-      const projectSkills = skills.data[0].skills.filter(skill => skill.path.startsWith(join(root, '.agents')) && skill.enabled).map(skill => skill.name).sort();
+      const projectSkills = skills.data[0].skills.filter(skill => within(skill.path, join(root, '.agents')) && skill.enabled).map(skill => skill.name).sort();
       assert.deepEqual(projectSkills, ['spec-author', 'spec-refine', 'spec-review']);
       const { thread } = await request('thread/start', { cwd: root, ephemeral: true, modelProvider: 'offline', model: 'offline' });
       const inventory = await request('mcpServerStatus/list', { threadId: thread.id });
@@ -86,17 +92,34 @@ try {
       await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
       await page.goto(url);
       // The workbench loads the served work tree on connect.
-      await page.getByRole('button').filter({ hasText: finding.message }).click();
       const editor = page.getByRole('textbox', { name: 'Source text editor' });
-      await expect.poll(() => editor.evaluate(node => node.value.slice(node.selectionStart, node.selectionEnd)), { message: 'Evidence selection must finish before refinement.' }).toBe(evidence.text);
-      await page.getByRole('textbox', { name: 'Proposed replacement' }).fill(replacement);
-      await page.getByRole('button', { name: 'Review difference', exact: true }).click();
+      const review = async () => {
+        await page.getByRole('button').filter({ hasText: finding.message }).click();
+        await expect.poll(() => editor.evaluate(node => node.value.slice(node.selectionStart, node.selectionEnd)), { message: 'Evidence selection must finish before refinement.' }).toBe(evidence.text);
+        await page.getByRole('textbox', { name: 'Proposed replacement' }).fill(replacement);
+        await page.getByRole('button', { name: 'Review difference', exact: true }).click();
+      };
+      const write = page.getByRole('checkbox', { name: 'Write this change to the local workspace' });
+      await review();
       await page.getByRole('button', { name: 'Reject', exact: true }).click();
       assert.equal(await readFile(path, 'utf8'), original);
+      // An external edit made during review is refused and kept (stale-source preservation).
       await page.getByRole('button', { name: 'Review difference', exact: true }).click();
-      await page.getByRole('checkbox', { name: 'Write this change to the local workspace' }).check();
+      await write.check();
+      const external = '\nExternal edit during review.\n';
+      await appendFile(path, external);
+      await page.getByRole('button', { name: 'Accept change', exact: true }).click();
+      await expect(page.getByRole('alert')).toContainText('Source changed');
+      assert.equal(await readFile(path, 'utf8'), original + external, 'the stale proposal must not overwrite the external edit');
+      // The operator keeps the edit and reloads explicitly; the same proposal is then reviewed on top of it and applied.
+      page.once('dialog', dialog => dialog.accept());
+      await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+      await expect(editor).toHaveValue(original + external);
+      await review();
+      await write.check();
       await page.getByRole('button', { name: 'Accept change', exact: true }).click();
       await page.getByRole('status').filter({ hasText: 'Change accepted.' }).waitFor({ state: 'attached' });
+      assert.equal(await readFile(path, 'utf8'), original.replace(evidence.text, replacement) + external, 'the approval writes exactly the reviewed line and keeps the external edit');
       const after = await call('analyze_specs');
       assert.notEqual(after.id, before.id);
       assert.ok(after.decisions.some(d => d.path === evidence.path && d.line === evidence.line));
@@ -105,9 +128,14 @@ try {
       assert.equal(changes.head.assessment, after.id);
       assert.equal(changes.head.uncommitted, true, 'the applied change is not committed');
       assert.ok(changes.lines.changed >= 1 && changes.findings.removed.some(f => f.evidence[0].text === evidence.text), 'the applied change is a changed line and its finding is gone');
+      // The common workbench exports the applied work tree: JSON equals the assessment and the ZIP holds the exact bytes.
+      const handoff = await execFileAsync(process.execPath, ['--import', 'tsx', join(repository, 'scripts/qualify-common-handoff.mjs'), root], { cwd: repository, timeout: 120_000, maxBuffer: 10_000_000 });
+      const exported = JSON.parse(handoff.stdout);
+      assert.equal(exported.reportId, after.id);
+      assert.ok(exported.jsonExport && exported.zipExport && exported.externalRequests.length === 0 && exported.pageErrors.length === 0);
       await call('refinement_context', { path: '../escape.md', line: 1, language }, true);
       await call('create_specs', { name: 'Original booking example', purpose: 'Book a room', actors: 'Visitors', behavior: language === 'en' ? 'The system MUST support booking.' : 'El sistema DEBE permitir reservas.', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', language });
-      results.push({ language, client: client.userAgent, skills: projectSkills, tools, evidence: { path: evidence.path, line: evidence.line }, before: before.id, after: after.id, proposalDoesNotWrite: true, rejectionDoesNotWrite: true, workbenchApply: true, exportedReport: true });
+      results.push({ language, client: client.userAgent, skills: projectSkills, tools, evidence: { path: evidence.path, line: evidence.line }, before: before.id, after: after.id, proposalDoesNotWrite: true, rejectionDoesNotWrite: true, staleSourcePreserved: true, workbenchApply: true, exportedReport: true, jsonZipHandoff: exported.output });
     } finally {
       await context.close();
       await new Promise(done => server.close(done));
@@ -115,7 +143,8 @@ try {
     }
   }
   assert.equal(inferenceRequests, 0);
-  const report = { node: process.version, codex: execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim(), platform: `${process.platform}/${process.arch}`, inferenceRequests, results, limits: 'Real Codex app-server + common browser workbench. No desktop UI, agent turn, native VS Code surface or other OS acceptance is established.' };
+  // The runtime the project configuration launched is the built MCP server of this checkout.
+  const report = { node: process.version, codex: execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim(), platform: `${process.platform}/${process.arch}`, runtime: 'dist/mcp.js', sha256: createHash('sha256').update(await readFile(join(repository, 'dist/mcp.js'))).digest('hex'), inferenceRequests, results, limits: 'Real Codex app-server + common browser workbench. No desktop UI, agent turn, native VS Code surface or other OS acceptance is established.' };
   await writeFile(join(run, 'evidence.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ ...report, evidence: join(run, 'evidence.json') }, null, 2));
 } finally { await browser.close(); await new Promise(done => provider.close(done)); }
