@@ -192,3 +192,18 @@ prediction, gate, threshold, seed or label.
 The owner authorized, on 2026-12-08 (asked in the orchestrating session of the post-pilot wave), the two gate-4 labelers of
 [Labelers](#labelers): two new blind Sonnet agent sessions, one packet each, no other model call, on the same terms as H171b.
 Nothing beyond those two calls is authorized.
+
+### Amendment H173-2 (2026-12-08): a per-line bound on expansion, found in the candidate before any gate ran
+
+**Status: recorded after the candidate was built and before any gate, the power check's result or any root output was seen.**
+It adds one bound to R2 and changes no prediction, gate, threshold, seed or label.
+
+The candidate as R2 describes it ran out of memory on a 1 MB tasks line of 80,000 ranges (`FR-1-FR-199 ` repeated): each range is
+within the 200-ID cap, so the line cited about 16 million IDs. The frozen policy bounds one range, not a line. **Added to R2:** the
+expandable ranges of one line cover at most **200 IDs in all**, in line order; a range that would exceed what is left of that budget
+is not expanded (its line cites what B173 cites for it). On that line the candidate now cites 160,197 IDs in about 0.5 s
+(`tests/references.test.ts`). The change report keeps its output (R3): it reads the shared grammar without the budget, as before.
+
+The judge is unchanged: it checks that every added entry is covered by a range on its line, so a range left unexpanded by the budget
+cannot pass as a violation, and the twins (no line covers more than 5 IDs) do not reach the budget. A line that the budget cuts in
+the root set is counted in the report.
