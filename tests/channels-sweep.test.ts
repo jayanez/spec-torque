@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -316,7 +316,7 @@ test('every drift code is raised by its own condition', async () => {
   assert.equal(exitCodeFor(report), 0);
   // Open VSX: the newest version differs from npm.
   const open = clone(recorded['openvsx:present-shape'].body) as Record<string, unknown>;
-  Object.assign(open, { version: '0.3.1', preRelease: false });
+  Object.assign(open, { namespace: 'jayanez', name: 'spectorque', version: '0.3.1', preRelease: false });
   report = await run({ [OPEN_VSX]: answer(200, open) });
   assert.ok(codes(report).includes('openvsx-latest-differs-from-npm'));
 });
@@ -346,10 +346,10 @@ test('contradictory or incomplete answers are unexpected, not a quiet absence', 
     { [recorded['github:releases'].url]: answer(404, { message: 'Not Found' }) },
     { [recorded['github:latest'].url]: answer(404, { message: 'Not Found' }), [recorded['github:releases'].url]: answer(200, [release('v0.3.2')]) },
     { [recorded['github:latest'].url]: answer(200, release('v9.9.9')) },
-    { 'https://open-vsx.org/api/jayanez': answer(404, { error: 'not found' }), [OPEN_VSX]: answer(200, { ...(recorded['openvsx:present-shape'].body as object), preRelease: false }) },
+    { 'https://open-vsx.org/api/jayanez': answer(404, { error: 'not found' }), [OPEN_VSX]: answer(200, { ...(recorded['openvsx:present-shape'].body as object), namespace: 'jayanez', name: 'spectorque', preRelease: false }) },
     { 'https://open-vsx.org/api/jayanez': answer(200, { verified: 'yes' }) },
     { [recorded['mcp:versions'].url]: answer(200, { servers: [] }) },
-    { [recorded['mcp:versions'].url]: answer(200, { servers: [{ server: { version: '0.3.2' }, _meta: { [official]: { status: 'active', isLatest: false } } }] }) },
+    { [recorded['mcp:versions'].url]: answer(200, { servers: [{ server: { name: 'io.github.jayanez/spectorque', version: '0.3.2' }, _meta: { [official]: { status: 'active', isLatest: false } } }] }) },
     { [`POST ${VSX_QUERY}`]: answer(200, vsxBody([])) },
     { [`POST ${VSX_QUERY}`]: answer(200, vsxBody([{ version: '0.3.2' }])) },
     { [`POST ${VSX_QUERY}`]: answer(200, vsxBody([{ version: '0.3.2', properties: 'x' }])) },
@@ -403,11 +403,11 @@ test('a request that never answers ends as unreachable at the timeout, and a ret
   }) as typeof fetch;
   const started = Date.now();
   const keepAlive = setTimeout(() => undefined, 10_000); // AbortSignal.timeout does not hold the event loop open; a real socket does
-  const report = await runSweep({ fetch: hanging, expectedVersion: '0.3.2', attempts: 2, retryDelayMs: 60, timeoutMs: 30 }).finally(() => clearTimeout(keepAlive));
+  const report = await runSweep({ fetch: hanging, expectedVersion: '0.3.2', attempts: 2, retryDelayMs: 200, timeoutMs: 10 }).finally(() => clearTimeout(keepAlive));
   const pi = report.channels.npm.packages.find(p => p.name === 'pi-spectorque')!;
   assert.equal(pi.status, 'unreachable');
   assert.match(pi.detail ?? '', /timed out|abort/iu);
-  assert.ok(Date.now() - started >= 60, 'the retry waited for retryDelayMs');
+  assert.ok(Date.now() - started >= 200, 'the retry waited for retryDelayMs');
 });
 
 test('a failing npm package does not hide the others, and the report names every unreadable one', async () => {
@@ -472,6 +472,9 @@ test('the workflow is read-only and never hides a failed sweep', async () => {
   assert.doesNotMatch(code, /\bsecrets\b|id-token|environment:|pull_request_target|continue-on-error/u);
   assert.doesNotMatch(code, /\b(?:curl|wget|vsce|ovsx|mcp-publisher|gh)\b|git (?:push|tag|commit|config)|npm (?:publish|dist-tag|login|token)/u);
   assert.match(code, /persist-credentials: false/u);
+  for (const path of ['.github/workflows/channels-sweep.yml', 'scripts/channels-sweep.mts', 'tests/channels-sweep.test.ts', 'tests/fixtures/channels/**']) assert.ok(code.includes(`- '${path}'`), `pull_request path ${path}`);
+  assert.match(code, /timeout-minutes: \d+/u);
+  assert.match(code, /node scripts\/channels-sweep\.mts "\$\{args\[@\]\}"/u);
   assert.doesNotMatch(code, /GH_TOKEN|GITHUB_TOKEN|github\.token/u); // least privilege: the sweep reads public data unauthenticated
   // Expressions only in concurrency, env and the manual input: never interpolated into a script.
   const expressions = lines.filter(line => line.includes('${{'));
@@ -487,7 +490,7 @@ test('the workflow is read-only and never hides a failed sweep', async () => {
 test('review fixes: truncation without a latest marker, a stalled 404 body, a release race and pre-release ordering', async () => {
   // MCP Registry: the latest marker may sit on a page that was not read. That is truncation, not a changed API.
   const official = 'io.modelcontextprotocol.registry/official';
-  const page = { servers: [{ server: { version: '0.3.1' }, _meta: { [official]: { status: 'active', isLatest: false } } }], metadata: { nextCursor: 'next' } };
+  const page = { servers: [{ server: { name: 'io.github.jayanez/spectorque', version: '0.3.1' }, _meta: { [official]: { status: 'active', isLatest: false } } }], metadata: { nextCursor: 'next' } };
   let report = await runSweep(options({}, { [recorded['mcp:versions'].url]: answer(200, page) }).args);
   assert.equal(report.channels.mcpRegistry.status, 'ok');
   assert.deepEqual(codes(report).filter(code => code.startsWith('mcp')), ['mcp-versions-truncated']);
@@ -513,4 +516,96 @@ test('review fixes: truncation without a latest marker, a stalled 404 body, a re
   const body = vsxBody([{ version: '0.3.2-1', properties: [] }, { version: '0.3.2', properties: [] }]);
   report = await runSweep(options({}, { [`POST ${VSX_QUERY}`]: answer(200, body) }).args);
   assert.equal(report.channels.vscodeMarketplace.latestStable, '0.3.2');
+});
+
+test('a second request that fails is never hidden by the first channel answer', async () => {
+  // Open VSX: extension 404, namespace 503. GitHub: list fine, /releases/latest 503 or 403.
+  let report = await runSweep(options({}, { 'https://open-vsx.org/api/jayanez': answer(503, 'down') }).args);
+  assert.equal(report.channels.openVsx.status, 'unreachable');
+  assert.equal(exitCodeFor(report), 2);
+  const htmlNamespace = (async (input: string | URL | Request, init?: RequestInit) => (String(input) === 'https://open-vsx.org/api/jayanez'
+    ? new Response('<html>maintenance</html>') : fakeFetch({ [OPEN_VSX]: answer(503, 'down') }).fetch(input, init))) as typeof fetch;
+  report = await runSweep({ fetch: htmlNamespace, expectedVersion: '0.3.2', attempts: 1, retryDelayMs: 0 });
+  assert.equal(report.channels.openVsx.status, 'unreachable', 'unreachable outranks unexpected');
+  assert.match(report.channels.openVsx.detail ?? '', /503.*not JSON/s, 'both causes are kept');
+  for (const status of [503, 429, 403]) {
+    report = await runSweep(options({}, { [recorded['github:latest'].url]: answer(status, 'x') }).args);
+    assert.equal(report.channels.github.status, 'unreachable', String(status));
+    assert.match(report.channels.github.detail ?? '', new RegExp(String(status)));
+  }
+});
+
+test('an unreadable channel raises no drift about itself, and the summary says it was not read', async () => {
+  const outages: [string, string, Handler][] = [
+    ['mcpRegistry', 'mcp', answer(503, 'x')], ['github', 'github', new TypeError('fetch failed')], ['vscodeMarketplace', 'vscode', answer(200, { results: [] })], ['openVsx', 'openvsx', new TypeError('fetch failed')],
+  ];
+  const urls: Record<string, string> = { mcpRegistry: recorded['mcp:versions'].url, github: recorded['github:releases'].url, vscodeMarketplace: `POST ${VSX_QUERY}`, openVsx: OPEN_VSX };
+  for (const [channel, prefix, handler] of outages) {
+    const report = await runSweep(options({}, { [urls[channel]]: handler }).args);
+    assert.deepEqual(report.findings.filter(f => f.code.startsWith(prefix)), [], channel);
+    const summary = renderSummary(report);
+    assert.match(summary, /Not read: no listing data/);
+    assert.match(summary, /Drift was not computed for: /);
+    assert.match(summary, /### Channels that could not be read/);
+  }
+});
+
+test('npm cross-checks ignore failed packages, and a missing reference says the comparison was skipped', async () => {
+  let report = await runSweep(options({}, { [recorded['npm:pi-spectorque'].url]: answer(503, 'x') }).args);
+  assert.ok(!codes(report).includes('npm-packages-disagree'));
+  assert.ok(!codes(report).includes('npm-latest-differs-from-repo'));
+  report = await runSweep(options({}, { [recorded['npm:spectorque-codex'].url]: answer(200, { next: '0.3.2' }) }).args);
+  assert.match(report.findings.find(f => f.code === 'npm-latest-differs-from-repo')!.message, /latest is missing/);
+  assert.ok(codes(report).includes('npm-packages-disagree'));
+  // The reference package is down while the registry lists 0.3.1: no comparison, and a finding that says so.
+  const old = clone(recorded['mcp:versions'].body) as { servers: { server: { version: string }; _meta: Record<string, { isLatest: boolean }> }[] };
+  old.servers.forEach(entry => { entry._meta['io.modelcontextprotocol.registry/official'].isLatest = entry.server.version === '0.3.1'; });
+  report = await runSweep(options({}, { [recorded['npm:spectorque'].url]: answer(503, 'x'), [recorded['mcp:versions'].url]: answer(200, old) }).args);
+  assert.ok(!codes(report).includes('mcp-latest-differs-from-npm'));
+  assert.ok(codes(report).includes('npm-reference-missing'));
+  // An absent package is reported once.
+  report = await runSweep(options({}, { [recorded['npm:pi-spectorque'].url]: recorded['npm:missing'] }).args);
+  assert.deepEqual(codes(report).filter(code => code.startsWith('npm')), ['npm-package-absent']);
+});
+
+test('pre-release suffixes order as semver identifiers', async () => {
+  const stable = async (...versions: string[]) => (await runSweep(options({}, { [`POST ${VSX_QUERY}`]: answer(200, vsxBody(versions.map(version => ({ version, properties: [] })))) }).args)).channels.vscodeMarketplace.latestStable;
+  assert.equal(await stable('0.3.2-9', '0.3.2-10'), '0.3.2-10');
+  assert.equal(await stable('0.3.2-rc.2', '0.3.2-rc.10'), '0.3.2-rc.10');
+  assert.equal(await stable('0.3.2-rc.1', '0.3.2-1'), '0.3.2-rc.1', 'words sort above numbers');
+  assert.equal(await stable('0.3.2-rc', '0.3.2-rc.1'), '0.3.2-rc.1', 'a longer list sorts above its prefix');
+  assert.equal(await stable('0.3.2+build.5', '0.3.1'), '0.3.2+build.5');
+});
+
+test('the answer must be this server, this extension and this namespace', async () => {
+  const official = 'io.modelcontextprotocol.registry/official';
+  const other = { servers: [{ server: { name: 'io.github.someone/else', version: '0.3.2' }, _meta: { [official]: { status: 'active', isLatest: true } } }] };
+  assert.equal((await runSweep(options({}, { [recorded['mcp:versions'].url]: answer(200, other) }).args)).channels.mcpRegistry.status, 'unexpected');
+  const open = { ...(recorded['openvsx:present-shape'].body as object), version: '0.3.2', preRelease: false };
+  assert.equal((await runSweep(options({}, { [OPEN_VSX]: answer(200, open) }).args)).channels.openVsx.status, 'unexpected', 'redhat.java is not jayanez.spectorque');
+  const mislabeled = { ...open, namespace: 'jayanez', name: 'spectorque' };
+  for (const bad of [{ version: '0.3.2<b>' }, { preRelease: 'false' }]) {
+    assert.equal((await runSweep(options({}, { [OPEN_VSX]: answer(200, { ...mislabeled, ...bad }) }).args)).channels.openVsx.status, 'unexpected', JSON.stringify(bad));
+  }
+  const body = vsxBody([{ version: '0.3.2', properties: [{ key: pre[0].key }] }]);
+  assert.equal((await runSweep(options({}, { [`POST ${VSX_QUERY}`]: answer(200, body) }).args)).channels.vscodeMarketplace.status, 'unexpected');
+});
+
+test('rate limits are named, and the CLI rejects empty values and a symlinked entry path still runs', async () => {
+  const limited = Object.assign(answer(403, { message: 'API rate limit exceeded' }), {});
+  const wrapped = (async (input: string | URL | Request, init?: RequestInit) => (String(input) === recorded['github:releases'].url
+    ? new Response('{}', { status: limited.status, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1796370111' } })
+    : fakeFetch().fetch(input, init))) as typeof fetch;
+  const report = await runSweep({ fetch: wrapped, expectedVersion: '0.3.2', attempts: 1, retryDelayMs: 0 });
+  assert.match(report.channels.github.detail ?? '', /HTTP 403, rate limit used up, resets 2026-12-0\dT/);
+  const base = { fetch: fakeFetch().fetch, attempts: 1, retryDelayMs: 0 };
+  assert.equal(await main(['--json', ''], base), 1);
+  assert.equal(await main(['--bogus', 'x'], base), 1);
+  assert.equal(await main(['--expected-version', '1.2'], base), 1);
+  assert.equal(await main(['--expected-version', '1.2.3-rc.1'], base), 1);
+  assert.equal(await main([], { ...base, env: { GH_TOKEN: '' } }), 0);
+  const dir = await mkdtemp(join(tmpdir(), 'sweep-'));
+  await symlink(process.cwd(), join(dir, 'checkout'));
+  const run = spawnSync(process.execPath, [join(dir, 'checkout', 'scripts', 'channels-sweep.mts'), '--bogus'], { encoding: 'utf8' });
+  assert.equal(run.status, 1, 'the entry point ran through the symlink: ' + run.stderr);
 });

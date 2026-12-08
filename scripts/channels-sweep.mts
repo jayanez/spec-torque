@@ -3,9 +3,10 @@
 // report and a Markdown summary, and flags drift as information. A channel it cannot read is reported as
 // `unreachable` (or `unexpected` when the answer has the wrong shape) and the run exits 2: never a silent pass.
 // Usage: node scripts/channels-sweep.mts [--json file] [--summary file] [--expected-version x.y.z]
+import { realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const NPM_PACKAGES = ['spectorque', 'spectorque-claude', 'spectorque-codex', 'opencode-spectorque', 'pi-spectorque'] as const;
 const MCP_NAME = 'io.github.jayanez/spectorque';
@@ -74,6 +75,15 @@ function describeError(error: unknown) {
   return `${text}${cause}`;
 }
 
+/** `HTTP 403`, with what GitHub or npm say about a rate limit, so an hourly limit does not look like an outage. */
+function httpDetail(response: Response) {
+  const remaining = response.headers.get('x-ratelimit-remaining');
+  const reset = Number(response.headers.get('x-ratelimit-reset'));
+  const retry = response.headers.get('retry-after');
+  const limited = remaining === '0' ? `, rate limit used up${reset > 0 ? `, resets ${new Date(reset * 1000).toISOString()}` : ''}` : retry && /^\d{1,6}$/u.test(retry) ? `, retry after ${retry} s` : '';
+  return `HTTP ${response.status}${limited}`;
+}
+
 /** A 404 means `absent` only when the body is JSON, as the registries answer; an HTML page or an empty body is `unexpected`. */
 async function request(context: Context, url: string, init: RequestInit = {}, notFound: 'absent' | 'unexpected' = 'absent'): Promise<Outcome> {
   const headers = new Headers(init.headers);
@@ -85,13 +95,13 @@ async function request(context: Context, url: string, init: RequestInit = {}, no
     if (attempt > 1) await delay(context.retryDelayMs);
     try {
       const response = await context.fetch(url, { ...init, headers, signal: AbortSignal.timeout(context.timeoutMs) });
-      if (response.status >= 500 || response.status === 429) { failure = `HTTP ${response.status}`; await response.body?.cancel(); continue; }
+      if (response.status >= 500 || response.status === 429) { failure = httpDetail(response); await response.body?.cancel(); continue; }
       if (response.status === 404) {
         if (notFound === 'unexpected') { await response.body?.cancel(); return unexpected('HTTP 404 from an endpoint that answers 200 for a missing item'); }
         const body = await response.text(); // a stalled or reset body is an outage: it reaches the retry loop below
         try { JSON.parse(body); return { kind: 'absent' }; } catch { return unexpected('HTTP 404 without a JSON error body'); }
       }
-      if (!response.ok) { await response.body?.cancel(); return { kind: 'unreachable', detail: `HTTP ${response.status}` }; }
+      if (!response.ok) { await response.body?.cancel(); return { kind: 'unreachable', detail: httpDetail(response) }; }
       const text = await response.text();
       try { return { kind: 'ok', body: JSON.parse(text) }; } catch { return unexpected('the response is not JSON'); }
     } catch (error) {
@@ -104,6 +114,12 @@ async function request(context: Context, url: string, init: RequestInit = {}, no
 const ORDER: Status[] = ['ok', 'absent', 'unexpected', 'unreachable'];
 const worst = (statuses: Status[]): Status => statuses.reduce((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), 'ok');
 const failed = (outcome: Outcome): outcome is Extract<Outcome, { kind: 'unreachable' | 'unexpected' }> => outcome.kind === 'unreachable' || outcome.kind === 'unexpected';
+/** One status and one detail for several requests of a channel: unreachable outranks unexpected, and no cause is lost. */
+function joinFailures(outcomes: Outcome[]): { status: 'unreachable' | 'unexpected'; detail: string } | undefined {
+  const failures = outcomes.filter(failed);
+  if (failures.length === 0) return undefined;
+  return { status: failures.some(f => f.kind === 'unreachable') ? 'unreachable' : 'unexpected', detail: failures.map(f => f.detail).join('; ') };
+}
 const safeVersion = (value: unknown): value is string => typeof value === 'string' && VERSION.test(value);
 
 /** Compares dotted numeric versions; a pre-release suffix (`0.3.2-1`) sorts below its release, as in semver. */
@@ -118,7 +134,17 @@ function compareVersions(a: string, b: string) {
     if (difference) return difference;
   }
   if (x.pre === y.pre) return 0;
-  return x.pre === '' ? 1 : y.pre === '' ? -1 : x.pre < y.pre ? -1 : 1;
+  if (x.pre === '' || y.pre === '') return x.pre === '' ? 1 : -1;
+  // Dot-separated identifiers: numbers compare as numbers and sort below words, a shorter list sorts below a longer one.
+  const [p, q] = [x.pre.split('.'), y.pre.split('.')];
+  for (let i = 0; i < Math.min(p.length, q.length); i++) {
+    if (p[i] === q[i]) continue;
+    const [m, n] = [/^\d+$/u.test(p[i]), /^\d+$/u.test(q[i])];
+    if (m && n) return Number(p[i]) - Number(q[i]);
+    if (m !== n) return m ? -1 : 1;
+    return p[i] < q[i] ? -1 : 1;
+  }
+  return p.length - q.length;
 }
 const highest = (versions: string[]) => versions.reduce<string | null>((best, version) => (best === null || compareVersions(version, best) > 0 ? version : best), null);
 
@@ -148,8 +174,8 @@ async function sweepMcp(context: Context): Promise<Report['channels']['mcpRegist
   for (const entry of body.servers) {
     const server = isRecord(entry) && isRecord(entry.server) ? entry.server : undefined;
     const meta = isRecord(entry) && isRecord(entry._meta) && isRecord(entry._meta[MCP_META]) ? entry._meta[MCP_META] : undefined;
-    if (!server || !meta || !safeVersion(server.version) || typeof meta.status !== 'string' || typeof meta.isLatest !== 'boolean') {
-      return { ...base, status: 'unexpected', detail: 'a version entry lacks server.version or the official status metadata' };
+    if (!server || !meta || server.name !== MCP_NAME || !safeVersion(server.version) || typeof meta.status !== 'string' || typeof meta.isLatest !== 'boolean') {
+      return { ...base, status: 'unexpected', detail: 'a version entry is not this server or lacks server.version or the official status metadata' };
     }
     versions.push({ version: server.version, status: meta.status.slice(0, 40), isLatest: meta.isLatest });
   }
@@ -177,8 +203,8 @@ async function readGithub(context: Context): Promise<GithubResult & { contradict
   const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   const root = `https://api.github.com/repos/${REPOSITORY}/releases`;
   const [list, latest] = await Promise.all([request(context, `${root}?per_page=100`, { headers }), request(context, `${root}/latest`, { headers })]);
-  const problem = [list, latest].find(failed);
-  if (problem) return { ...base, status: problem.kind, detail: problem.detail };
+  const problem = joinFailures([list, latest]);
+  if (problem) return { ...base, ...problem };
   if (list.kind === 'absent') return { ...base, status: 'unexpected', detail: 'the repository answered 404 for its own releases' };
   if (list.kind !== 'ok' || !Array.isArray(list.body)) return { ...base, status: 'unexpected', detail: 'the releases list is not an array' };
   const releases: typeof base.releases = [];
@@ -233,7 +259,10 @@ async function sweepMarketplace(context: Context): Promise<Report['channels']['v
       // Without the property list a pre-release would read as stable.
       return { ...base, status: 'unexpected', detail: 'a version entry lacks a usable version or properties list' };
     }
-    const pre = entry.properties.some(p => isRecord(p) && p.key === PRE_RELEASE_PROPERTY && p.value === 'true');
+    if (!entry.properties.every(p => isRecord(p) && typeof p.key === 'string' && typeof p.value === 'string')) {
+      return { ...base, status: 'unexpected', detail: 'a version property is not a key and value pair' };
+    }
+    const pre = entry.properties.some(p => p.key === PRE_RELEASE_PROPERTY && p.value === 'true');
     byVersion.set(entry.version, (byVersion.get(entry.version) ?? false) || pre);
   }
   const versions = [...byVersion].map(([version, preRelease]) => ({ version, preRelease }));
@@ -249,8 +278,8 @@ async function sweepOpenVsx(context: Context): Promise<Report['channels']['openV
   const base = { extension: `${EXTENSION.publisher}/${EXTENSION.name}`, namespaceVerified: null as boolean | null };
   const root = 'https://open-vsx.org/api';
   const [extension, namespace] = await Promise.all([request(context, `${root}/${EXTENSION.publisher}/${EXTENSION.name}`), request(context, `${root}/${EXTENSION.publisher}`)]);
-  const problem = [extension, namespace].find(failed);
-  if (problem) return { ...base, status: problem.kind, detail: problem.detail };
+  const problem = joinFailures([extension, namespace]);
+  if (problem) return { ...base, ...problem };
   let namespaceVerified: boolean | null = null;
   if (namespace.kind === 'ok') {
     if (!isRecord(namespace.body) || typeof namespace.body.verified !== 'boolean') return { ...base, status: 'unexpected', detail: 'the namespace answer has no boolean verified field' };
@@ -259,8 +288,8 @@ async function sweepOpenVsx(context: Context): Promise<Report['channels']['openV
   if (extension.kind === 'absent') return { ...base, namespaceVerified, status: 'absent', detail: namespace.kind === 'absent' ? 'extension not found; namespace not found' : 'extension not found' };
   if (namespace.kind === 'absent') return { ...base, status: 'unexpected', detail: 'the extension exists but its namespace answered 404' };
   const body = extension.kind === 'ok' ? extension.body : undefined;
-  if (!isRecord(body) || !safeVersion(body.version) || typeof body.preRelease !== 'boolean') {
-    return { ...base, namespaceVerified, status: 'unexpected', detail: 'the extension answer lacks a usable version or a boolean preRelease' };
+  if (!isRecord(body) || body.namespace !== EXTENSION.publisher || body.name !== EXTENSION.name || !safeVersion(body.version) || typeof body.preRelease !== 'boolean') {
+    return { ...base, namespaceVerified, status: 'unexpected', detail: 'the extension answer is not this extension or lacks a usable version or a boolean preRelease' };
   }
   return { ...base, namespaceVerified, status: 'ok', version: body.version, preRelease: body.preRelease };
 }
@@ -280,6 +309,7 @@ function findDrift(report: Report): Finding[] {
   if (latests.size > 1) add('npm', 'npm-packages-disagree', `The five packages do not share one latest: ${[...latests].join(', ')}.`);
 
   const reference = npm.packages.find(p => p.name === 'spectorque' && p.status === 'ok')?.latest;
+  if (reference === undefined) add('npm', 'npm-reference-missing', 'The npm latest of spectorque is unavailable, so the other channels were not compared with it.');
   const differs = (value: string | null | undefined, subject: string) => (reference !== undefined && value && value !== reference ? `${subject} is ${value}, npm latest is ${reference}.` : undefined);
 
   if (mcp.status === 'absent') add('mcpRegistry', 'mcp-server-absent', `${mcp.name} is not listed in the MCP Registry.`);
@@ -362,14 +392,17 @@ export function renderSummary(report: Report): string {
     lines.push('### Channels that could not be read', '', table(['Channel', 'Status', 'Detail'], report.problems.map(p => [CHANNEL_LABEL[p.channel], p.status, p.detail])), '');
   }
   const section = (title: string, status: Status, detail: string | undefined, body: string[]) => {
-    lines.push(`### ${title}`, '', `Status: ${status}${detail ? ` (${md(detail)})` : ''}`, '', ...body, '');
+    const unread = status === 'unreachable' || status === 'unexpected';
+    lines.push(`### ${title}`, '', `Status: ${status}${detail ? ` (${md(detail)})` : ''}`, '', ...(unread ? ['Not read: no listing data is shown for this channel.'] : body), '');
   };
   section('npm', npm.status, undefined, [table(['Package', 'Status', 'latest', 'next'], npm.packages.map(p => [p.name, p.status === 'ok' ? 'ok' : `${p.status}${p.detail ? `: ${p.detail}` : ''}`, p.latest ?? '', p.next ?? '']))]);
   section('MCP Registry', mcp.status, mcp.detail, [mcp.name, '', table(['Version', 'Status', 'Latest'], mcp.versions.map(v => [v.version, v.status, v.isLatest ? 'yes' : '']))]);
   section('GitHub releases', github.status, github.detail, [`Latest stable release: ${github.latestStable ? md(github.latestStable) : 'none'}`, '', table(['Tag', 'Pre-release', 'Draft', 'Published'], github.releases.slice(0, 10).map(r => [r.tag, yesNo(r.prerelease), yesNo(r.draft), r.publishedAt ?? '']))]);
   section('VS Code Marketplace', vsc.status, vsc.detail, [`${vsc.extension}: latest stable ${vsc.latestStable ?? 'none'}, latest pre-release ${vsc.latestPreRelease ?? 'none'}`, '', table(['Version', 'Channel'], vsc.versions.map(v => [v.version, v.preRelease ? 'pre-release' : 'stable']))]);
   section('Open VSX', openVsx.status, openVsx.detail, [table(['Extension', 'Version', 'Pre-release', 'Namespace verified'], [[openVsx.extension, openVsx.version ?? 'not listed', yesNo(openVsx.preRelease), yesNo(openVsx.namespaceVerified)]])]);
-  lines.push('### Informational drift', '', ...(report.findings.length ? report.findings.map(f => `- \`${f.code}\` (${CHANNEL_LABEL[f.channel]}): ${md(f.message)}`) : ['None.']), '');
+  lines.push('### Informational drift', '', ...(report.findings.length ? report.findings.map(f => `- \`${f.code}\` (${CHANNEL_LABEL[f.channel]}): ${md(f.message)}`) : ['None.']));
+  if (report.problems.length) lines.push('', `Drift was not computed for: ${report.problems.map(p => CHANNEL_LABEL[p.channel]).join(', ')}.`);
+  lines.push('');
   return lines.join('\n');
 }
 
@@ -381,7 +414,7 @@ export async function main(argv: string[], dependencies: MainDependencies = {}):
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i];
     const value = argv[i + 1];
-    if (!['--json', '--summary', '--expected-version'].includes(flag) || value === undefined || value.startsWith('--')) { console.error(usage); return 1; }
+    if (!['--json', '--summary', '--expected-version'].includes(flag) || !value || value.startsWith('--')) { console.error(usage); return 1; }
     values[flag] = value;
   }
   const expected = values['--expected-version'] ?? JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -390,7 +423,7 @@ export async function main(argv: string[], dependencies: MainDependencies = {}):
   const report = await runSweep({ ...dependencies, expectedVersion: expected, githubToken: env.GH_TOKEN || env.GITHUB_TOKEN || undefined });
   const summary = renderSummary(report);
   for (const [flag, content] of [['--json', `${JSON.stringify(report, null, 2)}\n`], ['--summary', summary]] as const) {
-    if (!values[flag]) continue;
+    if (values[flag] === undefined) continue;
     await mkdir(dirname(values[flag]), { recursive: true });
     await writeFile(values[flag], content);
   }
@@ -398,6 +431,7 @@ export async function main(argv: string[], dependencies: MainDependencies = {}):
   return exitCodeFor(report);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Real paths on both sides: a symlinked checkout or /tmp alias must not turn the entry point into a silent no-op.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = await main(process.argv.slice(2));
 }
