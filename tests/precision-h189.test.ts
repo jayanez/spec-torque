@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { analyze, classifyArtifact, ENGINE_VERSION, presentation, selectFeature } from '../src/core.js';
 import type { Assessment } from '../src/core.js';
 import { discoverWorkspace } from '../src/node/workspace.js';
+import { indexWorkspace } from '../src/node/scope.js';
 import { definedBy, judgeFeature, outsideDefinitions, OUTSIDE, UNDEFINED, type Doc } from '../scripts/precision/h189-judge.js';
 
 // H189 (#189): a reference defined outside the analyzed scope says where (docs/precision-h189.md). Frozen with the B189 pin:
@@ -104,4 +105,20 @@ test('the defined-outside-scope finding carries exactly its template params and 
   assert.equal(finding.message, 'Reference RF-032 has no definition in this scope; it is defined outside it, at specs/002-platform/spec.md:6.');
   const spanish = presentation('es').findingText(finding);
   assert.match(spanish, /La referencia RF-032 no tiene definición en este ámbito; está definida fuera de él, en specs\/002-platform\/spec\.md:6\./u);
+});
+
+test('the node layer reads no definition from an outside document over 1 MB or gone since indexing', { skip: onBaseline ? 'H189 candidate only' : false }, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-h189-limits-'));
+  try {
+    const put = async (path: string, content: string) => { await mkdir(join(root, dirname(path)), { recursive: true }); await writeFile(join(root, path), content); };
+    await put('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST log.\n');
+    await put('specs/001-a/plan.md', '# Plan\n\n- Reuse FR-032 and FR-033.\n');
+    await put('specs/002-b/spec.md', '# B\n\n- FR-032: The system MUST limit.\n' + 'x'.repeat(1_000_001));
+    await put('specs/003-c/spec.md', '# C\n\n- FR-033: The system MUST export.\n');
+    const index = await indexWorkspace(root);
+    await rm(join(root, 'specs/003-c/spec.md'));
+    const set = await discoverWorkspace(root, { feature: 'specs/001-a' }, index);
+    assert.equal(set.outside, undefined);
+    assert.deepEqual((await analyze(set)).findings.filter(f => f.practiceId === 'I2.3').map(f => f.code), [UNDEFINED, UNDEFINED]);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
