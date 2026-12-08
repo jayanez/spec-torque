@@ -30,7 +30,7 @@ async function folder(name: string): Promise<ArtifactSet> {
  */
 export const spanishLine = (line: string) => line
   .replace(/^Finding (\d+) of (\d+)/, 'Hallazgo $1 de $2').replace(/^Evidence: /, 'Evidencia: ').replace(/^Fix: /, 'Corrección: ')
-  .replace(/^Incomplete assessment/, 'Evaluación incompleta').replace(/ \(highest reachable (\d+)\)/, ' (máximo alcanzable $1)').replace(/ (\d+) findings?/, (_, n) => ` ${n} hallazgo${n === '1' ? '' : 's'}`)
+  .replace(/^Incomplete assessment/, 'Evaluación incompleta').replace(/ \(highest reachable ([\d.]+)\)/, ' (máximo alcanzable $1)').replace(/ (\d+) findings?/, (_, n) => ` ${n} hallazgo${n === '1' ? '' : 's'}`)
   .replace(/ (\d+) recognized decision markers?/, (_, n) => n === '1' ? ' 1 marcador de decisión reconocido' : ` ${n} marcadores de decisión reconocidos`).replace(/ · engine /, ' · motor ');
 
 /** The 98b fields (#98), additive: the golden files hold the output without them. */

@@ -95,7 +95,9 @@ async function trust(workspace) {
 const evidence = { zip: relative(process.cwd(), zip), sha256, claude: version, node: process.version, platform: `${process.platform}/${process.arch}`, osRelease: release(), profile: isolated ? 'isolated' : 'operator', modelPrompts: 0, cases: [], trustDialogs: [] };
 const record = (name, details = {}) => { evidence.cases.push({ name, ...details }); console.log((details.skipped ? '- ' : '✓ ') + name); };
 
-const cols = 186, rows = 48;
+// 60 rows: the pane draws one bar per dimension (#172), 10 more rows than the single dimensions line, and the pane's last
+// controls (the workbench address) must stay on screen. The checks are unchanged.
+const cols = 186, rows = 60;
 // The trust dialog also draws a ❯ cursor, so it is recognised by its header as well as its option.
 const trustPrompt = /Accessing workspace|Quick safety check|trust this folder/i, trustYes = /❯\s*(?:\d+\.\s*)?Yes, I trust this folder/;
 // Pane text wraps at narrow widths, so plain markers are compared without whitespace.
