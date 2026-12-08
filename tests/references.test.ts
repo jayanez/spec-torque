@@ -57,3 +57,10 @@ test('a range of a family the specification does not use is not a citation (H8, 
   assert.deepEqual(a.traceability, []);
   assert.deepEqual(a.findings.filter(f => f.practiceId === 'I2.3'), []);
 });
+
+test('the budget counts every ID a range covers, endpoints included, and admits a range that fits exactly', () => {
+  const sizes = (text: string) => idRanges(text, analysisRanges, 200).map(r => r.covered.length);
+  assert.deepEqual(sizes('FR-1-FR-100 FR-200-FR-299'), [100, 100]);
+  assert.deepEqual(sizes('FR-1-FR-100 FR-200-FR-300'), [100, 0]);
+  assert.deepEqual(sizes('FR-1-FR-100 FR-200-FR-299 FR-400-FR-401'), [100, 100, 0]);
+});
