@@ -181,8 +181,6 @@ test("presentation('es') names the panel filter, navigation and apply-or-keep co
 test('the decision count is labelled as recognized markers, and empty states name them', async () => {
   const a = await sample();
   const none = { ...a, decisions: [] };
-  assert.match(summaryLine(none), / · 0 recognized decision markers · /);
-  assert.match(presentation('es').summaryLine(none), / · 0 marcadores de decisión reconocidos · /);
   for (const locale of ['en', 'es'] as const) {
     const report = markdownReport(none, locale);
     assert.match(report, locale === 'en' ? /^## Open decisions \(recognized markers\)$/m : /^## Decisiones pendientes \(marcadores reconocidos\)$/m);

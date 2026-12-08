@@ -305,7 +305,7 @@ node dist/cli.js mcp
 
 **What changed since a revision.** `spectorque changes --base <rev> [--feature id | --path prefix…] [--json]` (MCP `verify_changes`) compares a scope of the work tree with the merge-base of `HEAD` and `<rev>`. It lists the requirement and task definitions that changed (`FR-`, `NFR-`, `REQ-`, `SC-`, `T`), each unchanged line that still cites one of them as a yes/no check, and the findings that appeared or disappeared. It checks textual citations only and judges nothing; the output says so every time. Without a scope it reads the whole work tree when that fits one read. [How it works](docs/architecture.md#change-report)
 
-For CI, opt into policies such as `--require-complete`, `--fail-on-open` or `--min 18`. Choose a minimum at or below the reachable 20; a higher one can never pass. An unknown total fails the minimum-score check. Use `npm run check` and `npm run package:integrations` to verify a source checkout.
+For CI, opt into policies such as `--require-complete`, `--fail-on-open` (fails on recognized decision markers: lines marked `NEEDS CLARIFICATION` or `PENDIENTE DE ACLARAR`) or `--min 18`. Choose a minimum at or below the reachable 20; a higher one can never pass. An unknown total fails the minimum-score check. Use `npm run check` and `npm run package:integrations` to verify a source checkout.
 
 [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Roadmap](docs/roadmap.md) · [Contributing](CONTRIBUTING.md) · [Español](docs/es.md)
 

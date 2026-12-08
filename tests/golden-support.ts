@@ -3,9 +3,12 @@
  * scripts/capture-golden.ts writes fixtures/golden/98b.json from the tree it runs on (captured from engine 0.1.22
  * before any 98b change); tests/golden.test.ts requires every later commit to reproduce it.
  */
+import { readFileSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ENGINE_VERSION } from '../src/core/analyze.js';
+import { PRODUCT_VERSION } from '../src/version.js';
 import { analyze, buildArtifacts, clarifyE12, classifyArtifact, markdownReport } from '../src/core.js';
 import { dimensionsLine, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine } from '../src/core/presentation.js';
 import { dimensionLines, terminalSummary } from '../src/integration.js';
@@ -29,6 +32,19 @@ export const spanishLine = (line: string) => line
   .replace(/^Finding (\d+) of (\d+)/, 'Hallazgo $1 de $2').replace(/^Evidence: /, 'Evidencia: ').replace(/^Fix: /, 'Corrección: ')
   .replace(/^Incomplete assessment/, 'Evaluación incompleta').replace(/ \(highest reachable (\d+)\)/, ' (máximo alcanzable $1)').replace(/ (\d+) findings?/, (_, n) => ` ${n} hallazgo${n === '1' ? '' : 's'}`)
   .replace(/ (\d+) recognized decision markers?/, (_, n) => n === '1' ? ' 1 marcador de decisión reconocido' : ` ${n} marcadores de decisión reconocidos`).replace(/ · engine /, ' · motor ');
+
+/** The 98b fields (#98), additive: the golden files hold the output without them. */
+const ADDED = new Set(['code', 'params', 'reasonCode', 'reasonParams']);
+export const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([k]) => !ADDED.has(k)).map(([k, v]) => [k, k === 'schemaVersion' ? '1.0' : strip(v)])) : value;
+// The engine and product versions move with every rule change and release (docs/releases.md); the golden outputs pin
+// message bytes, so the running versions are read as the captured ones.
+const CAPTURED_ENGINE = '0.1.22';
+const CAPTURED_PRODUCT = '0.3.1';
+/** The capture as the golden files compare it: running versions read as the captured ones, 98b fields kept. */
+export const normalizedCapture = async () => JSON.parse(JSON.stringify(await capture()).replaceAll(ENGINE_VERSION, CAPTURED_ENGINE).replaceAll(PRODUCT_VERSION, CAPTURED_PRODUCT)) as Record<string, unknown>;
+/** A pinned golden file. */
+export const readGolden = (name: string) => JSON.parse(readFileSync(join(root, 'fixtures/golden', name + '.json'), 'utf8')) as Record<string, unknown>;
 
 /** The assessment without its creation time. */
 export const stable = (a: Assessment) => ({ ...a, createdAt: undefined });

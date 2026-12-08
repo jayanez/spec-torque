@@ -237,7 +237,7 @@ async function snapshot(root) {
 }
 const expected = async (root, feature) => analyze(selectFeature(await discoverWorkspace(root), feature));
 const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
-const counts = report => plural(report.findings.length, 'finding') + ' · ' + plural(report.decisions.length, 'open decision');
+const counts = report => plural(report.findings.length, 'finding') + ' · ' + plural(report.decisions.length, 'recognized decision marker');
 // Portable listener check: a loopback TCP connection succeeds only while the server listens.
 const listening = port => new Promise(done => {
   const socket = connect({ host: '127.0.0.1', port: Number(port) });

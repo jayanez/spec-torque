@@ -242,7 +242,7 @@ async function walkthrough(language) {
       await propose();
       await key('\r');
       const accepted = initial.replace(original, replacement);
-      await see(/[1-9]\d* open decisions?/);
+      await see(/[1-9]\d* recognized decision markers?/);
       assert.equal(await readFile(source, 'utf8'), accepted);
       await see((await expected(workspace, scope)).id);
       await see('NEEDS CLARIFICATION');

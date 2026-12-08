@@ -198,6 +198,8 @@ for (const es of [false, true]) {
     await expect(editor).toHaveValue(source.replace(source.trim().split('\n').at(-1)!, replacement));
     await expect(page.getByRole('heading', { name: es ? 'Texto fuente' : 'Source text', exact: true })).toBeFocused();
     await expect(finding).toHaveCount(0);
+    // #188: the metric counts recognized markers, singular for one.
+    await expect(page.locator('.metrics-strip')).toContainText(es ? '1 marcador de decisión reconocido' : '1 recognized decision marker');
     await page.getByRole('button', { name: es ? 'Decisiones' : 'Decisions', exact: true }).click();
     await expect(page.getByRole('button').filter({ hasText: 'spec.md:3' })).toHaveCount(1);
     const reportDownload = page.waitForEvent('download');
