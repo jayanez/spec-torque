@@ -2,10 +2,10 @@ import { byCodePoint, contentHash, inFeatureScope, lineScope, type LineScope } f
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, requirementId, spanishDefinition, spanishFamilies } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
-import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
+import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.29';
+export const ENGINE_VERSION = '0.1.30';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -130,18 +130,32 @@ export function selectFeature(set: ArtifactSet, feature: string | null): Artifac
   const outside = [...(set.outside ?? []), ...definitionsIn(set.artifacts.filter(artifact => !kept.has(artifact)))];
   return { ...set, artifacts, ...outside.length ? { outside } : {} };
 }
+// H173a (#173): the change report's range grammar (references.ts) over the analysis families, in any case, at word boundaries.
+const idRange = rangePattern(`(?:${idFamilies})-`, 'i', 'A-Za-z0-9_-');
+/** At most this many IDs from all the ranges of one plan or tasks line (Amendment H173-2), so a line's citations stay linear in its length. */
+const RANGE_BUDGET = 200;
+/** An ID a plan or tasks line cites, at the index whose preceding text qualifies it. */
+interface Reference { id: string; index: number }
+/** The IDs a line cites: each expanded range stands for every ID it covers (H173a), in place of the IDs written inside it. */
+function citedIds(text: string): Reference[] {
+  const ranges = idRanges(text, idRange, RANGE_BUDGET).filter(range => range.covered.length);
+  const inRange = (index: number) => ranges.some(range => index >= range.index && index < range.end);
+  const direct = [...text.matchAll(requirementId)].filter(match => !inRange(match.index)).map(match => ({ id: match[0], index: match.index }));
+  const expanded = ranges.flatMap(range => range.covered.map(id => ({ id, index: range.index })));
+  return [...direct, ...expanded].sort((a, b) => a.index - b.index);
+}
 /**
  * Requirement references per plan or tasks line. H8 (#80): a bare R-n is a reference only when the
  * feature's spec documents use the R- family; otherwise it is a label local to that document.
  */
-function referencesOf(lines: Line[]): Map<Line, RegExpExecArray[]> {
+function referencesOf(lines: Line[]): Map<Line, Reference[]> {
   // H171: the same gate for RF and RNF, so a radio-frequency code such as RF-433 is no reference in a specification that uses no RF ID.
   const specs = lines.filter(l => l.artifact.role === 'spec');
   const featuresUsing = (pattern: RegExp) => new Set(specs.filter(l => pattern.test(l.text)).map(l => l.artifact.featureId));
   const rFamily = featuresUsing(rIdTest), spanishFamily = featuresUsing(spanishIdTest);
   const familyOf = (id: string) => /^R-/i.test(id) ? rFamily : isSpanishId(id) ? spanishFamily : undefined;
   return new Map(lines.filter(l => ['plan', 'tasks'].includes(l.artifact.role)).map(l => [l,
-    [...l.text.matchAll(requirementId)].filter(match => familyOf(match[0])?.has(l.artifact.featureId) ?? true)]));
+    citedIds(l.text).filter(reference => familyOf(reference.id)?.has(l.artifact.featureId) ?? true)]));
 }
 const evidenceOf = (line: Evidence): Evidence => ({ path: line.path, line: line.line, text: line.text.slice(0, 300) });
 const vagueTerms = /\b(fast|quickly|easily|user-friendly|scalable|etc\.?|as needed|rápid[oa]s?|fácilmente|amigable|escalable|etcétera|cuando sea necesario)\b/giu;
@@ -218,7 +232,7 @@ function namesActor(line: Line): boolean {
   return !line.fenced && (genericActor.test(line.text) || userStory.test(line.text) || roleActor(line));
 }
 
-function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, RegExpExecArray[]>): { status: Status; hits: Line[] } | undefined {
+function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>): { status: Status; hits: Line[] } | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
   const ratio = (predicate: (l: Line) => boolean) => {
     const hits = specRequirements.filter(predicate);
@@ -352,11 +366,11 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   const elsewhere = new Map<string, OutsideDefinition>();
   for (const definition of outside) { const id = definition.id.toUpperCase(); if (!elsewhere.has(id)) elsewhere.set(id, definition); }
   const traceability: Assessment['traceability'] = [];
-  for (const [line, matches] of references) {
-    for (const match of matches) {
-      const id = match[0].toUpperCase(); const resolved = resolvable.has(line.artifact.featureId + ':' + id);
+  for (const [line, cited] of references) {
+    for (const reference of cited) {
+      const id = reference.id.toUpperCase(); const resolved = resolvable.has(line.artifact.featureId + ':' + id);
       traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
-      if (resolved || !roles.has('spec') || external(line.artifact.featureId, textBefore(line.text, match.index), match[0])) continue;
+      if (resolved || !roles.has('spec') || external(line.artifact.featureId, textBefore(line.text, reference.index), reference.id)) continue;
       const definition = elsewhere.get(id);
       if (definition) add('I2.3.defined-outside-scope', line, { id, path: definition.path, line: definition.line }, 'warning');
       else add('I2.3.undefined-reference', line, { id }, 'error');
