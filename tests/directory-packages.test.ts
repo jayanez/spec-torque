@@ -1,0 +1,150 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { unzipSync, zipSync } from 'fflate';
+
+const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+// No `claude` on PATH, whatever the case of the variable's name: the client's own validation is skipped here.
+// An empty directory, not an empty string, because an empty PATH can mean the working directory.
+const noClaude = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'path')), PATH: mkdtempSync(join(tmpdir(), 'spectorque-no-claude-')) };
+const run = (script: string, path: string, ...flags: string[]) => spawnSync(process.execPath, [script, path, ...flags], { encoding: 'utf8', env: noClaude });
+const problem = (result: { stdout: string; stderr: string }) => result.stderr + result.stdout;
+
+test('the public Codex ZIP passes its validator and each portal rule fails it when broken', async () => {
+  execFileSync(process.execPath, ['scripts/package-codex-skills.mjs'], { stdio: 'pipe' });
+  const archive = `artifacts/spectorque-codex-skills-${version}.zip`;
+  const ok = run('scripts/verify-codex-skills-package.mjs', archive);
+  assert.equal(ok.status, 0, problem(ok));
+  const original = unzipSync(await readFile(archive));
+  const scratch = await mkdtemp(join(tmpdir(), 'spectorque-codex-skills-'));
+  const broken = async (name: string, change: (entries: Record<string, Uint8Array>) => void, expected: RegExp) => {
+    const entries = { ...original };
+    change(entries);
+    const bytes = zipSync(entries);
+    const path = join(scratch, name + '.zip');
+    await writeFile(path, bytes);
+    await writeFile(path + '.sha256', createHash('sha256').update(bytes).digest('hex') + '  ' + name + '.zip\n');
+    const result = run('scripts/verify-codex-skills-package.mjs', path);
+    assert.notEqual(result.status, 0, name + ' passed');
+    assert.match(problem(result), expected, name);
+  };
+  const manifest = (entries: Record<string, Uint8Array>, change: (m: any) => void) => {
+    const m = JSON.parse(Buffer.from(entries['.codex-plugin/plugin.json']).toString('utf8'));
+    change(m);
+    entries['.codex-plugin/plugin.json'] = Buffer.from(JSON.stringify(m));
+  };
+  try {
+    await broken('apps', e => manifest(e, m => { m.apps = './.app.json'; }), /rejects apps/u);
+    await broken('hooks', e => manifest(e, m => { m.extensions['com.openai'].hooks = './hooks/hooks.json'; }), /rejects hooks/u);
+    await broken('mcp', e => { e['.mcp.json'] = Buffer.from('{}'); }, /exactly the manifest/u);
+    await broken('skill', e => { delete e['skills/spec-refine/SKILL.md']; }, /exactly the manifest/u);
+    await broken('edited-skill', e => { e['skills/spec-review/SKILL.md'] = Buffer.from(Buffer.from(e['skills/spec-review/SKILL.md']).toString() + '\nOpen the viewer.\n'); }, /depends on the viewer/u);
+    await broken('edited-skill-text', e => { e['skills/spec-review/SKILL.md'] = Buffer.from(Buffer.from(e['skills/spec-review/SKILL.md']).toString() + '\nExtra.\n'); }, /differs from the canonical skill/u);
+    await broken('traversal', e => { e['../escape.txt'] = Buffer.from('x'); }, /Unsafe archive entry/u);
+    await broken('short-description', e => manifest(e, m => { m.interface.shortDescription = 'x'.repeat(31); }), /shortDescription/u);
+    await broken('icon', e => { e['assets/icon.png'] = Buffer.from('not a png'); }, /square PNG/u);
+    await broken('subtitle', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].subtitle = 'x'.repeat(31); }), /at most 30 characters/u);
+    await broken('prompts', e => manifest(e, m => { m.interface.defaultPrompt = ['a', 'b', 'c', 'd']; }), /defaultPrompt/u);
+    await broken('top-level-hooks', e => manifest(e, m => { m.hooks = './hooks/hooks.json'; }), /rejects hooks/u);
+    await broken('top-level-mcp', e => manifest(e, m => { m.mcpServers = './.mcp.json'; }), /rejects mcpServers/u);
+    await broken('credentials', e => manifest(e, m => { m.extensions['com.openai'].review = { test_credentials: 'x' }; }), /credentials/u);
+    await broken('onboarding', e => manifest(e, m => { m.extensions['com.openai'].onboardingSkill = './skills/spec-review/SKILL.md'; }), /onboarding skill/u);
+    await broken('no-spanish', e => manifest(e, m => { delete m.extensions['com.openai'].publication.translations['es-ES']; }), /Spanish listing text/u);
+    await broken('long-prompt', e => manifest(e, m => { m.interface.defaultPrompt = ['x'.repeat(129)]; }), /defaultPrompt/u);
+    await broken('no-capabilities', e => manifest(e, m => { m.interface.capabilities = []; }), /capabilities/u);
+    await broken('http-link', e => manifest(e, m => { m.interface.privacyPolicyURL = 'http://example.com/privacy'; }), /https/u);
+    await broken('multiline-subtitle', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].subtitle = 'a\nb'; }), /subtitle/u);
+    await broken('long-description', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].description = 'x'.repeat(4001); }), /description/u);
+    await broken('logo-outside-assets', e => manifest(e, m => { m.interface.logo = './icon.png'; }), /logo/u);
+    await broken('version', e => manifest(e, m => { m.version = '0.0.0'; }), /0\.0\.0/u);
+    // The digest file is part of the contract.
+    await writeFile(join(scratch, 'digest.zip'), zipSync(original));
+    await writeFile(join(scratch, 'digest.zip.sha256'), '0'.repeat(64) + '  digest.zip\n');
+    const digest = run('scripts/verify-codex-skills-package.mjs', join(scratch, 'digest.zip'));
+    assert.notEqual(digest.status, 0);
+  } finally { await rm(scratch, { recursive: true, force: true }); }
+});
+
+// A bundle shaped like integrations/claude after package:integrations, with stand-ins for the generated runtime.
+async function claudeBundle(root: string) {
+  const files: Record<string, string | Buffer> = {
+    '.claude-plugin/plugin.json': await readFile('integrations/claude/.claude-plugin/plugin.json'),
+    '.mcp.json': await readFile('integrations/claude/.mcp.json'),
+    'hooks/hooks.json': await readFile('integrations/claude/hooks/hooks.json'),
+    'hooks/register.js': await readFile('integrations/claude/hooks/register.js'),
+    'README.md': await readFile('integrations/claude/README.md'),
+    'assets/icon.png': await readFile('docs/assets/brand/icon-256.png'),
+    LICENSE: 'license', NOTICE: 'notice', THIRD_PARTY_NOTICES: 'third party',
+    'dist/cli.js': '', 'dist/mcp.js': '', 'dist/integration.js': '', 'dist/presentation.js': '', 'web-dist/index.html': '<html></html>',
+  };
+  for (const name of ['spec-author', 'spec-refine', 'spec-review']) files[`skills/${name}/SKILL.md`] = await readFile(`skills/${name}/SKILL.md`);
+  for (const [path, content] of Object.entries(files)) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), content);
+  }
+}
+
+test('the Claude bundle validator requires every referenced runtime, skill and asset', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'spectorque-claude-bundle-test-'));
+  try {
+    const bundle = join(scratch, 'ok');
+    await claudeBundle(bundle);
+    const ok = run('scripts/verify-claude-package.mjs', bundle);
+    assert.equal(ok.status, 0, problem(ok));
+    assert.match(ok.stdout, /claude plugin validate: not run/u, 'a skipped client validation must be said, not silent');
+    const strict = run('scripts/verify-claude-package.mjs', bundle, '--require-claude');
+    assert.notEqual(strict.status, 0);
+    assert.match(problem(strict), /--require-claude/u);
+    for (const [name, missing, expected] of [
+      ['runtime', 'dist/mcp.js', /dist\/mcp\.js/u],
+      ['pane-text', 'dist/presentation.js', /dist\/presentation\.js/u],
+      ['cli', 'dist/cli.js', /dist\/cli\.js/u],
+      ['icon', 'assets/icon.png', /assets\/icon\.png/u],
+      ['skill', 'skills/spec-review/SKILL.md', /spec-review/u],
+      ['workbench', 'web-dist/index.html', /web-dist\/index\.html/u],
+      ['license', 'LICENSE', /LICENSE/u],
+      ['readme', 'README.md', /README\.md/u],
+      ['mcp-config', '.mcp.json', /\.mcp\.json/u],
+      ['hooks-module', 'hooks/register.js', /register\.js/u],
+    ] as const) {
+      const copy = join(scratch, name);
+      await claudeBundle(copy);
+      await rm(join(copy, missing));
+      const result = run('scripts/verify-claude-package.mjs', copy);
+      assert.notEqual(result.status, 0, name + ' passed');
+      assert.match(problem(result), expected, name);
+    }
+    const mutated = async (name: string, change: (root: string) => Promise<void>, expected: RegExp) => {
+      const copy = join(scratch, name);
+      await claudeBundle(copy);
+      await change(copy);
+      const result = run('scripts/verify-claude-package.mjs', copy);
+      assert.notEqual(result.status, 0, name + ' passed');
+      assert.match(problem(result), expected, name);
+    };
+    const editManifest = (change: (m: any) => void) => async (root: string) => {
+      const path = join(root, '.claude-plugin/plugin.json');
+      const m = JSON.parse(await readFile(path, 'utf8'));
+      change(m);
+      await writeFile(path, JSON.stringify(m));
+    };
+    await mutated('tests-inside', async root => { await mkdir(join(root, 'tests'), { recursive: true }); await writeFile(join(root, 'tests/pane.test.ts'), ''); }, /Tests and dependencies/u);
+    await mutated('extra-skill', async root => { await mkdir(join(root, 'skills/spec-view'), { recursive: true }); await writeFile(join(root, 'skills/spec-view/SKILL.md'), 'x'); }, /spec-view/u);
+    await mutated('version', editManifest(m => { m.version = '0.0.0'; }), /0\.0\.0/u);
+    await mutated('http-support', editManifest(m => { m.supportUrl = 'http://example.com'; }), /https/u);
+    await mutated('flat-icon', async root => { const icon = Buffer.from(await readFile('docs/assets/brand/icon-256.png')); icon.writeUInt32BE(100, 20); await writeFile(join(root, 'assets/icon.png'), icon); }, /square PNG/u);
+    await mutated('edited-skill', async root => { await writeFile(join(root, 'skills/spec-review/SKILL.md'), 'changed'); }, /differs from the canonical skill/u);
+    await mutated('hook-import', async root => { await writeFile(join(root, 'hooks/register.js'), 'const a = await import("../dist/missing.js");\n'); }, /missing\.js/u);
+    await mutated('side-effect-import', async root => { await writeFile(join(root, 'hooks/register.js'), "import '../dist/missing.js';\n"); }, /missing\.js/u);
+    await mutated('template-import', async root => { await writeFile(join(root, 'hooks/register.js'), 'import { a } from "../dist/cli.js";\nawait import(`../dist/${a}.js`);\n'); }, /cannot follow/u);
+    await mutated('absolute-module', async root => { await writeFile(join(root, 'hooks/hooks.json'), JSON.stringify({ modules: ['/register.js'] })); }, /relative to the plugin/u);
+    await mutated('stray-file', async root => { await writeFile(join(root, '.env'), 'x'); }, /outside the plugin layout/u);
+    await mutated('skill-extra-file', async root => { await writeFile(join(root, 'skills/spec-review/extra.md'), 'x'); }, /outside the plugin layout/u);
+    await mutated('no-hook-modules', async root => { await writeFile(join(root, 'hooks/hooks.json'), JSON.stringify({ modules: [] })); }, /names no module/u);
+  } finally { await rm(scratch, { recursive: true, force: true }); }
+});
