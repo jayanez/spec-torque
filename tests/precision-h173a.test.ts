@@ -7,13 +7,13 @@ import type { Artifact, Assessment, Finding } from '../src/core.js';
 import { budgeted, judge, otherSpec, rangeCitations, rangesIn } from '../scripts/precision/h173a-judge.js';
 
 // H173a (#173): ID ranges cited by plan and tasks lines resolve every ID they cover (docs/precision-h173a.md). Frozen before
-// the candidate with the B173a pin: on B173a (engine 0.1.28) the H173a expectations run only with SPECTORQUE_H173A_TESTS=1
+// the candidate with the B173a pin: on B173a (develop 9c91591, engine 0.1.29) the H173a expectations run only with SPECTORQUE_H173A_TESTS=1
 // (and fail there); from the candidate on they are always on, and the B173a pin runs with SPECTORQUE_H173A_BASELINE=1 on a
 // B173a engine.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; files: Record<string, string[]>;
   expected: Record<string, string>; findings: string[]; traceability: string[]; note: string };
 const cases = (JSON.parse(readFileSync(new URL('../fixtures/precision/h173a-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] }).cases;
-const onBaseline = (ENGINE_VERSION as string) === '0.1.28';
+const onBaseline = (ENGINE_VERSION as string) === '0.1.29';
 const artifactsOf = (twin: Twin) => Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n'));
 const run = async (twin: Twin) => {
   const a = await analyze({ name: twin.id, artifacts: artifactsOf(twin) });

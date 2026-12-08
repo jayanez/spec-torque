@@ -6,8 +6,7 @@ owner decision 2026-12-01). Method: [precision replay](precision-replay.md) (#39
 #189). Follows [H173](precision-h173.md), which failed gate 1 on its own twins and stopped (owner decision 2026-12-08: accept the
 stop and run H173a).
 
-**Status: draft, not frozen.** It is frozen on baseline B173a, the `develop` head after #189 merges, before the candidate exists.
-Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated
+**Status: frozen on 2026-12-08, on baseline B173a and before the candidate exists.** Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated
 amendments; a gate's row keeps the result of the frozen harness.
 
 Scope bounds: `develop` only, for 0.4.0 (not part of the 0.3.2 pilot candidate). The only model calls this page plans are the two
@@ -30,8 +29,9 @@ changes, before any root output has been seen (H173's root scan and power check 
 
 ## Baseline engine
 
-**B173a = `develop` at the merge of #189. SHA and engine version: recorded when frozen.** The candidate takes the next patch version and
-keeps it only if every gate holds. `tests/precision-h173a.test.ts` reads B173a's engine version (`onBaseline`), set when frozen.
+**B173a = `develop` at the merge of PR #220 (#189, engine 0.1.29). SHA: `9c9159176560fac87fc946a5ee0a61ec3f44a51b`.** The candidate
+takes the next patch version, 0.1.30, and keeps it only if every gate holds. `tests/precision-h173a.test.ts` reads B173a's engine
+version (`onBaseline`, 0.1.29).
 
 ## The gap
 
@@ -212,9 +212,9 @@ claude plugin test integrations/claude
 
 ## Amendments
 
-### Amendment H173a-1 (2026-12-08): labeler authorization, before the freeze and the candidate
+### Amendment H173a-1 (2026-12-08): labeler authorization, before the candidate
 
-**Status: recorded before the page is frozen, before the candidate exists and before any gate is run.** It changes no rule,
+**Status: recorded before the candidate exists and before any gate is run.** It changes no rule,
 prediction, gate, threshold, seed or label.
 
 The owner's authorization of H173's gate-4 labelers (2026-12-08, Amendment H173-1) carries over to H173a, as the owner decided on
