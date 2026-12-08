@@ -8,12 +8,17 @@ import { scopedSelection } from '../../src/node/schemas.js';
 import { scopeRequest } from '../../src/node/host-scope.js';
 import { checkScopeRequest } from '../../src/node/workspace.js';
 import { ScopeError } from '../../src/node/scope.js';
+import { bindingMismatch, SANDBOX_STATE_CAPABILITY } from './binding-guard.js';
 
-const workspace = await bindWorkspace(process.env.SPECTORQUE_ROOT);
+const boundRoot = process.env.SPECTORQUE_ROOT;
+const workspace = await bindWorkspace(boundRoot);
 const uri = 'ui://spectorque/viewer.html';
 const mimeType = 'text/html;profile=mcp-app';
 const html = await readFile(new URL('./viewer.html', import.meta.url), 'utf8');
-const server = new McpServer({ name: 'spectorque-workspace', version: PRODUCT_VERSION });
+// Asking the host for the chat's working directory lets a binding that points at another work tree be
+// reported (see binding-guard.ts). The root is still only SPECTORQUE_ROOT: a host that ignores this
+// capability, or an older one, changes nothing.
+const server = new McpServer({ name: 'spectorque-workspace', version: PRODUCT_VERSION }, { capabilities: { experimental: { [SANDBOX_STATE_CAPABILITY]: { version: '1.0.0' } } } });
 const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
 server.registerResource('SpecTorque viewer', uri, { mimeType }, async () => ({
@@ -52,7 +57,7 @@ server.registerTool('open_spectorque', {
   }),
   annotations,
   _meta: { ui: { resourceUri: uri }, 'openai/ui': { entrypoints: [{ type: 'thread' }] } },
-}, async ({ feature, changed, base }) => {
+}, async ({ feature, changed, base }, ctx) => {
   try { checkScopeRequest({ feature, changed, base }); } catch (error) {
     return { isError: true, content: [{ type: 'text', text: (error as Error).message }] };
   }
@@ -64,7 +69,25 @@ server.registerTool('open_spectorque', {
   try { await workspace.check({ feature: requested.feature, ...changedRequest(changed, base) }); } catch (error) {
     return failure('open_spectorque', error, 'The viewer was not opened, because the requested scope cannot be read');
   }
-  return { content: [{ type: 'text', text: 'SpecTorque viewer opened.' }] };
+  // A binding written for another worktree (a committed or copied config) reads that worktree's documents
+  // while the chat works in this one. The host's report is a hint, so the viewer still opens and the
+  // warning names no path; the locally logged detail does.
+  const opened = { type: 'text' as const, text: 'SpecTorque viewer opened.' };
+  // Advisory, so it never delays the viewer for long: a check that takes more than 3 s (a stalled mount) counts as unknown.
+  const mismatch = await Promise.race([
+    bindingMismatch(boundRoot!, ctx.mcpReq._meta),
+    new Promise<false>(done => setTimeout(() => done(false), 3000).unref()),
+  ]).catch(error => {
+    console.error('SpecTorque open_spectorque binding check:', error);
+    return false;
+  });
+  if (mismatch) {
+    return {
+      content: [opened, { type: 'text', text: 'Warning: this chat works in a different worktree than the one SpecTorque is bound to, so the viewer shows the bound worktree. Run $spec-setup in this worktree and open a new chat.' }],
+      _meta: { bindingMismatch: true },
+    };
+  }
+  return { content: [opened] };
 });
 
 server.registerTool('assess_worktree', {

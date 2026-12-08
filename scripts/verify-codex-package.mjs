@@ -268,12 +268,23 @@ async function checkMcp() {
     }
     const init = await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'package-check', version: '1' } });
     assert.equal(init.serverInfo.name, 'spectorque-workspace', 'spec-view names this server');
+    // The server asks a Codex host for the chat's working directory, only to warn about a binding for another work tree (#117).
+    assert.ok(init.capabilities.experimental?.['codex/sandbox-state'], 'The server must ask the host for the sandbox state.');
     send({ method: 'notifications/initialized' });
     const { tools } = await request('tools/list', {});
     assert.deepEqual(tools.map(tool => tool.name).sort(), ['assess_worktree', 'open_spectorque', 'preview_refinement']);
     assert.ok(tools.every(tool => tool.annotations.readOnlyHint));
     const open = tools.find(tool => tool.name === 'open_spectorque');
     assert.deepEqual(Object.keys(open.inputSchema.properties).sort(), ['base', 'changed', 'feature'], 'spec-view passes these arguments');
+    const elsewhere = join(scratch, 'another worktree');
+    await mkdir(elsewhere);
+    const hostMeta = cwd => ({ 'codex/sandbox-state': { sandboxCwd: pathToFileURL(cwd).href } });
+    const quiet = await request('tools/call', { name: 'open_spectorque', arguments: {}, _meta: hostMeta(worktree) });
+    assert.deepEqual(quiet.content, [{ type: 'text', text: 'SpecTorque viewer opened.' }]);
+    const warned = await request('tools/call', { name: 'open_spectorque', arguments: {}, _meta: hostMeta(elsewhere) });
+    assert.equal(warned._meta?.bindingMismatch, true, 'A chat in another work tree must be reported.');
+    assert.match(warned.content[1].text, /\$spec-setup/u);
+    assert.ok(!warned.content.some(item => item.text.includes(scratch)), 'The warning must not name a path.');
     const { contents } = await request('resources/read', { uri: open._meta.ui.resourceUri });
     assert.equal(contents[0].mimeType, 'text/html;profile=mcp-app');
     assert.equal(contents[0].text, await readFile(join(install, 'runtime/viewer.html'), 'utf8'));
