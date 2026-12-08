@@ -6,7 +6,10 @@ export interface Artifact { path: string; content: string; role: Role; framework
 /** H189 (#189): where an active specification document that a scope does not read defines a requirement ID. */
 export interface OutsideDefinition { id: string; path: string; line: number }
 /** `outside`: the definitions of the work tree's other active specifications, when the set is a scope of it (H189). */
-export interface ArtifactSet { name: string; artifacts: Artifact[]; outside?: OutsideDefinition[] }
+/** H188 (#188): project decision markers and headings from `.spectorque.json` (`specs.decisions`); both lists are trimmed and at most 20 long. */
+export interface DecisionConfig { markers: string[]; headings: string[] }
+/** `decisions`: the project's decision markers and headings, when the set is read from a work tree that declares them (H188). */
+export interface ArtifactSet { name: string; artifacts: Artifact[]; outside?: OutsideDefinition[]; decisions?: DecisionConfig }
 export interface Evidence { path: string; line: number; text: string }
 /** Values interpolated into a coded message; `roles` is the only list parameter. */
 export type MessageParams = Record<string, string | number | readonly Role[]>;

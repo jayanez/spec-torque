@@ -87,7 +87,7 @@ async function readEntries(workspace: WorkspaceIndex, selected: PathClassificati
     }
     artifacts.push(classifyArtifact(entry.path, read.text, workspace));
   }
-  return { name: workspace.name, artifacts };
+  return { name: workspace.name, artifacts, ...workspace.decisions ? { decisions: workspace.decisions } : {} };
 }
 /** `outside`: see DiscoveryScope (H189); discovery that only lists documents turns it off. */
 export interface ScopeRequest { feature?: string | null; paths?: string[]; changed?: boolean; base?: string; outside?: boolean }
@@ -213,7 +213,7 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
   const comparable = await comparablePaths(index.root);
   const headEntries = index.entries.filter(entry => comparable.committable.has(entry.path));
   const head = { ...index, entries: headEntries, features: listFeatures(headEntries) };
-  const options = { specFolders: index.specFolders };
+  const options = { specFolders: index.specFolders, decisions: index.decisions };
   const revision = await indexRevision(index.root, base.commit, options);
   revision.entries = revision.entries.filter(entry => !comparable.sparse.has(entry.path));
   revision.features = listFeatures(revision.entries);

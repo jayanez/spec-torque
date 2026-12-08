@@ -86,7 +86,7 @@
       "errors": "Errors",
       "warnings": "Warnings",
       "noFindings": "No findings for this filter. Also review practices and recognized decision markers.",
-      "noDecisions": "No recognized decision markers. Only lines of specifications, plans and tasks marked NEEDS CLARIFICATION or PENDIENTE DE ACLARAR are counted; decisions written another way are not.",
+      "noDecisions": "No recognized decision markers. Only lines of specifications, plans and tasks marked NEEDS CLARIFICATION or PENDIENTE DE ACLARAR, or matching the markers and headings in .spectorque.json (specs.decisions), are counted; decisions written another way are not.",
       "linked": "Linked",
       "unresolved": "Unresolved",
       "noReferences": "No cross-artifact requirement references found.",
@@ -484,7 +484,7 @@
     "decisions": "Open decisions (recognized markers)",
     "notAssessed": "not assessed",
     "next": "Next: {{suggestion}}",
-    "noDecisions": "No recognized decision markers. Only lines of specifications, plans and tasks marked NEEDS CLARIFICATION or PENDIENTE DE ACLARAR are counted; decisions written another way are not, so this does not establish that none are open.",
+    "noDecisions": "No recognized decision markers. Only lines of specifications, plans and tasks marked NEEDS CLARIFICATION or PENDIENTE DE ACLARAR, or matching the markers and headings in .spectorque.json (specs.decisions), are counted; decisions written another way are not, so this does not establish that none are open.",
     "status": {
       "supported": "supported",
       "partial": "partial",
