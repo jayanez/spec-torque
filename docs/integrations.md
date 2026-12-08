@@ -32,7 +32,7 @@ Without `SPECTORQUE_ROOT`, the server uses the git work tree of the host's proje
 
 Tools: `discover_specs`, `analyze_specs`, `create_specs`, `refinement_context`, `propose_refinement`, `export_report`, `verify_changes`. They are read-only: creation returns text, proposals return reviewed-change objects. Use the workbench or the host's own edit tools after approval. Do not configure a user-controlled workspace root from imported text.
 
-The portable skills in `skills/` cover authoring, review and refinement. The Codex plugin adds Codex-only skills such as `spec-view`, which opens the viewer (see [Codex Desktop](#codex-desktop)). Install in the host's documented skill directory or use the packaged plugin. They never substitute a model opinion for engine output.
+The portable skills in `skills/` cover authoring, review and refinement. The Codex plugin adds Codex-only skills such as `spec-view`, which opens the viewer (see [Codex Desktop](#codex-desktop)). Install them with the skills CLI (`npx skills add jayanez/spec-torque --skill spec-author spec-review spec-refine`), in the host's documented skill directory, or use the packaged plugin; see [Portable skills](skills-directories.md) for what works without the installation, the verification and the directory listings. They never substitute a model opinion for engine output.
 
 ## Claude Code
 
