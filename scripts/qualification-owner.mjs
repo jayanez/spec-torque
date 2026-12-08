@@ -148,7 +148,7 @@ export function checklist(rowId) {
 }
 
 const ASSIGNED_SECRET = /\b(?:password|passwd|secret|token|api[_-]?key|account[_-]?key|sig)\s*[=:]\s*[^\s]{6,}/i;
-const CREDENTIAL = /(sk[-_][A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|npm_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|:\/\/[^\s/:@]+:[^\s/@]+@|\bAuthorization:\s*\S+\s+\S{8,}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/=-]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}\.)/;
+const CREDENTIAL = /(\bsk[-_][A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|npm_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|:\/\/[^\s/:@]+:[^\s/@]+@|\bAuthorization:\s*\S+\s+\S{8,}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/=-]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}\.)/;
 function strings(value, out = []) {
   if (typeof value === 'string') out.push(value);
   else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) { out.push(key); strings(item, out); }

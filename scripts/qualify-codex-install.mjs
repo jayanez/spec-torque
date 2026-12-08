@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createServer } from 'node:http';
 import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { unzipSync } from 'fflate';
 import { analyze, discoverWorkspace, selectFeature } from '../dist/integration.js';
+import { canonical, offlineProviderConfig, startAppServer, startProviderTrap, within } from './codex-app-server.mjs';
 import { commitScratchRepository } from './scratch-git.mjs';
 
 // Opt-in real-client check of the Codex ZIP through the Codex CLI's own plugin commands (#34): install from a local
@@ -23,8 +22,6 @@ const bytes = await readFile(zip);
 const sha256 = createHash('sha256').update(bytes).digest('hex');
 assert.equal((await readFile(zip + '.sha256', 'utf8')).split(' ')[0], sha256, 'The ZIP must match its published digest.');
 const entries = unzipSync(bytes);
-const canonical = path => path.replace(/^\\\\\?\\/, '').replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
-const within = (path, directory) => canonical(path).startsWith(canonical(directory) + '/');
 const exists = path => access(path).then(() => true, () => false);
 
 const version = (await run(executable, ['--version'])).stdout.trim();
@@ -34,10 +31,7 @@ const scratch = await realpath(await mkdtemp(join(tmpdir(), 'spectorque-codex-in
 const native = { codex: version, node: process.version, platform: `${process.platform}/${process.arch}`, zip, sha256, cases: [], result: 'failed' };
 const record = name => { native.cases.push({ name }); console.log('✓ ' + name); };
 
-let inferenceRequests = 0;
-const provider = createServer((req, res) => { inferenceRequests++; res.writeHead(503); res.end(); });
-await new Promise(done => provider.listen(0, '127.0.0.1', done));
-const providerUrl = `http://127.0.0.1:${provider.address().port}/v1`;
+const provider = await startProviderTrap();
 const user = join(scratch, 'user');
 await mkdir(user);
 
@@ -54,41 +48,10 @@ async function configure(home, roots) {
   const file = join(home, 'config.toml');
   const existing = (await exists(file)) ? await readFile(file, 'utf8') : '';
   const trust = roots.map(root => `[projects.${JSON.stringify(root)}]\ntrust_level = "trusted"\n`).join('');
-  await writeFile(file, `model_provider = "offline"\nmodel = "offline"\n${existing}\n[model_providers.offline]\nname = "Offline qualification"\nbase_url = ${JSON.stringify(providerUrl)}\nwire_api = "responses"\n[analytics]\nenabled = false\n[feedback]\nenabled = false\n${trust}`);
+  await writeFile(file, `model_provider = "offline"\nmodel = "offline"\n${existing}\n${offlineProviderConfig(provider.url).replace(/^model_provider.*\nmodel.*\n/, '')}${trust}`);
 }
 
-// The app-server over stdio, as qualify-codex.mjs drives it.
-async function appServer(home, cwd) {
-  const child = spawn(executable, ['app-server', '--stdio'], { cwd, env: profileEnv(home), stdio: ['pipe', 'pipe', 'pipe'] });
-  const pending = new Map();
-  let sequence = 0;
-  const exited = new Promise(done => child.once('exit', done));
-  const fail = error => { for (const p of pending.values()) { clearTimeout(p.timer); p.reject(error); } pending.clear(); };
-  child.on('error', fail);
-  child.on('exit', () => fail(new Error('Codex app-server exited.')));
-  child.stderr.on('data', () => {});
-  const lines = createInterface({ input: child.stdout });
-  lines.on('line', line => {
-    const message = JSON.parse(line), p = pending.get(message.id);
-    if (p) { clearTimeout(p.timer); pending.delete(message.id); message.error ? p.reject(new Error(JSON.stringify(message.error))) : p.resolve(message.result); }
-    else if (message.id !== undefined) child.stdin.write(JSON.stringify({ id: message.id, error: { code: -32601, message: 'Interactive requests are disabled in qualification.' } }) + '\n');
-  });
-  const request = (method, params) => new Promise((resolveRequest, reject) => {
-    const id = ++sequence;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Codex timed out: ${method}`)); }, 60_000);
-    pending.set(id, { resolve: resolveRequest, reject, timer });
-    child.stdin.write(JSON.stringify({ id, method, params }) + '\n');
-  });
-  await request('initialize', { clientInfo: { name: 'spectorque_qualification', version: '0.1.0' }, capabilities: { experimentalApi: true } });
-  child.stdin.write(JSON.stringify({ method: 'initialized', params: {} }) + '\n');
-  return {
-    request,
-    async stop() {
-      lines.close(); fail(new Error('Qualification complete.')); child.kill();
-      await Promise.race([exited, new Promise((_, reject) => setTimeout(() => reject(new Error('Codex app-server did not exit.')), 10_000))]);
-    },
-  };
-}
+const appServer = (home, cwd) => startAppServer({ executable, cwd, env: profileEnv(home), timeout: 60_000 });
 
 const pluginSkills = ['spec-author', 'spec-refine', 'spec-review', 'spec-setup', 'spec-view', 'spec-workbench'];
 async function inspect(server, root, installedPath) {
@@ -203,7 +166,7 @@ try {
   assert.deepEqual(after.data[0].skills.filter(skill => within(skill.path, installedPath)), [], 'The removed plugin is no longer discovered.');
   await removed.stop();
   record('uninstall and cleanup: plugin and marketplace removal delete the installed cache and registration, and a new app-server no longer discovers the skills; every app-server exited');
-  assert.equal(inferenceRequests, 0, 'No model request may reach the loopback trap.');
+  assert.equal(provider.count(), 0, 'No model request may reach the loopback trap.');
   record('no inference request reached the loopback model-provider trap');
   success = true;
 } catch (error) {
@@ -211,9 +174,9 @@ try {
   process.exitCode = 1;
 } finally {
   native.result = success ? 'passed' : 'failed';
-  native.inferenceRequests = inferenceRequests;
+  native.inferenceRequests = provider.count();
   await writeFile(join(output, 'evidence.json'), JSON.stringify(native, null, 2));
-  await new Promise(done => provider.close(done));
+  await provider.close();
   await rm(scratch, { recursive: true, force: true, maxRetries: 3 }).catch(error => console.warn('Scratch cleanup failed: ' + error.message));
   console.log(JSON.stringify({ result: native.result, codex: version, sha256, cases: native.cases.length, evidence: join(output, 'evidence.json'), error: native.error?.split('\n').slice(0, 6).join('\n') }, null, 2));
   process.exit(process.exitCode ?? 0);

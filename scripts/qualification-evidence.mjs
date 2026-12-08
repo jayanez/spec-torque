@@ -211,7 +211,7 @@ export function renderMarkdown(record) {
   const rows = [
     ['Evidence class', `\`${record.evidenceClass}\` (hosted runner, not an installed Desktop)`],
     ['Host and route', `${record.host}: ${record.route}`],
-    [record.os.platform === 'win32' ? 'Windows' : 'OS', `${record.os.version ?? record.os.platform} ${record.os.release},${record.os.arch}${record.os.emulated ? ' (Node.js is emulated on this runner)' : ''}`],
+    [record.os.platform === 'win32' ? 'Windows' : 'OS', `${record.os.version ?? record.os.platform} ${record.os.release} (${record.os.arch})${record.os.emulated ? ' (Node.js is emulated on this runner)' : ''}`],
     ['Runner', `${record.os.runner}${record.os.image ? `, image ${record.os.image}` : ''}`],
     ['Client', `${record.client.name} ${record.client.version}`],
     ['Package', `${record.package.name ?? record.package.file ?? 'installed artifact'} SHA-256 \`${record.package.sha256}\``],
@@ -282,7 +282,8 @@ async function record(options) {
   const fixtures = await fixtureDigest(root, (options.get('fixtures') ?? 'en-draft,es-draft').split(',').filter(Boolean));
   const evidence = buildRecord({
     host, variant, native, fixtures, facts: factsFromEnvironment(process.env, { runner: options.get('runner') }),
-    packageSha256: packagePath ? await sha256File(packagePath) : undefined, packageName: options.get('package-name'),
+    // A package that was never built is part of the failure: the record is still written, without a digest.
+    packageSha256: packagePath ? await sha256File(packagePath).catch(error => { if (error.code === 'ENOENT') return undefined; throw error; }) : undefined, packageName: options.get('package-name'),
     client: { name: options.get('client-name'), version: options.get('client-version') },
   });
   const problems = validateRecord(evidence);

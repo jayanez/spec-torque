@@ -28,7 +28,8 @@ await build({ entryPoints: ['integrations/vscode/tests/host.ts'], bundle: true, 
 const executable = process.env.VSCODE_EXECUTABLE;
 if (!executable) throw new Error('Set VSCODE_EXECUTABLE to an installed VS Code executable; this test does not download or change your editor.');
 const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(executable);
-const installation = spawnSync(cli, [...cliArgs, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
+const profileArgs = ['--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions')];
+const installation = spawnSync(cli, [...cliArgs, ...profileArgs, '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
 if (installation.error) throw installation.error;
 if (installation.status !== 0) throw new Error('VSIX installation failed.');
 const harness = join(run, 'harness');
@@ -64,10 +65,10 @@ const evidence = JSON.parse(await readFile(evidencePath, 'utf8'));
 evidence.sha256 = createHash('sha256').update(await readFile(join(root, 'artifacts', vsixName()))).digest('hex');
 evidence.vsix = vsixName();
 if (!restricted) {
-  const removal = spawnSync(cli, [...cliArgs, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--uninstall-extension', 'jayanez.spectorque'], { stdio: 'inherit', shell: process.platform === 'win32' });
+  const removal = spawnSync(cli, [...cliArgs, ...profileArgs, '--uninstall-extension', 'jayanez.spectorque'], { stdio: 'inherit', shell: process.platform === 'win32' });
   if (removal.error) throw removal.error;
   if (removal.status !== 0) throw new Error('VSIX removal failed.');
-  const listing = spawnSync(cli, [...cliArgs, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--list-extensions'], { encoding: 'utf8', shell: process.platform === 'win32' });
+  const listing = spawnSync(cli, [...cliArgs, ...profileArgs, '--list-extensions'], { encoding: 'utf8', shell: process.platform === 'win32' });
   if (listing.error) throw listing.error;
   evidence.uninstalled = listing.status === 0 && !/jayanez\.spectorque/i.test(listing.stdout);
   if (!evidence.uninstalled) throw new Error('The extension is still listed after removal.');

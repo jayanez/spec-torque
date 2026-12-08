@@ -1,28 +1,21 @@
 import assert from 'node:assert/strict';
-import { spawn, execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { createInterface } from 'node:readline';
 import { createHash } from 'node:crypto';
-import { createServer } from 'node:http';
 import { appendFile, cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { startServer } from '../src/node/server.ts';
 import { commitScratchRepository } from './scratch-git.mjs';
+import { offlineProviderConfig, startAppServer, startProviderTrap, within } from './codex-app-server.mjs';
 
 const repository = resolve(import.meta.dirname, '..');
 const execFileAsync = promisify(execFile);
-// Codex may report a Windows path in a verbatim form (\\?\C:\...) with other separators or case.
-const canonical = path => path.replace(/^\\\\\?\\/, '').replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
-const within = (path, directory) => canonical(path).startsWith(canonical(directory) + '/');
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(repository, '.spec-torque/browsers');
 const { chromium, expect } = await import('@playwright/test');
 const executable = process.env.CODEX_EXECUTABLE ?? 'codex';
 await mkdir(join(repository, '.spec-torque'), { recursive: true });
 const run = await mkdtemp(join(repository, '.spec-torque', 'codex-run-'));
-let inferenceRequests = 0;
-const provider = createServer((req, res) => { inferenceRequests++; res.writeHead(503); res.end(); });
-await new Promise(done => provider.listen(0, '127.0.0.1', done));
-const providerUrl = `http://127.0.0.1:${provider.address().port}/v1`;
+const provider = await startProviderTrap();
 const results = [];
 const browser = await chromium.launch();
 try {
@@ -36,32 +29,15 @@ try {
     await cp(join(repository, 'skills'), join(root, '.agents/skills'), { recursive: true });
     await mkdir(join(root, '.codex'));
     await writeFile(join(root, '.codex/config.toml'), `[mcp_servers.spectorque]\ncommand = ${JSON.stringify(process.execPath)}\nargs = [${JSON.stringify(join(repository, 'dist/mcp.js'))}]\n[mcp_servers.spectorque.env]\nSPECTORQUE_ROOT = ${JSON.stringify(root)}\n`);
-    await writeFile(join(home, 'config.toml'), `model_provider = "offline"\nmodel = "offline"\n[model_providers.offline]\nname = "Offline qualification"\nbase_url = ${JSON.stringify(providerUrl)}\nwire_api = "responses"\n[analytics]\nenabled = false\n[feedback]\nenabled = false\n[projects.${JSON.stringify(repository)}]\ntrust_level = "trusted"\n[projects.${JSON.stringify(root)}]\ntrust_level = "trusted"\n`);
+    await writeFile(join(home, 'config.toml'), offlineProviderConfig(provider.url) + `[projects.${JSON.stringify(repository)}]\ntrust_level = "trusted"\n[projects.${JSON.stringify(root)}]\ntrust_level = "trusted"\n`);
     const env = { ...process.env, CODEX_HOME: home };
     delete env.OPENAI_API_KEY; delete env.CODEX_API_KEY;
-    const child = spawn(executable, ['app-server', '--stdio'], { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'] });
-    const pending = new Map(); let sequence = 0;
-    const lines = createInterface({ input: child.stdout });
-    child.stderr.on('data', () => {});
-    function rejectPending(error) { for (const p of pending.values()) { clearTimeout(p.timer); p.reject(error); } pending.clear(); }
-    child.on('error', rejectPending);
-    child.on('exit', () => rejectPending(new Error('Codex app-server exited.')));
-    lines.on('line', line => {
-      const message = JSON.parse(line), p = pending.get(message.id);
-      if (p) { clearTimeout(p.timer); pending.delete(message.id); message.error ? p.reject(new Error(JSON.stringify(message.error))) : p.resolve(message.result); }
-      else if (message.id !== undefined) child.stdin.write(JSON.stringify({ id: message.id, error: { code: -32601, message: 'Interactive requests are disabled in qualification.' } }) + '\n');
-    });
-    const request = (method, params) => new Promise((resolveRequest, reject) => {
-      const id = ++sequence;
-      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Codex timed out: ${method}`)); }, 30_000);
-      pending.set(id, { resolve: resolveRequest, reject, timer });
-      child.stdin.write(JSON.stringify({ id, method, params }) + '\n');
-    });
+    const appServer = await startAppServer({ executable, cwd: root, env });
+    const { request } = appServer;
     const { server, url } = await startServer(root, 0);
     const context = await browser.newContext();
     try {
-      const client = await request('initialize', { clientInfo: { name: 'spectorque_qualification', version: '0.1.0' }, capabilities: { experimentalApi: true } });
-      child.stdin.write(JSON.stringify({ method: 'initialized', params: {} }) + '\n');
+      const client = appServer.initialized;
       const skills = await request('skills/list', { cwds: [root], forceReload: true });
       const projectSkills = skills.data[0].skills.filter(skill => within(skill.path, join(root, '.agents')) && skill.enabled).map(skill => skill.name).sort();
       assert.deepEqual(projectSkills, ['spec-author', 'spec-refine', 'spec-review']);
@@ -139,12 +115,12 @@ try {
     } finally {
       await context.close();
       await new Promise(done => server.close(done));
-      rejectPending(new Error('Qualification complete.')); lines.close(); child.kill();
+      await appServer.stop();
     }
   }
-  assert.equal(inferenceRequests, 0);
+  assert.equal(provider.count(), 0);
   // The runtime the project configuration launched is the built MCP server of this checkout.
-  const report = { node: process.version, codex: execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim(), platform: `${process.platform}/${process.arch}`, runtime: 'dist/mcp.js', sha256: createHash('sha256').update(await readFile(join(repository, 'dist/mcp.js'))).digest('hex'), inferenceRequests, results, limits: 'Real Codex app-server + common browser workbench. No desktop UI, agent turn, native VS Code surface or other OS acceptance is established.' };
+  const report = { node: process.version, codex: execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim(), platform: `${process.platform}/${process.arch}`, runtime: 'dist/mcp.js', sha256: createHash('sha256').update(await readFile(join(repository, 'dist/mcp.js'))).digest('hex'), inferenceRequests: provider.count(), results, limits: 'Real Codex app-server + common browser workbench. No desktop UI, agent turn, native VS Code surface or other OS acceptance is established.' };
   await writeFile(join(run, 'evidence.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ ...report, evidence: join(run, 'evidence.json') }, null, 2));
-} finally { await browser.close(); await new Promise(done => provider.close(done)); }
+} finally { await browser.close(); await provider.close(); }

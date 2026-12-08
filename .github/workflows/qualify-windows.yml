@@ -10,6 +10,7 @@ on:
       - '.github/workflows/qualify-windows.yml'
       - 'scripts/qualify-codex.mjs'
       - 'scripts/qualify-codex-install.mjs'
+      - 'scripts/codex-app-server.mjs'
       - 'scripts/qualify-common-handoff.mjs'
       - 'scripts/qualification-*.mjs'
       - 'scripts/test-vscode.mjs'
@@ -84,14 +85,17 @@ jobs:
           VARIANT: ${{ matrix.variant }}
           RUNNER_LABEL: ${{ matrix.runner }}
         run: |
+          # A failed record exits non-zero; both records are still written before the step fails.
+          status=0
           native="$(ls -t .spec-torque/codex-run-*/evidence.json 2>/dev/null | head -n 1 || true)"
           node scripts/qualification-evidence.mjs record --host codex-cli --variant "$VARIANT" --runner "$RUNNER_LABEL" \
             --native "${native:-.spec-torque/missing-native-evidence.json}" --package dist/mcp.js --package-name "dist/mcp.js (built MCP runtime)" \
-            --fixtures en-draft,es-draft --summary
+            --fixtures en-draft,es-draft --summary || status=1
           native="$(ls -t .spec-torque/codex-install-*/evidence.json 2>/dev/null | head -n 1 || true)"
           node scripts/qualification-evidence.mjs record --host codex-cli-install --variant "$VARIANT" --runner "$RUNNER_LABEL" \
             --native "${native:-.spec-torque/missing-native-evidence.json}" --package "$CODEX_ZIP" --package-name "$(basename "$CODEX_ZIP")" \
-            --fixtures en-draft,es-draft --summary
+            --fixtures en-draft,es-draft --summary || status=1
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -158,10 +162,13 @@ jobs:
           VARIANT: ${{ matrix.variant }}
           RUNNER_LABEL: ${{ matrix.runner }}
         run: |
+          # A failed record exits non-zero; both records are still written before the step fails.
+          status=0
           node scripts/qualification-evidence.mjs record --host vscode --variant "$VARIANT" --runner "$RUNNER_LABEL" \
-            --native .spec-torque/vscode-evidence/trusted/evidence.json --package "$VSIX" --package-name "$(basename "$VSIX")" --fixtures en-draft --summary
+            --native .spec-torque/vscode-evidence/trusted/evidence.json --package "$VSIX" --package-name "$(basename "$VSIX")" --fixtures en-draft --summary || status=1
           node scripts/qualification-evidence.mjs record --host vscode-restricted --variant "$VARIANT" --runner "$RUNNER_LABEL" \
-            --native .spec-torque/vscode-evidence/restricted/evidence.json --package "$VSIX" --package-name "$(basename "$VSIX")" --fixtures en-draft --summary
+            --native .spec-torque/vscode-evidence/restricted/evidence.json --package "$VSIX" --package-name "$(basename "$VSIX")" --fixtures en-draft --summary || status=1
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

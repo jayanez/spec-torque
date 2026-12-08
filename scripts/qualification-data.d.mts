@@ -1,5 +1,4 @@
 export const SCHEMA: string;
-export const CLASSES: string[];
 export const TRUST_MODES: string[];
 export const PROFILE_MODES: string[];
 export const SCENARIOS: { id: string; title: string; question: string }[];

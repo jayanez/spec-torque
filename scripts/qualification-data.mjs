@@ -5,8 +5,6 @@
 
 export const SCHEMA = 'spectorque.qualification-evidence/1';
 
-/** CI evidence comes from a hosted runner; an installed Desktop is observed by its owner. They never share a class. */
-export const CLASSES = ['ci-hosted', 'installed-desktop'];
 
 export const TRUST_MODES = ['trusted', 'untrusted-and-trusted', 'restricted', 'not-exercised'];
 export const PROFILE_MODES = ['isolated', 'operator', 'existing-profile', 'clean-profile'];
