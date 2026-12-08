@@ -189,20 +189,21 @@ test('H85: a demonstrative that leads a noun phrase is not a pronoun subject (E1
   }
 });
 
-test('the reachable maximum is 20/30 for a full scope and follows non-applicability (#125)', async () => {
+test('the reachable maximum is 21.2/30 for a full scope and follows non-applicability (#125, #172)', async () => {
   // Only five practices have a deterministic check that can report supported; every other one stops at partial.
   assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id), ['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
-  assert.equal(reachableTotal(), 20);
+  // epic-heuristic-2 (#172): every practice with a signal gives 2.0, and each supportable one adds 1/n: E1 2.4, E2 2.2, I1 2.3, I2 2.3.
+  assert.equal(reachableTotal(), 21.2);
   const spec = classifyArtifact('spec.md', '# Booking\nFR-001: The system MUST confirm a booking within 2 seconds.');
   const full = await analyze({ name: 'full', artifacts: [spec] });
   assert.equal(full.summary.maximum, 30);
-  assert.equal(full.summary.reachable, 20);
+  assert.equal(full.summary.reachable, 21.2);
   // The flags match the engine: this fixture makes exactly the supportable practices supported.
   assert.deepEqual(full.practices.filter(p => p.status === 'supported').map(p => p.id), ['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
-  // With the three partial-only E1 practices not applicable, E1 can reach 3, so the total can reach 21.
+  // With the three partial-only E1 practices not applicable, E1 can reach 3.0, so the total can reach 21.8.
   const reason = 'Not relevant to this single-requirement fixture.';
   const scoped = await analyze({ name: 'scoped', artifacts: [spec] }, { notApplicable: { 'E1.1': reason, 'E1.3': reason, 'E1.5': reason } });
-  assert.equal(scoped.summary.reachable, 21);
+  assert.equal(scoped.summary.reachable, 21.8);
   // A dimension with no applicable practice can never be scored, so no total is reachable.
   const c2 = Object.fromEntries(['C2.1', 'C2.2', 'C2.3', 'C2.4'].map(id => [id, reason]));
   assert.equal((await analyze({ name: 'no C2', artifacts: [spec] }, { notApplicable: c2 })).summary.reachable, null);

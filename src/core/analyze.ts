@@ -5,8 +5,8 @@ import { boundedQuantity, compoundObligation, conjoinedObligation } from './line
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.28';
-export const RUBRIC_VERSION = 'epic-heuristic-1';
+export const ENGINE_VERSION = '0.1.29';
+export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
 const requirementIdTest = new RegExp(requirementId.source, 'i');
@@ -228,9 +228,21 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   }
   return undefined;
 }
-const credit = (status: Status) => status === 'supported' ? 1 : status === 'partial' ? 0.5 : 0;
-/** A dimension's 0–3 score: supported = 1, partial = 0.5, missing = 0, averaged and rounded. */
-const dimensionScore = (statuses: Status[]) => Math.round(3 * statuses.reduce((n, status) => n + credit(status), 0) / statuses.length);
+/**
+ * #172, rubric `epic-heuristic-2`: a dimension's 0–3 score, in tenths. With `n` applicable practices, `s` with a signal
+ * (partial or supported) and `v` verified (supported: a deterministic check holds for every unit), it is `2 × s / n` while
+ * `s < n`, and `2 + v / n` once every practice has a signal. Verification counts only from there.
+ */
+function dimensionTenths(statuses: readonly Status[]): number {
+  const n = statuses.length;
+  const signals = statuses.filter(status => status === 'partial' || status === 'supported').length;
+  const verified = statuses.filter(status => status === 'supported').length;
+  return signals < n ? Math.round(20 * signals / n) : 20 + Math.round(10 * verified / n);
+}
+/** A dimension's score, one decimal. */
+export const dimensionScore = (statuses: readonly Status[]) => dimensionTenths(statuses) / 10;
+/** The sum of dimension scores, kept in tenths so the total has one decimal and no floating-point residue. */
+const totalOf = (scores: readonly number[]) => scores.reduce((n, score) => n + Math.round(score * 10), 0) / 10;
 const SUPPORTABLE = new Set(PRACTICES.filter(p => p.supportable).map(p => p.id));
 /**
  * #125: the highest total a scope can reach, with each applicable practice at its best status (supported when the
@@ -238,7 +250,7 @@ const SUPPORTABLE = new Set(PRACTICES.filter(p => p.supportable).map(p => p.id))
  */
 export function reachableTotal(applicable: readonly { id: string }[] = PRACTICES): number | null {
   const scores = DIMENSIONS.map(([dimension]) => applicable.filter(p => p.id.startsWith(dimension + '.')).map(p => SUPPORTABLE.has(p.id) ? 'supported' as const : 'partial' as const));
-  return scores.some(rows => !rows.length) ? null : scores.reduce((n, rows) => n + dimensionScore(rows), 0);
+  return scores.some(rows => !rows.length) ? null : totalOf(scores.map(dimensionScore));
 }
 /** Every finding code the engine can emit (98b, #98). The workbench adds `P2.5.open-decision` for decision cards. */
 export const FINDING_CODES = ['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 'I1.2.missing-identifier', 'E2.1.compound-obligation',
@@ -359,7 +371,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   return {
     schemaVersion: '1.1', engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION, id, createdAt: new Date().toISOString(), name: set.name,
     artifacts, practices, findings, dimensions,
-    summary: { score: dimensions.every(d => d.score !== null) ? dimensions.reduce((n, d) => n + (d.score ?? 0), 0) : null, maximum: 30, reachable, assessedDimensions: dimensions.filter(d => d.score !== null).length, supported: practices.filter(p => p.status === 'supported').length, partial: practices.filter(p => p.status === 'partial').length, missing: practices.filter(p => p.status === 'missing').length, unknown: practices.filter(p => p.status === 'unknown').length, notApplicable: practices.filter(p => p.status === 'not_applicable').length },
+    summary: { score: dimensions.every(d => d.score !== null) ? totalOf(dimensions.map(d => d.score ?? 0)) : null, maximum: 30, reachable, assessedDimensions: dimensions.filter(d => d.score !== null).length, supported: practices.filter(p => p.status === 'supported').length, partial: practices.filter(p => p.status === 'partial').length, missing: practices.filter(p => p.status === 'missing').length, unknown: practices.filter(p => p.status === 'unknown').length, notApplicable: practices.filter(p => p.status === 'not_applicable').length },
     decisions: lines.filter(l => l.scope === 'all' && /NEEDS CLARIFICATION|PENDIENTE DE ACLARAR/i.test(l.text)).map(evidenceOf), traceability,
   };
 }

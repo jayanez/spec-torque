@@ -25,6 +25,26 @@ export function workbenchUrl(url: string): string {
 /** "SpecTorque 0.2.2 · <name>": the product version, and the assessed set when there is one. */
 export const titleLine = (version: string, name?: string) => `SpecTorque ${version}` + (name ? ` · ${name}` : '');
 
+/**
+ * #172: a dimension score as the bar's three segments on the 0–3 scale, one decimal each. Under `epic-heuristic-2` the
+ * first 2 points are the share of practices with a signal and the third the share verified, so the split follows from
+ * the score alone; a record from an earlier rubric splits the same way.
+ */
+export function dimensionSegments(score: number): { signal: number; verified: number; missing: number } {
+  const tenths = Math.min(30, Math.max(0, Math.round(score * 10)));
+  return { signal: Math.min(tenths, 20) / 10, verified: Math.max(tenths - 20, 0) / 10, missing: (30 - tenths) / 10 };
+}
+/** The text bar's glyphs: signal, verified and missing. */
+export const BAR = { signal: '▓', verified: '█', missing: '░' } as const;
+/** Cells per point in the text bar: 15 cells for a 0–3 dimension. */
+const CELLS = 5;
+/** A dimension's text bar: "▓▓▓▓▓▓▓▓▓▓██░░░" for 2.4 (signal 2.0, verified 0.4, missing 0.6). */
+export function dimensionBar(score: number): string {
+  const { signal, verified } = dimensionSegments(score);
+  const signalCells = Math.round(signal * CELLS), verifiedCells = Math.round(verified * CELLS);
+  return BAR.signal.repeat(signalCells) + BAR.verified.repeat(verifiedCells) + BAR.missing.repeat(3 * CELLS - signalCells - verifiedCells);
+}
+
 /** One-line dimension scores: "E1 2/3   E2 —   …". */
 export const dimensionsLine = (a: Pick<Assessment, 'dimensions'>) => a.dimensions.map(d => d.id + ' ' + (d.score === null ? '—' : d.score + '/3')).join('   ');
 
@@ -86,6 +106,15 @@ function build(locale: Language) {
     ];
   }
 
+  /** One bar per dimension: "E1  Unambiguity                ▓▓▓▓▓▓▓▓▓▓██░░░ 2.4/3"; a dimension this build does not name keeps its stored title. */
+  function dimensionLines(a: Pick<Assessment, 'dimensions'>): string[] {
+    const titles = a.dimensions.map(d => title('dimension', d.id, d.title));
+    // Spanish titles run longer than English ones (C2 has 34 characters), so the bars line up after the longest.
+    const width = Math.max(26, ...titles.map(t => t.length));
+    return a.dimensions.map((d, i) => `${d.id.padEnd(3)} ${titles[i].padEnd(width)} ${d.score === null ? text('notAssessed') : `${dimensionBar(d.score)} ${d.score}/3`}`);
+  }
+  const title = (kind: 'dimension' | 'practice', id: string, stored: string) => locale !== 'en' && hasMessage(locale, `${kind}.${id}`) ? label(locale, kind, id) : stored;
+
   return {
     DISCLAIMER: text('disclaimer'),
     /** The fixed vocabulary every host uses for its scope, finding and proposal controls. */
@@ -99,6 +128,13 @@ function build(locale: Language) {
     /** "15/30 (highest reachable 20) · 13 findings · 0 open decisions · engine 0.1.9". */
     summaryLine: (a: Summarized) => [scoreText(a), text('findings', { count: a.findings.length }), text('decisions', { count: a.decisions.length }), text('engine', { version: a.engineVersion })].join(' · '),
     dimensionsLine,
+    dimensionLines,
+    /** "▓ signal · █ verified · ░ missing", the key under the dimension bars. */
+    barLegend: (['signal', 'verified', 'missing'] as const).map(part => BAR[part] + ' ' + text(`segment.${part}`)).join(' · '),
+    /** The segment names, for a graphical bar's legend. */
+    segmentNames: { signal: text('segment.signal'), verified: text('segment.verified'), missing: text('segment.missing') },
+    /** "signal 2.0 · verified 0.4 · missing 0.6", a bar's segments in words, for assistive technology and exports. */
+    segmentsText: (score: number) => { const s = dimensionSegments(score); return text('segments', { signal: s.signal.toFixed(1), verified: s.verified.toFixed(1), missing: s.missing.toFixed(1) }); },
     findingCard,
     /** A finding as one compact list entry: "Finding 2 of 13 · I1.2 · warning · specs/a/spec.md:5". */
     findingChoice(a: { findings: readonly Finding[] }, index: number): string {
@@ -155,7 +191,7 @@ function build(locale: Language) {
     /** "not assessed", for a dimension without a score. */
     notAssessed: text('notAssessed'),
     /** A dimension or practice title: English keeps the stored one; another language names an ID it knows. */
-    title: (kind: 'dimension' | 'practice', id: string, stored: string) => locale !== 'en' && hasMessage(locale, `${kind}.${id}`) ? label(locale, kind, id) : stored,
+    title,
   };
 }
 

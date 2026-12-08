@@ -524,6 +524,12 @@
     "workbench": "Banco de trabajo: {{url}}",
     "workbenchOpensOn": "Banco de trabajo: {{url}} — se abre en {{scope}}",
     "notAssessed": "no evaluada",
+    "segment": {
+      "signal": "señal",
+      "verified": "verificada",
+      "missing": "falta"
+    },
+    "segments": "señal {{signal}} · verificada {{verified}} · falta {{missing}}",
     "allUnavailable": "«Todos los documentos» no está disponible: este proyecto tiene {{total}} documentos, más de {{limit}} analizados a la vez.",
     "featureMatches": "{{shown}} de {{total}} funcionalidades coinciden con «{{filter}}»",
     "lastFinding": "último: {{finding}}",

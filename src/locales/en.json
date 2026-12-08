@@ -524,6 +524,12 @@
     "workbench": "Workbench: {{url}}",
     "workbenchOpensOn": "Workbench: {{url}} — opens on {{scope}}",
     "notAssessed": "not assessed",
+    "segment": {
+      "signal": "signal",
+      "verified": "verified",
+      "missing": "missing"
+    },
+    "segments": "signal {{signal}} · verified {{verified}} · missing {{missing}}",
     "allUnavailable": "All documents is unavailable: this work tree has {{total}} documents, more than {{limit}} analyzed at once.",
     "featureMatches": "{{shown}} of {{total}} features match «{{filter}}»",
     "lastFinding": "last: {{finding}}",

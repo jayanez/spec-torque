@@ -154,13 +154,15 @@ test('the packet builder takes a short draw only with --allow-short and rejects 
 
 test('the judge compares B171b with this checkout on the twins without a violation', { skip: onBaseline ? 'this checkout is B171b' : (() => { try { execFileSync('git', ['cat-file', '-e', `${B171B}^{commit}`], { stdio: 'ignore' }); return false; } catch { return 'B171b is not in this clone (shallow)'; } })() }, async () => {
   const { archiveEngine } = await import('../scripts/precision/engines.js');
+  // #172: B171b scores under epic-heuristic-1; this checkout is re-scored under it, so only the H171b change is judged.
+  const { asRubric1 } = await import('../scripts/precision/rubric.js');
   const temp = await mkdtemp(join(tmpdir(), 'spectorque-h171b-test-'));
   try {
     const before = await archiveEngine(B171B, join(temp, 'b'));
     const violations: string[] = [];
     for (const twin of cases) {
       const set = { name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => before.classifyArtifact(path, lines.join('\n') + '\n')) };
-      const [was, now] = [await before.analyze(set), await analyze({ name: twin.id, artifacts: artifactsOf(twin) })];
+      const [was, now] = [await before.analyze(set), asRubric1(await analyze({ name: twin.id, artifacts: artifactsOf(twin) }))];
       violations.push(...judge(was, now, set.artifacts).map(v => `${twin.id}: ${v}`));
     }
     assert.deepEqual(violations, []);
