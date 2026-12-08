@@ -11,6 +11,7 @@
 // this script; analytics and feedback are disabled and any request to the loopback server is counted.
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
@@ -25,6 +26,9 @@ const q = JSON.stringify;
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
 const only = option('--only')?.split(',');
+for (const flag of ['--only', '--out', '--repeat', '--summarize']) {
+  if (args.includes(flag) && (args[args.indexOf(flag) + 1] === undefined || args[args.indexOf(flag) + 1].startsWith('--'))) throw new Error(flag + ' needs a value.');
+}
 
 /** What each scenario varies. Everything else is the baseline: legacy plugin `.mcp.json`, no `cwd`, trusted project. */
 const baseline = { plugin: 'legacy', project: 'none', trust: 'trusted', thread: 'repo', sandboxState: false, driver: 'app-server' };
@@ -46,8 +50,8 @@ const scenarios = [
   // Variable 3: trust of the project.
   { id: 'trust-unlisted', variable: 'project trust', trust: 'unlisted', note: 'Project has no trust entry (as in a project never opened).' },
   { id: 'trust-untrusted', variable: 'project trust', trust: 'untrusted', note: 'Project is marked untrusted.' },
-  { id: 'trust-untrusted-project-config', variable: 'project trust', trust: 'untrusted', plugin: 'none', project: 'cwd', note: 'Project-scoped server in an untrusted project.' },
-  { id: 'trust-unlisted-project-config', variable: 'project trust', trust: 'unlisted', plugin: 'none', project: 'cwd', note: 'Project-scoped server in a project with no trust entry.' },
+  { id: 'trust-untrusted-project-config', variable: 'project trust', trust: 'untrusted', plugin: 'none', project: 'cwd', expectListed: false, note: 'Project-scoped server in an untrusted project.' },
+  { id: 'trust-unlisted-project-config', variable: 'project trust', trust: 'unlisted', plugin: 'none', project: 'cwd', expectListed: false, note: 'Project-scoped server in a project with no trust entry.' },
   // Variable 4: what the server advertises.
   { id: 'meta-sandbox-state', variable: 'server capability', sandboxState: true, note: 'Server advertises the experimental codex/sandbox-state capability.' },
   { id: 'meta-sandbox-state-subdirectory', variable: 'server capability', sandboxState: true, thread: 'subdirectory', note: 'sandbox-state with the thread in a subdirectory.' },
@@ -61,8 +65,8 @@ const scenarios = [
   { id: 'trackb-config-in-linked-worktree', variable: 'binding mismatch', plugin: 'none', project: 'cwd', thread: 'worktree', note: 'The project config (cwd of the main checkout) is committed, so a linked worktree contains it and the chat runs in the worktree.' },
   { id: 'trackb-config-in-linked-worktree-sandbox-state', variable: 'binding mismatch', plugin: 'none', project: 'cwd', thread: 'worktree', sandboxState: true, note: 'The same, with the server advertising sandbox-state (what a mismatch guard would read).' },
   // The shipped server (integrations/codex/runtime/server.mjs, built by `npm run package:integrations`) with the Track B binding.
-  { id: 'guard-bound-worktree', variable: 'binding guard', plugin: 'none', project: 'cwd', realServer: true, thread: 'repo', note: 'Shipped server, chat in the bound worktree: no warning expected.' },
-  { id: 'guard-config-in-linked-worktree', variable: 'binding guard', plugin: 'none', project: 'cwd', realServer: true, thread: 'worktree', note: 'Shipped server, committed config checked out into a linked worktree: warning expected.' },
+  { id: 'guard-bound-worktree', variable: 'binding guard', plugin: 'none', project: 'cwd', realServer: true, thread: 'repo', expectWarning: false, note: 'Shipped server, chat in the bound worktree: no warning expected.' },
+  { id: 'guard-config-in-linked-worktree', variable: 'binding guard', plugin: 'none', project: 'cwd', realServer: true, thread: 'worktree', expectWarning: true, note: 'Shipped server, committed config checked out into a linked worktree: warning expected.' },
 ];
 
 if (option('--summarize')) {
@@ -168,8 +172,8 @@ function launch(argv, options) {
   return { child, stderr: () => Buffer.concat(stderr).toString('utf8') };
 }
 
-async function appServer({ home, cwd, env }) {
-  const { child, stderr } = launch(['app-server', '--stdio'], { cwd, env: { ...env, CODEX_HOME: home, RUST_LOG: 'warn' } });
+async function appServer({ cwd, env }) {
+  const { child, stderr } = launch(['app-server', '--stdio'], { cwd, env: { ...env, RUST_LOG: 'warn' } });
   const lines = createInterface({ input: child.stdout });
   const notifications = [];
   const pending = new Map();
@@ -208,7 +212,7 @@ async function appServer({ home, cwd, env }) {
     const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
       const done = notifications.slice(mark).find(n => n.method === 'turn/completed' && n.params?.threadId === threadId);
-      if (done) return done.params.turn?.status ?? 'completed';
+      if (done) return done.params.turn?.status ?? 'unknown';
       await new Promise(r => setTimeout(r, 100));
     }
     throw new Error('Turn did not complete.');
@@ -219,13 +223,17 @@ async function appServer({ home, cwd, env }) {
   };
 }
 
-function readTrace(path) {
-  return readFile(path, 'utf8').then(text => text.split('\n').filter(Boolean).map(line => JSON.parse(line)), () => []);
+/** The probe's trace. A missing file (the probe never started, or the shipped server writes none) is empty; unreadable lines are kept as `invalid-trace-line` events. */
+async function readTrace(path) {
+  let text;
+  try { text = await readFile(path, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  return text.split('\n').filter(Boolean).map(line => { try { return JSON.parse(line); } catch { return { event: 'invalid-trace-line' }; } });
 }
 
 // -- one scenario -----------------------------------------------------------------------------------------------
 async function runScenario(definition) {
-  const s = { ...baseline, ...definition };
+  const s = { expectListed: true, ...baseline, ...definition };
+  if (s.realServer && !existsSync(shippedServer)) throw new Error('Run `npm run package:integrations` first: ' + shippedServer + ' is missing.');
   const root = await realpath(await mkdtemp(join(run, s.id + '-')));
   const repo = join(root, 'repo');
   const worktree = join(root, 'worktree');
@@ -288,16 +296,16 @@ async function runScenario(definition) {
     const argv = ['exec', '--skip-git-repo-check', '--json', '-C', cwd, 'call the probe'];
     const child = launch(argv, { cwd: elsewhere, env });
     child.child.stdin.end();
-    const [code] = await Promise.race([once(child.child, 'close'), new Promise((_, reject) => setTimeout(() => reject(new Error('codex exec timed out')), 90_000))]);
+    let timer;
+    const [code] = await Promise.race([once(child.child, 'close'), new Promise((_, reject) => { timer = setTimeout(() => { child.child.kill(); reject(new Error('codex exec timed out')); }, 90_000); })]).finally(() => clearTimeout(timer));
     result.exec = { exitCode: code, threadCwd: cwd };
     if (code !== 0) result.stderrTail = child.stderr().slice(-400);
   } else {
-    const server = await appServer({ home, cwd: elsewhere, env });
+    const server = await appServer({ cwd: elsewhere, env });
     try {
       result.client = server.initialize.userAgent;
       result.threads = [];
-      const specs = s.thread.split('+');
-      for (const spec of specs) {
+      for (const spec of s.thread.split('+')) {
         const [start, override] = spec.split('>turn-');
         const cwd = cwds[start];
         const { thread } = await server.request('thread/start', { cwd, ephemeral: true, modelProvider: 'spike', model: 'spike-model' });
@@ -333,17 +341,47 @@ async function runScenario(definition) {
       await server.close();
     }
   }
+  const requests = providerLog.slice(requestsBefore);
   result.provider = {
-    responsesRequests: providerLog.slice(requestsBefore).filter(entry => entry.path.endsWith('/responses')).length,
-    otherRequests: providerLog.slice(requestsBefore).filter(entry => !entry.path.endsWith('/responses')).map(entry => entry.method + ' ' + entry.path),
-    toolCalls: providerLog.slice(requestsBefore).map(entry => entry.toolCall).filter(Boolean),
+    responsesRequests: requests.filter(entry => entry.path.endsWith('/responses')).length,
+    otherRequests: requests.filter(entry => !entry.path.endsWith('/responses')).map(entry => entry.method + ' ' + entry.path),
+    toolCalls: requests.map(entry => entry.toolCall).filter(Boolean),
   };
   result.trace = await readTrace(trace);
   result.derived = await derive(result, { repo, worktree, cwds });
+  result.problems = problemsOf(result, s);
   return result;
 }
 
 const real = path => realpath(path).catch(() => path);
+
+/**
+ * What a scenario that did not go as designed looks like, so a failed step is reported as a failure and not
+ * recorded as the host not sending something: a turn or tool call that failed, a server that should have been
+ * listed and was not, a call that could not be attributed to a thread, probe-side errors, and a shipped-server
+ * answer that differs from the warning the scenario expects.
+ */
+function problemsOf(result, s) {
+  const problems = [];
+  if (result.exec && result.exec.exitCode !== 0) problems.push('codex exec exited ' + result.exec.exitCode + ': ' + (result.stderrTail ?? '').replaceAll(/\s+/gu, ' '));
+  for (const thread of result.threads ?? []) {
+    if (s.expectListed && !thread.inventory.serverListed) problems.push('the probe server was not listed' + (result.hostWarnings?.length ? ': ' + result.hostWarnings[0].slice(0, 200) : ''));
+    if (!s.expectListed && thread.inventory.serverListed) problems.push('a server that should be gated was listed');
+    for (const [name, value] of [['direct call', thread.direct], ['open_spectorque', thread.open]]) {
+      if (value && (value.error || value.isError)) problems.push(name + ' failed: ' + (value.error ?? 'isError'));
+    }
+    for (const turn of [thread.turn, thread.override?.turn]) if (turn !== undefined && turn !== 'completed') problems.push('turn ended as ' + turn);
+    if (s.realServer && s.expectWarning !== undefined && thread.open?.turnText !== undefined) {
+      const warned = /Warning: /u.test(thread.open.turnText ?? '');
+      if (warned !== s.expectWarning) problems.push('the model turn ' + (warned ? 'carried' : 'did not carry') + ' the binding warning, expected ' + (s.expectWarning ? 'one' : 'none'));
+    }
+  }
+  if (s.expectListed && result.derived.some(row => row.via === 'unknown-thread')) problems.push('a probe call could not be attributed to a thread');
+  const bad = result.trace.filter(event => ['handler-error', 'invalid-json', 'invalid-trace-line'].includes(event.event)).length;
+  if (bad) problems.push(bad + ' probe-side errors in the trace');
+  if (s.expectListed && !s.realServer && !result.trace.some(event => event.event === 'tools-call')) problems.push('the probe recorded no tool call');
+  return problems;
+}
 
 /**
  * Relates every recorded path to the cwd the chat really had, before paths are made anonymous: the server's
@@ -363,7 +401,7 @@ async function derive(result, { repo, worktree, cwds }) {
     if (top && resolved === top) return 'alias of git-root';
     return 'other';
   }
-  const expectation = async (name, from) => ({ cwd: await real(cwds[name] ?? from), top: toplevel[name] });
+  const expectation = async name => ({ cwd: await real(cwds[name]), top: toplevel[name] });
   const threads = new Map();
   for (const entry of result.threads ?? []) {
     const start = Object.keys(cwds).find(key => cwds[key] === entry.threadCwd);
@@ -459,7 +497,7 @@ function summarize(report) {
     const listed = tally(items.flatMap(item => (item.threads ?? []).map(thread => thread.inventory?.serverListed ? 'yes' : 'no')).concat(items.filter(item => item.exec).map(item => (item.derived?.length ? 'yes' : 'no'))));
     const turns = calls('model turn');
     lines.push('| ' + [
-      '`' + id + '`' + (items.some(item => item.error) ? ' (error)' : ''), items[0].variable, listed,
+      '`' + id + '`' + (items.some(item => item.error || item.problems?.length) ? ' (PROBLEMS)' : ''), items[0].variable, listed,
       tally(calls('direct call').map(row => row.serverCwd)),
       tally(turns.map(row => row.serverCwd)),
       tally(turns.map(row => Array.isArray(row.turnWorkspaces) ? row.turnWorkspaces.join(', ') : row.turnWorkspaces)),
@@ -468,12 +506,12 @@ function summarize(report) {
     ].join(' | ') + ' |');
   }
   // Totals over every recorded call, so the claims in the docs are numbers a rerun can reproduce.
-  const all = report.scenarios.flatMap(item => (item.derived ?? []).map(row => ({ ...row, setup: item.setup })));
+  const all = report.scenarios.flatMap(item => (item.derived ?? []).map(row => ({ ...row, setup: item.setup }))).filter(row => row.via === 'model turn' || row.via === 'direct call');
   const part = (rows, test) => rows.filter(test).length + '/' + rows.length;
   const turns = all.filter(row => row.via === 'model turn');
   const directs = all.filter(row => row.via === 'direct call');
   const advertised = row => row.setup.sandboxState;
-  const inherits = row => (row.setup.plugin === 'legacy' || (row.setup.plugin === 'none' && row.setup.project === 'nocwd')) && !row.setup.realServer;
+  const inherits = row => row.setup.plugin === 'legacy' || (row.setup.plugin === 'none' && row.setup.project === 'nocwd');
   lines.push('', '## Totals', '',
     '- Process cwd equals the chat cwd when the server is registered without `cwd` (legacy plugin `.mcp.json`, project config): ' + part(all.filter(inherits), row => row.serverCwd.startsWith('thread-cwd')) + ' calls.',
     '- Turn metadata `workspaces` was empty on ' + part(turns, row => Array.isArray(row.turnWorkspaces) && row.turnWorkspaces[0] === 'empty') + ' model-turn calls.',
@@ -498,10 +536,10 @@ function summarize(report) {
 
 const repeat = Number(option('--repeat') ?? 1);
 if (!Number.isInteger(repeat) || repeat < 1 || repeat > 50) throw new Error('--repeat must be an integer from 1 to 50.');
+for (const id of only ?? []) if (!scenarios.some(item => item.id === id)) throw new Error('Unknown scenario: ' + id + '. Use --list.');
 const selected = scenarios.filter(item => !only || only.includes(item.id)).flatMap(item =>
   Array.from({ length: repeat }, (_, index) => repeat === 1 ? item : { ...item, id: item.id + '.r' + (index + 1) }));
 const results = [];
-let failure;
 try {
   for (const definition of selected) {
     process.stderr.write('scenario ' + definition.id + '\n');
@@ -526,5 +564,6 @@ const report = normalize({
 });
 await writeFile(join(out, 'codex-binding-spike.json'), JSON.stringify(report, null, 2) + '\n');
 await writeFile(join(out, 'codex-binding-spike.md'), summarize(report));
-console.log(JSON.stringify({ out, scenarios: results.length, errors: results.filter(item => item.error).map(item => item.id) }, null, 2));
-if (failure) throw failure;
+const failed = results.filter(item => item.error || item.problems?.length);
+console.log(JSON.stringify({ out, scenarios: results.length, failed: failed.map(item => ({ id: item.id, problems: item.error ? [item.error.split('\n')[0]] : item.problems })) }, null, 2));
+if (failed.length) process.exitCode = 1;

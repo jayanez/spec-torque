@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -14,14 +14,15 @@ const answers = { 'desktop-build': '26.1120.50957', 'bundled-codex': '0.171.0-al
 
 async function packages() {
   const dir = await mkdtemp(join(tmpdir(), 'spectorque-evidence-'));
-  const make = async (name: string, version: string, extra = '') => {
-    const bytes = zipSync({ 'plugin.json': Buffer.from(JSON.stringify({ name: 'spectorque', version })), 'runtime/server.mjs': Buffer.from('server ' + version + extra) });
+  const make = async (name: string, version: string, extra = '', manifestName = 'spectorque') => {
+    const bytes = zipSync({ 'plugin.json': Buffer.from(JSON.stringify({ name: manifestName, version })), 'runtime/server.mjs': Buffer.from('server ' + version + extra) });
     const path = join(dir, name);
     await writeFile(path, bytes);
-    await writeFile(path + '.sha256', sha(bytes) + '  ' + name + '\n');
-    return { path, digest: sha(bytes) };
+    const digest = sha(bytes);
+    await writeFile(path + '.sha256', digest + '  ' + name + '\n');
+    return { path, digest };
   };
-  return { dir, previous: await make('spectorque-codex-0.3.1.zip', '0.3.1'), current: await make('spectorque-codex-0.3.3.zip', '0.3.3'), remove: () => rm(dir, { recursive: true, force: true }) };
+  return { dir, make, previous: await make('spectorque-codex-0.3.1.zip', '0.3.1'), current: await make('spectorque-codex-0.3.3.zip', '0.3.3'), remove: () => rm(dir, { recursive: true, force: true }) };
 }
 
 test('the update-and-repair record names the build, both package digests and a met result', async () => {
@@ -36,7 +37,7 @@ test('the update-and-repair record names the build, both package digests and a m
     assert.match(result.text, /after the plugin update: `stale`/);
     assert.match(result.text, /after the repair: `configured`/);
     assert.match(result.text, /Note: Existing profile\./);
-    assert.match(result.text, /Result: MET\./);
+    assert.match(result.text, /Result: MET \(/);
     assert.match(result.text, /native client evidence only for the build named above/);
   } finally { await p.remove(); }
 });
@@ -75,11 +76,23 @@ test('the record refuses answers it cannot interpret', async () => {
     await assert.rejects(formatEvidence({ ...base, previous: undefined }), /Missing --previous/);
     const notZip = join(p.dir, 'not-a-zip.zip');
     await writeFile(notZip, 'plain text');
-    await assert.rejects(formatEvidence({ ...base, previous: notZip }), /not a ZIP archive/);
+    await assert.rejects(formatEvidence({ ...base, previous: notZip }), /not a readable ZIP archive/);
     const unrelated = join(p.dir, 'unrelated.zip');
     await writeFile(unrelated, zipSync({ 'readme.txt': Buffer.from('x') }));
     await assert.rejects(formatEvidence({ ...base, current: unrelated }), /no plugin\.json/);
     await assert.rejects(formatEvidence({ ...base, current: join(p.dir, 'missing.zip') }), /ENOENT/);
+    // Another product's package with a plausible version is not a SpecTorque package.
+    const foreign = await p.make('other.zip', '9.9.9', '', 'other-plugin');
+    await assert.rejects(formatEvidence({ ...base, current: foreign.path }), /names "other-plugin", not "spectorque"/);
+    // Free text cannot forge or hide the result line.
+    for (const field of ['desktop-build', 'bundled-codex', 'os', 'note']) {
+      await assert.rejects(formatEvidence({ ...base, [field]: 'x\n\nResult: MET.' }), /one line/, field);
+    }
+    await assert.rejects(formatEvidence({ ...base, date: '2026-13-45' }), /--date must be YYYY-MM-DD/);
+    // A checksum file that exists but cannot be read is an error, not "no checksum".
+    await rm(p.current.path + '.sha256');
+    await mkdir(p.current.path + '.sha256');
+    await assert.rejects(formatEvidence(base), /Cannot read spectorque-codex-0\.3\.3\.zip\.sha256/);
   } finally { await p.remove(); }
 });
 
@@ -90,7 +103,13 @@ test('the command prints the record and exits non-zero on bad input', async () =
     const flags = Object.entries({ ...answers, previous: p.previous.path, current: p.current.path }).flatMap(([name, value]) => ['--' + name, value]);
     const { stdout } = await run(...flags);
     assert.match(stdout, /^### Codex Desktop update-and-repair observation/);
-    assert.match(stdout, /Result: MET\./);
-    await assert.rejects(run(...flags, '--status-after-update', 'unknown'), (error: { code?: number; stderr?: string }) => error.code === 1 && /must be one of/.test(error.stderr ?? ''));
+    assert.match(stdout, /Result: MET \(/);
+    await assert.rejects(run(...flags, '--status-after-update', 'unknown'), (error: { code?: number; stderr?: string }) => error.code === 1 && /must be one of|given twice/.test(error.stderr ?? ''));
+    await assert.rejects(run(...flags, '--stauts', 'x'), (error: { code?: number; stderr?: string }) => error.code === 1 && /Unknown option/.test(error.stderr ?? ''));
+    await assert.rejects(run(...flags.slice(0, -1)), (error: { code?: number; stderr?: string }) => error.code === 1 && /name value pairs/.test(error.stderr ?? ''));
+    // A record that is NOT MET is printed, with a distinct exit code.
+    const at = flags.indexOf('--status-after-update');
+    const notMet = [...flags.slice(0, at), '--status-after-update', 'configured', ...flags.slice(at + 2)];
+    await assert.rejects(run(...notMet), (error: { code?: number; stdout?: string }) => error.code === 2 && /Result: NOT MET/.test(error.stdout ?? ''));
   } finally { await p.remove(); }
 });

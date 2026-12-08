@@ -72,16 +72,18 @@ server.registerTool('open_spectorque', {
   // A binding written for another worktree (a committed or copied config) reads that worktree's documents
   // while the chat works in this one. The host's report is a hint, so the viewer still opens and the
   // warning names no path; the locally logged detail does.
-  if (await bindingMismatch(boundRoot!, ctx.mcpReq._meta).catch(error => { console.error('SpecTorque open_spectorque binding check:', error); return false; })) {
+  const opened = { type: 'text' as const, text: 'SpecTorque viewer opened.' };
+  const mismatch = await bindingMismatch(boundRoot!, ctx.mcpReq._meta).catch(error => {
+    console.error('SpecTorque open_spectorque binding check:', error);
+    return false;
+  });
+  if (mismatch) {
     return {
-      content: [
-        { type: 'text', text: 'SpecTorque viewer opened.' },
-        { type: 'text', text: 'Warning: this chat works in a different worktree than the one SpecTorque is bound to, so the viewer shows the bound worktree. Run $spec-setup in this worktree and open a new chat.' },
-      ],
+      content: [opened, { type: 'text', text: 'Warning: this chat works in a different worktree than the one SpecTorque is bound to, so the viewer shows the bound worktree. Run $spec-setup in this worktree and open a new chat.' }],
       _meta: { bindingMismatch: true },
     };
   }
-  return { content: [{ type: 'text', text: 'SpecTorque viewer opened.' }] };
+  return { content: [opened] };
 });
 
 server.registerTool('assess_worktree', {

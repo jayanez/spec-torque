@@ -1,5 +1,5 @@
-import { realpath } from 'node:fs/promises';
-import { isAbsolute } from 'node:path';
+import { readFile, realpath } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gitWorkTree, within } from '../../src/node/scope.js';
 
@@ -7,7 +7,7 @@ import { gitWorkTree, within } from '../../src/node/scope.js';
  * The experimental capability a Codex host reads to send the chat's working directory with every tool
  * call (`_meta["codex/sandbox-state"].sandboxCwd`). It is documented only in the open-source host
  * (codex-rs/codex-mcp/README.md), so it is a hint for a warning and never a root: see
- * docs/codex-binding-spike.md. A host that does not know it simply sends nothing.
+ * docs/codex-binding.md. A host that does not know it simply sends nothing.
  */
 export const SANDBOX_STATE_CAPABILITY = 'codex/sandbox-state';
 
@@ -18,13 +18,23 @@ const MAX_PATH = 4096;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** A local absolute directory from a `file:` URI or a path; anything else (another host, a relative path) names nothing here. */
+/**
+ * A local absolute directory from a `file:` URI or a path; anything else (another host, a network share, a
+ * relative path) names nothing here. A UNC or device path is refused before any file system call, because
+ * resolving it on Windows would contact a host chosen by the metadata.
+ */
 function localPath(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > MAX_PATH) return undefined;
+  let path = value;
   if (value.startsWith('file:')) {
-    try { return fileURLToPath(value); } catch { return undefined; }
+    try {
+      const { hostname } = new URL(value);
+      if (hostname !== '' && hostname !== 'localhost') return undefined;
+      path = fileURLToPath(value);
+    } catch { return undefined; }
   }
-  return isAbsolute(value) ? value : undefined;
+  if (/^[\\/]{2}/u.test(path)) return undefined;
+  return isAbsolute(path) ? path : undefined;
 }
 
 /**
@@ -40,7 +50,8 @@ export function hostWorkspaces(meta: unknown): string[] {
   if (cwd) found.push(cwd);
   const turn = meta[TURN_METADATA];
   const workspaces = isRecord(turn) && isRecord(turn.workspaces) ? Object.keys(turn.workspaces) : [];
-  for (const key of workspaces.slice(0, MAX_WORKSPACES)) {
+  // Bound the keys read, not only the paths kept: an oversized report is not scanned in full.
+  for (const key of workspaces.slice(0, MAX_WORKSPACES * 4)) {
     const path = localPath(key);
     if (path) found.push(path);
   }
@@ -52,7 +63,7 @@ export function hostWorkspaces(meta: unknown): string[] {
  * tree when they share a git toplevel, so a linked worktree that lives inside the bound folder is
  * still another tree; outside git, when one contains the other. Unknown is not a mismatch: no report,
  * or no report that resolves to a directory, returns false. This only warns; the root is never taken from
- * the host (see docs/codex-binding-spike.md).
+ * the host (see docs/codex-binding.md).
  */
 export async function bindingMismatch(root: string, meta: unknown): Promise<boolean> {
   const candidates: string[] = [];
@@ -63,8 +74,23 @@ export async function bindingMismatch(root: string, meta: unknown): Promise<bool
   const bound = await realpath(root);
   const boundTree = await gitWorkTree(bound);
   for (const candidate of candidates) {
-    const tree = await gitWorkTree(candidate);
-    if (boundTree && tree ? tree.toplevel === boundTree.toplevel : within(bound, candidate) || within(candidate, bound)) return false;
+    if (await sameTree(bound, boundTree, candidate)) return false;
   }
   return true;
+}
+
+type WorkTree = Awaited<ReturnType<typeof gitWorkTree>>;
+
+async function sameTree(bound: string, boundTree: WorkTree, candidate: string): Promise<boolean> {
+  const tree = await gitWorkTree(candidate);
+  if (!boundTree || !tree) return within(bound, candidate) || within(candidate, bound);
+  if (tree.toplevel === boundTree.toplevel) return true;
+  // A submodule is part of the tree that contains it; a linked worktree inside the bound folder is not.
+  return (within(boundTree.toplevel, tree.toplevel) && await isSubmodule(tree.toplevel)) ||
+    (within(tree.toplevel, boundTree.toplevel) && await isSubmodule(boundTree.toplevel));
+}
+
+/** A submodule's `.git` is a file that points into the superproject's `.git/modules`; a linked worktree's points into `.git/worktrees`. */
+async function isSubmodule(toplevel: string): Promise<boolean> {
+  try { return /^gitdir:.*[\\/]modules[\\/]/u.test(await readFile(join(toplevel, '.git'), 'utf8')); } catch { return false; }
 }

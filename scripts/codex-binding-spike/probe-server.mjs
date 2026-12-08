@@ -2,8 +2,7 @@
 // server it launches: process cwd, selected environment, the initialize request, whether the client
 // advertises roots (and what roots/list returns), and the `_meta` of every tool call. It reads no
 // project document and writes only the NDJSON trace named by SPECTORQUE_SPIKE_TRACE.
-import { appendFileSync } from 'node:fs';
-import { realpathSync } from 'node:fs';
+import { appendFileSync, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const tracePath = process.env.SPECTORQUE_SPIKE_TRACE;
@@ -13,9 +12,15 @@ const label = process.env.SPECTORQUE_SPIKE_LABEL ?? 'probe';
 const valueNames = /^(?:PWD|OLDPWD|INIT_CWD|PLUGIN_ROOT|PLUGIN_DATA|CLAUDE_PLUGIN_ROOT|CLAUDE_PLUGIN_DATA|CODEX_[A-Z0-9_]*|SPECTORQUE_[A-Z0-9_]*)$/u;
 const secretNames = /KEY|TOKEN|SECRET|AUTH|PASSWORD/iu;
 
+if (!tracePath) { process.stderr.write('SPECTORQUE_SPIKE_TRACE is not set.\n'); process.exit(2); }
+
 function trace(event, data = {}) {
-  if (!tracePath) return;
-  appendFileSync(tracePath, JSON.stringify({ event, label, pid: process.pid, ...data }) + '\n');
+  try {
+    appendFileSync(tracePath, JSON.stringify({ event, label, pid: process.pid, ...data }) + '\n');
+  } catch (error) {
+    // A trace that cannot be written must be loud: the run would otherwise read as "the host sent nothing".
+    process.stderr.write('Cannot write the spike trace: ' + error.message + '\n');
+  }
 }
 
 function environment() {
@@ -73,7 +78,10 @@ async function handle(message) {
     });
   } else if (method === 'notifications/initialized') {
     // Ask for roots only when the client advertised the capability; a client that did not must not be asked.
-    if (clientCapabilities.roots) trace('roots-list', { result: await request('roots/list', {}) });
+    if (clientCapabilities.roots) {
+      const result = await request('roots/list', {});
+      trace(result?.timedOut ? 'roots-list-timeout' : 'roots-list', { result });
+    }
     else trace('roots-not-advertised', { capabilities: clientCapabilities });
   } else if (method === 'tools/list') {
     out({ jsonrpc: '2.0', id, result: { tools } });

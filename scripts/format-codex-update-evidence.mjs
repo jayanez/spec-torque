@@ -22,22 +22,35 @@ function required(options, name, allowed) {
   return value.trim();
 }
 
+/** Free text goes into a record that other people read for its result line, so it holds one line and no control characters. */
+function text(value, name) {
+  if (value === undefined) return undefined;
+  if (/[\p{Cc}\u2028\u2029]/u.test(value) || value.length > 300) throw new Error('--' + name + ' must be one line of at most 300 characters.');
+  return value.trim();
+}
+
 /** The version in the archive's own manifest, its SHA-256, and whether the release checksum file agrees. */
 async function describePackage(path) {
   const file = resolve(path);
   const bytes = await readFile(file);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   let entries;
-  try { entries = unzipSync(bytes); } catch { throw new Error(basename(file) + ' is not a ZIP archive.'); }
+  try { entries = unzipSync(bytes); } catch (error) { throw new Error(basename(file) + ' is not a readable ZIP archive: ' + error.message); }
   if (!entries['plugin.json']) throw new Error(basename(file) + ' has no plugin.json: it is not a SpecTorque Codex package.');
-  let version;
-  try { version = JSON.parse(Buffer.from(entries['plugin.json']).toString('utf8')).version; } catch { /* reported below */ }
+  let manifest = {};
+  try { manifest = JSON.parse(Buffer.from(entries['plugin.json']).toString('utf8')); } catch { /* reported as a missing version below */ }
+  if (manifest.name !== 'spectorque') throw new Error(basename(file) + ': its plugin.json names "' + manifest.name + '", not "spectorque".');
+  const version = manifest.version;
   if (typeof version !== 'string' || !VERSION.test(version)) throw new Error(basename(file) + ' has no valid plugin.json version.');
   let checksum = 'no .sha256 file beside the archive';
+  let published;
   try {
-    const published = (await readFile(file + '.sha256', 'utf8')).trim().split(/\s+/u)[0];
-    checksum = published === sha256 ? 'matches the release .sha256 file' : 'DIFFERS from the release .sha256 file';
-  } catch { /* the file is optional */ }
+    published = (await readFile(file + '.sha256', 'utf8')).trim().split(/\s+/u)[0];
+  } catch (error) {
+    // The file is optional; one that exists but cannot be read is not.
+    if (error.code !== 'ENOENT') throw new Error('Cannot read ' + basename(file) + '.sha256: ' + error.message);
+  }
+  if (published !== undefined) checksum = published === sha256 ? 'matches the release .sha256 file' : 'DIFFERS from the release .sha256 file';
   return { name: basename(file), version, sha256, checksum };
 }
 
@@ -50,16 +63,17 @@ function compare(a, b) {
 
 export async function formatEvidence(options) {
   const input = {
-    desktopBuild: required(options, 'desktop-build'),
-    bundledCodex: required(options, 'bundled-codex'),
-    os: required(options, 'os'),
+    desktopBuild: text(required(options, 'desktop-build'), 'desktop-build'),
+    bundledCodex: text(required(options, 'bundled-codex'), 'bundled-codex'),
+    os: text(required(options, 'os'), 'os'),
     statusAfterUpdate: required(options, 'status-after-update', STATUSES),
     statusAfterRepair: required(options, 'status-after-repair', STATUSES),
     writeApproved: required(options, 'write-approved', YES_NO),
     newChatView: required(options, 'new-chat-view', YES_NO),
   };
+  const note = text(options.note, 'note');
   const date = options.date ?? new Date().toISOString().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) throw new Error('--date must be YYYY-MM-DD.');
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date) || Number.isNaN(Date.parse(date))) throw new Error('--date must be YYYY-MM-DD.');
   const previous = await describePackage(required(options, 'previous'));
   const current = await describePackage(required(options, 'current'));
 
@@ -83,9 +97,9 @@ export async function formatEvidence(options) {
     '- Protected `.codex/config.toml` write approved in Desktop: ' + input.writeApproved,
     '- `$spec-setup` after the repair: `' + input.statusAfterRepair + '` (expected `configured`)',
     '- `$spec-view` in a new local chat rendered this worktree\'s assessment: ' + input.newChatView,
-    ...(options.note ? ['- Note: ' + options.note] : []),
+    ...(note ? ['- Note: ' + note] : []),
     '',
-    problems.length ? 'Result: NOT MET, because ' + problems.join('; ') + '.' : 'Result: MET.',
+    problems.length ? 'Result: NOT MET, because ' + problems.join('; ') + '.' : 'Result: MET (answers reported by the owner; both packages hashed here).',
     '',
     'Recorded by the owner from the installed Codex Desktop. This record was formatted by `scripts/format-codex-update-evidence.mjs`, which hashed the two ZIPs and read nothing from Desktop; it is native client evidence only for the build named above.',
     '',
@@ -93,20 +107,27 @@ export async function formatEvidence(options) {
   return { met: problems.length === 0, problems, text: lines.join('\n') };
 }
 
+const OPTIONS = ['previous', 'current', 'desktop-build', 'bundled-codex', 'os', 'status-after-update', 'status-after-repair', 'write-approved', 'new-chat-view', 'date', 'note'];
+
 function parseArguments(argv) {
   const options = {};
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i];
     if (!flag.startsWith('--') || argv[i + 1] === undefined) throw new Error('Expected --name value pairs; got ' + flag + '.');
-    options[flag.slice(2)] = argv[i + 1];
+    const name = flag.slice(2);
+    if (!OPTIONS.includes(name)) throw new Error('Unknown option ' + flag + '.');
+    if (name in options) throw new Error('Option ' + flag + ' given twice.');
+    options[name] = argv[i + 1];
   }
   return options;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const { text } = await formatEvidence(parseArguments(process.argv.slice(2)));
-    process.stdout.write(text);
+    const { met, text: record } = await formatEvidence(parseArguments(process.argv.slice(2)));
+    process.stdout.write(record);
+    // A NOT MET record is printed, but a script that chains on this command must not read it as success.
+    if (!met) process.exitCode = 2;
   } catch (error) {
     process.stderr.write(String(error.message ?? error) + '\n');
     process.exitCode = 1;
