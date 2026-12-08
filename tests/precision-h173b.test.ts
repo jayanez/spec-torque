@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { analyze, classifyArtifact, ENGINE_VERSION } from '../src/core.js';
 
 // H173b (#173): ID ranges cited by plan and tasks lines resolve every ID they cover (docs/precision-h173b.md). Frozen before
-// the candidate with the B173b pin: on B173b (develop: recorded when frozen, engine 0.1.29) the H173b expectations run only with SPECTORQUE_H173B_TESTS=1
+// the candidate with the B173b pin: on B173b (develop 85d1bdca0e16e98ac424a185f3d2a30b690025c1, engine 0.1.29) the H173b expectations run only with SPECTORQUE_H173B_TESTS=1
 // (and fail there); from the candidate on they are always on, and the B173b pin runs with SPECTORQUE_H173B_BASELINE=1 on a
 // B173b engine. The twins are H173a's, unchanged (fixtures/precision/h173a-pairs.json); its judge and packet are reused as they are.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; files: Record<string, string[]>;

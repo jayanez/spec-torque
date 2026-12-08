@@ -6,7 +6,7 @@ owner decision 2026-12-01). Method: [precision replay](precision-replay.md) (#39
 #189, kept after H173a). Follows [H173](precision-h173.md) and [H173a](precision-h173a.md), which both failed gate 1 and stopped
 (owner decisions 2026-12-08: accept each stop; after H173a, run H173b).
 
-**Status: draft, not frozen.** It is frozen on baseline B173b, the `develop` head that includes the H173a stop record (#221),
+**Status: frozen on 2026-12-08 on baseline B173b, before the candidate exists.** It is frozen on baseline B173b, the `develop` head that includes the H173a stop record (#221),
 before the candidate exists. Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later
 facts go in dated amendments; a gate's row keeps the result of the frozen harness.
 
@@ -23,7 +23,7 @@ still unseen.
 
 ## Baseline engine
 
-**B173b = `develop` at the merge of #221 (H173a's stop record, engine 0.1.29). SHA: recorded when frozen.** The candidate takes the
+**B173b = `develop` at the merge of #221 (H173a's stop record, engine 0.1.29). SHA: `85d1bdca0e16e98ac424a185f3d2a30b690025c1`.** The candidate takes the
 next patch version, 0.1.30, and keeps it only if every gate holds. `tests/precision-h173b.test.ts` reads B173b's engine version
 (`onBaseline`, 0.1.29).
 
