@@ -209,4 +209,7 @@ the number of active specifications outside the scope).
 **Rebase before the PR.** `develop` moved to `1cd9797` after the run: the H173 stop record and the revert of its candidate (#219), and the
 #188 recognized-markers label (#215, presentation only). Between B189 and `1cd9797` no engine file changed (`src/core/analyze.ts`,
 `src/core/artifacts.ts`, `src/node/` are identical), so the comparator stays B189, as the frozen [Baseline engine](#baseline-engine) section
-states for a docs-only H173 record; `npm run check` was re-run on the rebased branch.
+states for a docs-only H173 record. The stopped H173's twin expectations were gated on engine 0.1.28 and would run (and fail) on any
+other version; they now run only with `SPECTORQUE_H173_TESTS=1`. Its B173 pin (`SPECTORQUE_H173_BASELINE=1`) passes on the H189 engine.
+On the rebased branch `npm run check` (632 tests: 622 pass, 10 skipped, 0 fail), `npm run package:integrations` and
+`claude plugin test integrations/claude` pass.
