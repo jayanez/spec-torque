@@ -35,7 +35,7 @@ export interface Report {
       versions: { version: string; status: string; isLatest: boolean }[]; latest?: string; latestStatus?: string;
     };
     github: {
-      status: Status; repository: string; detail?: string;
+      status: Status; repository: string; detail?: string; truncated?: boolean;
       releases: { tag: string; prerelease: boolean; draft: boolean; publishedAt: string | null }[]; latestStable: string | null;
     };
     vscodeMarketplace: {
@@ -74,7 +74,8 @@ function describeError(error: unknown) {
   return `${text}${cause}`;
 }
 
-async function request(context: Context, url: string, init: RequestInit = {}): Promise<Outcome> {
+/** A 404 means `absent` only when the body is JSON, as the registries answer; an HTML page or an empty body is `unexpected`. */
+async function request(context: Context, url: string, init: RequestInit = {}, notFound: 'absent' | 'unexpected' = 'absent'): Promise<Outcome> {
   const headers = new Headers(init.headers);
   headers.set('User-Agent', 'spectorque-channels-sweep');
   // The token raises the GitHub rate limit on shared runners. It never leaves api.github.com.
@@ -85,7 +86,10 @@ async function request(context: Context, url: string, init: RequestInit = {}): P
     try {
       const response = await context.fetch(url, { ...init, headers, signal: AbortSignal.timeout(context.timeoutMs) });
       if (response.status >= 500 || response.status === 429) { failure = `HTTP ${response.status}`; await response.body?.cancel(); continue; }
-      if (response.status === 404) { await response.body?.cancel(); return { kind: 'absent' }; }
+      if (response.status === 404) {
+        if (notFound === 'unexpected') { await response.body?.cancel(); return unexpected('HTTP 404 from an endpoint that answers 200 for a missing item'); }
+        try { JSON.parse(await response.text()); return { kind: 'absent' }; } catch { return unexpected('HTTP 404 without a JSON error body'); }
+      }
       if (!response.ok) { await response.body?.cancel(); return { kind: 'unreachable', detail: `HTTP ${response.status}` }; }
       const text = await response.text();
       try { return { kind: 'ok', body: JSON.parse(text) }; } catch { return unexpected('the response is not JSON'); }
@@ -100,7 +104,6 @@ const ORDER: Status[] = ['ok', 'absent', 'unexpected', 'unreachable'];
 const worst = (statuses: Status[]): Status => statuses.reduce((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), 'ok');
 const failed = (outcome: Outcome): outcome is Extract<Outcome, { kind: 'unreachable' | 'unexpected' }> => outcome.kind === 'unreachable' || outcome.kind === 'unexpected';
 const safeVersion = (value: unknown): value is string => typeof value === 'string' && VERSION.test(value);
-const detailOf = (details: (string | undefined)[]) => details.filter(Boolean).join('; ') || undefined;
 
 /** Compares dotted numeric versions; a value that is not numeric sorts below every numeric one. */
 function compareVersions(a: string, b: string) {
@@ -124,6 +127,8 @@ async function sweepNpm(context: Context): Promise<Report['channels']['npm']> {
     if (!valid) return { name, status: 'unexpected', detail: 'dist-tags are not a map of version strings' };
     return { name, status: 'ok', latest: tags.latest as string | undefined, next: tags.next as string | undefined };
   }));
+  // A registry answering 404 for all five packages looks like a moved endpoint, not five unpublished packages.
+  if (packages.every(p => p.status === 'absent')) return { status: 'unexpected', packages: packages.map(p => ({ ...p, status: 'unexpected' as const, detail: 'all five packages answered 404' })) };
   return { status: worst(packages.map(p => p.status)), packages };
 }
 
@@ -143,7 +148,7 @@ async function sweepMcp(context: Context): Promise<Report['channels']['mcpRegist
     }
     versions.push({ version: server.version, status: meta.status.slice(0, 40), isLatest: meta.isLatest });
   }
-  if (versions.length === 0) return { ...base, status: 'absent', detail: 'no versions listed' };
+  if (versions.length === 0) return { ...base, status: 'unexpected', detail: 'the registry answered 200 with no versions' };
   const latest = versions.filter(v => v.isLatest);
   if (latest.length !== 1) return { ...base, versions, status: 'unexpected', detail: `${latest.length} versions are marked latest, expected one` };
   const truncated = isRecord(body.metadata) && typeof body.metadata.nextCursor === 'string' && body.metadata.nextCursor !== '';
@@ -156,8 +161,8 @@ async function sweepGithub(context: Context): Promise<Report['channels']['github
   const root = `https://api.github.com/repos/${REPOSITORY}/releases`;
   const [list, latest] = await Promise.all([request(context, `${root}?per_page=100`, { headers }), request(context, `${root}/latest`, { headers })]);
   const problem = [list, latest].find(failed);
-  if (problem && failed(problem)) return { ...base, status: problem.kind, detail: problem.detail };
-  if (list.kind === 'absent') return { ...base, status: 'absent', detail: 'repository or releases not found' };
+  if (problem) return { ...base, status: problem.kind, detail: problem.detail };
+  if (list.kind === 'absent') return { ...base, status: 'unexpected', detail: 'the repository answered 404 for its own releases' };
   if (list.kind !== 'ok' || !Array.isArray(list.body)) return { ...base, status: 'unexpected', detail: 'the releases list is not an array' };
   const releases: typeof base.releases = [];
   for (const item of list.body) {
@@ -166,12 +171,22 @@ async function sweepGithub(context: Context): Promise<Report['channels']['github
     }
     releases.push({ tag: item.tag_name, prerelease: item.prerelease, draft: item.draft, publishedAt: typeof item.published_at === 'string' ? item.published_at.slice(0, 30) : null });
   }
+  // One page of 100 is read. A full page may hide older releases, so the cross-checks below are skipped and a finding says so.
+  const truncated = list.body.length >= 100;
+  const extra = truncated ? { truncated } : {};
   // /releases/latest answers 404 while no stable (non-prerelease, non-draft) release exists.
-  if (latest.kind === 'absent') return { ...base, status: 'ok', releases };
+  if (latest.kind === 'absent') {
+    if (releases.some(r => !r.prerelease && !r.draft)) return { ...base, releases, status: 'unexpected', detail: 'the list has a stable release but releases/latest answered 404' };
+    return { ...base, ...extra, status: 'ok', releases };
+  }
   if (latest.kind !== 'ok' || !isRecord(latest.body) || typeof latest.body.tag_name !== 'string' || !TAG.test(latest.body.tag_name)) {
     return { ...base, releases, status: 'unexpected', detail: 'releases/latest has no usable tag_name' };
   }
-  return { ...base, releases, status: 'ok', latestStable: latest.body.tag_name };
+  const tag = latest.body.tag_name;
+  if (!truncated && !releases.some(r => r.tag === tag && !r.prerelease && !r.draft)) {
+    return { ...base, releases, status: 'unexpected', detail: `releases/latest names ${tag}, which is not a stable release in the list` };
+  }
+  return { ...base, ...extra, releases, status: 'ok', latestStable: tag };
 }
 
 async function sweepMarketplace(context: Context): Promise<Report['channels']['vscodeMarketplace']> {
@@ -182,24 +197,26 @@ async function sweepMarketplace(context: Context): Promise<Report['channels']['v
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json;api-version=7.2-preview.1;excludeUrls=true' },
     body: JSON.stringify(query),
-  });
-  if (outcome.kind === 'absent') return { ...base, status: 'absent', detail: 'extension not found' };
+  }, 'unexpected');
   if (failed(outcome)) return { ...base, status: outcome.kind, detail: outcome.detail };
+  if (outcome.kind !== 'ok') return { ...base, status: 'unexpected', detail: 'unexpected HTTP 404' };
   const results = isRecord(outcome.body) ? outcome.body.results : undefined;
   const extensions = Array.isArray(results) && isRecord(results[0]) ? results[0].extensions : undefined;
   if (!Array.isArray(extensions)) return { ...base, status: 'unexpected', detail: 'no results[0].extensions in the response' };
+  // The gallery answers 200 with an empty list for a missing extension.
   if (extensions.length === 0) return { ...base, status: 'absent', detail: 'extension not found' };
   const extension = extensions[0];
   const publisher = isRecord(extension) && isRecord(extension.publisher) ? extension.publisher.publisherName : undefined;
-  if (!isRecord(extension) || publisher !== EXTENSION.publisher || extension.extensionName !== EXTENSION.name || !Array.isArray(extension.versions)) {
+  if (!isRecord(extension) || publisher !== EXTENSION.publisher || extension.extensionName !== EXTENSION.name || !Array.isArray(extension.versions) || extension.versions.length === 0) {
     return { ...base, status: 'unexpected', detail: `the answer is not ${id} with a versions list` };
   }
   const byVersion = new Map<string, boolean>(); // one entry per version: platform builds repeat it
   for (const entry of extension.versions) {
-    if (!isRecord(entry) || !safeVersion(entry.version) || (entry.properties !== undefined && !Array.isArray(entry.properties))) {
+    if (!isRecord(entry) || !safeVersion(entry.version) || !Array.isArray(entry.properties)) {
+      // Without the property list a pre-release would read as stable.
       return { ...base, status: 'unexpected', detail: 'a version entry lacks a usable version or properties list' };
     }
-    const pre = (entry.properties ?? []).some(p => isRecord(p) && p.key === PRE_RELEASE_PROPERTY && p.value === 'true');
+    const pre = entry.properties.some(p => isRecord(p) && p.key === PRE_RELEASE_PROPERTY && p.value === 'true');
     byVersion.set(entry.version, (byVersion.get(entry.version) ?? false) || pre);
   }
   const versions = [...byVersion].map(([version, preRelease]) => ({ version, preRelease }));
@@ -216,20 +233,19 @@ async function sweepOpenVsx(context: Context): Promise<Report['channels']['openV
   const root = 'https://open-vsx.org/api';
   const [extension, namespace] = await Promise.all([request(context, `${root}/${EXTENSION.publisher}/${EXTENSION.name}`), request(context, `${root}/${EXTENSION.publisher}`)]);
   const problem = [extension, namespace].find(failed);
-  if (problem && failed(problem)) return { ...base, status: problem.kind, detail: problem.detail };
+  if (problem) return { ...base, status: problem.kind, detail: problem.detail };
   let namespaceVerified: boolean | null = null;
-  let namespaceDetail: string | undefined;
-  if (namespace.kind === 'absent') namespaceDetail = 'namespace not found';
-  else if (namespace.kind === 'ok') {
+  if (namespace.kind === 'ok') {
     if (!isRecord(namespace.body) || typeof namespace.body.verified !== 'boolean') return { ...base, status: 'unexpected', detail: 'the namespace answer has no boolean verified field' };
     namespaceVerified = namespace.body.verified;
   }
-  if (extension.kind === 'absent') return { ...base, namespaceVerified, status: 'absent', detail: detailOf(['extension not found', namespaceDetail]) };
+  if (extension.kind === 'absent') return { ...base, namespaceVerified, status: 'absent', detail: namespace.kind === 'absent' ? 'extension not found; namespace not found' : 'extension not found' };
+  if (namespace.kind === 'absent') return { ...base, status: 'unexpected', detail: 'the extension exists but its namespace answered 404' };
   const body = extension.kind === 'ok' ? extension.body : undefined;
   if (!isRecord(body) || !safeVersion(body.version) || typeof body.preRelease !== 'boolean') {
     return { ...base, namespaceVerified, status: 'unexpected', detail: 'the extension answer lacks a usable version or a boolean preRelease' };
   }
-  return { ...base, namespaceVerified, status: namespaceDetail ? 'absent' : 'ok', detail: namespaceDetail, version: body.version, preRelease: body.preRelease };
+  return { ...base, namespaceVerified, status: 'ok', version: body.version, preRelease: body.preRelease };
 }
 
 function findDrift(report: Report): Finding[] {
@@ -263,11 +279,13 @@ function findDrift(report: Report): Finding[] {
       const message = differs(github.latestStable.replace(/^v/u, ''), 'The latest stable GitHub release');
       if (message) add('github', 'github-stable-differs-from-npm', message);
     }
-    if (reference !== undefined && !github.releases.some(r => r.tag === `v${reference}` && !r.draft)) add('github', 'github-release-missing-for-npm', `No GitHub release v${reference} exists for the npm latest.`);
+    if (github.truncated) add('github', 'github-releases-truncated', 'The repository has 100 or more releases; only the newest page was read.');
+    else if (reference !== undefined && !github.releases.some(r => r.tag === `v${reference}` && !r.draft)) add('github', 'github-release-missing-for-npm', `No GitHub release v${reference} exists for the npm latest.`);
   }
 
   if (vsc.status === 'absent') add('vscodeMarketplace', 'vscode-extension-absent', `${vsc.extension} is not listed on the VS Code Marketplace.`);
   if (vsc.status === 'ok') {
+    if (vsc.versionsTruncated) add('vscodeMarketplace', 'vscode-versions-truncated', 'The Marketplace version list is truncated; the stable and pre-release versions may be incomplete.');
     if (vsc.latestStable === null) add('vscodeMarketplace', 'vscode-no-stable-listing', `Every listed Marketplace version is a pre-release (${vsc.versions.map(v => v.version).join(', ') || 'none'}); the stable listing is missing.`);
     else {
       const message = differs(vsc.latestStable, 'The latest stable Marketplace version');
@@ -275,9 +293,9 @@ function findDrift(report: Report): Finding[] {
     }
   }
 
-  if (openVsx.status === 'absent' && openVsx.version === undefined) add('openVsx', 'openvsx-extension-absent', `${openVsx.extension} is not on Open VSX.`);
+  if (openVsx.status === 'absent') add('openVsx', 'openvsx-extension-absent', `${openVsx.extension} is not on Open VSX.`);
   if (openVsx.version !== undefined) {
-    if (openVsx.preRelease) add('openVsx', 'openvsx-no-stable-listing', `The latest Open VSX version ${openVsx.version} is a pre-release; no stable listing.`);
+    if (openVsx.preRelease) add('openVsx', 'openvsx-newest-is-prerelease', `The newest Open VSX version ${openVsx.version} is a pre-release; a stable listing is not confirmed.`);
     const message = differs(openVsx.version, 'The latest Open VSX version');
     if (message) add('openVsx', 'openvsx-latest-differs-from-npm', message);
   }
@@ -300,7 +318,7 @@ export async function runSweep(options: SweepOptions): Promise<Report> {
   report.findings = findDrift(report);
   for (const [channel, value] of Object.entries(report.channels) as [ChannelKey, { status: Status; detail?: string; packages?: NpmPackage[] }][]) {
     if (value.status === 'unreachable' || value.status === 'unexpected') {
-      const detail = value.packages ? value.packages.filter(p => p.status === value.status).map(p => `${p.name}: ${p.detail}`).join('; ') : value.detail ?? '';
+      const detail = value.packages ? value.packages.filter(p => p.status === 'unreachable' || p.status === 'unexpected').map(p => `${p.name}: ${p.detail}`).join('; ') : value.detail ?? '';
       report.problems.push({ channel, status: value.status, detail });
     }
   }

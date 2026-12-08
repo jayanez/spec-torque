@@ -44,7 +44,7 @@ jobs:
           mkdir -p sweep
           args=(--json sweep/channels-sweep.json --summary sweep/channels-sweep.md)
           if [[ -n "$EXPECTED_VERSION" ]]; then args+=(--expected-version "$EXPECTED_VERSION"); fi
-          node scripts/channels-sweep.mts "${args[@]}" > /dev/null
+          node scripts/channels-sweep.mts "${args[@]}"
       - name: Job summary
         if: always()
         run: |
@@ -53,5 +53,5 @@ jobs:
         if: always()
         with:
           name: channels-sweep
-          path: sweep/channels-sweep.json
+          path: sweep/
           if-no-files-found: error

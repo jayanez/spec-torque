@@ -72,15 +72,15 @@ The [channels sweep](../.github/workflows/channels-sweep.yml) is a read-only che
 | VS Code Marketplace | The public gallery `extensionquery` for `jayanez.spectorque` | Each version and whether it carries the `Microsoft.VisualStudio.Code.PreRelease` property |
 | Open VSX | `open-vsx.org/api/jayanez/spectorque` and `/api/jayanez` | The latest version, its pre-release flag and whether the namespace is verified |
 
-Each channel ends in one of four states. `ok` means the answer was read. `absent` means the registry answered that the package, server or extension does not exist. `unreachable` means no usable answer arrived: a network error, a timeout, HTTP 5xx or 429 after three tries, or an HTTP status such as 403 that is not a clear 404. `unexpected` means an answer arrived but not in the shape the sweep reads. An `unreachable` or `unexpected` channel makes the run exit with code 2 and fail, after the summary and artifact are written, so an outage or a changed API is never a silent pass.
+Each channel ends in one of four states. `ok` means the answer was read. `absent` means the registry answered, with a JSON body, that the package, server or extension does not exist (the Marketplace gallery answers 200 with an empty list instead). `unreachable` means no usable answer arrived: a network error, a timeout, HTTP 5xx or 429 after three tries, or an HTTP status such as 403 that is not a clear 404. `unexpected` means an answer arrived but not in the shape the sweep reads, or contradicts itself: an HTML 404 page, all five npm packages answering 404, a repository without its own releases, `/releases/latest` disagreeing with the list, a Marketplace version without its property list. An `unreachable` or `unexpected` channel makes the run exit with code 2 and fail, after the summary and artifact are written, so an outage or a changed API is never a silent pass.
 
 Drift is informational and never fails the run. The sweep lists these codes in the summary:
 
 - `npm-latest-differs-from-repo`, `npm-packages-disagree` and `npm-package-absent`: npm `latest` is not the repository version (or the version given on demand), the five packages do not share one `latest`, or one is not published.
-- `mcp-server-absent`, `mcp-latest-not-active` and `mcp-latest-differs-from-npm`.
-- `github-no-stable-release`, `github-stable-differs-from-npm` and `github-release-missing-for-npm`.
-- `vscode-no-stable-listing`, `vscode-stable-differs-from-npm` and `vscode-extension-absent`: every Marketplace version is a pre-release, the stable one lags npm, or the extension is not listed.
-- `openvsx-extension-absent`, `openvsx-no-stable-listing`, `openvsx-latest-differs-from-npm` and `openvsx-namespace-unverified`.
+- `mcp-server-absent`, `mcp-latest-not-active`, `mcp-latest-differs-from-npm` and `mcp-versions-truncated` (the registry has more versions than the page read).
+- `github-no-stable-release`, `github-stable-differs-from-npm`, `github-release-missing-for-npm` and `github-releases-truncated` (100 or more releases: one page is read).
+- `vscode-no-stable-listing`, `vscode-stable-differs-from-npm`, `vscode-extension-absent` and `vscode-versions-truncated`: every Marketplace version is a pre-release, the stable one lags npm, the extension is not listed, or the gallery truncated the version list.
+- `openvsx-extension-absent`, `openvsx-newest-is-prerelease`, `openvsx-latest-differs-from-npm` and `openvsx-namespace-unverified`. Open VSX answers with the newest version, pre-releases included, so a pre-release newest version means a stable listing is not confirmed, not that none exists.
 
 Other channels are compared with the npm `latest` of `spectorque`. A scheduled workflow stops after 60 days without repository activity; start it again from the Actions tab if that happens. Run the sweep after each release to confirm it landed on every channel. The sweep sees only public listings: it cannot tell whether `OVSX_PAT` exists or whether an environment approval is pending.
 
