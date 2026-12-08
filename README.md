@@ -65,7 +65,7 @@ SpecTorque 0.3.2 is a **prerelease** on GitHub and the VS Code Marketplace. On n
 |---|---|---|
 | **Claude Code** (CLI and Desktop Code tab) | `claude plugin marketplace add jayanez/spec-torque`<br>`claude plugin install spectorque@spectorque` | `/spectorque` |
 | **Codex** (CLI and Desktop) | `codex plugin marketplace add jayanez/spec-torque`<br>`codex plugin add spectorque@spectorque` | [Bind a worktree](integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` (inline viewer: Desktop only) |
-| **OpenCode** | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
+| **OpenCode** (V2) | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
 | **Pi** | `pi install npm:pi-spectorque` | `/spectorque` |
 | **ThinkRail** (runs Pi) | Install `pi-spectorque` by npm package name in ThinkRail; see the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
 | **VS Code** | Extensions view → search **SpecTorque** → *Switch to Pre-Release*, or `code --install-extension jayanez.spectorque --pre-release` | **SpecTorque: Open Specification Workbench** |
