@@ -120,6 +120,8 @@ Desde #175 la guarda acepta, además, cuatro cambios que no alteran el sentido: 
 
 Genera el ZIP con `npm run check`, `npm run package:integrations` y `npm run package:codex`. `npm run verify:codex-package` comprueba el paquete fuera del checkout. Instala el ZIP desde un marketplace local. Abre el worktree local y confía en la carpeta. En un chat local, escribe `$` y elige **Spectorque: Spec Setup** (`$spec-setup`). Confirma la raíz que se muestra, revisa el bloque MCP y autoriza la escritura protegida en `.codex/config.toml` cuando se te pida. Abre un chat local nuevo en el mismo worktree y elige `$spec-view`. Después de actualizar el plugin o Node, vuelve a ejecutar `$spec-setup` para reparar las rutas si hace falta.
 
+El ZIP separado para el directorio público de OpenAI solo contiene las tres skills canónicas: sin visor, servidor MCP, referencias a apps ni hooks, de modo que trabaja con los documentos que proporcione la persona usuaria. Se genera con `npm run package:codex-skills` y se comprueba con `npm run verify:codex-skills`, que lee el archivo final. El envío, la revisión del proveedor y la publicación son pasos aparte, todavía no observados. [Candidatos para directorios](directory-candidates.md#codex-skills-only-zip)
+
 Si acabas de configurar el worktree y `open_spectorque` no aparece en ese chat, abre un chat local nuevo en el mismo worktree. Si el menú `$` muestra entradas idénticas, comprueba en **Plugins** qué copias de SpecTorque están habilitadas y deja activa la que quieras usar. [Prueba nativa en Desktop](codex-desktop-probe.md#native-onboarding-2026-11-28-issue-117)
 
 Para configurar la acción de entorno, usa el bloque que muestra la skill o que imprime `setup-workspace.mjs`. Incorpóralo a `.codex/environments/environment.toml` conservando las demás acciones y el script de setup. Si el archivo aún no existe, el script imprime su contenido completo. En Windows imprime el comando para terminal. La configuración manual del MCP usa el mismo script y el bloque que imprime. Vincula cada worktree por separado. Para retirar la integración, detén el workbench, elimina los bloques de SpecTorque y desinstala el plugin o marketplace de prueba. [Guía del paquete](../integrations/codex/README.md)
@@ -141,7 +143,7 @@ Consulta los [recorridos de Claude, OpenCode y Pi](host-common-qualification.md)
 
 En Claude Code, genera el paquete con `npm run package:claude`, que antes
 recompila el motor y los runtimes de los hosts; el script imprime el SHA-256 del ZIP determinista.
-Para una instalación sin marketplace, cárgalo en tu proyecto con `claude --plugin-dir /ruta/absoluta/spectorque-claude-<versión>.zip`
+`npm run verify:claude-package` comprueba el ZIP (o una carpeta extraída): que incluya el icono, las skills, el motor del servidor MCP, el módulo de hooks con lo que importa y el workbench, y, si `claude` está instalado, ejecuta `claude plugin validate --profile directory --strict`. El envío al directorio de Anthropic y su revisión no están observados todavía. Para una instalación sin marketplace, cárgalo en tu proyecto con `claude --plugin-dir /ruta/absoluta/spectorque-claude-<versión>.zip`
 y ejecuta `/spectorque`. El panel usa el `node` del `PATH` (Node 22.20+).
 Si el workspace tiene varias funcionalidades, el panel ofrece **All documents** o
 una funcionalidad concreta, como en OpenCode. Una propuesta se rechaza si el

@@ -95,9 +95,12 @@ npm run package:integrations
 npm audit --audit-level=moderate
 npm run pack:hosts
 npm run package:claude
+npm run verify:claude-package
 npm run package:opencode
 npm run package:codex
 npm run verify:codex-package
+npm run package:codex-skills
+npm run verify:codex-skills
 npm run package:pi
 node scripts/package-vscode.mjs --pre-release
 VERSION="$(node -p "require('./package.json').version")"
