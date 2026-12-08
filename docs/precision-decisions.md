@@ -2627,3 +2627,31 @@ H171a twins). The range grammar and bounds move to `src/core/references.ts`, sha
 malformed, reversed, oversized or namespaced ranges are read as before. Limits recorded: the Spanish `a` and English `to` share one grammar;
 a range on a spec line defines only the IDs written; a research-note or label series such as `R-01 – R-04` expands like any other
 (3 of 100 draws, within the threshold).
+
+### H188: project decision markers and headings — **fails gate 4; reverted and stopped (owner decides)**
+
+Tracking: [#188](https://github.com/jayanez/spec-torque/issues/188), part 2 (part 1, the "recognized markers" label on every surface, landed
+as #215 and is unaffected). Pre-registered in [docs/precision-h188.md](precision-h188.md), frozen in `f08f0bd` on B188 = `develop` at
+`a4e68ac` (merge of #231, engine 0.1.30). Candidate (engine 0.1.31): `specs.decisions` in `.spectorque.json` declares markers and
+headings; a matching line, or a line in a section under a listed heading, is listed in `decisions`, is no requirement line (I1.2 and the
+other requirement rules skip it) and is E1.1 and P2.5 evidence. Kept at `claude/188-decision-markers-engine` (`31362f1`); reverted here.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: the twins fail on B188 apart from their controls and pass on the candidate (28/28, plus 8 unit tests); `npm run check`, `package:integrations` and the plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; minimal pairs 0 rows changed |
+| 3. Roots, no configuration | holds: 30 roots, 1,130 features, no difference from B188 apart from `engineVersion` |
+| 4. Roots, synthetic configuration | **fails: 40 violations of prediction 4c**, all in E1.1 and P2.5 evidence (20 features, 2 roots) |
+
+With the synthetic configuration the judge read 284 decision lines in 26 features; the candidate lists exactly those, removes no decision,
+removes 30 findings (all on decision lines), and changes no practice status, traceability entry or dimension score (0 invalid evidence).
+
+**Why it fails.** The frozen judge tests the cap of E1.1/P2.5 evidence (4 items) on the baseline's list, but the engine truncates the
+candidate's list, so decision lines that fill it push baseline items out (a judge defect, all 40). With that corrected in a scratch copy,
+22 remain, and they are a candidate defect: a heading that matches the E1.1/P2.5 pattern (`## Open questions`) stops counting when the lines
+under it are decision lines, which the prediction does not allow. Details and the review findings in Amendment H188-1.
+
+**Decision.** H188 stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.30. If the owner wants **H188a**: the same policy with
+prediction 4c's cap rule on the candidate's list, a heading hit kept for E1.1 and P2.5 above decision lines, and the limits the reviews
+recorded (Amendment H188-1), frozen on the `develop` head after the engine chain.
+
