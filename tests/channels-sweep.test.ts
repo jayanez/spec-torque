@@ -472,9 +472,10 @@ test('the workflow is read-only and never hides a failed sweep', async () => {
   assert.doesNotMatch(code, /\bsecrets\b|id-token|environment:|pull_request_target|continue-on-error/u);
   assert.doesNotMatch(code, /\b(?:curl|wget|vsce|ovsx|mcp-publisher|gh)\b|git (?:push|tag|commit|config)|npm (?:publish|dist-tag|login|token)/u);
   assert.match(code, /persist-credentials: false/u);
+  assert.doesNotMatch(code, /GH_TOKEN|GITHUB_TOKEN|github\.token/u); // least privilege: the sweep reads public data unauthenticated
   // Expressions only in concurrency, env and the manual input: never interpolated into a script.
   const expressions = lines.filter(line => line.includes('${{'));
-  assert.deepEqual(expressions.map(line => line.trim().split(':')[0]), ['group', 'EXPECTED_VERSION', 'GH_TOKEN']);
+  assert.deepEqual(expressions.map(line => line.trim().split(':')[0]), ['group', 'EXPECTED_VERSION']);
   // The sweep fails the job on an unreadable channel, and the summary and artifact are kept anyway.
   assert.match(code, /set -euo pipefail/u);
   assert.doesNotMatch(code, /\|\| true|\|\| :/u);

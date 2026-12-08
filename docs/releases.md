@@ -62,7 +62,7 @@ For Codex upgrades, regenerate the project MCP block and workbench environment a
 
 ## Channels sweep
 
-The [channels sweep](../.github/workflows/channels-sweep.yml) is a read-only check of every place a release is listed. It runs daily, on demand (*Actions → channels sweep → Run workflow*, optionally with the version to compare against) and on pull requests that touch it. It publishes nothing, moves no tag, writes no issue comment, holds only `contents: read` and uses no secret; the automatic workflow token only raises the GitHub API rate limit for two release reads. The job summary tables each channel and the `channels-sweep` artifact keeps the same data as JSON (`schema: 1`). Run it locally with `node scripts/channels-sweep.mts --json sweep.json --summary sweep.md`.
+The [channels sweep](../.github/workflows/channels-sweep.yml) is a read-only check of every place a release is listed. It runs daily, on demand (*Actions → channels sweep → Run workflow*, optionally with the version to compare against) and on pull requests that touch it. It publishes nothing, moves no tag, writes no issue comment, holds only `contents: read` and uses no secret or token; its two GitHub reads are unauthenticated (60 requests an hour per runner address). If GitHub ever answers 403 for that reason the run fails as `unreachable`, never as a pass; then pass a token through `GH_TOKEN` or `GITHUB_TOKEN`, which the script sends to `api.github.com` only. The job summary tables each channel and the `channels-sweep` artifact keeps the same data as JSON (`schema: 1`). Run it locally with `node scripts/channels-sweep.mts --json sweep.json --summary sweep.md`.
 
 | Channel | Endpoint read | What it reports |
 |---|---|---|

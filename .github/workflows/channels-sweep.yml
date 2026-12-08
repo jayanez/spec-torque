@@ -2,7 +2,7 @@ name: channels sweep
 # Read-only: reads the public listing of every release channel (npm, MCP Registry, GitHub releases, VS Code
 # Marketplace, Open VSX) and reports drift. It publishes nothing, moves no tag and comments on no issue.
 # A channel it cannot read fails the run, so an outage is never a silent pass. Drift itself is informational.
-# See docs/releases.md#channels-sweep. Costs one ubuntu-latest runner for about a minute; no secrets are used.
+# See docs/releases.md#channels-sweep. Costs one ubuntu-latest runner for about a minute; no secrets and no token are used (the two GitHub reads are unauthenticated).
 on:
   schedule:
     - cron: '23 6 * * *'
@@ -37,8 +37,6 @@ jobs:
       - name: Sweep the channels
         env:
           EXPECTED_VERSION: ${{ inputs.expected_version }}
-          # The automatic token only raises the GitHub API rate limit for the two release reads.
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p sweep
