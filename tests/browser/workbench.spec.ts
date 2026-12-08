@@ -1048,6 +1048,7 @@ for (const es of [false, true]) {
     // #172: each dimension bar names its signal, verified and missing segments, and a legend names the colors.
     const view = presentation(es ? 'es' : 'en');
     for (const d of assessed.dimensions) await expect(overview.getByRole('img', { name: view.segmentsText(d.score!), exact: true }).first()).toBeVisible();
+    await expect(overview.locator('.dimension-bars .track')).toHaveCount(assessed.dimensions.length);
     for (const part of ['signal', 'verified', 'missing'] as const) await expect(overview.locator('.bar-legend').getByText(view.segmentNames[part], { exact: true })).toBeVisible();
     await scope.selectOption('specs/002-draft');
     await expect(overview.getByText(`—/${draft.maximum}`, { exact: true })).toBeVisible();

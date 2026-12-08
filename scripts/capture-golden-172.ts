@@ -16,5 +16,7 @@ for (const [key, before] of Object.entries(pinned)) {
   const after = strip(now[key]) as Record<string, unknown>;
   for (const output of Object.keys(after)) if (!same(after[output], before[output])) (changed[key] ??= {})[output] = after[output];
 }
+const missing = Object.keys(pinned).filter(key => !(key in now)), added = Object.keys(now).filter(key => !(key in pinned));
+if (missing.length || added.length || !Object.keys(changed).length) throw new Error(`Cannot pin #172: sets missing ${missing}, sets without a pin ${added}, sets changed ${Object.keys(changed).length}`);
 await writeFile(new URL('../fixtures/golden/172.json', import.meta.url), JSON.stringify(changed, null, 2) + '\n');
 console.log(Object.keys(changed).join(' '));

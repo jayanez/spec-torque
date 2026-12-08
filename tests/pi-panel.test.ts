@@ -47,7 +47,7 @@ type Dialog = { method: 'select'; title: string; options: string[] } | { method:
 function host(cwd: string, answers: ((dialog: Dialog) => string | undefined)[]) {
   let handler!: (args: string, ctx: unknown) => Promise<void>;
   extension({ registerCommand: (_: string, command: { handler: typeof handler }) => { handler = command.handler; } } as never);
-  const dialogs: Dialog[] = [], widgets: string[][] = [], notices: string[] = [];
+  const dialogs: Dialog[] = [], widgets: string[][] = [], bars: string[][] = [], notices: string[] = [];
   const answer = (dialog: Dialog) => {
     dialogs.push(dialog);
     const next = answers.shift();
@@ -60,10 +60,10 @@ function host(cwd: string, answers: ((dialog: Dialog) => string | undefined)[]) 
     editor: async (title: string, value?: string) => answer({ method: 'editor', title, value }),
     confirm: async (title: string) => { answer({ method: 'confirm', title }); return true; },
     notify: (text: string) => { notices.push(text); },
-    setWidget: (_: string, lines: string[]) => { widgets.push(lines); },
+    setWidget: (key: string, lines: string[]) => { if (key === 'spectorque') widgets.push(lines); else bars.push(lines); },
     setStatus: () => {},
   };
-  return { run: (args = '') => handler(args, { cwd, hasUI: true, mode: 'interactive', ui }), dialogs, widgets, notices, remaining: () => answers.length };
+  return { run: (args = '') => handler(args, { cwd, hasUI: true, mode: 'interactive', ui }), dialogs, widgets, bars, notices, remaining: () => answers.length };
 }
 const pick = (option: string | ((options: string[]) => string | undefined)) => (dialog: Dialog) => {
   assert.equal(dialog.method, 'select', JSON.stringify(dialog));
@@ -255,7 +255,10 @@ test('Pi panel: a Spanish system locale renders the engine text in Spanish; Engl
     // #172: one segmented bar per dimension and the legend, the lines every host shows.
     const { analyze, hostIndex, presentation, readScope, scopeRequest } = await import('../src/integration.js');
     const shown = await analyze(await readScope(await hostIndex(root), scopeRequest({ kind: 'feature', id: 'specs/002-feature' })));
-    for (const line of [...presentation('es').dimensionLines(shown), presentation('es').barLegend]) assert.ok(widget.includes(line), line);
+    // Pi shows 10 lines of a widget: the bars are their own widget, the legend closes the summary.
+    assert.deepEqual(pi.bars.at(-1), presentation('es').dimensionLines(shown));
+    assert.ok(widget.includes(presentation('es').barLegend));
+    assert.ok(widget.length <= 10 && pi.bars.at(-1)!.length <= 10);
     assert.equal(widget.at(-1), 'Evidencia heurística, no un certificado de corrección.');
     // The same run in English.
     setLocale(ENGLISH);

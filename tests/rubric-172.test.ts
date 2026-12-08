@@ -5,8 +5,10 @@ import { dimensionScore, RUBRIC_VERSION } from '../src/core/analyze.js';
 import { BAR, dimensionBar, dimensionSegments, presentation } from '../src/core/presentation.js';
 import { terminalSummary } from '../src/integration.js';
 import type { Assessment, Status } from '../src/core/types.js';
-import { judge, predictedTenths } from '../scripts/precision/h172-judge.js';
-import { asRubric1 } from '../scripts/precision/rubric.js';
+import { judge, predictedTenths, SUPPORTABLE, summarize } from '../scripts/precision/h172-judge.js';
+import { asRubric1, scoreUnder, totalUnder } from '../scripts/precision/rubric.js';
+import { PRACTICES } from '../src/core/catalog.js';
+import { normalizedCapture, readGolden } from './golden-support.js';
 
 const repeat = (status: Status, n: number) => Array<Status>(n).fill(status);
 
@@ -102,4 +104,93 @@ test('the CLI and terminal hosts and the MCP export show the same segmented bar 
     assert.ok(report.includes(`: 2.4/3 \`${dimensionBar(2.4)}\` (${view.segmentsText(2.4)})`), report);
     assert.ok(report.split('\n').includes(view.barLegend));
   }
+});
+
+// Literal boundaries, so a regression that moves every dimension together cannot pass (the loops above compare two copies).
+test('literal scores at the edges of the formula', () => {
+  const cases: [Status[], number][] = [
+    [['missing'], 0], [['partial'], 2], [['supported'], 3], [['partial', 'missing'], 1], [['supported', 'missing'], 1],
+    [['partial', 'partial'], 2], [['supported', 'partial'], 2.5], [['supported', 'supported'], 3],
+    [['partial', 'partial', 'partial', 'missing'], 1.5], [['supported', 'partial', 'partial', 'partial'], 2.3], [['supported', 'supported', 'supported', 'partial'], 2.8],
+    [['partial', 'partial', 'partial', 'partial', 'missing'], 1.6],
+  ];
+  for (const [rows, score] of cases) assert.equal(dimensionScore(rows), score, rows.join(','));
+});
+
+test('scoreUnder and totalUnder score each known rubric, and refuse any other', () => {
+  const rows: Status[] = ['supported', 'partial', 'missing'];
+  assert.equal(scoreUnder('epic-heuristic-1', rows), 2);
+  assert.equal(scoreUnder('epic-heuristic-2', rows), 1.3);
+  assert.equal(totalUnder('epic-heuristic-1', [2, 2, 2, 2, 2, 2, 2, 2, 2, 2]), 20);
+  // 0.7 + 1.3 + 2.3 + 2.7 + 2.4 + 2.2 + 2.3 + 2.3 + 0.1 + 0.2 sums to 16.500000000000004 in floating point.
+  assert.equal(totalUnder('epic-heuristic-2', [0.7, 1.3, 2.3, 2.7, 2.4, 2.2, 2.3, 2.3, 0.1, 0.2]), 16.5);
+  for (const other of ['epic-heuristic-3', '', undefined as unknown as string]) {
+    assert.throws(() => scoreUnder(other, rows), /epic-heuristic-1 and epic-heuristic-2/);
+    assert.throws(() => totalUnder(other, [1]), /epic-heuristic-1 and epic-heuristic-2/);
+  }
+  assert.throws(() => scoreUnder('epic-heuristic-2', []), /no applicable practice/);
+});
+
+// 98b.json holds assessments scored under epic-heuristic-1 by engine 0.1.22: re-scoring today's statuses under that rubric
+// must give the same dimension scores, total and reachable maximum, wherever the statuses have not moved since.
+test('asRubric1 reproduces the pinned epic-heuristic-1 scores', async () => {
+  const now = await normalizedCapture(), pinned = readGolden('98b');
+  let compared = 0;
+  for (const [key, outputs] of Object.entries(pinned) as [string, { assessment?: Assessment }][]) {
+    const was = outputs.assessment, is = (now[key] as { assessment?: Assessment } | undefined)?.assessment;
+    if (!was || !is || JSON.stringify(was.practices.map(p => p.status)) !== JSON.stringify(is.practices.map(p => p.status))) continue;
+    const back = asRubric1(is);
+    assert.equal(back.rubricVersion, 'epic-heuristic-1');
+    assert.deepEqual(back.dimensions.map(d => d.score), was.dimensions.map(d => d.score), key);
+    assert.equal(back.summary.score, was.summary.score, key);
+    assert.equal(back.summary.reachable, was.summary.reachable, key);
+    compared++;
+  }
+  assert.ok(compared >= 10, `only ${compared} golden sets kept their statuses`);
+});
+
+test('asRubric1 leaves an unknown practice without a score and a total, and ignores not-applicable ones', async () => {
+  const a = await analyze({ name: 'x', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n')] });
+  const unknown = structuredClone(a);
+  unknown.practices.find(p => p.dimension === 'E1')!.status = 'unknown';
+  const back = asRubric1(unknown);
+  assert.equal(back.dimensions.find(d => d.id === 'E1')!.score, null);
+  assert.equal(back.summary.score, null);
+  const skipped = structuredClone(a);
+  for (const p of skipped.practices.filter(p => p.dimension === 'E1')) p.status = 'not_applicable';
+  assert.equal(asRubric1(skipped).dimensions.find(d => d.id === 'E1')!.score, null);
+  assert.equal(asRubric1(skipped).summary.reachable, null);
+});
+
+test('the H172 judge also rejects a wrong total, a dropped dimension and a changed finding, and ignores versions and time', async () => {
+  const a = await analyze({ name: 'x', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n'), classifyArtifact('specs/001-a/tasks.md', '- [ ] T001 Implement FR-001.\n')] });
+  const before = asRubric1(a);
+  const complete = structuredClone(a);
+  assert.deepEqual(judge(before, { ...a, engineVersion: '9.9.9', rubricVersion: 'x', createdAt: 'later' }), []);
+  assert.ok(judge(before, { ...a, summary: { ...a.summary, score: (a.summary.score ?? 0) + 1 } }).some(v => v.startsWith('P3')) || a.summary.score === null);
+  assert.ok(judge(before, { ...a, dimensions: a.dimensions.slice(1) }).some(v => v.startsWith('P1') || v.startsWith('P2')));
+  complete.findings = complete.findings.slice(1);
+  assert.ok(a.findings.length === 0 || judge(before, complete).some(v => v.startsWith('P1')));
+  const unknown = structuredClone(a);
+  unknown.practices.find(p => p.dimension === 'E1')!.status = 'unknown';
+  assert.ok(judge(asRubric1(unknown), { ...unknown, summary: { ...unknown.summary, score: 10 } }).some(v => v.startsWith('P3')));
+});
+
+test('the judge keeps its own list of supportable practices equal to the catalog', () => {
+  assert.deepEqual([...SUPPORTABLE].sort(), PRACTICES.filter(p => p.supportable).map(p => p.id).sort());
+});
+
+test('summarize counts changed totals, direction, distinct totals and the median', () => {
+  const r = (scope: string, before: number | null, after: number | null, violations: string[] = []) => ({ scope, before, after, dimensionsChanged: 1, violations });
+  const s = summarize([r('a', 7, 7.3), r('b', 7, 6.7), r('c', null, 5), r('d', 3, 3), r('e', 4, 4.4, ['P2: x'])]);
+  assert.deepEqual([s.scopes, s.totalsChanged, s.raised, s.lowered, s.dimensionsChanged], [5, 4, 2, 1, 5]);
+  assert.deepEqual(s.before, { scored: 4, distinct: 3, median: 5.5, max: 7 });
+  assert.deepEqual(s.after, { scored: 5, distinct: 5, median: 5, max: 7.3 });
+  assert.deepEqual(s.violations, ['e: P2: x']);
+  assert.deepEqual(summarize([]).before, { scored: 0, distinct: 0, median: null, max: null });
+});
+
+test('dimensionSegments clamps a score to the 0–3 scale', () => {
+  assert.deepEqual(dimensionSegments(3.4), { signal: 2, verified: 1, missing: 0 });
+  assert.deepEqual(dimensionSegments(-1), { signal: 0, verified: 0, missing: 3 });
 });

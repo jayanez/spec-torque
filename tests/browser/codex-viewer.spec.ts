@@ -69,6 +69,7 @@ for (const locale of ['en-US', 'es-ES']) test(`${locale} Codex viewer shows the 
     // #172: the same segmented bars and legend as every host.
     const local = presentation(es ? 'es' : 'en');
     await expect(viewer.locator('pre').first()).toHaveText([...local.dimensionLines(expected), local.barLegend].join('\n'));
+    await expect(viewer.getByRole('img', { name: new RegExp('^' + expected.dimensions[0].id + ' ') }).first()).toBeAttached();
     // #188: the decisions section counts recognized markers, and its empty state matches the workbench's catalog text.
     expect(expected.decisions).toHaveLength(0);
     await expect(viewer.getByText('0 ' + t(es ? 'es' : 'en', 'ui.app.decisionMarkers', { count: 0 }), { exact: true })).toBeAttached();

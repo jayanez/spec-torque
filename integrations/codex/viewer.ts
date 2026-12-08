@@ -236,7 +236,11 @@ function draw(view: AssessmentView) {
   const loaded = view as LoadedView;
   const result = loaded.assessment;
   // Summary and dimensions first, then the finding card, as in every host.
-  report.replaceChildren(element('p', messages().summaryLine(result)), element('pre', [...messages().dimensionLines(result), messages().barLegend].join('\n')));
+  const bars = element('pre', [...messages().dimensionLines(result), messages().barLegend].join('\n'));
+  // The glyphs are not words to a screen reader: the same segments, in words, are the accessible name.
+  bars.setAttribute('role', 'img');
+  bars.setAttribute('aria-label', result.dimensions.map(d => d.id + ' ' + (d.score == null ? messages().notAssessed : messages().segmentsText(d.score))).join('. '));
+  report.replaceChildren(element('p', messages().summaryLine(result)), bars);
 
   if (result.findings.length) {
     const picker = element('label');
@@ -295,7 +299,7 @@ function draw(view: AssessmentView) {
   root.className = 'path';
   const dimensions = element('ul');
   for (const dim of result.dimensions) {
-    dimensions.append(element('li', dim.id + ' ' + dim.title + ' · ' + (dim.score === null ? label('Unknown', 'Desconocido') : dimensionBar(dim.score) + ' ' + dim.score + '/3 (' + messages().segmentsText(dim.score) + ')')));
+    dimensions.append(element('li', dim.id + ' ' + dim.title + ' · ' + (dim.score == null ? label('Unknown', 'Desconocido') : dimensionBar(dim.score) + ' ' + dim.score + '/3 (' + messages().segmentsText(dim.score) + ')')));
   }
   overview.append(element('summary', label('Assessment details', 'Detalles de la evaluación')),
     dimensions, element('p', label('Revision ', 'Revisión ') + result.id), root);

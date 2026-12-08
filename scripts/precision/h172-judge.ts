@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { DIMENSIONS } from '../../src/core/catalog.js';
 import type { Assessment, Status } from '../../src/core/types.js';
 
 // ---- The levels formula, the judge's own copy (frozen) -----------------------------------------------------------
@@ -29,7 +30,7 @@ export function predictedTenths(statuses: readonly Status[]): number | null {
   return s < n ? Math.round(20 * s / n) : 20 + Math.round(10 * v / n);
 }
 /** The five catalog practices with a deterministic check (`supportable`), frozen with the pre-registration. */
-const SUPPORTABLE = new Set(['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
+export const SUPPORTABLE = new Set(['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
 
 /** Everything P1 holds constant: the assessment without versions, time and the scored fields. */
 function constant(a: Assessment) {
@@ -43,6 +44,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function judge(before: Assessment, after: Assessment): string[] {
   const violations: string[] = [];
   if (!same(constant(before), constant(after))) violations.push('P1: an unscored field changed');
+  if (after.dimensions.length !== DIMENSIONS.length) violations.push(`P2: ${after.dimensions.length} dimensions, not ${DIMENSIONS.length}`);
   const tenths: (number | null)[] = [];
   for (const d of after.dimensions) {
     const want = predictedTenths(before.practices.filter(p => p.dimension === d.id).map(p => p.status));

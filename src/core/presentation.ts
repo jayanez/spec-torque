@@ -28,7 +28,8 @@ export const titleLine = (version: string, name?: string) => `SpecTorque ${versi
 /**
  * #172: a dimension score as the bar's three segments on the 0–3 scale, one decimal each. Under `epic-heuristic-2` the
  * first 2 points are the share of practices with a signal and the third the share verified, so the split follows from
- * the score alone; a record from an earlier rubric splits the same way.
+ * the score alone. A stored `epic-heuristic-1` record splits the same way, but its score never measured verification, so
+ * what a bar shows for it is the new reading of an old number.
  */
 export function dimensionSegments(score: number): { signal: number; verified: number; missing: number } {
   const tenths = Math.min(30, Math.max(0, Math.round(score * 10)));
@@ -46,7 +47,7 @@ export function dimensionBar(score: number): string {
 }
 
 /** One-line dimension scores: "E1 2/3   E2 —   …". */
-export const dimensionsLine = (a: Pick<Assessment, 'dimensions'>) => a.dimensions.map(d => d.id + ' ' + (d.score === null ? '—' : d.score + '/3')).join('   ');
+export const dimensionsLine = (a: Pick<Assessment, 'dimensions'>) => a.dimensions.map(d => d.id + ' ' + (d.score == null ? '—' : d.score + '/3')).join('   ');
 
 /** The presentation text in `locale`, built once per locale: hosts and selectors ask for it on every render. */
 export function presentation(locale: Language = 'en'): Presentation {
@@ -111,7 +112,7 @@ function build(locale: Language) {
     const titles = a.dimensions.map(d => title('dimension', d.id, d.title));
     // Spanish titles run longer than English ones (C2 has 34 characters), so the bars line up after the longest.
     const width = Math.max(26, ...titles.map(t => t.length));
-    return a.dimensions.map((d, i) => `${d.id.padEnd(3)} ${titles[i].padEnd(width)} ${d.score === null ? text('notAssessed') : `${dimensionBar(d.score)} ${d.score}/3`}`);
+    return a.dimensions.map((d, i) => `${d.id.padEnd(3)} ${titles[i].padEnd(width)} ${d.score == null ? text('notAssessed') : `${dimensionBar(d.score)} ${d.score}/3`}`);
   }
   const title = (kind: 'dimension' | 'practice', id: string, stored: string) => locale !== 'en' && hasMessage(locale, `${kind}.${id}`) ? label(locale, kind, id) : stored;
 

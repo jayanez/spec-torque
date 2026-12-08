@@ -29,7 +29,7 @@ export function markdownReport(a: Assessment, locale: Language = 'en'): string {
     `# ${r('title', { name: a.name })}`, '',
     r('revision', { id: a.id }), r('versions', { engine: a.engineVersion, rubric: a.rubricVersion }), ...(locale === 'en' ? [] : [r('translated')]), '',
     score, '', r('disclaimer', { maximum: a.summary.maximum }), '',
-    `## ${r('dimensions')}`, '', a.dimensions.map(d => `- ${d.id} ${title('dimension', d.id, d.title)}: ${d.score === null ? r('notAssessed') : `${d.score}/3 \`${dimensionBar(d.score)}\` (${view.segmentsText(d.score)})`}`).join('\n'), '', view.barLegend, '',
+    `## ${r('dimensions')}`, '', a.dimensions.map(d => `- ${d.id} ${title('dimension', d.id, d.title)}: ${d.score == null ? r('notAssessed') : `${d.score}/3 \`${dimensionBar(d.score)}\` (${view.segmentsText(d.score)})`}`).join('\n'), '', view.barLegend, '',
     `## ${r('practices')}`, '', a.practices.map(practice).join('\n\n'), '',
     `## ${r('findings')}`, '', a.findings.map(finding).join('\n'), '',
     `## ${r('decisions')}`, '', a.decisions.map(e => `- ${e.path}:${e.line}: ${e.text}`).join('\n') || r('noDecisions'), '',

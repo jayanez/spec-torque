@@ -65,9 +65,11 @@ export default function (pi: ExtensionAPI) {
         let report = await assess(index);
         // Title, scope, summary and dimensions, then the selected finding's card and the closing note.
         const showAssessment = (assessment: typeof report, card: string[] = []) => {
-          // One segmented bar per dimension (#172), as in every host.
+          // Pi shows at most 10 lines of a widget, so the ten segmented bars (#172) are a widget of their own and the legend takes
+          // the summary widget's old dimensions line.
+          ctx.ui.setWidget('spectorque-dimensions', dimensionLines(assessment));
           ctx.ui.setWidget('spectorque', [titleLine(PRODUCT_VERSION, assessment.name), 'Scope: ' + scopeLabel(selection, language), summaryLine(assessment),
-            ...dimensionLines(assessment), barLegend, ...(card.length ? ['', ...card] : []), DISCLAIMER]);
+            barLegend, ...(card.length ? ['', ...card] : []), DISCLAIMER]);
           ctx.ui.setStatus('spectorque', 'Specs: ' + scoreText(assessment));
         };
         // The last finding acted on, so Back to findings returns to the same scope and says where the reviewer was.
