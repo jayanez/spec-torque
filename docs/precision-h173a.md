@@ -220,3 +220,17 @@ prediction, gate, threshold, seed or label.
 The owner's authorization of H173's gate-4 labelers (2026-12-08, Amendment H173-1) carries over to H173a, as the owner decided on
 2026-12-08 (asked in the orchestrating session of the post-pilot wave): two new blind Sonnet agent sessions, one packet each, no
 other model call, on the same terms as H171b. H173 made no labeler call. Nothing beyond those two calls is authorized.
+
+### Amendment H173a-2 (2026-12-08): H189's finding for a reference defined outside the scope, before the candidate
+
+**Status: recorded after the freeze, before the candidate exists and before any gate, power check or root output.** It changes no
+rule, gate, threshold, seed or label; it reads predictions R4 and 3c on B173a as it is.
+
+The page was drafted on engine 0.1.28 and frozen on B173a (engine 0.1.29), which carries H189 (#189): an unresolved, unqualified
+reference whose ID a definition outside the scope names (a host lists those definitions in `ArtifactSet.outside`; the replay's
+feature selection does) is reported as an `I2.3.defined-outside-scope` **warning** naming that definition, instead of an
+`I2.3.undefined-reference` error. So, wherever R4 and prediction 3c say `I2.3.undefined-reference` error, they read "the finding
+B173a gives an unresolved, unqualified reference": an `I2.3.undefined-reference` error or an `I2.3.defined-outside-scope` warning.
+An added unresolved entry may bring either; the allowed removal (an ID inside a range qualified by another `SPEC-<n>`) covers
+either. The twins have no definition outside their scope and are unchanged. The judge's check takes both codes
+(`unresolvedFinding` in `h173a-judge.ts`) and `tests/precision-h173a.test.ts` adds the case; nothing else in the harness changes.

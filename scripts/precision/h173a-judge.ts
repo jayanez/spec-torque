@@ -88,6 +88,12 @@ function difference<T>(from: T[], minus: T[], key: (item: T) => string): T[] {
   return from.filter(item => { const n = left.get(key(item)) ?? 0; if (n) { left.set(key(item), n - 1); return false; } return true; });
 }
 
+/**
+ * Amendment H173a-2: the finding B173a gives an unresolved, unqualified reference. An `I2.3.undefined-reference` error, or (H189,
+ * #189) an `I2.3.defined-outside-scope` warning when a definition outside the scope names the ID.
+ */
+const unresolvedFinding = (f: Finding) => (f.code === 'I2.3.undefined-reference' && f.severity === 'error') || (f.code === 'I2.3.defined-outside-scope' && f.severity === 'warning');
+
 /** Violations of H173a predictions 2 and 3 for one feature; empty when the change is as predicted. */
 export function judge(before: Assessment, after: Assessment, docs: Doc[]): string[] {
   // `summary.reachable` (#125) is disclosure only, so it is not compared.
@@ -117,8 +123,8 @@ export function judge(before: Assessment, after: Assessment, docs: Doc[]): strin
     if (!covered.get(at(t.evidence))?.has(t.to.toUpperCase())) bad(`traceability ${t.to} added at ${at(t.evidence)}, which no range there covers`);
   }
   if (i < before.traceability.length) bad(`traceability entry removed or changed: ${before.traceability[i].to} at ${at(before.traceability[i].evidence)}`);
-  // Findings (3c): only I2.3.undefined-reference errors added, each for an added unresolved entry. H173a: the only finding
-  // removed is an I2.3.undefined-reference error for an ID that an expanded range on its line covers, where that range
+  // Findings (3c): only unresolved-reference findings added, each for an added unresolved entry. H173a: the only finding
+  // removed is an unresolved-reference finding for an ID that an expanded range on its line covers, where that range
   // is qualified by another specification (`SPEC-<n>` before its first ID), at most once per such ID and line.
   const external = new Map<string, number>();
   for (const c of citations) {
@@ -128,7 +134,7 @@ export function judge(before: Assessment, after: Assessment, docs: Doc[]): strin
   for (const f of difference(before.findings, after.findings, whole)) {
     const key = f.evidence[0] ? at(f.evidence[0]) + ':' + String(f.params.id).toUpperCase() : '';
     const n = external.get(key) ?? 0;
-    if (f.code !== 'I2.3.undefined-reference' || !n) { bad(`${f.code} removed${f.evidence[0] ? ' at ' + at(f.evidence[0]) : ''}`); continue; }
+    if (!unresolvedFinding(f) || !n) { bad(`${f.code} removed${f.evidence[0] ? ' at ' + at(f.evidence[0]) : ''}`); continue; }
     external.set(key, n - 1);
   }
   const unresolved = new Map<string, number>();
@@ -136,9 +142,9 @@ export function judge(before: Assessment, after: Assessment, docs: Doc[]): strin
   for (const f of difference(after.findings, before.findings, whole)) {
     if (!f.evidence[0]) { bad(`${f.code} added without evidence`); continue; }
     const key = at(f.evidence[0]) + ':' + String(f.params.id).toUpperCase();
-    if (f.code !== 'I2.3.undefined-reference' || f.severity !== 'error') { bad(`${f.code} added at ${at(f.evidence[0])}`); continue; }
+    if (!unresolvedFinding(f)) { bad(`${f.code} added at ${at(f.evidence[0])}`); continue; }
     const n = unresolved.get(key) ?? 0;
-    if (!n) bad(`undefined-reference added for ${f.params.id} at ${at(f.evidence[0])} without an added unresolved entry`);
+    if (!n) bad(`${f.code} added for ${f.params.id} at ${at(f.evidence[0])} without an added unresolved entry`);
     else unresolved.set(key, n - 1);
   }
   return violations;
@@ -195,8 +201,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
     totals.withRange++;
     totals.rangeLines += new Set(citations.map(at)).size;
     const added = difference(after.traceability, before.traceability, t => JSON.stringify(t));
-    const undefinedAdded = difference(after.findings, before.findings, whole).filter(f => f.code === 'I2.3.undefined-reference').length;
-    totals.undefinedRemoved += difference(before.findings, after.findings, whole).filter(f => f.code === 'I2.3.undefined-reference').length;
+    const undefinedAdded = difference(after.findings, before.findings, whole).filter(unresolvedFinding).length;
+    totals.undefinedRemoved += difference(before.findings, after.findings, whole).filter(unresolvedFinding).length;
     totals.traceAdded += added.length;
     totals.traceAddedResolved += added.filter(t => t.resolved).length;
     totals.undefinedAdded += undefinedAdded;

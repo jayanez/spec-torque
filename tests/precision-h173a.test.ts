@@ -262,3 +262,25 @@ test('the packet refuses a scan that is not a passing H173a scan, and a root the
   assert.match(fails(scan({ ...good, detail: [{ root: 'r1', repository: 'github.com/c/d', sha: 'x', feature: 'f', citations: [] }] })), /is github\.com\/c\/d, not github\.com\/a\/b/);
   assert.match(fails(scan(good)), /No range citation/);
 });
+
+test('Amendment H173a-2: a defined-outside-scope warning stands for an undefined-reference error, both added and removed', async () => {
+  const { docs, before, line } = await fixture('Implement FR-001 to FR-003.');
+  const outside = (extra: Partial<Finding> = {}) => finding(line, 'FR-002', { code: 'I2.3.defined-outside-scope', severity: 'warning', params: { id: 'FR-002', path: 'specs/002-other/spec.md', line: 3 }, ...extra });
+  const after = structuredClone(before);
+  after.traceability.splice(1, 0, traceOf(line, 'FR-002', false));
+  after.findings.push(outside());
+  assert.deepEqual(judge(before, after, docs), []);
+  const error = structuredClone(after); error.findings[error.findings.length - 1] = outside({ severity: 'error' });
+  assert.match(judge(before, error, docs).join('|'), /defined-outside-scope added/);
+  // The qualified range's removal covers the warning too, and a removed warning elsewhere is a violation.
+  const q = await qualified('SPEC-002 FR-001-FR-003');
+  const was = structuredClone(q.before);
+  const at3 = was.findings.find(f => f.evidence[0].line === 3 && f.params.id === 'FR-003')!;
+  Object.assign(at3, { code: 'I2.3.defined-outside-scope', severity: 'warning', params: { id: 'FR-003', path: 'specs/002-other/spec.md', line: 4 } });
+  const now = structuredClone(was);
+  now.traceability.splice(1, 0, traceOf(q.line, 'FR-002', false));
+  now.findings = now.findings.filter(f => f !== now.findings.find(g => g.evidence[0].line === 3 && g.params.id === 'FR-003'));
+  assert.deepEqual(judge(was, now, q.docs), []);
+  const elsewhere = structuredClone(now); elsewhere.findings = elsewhere.findings.filter(f => f.evidence[0].line !== 4);
+  assert.match(judge(was, elsewhere, q.docs).join('|'), /removed at specs\/001-demo\/tasks\.md:4/);
+});
