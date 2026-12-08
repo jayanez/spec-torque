@@ -3,7 +3,10 @@ export type Language = 'en' | 'es';
 export type Framework = 'spec-kit' | 'spec-kitty' | 'openspec' | 'kiro' | 'bmad' | 'zeespec' | 'generic';
 export type Status = 'supported' | 'partial' | 'missing' | 'unknown' | 'not_applicable';
 export interface Artifact { path: string; content: string; role: Role; framework: Framework; featureId: string; archived: boolean }
-export interface ArtifactSet { name: string; artifacts: Artifact[] }
+/** H189 (#189): where an active specification document that a scope does not read defines a requirement ID. */
+export interface OutsideDefinition { id: string; path: string; line: number }
+/** `outside`: the definitions of the work tree's other active specifications, when the set is a scope of it (H189). */
+export interface ArtifactSet { name: string; artifacts: Artifact[]; outside?: OutsideDefinition[] }
 export interface Evidence { path: string; line: number; text: string }
 /** Values interpolated into a coded message; `roles` is the only list parameter. */
 export type MessageParams = Record<string, string | number | readonly Role[]>;

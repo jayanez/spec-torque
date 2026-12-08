@@ -163,7 +163,7 @@ async function claude() {
     await delay(1500);
     await ui.type('/spectorque', 1200);
     await ui.type('\r', 2500);
-    await ui.see('open decisions');
+    await ui.see('recognized decision markers');
     await ui.see('Heuristic evidence');
     await delay(1500);
     await terminalImage(ui.log(), 'docs/assets/panels/claude.png');
@@ -228,7 +228,7 @@ async function pi() {
     await delay(3000);
     await ui.type('/spectorque', 800);
     await ui.type('\r', 3000);
-    await ui.see('open decisions');
+    await ui.see('recognized decision markers');
     await delay(1500);
     await terminalImage(ui.log(), 'docs/assets/panels/pi.png');
   } finally { ui.kill(); }

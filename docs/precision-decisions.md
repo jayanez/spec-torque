@@ -2509,3 +2509,121 @@ only edit to a frozen test is a type cast for the version comparison and a basel
 both engines). The orchestrator rebases it before its slot (after #187 and #176) and the replay is re-run as the page states. With
 H171a and H171b, the notation of a Spanish specification no longer decides its identification and admission credit, which #172 depends
 on; #171 can close with the recorded limits above.
+
+### H173: ID ranges resolve every ID they cover — **fails gate 1; reverted and stopped (owner decision: H173a follows)**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173.md](precision-h173.md),
+frozen in `c116465` on B173 = `develop` at `8c5fc8a` (merge of #199, engine 0.1.28). Candidate `8736859` (engine 0.1.29): the change
+report's range grammar and bounds move into `src/core/references.ts`, the change report calls them unchanged, and the analysis cites
+every ID an expandable range on a plan or tasks line covers, with a 200-ID budget per line (Amendment H173-2). Reverted in `96b8fa9`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | **fails**: twins 34/34 on the candidate, B173 meets exactly the 16 controls and limits, but the judge finds 2 violations on the twins (`other-spec-en/es`, a removed `I2.3.undefined-reference`, Amendment H173-3) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; minimal pairs 0 rows changed |
+| 3. Roots | not run: started and stopped unseen, kept for H173a |
+| 4. Adjudication | not run: no packet, no model call |
+| 5. Power | not run |
+
+**Why it fails.** R4 reads a range's qualifier before its first ID. For `SPEC-002 FR-001-FR-003`, B173 reads `FR-003` as unqualified and
+reports it undefined in the citing feature; the candidate reads it as cited from `SPEC-002` and removes that error. The behaviour is
+the one the policy states (and arguably more correct), but prediction 3c said no finding is removed, so the frozen gate fails.
+
+**Found before any gate (Amendment H173-2).** Expansion bounded only per range exhausted memory on a 1 MB line of 80,000 ranges; the
+candidate bounds a line to 200 expanded IDs in all. The change report has the same exposure on such a line today (its occurrences are
+expanded before matching changed IDs); not changed here.
+
+**Decision.** H173 stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.28. The owner accepted the stop on 2026-12-08 and
+asked for **H173a**: the same policy with the 200-ID budget, prediction 3c amended to allow removing an `I2.3.undefined-reference` for an
+ID inside a range qualified by another `SPEC-<n>`, frozen on the `develop` head after #189, with the same roots and the two authorized
+labelers. The H173 judge, packet, twins and tests stay for it.
+
+### H189: a reference defined outside the analyzed scope says where — **holds; lands in engine 0.1.29**
+
+Tracking: [#189](https://github.com/jayanez/spec-torque/issues/189) (requested by #8 participants, sessions F and G, 0.3.1). Pre-registered in
+[docs/precision-h189.md](precision-h189.md) (frozen in `769d265` before the candidate; Amendment H189-1 records the power check, the run and
+two candidate deviations). A `develop`-only change: no 0.3.2 backport. No model call: every change is a mechanical replacement the judge
+checks against the documents.
+- Baseline B189 = `develop` at `7729904` (engine 0.1.28; #213 changed only workbench strings since H171b). H173 stopped at its gate 1, so this
+  slot came before H173a.
+- Design: where a scope of the work tree reports `I2.3.undefined-reference` for an ID that an active specification outside the scope defines,
+  report `I2.3.defined-outside-scope` instead (a warning; params `id`, `path`, `line`, the first such definition by path then line), on the
+  same line and at the same position. The node layer (`discoverWorkspace`) and `selectFeature` list the definitions of the active
+  specifications a scope leaves out in `ArtifactSet.outside`; the assessment ID covers them. Artifacts, practices, scores, decisions and
+  traceability do not change.
+- Candidate `bc6a0ab`, with the review fixes `b29583b` and `288ca4f` (gates run on `288ca4f`), engine 0.1.29; after the rebase on `develop`
+  `1cd9797` these are `a0aff32`, `71fbf23` and `c0a2c2e`, and the freeze `769d265` is `21b0f8f` (Amendment H189-1).
+
+| Gate | Result |
+|---|---|
+| 1. Twins | holds: 24 of 24 both ways; B189 meets exactly the 16 controls and limits; parity across the CLI, MCP, the bound workspace, `selectFeature` and the workbench; `npm run check`, `npm run package:integrations` and `claude plugin test integrations/claude` pass |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed; `replay.ts synthetic` 0 rows |
+| 3. Roots (250) and development roots (17) | holds: 11,750 features, 196 changed, 870 references replaced, **0 violations**; development roots 10 changed, 15 replaced, 0 violations |
+| 4. Evidence | holds: 0 invalid evidence items |
+
+**Measured effect.** Of the 3,268 undefined references of the 250 roots (273 features), 870 now name where the ID is defined (39 roots).
+The rest keep `I2.3.undefined-reference`: 333 whose only outside line is an `R-` item without a modal (not a definition in a scope either)
+and the IDs no active specification defines.
+
+**Known limits.** A feature that numbers its IDs on its own can share a number with a sibling: the warning then names the sibling's
+requirement, and its suggestion says to correct the reference if that is not the one meant; the finding's severity is `warning`, not
+`error`, so such a typo is less prominent than before. With several features in a scope (`--changed`), an ID that an in-scope sibling defines
+is still reported against the citing feature, and if a document outside defines it too the message names that one. A whole-tree read, a
+supplied set and the change report have no outside definitions. Every scoped read now reads each active specification outside it, one at a
+time under the 1 MB limit (0.53 s → 0.86 s for one feature of a 3,000-feature tree).
+
+**Decision.** H189 holds every gate and lands: `ENGINE_VERSION` 0.1.29, with `docs/architecture.md`, `docs/es.md`, `CHANGELOG.md`, the README
+and `docs/rubric.md` updated. No rule, prediction or gate was changed after the candidate existed. #189 can close.
+
+### H173a: ID ranges resolve every ID they cover, second attempt — **fails gate 1; reverted and stopped (owner decision: H173b follows)**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173a.md](precision-h173a.md),
+frozen in `2ce28e7` on B173a = `develop` at `9c91591` (merge of #220, #189, engine 0.1.29), with Amendment H173a-2 (`e405fa5`, before the
+candidate: H189's `I2.3.defined-outside-scope` warning stands for an `I2.3.undefined-reference` error in R4 and prediction 3c).
+Candidate `f6d0d5f` (engine 0.1.30): H173's policy with the 200-ID budget per line, ranges read at word boundaries in the analysis, and
+prediction 3c allowing the removal of an unresolved-reference finding for an ID inside a range qualified by another `SPEC-<n>`.
+Reverted in `1ec0d7a`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | **fails**: twins 36/36 on the candidate, B173a meets exactly the 18 controls and limits, judge on the twins 0 violations, `package:integrations` and `claude plugin test` green; but `npm run check` fails three earlier tests that encode the limit H173a removes (H9 `REQ-001-REQ-003` in `tests/definitions.test.ts`; `range-end-undefined-en/es` in the H171 and H171a twins), which prediction 1c did not list (Amendment H173a-3) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; minimal pairs 0 rows changed |
+| 3. Roots | not run: started and stopped unseen, kept for H173b |
+| 4. Adjudication | not run: no packet, no model call |
+| 5. Power | not run |
+
+**Why it fails.** The three earlier tests pinned the reading B173a gives a range (its inside not expanded), each noted as waiting on
+#173. Expanding ranges changes them exactly as the policy states, but the frozen prediction 1c said every earlier twin and test stays
+unchanged, with no exception list (H171b's and H176's 1c list theirs). As for H173, the prediction was incomplete, not the harness.
+
+**Decision.** H173a stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.29. The owner chose the strict reading on 2026-12-08
+(option A) over amending prediction 1c after the candidate existed, and asked for **H173b**: H173a's policy, harness and twins, with
+prediction 1c listing exactly those three expectations as changing by design, frozen on the `develop` head that includes this record,
+with the same roots (still unseen) and the two authorized labelers.
+
+
+### H173b: ID ranges resolve every ID they cover, third attempt — **holds every gate; engine 0.1.30**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173b.md](precision-h173b.md),
+frozen in `1f5e773` on B173b = `develop` at `85d1bdca0e16e98ac424a185f3d2a30b690025c1` (engine 0.1.29, after the H173a stop record),
+before the candidate. Candidate `4e6c191`: H173a's policy (200-ID budget per line, word boundaries in the analysis, prediction 3c
+allowing the removal of an unresolved-reference finding for an ID covered by a range qualified by another `SPEC-<n>`) and prediction 1c
+listing exactly three expectations as changing by design (`tests/definitions.test.ts` H9; `range-end-undefined-en/es` in the H171 and
+H171a twins). The range grammar and bounds move to `src/core/references.ts`, shared with the change report (output unchanged).
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: twins 36/36 on the candidate, B173b meets exactly the 18 controls and limits, judge on the twins 0 violations, `npm run check` 649 pass, `package:integrations` and `claude plugin test integrations/claude` green (25 tests) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Roots | holds: 250 roots, 17,963 features, 2,513 range lines, 719 changed features, 0 violations; 13,561 traceability entries added, 12,844 resolved, 507 unresolved (each an added unresolved-reference finding, in 49 features), 0 findings removed; 0 lines cut by the budget. 3 features over the 500-document limit and 6 Markdown files over 1 MB listed, not dropped. 17 development roots, reported apart: 9 with a range, 68 entries added, all resolved, 0 violations |
+| 4. Adjudication | holds: 100 items (seed 17317, from 2,616 distinct citations); both labelers `positive` on 97; 3 fail (R052 and R081 by both, R085 by one), limit 5. R052 `R-01 – R-04` are research notes, not requirement IDs; R081 `R-1 to R-6` are runtime "seams", unsettled; R085 `FR-001–FR-052` is a mis-stated count the text criticizes |
+| 5. Power | holds: 100 items drawn (minimum 20); power check 75 roots with a range, 2,488 distinct range lines |
+
+**Labelers.** Two new Sonnet sessions, one packet each, no other model call (Amendment H173b-1). They read only the packet.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+**Decision.** H173b lands: engine 0.1.30. A range cited on a plan or tasks line cites every ID it covers (references, traceability, I2.3);
+malformed, reversed, oversized or namespaced ranges are read as before. Limits recorded: the Spanish `a` and English `to` share one grammar;
+a range on a spec line defines only the IDs written; a research-note or label series such as `R-01 – R-04` expands like any other
+(3 of 100 draws, within the threshold).

@@ -1,6 +1,7 @@
 import { PRODUCT_VERSION } from '../../src/version.js';
 import { fitsReadLimit, READ_LIMIT } from '../../src/core/artifacts.js';
 import { dimensionBar, languageFor, presentation, titleLine } from '../../src/core/presentation.js';
+import { t } from '../../src/core/i18n.js';
 import type { Assessment, Evidence, Finding, PatchProposal } from '../../src/core/types.js';
 
 interface AssessmentView {
@@ -43,7 +44,8 @@ function label(en: string, es: string) { return isSpanish ? es : en; }
 
 // The shared presentation text in the viewer's language (98b, #98).
 const views = { en: presentation('en'), es: presentation('es') } as const;
-const messages = () => views[isSpanish ? 'es' : 'en'];
+const language = () => isSpanish ? 'es' as const : 'en' as const;
+const messages = () => views[language()];
 
 function send(message: Record<string, unknown>) {
   parent.postMessage({ jsonrpc: '2.0', ...message }, hostOrigin && hostOrigin !== 'null' ? hostOrigin : '*');
@@ -284,8 +286,8 @@ function draw(view: AssessmentView) {
   }
 
   const decisions = element('details');
-  decisions.append(element('summary', label('Pending decisions', 'Decisiones pendientes') + ' (' + result.decisions.length + ')'));
-  if (!result.decisions.length) decisions.append(element('p', label('No pending decisions.', 'Sin decisiones pendientes.')));
+  decisions.append(element('summary', result.decisions.length + ' ' + t(language(), 'ui.app.decisionMarkers', { count: result.decisions.length })));
+  if (!result.decisions.length) decisions.append(element('p', t(language(), 'ui.app.noDecisions')));
   for (const decision of result.decisions) decisions.append(source(decision));
 
   const overview = element('details');

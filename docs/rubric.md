@@ -1,6 +1,6 @@
 # Rubric reference
 
-Rubric `epic-heuristic-2`, used by engine 0.1.29. Forty EPIC-derived practice concepts, paraphrased and adapted. See NOTICE for CC BY 4.0 attribution and docs/architecture.md for the original heuristic scoring policy. Textual signals are partial evidence; they do not establish complete semantic coverage.
+Rubric `epic-heuristic-2`, used by engine 0.1.31. Forty EPIC-derived practice concepts, paraphrased and adapted. See NOTICE for CC BY 4.0 attribution and docs/architecture.md for the original heuristic scoring policy. Textual signals are partial evidence; they do not establish complete semantic coverage.
 
 | ID | Practice | Review action |
 |---|---|---|
@@ -47,7 +47,7 @@ Rubric `epic-heuristic-2`, used by engine 0.1.29. Forty EPIC-derived practice co
 
 ## Scoring and the reachable maximum
 
-Rubric `epic-heuristic-2` (#172, engine 0.1.29) scores each dimension by levels plus verification. With `n` applicable practices in the dimension, `s` of them with a signal (partial or supported) and `v` of them verified:
+Rubric `epic-heuristic-2` (#172, engine 0.1.31) scores each dimension by levels plus verification. With `n` applicable practices in the dimension, `s` of them with a signal (partial or supported) and `v` of them verified:
 
 - while `s < n`, the score is `2 × s / n` (0.0–2.0, the share of practices with a signal);
 - once `s = n`, the score is `2 + v / n` (2.0–3.0, the share of practices verified).

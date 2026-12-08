@@ -11,6 +11,7 @@ import { indexWorkspace } from '../../src/node/scope.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
 import { presentation, summaryLine } from '../../src/core/presentation.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
+import { t } from '../../src/core/i18n.js';
 
 // The Codex viewer inside a minimal MCP Apps host: it answers initialize and assess_worktree.
 async function viewerHtml() {
@@ -68,6 +69,10 @@ for (const locale of ['en-US', 'es-ES']) test(`${locale} Codex viewer shows the 
     // #172: the same segmented bars and legend as every host.
     const local = presentation(es ? 'es' : 'en');
     await expect(viewer.locator('pre').first()).toHaveText([...local.dimensionLines(expected), local.barLegend].join('\n'));
+    // #188: the decisions section counts recognized markers, and its empty state matches the workbench's catalog text.
+    expect(expected.decisions).toHaveLength(0);
+    await expect(viewer.getByText('0 ' + t(es ? 'es' : 'en', 'ui.app.decisionMarkers', { count: 0 }), { exact: true })).toBeAttached();
+    await expect(viewer.getByText(t(es ? 'es' : 'en', 'ui.app.noDecisions'), { exact: true })).toBeAttached();
     const [heading, location, message, evidence, fix] = findingCard(expected, 0);
     await expect(viewer.getByText(heading, { exact: true })).toBeVisible();
     await expect(viewer.getByText(location, { exact: true })).toBeVisible();

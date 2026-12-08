@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { analyze, classifyArtifact } from '../src/core.js';
+import { analyze, classifyArtifact, selectFeature } from '../src/core.js';
 import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, findingFilters, findingMatches, matchFeatures, presentation, LABELS } from '../src/integration.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
 import { startServer } from '../src/node/server.js';
@@ -134,6 +134,37 @@ test('H176 (#176): every host lists and accepts the same generic and declared sp
     // hasFeature: an ID outside the list is rejected the same way everywhere.
     await assert.rejects(exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'analyze', '--feature', 'docs/specs', '--json'], { cwd: root }), /Unknown feature: docs\/specs/);
     await assert.rejects(startServer(root, 0, { feature: 'docs/specs' }), /Unknown feature: docs\/specs/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('H189 (#189): every host reports a reference defined outside the feature scope at the same location', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-parity-h189-'));
+  try {
+    await git(root, 'init', '-q');
+    await put(root, 'specs/001-checkout/spec.md', '# Checkout\n\n- FR-001: The system MUST log every access.\n');
+    await put(root, 'specs/001-checkout/plan.md', '# Plan\n\n- Reuse the limiter of FR-032.\n');
+    await put(root, 'specs/002-platform/spec.md', '# Platform\n\n- FR-032: The system MUST limit requests per client.\n');
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'fixture');
+    const feature = 'specs/001-checkout';
+    const index = await hostIndex(root);
+    const expected: any = withoutTime(await analyze(await readScope(index, scopeRequest({ kind: 'feature', id: feature }))) as any);
+    assert.deepEqual(expected.findings.filter((f: { practiceId: string }) => f.practiceId === 'I2.3').map((f: { code: string; params: unknown }) => [f.code, f.params]),
+      [['I2.3.defined-outside-scope', { id: 'FR-032', path: 'specs/002-platform/spec.md', line: 3 }]]);
+    const cli = (...args: string[]) => exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), ...args], { cwd: root });
+    assert.deepEqual(withoutTime(JSON.parse((await cli('analyze', '--feature', feature, '--json')).stdout)), expected);
+    assert.deepEqual(withoutTime((await mcpAnalyze(root, { feature })).assessment), expected);
+    assert.deepEqual(withoutTime((await (await bindWorkspace(root)).assess(feature)).assessment as any), expected);
+    // GitHub mode and the in-browser workbench select the feature from a whole set.
+    const whole = await readScope(await hostIndex(root));
+    assert.deepEqual(withoutTime(await analyze(selectFeature(whole, feature)) as any), expected);
+    const { server, url } = await startServer(root, 0, { feature });
+    try {
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const set = await (await fetch(url + '/api/workspace?feature=' + encodeURIComponent(feature), { headers: { 'X-SpecTorque-Token': token } })).json();
+      assert.deepEqual(withoutTime(await analyze(set) as any), expected);
+    } finally { server.close(); server.closeAllConnections(); }
+    // Discovery lists the scope's documents only.
+    assert.deepEqual(Object.keys(JSON.parse((await cli('discover', '--feature', feature, '--json')).stdout)), ['name', 'artifacts']);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

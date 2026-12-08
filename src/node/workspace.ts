@@ -1,12 +1,13 @@
 import { readFile, readdir, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { byCodePoint, classifyArtifact, classifyPath, contentHash, directoryOf, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
+import { byCodePoint, classifyArtifact, classifyPath, contentHash, directoryOf, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, SIZE_LIMIT, type PathClassification } from '../core/artifacts.js';
 import { changedFeatures, comparablePaths, excludedPath, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, resolvesInside, ScopeError, within, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
+import { definitionsIn } from '../core/analyze.js';
 import { compareChanges } from '../core/changes.js';
 import { draftArtifacts, type DraftConvention } from '../core/builder.js';
-import type { Artifact, ArtifactSet, BuilderAnswers, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
+import type { Artifact, ArtifactSet, OutsideDefinition, BuilderAnswers, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
 function lexicalPath(root: string, path: string): string {
   if (!path || isAbsolute(path) || path.includes('\0')) throw new Error('Invalid relative artifact path.');
   const target = resolve(root, path);
@@ -27,16 +28,48 @@ export interface DiscoveryScope {
   features?: string[];
   /** Root-relative folder or file prefixes (plus ancestor instructions). */
   paths?: string[];
+  /** H189 (#189): whether to list the definitions of the active specifications outside the scope (default true). */
+  outside?: boolean;
 }
 
 /** Reads the selected scope of a workspace. Discovery of the boundary itself never reads content. */
 export async function discoverWorkspace(root: string, scope: DiscoveryScope = {}, index?: WorkspaceIndex): Promise<ArtifactSet> {
   const workspace = index ?? await indexWorkspace(root);
-  const { feature = null, features, paths } = scope;
-  return readEntries(workspace, workspace.entries.filter(entry =>
+  const { feature = null, features, paths, outside: listOutside = true } = scope;
+  const selected = workspace.entries.filter(entry =>
     (feature === null || inFeatureScope(entry, feature)) &&
     (!features || features.some(id => inFeatureScope(entry, id))) &&
-    (!paths || inPathScope(entry, paths))));
+    (!paths || inPathScope(entry, paths)));
+  const set = await readEntries(workspace, selected);
+  const outside = listOutside ? await outsideDefinitions(workspace, new Set(selected.map(entry => entry.path))) : [];
+  return outside.length ? { ...set, outside } : set;
+}
+
+/**
+ * H189 (#189): the definitions in the active specification documents a scope does not read. Each is read under the per-document
+ * limit; a document over 1 MB, gone since indexing or resolving outside the work tree gives no definition, as it could not be read
+ * in a scope either. Any other read error fails the read.
+ */
+async function outsideDefinitions(workspace: WorkspaceIndex, scope: ReadonlySet<string>) {
+  const definitions: OutsideDefinition[] = [];
+  for (const entry of workspace.entries) {
+    if (entry.role !== 'spec' || entry.archived || scope.has(entry.path)) continue;
+    const read = await boundedRead(workspace.root, entry.path).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return null; throw error; });
+    // One document at a time, so only its definitions are kept.
+    if (read && 'text' in read) definitions.push(...definitionsIn([classifyArtifact(entry.path, read.text, workspace)]));
+  }
+  return definitions;
+}
+
+/**
+ * A work-tree document's text, checked at read time: a path that resolves outside the work tree (a parent folder replaced by a
+ * symbolic link since indexing, #6) or a document over the size limit is not read, and the reason says which.
+ */
+async function boundedRead(root: string, path: string): Promise<{ text: string } | { reason: 'outside' | 'size' }> {
+  const target = await realpath(join(root, path));
+  if (!within(root, target)) return { reason: 'outside' };
+  if ((await stat(target)).size > SIZE_LIMIT) return { reason: 'size' };
+  return { text: await readFile(target, 'utf8') };
 }
 
 /** Reads selected work-tree entries under the read limits: 500 documents, 1 MB each. */
@@ -46,16 +79,18 @@ async function readEntries(workspace: WorkspaceIndex, selected: PathClassificati
   }
   const artifacts: Artifact[] = [];
   for (const entry of selected) {
-    const full = join(workspace.root, entry.path);
-    // Checked again at read time: a parent folder replaced by a symbolic link since indexing must not lead outside (#6).
     // A file gone since indexing fails on its own error, as before, not as an escape.
-    if (!within(workspace.root, await realpath(full))) throw new Error(`Artifact resolves outside the workspace: ${basename(entry.path)}`);
-    if ((await stat(full)).size > 1_000_000) throw new ScopeError('size', `Artifact exceeds 1 MB: ${basename(entry.path)}`);
-    artifacts.push(classifyArtifact(entry.path, await readFile(full, 'utf8'), workspace));
+    const read = await boundedRead(workspace.root, entry.path);
+    if ('reason' in read) {
+      if (read.reason === 'outside') throw new Error(`Artifact resolves outside the workspace: ${basename(entry.path)}`);
+      throw new ScopeError('size', `Artifact exceeds 1 MB: ${basename(entry.path)}`);
+    }
+    artifacts.push(classifyArtifact(entry.path, read.text, workspace));
   }
   return { name: workspace.name, artifacts };
 }
-export interface ScopeRequest { feature?: string | null; paths?: string[]; changed?: boolean; base?: string }
+/** `outside`: see DiscoveryScope (H189); discovery that only lists documents turns it off. */
+export interface ScopeRequest { feature?: string | null; paths?: string[]; changed?: boolean; base?: string; outside?: boolean }
 
 /** Rejects a request that combines scopes, or names a base revision without changed. */
 export function checkScopeRequest(request: ScopeRequest): void {
@@ -126,15 +161,15 @@ export async function readScope(index: WorkspaceIndex, request: ScopeRequest = {
   await checkExplicitScope(index, feature, paths, feature === null && !paths && !request.changed ? index.focus : null, index.entries, index.focus);
   if (feature !== null) {
     checkFeature(index, feature);
-    return discoverWorkspace(index.root, { feature }, index);
+    return discoverWorkspace(index.root, { feature, outside: request.outside }, index);
   }
-  if (paths) return discoverWorkspace(index.root, { paths }, index);
+  if (paths) return discoverWorkspace(index.root, { paths, outside: request.outside }, index);
   if (request.changed) {
     const features = await changedFeatures(index, request.base);
     if (!features.length) throw new Error('No feature changed on this branch.');
-    return discoverWorkspace(index.root, { features }, index);
+    return discoverWorkspace(index.root, { features, outside: request.outside }, index);
   }
-  return discoverWorkspace(index.root, index.focus ? { paths: [index.focus] } : {}, index);
+  return discoverWorkspace(index.root, { ...index.focus ? { paths: [index.focus] } : {}, outside: request.outside }, index);
 }
 
 /**

@@ -1,18 +1,20 @@
 /**
  * #172: writes the golden outputs that rubric `epic-heuristic-2` changes on purpose (dimension scores, totals, the
- * reachable maximum and the segmented dimension bars). Only the sets whose bytes differ from the earlier goldens are
- * written, in the form tests/golden.test.ts compares (versions read as the captured ones, 98b fields stripped);
- * fixtures/golden/98b.json, 165.json and 191.json keep the bytes from before. Run once, on the #172 commit.
+ * reachable maximum and the segmented dimension bars), per set and per output: only the outputs that differ from the
+ * earlier pins (98b, 165, 191 and 188). Those files keep the bytes from before; tests/golden.test.ts reads these outputs
+ * from this file instead. Run once, on the #172 commit, after seeding fixtures/golden/172.json with `{}`.
  */
-import { readFile, writeFile } from 'node:fs/promises';
-import { isDeepStrictEqual } from 'node:util';
-import { capture, CAPTURED_ENGINE, CAPTURED_PRODUCT, strip } from '../tests/golden-support.js';
-import { ENGINE_VERSION } from '../src/core/analyze.js';
-import { PRODUCT_VERSION } from '../src/version.js';
+import { writeFile } from 'node:fs/promises';
+import { normalizedCapture, readGolden, strip } from '../tests/golden-support.js';
 
-const read = async (name: string) => JSON.parse(await readFile(new URL(`../fixtures/golden/${name}.json`, import.meta.url), 'utf8')) as Record<string, unknown>;
-const before = { ...await read('98b'), ...await read('165'), ...await read('191') };
-const now = JSON.parse(JSON.stringify(await capture()).replaceAll(ENGINE_VERSION, CAPTURED_ENGINE).replaceAll(PRODUCT_VERSION, CAPTURED_PRODUCT)) as Record<string, unknown>;
-const changed = Object.fromEntries(Object.keys(now).map(key => [key, strip(now[key])] as const).filter(([key, value]) => !isDeepStrictEqual(value, before[key])));
+const pinned: Record<string, Record<string, unknown>> = {};
+for (const file of ['98b', '165', '191', '188']) for (const [key, outputs] of Object.entries(readGolden(file))) pinned[key] = { ...pinned[key], ...outputs as object };
+const now = await normalizedCapture();
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const changed: Record<string, Record<string, unknown>> = {};
+for (const [key, before] of Object.entries(pinned)) {
+  const after = strip(now[key]) as Record<string, unknown>;
+  for (const output of Object.keys(after)) if (!same(after[output], before[output])) (changed[key] ??= {})[output] = after[output];
+}
 await writeFile(new URL('../fixtures/golden/172.json', import.meta.url), JSON.stringify(changed, null, 2) + '\n');
 console.log(Object.keys(changed).join(' '));

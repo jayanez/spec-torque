@@ -1,25 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { capture, CAPTURED_ENGINE, CAPTURED_PRODUCT, goldenSets, strip } from './golden-support.js';
+import { goldenSets, normalizedCapture, readGolden, strip } from './golden-support.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
-import { analyze, ENGINE_VERSION, FINDING_CODES, REASON_CODES } from '../src/core/analyze.js';
-import { PRODUCT_VERSION } from '../src/version.js';
+import { analyze, FINDING_CODES, REASON_CODES } from '../src/core/analyze.js';
 import en from '../src/locales/en.json' with { type: 'json' };
 
 // 98b (#98): engine output, reports, presentation and clarification text stay byte-identical to the golden outputs
 // captured from engine 0.1.22 before message codes. Only the additive 98b fields may differ.
-const read = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/golden/${name}.json`, import.meta.url), 'utf8')) as Record<string, unknown>;
 // #165 translated the Spanish builder text on purpose: its documents are pinned by 165.json (scripts/capture-golden-165.ts);
 // 98b.json keeps the earlier bytes as the record of that change. #191 marked the template prompts in every draft: 191.json
-// (scripts/capture-golden-191.ts) pins them, and 165.json keeps the bytes from before.
+// (scripts/capture-golden-191.ts) pins them, and 165.json keeps the bytes from before. #188 labelled the decision count as
+// recognized markers: 188.json (scripts/capture-golden-188.ts) pins, per set, only the outputs that show it.
 // #172 (rubric epic-heuristic-2) changed scores, totals and dimension bars on purpose: 172.json
-// (scripts/capture-golden-172.ts) pins the sets it changed, and the earlier files keep the bytes from before.
-const golden98b = read('98b'), golden165 = read('165'), golden191 = read('191'), golden172 = read('172');
-const golden = { ...golden98b, ...golden165, ...golden191, ...golden172 };
+// (scripts/capture-golden-172.ts) pins, per set, only the outputs it changed, and the earlier files keep the bytes from before.
+const golden98b = readGolden('98b'), golden165 = readGolden('165'), golden191 = readGolden('191');
+const golden: Record<string, unknown> = { ...golden98b, ...golden165, ...golden191 };
+for (const file of ['188', '172']) for (const [key, outputs] of Object.entries(readGolden(file))) golden[key] = { ...golden[key] as object, ...outputs as object };
 
 test('every golden output is reproduced byte for byte', async () => {
-  const now = JSON.parse(JSON.stringify(await capture()).replaceAll(ENGINE_VERSION, CAPTURED_ENGINE).replaceAll(PRODUCT_VERSION, CAPTURED_PRODUCT)) as Record<string, unknown>;
+  const now = await normalizedCapture();
   assert.deepEqual(Object.keys(now), Object.keys(golden));
   for (const key of Object.keys(golden)) assert.deepEqual(strip(now[key]), golden[key], key);
 });
@@ -45,8 +44,9 @@ test('every golden assessment carries schema 1.1 and known codes with exactly th
       seen.add(p.reasonCode);
     }
   }
-  // The golden sets reach every finding code and every reason except the caller's non-applicability.
-  assert.deepEqual([...FINDING_CODES, ...REASON_CODES].filter(c => !seen.has(c)), ['reason.not-applicable']);
+  // The golden sets reach every finding code and every reason except the caller's non-applicability and H189's
+  // defined-outside-scope, which needs a scope of a larger set: tests/precision-h189.test.ts pins its params.
+  assert.deepEqual([...FINDING_CODES, ...REASON_CODES].filter(c => !seen.has(c)), ['I2.3.defined-outside-scope', 'reason.not-applicable']);
 });
 
 test('a duplicate keeps its ID as written; an undefined reference is uppercased', async () => {
