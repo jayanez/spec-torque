@@ -22,8 +22,8 @@ export function terminalSummary(a: Assessment, language: Language = 'en'): strin
 }
 /** Starts the common workbench on the part of a host scope it can open: a feature, the changed set, or everything. */
 export async function openWorkbench(root: string, scope?: HostScope) { return startServer(root, 0, scopeRequest(workbenchScope(scope))); }
-export { analyze } from './core/analyze.js';
-export { contentHash, listFeatures, selectFeature } from './core/artifacts.js';
+export { analyze, selectFeature } from './core/analyze.js';
+export { contentHash, listFeatures } from './core/artifacts.js';
 export { createProposal } from './core/refine.js';
 export { applyWorkspaceProposal, discoverWorkspace, readScope, readWorkspaceArtifact } from './node/workspace.js';
 export * from './node/host-scope.js';

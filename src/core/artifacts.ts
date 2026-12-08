@@ -1,4 +1,4 @@
-import type { Artifact, ArtifactSet, Framework, Role } from './types.js';
+import type { Artifact, Framework, Role } from './types.js';
 
 const kittyMission = /(?:^|\/)kitty-specs\/[^/]+\//i;
 const kittyWorkPackage = /(?:^|\/)kitty-specs\/[^/]+\/tasks\/WP\d+(?:-[^/]+)?\.md$/i;
@@ -186,17 +186,14 @@ export function inPathScope(artifact: Scoped, prefixes: string[]): boolean {
   });
 }
 
-export function selectFeature(set: ArtifactSet, feature: string | null): ArtifactSet {
-  if (feature === null) return set;
-  return { ...set, artifacts: set.artifacts.filter(artifact => inFeatureScope(artifact, feature)) };
-}
-
 /** Whether two artifact lists (sets or assessments) name the same documents in the same order. */
 export const samePaths = (a: { artifacts: readonly { path: string }[] }, b: { artifacts: readonly { path: string }[] }) =>
   a.artifacts.length === b.artifacts.length && a.artifacts.every((item, i) => item.path === b.artifacts[i].path);
 
 /** Documents read at once. Larger work trees are read one feature (or folder) at a time. */
 export const READ_LIMIT = 500;
+/** The largest document read, in bytes. */
+export const SIZE_LIMIT = 1_000_000;
 /** Whether a whole work tree fits one read: an index with its entries, or a host's document total. */
 export const fitsReadLimit = (index: { entries: readonly unknown[] } | { total: number }) => ('total' in index ? index.total : index.entries.length) <= READ_LIMIT;
 

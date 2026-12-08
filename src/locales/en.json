@@ -39,6 +39,8 @@
       "confirmDiscardLoad": "Discard unsaved work and load other artifacts? Cancel to return and export your work.",
       "confirmDiscardProposal": "Discard the unaccepted proposed replacement?",
       "loaded": "Artifacts loaded.",
+      "localWorkTree": "Local work tree",
+      "chooseFeature": "No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.",
       "scopeUpdated": "Scope updated.",
       "sourceNotLoaded": "Source artifact is not loaded.",
       "changedOnDisk": "The file changed on disk. Reload the workspace explicitly to inspect it.",
@@ -378,6 +380,10 @@
         "undefined-reference": {
           "message": "Reference {{id}} has no definition in the supplied specs.",
           "suggestion": "Correct the reference or include the defining specification."
+        },
+        "defined-outside-scope": {
+          "message": "Reference {{id}} has no definition in this scope; it is defined outside it, at {{path}}:{{line}}.",
+          "suggestion": "If that is the requirement meant, include its specification in the scope or qualify the reference; otherwise correct the reference."
         },
         "opposite-obligations": {
           "message": "Opposite obligations describe the same behavior.",
