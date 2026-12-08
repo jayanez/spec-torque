@@ -381,6 +381,10 @@
           "message": "Reference {{id}} has no definition in the supplied specs.",
           "suggestion": "Correct the reference or include the defining specification."
         },
+        "defined-outside-scope": {
+          "message": "Reference {{id}} has no definition in this scope; it is defined outside it, at {{path}}:{{line}}.",
+          "suggestion": "If that is the requirement meant, include its specification in the scope or qualify the reference; otherwise correct the reference."
+        },
         "opposite-obligations": {
           "message": "Opposite obligations describe the same behavior.",
           "suggestion": "Resolve the conflict with {{path}}:{{line}}."

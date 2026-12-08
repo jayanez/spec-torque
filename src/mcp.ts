@@ -26,7 +26,8 @@ const scope = {
 type ScopeInput = { feature?: string; paths?: string[]; changed?: boolean; base?: string };
 const read = async (input: ScopeInput) => readScope(await indexWorkspace(root, focus), input);
 register('discover_specs', 'Find specification artifacts in the current work tree. With index:true, list features and paths without reading content.', z.object({ index: z.boolean().optional(), ...scope }), async ({ index, ...input }) => {
-  if (!index) return read(input);
+  // The definitions outside the scope (H189) feed the analysis; discovery lists the scope's documents only.
+  if (!index) { const { name, artifacts } = await read(input); return { name, artifacts }; }
   const workspace = await indexWorkspace(root, focus);
   return { root: workspace.root, mode: workspace.mode, focus: workspace.focus, features: workspace.features, artifacts: workspace.entries };
 });

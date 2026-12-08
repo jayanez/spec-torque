@@ -160,6 +160,8 @@ const ENGLISH: Record<string, string> = {
   'finding.I1.2.duplicate-identifier.suggestion': 'Give distinct obligations distinct IDs within this feature.',
   'finding.I2.3.undefined-reference.message': 'Reference FR-001 has no definition in the supplied specs.',
   'finding.I2.3.undefined-reference.suggestion': 'Correct the reference or include the defining specification.',
+  'finding.I2.3.defined-outside-scope.message': 'Reference FR-001 has no definition in this scope; it is defined outside it, at specs/a/spec.md:4.',
+  'finding.I2.3.defined-outside-scope.suggestion': 'If that is the requirement meant, include its specification in the scope or qualify the reference; otherwise correct the reference.',
   'finding.I2.3.opposite-obligations.message': 'Opposite obligations describe the same behavior.',
   'finding.I2.3.opposite-obligations.suggestion': 'Resolve the conflict with specs/a/spec.md:4.',
   'finding.P2.5.open-decision.message': 'Unresolved product decision',

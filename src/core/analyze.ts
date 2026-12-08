@@ -1,11 +1,11 @@
-import { contentHash, lineScope, type LineScope } from './artifacts.js';
+import { byCodePoint, contentHash, inFeatureScope, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, requirementId, spanishDefinition, spanishFamilies } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
-import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.28';
+import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
+export const ENGINE_VERSION = '0.1.29';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -108,6 +108,26 @@ function definitionsOf(lines: Line[]): Map<string, Line[]> {
     definitions.set(key, [...(definitions.get(key) ?? []), line]);
   }
   return definitions;
+}
+/** In path (code-point) then line order: the first is the location an `I2.3.defined-outside-scope` finding names. */
+const byLocation = (a: OutsideDefinition, b: OutsideDefinition) => byCodePoint(a.path, b.path) || a.line - b.line;
+/**
+ * H189 (#189): the defining positions of the active specification documents among `artifacts`, as a scope reads its own
+ * (`definitionsOf`). A host lists those of the documents a scope does not read in `ArtifactSet.outside`.
+ */
+export function definitionsIn(artifacts: readonly Artifact[]): OutsideDefinition[] {
+  const lines = artifacts.filter(a => a.role === 'spec' && !a.archived).flatMap(linesOf);
+  return [...definitionsOf(lines)].flatMap(([key, entries]) => entries.map(l => ({ id: key.slice(key.lastIndexOf(':') + 1), path: l.path, line: l.line }))).sort(byLocation);
+}
+/**
+ * One feature of a set, or the whole set for `null`. H189 (#189): the result keeps the set's `outside` definitions and adds
+ * those of the active specification documents it leaves out, so a reference defined there says where.
+ */
+export function selectFeature(set: ArtifactSet, feature: string | null): ArtifactSet {
+  if (feature === null) return set;
+  const artifacts = set.artifacts.filter(artifact => inFeatureScope(artifact, feature));
+  const outside = [...(set.outside ?? []), ...definitionsIn(set.artifacts.filter(artifact => !artifacts.includes(artifact)))];
+  return { ...set, artifacts, ...outside.length ? { outside } : {} };
 }
 /**
  * Requirement references per plan or tasks line. H8 (#80): a bare R-n is a reference only when the
@@ -242,7 +262,7 @@ export function reachableTotal(applicable: readonly { id: string }[] = PRACTICES
 }
 /** Every finding code the engine can emit (98b, #98). The workbench adds `P2.5.open-decision` for decision cards. */
 export const FINDING_CODES = ['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 'I1.2.missing-identifier', 'E2.1.compound-obligation',
-  'I1.2.duplicate-identifier', 'I2.3.undefined-reference', 'I2.3.opposite-obligations'] as const satisfies readonly FindingCode[];
+  'I1.2.duplicate-identifier', 'I2.3.undefined-reference', 'I2.3.defined-outside-scope', 'I2.3.opposite-obligations'] as const satisfies readonly FindingCode[];
 /** Every practice reason code the engine can emit (98b, #98). */
 export const REASON_CODES = ['reason.not-applicable', 'reason.select-one-feature', 'reason.missing-roles', 'reason.check-satisfied',
   'reason.signals-found', 'reason.no-evidence'] as const satisfies readonly ReasonCode[];
@@ -326,12 +346,19 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     const qualifier = qualifierOf(prefix, id);
     return qualifier !== undefined && !ownNamespaces.has(featureId + ':' + familyOfId(id) + qualifier) && !isOwnSpec(qualifier, featureId);
   };
+  // H189 (#189): the first definition of each ID outside the scope, if the host listed any.
+  const outside = [...set.outside ?? []].sort(byLocation);
+  const elsewhere = new Map<string, OutsideDefinition>();
+  for (const definition of outside) if (!elsewhere.has(definition.id)) elsewhere.set(definition.id, definition);
   const traceability: Assessment['traceability'] = [];
   for (const [line, matches] of references) {
     for (const match of matches) {
       const id = match[0].toUpperCase(); const resolved = resolvable.has(line.artifact.featureId + ':' + id);
       traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
-      if (!resolved && roles.has('spec') && !external(line.artifact.featureId, textBefore(line.text, match.index), match[0])) add('I2.3.undefined-reference', line, { id }, 'error');
+      if (resolved || !roles.has('spec') || external(line.artifact.featureId, textBefore(line.text, match.index), match[0])) continue;
+      const definition = elsewhere.get(id);
+      if (definition) add('I2.3.defined-outside-scope', line, { id, path: definition.path, line: definition.line }, 'warning');
+      else add('I2.3.undefined-reference', line, { id }, 'error');
     }
   }
   // Only report contradictions that have explicit opposite obligations on the same normalized behavior.
@@ -355,7 +382,8 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   });
   const reachable = reachableTotal(applicable);
   const artifacts = await Promise.all(set.artifacts.map(async ({ content, ...a }) => ({ ...a, hash: await contentHash(content) })));
-  const id = await contentHash(JSON.stringify(artifacts.map(a => [a.path, a.hash])) + JSON.stringify(options));
+  // H189: the definitions outside the scope count too, so a review goes stale when they change; a set without them hashes as before.
+  const id = await contentHash(JSON.stringify(artifacts.map(a => [a.path, a.hash])) + JSON.stringify(options) + (outside.length ? JSON.stringify(outside) : ''));
   return {
     schemaVersion: '1.1', engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION, id, createdAt: new Date().toISOString(), name: set.name,
     artifacts, practices, findings, dimensions,

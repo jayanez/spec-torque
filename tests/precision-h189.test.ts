@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { analyze, classifyArtifact, ENGINE_VERSION, selectFeature } from '../src/core.js';
+import { analyze, classifyArtifact, ENGINE_VERSION, presentation, selectFeature } from '../src/core.js';
 import type { Assessment } from '../src/core.js';
 import { discoverWorkspace } from '../src/node/workspace.js';
 import { definedBy, judgeFeature, outsideDefinitions, OUTSIDE, UNDEFINED, type Doc } from '../scripts/precision/h189-judge.js';
@@ -93,4 +93,15 @@ test('the judge accepts the predicted replacement and rejects any other change',
   assert.match(judgeFeature(b, { ...b, decisions: [...b.decisions, { path: 'x', line: 1, text: 'x' }] }, docs, scope).violations.join(), /3a: decisions/u);
   // A kept undefined reference whose ID the judge sees defined outside is counted, not a violation.
   assert.equal(judgeFeature(b, b, docs, scope).counts.keptWithOutside.length, 1);
+});
+
+test('the defined-outside-scope finding carries exactly its template params and renders in English and Spanish', { skip: onBaseline ? 'H189 candidate only' : false }, async () => {
+  const twin = cases.find(c => c.id === 'sibling-es')!;
+  const a = await analyze(selectFeature({ name: twin.id, artifacts: contents(twin).map(([p, c]) => classifyArtifact(p, c)) }, twin.scope));
+  const finding = a.findings.find(f => f.code === OUTSIDE)!;
+  assert.deepEqual(Object.keys(finding.params).sort(), ['id', 'line', 'path']);
+  assert.equal(finding.severity, 'warning');
+  assert.equal(finding.message, 'Reference RF-032 has no definition in this scope; it is defined outside it, at specs/002-platform/spec.md:6.');
+  const spanish = presentation('es').findingText(finding);
+  assert.match(spanish, /La referencia RF-032 no tiene definición en este ámbito; está definida fuera de él, en specs\/002-platform\/spec\.md:6\./u);
 });

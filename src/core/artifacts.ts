@@ -186,10 +186,6 @@ export function inPathScope(artifact: Scoped, prefixes: string[]): boolean {
   });
 }
 
-export function selectFeature(set: ArtifactSet, feature: string | null): ArtifactSet {
-  if (feature === null) return set;
-  return { ...set, artifacts: set.artifacts.filter(artifact => inFeatureScope(artifact, feature)) };
-}
 
 /** Whether two artifact lists (sets or assessments) name the same documents in the same order. */
 export const samePaths = (a: { artifacts: readonly { path: string }[] }, b: { artifacts: readonly { path: string }[] }) =>

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, directoryOf, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, type PathClassification } from '../core/artifacts.js';
 import { changedFeatures, comparablePaths, excludedPath, gitAvailable, hasFeature, indexRevision, indexWorkspace, isIndexedPath, mergeBase, pathsChangedSince, readRevision, resolvesInside, ScopeError, within, type WorkspaceIndex } from './scope.js';
 import { applyProposal } from '../core/refine.js';
+import { definitionsIn } from '../core/analyze.js';
 import { compareChanges } from '../core/changes.js';
 import { draftArtifacts, type DraftConvention } from '../core/builder.js';
 import type { Artifact, ArtifactSet, BuilderAnswers, ChangeReport, ChangeScope, PatchProposal } from '../core/types.js';
@@ -33,10 +34,30 @@ export interface DiscoveryScope {
 export async function discoverWorkspace(root: string, scope: DiscoveryScope = {}, index?: WorkspaceIndex): Promise<ArtifactSet> {
   const workspace = index ?? await indexWorkspace(root);
   const { feature = null, features, paths } = scope;
-  return readEntries(workspace, workspace.entries.filter(entry =>
+  const selected = workspace.entries.filter(entry =>
     (feature === null || inFeatureScope(entry, feature)) &&
     (!features || features.some(id => inFeatureScope(entry, id))) &&
-    (!paths || inPathScope(entry, paths))));
+    (!paths || inPathScope(entry, paths)));
+  const set = await readEntries(workspace, selected);
+  const outside = await outsideDefinitions(workspace, new Set(selected.map(entry => entry.path)));
+  return outside.length ? { ...set, outside } : set;
+}
+
+/**
+ * H189 (#189): the definitions in the active specification documents a scope does not read. Each is read under the per-document
+ * limit; a document over 1 MB, gone since indexing or resolving outside the work tree gives no definition, as it could not be read
+ * in a scope either. Any other read error fails the read.
+ */
+async function outsideDefinitions(workspace: WorkspaceIndex, scope: ReadonlySet<string>) {
+  const artifacts: Artifact[] = [];
+  for (const entry of workspace.entries) {
+    if (entry.role !== 'spec' || entry.archived || scope.has(entry.path)) continue;
+    const full = join(workspace.root, entry.path);
+    const target = await realpath(full).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return null; throw error; });
+    if (target === null || !within(workspace.root, target) || (await stat(target)).size > 1_000_000) continue;
+    artifacts.push(classifyArtifact(entry.path, await readFile(target, 'utf8')));
+  }
+  return definitionsIn(artifacts);
 }
 
 /** Reads selected work-tree entries under the read limits: 500 documents, 1 MB each. */

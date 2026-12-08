@@ -112,7 +112,8 @@ async function main() {
   // The same rule as every feature list: a feature exists when it has an active specification.
   if (feature !== null && !hasFeature(listFeatures(discovered.artifacts), feature)) throw new Error(`Unknown feature: ${feature}`);
   const set = selectFeature(discovered, feature);
-  if (command === 'discover') { console.log(values.json ? JSON.stringify(set, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
+  // The definitions outside the scope (H189) feed the analysis; discovery lists the scope's documents only.
+  if (command === 'discover') { console.log(values.json ? JSON.stringify({ name: set.name, artifacts: set.artifacts }, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
   const result = await analyze(set);
   const output = command === 'report' ? markdownReport(result, language) : command === 'badge' ? badgeSvg(result) : values.json ? JSON.stringify(result, null, 2) : terminalSummary(result).join('\n');
   if (values.output) await writeFile(resolve(values.output), output, { flag: 'wx' }); else console.log(output);
