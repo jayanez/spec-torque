@@ -1,5 +1,6 @@
 /**
- * H188 (#188) judge, frozen with the pre-registration (docs/precision-h188.md): analyzes the committed Markdown of local Git
+ * H188 (#188) judge, frozen with the pre-registration (docs/precision-h188.md) and corrected three times before gate 3 ran
+ * (entry guard, a run that compares nothing, code-point word boundary: Amendment H188-1): analyzes the committed Markdown of local Git
  * roots with the baseline engine and with the candidate, once without a decision configuration (prediction 3) and once with the
  * synthetic one (predictions 4 and 5), and checks every difference. The decision lines are computed here, by a reading of
  * rules R2 and R3 that shares no code with `src/core/decisions.ts`. Public roots only: the detail names paths. Nothing is
