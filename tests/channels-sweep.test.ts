@@ -441,12 +441,12 @@ test('the CLI writes into new folders, reads GH_TOKEN before GITHUB_TOKEN and re
   const first = fakeFetch();
   const base = { attempts: 1, retryDelayMs: 0 };
   assert.equal(await main(['--json', join(dir, 'nested', 'deeper', 'sweep.json')], { ...base, fetch: first.fetch, env: { GITHUB_TOKEN: 'from-github-token' } }), 0);
-  const githubCalls = first.calls.filter(c => c.url.startsWith('https://api.github.com'));
+  const githubCalls = first.calls.filter(c => new URL(c.url).hostname === 'api.github.com');
   assert.equal(githubCalls.length, 2);
   assert.ok(githubCalls.every(c => c.headers.get('authorization') === 'Bearer from-github-token'));
   const second = fakeFetch();
   await main([], { ...base, fetch: second.fetch, env: { GH_TOKEN: 'a', GITHUB_TOKEN: 'b' } });
-  assert.equal(second.calls.find(c => c.url.startsWith('https://api.github.com'))!.headers.get('authorization'), 'Bearer a');
+  assert.equal(second.calls.find(c => new URL(c.url).hostname === 'api.github.com')!.headers.get('authorization'), 'Bearer a');
   assert.equal(await main(['--json', '--summary', 'x.md'], { ...base, fetch: first.fetch }), 1);
 });
 
