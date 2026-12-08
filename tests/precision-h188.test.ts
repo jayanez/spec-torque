@@ -1,0 +1,190 @@
+/**
+ * H188 (#188) twins, frozen with docs/precision-h188.md: project decision markers and headings declared in
+ * `.spectorque.json` (`specs.decisions`) count as open decisions and stay out of the requirement rules (I1.2 first).
+ * EN and ES, the two #8 pilot shapes first (a bullet headed "Open for the owner" under a decisions section, and an
+ * `OD-nn` convention). Each case fails on B188 or is its opposite-outcome control.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { analyze } from '../src/core/analyze.js';
+import { indexWorkspace } from '../src/node/scope.js';
+import { readScope } from '../src/node/workspace.js';
+import type { Assessment } from '../src/core/types.js';
+
+const exec = promisify(execFile);
+const tsx = import.meta.resolve('tsx');
+const git = (cwd: string, ...args: string[]) => exec('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd });
+const cli = (cwd: string, ...args: string[]) => exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), ...args], { cwd });
+
+interface Language {
+  lang: 'en' | 'es';
+  /** The feature folder and its spec, with the pilot shapes at fixed lines (see `lines`). */
+  feature: string; spec: string;
+  /** Configured markers and headings. */
+  markers: string[]; headings: string[];
+  /** 1-based lines: the identified requirement, the decided item, the "open for the owner" bullet, two OD lines, the heading section item, and the near-miss control. */
+  lines: { requirement: number; decided: number; owner: number; od1: number; od2: number; section: number; nearMiss: number };
+}
+
+const LANGUAGES: Language[] = [
+  {
+    lang: 'en', feature: 'specs/001-export', markers: ['Open for the owner', 'OD-'], headings: ['Open for the owner'],
+    spec: [
+      '# Feature: Export', // 1
+      '', // 2
+      '## Requirements', // 3
+      '- FR-001: The system MUST export the ledger as CSV within 5 seconds.', // 4
+      '', // 5
+      '## Decisions', // 6
+      '- D-01: CSV is the only format.', // 7
+      '- **Open for the owner:** whether the export MUST include archived accounts.', // 8
+      '- OD-01: Should exports be limited to 10,000 rows?', // 9
+      '- OD-02: The owner MUST choose the retention period quickly.', // 10
+      '- Open for the ownership review, the system MUST log each export.', // 11
+      '', // 12
+      '## Open for the owner', // 13
+      '- Whether admins MUST approve each export.', // 14
+      '', // 15
+    ].join('\n'),
+    lines: { requirement: 4, decided: 7, owner: 8, od1: 9, od2: 10, section: 14, nearMiss: 11 },
+  },
+  {
+    lang: 'es', feature: 'specs/001-exportar', markers: ['Pendiente del responsable', 'DP-'], headings: ['Pendiente del responsable'],
+    spec: [
+      '# Funcionalidad: Exportar', // 1
+      '', // 2
+      '## Requisitos', // 3
+      '- RF-001: El sistema DEBE exportar el libro como CSV en menos de 5 segundos.', // 4
+      '', // 5
+      '## Decisiones', // 6
+      '- D-01: CSV es el único formato.', // 7
+      '- **Pendiente del responsable:** si la exportación DEBE incluir cuentas archivadas.', // 8
+      '- DP-01: ¿Las exportaciones deben limitarse a 10.000 filas?', // 9
+      '- DP-02: El responsable DEBE elegir el periodo de retención rápido.', // 10
+      '- Pendiente del responsablemente, el sistema DEBE registrar cada exportación.', // 11
+      '', // 12
+      '## Pendiente del responsable', // 13
+      '- Si los administradores DEBEN aprobar cada exportación.', // 14
+      '', // 15
+    ].join('\n'),
+    lines: { requirement: 4, decided: 7, owner: 8, od1: 9, od2: 10, section: 14, nearMiss: 11 },
+  },
+];
+
+const config = (l: Language, extra: Record<string, unknown> = {}) => JSON.stringify({ specs: { decisions: { markers: l.markers, headings: l.headings }, ...extra } });
+
+async function repo(files: Record<string, string>) {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-h188-'));
+  for (const [path, content] of Object.entries(files)) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), content); }
+  await git(root, 'init', '-q'); await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'i');
+  return root;
+}
+async function assess(files: Record<string, string>, feature: string): Promise<Assessment> {
+  const root = await repo(files);
+  try { return await analyze(await readScope(await indexWorkspace(root), { feature })); } finally { await rm(root, { recursive: true, force: true, maxRetries: 5 }); }
+}
+const decisionLines = (a: Assessment) => a.decisions.map(e => e.line);
+/** Lines that carry a finding from a requirement-line rule (I1.2, E1.2, E1.3, E2.1, opposite obligations). */
+const requirementFindings = (a: Assessment, line: number) => a.findings.filter(f => f.evidence[0]?.line === line).map(f => f.code);
+
+for (const l of LANGUAGES) {
+  const spec = `${l.feature}/spec.md`;
+
+  test(`H188 ${l.lang}: configured markers and headings count as open decisions (both pilot shapes)`, async () => {
+    const a = await assess({ '.spectorque.json': config(l), [spec]: l.spec }, l.feature);
+    assert.deepEqual(decisionLines(a), [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section]);
+    assert.ok(a.decisions.every(e => e.path === spec));
+  });
+
+  test(`H188 ${l.lang}: a decision line is no requirement line, so it gets no I1.2 or other requirement finding`, async () => {
+    const a = await assess({ '.spectorque.json': config(l), [spec]: l.spec }, l.feature);
+    for (const line of [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section]) assert.deepEqual(requirementFindings(a, line), [], `line ${line}`);
+    // The near miss is a requirement as before: a marker ends at a word boundary.
+    assert.ok(requirementFindings(a, l.lines.nearMiss).includes('I1.2.missing-identifier'));
+  });
+
+  test(`H188 ${l.lang}: without configuration the same lines are requirements and no decision (control, B188 behaviour)`, async () => {
+    const a = await assess({ [spec]: l.spec }, l.feature);
+    assert.deepEqual(a.decisions, []);
+    for (const line of [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section]) assert.ok(requirementFindings(a, line).includes('I1.2.missing-identifier'), `line ${line}`);
+  });
+
+  test(`H188 ${l.lang}: decision lines are E1.1 and P2.5 evidence, and leave the spec ratios`, async () => {
+    const configured = await assess({ '.spectorque.json': config(l), [spec]: l.spec }, l.feature);
+    const plain = await assess({ [spec]: l.spec }, l.feature);
+    const practice = (a: Assessment, id: string) => a.practices.find(p => p.id === id)!;
+    for (const id of ['E1.1', 'P2.5']) {
+      assert.equal(practice(plain, id).status, 'missing', id);
+      assert.equal(practice(configured, id).status, 'partial', id);
+      assert.ok(practice(configured, id).evidence.every(e => [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section].includes(e.line)), id);
+    }
+    // I1.2: every remaining spec requirement (the identified FR/RF line and the near miss) is counted as before.
+    assert.equal(practice(configured, 'I1.2').status, 'partial');
+    assert.ok(!practice(configured, 'I1.2').evidence.some(e => [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section].includes(e.line)));
+  });
+
+  test(`H188 ${l.lang}: markers do not match headings, fenced lines, or lines of context documents`, async () => {
+    const fenced = `${l.spec}\n\`\`\`text\n${l.markers[1]}09: inside a fence\n\`\`\`\n`;
+    const a = await assess({
+      '.spectorque.json': config(l), [spec]: fenced,
+      [`${l.feature}/research.md`]: `# Research\n\n- ${l.markers[1]}05: decided long ago.\n`,
+      'AGENTS.md': `# Rules\n\n- ${l.markers[1]}07: agents MUST ask.\n`,
+    }, l.feature);
+    assert.deepEqual(decisionLines(a), [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section]);
+    assert.ok(!a.decisions.some(e => e.path !== spec));
+  });
+
+  test(`H188 ${l.lang}: a heading section ends at the next heading of the same or a higher level`, async () => {
+    const extended = `${l.spec}### ${l.lang === 'en' ? 'Context' : 'Contexto'}\n- ${l.lang === 'en' ? 'Exports MUST be signed.' : 'Las exportaciones DEBEN firmarse.'}\n## ${l.lang === 'en' ? 'Notes' : 'Notas'}\n- ${l.lang === 'en' ? 'The system MUST keep a copy.' : 'El sistema DEBE guardar una copia.'}\n`;
+    const a = await assess({ '.spectorque.json': config(l), [spec]: extended }, l.feature);
+    // The nested ### subsection stays inside the decision section; the next ## ends it.
+    assert.deepEqual(decisionLines(a), [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section, 16]);
+    assert.ok(requirementFindings(a, 18).includes('I1.2.missing-identifier'));
+  });
+
+  test(`H188 ${l.lang}: NEEDS CLARIFICATION markers stay decisions next to configured ones`, async () => {
+    const marked = `${l.spec}- ${l.lang === 'en' ? 'The retention MUST be [NEEDS CLARIFICATION: how long?]' : 'La retención DEBE ser [NEEDS CLARIFICATION: ¿cuánto tiempo?]'}\n`;
+    const a = await assess({ '.spectorque.json': config(l), [spec]: marked }, l.feature);
+    assert.deepEqual(decisionLines(a), [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section, 15]);
+  });
+
+  test(`H188 ${l.lang}: the CLI reads the configuration, so its JSON and summary carry the decisions`, async () => {
+    const root = await repo({ '.spectorque.json': config(l), [spec]: l.spec });
+    try {
+      const { stdout } = await cli(root, 'analyze', '--feature', l.feature, '--json');
+      assert.deepEqual(decisionLines(JSON.parse(stdout) as Assessment), [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section]);
+      const text = await cli(root, 'analyze', '--feature', l.feature);
+      assert.match(text.stdout, / · 4 recognized decision markers · /);
+    } finally { await rm(root, { recursive: true, force: true, maxRetries: 5 }); }
+  });
+}
+
+test('H188: the revision changes with the configured markers, and stays put without them', async () => {
+  const [l] = LANGUAGES;
+  const spec = `${l.feature}/spec.md`;
+  const plain = await assess({ [spec]: l.spec }, l.feature);
+  const empty = await assess({ '.spectorque.json': JSON.stringify({ specs: { decisions: {} } }), [spec]: l.spec }, l.feature);
+  const configured = await assess({ '.spectorque.json': config(l), [spec]: l.spec }, l.feature);
+  assert.equal(empty.id, plain.id);
+  assert.notEqual(configured.id, plain.id);
+});
+
+test('H188: invalid decision configuration is an error that names the field', async () => {
+  const cases: [unknown, RegExp][] = [
+    [{ specs: { decisions: [] } }, /specs\.decisions: expected an object/],
+    [{ specs: { decisions: { markers: 'OD-' } } }, /specs\.decisions\.markers: expected at most 20 strings/],
+    [{ specs: { decisions: { markers: [''] } } }, /specs\.decisions\.markers\.0: expected/],
+    [{ specs: { decisions: { markers: ['a\nb'] } } }, /specs\.decisions\.markers\.0: expected/],
+    [{ specs: { decisions: { headings: Array.from({ length: 21 }, (_, i) => 'h' + i) } } }, /specs\.decisions\.headings: expected at most 20 strings/],
+    [{ specs: { decisions: { owners: [] } } }, /specs\.decisions: 1 unrecognized key \(allowed: markers, headings\)/],
+  ];
+  for (const [value, message] of cases) {
+    const root = await repo({ '.spectorque.json': JSON.stringify(value), 'specs/001-a/spec.md': '# A\n\n- FR-001: The system MUST work.\n' });
+    try { await assert.rejects(indexWorkspace(root), message, JSON.stringify(value)); } finally { await rm(root, { recursive: true, force: true, maxRetries: 5 }); }
+  }
+});
