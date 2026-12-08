@@ -1,0 +1,920 @@
+{
+ "version": 1,
+ "description": "H189 synthetic twins (#189): a reference defined outside the analyzed scope says where. Constructed before the H189 candidate from the draft design; not independent labels. construct: target pairs change under the candidate in both languages; control pairs are identical in both engines; limit pairs record a stated behavior. baseline records whether B189 meets the case. scope is the feature read (null: the whole tree); findings pins the complete findings of the scope (code|path|line|params with sorted keys).",
+ "cases": [
+  {
+   "id": "sibling-en",
+   "construct": "target",
+   "language": "en",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log.",
+     "- FR-032: The system MUST limit requests per client."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\",\"line\":6,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "A sibling feature defines the cited ID: defined outside this scope, at its line."
+  },
+  {
+   "id": "sibling-es",
+   "construct": "target",
+   "language": "es",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría.",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\",\"line\":6,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "A sibling feature defines the cited ID: defined outside this scope, at its line."
+  },
+  {
+   "id": "heading-en",
+   "construct": "target",
+   "language": "en",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "### FR-032: Rate limit",
+     "",
+     "The system MUST limit requests per client."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\",\"line\":3,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "A sibling defines the ID by a heading with content under it."
+  },
+  {
+   "id": "heading-es",
+   "construct": "target",
+   "language": "es",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "### RF-032: Rate limit",
+     "",
+     "El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\",\"line\":3,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "A sibling defines the ID by a heading with content under it."
+  },
+  {
+   "id": "tasks-en",
+   "construct": "target",
+   "language": "en",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/001-checkout/tasks.md": [
+     "# Tasks",
+     "",
+     "- [ ] T001 Implement FR-032."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log.",
+     "- FR-032: The system MUST limit requests per client."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/tasks.md|3|{\"id\":\"FR-032\",\"line\":6,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "A task line cites the sibling's ID."
+  },
+  {
+   "id": "tasks-es",
+   "construct": "target",
+   "language": "es",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/001-checkout/tasks.md": [
+     "# Tareas",
+     "",
+     "- [ ] T001 Implementar RF-032."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría.",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/tasks.md|3|{\"id\":\"RF-032\",\"line\":6,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "A task line cites the sibling's ID."
+  },
+  {
+   "id": "first-location-en",
+   "construct": "target",
+   "language": "en",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log.",
+     "- FR-032: The system MUST limit requests per client."
+    ],
+    "specs/003-gateway/spec.md": [
+     "# Gateway",
+     "",
+     "## Requirements",
+     "",
+     "- FR-032: The system MUST limit requests per client."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\",\"line\":6,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "Two siblings define the ID: the first by path is named."
+  },
+  {
+   "id": "first-location-es",
+   "construct": "target",
+   "language": "es",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría.",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ],
+    "specs/003-gateway/spec.md": [
+     "# Gateway",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\",\"line\":6,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "Two siblings define the ID: the first by path is named."
+  },
+  {
+   "id": "range-en",
+   "construct": "target",
+   "language": "en",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access.",
+     "- FR-003: The system MUST export the audit log."
+    ],
+    "specs/001-checkout/tasks.md": [
+     "# Tasks",
+     "",
+     "- [ ] T001 Implement FR-001 to FR-003."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-002: The system MUST limit requests per client."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/tasks.md|3|{\"id\":\"FR-002\",\"line\":5,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "An ID inside a cited range (H173) that a sibling defines."
+  },
+  {
+   "id": "range-es",
+   "construct": "target",
+   "language": "es",
+   "baseline": "unmet",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso.",
+     "- RF-003: El sistema DEBE exportar el registro de auditoría."
+    ],
+    "specs/001-checkout/tasks.md": [
+     "# Tareas",
+     "",
+     "- [ ] T001 Implementar RF-001 a RF-003."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-002: El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [
+    "I2.3.defined-outside-scope|specs/001-checkout/tasks.md|3|{\"id\":\"RF-002\",\"line\":5,\"path\":\"specs/002-platform/spec.md\"}"
+   ],
+   "note": "An ID inside a cited range (H173) that a sibling defines."
+  },
+  {
+   "id": "nowhere-en",
+   "construct": "control",
+   "language": "en",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\"}"
+   ],
+   "note": "No document defines the ID: no definition."
+  },
+  {
+   "id": "nowhere-es",
+   "construct": "control",
+   "language": "es",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\"}"
+   ],
+   "note": "No document defines the ID: no definition."
+  },
+  {
+   "id": "mention-only-en",
+   "construct": "control",
+   "language": "en",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log.",
+     "- See FR-032 The system MUST limit requests per client."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\"}"
+   ],
+   "note": "A sibling only mentions the ID, not in defining position."
+  },
+  {
+   "id": "mention-only-es",
+   "construct": "control",
+   "language": "es",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría.",
+     "- Ver RF-032 El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\"}"
+   ],
+   "note": "A sibling only mentions the ID, not in defining position."
+  },
+  {
+   "id": "archived-en",
+   "construct": "control",
+   "language": "en",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/archive/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log.",
+     "- FR-032: The system MUST limit requests per client."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\"}"
+   ],
+   "note": "Only an archived document defines the ID."
+  },
+  {
+   "id": "archived-es",
+   "construct": "control",
+   "language": "es",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/archive/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría.",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\"}"
+   ],
+   "note": "Only an archived document defines the ID."
+  },
+  {
+   "id": "fenced-en",
+   "construct": "control",
+   "language": "en",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "```text",
+     "- FR-032: The system MUST limit requests per client.",
+     "```"
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\"}"
+   ],
+   "note": "The sibling's definition is inside a fenced block."
+  },
+  {
+   "id": "fenced-es",
+   "construct": "control",
+   "language": "es",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "```text",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente.",
+     "```"
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\"}"
+   ],
+   "note": "The sibling's definition is inside a fenced block."
+  },
+  {
+   "id": "plan-only-en",
+   "construct": "control",
+   "language": "en",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/plan.md": [
+     "# Plan",
+     "",
+     "- FR-032: The system MUST limit requests per client."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\"}"
+   ],
+   "note": "Only a sibling's plan writes the ID first on a line: a plan defines nothing."
+  },
+  {
+   "id": "plan-only-es",
+   "construct": "control",
+   "language": "es",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/plan.md": [
+     "# Plan",
+     "",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\"}"
+   ],
+   "note": "Only a sibling's plan writes the ID first on a line: a plan defines nothing."
+  },
+  {
+   "id": "own-en",
+   "construct": "control",
+   "language": "en",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-032: The system MUST limit requests per client."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log.",
+     "- FR-032: The system MUST limit requests per client."
+    ]
+   },
+   "findings": [],
+   "note": "The feature defines the ID itself: it resolves."
+  },
+  {
+   "id": "own-es",
+   "construct": "control",
+   "language": "es",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría.",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [],
+   "note": "The feature defines the ID itself: it resolves."
+  },
+  {
+   "id": "qualified-en",
+   "construct": "control",
+   "language": "en",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of SPEC-002 FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log.",
+     "- FR-032: The system MUST limit requests per client."
+    ]
+   },
+   "findings": [],
+   "note": "A reference qualified by another SPEC-<n> reports nothing."
+  },
+  {
+   "id": "qualified-es",
+   "construct": "control",
+   "language": "es",
+   "baseline": "met",
+   "scope": "specs/001-checkout",
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de SPEC-002 RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría.",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [],
+   "note": "A reference qualified by another SPEC-<n> reports nothing."
+  },
+  {
+   "id": "whole-tree-en",
+   "construct": "limit",
+   "language": "en",
+   "baseline": "met",
+   "scope": null,
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reuse the limiter of FR-032.",
+     "",
+     "One service component."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requirements",
+     "",
+     "- FR-001: The system MUST log every access."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requirements",
+     "",
+     "- FR-031: The system MUST export the audit log.",
+     "- FR-032: The system MUST limit requests per client."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"FR-032\"}"
+   ],
+   "note": "A read of the whole tree holds the sibling: it is in the scope, and the reference keeps no definition (I2.3 asks for one feature)."
+  },
+  {
+   "id": "whole-tree-es",
+   "construct": "limit",
+   "language": "es",
+   "baseline": "met",
+   "scope": null,
+   "files": {
+    "specs/001-checkout/plan.md": [
+     "# Plan",
+     "",
+     "- Reutilizar el limitador de RF-032.",
+     "",
+     "Un componente de servicio."
+    ],
+    "specs/001-checkout/spec.md": [
+     "# Checkout",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-001: El sistema DEBE registrar cada acceso."
+    ],
+    "specs/002-platform/spec.md": [
+     "# Platform",
+     "",
+     "## Requisitos",
+     "",
+     "- RF-031: El sistema DEBE exportar el registro de auditoría.",
+     "- RF-032: El sistema DEBE limitar las solicitudes por cliente."
+    ]
+   },
+   "findings": [
+    "I2.3.undefined-reference|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\"}"
+   ],
+   "note": "A read of the whole tree holds the sibling: it is in the scope, and the reference keeps no definition (I2.3 asks for one feature)."
+  }
+ ]
+}
