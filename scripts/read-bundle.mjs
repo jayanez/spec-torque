@@ -4,7 +4,12 @@ import { unzipSync } from 'fflate';
 
 // A candidate package as { posix path: bytes }, from a ZIP or from an extracted folder.
 export async function readBundle(path) {
-  if (!(await stat(path)).isDirectory()) return Object.fromEntries(Object.entries(unzipSync(await readFile(path))).filter(([name]) => !name.endsWith('/')));
+  if (!(await stat(path)).isDirectory()) {
+    const entries = Object.entries(unzipSync(await readFile(path))).filter(([name]) => !name.endsWith('/'));
+    // Callers extract these names to disk, so an unsafe one is a failure, not a path to skip.
+    for (const [name] of entries) if (name.startsWith('/') || /[:\\]/u.test(name) || name.split('/').includes('..')) throw new Error('Unsafe archive entry: ' + name);
+    return Object.fromEntries(entries);
+  }
   const found = await readdir(path, { recursive: true, withFileTypes: true });
   return Object.fromEntries(await Promise.all(found.filter(entry => entry.isFile()).map(async entry => {
     const file = join(entry.parentPath, entry.name);

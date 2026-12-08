@@ -28,6 +28,7 @@ for (const field of ['displayName', 'shortDescription', 'longDescription', 'deve
 assert.ok(ui.capabilities?.length > 0 && ui.capabilities.every(item => typeof item === 'string' && item.trim()), 'interface.capabilities');
 // The client caps starter prompts at three of 128 characters.
 assert.ok(ui.defaultPrompt?.length >= 1 && ui.defaultPrompt.length <= 3 && ui.defaultPrompt.every(prompt => prompt.length <= 128), 'interface.defaultPrompt');
+assert.ok(ui.shortDescription.length <= 30, 'interface.shortDescription: at most 30 characters.');
 assert.ok(manifest.keywords?.length > 0);
 for (const url of [manifest.homepage, manifest.repository, ui.websiteURL, ui.supportURL, ui.privacyPolicyURL]) assert.match(url, /^https:\/\//u);
 for (const field of ['logo', 'composerIcon']) {
@@ -48,11 +49,11 @@ for (const [locale, { subtitle, description }] of Object.entries(translations)) 
 const MCP_ONLY = /\bopen_spectorque\b|\bviewer\b|\.mcp\.json|\.app\.json/u;
 for (const name of SKILLS) {
   const body = text(entries[`skills/${name}/SKILL.md`]);
-  assert.equal(body, text(await readFile(`skills/${name}/SKILL.md`)), name + ' differs from the canonical skill.');
   const header = /^---\n([\s\S]*?)\n---\n/u.exec(body)?.[1] ?? '';
   assert.equal(/^name: (.+)$/mu.exec(header)?.[1].trim(), name);
   assert.ok(/^description: .{20,}$/mu.test(header), name + ' has no description.');
   assert.ok(/^compatibility: .+$/mu.test(header), name + ' does not say what needs the full installation.');
   assert.doesNotMatch(body, MCP_ONLY, name + ' depends on the viewer or on package files outside the ZIP.');
+  assert.equal(body, text(await readFile(`skills/${name}/SKILL.md`)), name + ' differs from the canonical skill.');
 }
 console.log(`Codex skills ZIP valid: ${Object.keys(entries).length} files, version ${version}, ${bytes.length} bytes.`);

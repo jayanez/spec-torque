@@ -8,9 +8,9 @@ import { dirname, join } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
-const run = (script: string, path: string) => spawnSync(process.execPath, [script, path], {
-  encoding: 'utf8', env: { ...process.env, PATH: '' }, // no `claude` on PATH: the client's own validation is skipped here
-});
+// No `claude` on PATH, whatever the case of the variable's name: the client's own validation is skipped here.
+const noClaude = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'path')), PATH: '' };
+const run = (script: string, path: string, ...flags: string[]) => spawnSync(process.execPath, [script, path, ...flags], { encoding: 'utf8', env: noClaude });
 const problem = (result: { stdout: string; stderr: string }) => result.stderr + result.stdout;
 
 test('the public Codex ZIP passes its validator and each portal rule fails it when broken', async () => {
@@ -41,7 +41,10 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
     await broken('hooks', e => manifest(e, m => { m.extensions['com.openai'].hooks = './hooks/hooks.json'; }), /rejects hooks/u);
     await broken('mcp', e => { e['.mcp.json'] = Buffer.from('{}'); }, /exactly the manifest/u);
     await broken('skill', e => { delete e['skills/spec-refine/SKILL.md']; }, /exactly the manifest/u);
-    await broken('edited-skill', e => { e['skills/spec-review/SKILL.md'] = Buffer.from(Buffer.from(e['skills/spec-review/SKILL.md']).toString() + '\nOpen the viewer.\n'); }, /differs from the canonical skill/u);
+    await broken('edited-skill', e => { e['skills/spec-review/SKILL.md'] = Buffer.from(Buffer.from(e['skills/spec-review/SKILL.md']).toString() + '\nOpen the viewer.\n'); }, /depends on the viewer/u);
+    await broken('edited-skill-text', e => { e['skills/spec-review/SKILL.md'] = Buffer.from(Buffer.from(e['skills/spec-review/SKILL.md']).toString() + '\nExtra.\n'); }, /differs from the canonical skill/u);
+    await broken('traversal', e => { e['../escape.txt'] = Buffer.from('x'); }, /Unsafe archive entry/u);
+    await broken('short-description', e => manifest(e, m => { m.interface.shortDescription = 'x'.repeat(31); }), /shortDescription/u);
     await broken('icon', e => { e['assets/icon.png'] = Buffer.from('not a png'); }, /square PNG/u);
     await broken('subtitle', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].subtitle = 'x'.repeat(31); }), /at most 30 characters/u);
     await broken('prompts', e => manifest(e, m => { m.interface.defaultPrompt = ['a', 'b', 'c', 'd']; }), /defaultPrompt/u);
@@ -76,7 +79,7 @@ test('the Claude bundle validator requires every referenced runtime, skill and a
     const ok = run('scripts/verify-claude-package.mjs', bundle);
     assert.equal(ok.status, 0, problem(ok));
     assert.match(ok.stdout, /claude plugin validate: not run/u, 'a skipped client validation must be said, not silent');
-    const strict = spawnSync(process.execPath, ['scripts/verify-claude-package.mjs', bundle, '--require-claude'], { encoding: 'utf8', env: { ...process.env, PATH: '' } });
+    const strict = run('scripts/verify-claude-package.mjs', bundle, '--require-claude');
     assert.notEqual(strict.status, 0);
     assert.match(problem(strict), /--require-claude/u);
     for (const [name, missing, expected] of [
