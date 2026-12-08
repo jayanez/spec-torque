@@ -1,4 +1,4 @@
-import { cp, mkdir, writeFile, access, rm, readFile } from 'node:fs/promises';
+import { cp, mkdir, writeFile, access, rm, readFile, readdir } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { generateLicenseNotices } from './license-notices.mjs';
 await Promise.all(['dist/cli.js', 'web-dist/index.html', 'skills/spec-review/SKILL.md', 'docs/assets/brand/icon-256.png'].map(path => access(path)));
@@ -19,7 +19,10 @@ for (const name of ['claude', 'vscode', 'opencode', 'pi']) {
   if (name === 'claude') await build({ entryPoints: ['src/core/host-text.ts'], bundle: true, platform: 'neutral', target: 'es2022', format: 'esm', outfile: runtime + '/presentation.js' });
   await rm(dir + '/web-dist', { recursive: true, force: true });
   await cp('web-dist', dir + '/web-dist', { recursive: true });
-  if (['claude', 'pi'].includes(name)) await cp('skills', dir + '/skills', { recursive: true });
+  if (['claude', 'pi'].includes(name)) {
+    await rm(dir + '/skills', { recursive: true, force: true });
+    await cp('skills', dir + '/skills', { recursive: true });
+  }
   await cp('LICENSE', dir + '/LICENSE');
   await cp('NOTICE', dir + '/NOTICE');
   await cp('THIRD_PARTY_NOTICES', dir + '/THIRD_PARTY_NOTICES');
@@ -44,14 +47,11 @@ for (const dir of ['web-dist', 'skills']) {
   await cp(dir, codexRoot + '/' + dir, { recursive: true });
 }
 // Codex-only skills (they call tools only the Codex server has) live in skill-src and join the shared ones.
+// A Codex-only skill named like a canonical one (compared case-insensitively) would overwrite it.
+const canonicalSkills = new Set((await readdir('skills')).map(name => name.toLowerCase()));
+const shadowing = (await readdir(codexRoot + '/skill-src')).filter(name => canonicalSkills.has(name.toLowerCase()));
+if (shadowing.length) throw new Error(`integrations/codex/skill-src would overwrite canonical skills: ${shadowing.join(', ')}`);
 await cp(codexRoot + '/skill-src', codexRoot + '/skills', { recursive: true });
-// Each host package must carry the canonical skills byte for byte; a Codex-only skill of the same name would overwrite one.
-for (const host of ['claude', 'pi', 'codex']) {
-  for (const name of ['spec-author', 'spec-refine', 'spec-review']) {
-    const [source, copy] = await Promise.all([readFile(`skills/${name}/SKILL.md`), readFile(`integrations/${host}/skills/${name}/SKILL.md`)]);
-    if (!source.equals(copy)) throw new Error(`integrations/${host}/skills/${name}/SKILL.md differs from skills/${name}/SKILL.md`);
-  }
-}
 for (const filename of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']) {
   await cp(filename, codexRoot + '/' + filename);
 }

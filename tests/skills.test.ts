@@ -13,9 +13,10 @@ async function frontmatter(path: string): Promise<{ fields: Record<string, strin
   for (const line of match[1].split('\n')) {
     const field = /^([a-z-]+): (.*)$/u.exec(line);
     assert.ok(field, `${path}: frontmatter line "${line}" is a single-line key: value`);
+    assert.ok(!(field[1] in fields), `${path}: duplicate key ${field[1]}`);
     const quoted = /^"(.*)"$/u.exec(field[2]);
-    // An unquoted YAML scalar cannot hold ": " or " #", and hosts parse the block strictly.
-    if (!quoted) assert.doesNotMatch(field[2], /: | #/u, `${path}: quote the ${field[1]} value`);
+    // Hosts parse the block as strict YAML: a plain scalar cannot hold ": " or " #", end with ":" or start with an indicator.
+    if (!quoted) assert.doesNotMatch(field[2], /: | #|:$|^[[\]{}*&@`!|>'"%,?]/u, `${path}: quote the ${field[1]} value`);
     fields[field[1]] = quoted ? quoted[1] : field[2];
   }
   return { fields, body: match[2] };
@@ -25,8 +26,9 @@ for (const name of SKILLS) {
   test(`${name} follows the Agent Skills frontmatter limits`, async () => {
     const { fields } = await frontmatter(`skills/${name}/SKILL.md`);
     assert.equal(fields.name, name, 'name matches the directory');
-    assert.match(fields.name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+    assert.ok(name.length <= 64);
     assert.ok(fields.description.length > 0 && fields.description.length <= 1024, `description is ${fields.description.length} characters`);
+    assert.ok(fields.compatibility, 'compatibility is declared');
     assert.ok(fields.compatibility.length > 0 && fields.compatibility.length <= 500, `compatibility is ${fields.compatibility.length} characters`);
     assert.equal(fields.license, 'Apache-2.0');
   });
@@ -45,20 +47,11 @@ for (const name of SKILLS) {
   });
 }
 
-test('Codex-only skills never shadow a canonical skill', async () => {
-  const codexOnly = await readdir('integrations/codex/skill-src');
-  for (const name of SKILLS) assert.ok(!codexOnly.includes(name), `${name} would overwrite the shared copy in the Codex package`);
+test('the canonical skills are the three published names', async () => {
+  assert.deepEqual((await readdir('skills')).sort(), [...SKILLS].sort());
 });
 
-test('packaged copies of the canonical skills match the source', async t => {
-  let found = 0;
-  for (const host of ['claude', 'codex', 'pi']) {
-    for (const name of SKILLS) {
-      const copy = await readFile(`integrations/${host}/skills/${name}/SKILL.md`, 'utf8').catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e; });
-      if (copy === undefined) continue;
-      found++;
-      assert.equal(copy, await readFile(`skills/${name}/SKILL.md`, 'utf8'), `integrations/${host}/skills/${name} is stale (run npm run package:integrations)`);
-    }
-  }
-  if (!found) t.diagnostic('no generated copies present; npm run package:integrations compares them');
+test('Codex-only skills never shadow a canonical skill', async () => {
+  const canonical = new Set(SKILLS);
+  for (const name of await readdir('integrations/codex/skill-src')) assert.ok(!canonical.has(name.toLowerCase()), `${name} would overwrite the shared copy in the Codex package`);
 });
