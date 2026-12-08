@@ -1,7 +1,8 @@
 ---
 name: spec-author
-description: Draft editable software specifications, plans and tasks for spec-driven development (SDD) in English or Spanish. Use when defining a feature from a brief, pasted notes or supplied documents.
-compatibility: Works with user-provided text in a skills-capable host. The SpecTorque builder requires the full installation.
+description: Draft editable software specifications, plans and tasks for spec-driven development (SDD), in English or Spanish. Use to define a feature from a brief, pasted notes or supplied documents, or to draft a new feature in a repository that already has specifications. For example “Draft requirements for room booking from these notes” or «Redacta la especificación de reservas a partir de estas notas».
+compatibility: Drafting from a brief, notes or user-provided documents works in any skills-capable host with no installation. The guided builder (`create_specs`, `spectorque create`), which drafts against an existing repository feature and follows its ID and folder conventions, needs the SpecTorque installation (CLI or MCP server, Node.js 22.20+).
+license: Apache-2.0
 ---
 
 # Spec Author

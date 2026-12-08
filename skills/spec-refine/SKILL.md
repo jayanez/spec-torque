@@ -1,7 +1,8 @@
 ---
 name: spec-refine
-description: Propose evidence-based revisions to ambiguous requirements for spec-driven development (SDD) in English or Spanish. Use for before-and-after wording on supplied text or to act on a SpecTorque finding.
-compatibility: Works with user-provided text in a skills-capable host. Engine validation and guarded file edits require the SpecTorque installation.
+description: Propose evidence-based revisions to ambiguous requirements for spec-driven development (SDD), in English or Spanish. Use for before-and-after wording on supplied text, or to act on a SpecTorque finding for one feature or path:line. For example “Clarify FR-001 from this excerpt and keep its MUST” or «Propón una mejora para RF-001 y conserva el identificador y la obligación».
+compatibility: Before-and-after wording on user-provided text works in any skills-capable host with no installation; it is an assistant comparison without engine validation. Findings, source hashes, proposal validation (`propose_refinement`) and guarded edits need the SpecTorque installation (CLI, MCP server, host pane or workbench, Node.js 22.20+).
+license: Apache-2.0
 argument-hint: "[feature | path:line]"
 ---
 

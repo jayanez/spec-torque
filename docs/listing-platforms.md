@@ -31,7 +31,7 @@ npm installation by package source and catalog discovery are distinct. Catalog e
 ## Portable skills, FindSkills and skills.sh · #206
 
 - **Agent Skills.** Keep one canonical directory per skill and its matching `name` in `SKILL.md`. Describe when to use it and the environment it requires. Preserve English and Spanish usage examples. [Agent Skills specification](https://agentskills.io/specification).
-- **FindSkills.** The site lists a search endpoint. Its terms refer to `/submit`, which returned HTTP 404 signed out. The published contact is `mail@findskills.org`. The submission path remains unverified. [FindSkills developer endpoints](https://findskills.org/#machine-readable-endpoints) · [FindSkills terms and contact](https://findskills.org/terms/).
+- **FindSkills.** The site lists a search endpoint. Its terms refer to `/submit`, which returned HTTP 404 signed out. The published contact is `mail@findskills.org`. The submission path remains unverified; see the [skills listing status](skills-directories.md#listing-status). [FindSkills developer endpoints](https://findskills.org/#machine-readable-endpoints) · [FindSkills terms and contact](https://findskills.org/terms/).
 - **skills.sh.** Use the official CLI for a clean install from the repository with `DISABLE_TELEMETRY=1`. Record each canonical slug and public search result separately. Installation verification with telemetry disabled does not establish public ranking. [CLI reference](https://www.skills.sh/docs/cli) · [CLI source and commands](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) · [FAQ](https://www.skills.sh/docs/faq).
 
 ## Existing release channels
