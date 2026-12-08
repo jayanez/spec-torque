@@ -200,5 +200,5 @@ the candidate's list; (b) keep a heading hit for E1.1 and P2.5 when the lines un
 for those two practices), and say so in R4; (c) record as limits what the reviews found and the frozen rules keep: a decision section
 lists every non-blank line, table rules and bare list markers included; an empty ATX heading (`##` with no text) and setext
 headings do not end a section; a checklist item (`- [ ] OD-01`) does not start with the marker; a heading preceded by a no-break
-space does not open a section; and R6's clause on clarification holds vacuously, because a decision line carries no E1.2 finding to
+space does not open a section; a requirement heading above decision lines still counts as an identified unit in I1.2 and I2.2; and R6's clause on clarification holds vacuously, because a decision line carries no E1.2 finding to
 anchor a question on.

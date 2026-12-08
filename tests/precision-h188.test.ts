@@ -2,7 +2,8 @@
  * H188 (#188) twins, frozen with docs/precision-h188.md: project decision markers and headings declared in
  * `.spectorque.json` (`specs.decisions`) count as open decisions and stay out of the requirement rules (I1.2 first).
  * EN and ES, the two #8 pilot shapes first (a bullet headed "Open for the owner" under a decisions section, and an
- * `OD-nn` convention). Each case fails on B188 or is its opposite-outcome control.
+ * `OD-nn` convention). Each case failed on B188 or is its opposite-outcome control (checked once, when the twins were written; recorded
+ * in docs/precision-h188.md, not pinned by a test).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +19,8 @@ import type { Assessment } from '../src/core/types.js';
 
 // H188 stopped at gate 4 (docs/precision-h188.md, Amendment H188-1): the candidate is reverted, so the twins fail on every engine and
 // run only with SPECTORQUE_H188_TESTS=1, on the candidate branch `claude/188-decision-markers-engine` (31362f1).
-const twin = (process.env.SPECTORQUE_H188_TESTS === '1' ? test : test.skip) as typeof test;
+const skipped = 'H188 stopped at gate 4: its twins fail on every engine; run them with SPECTORQUE_H188_TESTS=1 on claude/188-decision-markers-engine';
+const twin = ((name: string, run: () => Promise<void>) => test(name, { skip: process.env.SPECTORQUE_H188_TESTS === '1' ? false : skipped }, run)) as typeof test;
 
 const exec = promisify(execFile);
 const tsx = import.meta.resolve('tsx');
