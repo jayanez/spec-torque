@@ -683,9 +683,10 @@
         "C2.3": "partial"
       },
       "findings": [
+        "I2.3|specs/001-demo/tasks.md|3",
         "I2.3|specs/001-demo/tasks.md|3"
       ],
-      "note": "A prefix that ends in an RF- ID is a range start, not a namespace; the ends are read, the inside is not expanded (ranges: #173)."
+      "note": "A range FR-001-FR-003 cites every ID it covers; the two it does not define are each undefined, on the range line (ranges: #173, H173b)."
     },
     {
       "id": "range-end-undefined-es",
@@ -710,9 +711,10 @@
         "C2.3": "partial"
       },
       "findings": [
+        "I2.3|specs/001-demo/tasks.md|3",
         "I2.3|specs/001-demo/tasks.md|3"
       ],
-      "note": "A prefix that ends in an RF- ID is a range start, not a namespace; the ends are read, the inside is not expanded (ranges: #173)."
+      "note": "A range FR-001-FR-003 cites every ID it covers; the two it does not define are each undefined, on the range line (ranges: #173, H173b)."
     },
     {
       "id": "qualified-digit-en",
