@@ -63,7 +63,7 @@ export function listingStatus(host, output, name = SERVER_NAME) {
       const candidate = to > from ? rows.slice(from, to + 1).join('\n') : rows[from].startsWith('[{') || rows[from] === '[]' ? rows[from] : '';
       try { const parsed = candidate ? JSON.parse(candidate) : undefined; if (Array.isArray(parsed)) { entries = parsed; break; } } catch { /* not the array */ }
     }
-    const entry = Array.isArray(entries) ? entries.find(e => e.name === name) : undefined;
+    const entry = entries.find(e => e?.name === name);
     return !entry ? 'absent' : entry.enabled === false ? 'disabled' : 'configured';
   }
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');

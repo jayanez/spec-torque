@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 // Validates and files the evidence an owner pastes after an installed-editor run (Cursor, GitHub
 // Copilot in VS Code, Codex IDE). The log is append-only and hash-chained: every line holds the
@@ -117,6 +118,10 @@ export function verifyLog(log, { head } = {}) {
     if (entry.seq !== at + 1) throw new Error(`Line ${at + 1}: expected seq ${at + 1}, found ${entry.seq}.`);
     if (entry.prev !== previous) throw new Error(`Line ${at + 1}: the chain is broken (an earlier line was edited or removed).`);
     if (entries.some(e => e.id === entry.id)) throw new Error(`Line ${at + 1}: duplicate id ${entry.id}.`);
+    if (entry.schema === SCHEMA) {
+      const problems = validate(entry.record);
+      if (problems.length) throw new Error(`Line ${at + 1}: the record is not valid (${problems.join(' ')}).`);
+    }
     entries.push(entry);
     previous = lineHash(line);
     hashes.push(previous);
@@ -145,30 +150,33 @@ export function file(record, log = DEFAULT_LOG, now = new Date()) {
 class UsageError extends Error {}
 
 function main(argv) {
-  const [command, ...rest] = argv;
-  // A flag without its value is a usage error: silently dropping `--head` would defeat the check it asks for.
-  const option = name => {
-    const at = rest.indexOf(name);
-    if (at < 0) return undefined;
-    if (rest[at + 1] === undefined || rest[at + 1].startsWith('--')) throw new UsageError(`${name} needs a value.`);
-    return rest[at + 1];
-  };
-  const log = resolve(option('--log') ?? DEFAULT_LOG);
-  const head = option('--head');
-  const source = rest.find((word, at) => !word.startsWith('--') && rest[at - 1] !== '--log' && rest[at - 1] !== '--head');
+  let parsed;
+  // Strict parsing: an unknown flag, a typo such as `--hed`, or a flag without its value is a usage error,
+  // never a silently unpinned or redirected run (`--head=<sha>` and `--head <sha>` are both accepted).
+  try { parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: { log: { type: 'string' }, head: { type: 'string' }, 'allow-empty': { type: 'boolean' } } }); }
+  catch (error) { throw new UsageError(error.message); }
+  const { values, positionals: [command, source, ...extra] } = parsed;
+  const log = resolve(values.log ?? DEFAULT_LOG);
+  const usage = new UsageError('Usage: editor-evidence.mjs template <row> | validate <file|-> | file <file|-> [--log path] | verify [--log path] [--head sha256] [--allow-empty]');
+  if (extra.length || !['template', 'validate', 'file', 'verify'].includes(command)) throw usage;
+  if (command !== 'verify' && !source) throw usage;
+  if (command === 'verify' && source) throw usage;
+  if (values.head && !/^[0-9a-f]{64}$/u.test(values.head)) throw new UsageError('--head must be a 64 character lowercase SHA-256.');
   const read = () => JSON.parse(source === '-' ? readFileSync(0, 'utf8') : readFileSync(resolve(source), 'utf8'));
   if (command === 'template') console.log(JSON.stringify(template(source), null, 2));
   else if (command === 'validate') {
     const problems = validate(read());
     if (problems.length) { console.error(`Not ready to file:\n- ${problems.join('\n- ')}`); process.exitCode = 1; } else console.log('Valid.');
   } else if (command === 'file') { const entry = file(read(), log); console.log(`Filed ${entry.id} as line ${entry.seq} of ${log}\nHead ${logHead(log)}`); }
-  else if (command === 'verify') {
-    if (!existsSync(log) && !rest.includes('--allow-empty')) throw new Error(`No evidence log at ${log}.`);
-    const entries = verifyLog(log, { head });
-    if (!entries.length && !rest.includes('--allow-empty')) throw new Error(`${log} holds no entries.`);
+  else {
+    const allowEmpty = values['allow-empty'];
+    if (!existsSync(log) && !allowEmpty) throw new Error(`No evidence log at ${log}.`);
+    const entries = verifyLog(log, { head: values.head });
+    if (!entries.length && !allowEmpty) throw new Error(`${log} holds no entries.`);
     console.log(`${entries.length} entries, chain intact (${log}).\nHead ${logHead(log)}`);
-  } else { console.error('Usage: editor-evidence.mjs template <row> | validate <file|-> | file <file|-> [--log path] | verify [--log path] [--head sha256] [--allow-empty]'); process.exitCode = 2; }
+  }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// The script is the entry point also when it is reached through a symlink (/tmp on macOS, a linked checkout).
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   try { main(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exitCode = error instanceof UsageError ? 2 : 1; }
 }

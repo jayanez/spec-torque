@@ -7,6 +7,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { geminiSkills, HOSTS, isolatedEnvironment, listingStatus, routeFor, SERVER_NAME, TOOLS } from './mcp-routes.mjs';
 
@@ -16,11 +17,15 @@ import { geminiSkills, HOSTS, isolatedEnvironment, listingStatus, routeFor, SERV
 // to the specifications. Evidence is written even when a case fails. Usage:
 //   node scripts/qualify-mcp-routes.mjs <claude|codex|gemini|opencode> <host executable> [--cli <dist/cli.js>] [--out <dir>] [--expect-version <text>]
 const repository = resolve(import.meta.dirname, '..');
-const [host, executableArgument, ...rest] = process.argv.slice(2);
-const option = name => { const at = rest.indexOf(name); return at < 0 ? undefined : rest[at + 1]; };
-assert.ok(HOSTS.includes(host) && executableArgument, `Usage: qualify-mcp-routes.mjs <${HOSTS.join('|')}> <host executable> [--cli dist/cli.js] [--out dir] [--expect-version text]`);
+const usage = `Usage: qualify-mcp-routes.mjs <${HOSTS.join('|')}> <host executable> [--cli dist/cli.js] [--out dir] [--expect-version text]`;
+// Strict: a misspelt flag or a flag without its value must not quietly drop the version pin or the packed server.
+const { values: flags, positionals: [host, executableArgument, ...extra] } = (() => {
+  try { return parseArgs({ allowPositionals: true, strict: true, options: { cli: { type: 'string' }, out: { type: 'string' }, 'expect-version': { type: 'string' } } }); }
+  catch (error) { throw new Error(`${error.message}\n${usage}`); }
+})();
+assert.ok(HOSTS.includes(host) && executableArgument && !extra.length, usage);
 const executable = resolve(executableArgument);
-const cli = resolve(option('--cli') ?? join(repository, 'dist/cli.js'));
+const cli = resolve(flags.cli ?? join(repository, 'dist/cli.js'));
 const server = { command: process.execPath, args: [cli, 'mcp'] };
 
 const sha256 = async path => createHash('sha256').update(await readFile(path)).digest('hex');
@@ -59,7 +64,8 @@ async function inventory(cwd) {
   const request = (method, params) => new Promise((done, fail) => {
     const id = ++sequence;
     const timer = setTimeout(() => fail(new Error(`The stdio server did not answer ${method}.`)), 30_000);
-    pending.set(id, message => { clearTimeout(timer); pending.delete(id); done(message); });
+    // A JSON-RPC error is the server's own answer: report it, not a TypeError from reading its missing result.
+    pending.set(id, message => { clearTimeout(timer); pending.delete(id); message.error ? fail(new Error(`${method}: ${message.error.message}`)) : done(message); });
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
   });
   try {
@@ -130,7 +136,7 @@ async function recordCase(label, scope, expectations) {
     assert.ok(!route.file || existsSync(join(context.project, route.file)), `${label}: the host did not write ${route.file}.`);
     for (const { name, expected, env: extraEnv, skills } of expectations.lists) {
       const listed = await list(route, context, extraEnv);
-      const entry = { name, expected, status: listed.status, exit: listed.exit, attempts: listed.attempts, output: listed.output };
+      const entry = { name, expected, ...listed };
       record[name] = entry;
       assert.equal(listed.exit, 0, `${label}/${name}: the listing command failed.\n${listed.output}`);
       assert.equal(listed.status, expected, `${label}/${name}: expected ${expected}, listing was:\n${listed.output}`);
@@ -146,12 +152,12 @@ async function recordCase(label, scope, expectations) {
   assert.ok(record.specsUnchanged, `${label}: the specifications changed.`);
 }
 
-const out = resolve(option('--out') ?? join(repository, '.spec-torque', `mcp-route-${host}-${process.platform}-${process.arch}`));
+const out = resolve(flags.out ?? join(repository, '.spec-torque', `mcp-route-${host}-${process.platform}-${process.arch}`));
 try {
   const versionRun = hostRun(['--version'], repository, isolatedEnvironment(host, scratchHome));
   version = evidence.hostVersion = versionRun.output.trim().split('\n')[0];
   assert.equal(versionRun.status, 0, `The host did not report its version:\n${versionRun.output}`);
-  if (option('--expect-version')) assert.ok(version.includes(option('--expect-version')), `Expected host version ${option('--expect-version')}, found ${version}.`);
+  if (flags['expect-version']) assert.ok(new RegExp(`(?<![\\d.])${flags['expect-version'].replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?![\\d.])`, 'u').test(versionRun.output), `Expected host version ${flags['expect-version']}, found ${version}.`);
   const first = await scratch('protocol');
   evidence.protocol = await inventory(first.project);
   assert.equal(evidence.protocol.server.name, SERVER_NAME);
@@ -178,7 +184,10 @@ try {
   evidence.failure = error instanceof Error ? error.message : String(error);
   throw error;
 } finally {
-  for (const context of services) { try { hostRun(['service', 'stop'], context.project, context.env); } catch (error) { console.error(`OpenCode service stop failed: ${error.message}`); } }
+  for (const context of services) {
+    try { const stopped = hostRun(['service', 'stop'], context.project, context.env); if (stopped.status !== 0) console.error(`OpenCode service stop exited ${stopped.status}: ${stopped.output.trim()}`); }
+    catch (error) { console.error(`OpenCode service stop failed: ${error.message}`); }
+  }
   await mkdir(out, { recursive: true });
   await writeFile(join(out, 'evidence.json'), JSON.stringify({ ...evidence, limits: 'Configuration route and host listing only: no model turn, no credentials, no tool call through the host. Interactive trust dialogs and conversational use are owner-run. Only Claude Code is told to disable its non-essential traffic and updater; any other host-side network traffic (update checks, usage statistics) is neither suppressed nor measured.' }, null, 2));
 }

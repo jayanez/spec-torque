@@ -48,7 +48,11 @@ export async function run() {
     assert.equal(vscode.workspace.isTrusted, false);
     // The editor does not list an extension that cannot run in an untrusted workspace, so the install is checked
     // on disk: a missing VSIX must not pass as "blocked by Workspace Trust".
-    assert.ok((await readdir(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'extensions'))).some(name => name.startsWith('jayanez.spectorque-')), 'The VSIX must be installed in the Restricted Mode run.');
+    const installed = (await readdir(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'extensions'))).filter(name => name.startsWith('jayanez.spectorque-'));
+    assert.equal(installed.length, 1, 'The VSIX must be installed in the Restricted Mode run.');
+    const manifest = JSON.parse(await readFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'extensions', installed[0], 'package.json'), 'utf8'));
+    assert.equal(manifest.capabilities?.untrustedWorkspaces?.supported, false, 'The installed extension must declare that it does not run in an untrusted workspace.');
+    assert.equal(vscode.env.language, language, 'The editor must run in the display language the harness asked for.');
     assert.ok(!extension?.isActive);
     await assert.rejects(async () => { await vscode.commands.executeCommand('spectorque.review'); }, /not found|trust/i);
     assert.equal(vscode.window.tabGroups.all.flatMap(g => g.tabs).some(tab => tab.label.startsWith('SpecTorque')), false);

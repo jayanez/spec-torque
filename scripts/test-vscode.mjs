@@ -17,8 +17,8 @@ const localeAt = process.argv.findIndex(a => a === '--locale' || a.startsWith('-
 const language = localeAt < 0 ? 'en' : (process.argv[localeAt].split('=')[1] ?? process.argv[localeAt + 1]);
 if (!['en', 'es'].includes(language)) throw new Error('--locale must be en or es.');
 // A misspelt flag must not quietly run the default (English, trusted) case.
-const known = new Set(['--restricted', '--locale', language]);
-const unknown = process.argv.slice(2).filter(a => !known.has(a) && a !== `--locale=${language}`);
+const args = process.argv.slice(2);
+const unknown = args.filter((a, at) => a !== '--restricted' && a !== `--locale=${language}` && !(a === '--locale' && args[at + 1] === language) && !(args[at - 1] === '--locale' && a === language));
 if (unknown.length) throw new Error(`Unknown argument: ${unknown.join(' ')}. Use --restricted and --locale <en|es>.`);
 // Extra editor arguments for hosted runners, e.g. SPECTORQUE_VSCODE_ARGS="--no-sandbox --disable-gpu" on Linux.
 const extraArgs = (process.env.SPECTORQUE_VSCODE_ARGS ?? '').split(/\s+/u).filter(Boolean);
@@ -53,6 +53,7 @@ async function copyEvidence(outcome) {
   for (const name of (await readdir(run)).filter(name => /\.(json|png)$/u.test(name))) await cp(join(run, name), join(evidenceFolder, name));
   await writeFile(join(evidenceFolder, 'outcome.json'), JSON.stringify({ passed: outcome === undefined, error: outcome === undefined ? null : String(outcome?.message ?? outcome) }, null, 2));
 }
+try {
 const installation = spawnSync(cli, [...cliArgs, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
 if (installation.error) throw installation.error;
 if (installation.status !== 0) throw new Error('VSIX installation failed.');
@@ -67,8 +68,8 @@ const harness = join(run, 'harness');
 await mkdir(harness);
 await writeFile(join(harness, 'package.json'), JSON.stringify({ name: 'spectorque-qualification-harness', publisher: 'local', version: '0.0.0', engines: { vscode: '^1.100.0' } }));
 const codexExtension = process.env.CODEX_VSCODE_EXTENSION;
-if (codexExtension && !restricted) await cp(codexExtension, join(run, 'extensions', basename(codexExtension)), { recursive: true });
-const developmentPaths = [harness, ...(codexExtension && !restricted ? [join(run, 'extensions', basename(codexExtension))] : [])];
+if (withCodex) await cp(codexExtension, join(run, 'extensions', basename(codexExtension)), { recursive: true });
+const developmentPaths = [harness, ...(withCodex ? [join(run, 'extensions', basename(codexExtension))] : [])];
 await mkdir(join(run, 'codex-home'));
 await writeFile(join(run, 'codex-home/config.toml'), 'model_provider = "offline"\nmodel = "offline"\n[model_providers.offline]\nname = "Offline qualification"\nbase_url = "http://127.0.0.1:9/v1"\nwire_api = "responses"\n[analytics]\nenabled = false\n[feedback]\nenabled = false\n');
 if (language !== 'en') {
@@ -78,9 +79,8 @@ if (language !== 'en') {
   await runTests({ vscodeExecutablePath: executable, extensionDevelopmentPath: harness, extensionTestsPath: join(run, 'warm-up.cjs'), launchArgs: [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), ...extraArgs] });
   if (!existsSync(join(run, 'user-data/languagepacks.json'))) throw new Error('VS Code did not register the language pack.');
 }
-const extensionTestsEnv = { SPECTORQUE_CDP_PORT: String(port), SPECTORQUE_EVIDENCE_DIR: run, SPECTORQUE_RESTRICTED: restricted ? '1' : '0', SPECTORQUE_LANGUAGE: language, SPECTORQUE_WITH_CODEX: codexExtension && !restricted ? '1' : '0', CODEX_HOME: join(run, 'codex-home') };
+const extensionTestsEnv = { SPECTORQUE_CDP_PORT: String(port), SPECTORQUE_EVIDENCE_DIR: run, SPECTORQUE_RESTRICTED: restricted ? '1' : '0', SPECTORQUE_LANGUAGE: language, SPECTORQUE_WITH_CODEX: withCodex ? '1' : '0', CODEX_HOME: join(run, 'codex-home') };
 const launchArgs = [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--skip-welcome', '--skip-release-notes', `--locale=${language}`, `--remote-debugging-port=${port}`, ...extraArgs];
-try {
 if (restricted) {
   // test-electron 3.1.0 unconditionally disables trust. Launch the documented
   // extension-test entrypoint directly so this negative test exercises trust.
@@ -97,6 +97,8 @@ if (restricted) {
   extensionTestsEnv,
   launchArgs,
 });
+  // An editor that exits 0 without running the tests (for example by handing off to a running instance) is not a pass.
+  if (!existsSync(join(run, 'evidence.json'))) throw new Error('The editor exited without writing evidence.json: the tests did not run.');
   await copyEvidence();
 } catch (error) {
   // Keep the evidence of the failed run without letting a copy problem replace the real failure.
