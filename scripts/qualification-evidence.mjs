@@ -202,7 +202,7 @@ export function validateRecord(record) {
   return problems;
 }
 
-const cell = text => String(text ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+const cell = text => String(text ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
 export function renderMarkdown(record) {
   const lines = [];

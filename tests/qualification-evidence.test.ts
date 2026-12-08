@@ -315,3 +315,8 @@ test('an unreadable native file, an empty package path and an unknown fixture ar
     assert.match(spawnSync(process.execPath, ['scripts/qualification-evidence.mjs', 'matrix'], { encoding: 'utf8' }).stdout, /codex-desktop-win32-x64/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('Markdown cells escape backslashes before pipes, so a Windows path cannot hide a column break', () => {
+  const record = buildRecord(input('claude-code', { ...claudeNative, cases: [{ name: 'path C:\\Users\\x\\ | next' }] }));
+  assert.match(renderMarkdown(record), /path C:\\\\Users\\\\x\\\\ \\\| next/);
+});
