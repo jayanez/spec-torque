@@ -18,7 +18,7 @@ Checked on 4 December 2026 for the 0.4.0 discovery work. These are provider requ
 
 - **OpenCode V2.** Its official build guide documents npm publication and `cli.json` for a TUI-only package. The package should export `./tui`. Qualify an installation from the packed or published artifact and record the OpenCode version used. [Build and publish a plugin](https://opencode.ai/docs/build/plugins/) · [Plugin configuration](https://opencode.ai/docs/plugins/).
 - **Official ecosystem page.** The unversioned ecosystem URL redirects to the **V1** docs. A corresponding V2 editorial listing route was unverified. Use the V2 npm route and keep any editorial submission pending until the correct V2 destination is confirmed. [OpenCode ecosystem](https://opencode.ai/v1/docs/ecosystem/).
-- **Awesome OpenCode.** This community-maintained directory documents a single YAML record in `data/plugins/`, a tagline capped at 120 characters, an accurate statement of V1/V2 support, at least 25 stars and 30 days of repository age. On 4 December the SpecTorque repository had one star and was created on 16 November 2026. A submission is ineligible as of this check. [Community contribution rules](https://github.com/awesome-opencode/awesome-opencode/blob/main/contributing.md).
+- **Awesome OpenCode.** This community-maintained directory documents a single YAML record in `data/plugins/`, a tagline capped at 120 characters, an accurate statement of V1/V2 support, at least 25 stars and 30 days of repository age. The dated eligibility check is in the [listing handoff](opencode-pi-listings.md#submission-states). [Community contribution rules](https://github.com/awesome-opencode/awesome-opencode/blob/main/contributing.md).
 
 ## Pi · #204
 
