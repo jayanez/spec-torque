@@ -5,17 +5,15 @@ owner decision 2026-12-01). Method: [precision replay](precision-replay.md) (#39
 [precision decisions](precision-decisions.md). Wave plan: [#154](https://github.com/jayanez/spec-torque/issues/154) (engine slot 4,
 after #187, #176 and H171b, before #189).
 
-**Status: draft, not frozen.** It is frozen on baseline B173, after H171b has merged into `develop` and before the candidate exists.
-Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated
+**Status: frozen on 2026-12-08, on baseline B173 and before the candidate exists.** Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated
 amendments; a gate's row keeps the result of the frozen harness.
 
 Scope bounds: `develop` only, for 0.4.0 (not part of the 0.3.2 pilot candidate). The only model calls this page plans are the two
-gate-4 labelers fixed below; their authorization was requested from the owner on 2026-12-08 and is recorded in an amendment before
-they start. Without it, gate 4 cannot hold and H173 stops as inconclusive.
+gate-4 labelers fixed below; the owner authorized them on 2026-12-08 (Amendment H173-1).
 
 ## Baseline engine
 
-**B173 = `develop` at the merge of PR #199 (H171b, engine 0.1.28). SHA: recorded when frozen.** The candidate takes the next patch
+**B173 = `develop` at the merge of PR #199 (H171b, engine 0.1.28). SHA: `8c5fc8a40cb181941568b6449fa57e52ac168fe6`.** The candidate takes the next patch
 version, 0.1.29, and keeps it only if every gate holds.
 
 ## The gap
@@ -186,9 +184,9 @@ claude plugin test integrations/claude
 
 ## Amendments
 
-### Amendment H173-1 (2026-12-08): labeler authorization, before the freeze and the candidate
+### Amendment H173-1 (2026-12-08): labeler authorization, before the candidate
 
-**Status: recorded before the page is frozen, before the candidate exists and before any gate is run.** It changes no rule,
+**Status: recorded before the candidate exists and before any gate is run.** It changes no rule,
 prediction, gate, threshold, seed or label.
 
 The owner authorized, on 2026-12-08 (asked in the orchestrating session of the post-pilot wave), the two gate-4 labelers of

@@ -7,7 +7,7 @@ import type { Artifact, Assessment } from '../src/core.js';
 import { judge, rangeCitations, rangesIn } from '../scripts/precision/h173-judge.js';
 
 // H173 (#173): ID ranges cited by plan and tasks lines resolve every ID they cover (docs/precision-h173.md). Frozen before
-// the candidate with the B173 pin: on B173 (engine 0.1.28) the H173 expectations run only with SPECTORQUE_H173_TESTS=1 (and
+// the candidate with the B173 pin: on B173 (develop 8c5fc8a, engine 0.1.28) the H173 expectations run only with SPECTORQUE_H173_TESTS=1 (and
 // fail there); from the candidate on they are always on, and the B173 pin runs with SPECTORQUE_H173_BASELINE=1 on a B173 engine.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; files: Record<string, string[]>;
   expected: Record<string, string>; findings: string[]; traceability: string[]; note: string };
