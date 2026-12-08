@@ -14,9 +14,9 @@ test('summaryLine uses the summary maximum, singular counts and the engine versi
   const a = await sample();
   assert.equal(summaryLine(a), `${a.summary.score === null ? 'Incomplete assessment' : `${a.summary.score}/${a.summary.maximum} (highest reachable ${a.summary.reachable})`} · ${a.findings.length} findings · ${a.decisions.length} recognized decision markers · engine ${a.engineVersion}`);
   const one = { ...a, summary: { ...a.summary, score: 12 }, findings: a.findings.slice(0, 1), decisions: [a.findings[0].evidence[0]] };
-  assert.equal(summaryLine(one), `12/30 (highest reachable 20) · 1 finding · 1 recognized decision marker · engine ${a.engineVersion}`);
+  assert.equal(summaryLine(one), `12/30 (highest reachable ${a.summary.reachable}) · 1 finding · 1 recognized decision marker · engine ${a.engineVersion}`);
   // #125: the Markdown report states the reachable maximum next to the score.
-  assert.match(markdownReport(one), /^Score: 12\/30 · highest reachable for this scope: 20$/m);
+  assert.ok(markdownReport(one).split('\n').includes(`Score: 12/30 · highest reachable for this scope: ${a.summary.reachable}`));
 });
 
 // #134: the Codex viewer translates the shared English score text with regular expressions. If either side
@@ -24,9 +24,9 @@ test('summaryLine uses the summary maximum, singular counts and the engine versi
 test('the Codex viewer Spanish text matches the shared English score text', async () => {
   const a = await sample();
   const scored = { ...a, summary: { ...a.summary, score: 12 } }, incomplete = { ...a, summary: { ...a.summary, score: null } };
-  assert.equal(spanishLine(scoreText(scored)), '12/30 (máximo alcanzable 20)');
+  assert.equal(spanishLine(scoreText(scored)), `12/30 (máximo alcanzable ${a.summary.reachable})`);
   assert.equal(spanishLine(scoreText(incomplete)), 'Evaluación incompleta');
-  assert.equal(spanishLine(summaryLine({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 marcadores de decisión reconocidos · motor ${a.engineVersion}`);
+  assert.equal(spanishLine(summaryLine({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable ${a.summary.reachable}) · 1 hallazgo · 0 marcadores de decisión reconocidos · motor ${a.engineVersion}`);
 });
 
 // 98b (#98): presentation('es') replaces the Codex translation and keeps its fixed text; only engine messages change.

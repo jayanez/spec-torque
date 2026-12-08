@@ -2627,3 +2627,25 @@ H171a twins). The range grammar and bounds move to `src/core/references.ts`, sha
 malformed, reversed, oversized or namespaced ranges are read as before. Limits recorded: the Spanish `a` and English `to` share one grammar;
 a range on a spec line defines only the IDs written; a research-note or label series such as `R-01 – R-04` expands like any other
 (3 of 100 draws, within the threshold).
+
+
+### H172: rubric `epic-heuristic-2`, levels plus verification — **holds every gate; engine 0.1.31**
+
+Tracking: [#172](https://github.com/jayanez/spec-torque/issues/172), increment 1. Pre-registered in [docs/precision-h172.md](precision-h172.md),
+frozen against B172 = `develop` at `a4e68ac44a6693d8219205a46beeaa03fd4e0db3` (engine 0.1.30, after H173b), before the final run.
+A rubric change, not a detector change: no status, finding, reference or decision moves; only dimension scores, the total, `reachable`,
+`rubricVersion` and `engineVersion` do. A dimension with `n` applicable practices, `s` with a signal and `v` verified scores `2 × s / n`
+while `s < n` and `2 + v / n` once `s = n`; verified is automatic only (`supported`); an unknown practice still means no score and no total.
+
+| Gate | Result |
+|---|---|
+| 1. Formula | holds: boundaries pinned (`s < n`, `s = n` with `v = 0`, `0 < v < n`, `v = n`, unknown, not applicable), engine and judge agree for every combination up to five practices |
+| 2. Scopes | holds: 95 scopes (75 calibration + 20 golden; the issue's 84 was never a defined set), 0 violations; 24 totals changed (8 raised, 16 lowered), 446 dimension scores, maximum 20 → 20.4 |
+| 3. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 4. Hosts | holds: the same segmented bar (signal, verified, missing) in every host, EN and ES |
+| 5. Earlier judges | holds: historical judges recompute under the rubric their assessment names |
+
+**Decision.** H172 lands: engine 0.1.31, rubric `epic-heuristic-2`; the highest reachable total for a full scope is 21.2/30 (was 20).
+Raising presence credit, human confirmation (#216), automatic checks one at a time (#217) and the E3.1 outcome predicate (#218) are later increments.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

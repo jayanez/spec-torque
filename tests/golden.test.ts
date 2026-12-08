@@ -11,9 +11,11 @@ import en from '../src/locales/en.json' with { type: 'json' };
 // 98b.json keeps the earlier bytes as the record of that change. #191 marked the template prompts in every draft: 191.json
 // (scripts/capture-golden-191.ts) pins them, and 165.json keeps the bytes from before. #188 labelled the decision count as
 // recognized markers: 188.json (scripts/capture-golden-188.ts) pins, per set, only the outputs that show it.
+// #172 (rubric epic-heuristic-2) changed scores, totals and dimension bars on purpose: 172.json
+// (scripts/capture-golden-172.ts) pins, per set, only the outputs it changed, and the earlier files keep the bytes from before.
 const golden98b = readGolden('98b'), golden165 = readGolden('165'), golden191 = readGolden('191');
 const golden: Record<string, unknown> = { ...golden98b, ...golden165, ...golden191 };
-for (const [key, outputs] of Object.entries(readGolden('188'))) golden[key] = { ...golden[key] as object, ...outputs as object };
+for (const file of ['188', '172']) for (const [key, outputs] of Object.entries(readGolden(file))) golden[key] = { ...golden[key] as object, ...outputs as object };
 
 test('every golden output is reproduced byte for byte', async () => {
   const now = await normalizedCapture();
