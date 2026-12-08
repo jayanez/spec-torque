@@ -25,7 +25,7 @@ function required(options, name, allowed) {
 /** Free text goes into a record that other people read for its result line, so it holds one line and no control characters. */
 function text(value, name) {
   if (value === undefined) return undefined;
-  if (/[\p{Cc}\u2028\u2029]/u.test(value) || value.length > 300) throw new Error('--' + name + ' must be one line of at most 300 characters.');
+  if (/[\p{Cc}\u2028\u2029`]/u.test(value) || value.includes('](') || value.length > 300) throw new Error('--' + name + ' must be one line of at most 300 characters, with no backtick or Markdown link.');
   return value.trim();
 }
 
@@ -45,13 +45,19 @@ async function describePackage(path) {
   let checksum = 'no .sha256 file beside the archive';
   let published;
   try {
-    published = (await readFile(file + '.sha256', 'utf8')).trim().split(/\s+/u)[0];
+    published = (await readFile(file + '.sha256', 'utf8')).trim().split(/\s+/u)[0].toLowerCase();
   } catch (error) {
     // The file is optional; one that exists but cannot be read is not.
     if (error.code !== 'ENOENT') throw new Error('Cannot read ' + basename(file) + '.sha256: ' + error.message);
   }
   if (published !== undefined) checksum = published === sha256 ? 'matches the release .sha256 file' : 'DIFFERS from the release .sha256 file';
   return { name: basename(file), version, sha256, checksum };
+}
+
+/** A date that exists: 2026-02-31 does not. */
+function isRealDate(date) {
+  const time = Date.parse(date + 'T00:00:00Z');
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === date;
 }
 
 /** Orders the numeric parts of two versions; a prerelease suffix is not ranked. */
@@ -73,7 +79,7 @@ export async function formatEvidence(options) {
   };
   const note = text(options.note, 'note');
   const date = options.date ?? new Date().toISOString().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date) || Number.isNaN(Date.parse(date))) throw new Error('--date must be YYYY-MM-DD.');
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date) || !isRealDate(date)) throw new Error('--date must be YYYY-MM-DD.');
   const previous = await describePackage(required(options, 'previous'));
   const current = await describePackage(required(options, 'current'));
 

@@ -553,10 +553,11 @@ try {
   await new Promise(done => provider.close(done));
 }
 
+const codexVersion = (() => { try { return execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim(); } catch (error) { return 'unavailable: ' + error.message; } })();
 const report = normalize({
   schema: 'spectorque.codex-binding-spike/1',
   generated: new Date().toISOString().slice(0, 10),
-  codex: execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim(),
+  codex: codexVersion,
   node: process.version,
   platform: process.platform + '/' + process.arch,
   limits: 'Headless app-server and exec against a scripted loopback provider with a dependency-free probe server. It is not Codex Desktop and not a native client acceptance.',

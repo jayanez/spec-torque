@@ -149,3 +149,19 @@ test('the Codex server asks the host for the chat working directory and warns wh
     assert.equal((await server.call('open_spectorque', {}, { ...sandbox(f.sibling), ...turn(f.main) }))._meta?.bindingMismatch, undefined);
   } finally { server.close(); await f.remove(); }
 });
+
+test('a linked worktree is not mistaken for a submodule when the repository lives under a folder named modules', async () => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'spectorque-modules-')));
+  const git = (cwd: string, ...args: string[]) => execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd });
+  try {
+    const main = join(base, 'modules', 'app');
+    await mkdir(main, { recursive: true });
+    await writeFile(join(main, 'a.md'), 'a\n');
+    await git(main, 'init', '-q');
+    await git(main, 'add', '-A');
+    await git(main, 'commit', '-qm', 'base');
+    const nested = join(main, 'wt');
+    await git(main, 'worktree', 'add', '-q', '--detach', nested);
+    assert.equal(await bindingMismatch(main, sandbox(nested)), true);
+  } finally { await rm(base, { recursive: true, force: true }); }
+});

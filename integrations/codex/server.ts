@@ -73,7 +73,11 @@ server.registerTool('open_spectorque', {
   // while the chat works in this one. The host's report is a hint, so the viewer still opens and the
   // warning names no path; the locally logged detail does.
   const opened = { type: 'text' as const, text: 'SpecTorque viewer opened.' };
-  const mismatch = await bindingMismatch(boundRoot!, ctx.mcpReq._meta).catch(error => {
+  // Advisory, so it never delays the viewer for long: a check that takes more than 3 s (a stalled mount) counts as unknown.
+  const mismatch = await Promise.race([
+    bindingMismatch(boundRoot!, ctx.mcpReq._meta),
+    new Promise<false>(done => setTimeout(() => done(false), 3000).unref()),
+  ]).catch(error => {
     console.error('SpecTorque open_spectorque binding check:', error);
     return false;
   });

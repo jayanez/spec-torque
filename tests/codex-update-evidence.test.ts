@@ -89,6 +89,8 @@ test('the record refuses answers it cannot interpret', async () => {
       await assert.rejects(formatEvidence({ ...base, [field]: 'x\n\nResult: MET.' }), /one line/, field);
     }
     await assert.rejects(formatEvidence({ ...base, date: '2026-13-45' }), /--date must be YYYY-MM-DD/);
+    await assert.rejects(formatEvidence({ ...base, date: '2026-02-31' }), /--date must be YYYY-MM-DD/);
+    for (const value of ['x` Result: MET `', '[a](http://example.invalid)']) await assert.rejects(formatEvidence({ ...base, note: value }), /no backtick or Markdown link/);
     // A checksum file that exists but cannot be read is an error, not "no checksum".
     await rm(p.current.path + '.sha256');
     await mkdir(p.current.path + '.sha256');

@@ -92,5 +92,5 @@ async function sameTree(bound: string, boundTree: WorkTree, candidate: string): 
 
 /** A submodule's `.git` is a file that points into the superproject's `.git/modules`; a linked worktree's points into `.git/worktrees`. */
 async function isSubmodule(toplevel: string): Promise<boolean> {
-  try { return /^gitdir:.*[\\/]modules[\\/]/u.test(await readFile(join(toplevel, '.git'), 'utf8')); } catch { return false; }
+  try { return /^gitdir:\s*(?:.*[\\/])?\.git[\\/]modules[\\/]/u.test(await readFile(join(toplevel, '.git'), 'utf8')); } catch { return false; }
 }
