@@ -75,9 +75,12 @@ jobs:
         if: runner.os == 'Linux'
         env:
           SPECTORQUE_VSCODE_ARGS: --no-sandbox --disable-gpu --disable-dev-shm-usage
+          SPECTORQUE_REQUIRE_CODEX: '1'
         run: xvfb-run -a npm run test:vscode
       - name: Codex extension coexistence on macOS
         if: runner.os == 'macOS'
+        env:
+          SPECTORQUE_REQUIRE_CODEX: '1'
         run: npm run test:vscode
       - uses: actions/upload-artifact@v4
         if: always()

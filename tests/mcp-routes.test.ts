@@ -34,6 +34,12 @@ test('listing status separates a connection from a pending approval, a disabled 
   assert.equal(listingStatus('gemini', gemini('○', 'Disabled')), 'disabled');
   assert.equal(listingStatus('gemini', gemini('✗', 'Disconnected')), 'failed', 'Disconnected must not read as Connected');
 
+  assert.equal(listingStatus('claude', claude('Not connected')), 'failed', 'a negated status must not read as connected');
+  assert.equal(listingStatus('claude', claude('⏱ Timed out')), 'failed');
+  assert.equal(listingStatus('claude', claude('something new')), 'unknown', 'an unrecognised status is never accepted as connected');
+  assert.equal(listingStatus('claude', 'spectorque: /opt/disabled/failed/node /x/cli.js mcp - ✔ Connected'), 'connected', 'words in the launch path do not decide the status');
+  assert.equal(listingStatus('claude', 'spectorque: /home/connected/node /x/cli.js mcp - ✘ Failed to connect'), 'failed', 'nor does the word connected in the path');
+  assert.equal(listingStatus('claude', 'spectorque is not configured. Connected servers: none'), 'absent', 'prose is not a listing line');
   assert.equal(listingStatus('opencode', '✓ spectorque  connected'), 'connected');
   assert.equal(listingStatus('opencode', '✗ spectorque  failed'), 'failed');
   assert.equal(listingStatus('opencode', 'No MCP servers configured'), 'absent');

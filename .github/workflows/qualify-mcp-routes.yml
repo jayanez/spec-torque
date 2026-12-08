@@ -84,7 +84,17 @@ jobs:
           "$executable" --version
           echo "HOST_EXECUTABLE=$executable" >> "$GITHUB_ENV"
       - name: Qualify the documented MCP route
-        run: node scripts/qualify-mcp-routes.mjs "${{ matrix.host }}" "$HOST_EXECUTABLE" --cli "$SPECTORQUE_CLI"
+        env:
+          HOST: ${{ matrix.host }}
+        run: |
+          set -euo pipefail
+          case "$HOST" in
+            claude) pinned="$CLAUDE_VERSION" ;;
+            opencode) pinned="$OPENCODE_VERSION" ;;
+            codex) pinned="$CODEX_VERSION" ;;
+            gemini) pinned="$GEMINI_VERSION" ;;
+          esac
+          node scripts/qualify-mcp-routes.mjs "$HOST" "$HOST_EXECUTABLE" --cli "$SPECTORQUE_CLI" --expect-version "$pinned"
       - name: Qualify Codex through its app-server (connect, skills, seven tools, browser handoff)
         if: matrix.host == 'codex'
         run: |

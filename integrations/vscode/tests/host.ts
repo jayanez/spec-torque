@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import assert from 'node:assert/strict';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -32,22 +32,27 @@ async function listedFiles(frame: Frame, expected: string[]): Promise<(string | 
 
 /** The workbench's own text per display language; the English column is what #10 first exercised. */
 const WORKBENCH = {
-  en: { finding: 'Unbounded wording: “fast”', editor: 'Source text editor', replacement: 'Proposed replacement', review: 'Review difference', reject: 'Reject', write: 'Write this change to the local workspace', accept: 'Accept change', accepted: 'Change accepted.', close: /Close/, text: 'FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].' },
-  es: { finding: 'Expresión sin límite: «rápido»', editor: 'Editor del texto fuente', replacement: 'Texto propuesto', review: 'Revisar diferencia', reject: 'Rechazar', write: 'Escribir este cambio en el proyecto local', accept: 'Aceptar cambio', accepted: 'Cambio aceptado', close: /Cerrar/, text: 'FR-001: El sistema DEBE ser [NEEDS CLARIFICATION: definir rápido].' },
+  en: { finding: 'Unbounded wording: “fast”', editor: 'Source text editor', replacementLabel: 'Proposed replacement', review: 'Review difference', reject: 'Reject', write: 'Write this change to the local workspace', accept: 'Accept change', accepted: 'Change accepted.', close: /Close/, replacementText: 'FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].' },
+  es: { finding: 'Expresión sin límite: «rápido»', editor: 'Editor del texto fuente', replacementLabel: 'Texto propuesto', review: 'Revisar diferencia', reject: 'Rechazar', write: 'Escribir este cambio en el proyecto local', accept: 'Aceptar cambio', accepted: 'Cambio aceptado', close: /Cerrar/, replacementText: 'FR-001: El sistema DEBE ser [NEEDS CLARIFICATION: definir rápido].' },
 } as const;
 
 export async function run() {
   // SPECTORQUE_LANGUAGE names the display language this run was launched with (--locale); the editor must report it.
-  const language = process.env.SPECTORQUE_LANGUAGE === 'es' ? 'es' : 'en';
+  const requested = process.env.SPECTORQUE_LANGUAGE;
+  assert.ok(requested === 'en' || requested === 'es', 'SPECTORQUE_LANGUAGE must be en or es.');
+  const language: 'en' | 'es' = requested;
   const words = WORKBENCH[language];
   const { LABELS } = presentation(language);
   const extension = vscode.extensions.getExtension('jayanez.spectorque');
   if (process.env.SPECTORQUE_RESTRICTED === '1') {
     assert.equal(vscode.workspace.isTrusted, false);
+    // The editor does not list an extension that cannot run in an untrusted workspace, so the install is checked
+    // on disk: a missing VSIX must not pass as "blocked by Workspace Trust".
+    assert.ok((await readdir(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'extensions'))).some(name => name.startsWith('jayanez.spectorque-')), 'The VSIX must be installed in the Restricted Mode run.');
     assert.ok(!extension?.isActive);
-    await assert.rejects(async () => { await vscode.commands.executeCommand('spectorque.review'); });
+    await assert.rejects(async () => { await vscode.commands.executeCommand('spectorque.review'); }, /not found|trust/i);
     assert.equal(vscode.window.tabGroups.all.flatMap(g => g.tabs).some(tab => tab.label.startsWith('SpecTorque')), false);
-    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, platform: process.platform, restrictedMode: true, commandBlocked: true, noPanel: true }, null, 2));
+    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, platform: process.platform, restrictedMode: true, installedVsix: true, commandBlocked: true, noPanel: true }, null, 2));
     return;
   }
   assert.ok(extension);
@@ -79,8 +84,8 @@ export async function run() {
     await finding.click();
     const editor = frame.getByRole('textbox', { name: words.editor });
     const original = await editor.inputValue();
-    const replacement = words.text;
-    await frame.getByRole('textbox', { name: words.replacement }).fill(replacement);
+    const replacement = words.replacementText;
+    await frame.getByRole('textbox', { name: words.replacementLabel }).fill(replacement);
     await frame.getByRole('button', { name: words.review, exact: true }).click();
     await frame.getByRole('button', { name: words.reject, exact: true }).click();
     assert.equal(await editor.inputValue(), original);
@@ -152,6 +157,6 @@ export async function run() {
     assert.ok(basedFrame, 'The changed set against the named base opens in a new workbench.');
     assert.deepEqual(await listedFiles(basedFrame, expected), expected, 'VS Code reads the same documents as --changed --base main.');
     assert.ok(vscode.window.tabGroups.all.flatMap(g => g.tabs).some(tab => tab.label === 'SpecTorque · ' + LABELS.changed + ' (vs main)'));
-    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, node: process.version, platform: process.platform, arch: process.arch, language, installedVsix: extension.extensionPath.includes('extensions'), codexSidebarVersion: codexVersion ?? null, panelRendered: true, changedSet: true, changedBase: true, rejected: true, applied: true, exported: true, singletonPanel: true, serverStopped: true, limits: 'Installed VSIX in an isolated trusted extension test host. Optional Codex coexistence activates its isolated sidebar without submitting a turn; it establishes no authenticated workflow. Windows and any editor other than the stock VS Code build remain separate records.' }, null, 2));
+    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, node: process.version, platform: process.platform, arch: process.arch, language, languagePackVersion: vscode.extensions.getExtension(`ms-ceintl.vscode-language-pack-${language}`)?.packageJSON.version ?? null, installedVsix: extension.extensionPath.includes('extensions'), codexSidebarVersion: codexVersion ?? null, panelRendered: true, changedSet: true, changedBase: true, rejected: true, applied: true, exported: true, singletonPanel: true, serverStopped: true, limits: 'Installed VSIX in an isolated trusted extension test host. Optional Codex coexistence activates its isolated sidebar without submitting a turn; it establishes no authenticated workflow. Windows and any editor other than the stock VS Code build remain separate records.' }, null, 2));
   } finally { await browser.close(); }
 }

@@ -1,5 +1,5 @@
 export type McpHost = 'claude' | 'codex' | 'gemini' | 'opencode';
-export type ListingStatus = 'connected' | 'pending-approval' | 'disabled' | 'failed' | 'configured' | 'absent';
+export type ListingStatus = 'connected' | 'pending-approval' | 'disabled' | 'failed' | 'configured' | 'absent' | 'unknown';
 export const HOSTS: McpHost[];
 export const SERVER_NAME: string;
 export const TOOLS: string[];

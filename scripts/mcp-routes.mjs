@@ -42,12 +42,15 @@ export function isolatedEnvironment(host, home, inherited = process.env) {
   return env;
 }
 
+const plain = text => text.replace(/\u001b\[[0-9;]*m/g, '');
+
 /**
  * What a host's `mcp list` output says about the server. Statuses: `connected`, `pending-approval`,
- * `disabled`, `failed`, `configured` (listed without a connection check, Codex) and `absent`.
+ * `disabled`, `failed`, `configured` (listed without a connection check, Codex), `absent` (not listed)
+ * and `unknown` (listed with a status this parser does not recognise; a qualifier must not accept it).
  */
 export function listingStatus(host, output, name = SERVER_NAME) {
-  const text = output.replace(/\u001b\[[0-9;]*m/g, '');
+  const text = plain(output);
   if (host === 'codex') {
     // `codex mcp list --json` is an array of configured servers; it reports configuration, not a connection.
     // Codex prints warnings (for example about PATH aliases under a temporary directory) around the JSON.
@@ -57,16 +60,21 @@ export function listingStatus(host, output, name = SERVER_NAME) {
     const entry = Array.isArray(entries) ? entries.find(e => e.name === name) : undefined;
     return !entry ? 'absent' : entry.enabled === false ? 'disabled' : 'configured';
   }
-  const line = text.split('\n').find(l => new RegExp(`^\\W*${name}(?::|\\s)`, 'u').test(l.trim()));
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const opening = new RegExp(`^[^\\p{L}\\p{N}]*${escaped}(?::|\\s{2}|$)`, 'u');
+  const line = text.split('\n').map(l => l.trim()).find(l => opening.test(l));
   if (!line) return 'absent';
-  if (/pending approval/i.test(line)) return 'pending-approval';
-  if (/disabled|rejected|blocked/i.test(line)) return 'disabled';
-  if (/needs authentication|failed|disconnected|✘|✗/iu.test(line)) return 'failed';
-  if (/connected/i.test(line)) return 'connected';
-  return 'failed';
+  // `name: command - status` (Claude Code, Gemini CLI) or `mark name  status` (OpenCode). Only the
+  // status text is read: a path such as /opt/failed/node in the launch command must not decide it.
+  const status = (line.includes(' - ') ? line.slice(line.lastIndexOf(' - ') + 3) : line.replace(opening, '')).toLowerCase();
+  if (/pending approval/u.test(status)) return 'pending-approval';
+  if (/\b(?:disabled|rejected|blocked)\b/u.test(status)) return 'disabled';
+  if (/\bnot connected\b|disconnected|needs[ _-]auth|failed|timed? ?out|error|✘|✗/u.test(status)) return 'failed';
+  if (/\bconnected\b/u.test(status)) return 'connected';
+  return 'unknown';
 }
 
 /** Skill names printed by `gemini skills list`. */
 export function geminiSkills(output) {
-  return [...output.replace(/\u001b\[[0-9;]*m/g, '').matchAll(/^(\S+) \[(Enabled|Disabled)\]/gmu)].filter(m => m[2] === 'Enabled').map(m => m[1]).sort();
+  return [...plain(output).matchAll(/^(\S+) \[(Enabled|Disabled)\]/gmu)].filter(m => m[2] === 'Enabled').map(m => m[1]).sort();
 }
