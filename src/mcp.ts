@@ -3,8 +3,8 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { resolve } from 'node:path';
-import { analyze, buildArtifacts, createProposal, markdownReport, refinementPrompt } from './core.js';
-import { readChanges, readScope, readWorkspaceArtifact } from './node/workspace.js';
+import { analyze, createProposal, markdownReport, refinementPrompt } from './core.js';
+import { draftSpecs, readChanges, readScope, readWorkspaceArtifact } from './node/workspace.js';
 import { indexWorkspace, resolveImplicitRoot } from './node/scope.js';
 import { parseSet, builderSchema, scopedSelection } from './node/schemas.js';
 // An explicit SPECTORQUE_ROOT is used as given; otherwise the work tree of the host's project folder.
@@ -31,7 +31,10 @@ register('discover_specs', 'Find specification artifacts in the current work tre
   return { root: workspace.root, mode: workspace.mode, focus: workspace.focus, features: workspace.features, artifacts: workspace.entries };
 });
 register('analyze_specs', 'Analyze a scope of the current work tree, or supplied artifact text. Returns 40 practices, exact evidence and heuristic scores.', z.object({ set: z.unknown().optional(), ...scope }), async ({ set, ...input }) => analyze(set ? parseSet(set) : await read(input)));
-register('create_specs', 'Create draft spec, plan and tasks from explicit user decisions. Missing decisions remain questions; returns documents without writing.', builderSchema, input => buildArtifacts(builderSchema.parse(input)));
+register('create_specs', 'Create draft spec, plan and tasks from explicit user decisions. Missing decisions remain questions; returns documents without writing. With feature, drafts against that feature of the current work tree in its convention and returns { convention, artifacts }; otherwise the documents.', builderSchema, async input => {
+  const draft = await draftSpecs(builderSchema.parse(input), () => indexWorkspace(root, focus));
+  return draft.convention ? draft : draft.artifacts;
+});
 register('refinement_context', 'Get a source line and an untrusted-data prompt for the host model to propose a rewrite. Does not call another model.', z.object({ path: z.string(), line: z.number().int().positive(), language: z.enum(['en', 'es']).default('en') }), async ({ path, line, language }) => {
   const content = await readWorkspaceArtifact(root, path); const original = content.split(/\r?\n/)[line - 1];
   if (original === undefined) throw new Error('Invalid line.');

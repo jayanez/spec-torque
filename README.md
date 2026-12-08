@@ -301,6 +301,8 @@ node dist/cli.js create --answers fixtures/builder-en.json
 node dist/cli.js mcp
 ```
 
+**Draft against an existing feature.** `spectorque create --answers answers.json --feature <id> [--apply]` (MCP `create_specs` with `feature`, or the workbench checkbox with a local workspace and a feature selected) drafts into a new sibling folder in that feature's convention: its requirement family (`FR-`, `REQ-`, `RF-`…) numbered past the highest global ID (`FR-191` after `FR-190`) or from 1 where IDs repeat per feature, `SC-` success criteria and `T001` tasks when the repository uses them, and the next `NNN-` folder prefix. References to IDs another feature defines are written `SPEC-<n>/<ID>` so they resolve, and existing files are never overwritten. Template prompts are marked `Template prompt:` apart from your own open questions (`questions`).
+
 **What changed since a revision.** `spectorque changes --base <rev> [--feature id | --path prefix…] [--json]` (MCP `verify_changes`) compares a scope of the work tree with the merge-base of `HEAD` and `<rev>`. It lists the requirement and task definitions that changed (`FR-`, `NFR-`, `REQ-`, `SC-`, `T`), each unchanged line that still cites one of them as a yes/no check, and the findings that appeared or disappeared. It checks textual citations only and judges nothing; the output says so every time. Without a scope it reads the whole work tree when that fits one read. [How it works](docs/architecture.md#change-report)
 
 For CI, opt into policies such as `--require-complete`, `--fail-on-open` or `--min 18`. Choose a minimum at or below the reachable 20; a higher one can never pass. An unknown total fails the minimum-score check. Use `npm run check` and `npm run package:integrations` to verify a source checkout.

@@ -17,6 +17,8 @@ export const spanishFamilies = 'RF|RNF';
 export const idFamilies = `FR|NFR|REQ|R|${spanishFamilies}`;
 /** Whether an ID, or the start of one, is a Spanish RF or RNF ID. */
 export const isSpanishId = (id: string) => /^RN?F-/i.test(id);
+/** A requirement ID of any family, wherever it stands on a line: references and definitions (analyze.ts), and the builder's references (#191). */
+export const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
 const leadingId = new RegExp(String.raw`(?:${idFamilies})-\d+(?!\.\d)\b`, 'iy');
 
 /**

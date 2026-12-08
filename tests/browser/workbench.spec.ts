@@ -1165,3 +1165,23 @@ test('a failed read of the preselected feature keeps the preselection for Reload
     expect(reads).toBe(3);
   });
 });
+
+// #191: with a local workspace and a feature selected, the builder drafts against it through the local server.
+test('the builder drafts against the selected feature in its convention', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', '- FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', '- FR-002: The second system MUST be fast.\n');
+  await page.goto(workspace.url);
+  const scope = page.getByRole('combobox', { name: 'Artifact set' });
+  await expect(scope).toBeVisible();
+  await scope.selectOption('specs/002-second');
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await page.getByRole('checkbox', { name: /^Draft against specs\/002-second/ }).check();
+  await page.getByRole('textbox', { name: 'Project name' }).fill('Waitlist');
+  await page.getByRole('textbox', { name: 'What problem does it solve?' }).fill('Offer a waitlist.');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('textbox', { name: 'What must it do?' }).fill('The service MUST offer a waitlist.\nThe service MUST extend FR-001.');
+  for (let step = 1; step < 3; step++) await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
+  await expect(page.getByTitle('specs/003-waitlist/spec.md')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/^- FR-003: The service MUST offer a waitlist\.\n- FR-004: The service MUST extend SPEC-001\/FR-001\.$/m);
+});

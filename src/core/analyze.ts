@@ -1,6 +1,6 @@
 import { contentHash, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
-import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, spanishFamilies } from './line-start.js';
+import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, requirementId, spanishFamilies } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
 import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
@@ -8,7 +8,6 @@ import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Findi
 export const ENGINE_VERSION = '0.1.27';
 export const RUBRIC_VERSION = 'epic-heuristic-1';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below).
-const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
 const requirementIdTest = new RegExp(requirementId.source, 'i');
 const spanishId = new RegExp(String.raw`\b(?:${spanishFamilies})-\d+\b`, 'gi');
 const spanishIdTest = new RegExp(spanishId.source, 'i');
