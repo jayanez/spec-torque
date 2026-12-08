@@ -2574,3 +2574,30 @@ time under the 1 MB limit (0.53 s → 0.86 s for one feature of a 3,000-feature 
 
 **Decision.** H189 holds every gate and lands: `ENGINE_VERSION` 0.1.29, with `docs/architecture.md`, `docs/es.md`, `CHANGELOG.md`, the README
 and `docs/rubric.md` updated. No rule, prediction or gate was changed after the candidate existed. #189 can close.
+
+### H173a: ID ranges resolve every ID they cover, second attempt — **fails gate 1; reverted and stopped (owner decision: H173b follows)**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173a.md](precision-h173a.md),
+frozen in `2ce28e7` on B173a = `develop` at `9c91591` (merge of #220, #189, engine 0.1.29), with Amendment H173a-2 (`e405fa5`, before the
+candidate: H189's `I2.3.defined-outside-scope` warning stands for an `I2.3.undefined-reference` error in R4 and prediction 3c).
+Candidate `f6d0d5f` (engine 0.1.30): H173's policy with the 200-ID budget per line, ranges read at word boundaries in the analysis, and
+prediction 3c allowing the removal of an unresolved-reference finding for an ID inside a range qualified by another `SPEC-<n>`.
+Reverted in `1ec0d7a`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | **fails**: twins 36/36 on the candidate, B173a meets exactly the 18 controls and limits, judge on the twins 0 violations, `package:integrations` and `claude plugin test` green; but `npm run check` fails three earlier tests that encode the limit H173a removes (H9 `REQ-001-REQ-003` in `tests/definitions.test.ts`; `range-end-undefined-en/es` in the H171 and H171a twins), which prediction 1c did not list (Amendment H173a-3) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; minimal pairs 0 rows changed |
+| 3. Roots | not run: started and stopped unseen, kept for H173b |
+| 4. Adjudication | not run: no packet, no model call |
+| 5. Power | not run |
+
+**Why it fails.** The three earlier tests pinned the reading B173a gives a range (its inside not expanded), each noted as waiting on
+#173. Expanding ranges changes them exactly as the policy states, but the frozen prediction 1c said every earlier twin and test stays
+unchanged, with no exception list (H171b's and H176's 1c list theirs). As for H173, the prediction was incomplete, not the harness.
+
+**Decision.** H173a stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.29. The owner chose the strict reading on 2026-12-08
+(option A) over amending prediction 1c after the candidate existed, and asked for **H173b**: H173a's policy, harness and twins, with
+prediction 1c listing exactly those three expectations as changing by design, frozen on the `develop` head that includes this record,
+with the same roots (still unseen) and the two authorized labelers.
+
