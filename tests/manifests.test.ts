@@ -38,6 +38,9 @@ test('host npm packages carry publish metadata', async () => {
     for (const required of ['README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'assets']) assert.ok(pkg.files.includes(required), `${host} files ${required}`);
   }
   const pi = await json('integrations/pi/package.json');
+  assert.match((await json('integrations/opencode/package.json')).description, /OpenCode V2/, 'OpenCode V1 and V2 plugins are not interchangeable');
+  assert.match(pi.description, /\/spectorque/, 'Pi listing names its command');
+  for (const [field, url] of Object.entries({ image: pi.pi.image, video: pi.pi.video })) assert.match(url, /^https:\/\/[^?#]*[0-9a-f]{40}[^?#]*\.(png|mp4)$/, `pi.${field} must be pinned to a commit`);
   assert.ok(pi.keywords.includes('pi-package'), 'Pi gallery uses the pi-package keyword');
   assert.ok(pi.keywords.includes('thinkrail-extension'), 'ThinkRail gallery uses the thinkrail-extension keyword');
   assert.deepEqual(pi.thinkrail, { api: '1.0', title: 'SpecTorque', server: './thinkrail.ts' });

@@ -103,7 +103,7 @@ observed TUI surface. See [OpenCode qualification](host-common-qualification.md#
 
 ## Pi
 
-Install the npm package with `pi install npm:pi-spectorque@<version>` (add `--local` for one project) and run `/spectorque`. Remove it with `pi remove npm:pi-spectorque`. The package also appears in the [Pi package gallery](https://pi.dev/packages).
+Install the npm package with `pi install npm:pi-spectorque@<version>` (add `--local` for one project) and run `/spectorque`. Remove it with `pi remove npm:pi-spectorque`. The package also appears in the [Pi package gallery](https://pi.dev/packages); its [direct page](https://pi.dev/packages/pi-spectorque) shows the description, image and demo video when the gallery indexes them.
 
 From a checkout: Load `integrations/pi/index.ts` with Pi's extension option, or install the generated `integrations/pi` package through Pi's package mechanism. `/spectorque [feature | folder | --changed [base]]` supplies a score/evidence widget and interactive finding selection, editor and an explicit **Apply to file** / **Keep unchanged** decision titled with the repository-relative path and line. After each finding, **Back to findings** returns to the list for the same scope, titled with the last finding. Without an argument, the scope picker lists **All documents** when the work tree fits one read (otherwise its title says why it is missing), the branch's changes and the shared features, with **Filter features…** past 12 features. Headless invocation returns the report without starting a model turn; on a work tree larger than one read it needs a scope argument. Skills are included.
 

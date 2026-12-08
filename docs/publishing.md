@@ -46,7 +46,7 @@ For one-time setup, add a separate GitHub Actions trusted publisher on each of t
 | Pi packages gallery ([pi.dev/packages](https://pi.dev/packages)) | Automatic | Listed from npm by the `pi-package` keyword once `pi-spectorque` is published. |
 | ThinkRail extensions ([thinkrail.ai/extensions](https://thinkrail.ai/extensions)) | Automatic when eligible | The gallery indexes packages with the `thinkrail-extension` keyword and a valid `thinkrail` manifest. Check both the public gallery and Browse after publication. |
 | Anthropic plugin directory | Bundle candidate prepared | Follow [the Claude bundle instructions](directory-candidates.md#claude-plugin-bundle). The provider also reviews the Mods hook module. |
-| OpenCode ecosystem | Draft prepared | The [OpenCode and Pi listing guide](opencode-pi-listings.md#awesome-opencode-draft) contains the Awesome OpenCode entry and the eligibility checks to repeat before submission. |
+| OpenCode ecosystem | Drafts prepared, not submitted | The [OpenCode and Pi listing guide](opencode-pi-listings.md#submission-states) holds the official-ecosystem and Awesome OpenCode entries and their separate prepared, submitted, eligible and accepted states. |
 | OpenAI plugin directory | Skills-only candidate prepared | Build the separate Codex ZIP and verify the submitted version as described in [Directory candidates](directory-candidates.md#codex-skills-only-zip). The full native viewer remains available through the repository catalog. |
 
 Listings describe the package. Qualification claims stay in [compatibility](compatibility.md), separate from where the package can be installed.
