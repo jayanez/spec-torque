@@ -15,6 +15,7 @@ import { anyToken, definingCounts, headingCount, judge, modalLessCounts, namedIn
 // SPECTORQUE_H171_BASELINE=1, on a B171 engine.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; files: Record<string, string[]>; expected: Record<string, string>; findings: string[]; note: string };
 const cases = (JSON.parse(readFileSync(new URL('../fixtures/precision/h171-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] }).cases;
+const B171B_ENGINE = 'ef275c8059881a1e7c70d1738f5ff9f4a52f11e6';
 const B171 = '269aa7ab856682b61f4294ddce5c830ebd9dfde7';
 const artifactsOf = (twin: Twin) => Object.entries(twin.files).map(([path, lines]) => classifyArtifact(path, lines.join('\n') + '\n'));
 const run = async (twin: Twin) => {
@@ -24,9 +25,13 @@ const run = async (twin: Twin) => {
     findings: a.findings.map(f => `${f.practiceId}|${f.evidence[0]?.path}|${f.evidence[0]?.line}`).sort(),
   };
 };
-const meets = async (twin: Twin) => {
+// H171b (#171, engine 0.1.28): a modal-less `RF-001:` definition is a requirement line, so the two cases whose only spec line
+// is one read I1.2 `supported` (docs/precision-h171b.md, prediction 1c). Every other expectation is unchanged.
+const H171B = { 'modal-less-cited-es': { 'I1.2': 'supported' }, 'modal-less-defined-only-es': { 'I1.2': 'supported' } } as Record<string, Record<string, string>>;
+const expectedOf = (twin: Twin) => ({ ...twin.expected, ...H171B[twin.id] });
+const meets = async (twin: Twin, expected = expectedOf(twin)) => {
   const { status, findings } = await run(twin);
-  return isDeepStrictEqual(status, twin.expected) && isDeepStrictEqual(findings, [...twin.findings].sort());
+  return isDeepStrictEqual(status, expected) && isDeepStrictEqual(findings, [...twin.findings].sort());
 };
 
 test('H171 twins have unique IDs and an EN/ES twin of the same construct, with the owner\'s minimal pairs and the radio-frequency controls', () => {
@@ -50,7 +55,7 @@ test('H171 twins have unique IDs and an EN/ES twin of the same construct, with t
 });
 
 test('B171 meets the cases its fixture says it meets: every English case but the radio line, and the Spanish controls and limits that do not change', { skip: process.env.SPECTORQUE_H171_BASELINE === '1' ? false : 'the B171 pin: set SPECTORQUE_H171_BASELINE=1 on a B171 engine (the H171a candidate, engine 0.1.25, meets every H171 twin)' }, async () => {
-  for (const twin of cases) assert.equal(await meets(twin), twin.baseline === 'met', twin.id);
+  for (const twin of cases) assert.equal(await meets(twin, twin.expected), twin.baseline === 'met', twin.id);
 });
 
 test('every H171 twin meets its expected statuses and complete findings', {}, async () => {
@@ -130,15 +135,16 @@ test('the judge reads the whole line behind an evidence item, which the engine c
   assert.deepEqual(judge(before, after, docs).filter(v => /evidence/.test(v)), []);
 });
 
-test('the judge compares B171 with this checkout on the twins without a violation', { skip: (() => { try { execFileSync('git', ['cat-file', '-e', `${B171}^{commit}`], { stdio: 'ignore' }); return false; } catch { return 'B171 is not in this clone (shallow)'; } })() }, async () => {
+test('the judge compares B171 with the H171a engine (B171b) on the twins without a violation', { skip: (() => { try { for (const sha of [B171, B171B_ENGINE]) execFileSync('git', ['cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' }); return false; } catch { return 'B171 or B171b is not in this clone (shallow)'; } })() }, async () => {
   const { archiveEngine } = await import('../scripts/precision/engines.js');
   const temp = await mkdtemp(join(tmpdir(), 'spectorque-h171-test-'));
   try {
-    const before = await archiveEngine(B171, join(temp, 'b'));
+    // H171b changes admission, which this judge forbids by design, so the comparison is with the H171a engine (prediction 1c).
+    const before = await archiveEngine(B171, join(temp, 'b')), after = await archiveEngine(B171B_ENGINE, join(temp, 'c'));
     const violations: string[] = [];
     for (const twin of cases) {
       const set = { name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => before.classifyArtifact(path, lines.join('\n') + '\n')) };
-      const [was, now] = [await before.analyze(set), await analyze({ name: twin.id, artifacts: artifactsOf(twin) })];
+      const [was, now] = [await before.analyze(set), await after.analyze(set)];
       violations.push(...judge(was, now, set.artifacts).map(v => `${twin.id}: ${v}`));
     }
     assert.deepEqual(violations, []);
