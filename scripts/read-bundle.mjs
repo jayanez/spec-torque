@@ -1,4 +1,5 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
+import assert from 'node:assert/strict';
 import { join, relative, sep } from 'node:path';
 import { unzipSync } from 'fflate';
 
@@ -24,4 +25,19 @@ export function pngSize(bytes) {
   const header = Buffer.from(bytes);
   if (header.length < 24 || header.readUInt32BE(0) !== 0x89504e47 || header.toString('ascii', 12, 16) !== 'IHDR') return undefined;
   return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
+}
+
+// The skills every public listing carries; Codex-only skills stay out of directory packages.
+export const PUBLIC_SKILLS = ['spec-author', 'spec-refine', 'spec-review'];
+
+export function assertSquareIcon(bytes, label) {
+  const size = pngSize(bytes);
+  assert.ok(size && size.width === size.height && size.width >= 128, label + ' must be a square PNG of at least 128 px.');
+}
+
+// A bundled skill must match the canonical one in this checkout, apart from line endings.
+export async function assertCanonicalSkill(entries, name) {
+  const path = `skills/${name}/SKILL.md`;
+  assert.ok(entries[path], path + ' is not in the bundle.');
+  assert.equal(text(entries[path]), text(await readFile(path)), name + ' differs from the canonical skill.');
 }

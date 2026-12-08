@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { pngSize, readBundle, text } from './read-bundle.mjs';
+import { productVersion } from './versions.mjs';
+import { PUBLIC_SKILLS as SKILLS, assertCanonicalSkill, assertSquareIcon, readBundle, text } from './read-bundle.mjs';
 
 // Validates the actual public-directory ZIP, not its inputs. OpenAI's portal refuses packages with apps references
 // or lifecycle hooks, and a skills-only package has no MCP server, viewer or runtime.
-const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+const version = await productVersion();
 const archive = resolve(process.argv[2] ?? 'artifacts/spectorque-codex-skills-' + version + '.zip');
 const bytes = await readFile(archive);
 assert.equal((await readFile(archive + '.sha256', 'utf8')).split(' ')[0], createHash('sha256').update(bytes).digest('hex'), 'The .sha256 file does not match the ZIP.');
 const entries = await readBundle(archive);
-const SKILLS = ['spec-author', 'spec-refine', 'spec-review'];
 const expected = ['.codex-plugin/plugin.json', 'LICENSE', 'NOTICE', 'assets/icon.png', ...SKILLS.map(name => `skills/${name}/SKILL.md`)].sort();
 assert.deepEqual(Object.keys(entries).sort(), expected, 'The ZIP must hold exactly the manifest, notices, icon and three skills.');
 
@@ -35,8 +35,7 @@ for (const field of ['logo', 'composerIcon']) {
   assert.match(ui[field], /^\.\/assets\//u, field);
   const image = entries[ui[field].slice(2)];
   assert.ok(image, field + ' is not in the ZIP.');
-  const size = pngSize(image);
-  assert.ok(size && size.width === size.height && size.width >= 128, field + ' must be a square PNG of at least 128 px.');
+  assertSquareIcon(image, field);
 }
 const translations = openai.publication?.translations ?? {};
 assert.ok(translations['es-ES'], 'Spanish listing text is missing.');
@@ -54,6 +53,6 @@ for (const name of SKILLS) {
   assert.ok(/^description: .{20,}$/mu.test(header), name + ' has no description.');
   assert.ok(/^compatibility: .+$/mu.test(header), name + ' does not say what needs the full installation.');
   assert.doesNotMatch(body, MCP_ONLY, name + ' depends on the viewer or on package files outside the ZIP.');
-  assert.equal(body, text(await readFile(`skills/${name}/SKILL.md`)), name + ' differs from the canonical skill.');
+  await assertCanonicalSkill(entries, name);
 }
 console.log(`Codex skills ZIP valid: ${Object.keys(entries).length} files, version ${version}, ${bytes.length} bytes.`);

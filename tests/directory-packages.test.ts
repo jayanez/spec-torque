@@ -48,7 +48,23 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
     await broken('icon', e => { e['assets/icon.png'] = Buffer.from('not a png'); }, /square PNG/u);
     await broken('subtitle', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].subtitle = 'x'.repeat(31); }), /at most 30 characters/u);
     await broken('prompts', e => manifest(e, m => { m.interface.defaultPrompt = ['a', 'b', 'c', 'd']; }), /defaultPrompt/u);
+    await broken('top-level-hooks', e => manifest(e, m => { m.hooks = './hooks/hooks.json'; }), /rejects hooks/u);
+    await broken('top-level-mcp', e => manifest(e, m => { m.mcpServers = './.mcp.json'; }), /rejects mcpServers/u);
+    await broken('credentials', e => manifest(e, m => { m.extensions['com.openai'].review = { test_credentials: 'x' }; }), /credentials/u);
+    await broken('onboarding', e => manifest(e, m => { m.extensions['com.openai'].onboardingSkill = './skills/spec-review/SKILL.md'; }), /onboarding skill/u);
+    await broken('no-spanish', e => manifest(e, m => { delete m.extensions['com.openai'].publication.translations['es-ES']; }), /Spanish listing text/u);
+    await broken('long-prompt', e => manifest(e, m => { m.interface.defaultPrompt = ['x'.repeat(129)]; }), /defaultPrompt/u);
+    await broken('no-capabilities', e => manifest(e, m => { m.interface.capabilities = []; }), /capabilities/u);
+    await broken('http-link', e => manifest(e, m => { m.interface.privacyPolicyURL = 'http://example.com/privacy'; }), /https/u);
+    await broken('multiline-subtitle', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].subtitle = 'a\nb'; }), /subtitle/u);
+    await broken('long-description', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].description = 'x'.repeat(4001); }), /description/u);
+    await broken('logo-outside-assets', e => manifest(e, m => { m.interface.logo = './icon.png'; }), /logo/u);
     await broken('version', e => manifest(e, m => { m.version = '0.0.0'; }), /0\.0\.0/u);
+    // The digest file is part of the contract.
+    await writeFile(join(scratch, 'digest.zip'), zipSync(original));
+    await writeFile(join(scratch, 'digest.zip.sha256'), '0'.repeat(64) + '  digest.zip\n');
+    const digest = run('scripts/verify-codex-skills-package.mjs', join(scratch, 'digest.zip'));
+    assert.notEqual(digest.status, 0);
   } finally { await rm(scratch, { recursive: true, force: true }); }
 });
 
@@ -89,6 +105,10 @@ test('the Claude bundle validator requires every referenced runtime, skill and a
       ['icon', 'assets/icon.png', /assets\/icon\.png/u],
       ['skill', 'skills/spec-review/SKILL.md', /spec-review/u],
       ['workbench', 'web-dist/index.html', /web-dist\/index\.html/u],
+      ['license', 'LICENSE', /LICENSE/u],
+      ['readme', 'README.md', /README\.md/u],
+      ['mcp-config', '.mcp.json', /\.mcp\.json/u],
+      ['hooks-module', 'hooks/register.js', /register\.js/u],
     ] as const) {
       const copy = join(scratch, name);
       await claudeBundle(copy);
@@ -97,5 +117,27 @@ test('the Claude bundle validator requires every referenced runtime, skill and a
       assert.notEqual(result.status, 0, name + ' passed');
       assert.match(problem(result), expected, name);
     }
+    const mutated = async (name: string, change: (root: string) => Promise<void>, expected: RegExp) => {
+      const copy = join(scratch, name);
+      await claudeBundle(copy);
+      await change(copy);
+      const result = run('scripts/verify-claude-package.mjs', copy);
+      assert.notEqual(result.status, 0, name + ' passed');
+      assert.match(problem(result), expected, name);
+    };
+    const editManifest = (change: (m: any) => void) => async (root: string) => {
+      const path = join(root, '.claude-plugin/plugin.json');
+      const m = JSON.parse(await readFile(path, 'utf8'));
+      change(m);
+      await writeFile(path, JSON.stringify(m));
+    };
+    await mutated('tests-inside', async root => { await mkdir(join(root, 'tests'), { recursive: true }); await writeFile(join(root, 'tests/pane.test.ts'), ''); }, /Tests and dependencies/u);
+    await mutated('extra-skill', async root => { await mkdir(join(root, 'skills/spec-view'), { recursive: true }); await writeFile(join(root, 'skills/spec-view/SKILL.md'), 'x'); }, /spec-view/u);
+    await mutated('version', editManifest(m => { m.version = '0.0.0'; }), /0\.0\.0/u);
+    await mutated('http-support', editManifest(m => { m.supportUrl = 'http://example.com'; }), /https/u);
+    await mutated('flat-icon', async root => { const icon = Buffer.from(await readFile('docs/assets/brand/icon-256.png')); icon.writeUInt32BE(100, 20); await writeFile(join(root, 'assets/icon.png'), icon); }, /square PNG/u);
+    await mutated('edited-skill', async root => { await writeFile(join(root, 'skills/spec-review/SKILL.md'), 'changed'); }, /differs from the canonical skill/u);
+    await mutated('hook-import', async root => { await writeFile(join(root, 'hooks/register.js'), 'const a = await import("../dist/missing.js");\n'); }, /missing\.js/u);
+    await mutated('no-hook-modules', async root => { await writeFile(join(root, 'hooks/hooks.json'), JSON.stringify({ modules: [] })); }, /names no module/u);
   } finally { await rm(scratch, { recursive: true, force: true }); }
 });

@@ -25,9 +25,7 @@ jobs:
       - run: npm run check
       - run: npm run package:codex
       - run: npm run verify:codex-package
-      - run: npm run package:codex-skills
-      - run: npm run verify:codex-skills
-      - run: npm run package:claude
+      - run: node scripts/package-claude.mjs
       - run: npm run verify:claude-package
       - run: node scripts/package-vscode.mjs
       - run: npm audit --audit-level=high

@@ -3,14 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
-import { pngSize, readBundle, text } from './read-bundle.mjs';
+import { productVersion } from './versions.mjs';
+import { PUBLIC_SKILLS, assertCanonicalSkill, assertSquareIcon, readBundle, text } from './read-bundle.mjs';
 
 // Validates what Anthropic would receive: the ZIP from package:claude or the extracted folder of a public tag.
 // Every runtime, skill and asset the manifest, MCP config and hooks module name must be inside it.
 // Pass --require-claude to fail instead of skipping the client's own validation when `claude` is not installed.
 const args = process.argv.slice(2);
 const requireClaude = args.includes('--require-claude');
-const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+const version = await productVersion();
 const target = resolve(args.find(arg => !arg.startsWith('--')) ?? 'artifacts/spectorque-claude-' + version + '.zip');
 const entries = await readBundle(target);
 const read = path => { assert.ok(entries[path], path + ' is not in the bundle.'); return text(entries[path]); };
@@ -26,40 +27,40 @@ for (const file of ['README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'we
 assert.ok(!Object.keys(entries).some(path => /(^|\/)(tests|node_modules|\.git)\//u.test(path)), 'Tests and dependencies stay out of the bundle.');
 
 // Listing assets: the icon the directory shows and the skills it advertises.
-const icon = pngSize(entries[insideBundle(manifest.icon)]);
-assert.ok(icon && icon.width === icon.height && icon.width >= 128, 'icon must be a square PNG of at least 128 px.');
+assertSquareIcon(entries[insideBundle(manifest.icon)], 'icon');
 for (const url of [manifest.documentationUrl, manifest.supportUrl, manifest.privacyPolicyUrl, manifest.homepage]) assert.match(url, /^https:\/\//u);
-const skills = [...new Set(Object.keys(entries).filter(path => /^skills\/[^/]+\/SKILL\.md$/u.test(path)).map(path => path.split('/')[1]))].sort();
-assert.deepEqual(skills, ['spec-author', 'spec-refine', 'spec-review']);
-for (const name of skills) assert.equal(read(`skills/${name}/SKILL.md`), text(await readFile(`skills/${name}/SKILL.md`)), name + ' differs from the canonical skill.');
-insideBundle(manifest.skills.replace(/\/$/u, '') + '/spec-review/SKILL.md');
+const skills = Object.keys(entries).filter(path => /^skills\/[^/]+\/SKILL\.md$/u.test(path)).map(path => path.split('/')[1]).sort();
+assert.deepEqual(skills, PUBLIC_SKILLS);
+for (const name of skills) await assertCanonicalSkill(entries, name);
+assert.equal(insideBundle(manifest.skills + '/' + PUBLIC_SKILLS[0] + '/SKILL.md'), `skills/${PUBLIC_SKILLS[0]}/SKILL.md`, 'plugin.json skills must point at the bundled skills folder.');
 
 // Runtime: the MCP server and the Mods hooks module with everything they load.
-const mcp = JSON.parse(read(manifest.mcpServers.replace(/^\.\//u, '')));
+const mcp = JSON.parse(read(insideBundle(manifest.mcpServers)));
 const servers = Object.values(mcp.mcpServers);
 assert.ok(servers.length > 0);
 for (const server of servers) {
   assert.equal(server.command, 'node');
-  const [entry] = server.args;
-  assert.ok(entry.startsWith('${CLAUDE_PLUGIN_ROOT}/'), 'MCP entry must be relative to the plugin root.');
-  insideBundle(entry.replace('${CLAUDE_PLUGIN_ROOT}/', ''));
+  const [mcpEntry] = server.args;
+  assert.ok(mcpEntry.startsWith('${CLAUDE_PLUGIN_ROOT}/'), 'MCP entry must be relative to the plugin root.');
+  insideBundle(mcpEntry.replace('${CLAUDE_PLUGIN_ROOT}/', ''));
 }
 const hooks = JSON.parse(read('hooks/hooks.json'));
+assert.ok(hooks.modules?.length > 0, 'hooks/hooks.json names no module.');
 for (const module of hooks.modules) {
   const path = insideBundle(module, 'hooks/hooks.json');
   const source = read(path);
-  // Static imports and `new URL('<relative>', import.meta.url)` are the only ways the module reaches another file.
-  const loaded = [...source.matchAll(/from '(\.[^']+)'/gu), ...source.matchAll(/new URL\('(\.[^']+)', import\.meta\.url\)/gu)].map(match => match[1]);
+  // Static and dynamic imports and `new URL('<relative>', import.meta.url)` are the ways the module reaches another file.
+  const loaded = [...source.matchAll(/(?:from|import\()\s*(['"])(\.[^'"]+)\1/gu), ...source.matchAll(/new URL\((['"])(\.[^'"]+)\1,\s*import\.meta\.url\)/gu)].map(match => match[2]);
   assert.ok(loaded.length > 0, path + ' loads nothing; the check would be vacuous.');
   for (const file of loaded) insideBundle(file, path);
 }
 
 // The catalog entry must describe this plugin and its tags must be searchable through the plugin's own keywords.
-const entry = JSON.parse(await readFile('.claude-plugin/marketplace.json', 'utf8')).plugins[0];
-assert.equal(entry.name, manifest.name);
-assert.equal(entry.displayName, manifest.displayName);
-assert.equal(entry.source.version, version);
-for (const tag of entry.tags) assert.ok(manifest.keywords.includes(tag), `catalog tag ${tag} is not a plugin keyword.`);
+const catalog = JSON.parse(await readFile('.claude-plugin/marketplace.json', 'utf8')).plugins[0];
+assert.equal(catalog.name, manifest.name);
+assert.equal(catalog.displayName, manifest.displayName);
+assert.equal(catalog.source.version, version);
+for (const tag of catalog.tags) assert.ok(manifest.keywords.includes(tag), `catalog tag ${tag} is not a plugin keyword.`);
 console.log(`Claude bundle valid: ${Object.keys(entries).length} files, version ${version}.`);
 
 // The client's own check, on a folder with only the bundle's files.
