@@ -42,7 +42,7 @@ Cada entrada nombra la página de documentación y la fecha en que se leyó (202
 
 - Pruebas: [`@vscode/test-electron`](https://code.visualstudio.com/api/working-with-extensions/continuous-integration) con `xvfb-run -a` en Linux, como muestra la documentación para GitHub Actions. El arnés instala el VSIX con la CLI del propio editor en un `--extensions-dir` nuevo, usa un `--user-data-dir` nuevo, desactiva telemetría y actualizaciones y nunca toca un perfil de usuario.
 - Confianza: la ejecución en Restricted Mode lanza directamente el punto de entrada de pruebas de extensión, porque test-electron 3.1.0 siempre pasa `--disable-workspace-trust` ([Workspace Trust](https://code.visualstudio.com/api/extension-guides/workspace-trust)).
-- Español: `--locale es` por sí solo deja `vscode.env.language` en `en`. El editor necesita el paquete de idioma español de Microsoft y solo registra un paquete instalado cuando arranca la interfaz por primera vez, así que el arnés instala el paquete, arranca una vez para registrarlo y después ejecuta el recorrido. La prueba comprueba `vscode.env.language === 'es'` y que el workbench se abre con `?lang=es`.
+- Español: `--locale es` por sí solo deja `vscode.env.language` en `en`. El editor necesita el paquete de idioma español de Microsoft y solo registra un paquete instalado cuando arranca la interfaz por primera vez, así que el arnés instala el paquete, arranca una vez para registrarlo y después ejecuta el recorrido. La prueba comprueba `vscode.env.language === 'es'`, que el workbench se abre con `?lang=es` y sus controles en español. Los avisos propios de la extensión para indicar una base ("Changed on this branch, against another base…", "Base branch or revision") están hoy en inglés en todos los idiomas; la ejecución en español los usa tal cual y no oculta esa carencia.
 - En un runner alojado, Linux necesita `--no-sandbox --disable-gpu --disable-dev-shm-usage` (`SPECTORQUE_VSCODE_ARGS`).
 
 ### Codex CLI y la extensión de Codex para IDE
@@ -101,7 +101,7 @@ node scripts/qualify-mcp-routes.mjs <claude|codex|gemini|opencode> /ruta/al/host
 CODEX_EXECUTABLE=/ruta/a/codex npm run qualify:codex
 ```
 
-La evidencia queda en las carpetas ignoradas `.spec-torque/vscode-run-<plataforma>-<arquitectura>-<idioma>[-restricted]` y `.spec-torque/mcp-route-<host>-<plataforma>-<arquitectura>`. Los workflows suben esas mismas carpetas como artefactos.
+La evidencia queda en las carpetas ignoradas `.spec-torque/vscode-run-<plataforma>-<arquitectura>-<idioma>[-restricted|-codex]` (con un `outcome.json` que indica si la ejecución pasó, también si falló) y `.spec-torque/mcp-route-<host>-<plataforma>-<arquitectura>`. Los workflows suben esas mismas carpetas como artefactos.
 
 Minutos de pago: ambos workflows usan runners estándar de Linux y macOS alojados en GitHub (sin runners grandes ni de Windows, sin secretos). Se ejecutan con `workflow_dispatch` y en pull requests que tocan sus propios archivos, la extensión, `fixtures/`, `src/` o `package*.json`.
 
@@ -132,7 +132,7 @@ Ejecútalas en un editor instalado en tu equipo. La base es determinista y no us
 | `lifecycle` | Vuelve a ejecutar el comando y cierra la pestaña. | Un solo panel; el puerto de loopback deja de escuchar al cerrar (`lsof -iTCP -sTCP:LISTEN` o equivalente). |
 | `restricted` | Abre el espacio en Restricted Mode (sin darle confianza). | El comando se bloquea y no se abre panel. |
 | `spanish` | Instala el paquete de idioma español del editor, cambia el idioma de la interfaz, reinicia y repite `render` y `evidence` con el fixture en español. | El workbench se abre en español con hallazgos en español. |
-| `no-model` | Confirma que lo anterior se hizo con el asistente sin sesión o inactivo. | No se envió ningún turno de modelo. |
+| `no-model` | Confirma que lo anterior se hizo con el asistente sin sesión o inactivo. | No se envió ningún turno de modelo durante esas comprobaciones (`assistant.baselineModelTurn` es false). |
 
 ### Comprobaciones del asistente por fila
 
@@ -154,9 +154,9 @@ node scripts/editor-evidence.mjs file cursor.json         # añade a docs/eviden
 node scripts/editor-evidence.mjs verify                   # comprueba la cadena
 ```
 
-El registro es de solo añadir: cada línea lleva el SHA-256 de la anterior, un id se registra una vez y un registro rechazado no cambia nada. `verify` detecta una línea anterior editada o eliminada; no ve la edición de la última línea, así que revisa el pull request que añade una. Usa `fail` y `not-run` con honestidad; un registro con fallos se registra igual.
+El registro es de solo añadir: cada línea lleva el SHA-256 de la anterior, un registro idéntico se registra una vez, una segunda ejecución el mismo día se numera (`-run2`) en vez de exigir una fecha falsa y un registro rechazado no cambia nada. `verify` falla ante un registro ausente o vacío y detecta una línea anterior editada, eliminada, reordenada o duplicada. Por sí solo no ve la edición de la última línea ni una cola recortada: `file` y `verify` imprimen el hash de cabecera y `verify --head <sha256>` con la cabecera de la rama base (o de la descripción del pull request) detecta ambas. Usa `fail` y `not-run` con honestidad; un registro con fallos se registra igual.
 
-Campos: `row`, `date`, `operator`, `evidenceClass` (`installed-editor`), `editor` (nombre, versión), `os`, `spectorque` (versión, `vsixSource`, `vsixSha256`, `commit`), `assistant` (nombre, versión, ruta, `authenticated`, `modelTurn`), `language`, `checks` (id, resultado `pass | fail | not-run | not-applicable`, lo observado) y `limits`.
+Campos: `row`, `date`, `operator`, `evidenceClass` (`installed-editor`), `editor` (nombre, versión), `os`, `spectorque` (versión, `vsixSource`, `vsixSha256`, `commit`), `assistant` (nombre, versión, ruta, `authenticated`, `modelTurn` del turno de traspaso, `baselineModelTurn` para cualquier turno durante la base), `language`, `checks` (id, resultado `pass | fail | not-run | not-applicable`, lo observado) y `limits`.
 
 ## Incidencias sucesoras
 

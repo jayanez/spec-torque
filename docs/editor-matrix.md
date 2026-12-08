@@ -42,7 +42,7 @@ Each entry names the documentation page and the date it was read (2026-12-08). T
 
 - Tests: [`@vscode/test-electron`](https://code.visualstudio.com/api/working-with-extensions/continuous-integration) with `xvfb-run -a` on Linux, as the documentation shows for GitHub Actions. The harness installs the VSIX with the editor's own CLI into a fresh `--extensions-dir`, uses a fresh `--user-data-dir`, disables telemetry and updates, and never touches a user profile.
 - Trust: the Restricted Mode run launches the extension-test entrypoint directly, because test-electron 3.1.0 always passes `--disable-workspace-trust` ([Workspace Trust](https://code.visualstudio.com/api/extension-guides/workspace-trust)).
-- Spanish: `--locale es` alone leaves `vscode.env.language` at `en`. The editor needs the Microsoft Spanish language pack, and it registers an installed pack only when the GUI first starts, so the harness installs the pack, launches once to register it, then runs the walkthrough. The test asserts `vscode.env.language === 'es'` and that the workbench opens with `?lang=es`.
+- Spanish: `--locale es` alone leaves `vscode.env.language` at `en`. The editor needs the Microsoft Spanish language pack, and it registers an installed pack only when the GUI first starts, so the harness installs the pack, launches once to register it, then runs the walkthrough. The test asserts `vscode.env.language === 'es'`, that the workbench opens with `?lang=es` and the Spanish controls. The extension's own prompts for a named base ("Changed on this branch, against another base…", "Base branch or revision") are English in every language today; the Spanish run drives them as written and does not hide that gap.
 - Linux needs `--no-sandbox --disable-gpu --disable-dev-shm-usage` on a hosted runner (`SPECTORQUE_VSCODE_ARGS`).
 
 ### Codex CLI and the Codex IDE extension
@@ -101,7 +101,7 @@ node scripts/qualify-mcp-routes.mjs <claude|codex|gemini|opencode> /path/to/host
 CODEX_EXECUTABLE=/path/to/codex npm run qualify:codex
 ```
 
-Evidence lands in ignored `.spec-torque/vscode-run-<platform>-<arch>-<language>[-restricted]` and `.spec-torque/mcp-route-<host>-<platform>-<arch>`. The workflows upload the same folders as artifacts.
+Evidence lands in ignored `.spec-torque/vscode-run-<platform>-<arch>-<language>[-restricted|-codex]` (with an `outcome.json` that says whether the run passed, kept for a failed run too) and `.spec-torque/mcp-route-<host>-<platform>-<arch>`. The workflows upload the same folders as artifacts.
 
 Paid minutes: both workflows use standard GitHub-hosted Linux and macOS runners (no larger and no Windows runners, no secrets). They run on `workflow_dispatch` and on pull requests that touch their own files, the extension, `fixtures/`, `src/` or `package*.json`.
 
@@ -132,7 +132,7 @@ Run these in an installed editor on your machine. The baseline is deterministic 
 | `lifecycle` | Reopen the command, then close the tab. | One panel only; the loopback port stops listening after the tab closes (`lsof -iTCP -sTCP:LISTEN` or the equivalent). |
 | `restricted` | Open the workspace in Restricted Mode (do not trust it). | The command is blocked and no panel opens. |
 | `spanish` | Install the editor's Spanish language pack, switch the display language, restart, repeat `render` and `evidence` on the Spanish fixture. | The workbench opens in Spanish with Spanish findings. |
-| `no-model` | Confirm the checks above ran with the assistant signed out or idle. | No model turn was submitted. |
+| `no-model` | Confirm the checks above ran with the assistant signed out or idle. | No model turn was submitted during them (`assistant.baselineModelTurn` is false). |
 
 ### Assistant checks per row
 
@@ -154,9 +154,9 @@ node scripts/editor-evidence.mjs file cursor.json         # appends to docs/evid
 node scripts/editor-evidence.mjs verify                   # checks the chain
 ```
 
-The log is append-only: each line carries the SHA-256 of the previous line, an id is filed once, and a refused record changes nothing. `verify` finds an edited or removed earlier line; it cannot see an edit to the last line, so review the pull request that adds one. Use `fail` and `not-run` honestly; a record with failures is filed like any other.
+The log is append-only: each line carries the SHA-256 of the previous line, an identical record is filed once, a second run on the same day is numbered (`-run2`) instead of needing a false date, and a refused record changes nothing. `verify` fails on a missing or empty log and finds an edited, removed, reordered or duplicated earlier line. It cannot see an edit of the last line or a cut tail by itself: `file` and `verify` print the head hash, and `verify --head <sha256>` with the head recorded in the base branch (or in the pull request description) catches both. Use `fail` and `not-run` honestly; a record with failures is filed like any other.
 
-Record fields: `row`, `date`, `operator`, `evidenceClass` (`installed-editor`), `editor` (name, version), `os`, `spectorque` (version, `vsixSource`, `vsixSha256`, `commit`), `assistant` (name, version, route, `authenticated`, `modelTurn`), `language`, `checks` (id, result `pass | fail | not-run | not-applicable`, what was observed) and `limits`.
+Record fields: `row`, `date`, `operator`, `evidenceClass` (`installed-editor`), `editor` (name, version), `os`, `spectorque` (version, `vsixSource`, `vsixSha256`, `commit`), `assistant` (name, version, route, `authenticated`, `modelTurn` for the handoff turn, `baselineModelTurn` for any turn during the baseline), `language`, `checks` (id, result `pass | fail | not-run | not-applicable`, what was observed) and `limits`.
 
 ## Successor issues
 
