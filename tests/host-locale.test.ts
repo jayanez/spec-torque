@@ -40,7 +40,7 @@ test('OpenCode and Pi: terminalSummary renders Spanish engine text, and English 
   assert.ok(spanish.some(line => line.startsWith('Hallazgo 1 de ') && line.endsWith(' · ' + presentation('es').findingText(finding))), spanish.join('\n'));
   assert.ok(spanish.some(line => line.startsWith('E1  Sin ambigüedad')), spanish.join('\n'));
   // Spanish titles are longer; the bars still start in one column.
-  const bars = spanish.filter(line => /^[A-Z]\d /.test(line)).map(line => line.search(/[●○]|no evaluada/));
+  const bars = spanish.filter(line => /^[A-Z]\d /.test(line)).map(line => line.search(/[▓█░]|no evaluada/));
   assert.equal(new Set(bars).size, 1, spanish.join('\n'));
   assert.ok(!spanish.join('\n').includes(finding.message));
   // A dimension this build does not name keeps its stored title.

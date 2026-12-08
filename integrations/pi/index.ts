@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import {
-  analyze, terminalSummary, dimensionsLine, titleLine, PRODUCT_VERSION, readWorkspaceArtifact, createProposal, applyWorkspaceProposal, contentHash, hostIndex, parseScopeArgs,
+  analyze, terminalSummary, titleLine, PRODUCT_VERSION, readWorkspaceArtifact, createProposal, applyWorkspaceProposal, contentHash, hostIndex, parseScopeArgs,
   defaultScope, readScope, scopeRequest, scopeLabel, scopeChoices, choiceScope, fitsReadLimit, presentation, systemLanguage, READ_LIMIT,
   type HostScope, type Language, type WorkspaceIndex,
 } from './runtime/integration.js';
@@ -43,7 +43,7 @@ export default function (pi: ExtensionAPI) {
     handler: async (args, ctx) => {
       // Pi has no locale API of its own: the system locale decides, and SPECTORQUE_LANGUAGE overrides it (#166).
       const language = systemLanguage();
-      const { LABELS, DISCLAIMER, summaryLine, scoreText, findingCard, findingChoice, findingText, findingSuggestion, replacementLabel, lastFinding, applyTo } = presentation(language);
+      const { LABELS, DISCLAIMER, summaryLine, dimensionLines, barLegend, scoreText, findingCard, findingChoice, findingText, findingSuggestion, replacementLabel, lastFinding, applyTo } = presentation(language);
       try {
         // The shared index lists the work tree's features without reading content.
         const index = await hostIndex(ctx.cwd);
@@ -65,9 +65,11 @@ export default function (pi: ExtensionAPI) {
         let report = await assess(index);
         // Title, scope, summary and dimensions, then the selected finding's card and the closing note.
         const showAssessment = (assessment: typeof report, card: string[] = []) => {
-          // Compact enough for Pi's widget height: one line of dimensions, as in the Claude pane and Codex.
+          // Pi shows at most 10 lines of a widget, so the ten segmented bars (#172) are a widget of their own and the legend takes
+          // the summary widget's old dimensions line.
+          ctx.ui.setWidget('spectorque-dimensions', dimensionLines(assessment));
           ctx.ui.setWidget('spectorque', [titleLine(PRODUCT_VERSION, assessment.name), 'Scope: ' + scopeLabel(selection, language), summaryLine(assessment),
-            dimensionsLine(assessment), ...(card.length ? ['', ...card] : []), DISCLAIMER]);
+            barLegend, ...(card.length ? ['', ...card] : []), DISCLAIMER]);
           ctx.ui.setStatus('spectorque', 'Specs: ' + scoreText(assessment));
         };
         // The last finding acted on, so Back to findings returns to the same scope and says where the reviewer was.

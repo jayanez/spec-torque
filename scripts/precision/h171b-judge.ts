@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { lineScope } from '../../src/core/artifacts.js';
 import type { Artifact, Assessment, Evidence, Finding, PracticeResult, Status } from '../../src/core/types.js';
+import { scoreUnder, totalUnder } from './rubric.js';
 
 type Doc = Pick<Artifact, 'path' | 'content' | 'role' | 'archived' | 'featureId'>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -79,7 +80,6 @@ export function admittedLines(docs: Doc[]): AdmittedLine[] {
 // ---- Judge -----------------------------------------------------------------------------------------------------
 const CHANGEABLE = new Set(['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2', 'P2.1', 'C1.1', 'C1.2']);
 const ADDABLE = new Set(['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 'E2.1.compound-obligation']);
-const credit = (s: Status) => s === 'supported' ? 1 : s === 'partial' ? 0.5 : 0;
 const whole = (f: Finding) => JSON.stringify({ ...f, id: undefined });
 const at = (e: Evidence) => `${e.path}:${e.line}`;
 /** The reason the engine derives from a status and its hits; a practice that stays unknown or not applicable keeps its reason. */
@@ -223,13 +223,13 @@ export function judge(before: Assessment, after: Assessment, docs: Doc[]): strin
   const applicable = after.practices.filter(p => p.status !== 'not_applicable');
   for (const d of after.dimensions) {
     const rows = applicable.filter(p => p.dimension === d.id), evaluated = rows.filter(p => p.status !== 'unknown');
-    const score = !rows.length || evaluated.length !== rows.length ? null : Math.round(3 * rows.reduce((n, p) => n + credit(p.status), 0) / rows.length);
+    const score = !rows.length || evaluated.length !== rows.length ? null : scoreUnder(after.rubricVersion, rows.map(p => p.status));
     const was = before.dimensions.find(x => x.id === d.id)!;
     if (d.score !== score || d.evaluated !== evaluated.length || d.applicable !== rows.length || d.title !== was.title || d.category !== was.category) bad(`dimension ${d.id}`);
   }
   const counted = (status: Status) => after.practices.filter(p => p.status === status).length;
   const s = after.summary;
-  const total = after.dimensions.every(d => d.score !== null) ? after.dimensions.reduce((n, d) => n + (d.score ?? 0), 0) : null;
+  const total = after.dimensions.every(d => d.score !== null) ? totalUnder(after.rubricVersion, after.dimensions.map(d => d.score ?? 0)) : null;
   if (s.supported !== counted('supported') || s.partial !== counted('partial') || s.missing !== counted('missing') || s.unknown !== counted('unknown') ||
     s.notApplicable !== counted('not_applicable') || s.maximum !== before.summary.maximum || s.score !== total || s.assessedDimensions !== after.dimensions.filter(d => d.score !== null).length) bad('summary');
   return violations;
