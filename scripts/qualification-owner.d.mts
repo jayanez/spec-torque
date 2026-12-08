@@ -7,3 +7,4 @@ export function checklist(rowId: string): string;
 export function validateOwnerEvidence(entry: unknown, options?: { now?: Date }): string[];
 export function verifyRecord(path: string): Promise<string[]>;
 export function fileEvidence(path: string, entry: unknown, options?: { now?: string }): Promise<OwnerEntry>;
+export function decodeText(bytes: Uint8Array): string;

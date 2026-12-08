@@ -65,6 +65,8 @@ export function fromNative(host, native) {
   }
   if (host === 'opencode') {
     const cases = ['en', 'es'].map(language => ({ name: `${language}: native TUI walkthrough`, status: passedOrFailed(native.results?.[language] === 'passed'), ...(native.results?.[language] === 'passed' ? {} : { reason: 'the walkthrough did not finish' }) }));
+    // A missing list is not an empty list: the script always writes it, so its absence fails the run.
+    if (!Array.isArray(native.blockedProxyDestinations)) cases.push({ name: 'no outbound HTTP(S) through the rejecting proxy', status: 'failed', reason: 'the script recorded no proxy observation' });
     const blocked = (native.blockedProxyDestinations ?? []).length;
     if (blocked) cases.push({ name: 'no outbound HTTP(S) through the rejecting proxy', status: 'failed', reason: `${blocked} destinations were attempted` });
     return {
@@ -81,17 +83,22 @@ export function fromNative(host, native) {
         return { name: `${r.language}: ${name}`, status: passedOrFailed(ok), ...(ok ? {} : { reason: 'not observed in the script\'s evidence' }) };
       }));
     if (host === 'codex-cli') for (const language of ['en', 'es']) if (!cases.some(c => c.name.startsWith(language + ':'))) cases.push({ name: `${language}: app-server walkthrough`, status: 'failed', reason: 'no result was recorded' });
-    if (native.inferenceRequests) cases.push({ name: 'no inference request reached the loopback model-provider trap', status: 'failed', reason: `${native.inferenceRequests} requests` });
+    if (typeof native.inferenceRequests !== 'number') cases.push({ name: 'no inference request reached the loopback model-provider trap', status: 'failed', reason: 'the script recorded no request count' });
+    else if (native.inferenceRequests) cases.push({ name: 'no inference request reached the loopback model-provider trap', status: 'failed', reason: `${native.inferenceRequests} requests` });
     return {
       ...base, client: { name: 'Codex CLI', version: versionOf(native.codex) }, packageSha256: native.sha256, packageFile: native.zip,
       profile: 'isolated', trust: 'trusted', trustDetail: 'projects marked trusted in an isolated CODEX_HOME', modelPrompts: native.inferenceRequests,
-      network: { boundary: 'loopback model-provider trap', observed: native.inferenceRequests ?? 0 }, ...claim(cases, cases.length ? 'passed' : 'failed'),
+      network: { boundary: 'loopback model-provider trap (observes; egress is not blocked by the OS)', observed: native.inferenceRequests ?? 0 },
+      // The install script records only the steps it finished, so its own verdict decides, not the case count.
+      ...claim(cases, host === 'codex-cli-install' ? (native.result === 'passed' ? 'passed' : 'failed') : (cases.length ? 'passed' : 'failed')), error: native.error,
     };
   }
-  if (host === 'vscode') {
-    const flags = [['panelRendered', 'webview renders the loopback workbench'], ['rejected', 'rejection'], ['applied', 'explicit approval writes the change'], ['staleRejected', 'stale source rejected and preserved'], ['exported', 'JSON export'], ['zipExported', 'ZIP export'], ['singletonPanel', 'repeated command reuses the panel'], ['serverStopped', 'closing the tab stops the listener'], ['changedSet', 'Changed on this branch'], ['changedBase', 'changed set against a named base'], ['uninstalled', 'uninstall removes the extension']];
-    const restricted = native.restrictedMode !== undefined;
-    const cases = restricted
+  if (host === 'vscode' || host === 'vscode-restricted') {
+    const flags = [['installedVsix', 'the installed VSIX is the extension under test'], ['panelRendered', 'webview renders the loopback workbench'], ['rejected', 'rejection'], ['applied', 'explicit approval writes the change'], ['staleRejected', 'stale source rejected and preserved'], ['exported', 'JSON export'], ['zipExported', 'ZIP export'], ['singletonPanel', 'repeated command reuses the panel'], ['serverStopped', 'closing the tab stops the listener'], ['changedSet', 'Changed on this branch'], ['changedBase', 'changed set against a named base'], ['uninstalled', 'uninstall removes the extension']];
+    // The host names the mode; evidence of the other mode is a failure, never a silent pass.
+    const restricted = host === 'vscode-restricted';
+    const modeMismatch = restricted ? native.restrictedMode === undefined : native.restrictedMode !== undefined;
+    const cases = modeMismatch ? [{ name: 'the evidence file belongs to this mode', status: 'failed', reason: restricted ? 'a trusted-run file was given for the restricted record' : 'a restricted-run file was given for the trusted record' }] : restricted
       ? [['restrictedMode', 'workspace is untrusted'], ['commandBlocked', 'the command is blocked'], ['noPanel', 'no SpecTorque tab opens']].map(([key, name]) => ({ name, status: passedOrFailed(native[key] === true), ...(native[key] === true ? {} : { reason: 'not observed' }) }))
       : flags.map(([key, name]) => ({ name, status: passedOrFailed(native[key] === true), ...(native[key] === true ? {} : { reason: 'not observed' }) }));
     return {
@@ -101,7 +108,8 @@ export function fromNative(host, native) {
     };
   }
   if (host === 'pi') {
-    const cases = (native.cases ?? []).map(c => ({ name: c.name, status: c.status ?? 'passed', ...(c.reason ? { reason: c.reason } : {}) }));
+    // A skipped terminal check would leave the asserted scenarios unobserved, so a skip fails the record.
+    const cases = (native.cases ?? []).map(c => (c.status === 'skipped' ? { name: c.name, status: 'failed', reason: `skipped (${c.reason ?? 'no reason'}), which leaves asserted scenarios unobserved` } : { name: c.name, status: c.status ?? 'passed', ...(c.reason ? { reason: c.reason } : {}) }));
     return {
       ...base, client: { name: 'Pi', version: native.pi }, packageSha256: native.package?.sha256, packageName: native.package?.name, packageVersion: native.package?.version,
       profile: 'isolated', trust: 'untrusted-and-trusted', trustDetail: '--no-approve and --approve are both exercised in an isolated agent directory', modelPrompts: 0,
@@ -175,7 +183,7 @@ export function validateRecord(record) {
   need(Boolean(HOSTS[record.host]), `host "${record.host}" is not a hosted-CI client`);
   need(record.os?.platform && record.os?.arch && record.os?.release, 'os needs platform, arch and release');
   need(Boolean(record.os?.runner), 'os.runner (the runner label) is required for a hosted record');
-  need(record.client?.name && record.client?.version, 'client needs a name and a version');
+  need(record.client?.name && (record.result === 'failed' || /\d+\.\d+/.test(record.client?.version ?? '')), 'client needs a name and a numeric version');
   need(record.result === 'failed' || DIGEST.test(record.package?.sha256 ?? ''), 'package digest must be a SHA-256 in hex');
   need(TRUST_MODES.includes(record.trust), `trust must be one of ${TRUST_MODES.join(', ')}`);
   need(PROFILE_MODES.includes(record.profile), `profile must be one of ${PROFILE_MODES.join(', ')}`);
@@ -263,6 +271,7 @@ export function factsFromEnvironment(environment, extra = {}) {
 async function record(options) {
   const host = options.get('host'), variant = options.get('variant');
   if (!host || !variant || !options.get('runner')) throw new Error('record needs --host, --variant and --runner.');
+  if (options.has('package') && !options.get('package')) throw new Error('--package was given an empty path (an unset variable?).');
   let native;
   const nativePath = options.get('native');
   if (nativePath) {
@@ -286,6 +295,9 @@ async function record(options) {
   await writeFile(`${stem}.md`, markdown);
   if (options.get('summary') && process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, markdown + '\n');
   console.log(`${evidence.client.name} ${evidence.client.version} ${evidence.os.platform}/${evidence.os.arch}: ${evidence.result}, ${evidence.cases.length} cases, ${stem}.json`);
+  // The record is written first so that a failure is evidence, then the step fails with it: a client script that exited
+  // 0 with deficient evidence must not leave a green job beside a failed record.
+  if (evidence.result !== 'passed') throw new Error(`The ${host} run for ${variant} is recorded as failed.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

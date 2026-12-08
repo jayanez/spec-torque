@@ -451,7 +451,7 @@ try {
     } finally { await chmod(join(unreadable, 'specs/booking/spec.md'), 0o644); }
     record('unreadable source reports the read failure');
   } else {
-    record('unreadable source reports the read failure: skipped on Windows', { skipped: true, reason: 'chmod 000 cannot make a file unreadable to its owner on Windows' });
+    record('unreadable source reports the read failure', { skipped: true, reason: 'chmod 000 cannot make a file unreadable to its owner on Windows' });
   }
 
   const noNode = join(scratch, 'no-node');

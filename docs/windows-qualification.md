@@ -92,7 +92,7 @@ Generated from `scripts/qualification-data.mjs` (`node scripts/qualification-evi
 | `cursor-win32-arm64` | Inaccessible | none | none | As `cursor-win32-x64`. |
 | `vscode-installer-win32-arm64` | Inaccessible | none | none | As `vscode-installer-win32-x64`. |
 
-Known limits that are not rows: the Windows firewall rule used for Claude Code and OpenCode blocks the client executable, not the Node.js children it starts; the Codex and VS Code jobs observe egress through a loopback model-provider trap and do not enforce it at the OS layer; terminal clients run in a pseudo-terminal, not in a human-operated Windows Terminal; no screen-reader or other assistive-technology check is made.
+Known limits that are not rows: the Windows firewall rule used for Claude Code and OpenCode blocks the client executable, not the Node.js children it starts; the Codex and VS Code jobs observe egress through a loopback model-provider trap and do not enforce it at the OS layer; terminal clients run in a pseudo-terminal, not in a human-operated Windows Terminal; no screen-reader or other assistive-technology check is made; the record states `emulated` when Node.js does not match the runner architecture but does not refuse it; the fixture list of a record is passed by the workflow, not read back from what the script copied; and the hash chain of the owner record detects an edited, deleted or reordered line, not the removal of its newest lines, so review the appended lines in the pull request.
 
 ## Owner-run rows
 

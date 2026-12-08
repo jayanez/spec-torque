@@ -20,7 +20,7 @@ const pty = ptyPath && createRequire(import.meta.url)(resolve(ptyPath));
 const scratch = await mkdtemp(join(tmpdir(), 'spectorque-pi-'));
 // Native evidence for scripts/qualification-evidence.mjs (#34): one case per verified step.
 const native = { node: process.version, platform: `${process.platform}/${process.arch}`, package: {}, cases: [], result: 'failed' };
-const record = (name, extra = {}) => { native.cases.push({ name, ...extra }); console.log((extra.status === 'skipped' ? '- ' : '✓ ') + name); };
+const record = (name, details = {}) => { native.cases.push({ name, ...details }); console.log((details.status === 'skipped' ? '- ' : '✓ ') + name); };
 
 function isolatedEnv(agent) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
@@ -154,7 +154,7 @@ try {
     native.pi = runPi(scratch, scratch, ['--version']).stdout.trim();
     native.package.name = manifest.name;
     native.package.version = manifest.version;
-    console.log(`Pi ${native.pi} /${manifest.name}@${manifest.version} / Node ${process.version} / ${process.platform}/${process.arch}`);
+    console.log(`Pi ${native.pi} / ${manifest.name}@${manifest.version} / Node ${process.version} / ${process.platform}/${process.arch}`);
   }
   for (const language of ['en', 'es']) {
     const workspace = join(scratch, language);

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { DESKTOP_HOSTS, MATRIX } from '../scripts/qualification-data.mjs';
-import { checklist, fileEvidence, template, validateOwnerEvidence, verifyRecord } from '../scripts/qualification-owner.mjs';
+import { checklist, decodeText, fileEvidence, template, validateOwnerEvidence, verifyRecord } from '../scripts/qualification-owner.mjs';
 
 const sha = 'b'.repeat(64);
 const rows = MATRIX.filter(row => row.status === 'owner-run');
@@ -184,5 +184,86 @@ test('the command line prints a checklist, validates a pasted file and files it'
     assert.equal(filed.status, 0, filed.stderr);
     assert.match(filed.stdout, /sequence 1/);
     assert.equal(run('verify', '--record', record).status, 0);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+// Findings of the pre-PR review: the record must survive a Windows clone and PowerShell's habits.
+test('the chain survives line-ending conversion and an upper-case hash from Get-FileHash is accepted', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'stq-owner-'));
+  try {
+    const file = join(dir, 'record.jsonl');
+    const upper = entry('claude-desktop-win32-x64', { package: { name: 'spectorque-claude-0.3.2.zip', sha256: 'ABCDEF0123456789'.repeat(4) } });
+    const first = await fileEvidence(file, upper, { now: '2026-12-01T10:00:00.000Z' });
+    assert.equal(first.entry.package.sha256, 'abcdef0123456789'.repeat(4), 'stored in lower case');
+    await fileEvidence(file, entry('codex-desktop-win32-x64', { observedAt: '2026-12-02' }), { now: '2026-12-02T10:00:00.000Z' });
+    const text = await readFile(file, 'utf8');
+    await writeFile(file, text.replaceAll('\n', '\r\n'));
+    assert.deepEqual(await verifyRecord(file), [], 'a CRLF checkout is the same record');
+    await fileEvidence(file, entry('codex-desktop-win32-arm64', { observedAt: '2026-12-03' }), { now: '2026-12-03T10:00:00.000Z' });
+    assert.deepEqual(await verifyRecord(file), []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('an edit to the last line, a deleted middle line and a swapped pair are all detected', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'stq-owner-'));
+  try {
+    const file = join(dir, 'record.jsonl');
+    for (const [i, id] of ['claude-desktop-win32-x64', 'codex-desktop-win32-x64', 'claude-desktop-win32-arm64'].entries()) {
+      await fileEvidence(file, entry(id, { observedAt: `2026-12-0${i + 1}` }), { now: `2026-12-0${i + 1}T10:00:00.000Z` });
+    }
+    const lines = (await readFile(file, 'utf8')).trimEnd().split('\n');
+    await writeFile(file, [lines[0], lines[1], lines[2].replace('"modelTurns":2', '"modelTurns":9')].join('\n') + '\n');
+    assert.ok((await verifyRecord(file)).some(p => /line 3 was changed/.test(p)), 'the last line carries its own digest');
+    await writeFile(file, [lines[0], lines[2]].join('\n') + '\n');
+    assert.ok((await verifyRecord(file)).some(p => /line 2/.test(p)), 'a deleted middle line');
+    await writeFile(file, [lines[1], lines[0], lines[2]].join('\n') + '\n');
+    assert.ok((await verifyRecord(file)).length > 0, 'swapped lines');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('two concurrent filings cannot both take the same sequence number', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'stq-owner-'));
+  try {
+    const file = join(dir, 'record.jsonl');
+    const results = await Promise.allSettled([
+      fileEvidence(file, entry('claude-desktop-win32-x64'), { now: '2026-12-01T10:00:00.000Z' }),
+      fileEvidence(file, entry('codex-desktop-win32-x64', { observedAt: '2026-12-02' }), { now: '2026-12-02T10:00:00.000Z' }),
+    ]);
+    assert.ok(results.some(r => r.status === 'fulfilled'));
+    assert.deepEqual(await verifyRecord(file), []);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('a pasted file from Windows PowerShell is decoded, and bad dates and wider credentials are refused', () => {
+  const text = JSON.stringify({ a: 1 });
+  assert.equal(decodeText(Buffer.from('﻿' + text, 'utf8')), text, 'UTF-8 with a byte-order mark');
+  assert.equal(decodeText(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')])), text, 'UTF-16LE as `>` writes it in Windows PowerShell 5.1');
+  assert.ok(validateOwnerEvidence(entry('claude-desktop-win32-x64', { observedAt: '2026-02-31' })).some(p => /calendar/.test(p)));
+  for (const secret of ['github_pat_11ABCDEFG0123456789abcdef', 'sk_live_abcdefghijklmnop1234', 'password=hunter2hunter2', 'https://user:secret@example.com/x', 'Authorization: Basic dXNlcjpwYXNzd29yZA==', 'AccountKey=abcdefghijklmnopqrstuvwxyz']) {
+    const cases = entry('claude-desktop-win32-x64').cases.map((c: object, i: number) => (i === 0 ? { ...c, note: secret } : c));
+    assert.ok(validateOwnerEvidence(entry('claude-desktop-win32-x64', { cases })).some(p => /credential/i.test(p)), secret);
+  }
+  assert.ok(validateOwnerEvidence(entry('claude-desktop-win32-x64', { 'sk-ant-api03-abcdefghijklmnopqrstuvwx': 'x' })).some(p => /credential/i.test(p)), 'keys are scanned too');
+  const plain = entry('claude-desktop-win32-x64').cases.map((c: object, i: number) => (i === 0 ? { ...c, note: 'Bearer of bad news; sk-learn is not a key; the token expired dialog was shown' } : c));
+  assert.deepEqual(validateOwnerEvidence(entry('claude-desktop-win32-x64', { cases: plain })), []);
+});
+
+test('the command line fails loudly on a missing value, a damaged record and unreadable input', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'stq-owner-'));
+  try {
+    const run = (...args: string[]) => spawnSync(process.execPath, ['scripts/qualification-owner.mjs', ...args], { encoding: 'utf8' });
+    assert.match(run('file', 'x.json', '--record').stderr, /needs a value/);
+    const bad = join(dir, 'bad.json');
+    await writeFile(bad, '{ nope');
+    assert.match(run('file', bad, '--record', join(dir, 'r.jsonl')).stderr, /not JSON/);
+    const record = join(dir, 'r.jsonl');
+    const pasted = join(dir, 'ok.json');
+    await writeFile(pasted, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(JSON.stringify(entry('claude-desktop-win32-x64')), 'utf16le')]));
+    assert.equal(run('file', pasted, '--record', record).status, 0, 'a UTF-16 file from PowerShell is accepted');
+    assert.match(run('file', pasted, '--record', record).stderr, /already filed/);
+    await writeFile(record, (await readFile(record, 'utf8')).replace('"modelTurns":2', '"modelTurns":7'));
+    const verified = run('verify', '--record', record);
+    assert.equal(verified.status, 1);
+    assert.match(verified.stderr, /not intact/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

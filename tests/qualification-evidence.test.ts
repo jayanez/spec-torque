@@ -124,7 +124,7 @@ test('adapters read each client script\'s own evidence', () => {
   const incomplete = fromNative('vscode', { vscode: '1.147.0', platform: 'win32', panelRendered: true, rejected: false });
   assert.equal(incomplete.result, 'failed');
 
-  const restricted = fromNative('vscode', { vscode: '1.147.0', platform: 'win32', restrictedMode: true, commandBlocked: true, noPanel: true });
+  const restricted = fromNative('vscode-restricted', { vscode: '1.147.0', platform: 'win32', restrictedMode: true, commandBlocked: true, noPanel: true });
   assert.equal(restricted.trust, 'restricted');
   assert.equal(restricted.result, 'passed');
 
@@ -160,7 +160,7 @@ test('the Markdown summary shows the record and escapes table cells', () => {
   assert.match(text, new RegExp(sha));
   assert.match(text, /POSIX permissions cannot be set on Windows/);
   assert.match(text, /windows-latest/);
-  assert.match(text, /not-asserted|not-applicable|passed/);
+  assert.match(text, /\| Trust denial \| not-covered \|/);
 });
 
 test('fixture digests follow the bytes and not the order of discovery', async () => {
@@ -237,7 +237,8 @@ test('the command line writes JSON and Markdown, appends the job summary and nev
     assert.match(await readFile(summary, 'utf8'), /Claude Code 2\.1\.311/);
 
     const missing = run('--host', 'claude-code', '--variant', 'win32-arm64', '--runner', 'windows-11-arm', '--native', join(dir, 'absent.json'), '--fixtures', 'en-draft');
-    assert.equal(missing.status, 0, 'the failing client step already failed the job; the record only states it');
+    assert.equal(missing.status, 1, 'a failed record is written, then the step fails with it');
+    assert.match(missing.stderr, /recorded as failed/);
     assert.equal(JSON.parse(await readFile(join(dir, 'out/claude-code-win32-arm64.json'), 'utf8')).result, 'failed');
 
     const mismatch = run('--host', 'claude-code', '--variant', 'win32-x64', '--runner', 'windows-latest', '--native', native, '--package', native, '--fixtures', 'en-draft');
@@ -245,5 +246,72 @@ test('the command line writes JSON and Markdown, appends the job summary and nev
     assert.match(mismatch.stderr, /digest/i);
     const unknown = run('--host', 'emacs', '--variant', 'win32-x64', '--runner', 'windows-latest', '--native', native);
     assert.notEqual(unknown.status, 0);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+// Findings of the pre-PR review: a record must not read as passed when the run did not observe something.
+test('a restricted VS Code record goes through the same builder and the mode follows the host', () => {
+  const restrictedNative = { vscode: '1.149.0', platform: 'win32', restrictedMode: true, commandBlocked: true, noPanel: true, sha256: sha };
+  const record = buildRecord(input('vscode-restricted', restrictedNative));
+  assert.equal(record.result, 'passed');
+  assert.equal(record.trust, 'restricted');
+  assert.equal(record.scenarios['trust-denial'].status, 'passed');
+  assert.equal(record.scenarios.exports.status, 'not-applicable');
+  assert.deepEqual(validateRecord(record), []);
+  // Evidence of the other mode is a failure, in both directions.
+  assert.equal(buildRecord(input('vscode', restrictedNative)).result, 'failed');
+  const trustedNative = { vscode: '1.149.0', platform: 'win32', installedVsix: true, panelRendered: true, rejected: true, applied: true, staleRejected: true, exported: true, zipExported: true, singletonPanel: true, serverStopped: true, changedSet: true, changedBase: true, uninstalled: true, sha256: sha };
+  assert.equal(buildRecord(input('vscode', trustedNative)).result, 'passed');
+  assert.equal(buildRecord(input('vscode-restricted', trustedNative)).result, 'failed');
+  assert.equal(buildRecord(input('vscode', { ...trustedNative, installedVsix: false })).result, 'failed');
+});
+
+test('the Codex install record follows the script\'s verdict and error, not the number of cases it reached', () => {
+  const base = { codex: 'codex-cli 0.170.0', platform: 'win32/x64', cases: [{ name: 'install' }] };
+  const partial = buildRecord(input('codex-cli-install', { ...base, inferenceRequests: 0, result: 'failed', error: 'boom' }, { packageSha256: sha }));
+  assert.equal(partial.result, 'failed');
+  assert.equal(partial.error, 'boom');
+  assert.equal(partial.scenarios.uninstall.status, 'failed');
+  assert.equal(buildRecord(input('codex-cli-install', { ...base, inferenceRequests: 0, result: 'passed' }, { packageSha256: sha })).result, 'passed');
+  assert.equal(buildRecord(input('codex-cli-install', { ...base, result: 'passed' }, { packageSha256: sha })).result, 'failed', 'a missing request count is not zero requests');
+  assert.equal(buildRecord(input('codex-cli-install', { ...base, inferenceRequests: 2, result: 'passed' }, { packageSha256: sha })).result, 'failed');
+});
+
+test('a skipped Pi terminal check fails the record, and a missing proxy observation fails OpenCode', () => {
+  const pi = { pi: '1.5.2', package: { name: 'pi-spectorque', version: '0.3.2', sha256: sha }, platform: 'win32/x64', result: 'passed' };
+  const skipped = buildRecord(input('pi', { ...pi, cases: [{ name: 'en/text' }, { name: 'en/terminal', status: 'skipped', reason: 'no --terminal-driver was supplied' }] }));
+  assert.equal(skipped.result, 'failed');
+  assert.match(skipped.cases[1].reason, /unobserved/);
+  const opencode = { sha256: sha, opencode: 'opencode v2.1.4', platform: 'win32', results: { en: 'passed', es: 'passed' }, networkBoundary: 'windows-firewall' };
+  assert.equal(buildRecord(input('opencode', opencode)).result, 'failed');
+  assert.equal(buildRecord(input('opencode', { ...opencode, blockedProxyDestinations: [] })).result, 'passed');
+  assert.equal(buildRecord(input('opencode', { ...opencode, blockedProxyDestinations: ['CONNECT example.com:443'] })).result, 'failed');
+});
+
+test('every automated row has a record step for its host in its workflow, and no workflow records an unknown host', () => {
+  for (const row of MATRIX.filter(r => r.status === 'ci-automated')) {
+    const workflow = readFileSync(resolve('.github/workflows', row.workflow!), 'utf8');
+    assert.ok(workflow.includes(`record --host ${row.host} `), `${row.id}: ${row.workflow} records ${row.host}`);
+  }
+  const known = new Set(MATRIX.map(r => r.host));
+  for (const file of ['qualify-claude.yml', 'qualify-opencode.yml', 'qualify-pi.yml', 'qualify-windows.yml']) {
+    for (const [, host] of readFileSync(resolve('.github/workflows', file), 'utf8').matchAll(/record --host (\S+)/g)) assert.ok(known.has(host), `${file}: ${host}`);
+  }
+});
+
+test('an unreadable native file, an empty package path and an unknown fixture are refused rather than guessed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'stq-evidence-'));
+  try {
+    const bad = join(dir, 'bad.json');
+    await writeFile(bad, '{ not json');
+    const run = (...args: string[]) => spawnSync(process.execPath, ['scripts/qualification-evidence.mjs', 'record', '--out', join(dir, 'out'), '--host', 'claude-code', '--variant', 'win32-x64', '--runner', 'windows-latest', '--fixtures', 'en-draft', ...args], { encoding: 'utf8', env: { ...process.env, GITHUB_RUN_ID: '1' } });
+    const unreadable = run('--native', bad);
+    assert.equal(unreadable.status, 1);
+    assert.match(unreadable.stderr, /unreadable/);
+    const empty = run('--native', bad, '--package', '');
+    assert.equal(empty.status, 1);
+    assert.match(empty.stderr, /empty path/);
+    assert.match(run('--native', join(dir, 'absent.json'), '--fixtures', 'no-such-fixture').stderr, /Unknown fixture/);
+    assert.match(spawnSync(process.execPath, ['scripts/qualification-evidence.mjs', 'matrix'], { encoding: 'utf8' }).stdout, /codex-desktop-win32-x64/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
