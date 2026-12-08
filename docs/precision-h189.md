@@ -160,3 +160,53 @@ claude plugin test integrations/claude
   amendment that reports both runs; the gate row keeps the frozen harness's result.
 
 ## Amendments
+
+### Amendment H189-1 (2026-12-08): power check, the run and two candidate deviations
+
+**Status: recorded after the gates ran on the candidate `288ca4f`.** It changes no rule, prediction or gate.
+
+**Freeze.** Frozen in `769d265` on B189 = `7729904`. H173 stopped at its gate 1, so the draft's range twins (which needed H173) were
+dropped before the freeze; 24 twins remain. The folder of `umyunsang/UMMAYA` in `roots-h94/` holds no fetched commit (Amendment H171b-2)
+and is not a root, so the root set is 250 roots.
+
+**Power check** (`h189-judge.ts power --baseline 7729904`, B189 only; started at the freeze, while the candidate was being written; its
+counts depend on B189 alone): 250 roots, 11,750 features, 273 features with an `I2.3.undefined-reference`, 3,268 such references, **1,203**
+of them with an ID the judge sees defined outside the scope. Development roots: 210 features, 11 with one, 26 references, 15 defined
+outside.
+
+**Candidate.** `bc6a0ab` (engine 0.1.29), then the review fixes `b29583b` and `288ca4f`, which the gates below ran on:
+- `b29583b` (independent engine review, silent-failure review): the node layer classified outside documents without the work tree's
+  discovery options, so a definition under a folder declared in `.spectorque.json` (`specs.folders`) was missed by the CLI, MCP and the
+  workbench but found by `selectFeature`. Fixed (`classifyArtifact(…, workspace)`), with a test; a document gone at any step of its read
+  is skipped like one gone since indexing; outside IDs are compared upper-cased; the Spanish text says `alcance`, as the catalog does.
+- `288ca4f` (`/simplify`): one bounded read (`boundedRead`, `SIZE_LIMIT`) for scope and outside documents; outside documents keep only
+  their definitions as they are read; CLI and MCP discovery do not read outside documents (`outside: false`); `analyze` alone orders
+  outside lists.
+
+**Deviations from the frozen [Candidate](#candidate) section** (no rule, prediction or gate changes): `selectFeature` moved from
+`src/core/artifacts.ts` to `src/core/analyze.ts`, because the definitions it lists are read by `analyze.ts`, which imports
+`artifacts.ts` (an import cycle otherwise); `core.ts` and `integration.ts` still export it. `DiscoveryScope` and `ScopeRequest` gain an
+optional `outside` (default on) so that discovery reads no outside document.
+
+**Gates.**
+
+| Gate | Result |
+|---|---|
+| 1. Twins | holds: the candidate meets 24 of 24 both ways (node layer and core); B189 meets exactly the 16 controls and limits and fails the 8 targets (`SPECTORQUE_H189_BASELINE=1` on a `7729904` worktree); the judge's own tests pass; the parity case (CLI, MCP, the bound workspace, `selectFeature` on a whole set, the workbench's `/api/workspace`) agrees; `npm run check`, `npm run package:integrations` and `claude plugin test integrations/claude` (25 pass) pass |
+| 2. History | holds: `corpus:report -- --baseline 7729904` 0 of 36 observations and 0 of 220 metric groups changed; `replay.ts synthetic` 0 changed rows, 0 regressions (the two `fence-indented-four` oracle disagreements are B189's, as recorded in H176) |
+| 3. Roots | holds: 250 roots, 11,750 features (none over the limits), **0 violations**; 273 features with an undefined reference, 196 changed, **870** references replaced by `I2.3.defined-outside-scope` in 39 roots (277, 226 and 116 in the three largest). Development roots: 210 features, 10 changed, 15 replaced, 0 violations |
+| 4. Evidence | holds: 0 invalid evidence items in the candidate |
+
+**Counts of prediction 4.** 333 undefined references stay undefined although the judge's grammar sees a defining line outside (3 roots:
+266, 40, 27): every one is an `R-` ID on a modal-less spec line (`- **R-09 (the cold-stage mutant)**: tested at…`), which the engine does
+not admit as a requirement line and so does not read as a definition in a scope either. 9 locations are not the first the judge sees: 8
+whose first judge line is an `R-` risk item without a modal (`- **R-2 (MEDIUM)**: …`) and 1 whose first judge line is an indented
+continuation (`     FR-021 specifies …`); in each the engine names its first admitted definition.
+
+**Cost.** On a synthetic work tree of 3,000 features, `analyze --feature` takes 0.86 s instead of 0.53 s (the outside read is linear in
+the number of active specifications outside the scope).
+
+**Rebase before the PR.** `develop` moved to `1cd9797` after the run: the H173 stop record and the revert of its candidate (#219), and the
+#188 recognized-markers label (#215, presentation only). Between B189 and `1cd9797` no engine file changed (`src/core/analyze.ts`,
+`src/core/artifacts.ts`, `src/node/` are identical), so the comparator stays B189, as the frozen [Baseline engine](#baseline-engine) section
+states for a docs-only H173 record; `npm run check` was re-run on the rebased branch.
