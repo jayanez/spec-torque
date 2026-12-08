@@ -6,7 +6,7 @@ owner decision 2026-12-01). Method: [precision replay](precision-replay.md) (#39
 #189). Follows [H173](precision-h173.md), which failed gate 1 on its own twins and stopped (owner decision 2026-12-08: accept the
 stop and run H173a).
 
-**Status: frozen on 2026-12-08, on baseline B173a and before the candidate exists.** Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated
+**Status: frozen on 2026-12-08, on baseline B173a and before the candidate exists.** Measured on 2026-12-08: **fails gate 1; reverted and stopped** ([decision](precision-decisions.md#h173a-id-ranges-resolve-every-id-they-cover-second-attempt--fails-gate-1-reverted-and-stopped-owner-decision-h173b-follows)); H173b follows. Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated
 amendments; a gate's row keeps the result of the frozen harness.
 
 Scope bounds: `develop` only, for 0.4.0 (not part of the 0.3.2 pilot candidate). The only model calls this page plans are the two
@@ -234,3 +234,24 @@ B173a gives an unresolved, unqualified reference": an `I2.3.undefined-reference`
 An added unresolved entry may bring either; the allowed removal (an ID inside a range qualified by another `SPEC-<n>`) covers
 either. The twins have no definition outside their scope and are unchanged. The judge's check takes both codes
 (`unresolvedFinding` in `h173a-judge.ts`) and `tests/precision-h173a.test.ts` adds the case; nothing else in the harness changes.
+
+### Amendment H173a-3 (2026-12-08): the run, and the stop
+
+**Status: recorded after gates 1 and 2 ran on the candidate `f6d0d5f` (engine 0.1.30).** It changes no rule, prediction, gate,
+threshold, seed or label.
+
+- **Gate 1 fails.** The candidate meets all 36 twins, B173a meets exactly the 18 controls and limits, and the judge on the twins finds
+  **0 violations**; `npm run package:integrations` and `claude plugin test integrations/claude` (25 pass) pass. But `npm run check`
+  fails 4 tests. One is the README engine badge, which a landing candidate updates. The other three are **earlier tests that encode
+  the limit H173a removes**, and prediction 1c ("every earlier twin and test is unchanged") lists no exception:
+  - `tests/definitions.test.ts`, H9: `Implements REQ-001-REQ-003.` now also reports `REQ-002` undefined;
+  - `fixtures/precision/h171-pairs.json` and `h171a-pairs.json`, `range-end-undefined-en` and `-es`: `FR-001-FR-003` (`RF-001-RF-003`)
+    now also reports `FR-002` (`RF-002`). Their notes say "the inside is not expanded (ranges: #173)".
+- **Gate 2 holds:** `npm run corpus:report -- --baseline 9c91591`: 0 of 36 observations and 0 of 220 metric groups changed;
+  `replay.ts synthetic`: 0 rows changed, 0 regressions.
+- **Not run.** The power check and the gate 3 root scans were started and stopped before any output was read (the owner chose to stop
+  before they finished), so the roots stay unseen for H173b. Gates 4 and 5: no packet was built and no model call was made.
+- The candidate is reverted in `1ec0d7a`; `ENGINE_VERSION` stays 0.1.29. The H173a twin expectations run only on request from then on.
+- **Owner decision (2026-12-08, asked in the orchestrating session):** stop (option A, strict) rather than amend prediction 1c after the
+  candidate; H173b re-registers with prediction 1c listing exactly those three expectations as changing by design.
+
