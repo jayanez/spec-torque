@@ -55,8 +55,12 @@ classification:
 - every root of `fixtures/calibration` (36) and each of its features (39);
 - every golden set built by `tests/golden-support.ts` (20).
 
-That is 95 scopes at the time of drafting. The issue names 84 fixture scopes; the set is recorded here and the count at
-freeze in the amendment.
+That is 95 scopes (75 calibration + 20 golden) at the time of drafting; the count at freeze goes in the amendment.
+
+**Why not 84.** The issue's "84 fixture scopes" was its author's count when #172 was written, not a defined set: no
+script, fixture list or document in the repository yields 84 (the orchestrator confirmed this on 2026-12-08). This page
+pre-registers the set the judge actually reads, above, so the gate is reproducible; the done-when criterion "the fixture
+scopes show only the predicted score changes" is judged on these 95.
 
 ## Gates (all must hold to land)
 
