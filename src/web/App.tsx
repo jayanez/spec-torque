@@ -4,7 +4,8 @@ import type { Clarification } from '../core.js';
 import type { ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
 import { api, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
-import { listFeatures, samePaths, selectFeature } from '../core/artifacts.js';
+import { inFeatureScope, listFeatures, samePaths } from '../core/artifacts.js';
+import { selectFeature } from '../core/analyze.js';
 import { languageParam, LanguageToggle } from './LanguageToggle.js';
 import { label, t, type MessageKey } from '../core/i18n.js';
 import { PanelResizer, PanelToggle, usePanelLayout } from './Panels.js';
@@ -162,7 +163,7 @@ export function App() {
   }
   function changeFeature(next: string | null) {
     if (!discardWording()) return;
-    const artifacts = selectFeature(set, next).artifacts;
+    const artifacts = next === null ? set.artifacts : set.artifacts.filter(a => inFeatureScope(a, next));
     setFeature(next);
     setSelected(artifacts.some(item => item.path === selected) ? selected : firstSource(artifacts));
     setFinding(undefined);
@@ -216,7 +217,7 @@ export function App() {
         if (previous) markWritten(path, previous.content);
       }
       if (currentSet.current !== initial) throw new InterfaceError('ui.app.changedReload');
-      const artifacts = selectFeature(entry.set, feature).artifacts;
+      const artifacts = feature === null ? entry.set.artifacts : entry.set.artifacts.filter(a => inFeatureScope(a, feature));
       replaceSet(entry.set); setSelected(artifacts.some(item => item.path === selected) ? selected : artifacts[0]?.path ?? '');
       setUndo(h => h.slice(0, -1)); setFinding(undefined); setError(undefined); setFocusAfterMutation(true);
       setStatus('ui.app.undone');

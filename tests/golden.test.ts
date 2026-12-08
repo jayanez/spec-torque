@@ -42,8 +42,9 @@ test('every golden assessment carries schema 1.1 and known codes with exactly th
       seen.add(p.reasonCode);
     }
   }
-  // The golden sets reach every finding code and every reason except the caller's non-applicability.
-  assert.deepEqual([...FINDING_CODES, ...REASON_CODES].filter(c => !seen.has(c)), ['reason.not-applicable']);
+  // The golden sets reach every finding code and every reason except the caller's non-applicability and H189's
+  // defined-outside-scope, which needs a scope of a larger set: tests/precision-h189.test.ts pins its params.
+  assert.deepEqual([...FINDING_CODES, ...REASON_CODES].filter(c => !seen.has(c)), ['I2.3.defined-outside-scope', 'reason.not-applicable']);
 });
 
 test('a duplicate keeps its ID as written; an undefined reference is uppercased', async () => {

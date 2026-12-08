@@ -2538,3 +2538,39 @@ asked for **H173a**: the same policy with the 200-ID budget, prediction 3c amend
 ID inside a range qualified by another `SPEC-<n>`, frozen on the `develop` head after #189, with the same roots and the two authorized
 labelers. The H173 judge, packet, twins and tests stay for it.
 
+### H189: a reference defined outside the analyzed scope says where — **holds; lands in engine 0.1.29**
+
+Tracking: [#189](https://github.com/jayanez/spec-torque/issues/189) (requested by #8 participants, sessions F and G, 0.3.1). Pre-registered in
+[docs/precision-h189.md](precision-h189.md) (frozen in `769d265` before the candidate; Amendment H189-1 records the power check, the run and
+two candidate deviations). A `develop`-only change: no 0.3.2 backport. No model call: every change is a mechanical replacement the judge
+checks against the documents.
+- Baseline B189 = `develop` at `7729904` (engine 0.1.28; #213 changed only workbench strings since H171b). H173 stopped at its gate 1, so this
+  slot came before H173a.
+- Design: where a scope of the work tree reports `I2.3.undefined-reference` for an ID that an active specification outside the scope defines,
+  report `I2.3.defined-outside-scope` instead (a warning; params `id`, `path`, `line`, the first such definition by path then line), on the
+  same line and at the same position. The node layer (`discoverWorkspace`) and `selectFeature` list the definitions of the active
+  specifications a scope leaves out in `ArtifactSet.outside`; the assessment ID covers them. Artifacts, practices, scores, decisions and
+  traceability do not change.
+- Candidate `bc6a0ab`, with the review fixes `b29583b` and `288ca4f` (gates run on `288ca4f`), engine 0.1.29; after the rebase on `develop`
+  `1cd9797` these are `a0aff32`, `71fbf23` and `c0a2c2e`, and the freeze `769d265` is `21b0f8f` (Amendment H189-1).
+
+| Gate | Result |
+|---|---|
+| 1. Twins | holds: 24 of 24 both ways; B189 meets exactly the 16 controls and limits; parity across the CLI, MCP, the bound workspace, `selectFeature` and the workbench; `npm run check`, `npm run package:integrations` and `claude plugin test integrations/claude` pass |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed; `replay.ts synthetic` 0 rows |
+| 3. Roots (250) and development roots (17) | holds: 11,750 features, 196 changed, 870 references replaced, **0 violations**; development roots 10 changed, 15 replaced, 0 violations |
+| 4. Evidence | holds: 0 invalid evidence items |
+
+**Measured effect.** Of the 3,268 undefined references of the 250 roots (273 features), 870 now name where the ID is defined (39 roots).
+The rest keep `I2.3.undefined-reference`: 333 whose only outside line is an `R-` item without a modal (not a definition in a scope either)
+and the IDs no active specification defines.
+
+**Known limits.** A feature that numbers its IDs on its own can share a number with a sibling: the warning then names the sibling's
+requirement, and its suggestion says to correct the reference if that is not the one meant; the finding's severity is `warning`, not
+`error`, so such a typo is less prominent than before. With several features in a scope (`--changed`), an ID that an in-scope sibling defines
+is still reported against the citing feature, and if a document outside defines it too the message names that one. A whole-tree read, a
+supplied set and the change report have no outside definitions. Every scoped read now reads each active specification outside it, one at a
+time under the 1 MB limit (0.53 s → 0.86 s for one feature of a 3,000-feature tree).
+
+**Decision.** H189 holds every gate and lands: `ENGINE_VERSION` 0.1.29, with `docs/architecture.md`, `docs/es.md`, `CHANGELOG.md`, the README
+and `docs/rubric.md` updated. No rule, prediction or gate was changed after the candidate existed. #189 can close.

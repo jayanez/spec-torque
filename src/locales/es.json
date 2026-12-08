@@ -381,6 +381,10 @@
           "message": "La referencia {{id}} no tiene definición en las especificaciones aportadas.",
           "suggestion": "Corrige la referencia o incluye la especificación que la define."
         },
+        "defined-outside-scope": {
+          "message": "La referencia {{id}} no tiene definición en este alcance; está definida fuera de él, en {{path}}:{{line}}.",
+          "suggestion": "Si es el requisito al que se refiere, incluye su especificación en el alcance o califica la referencia; si no, corrige la referencia."
+        },
         "opposite-obligations": {
           "message": "Hay obligaciones opuestas que describen el mismo comportamiento.",
           "suggestion": "Resuelve el conflicto con {{path}}:{{line}}."

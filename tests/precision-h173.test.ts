@@ -47,7 +47,9 @@ test('B173 meets the cases its fixture says it meets', { skip: process.env.SPECT
   for (const twin of cases) assert.equal(await meets(twin), twin.baseline === 'met', twin.id);
 });
 
-test('every H173 twin meets its expected statuses, complete findings and traceability', { skip: !onBaseline || process.env.SPECTORQUE_H173_TESTS === '1' ? false : 'H173 expectations: on B173 set SPECTORQUE_H173_TESTS=1 (they fail there by design)' }, async () => {
+// H173 stopped at gate 1 and its candidate was reverted (docs/precision-h173.md), so no engine meets these expectations: they run only
+// with SPECTORQUE_H173_TESTS=1, whatever the engine version (engine 0.1.29, H189, is no H173 candidate).
+test('every H173 twin meets its expected statuses, complete findings and traceability', { skip: process.env.SPECTORQUE_H173_TESTS === '1' ? false : 'H173 stopped: its expectations run only with SPECTORQUE_H173_TESTS=1 (they fail on every engine)' }, async () => {
   const unmet: string[] = [];
   for (const twin of cases) if (!await meets(twin)) unmet.push(twin.id);
   assert.deepEqual(unmet, []);

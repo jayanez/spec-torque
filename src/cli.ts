@@ -104,15 +104,18 @@ async function main() {
     feature = bound.feature;
     const inFolder = changed?.filter(bound.holds);
     if (inFolder && target && !inFolder.length) throw new Error(`No feature changed in ${source} on this branch.`);
-    discovered = inFolder && target ? await readScope(index, { paths: inFolder })
-      : await readScope(index, { feature, paths: bound.paths ?? (target && !scopeFlags ? [focus] : undefined), changed: values.changed, base: values.base });
+    // Discovery lists the scope's documents only, without the definitions outside it (H189).
+    const outside = command !== 'discover';
+    discovered = inFolder && target ? await readScope(index, { paths: inFolder, outside })
+      : await readScope(index, { feature, paths: bound.paths ?? (target && !scopeFlags ? [focus] : undefined), changed: values.changed, base: values.base, outside });
   }
   // An explicit local target keeps naming the result, as when it was its own root.
   if (local) discovered = { ...discovered, name: basename(full) };
   // The same rule as every feature list: a feature exists when it has an active specification.
   if (feature !== null && !hasFeature(listFeatures(discovered.artifacts), feature)) throw new Error(`Unknown feature: ${feature}`);
   const set = selectFeature(discovered, feature);
-  if (command === 'discover') { console.log(values.json ? JSON.stringify(set, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
+  // A GitHub set narrowed to a feature gains its outside definitions (H189); discovery prints the documents only.
+  if (command === 'discover') { console.log(values.json ? JSON.stringify({ name: set.name, artifacts: set.artifacts }, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
   const result = await analyze(set);
   const output = command === 'report' ? markdownReport(result, language) : command === 'badge' ? badgeSvg(result) : values.json ? JSON.stringify(result, null, 2) : terminalSummary(result).join('\n');
   if (values.output) await writeFile(resolve(values.output), output, { flag: 'wx' }); else console.log(output);
