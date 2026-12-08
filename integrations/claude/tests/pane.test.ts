@@ -74,7 +74,7 @@ test('native pane loads in terminal and desktop render harnesses without model c
     const ui = await $.ui.mount({ ...PANE, surface });
     expect(await ui.find({ type: 'Text', text: 'SpecTorque 0.2.2 · Sample' })).toBeDefined();
     await ui.press({ key: 'refresh' });
-    expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 0 findings · 0 open decisions · engine 0.1.9' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 0 findings · 0 recognized decision markers · engine 0.1.9' })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: 'Heuristic evidence, not a correctness certificate. No model is called by this pane.' })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: 'No rule findings in this scope.' })).toBeDefined();
     expect(await ui.find({ key: 'scope-filter' })).toBeUndefined();
@@ -591,7 +591,7 @@ for (const [name, locale] of [
     stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, locale);
     await $.command.run({ command: 'spectorque', args: '' });
     const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
-    expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 decisiones pendientes · motor 0.1.9' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 marcadores de decisión reconocidos · motor 0.1.9' })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: 'Hallazgo 1 de 1 · E1.2 · warning\nspecs/booking/spec.md:5\nExpresión sin límite: «fast».\nEvidencia: «FR-001: The system MUST be fast.»\nCorrección: Especifica el comportamiento observable y sus condiciones. Pregunta por cualquier límite que falte.' })).toBeDefined();
     expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Selecciona el alcance');
     expect(await ui.find({ type: 'Text', text: 'Línea 5 actual: FR-001: The system MUST be fast.' })).toBeDefined();
@@ -604,7 +604,7 @@ test('the pane stays in English by default, and an explicit non-Spanish language
   stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { setting: 'english', env: { LANG: 'es_ES.UTF-8' } });
   await $.command.run({ command: 'spectorque', args: '' });
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
-  expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 open decisions · engine 0.1.9' })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 recognized decision markers · engine 0.1.9' })).toBeDefined();
   expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Select scope');
   await ui.unmount();
 });
@@ -613,7 +613,7 @@ test('a language signal that cannot be read leaves the pane open in English and 
   stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { fail: true });
   await $.command.run({ command: 'spectorque', args: '' });
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
-  expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 open decisions · engine 0.1.9' })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 recognized decision markers · engine 0.1.9' })).toBeDefined();
   expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Select scope');
   // The reads run together; the note names the first failure in precedence order (SPECTORQUE_LANGUAGE comes first).
   expect(await ui.find({ type: 'Text', text: /^Could not read the language \(.*environment unavailable\); the pane may show English\.$/ })).toBeDefined();
@@ -624,7 +624,7 @@ test('SPECTORQUE_LANGUAGE overrides the language setting', async ($, on) => {
   stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { setting: 'english', env: { SPECTORQUE_LANGUAGE: 'es' } });
   await $.command.run({ command: 'spectorque', args: '' });
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
-  expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 decisiones pendientes · motor 0.1.9' })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 marcadores de decisión reconocidos · motor 0.1.9' })).toBeDefined();
   expect(await ui.find({ type: 'Text', text: /^Could not read the language/ })).toBeUndefined();
   await ui.unmount();
 });

@@ -12,9 +12,10 @@ import en from '../src/locales/en.json' with { type: 'json' };
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/golden/${name}.json`, import.meta.url), 'utf8')) as Record<string, unknown>;
 // #165 translated the Spanish builder text on purpose: its documents are pinned by 165.json (scripts/capture-golden-165.ts);
 // 98b.json keeps the earlier bytes as the record of that change. #191 marked the template prompts in every draft: 191.json
-// (scripts/capture-golden-191.ts) pins them, and 165.json keeps the bytes from before.
-const golden98b = read('98b'), golden165 = read('165'), golden191 = read('191');
-const golden = { ...golden98b, ...golden165, ...golden191 };
+// (scripts/capture-golden-191.ts) pins them, and 165.json keeps the bytes from before. #188 labelled the decision count as
+// recognized markers: 188.json (scripts/capture-golden-188.ts) pins the summaries and reports that show it.
+const golden98b = read('98b'), golden165 = read('165'), golden191 = read('191'), golden188 = read('188');
+const golden = { ...golden98b, ...golden165, ...golden191, ...golden188 };
 const ADDED = new Set(['code', 'params', 'reasonCode', 'reasonParams']);
 const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
   : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([k]) => !ADDED.has(k)).map(([k, v]) => [k, k === 'schemaVersion' ? '1.0' : strip(v)])) : value;

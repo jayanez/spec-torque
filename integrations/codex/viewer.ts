@@ -284,8 +284,8 @@ function draw(view: AssessmentView) {
   }
 
   const decisions = element('details');
-  decisions.append(element('summary', label('Pending decisions', 'Decisiones pendientes') + ' (' + result.decisions.length + ')'));
-  if (!result.decisions.length) decisions.append(element('p', label('No pending decisions.', 'Sin decisiones pendientes.')));
+  decisions.append(element('summary', label('Recognized decision markers', 'Marcadores de decisión reconocidos') + ' (' + result.decisions.length + ')'));
+  if (!result.decisions.length) decisions.append(element('p', label('No recognized decision markers. Only lines marked NEEDS CLARIFICATION or PENDIENTE DE ACLARAR are counted; decisions written another way are not.', 'No hay marcadores de decisión reconocidos. Solo cuentan las líneas marcadas con NEEDS CLARIFICATION o PENDIENTE DE ACLARAR; las decisiones escritas de otra forma no.')));
   for (const decision of result.decisions) decisions.append(source(decision));
 
   const overview = element('details');

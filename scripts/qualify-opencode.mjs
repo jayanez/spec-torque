@@ -184,7 +184,7 @@ async function walkthrough(language) {
     await terminal('home', homeArgs, async ({ see, slash, text }) => {
       await see('ctrl+p');
       await slash('spectorque', 'Open SpecTorque');
-      await see('open decisions');
+      await see('recognized decision markers');
       assert.ok(!text().includes('q Close panel'), 'Home should show the fallback dialog.');
     });
     let browserUrl;
@@ -236,7 +236,7 @@ async function walkthrough(language) {
       await propose();
       await key('\x1b[C');
       await key('\r');
-      await see('0 open decisions');
+      await see('0 recognized decision markers');
       assert.equal(await readFile(source, 'utf8'), initial);
 
       await propose();
