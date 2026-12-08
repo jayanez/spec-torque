@@ -86,4 +86,17 @@ the judge; it is fixed and every gate re-run, and the defect is recorded in an a
 
 ## Amendments
 
-None yet.
+### Amendment H172-1: final run, 2026-12-08
+
+Frozen against B172 = `a4e68ac` (engine 0.1.30); candidate engine 0.1.31, rubric `epic-heuristic-2`. The slot opened after
+#173 (H173b, #231) and #188; `develop` carried both, so the golden outputs were recaptured over them (172.json pins, per set,
+only the outputs #172 changes on top of 188.json) and the Spanish `summaryLine` pattern accepts a decimal reachable.
+
+| Gate | Result |
+|---|---|
+| 1. Formula | holds: `tests/rubric-172.test.ts` |
+| 2. Scopes | holds: 95 scopes (75 calibration + 20 golden), 0 violations of P1–P3; 59 scored on each side, 24 totals changed (8 raised, 16 lowered), 446 dimension scores changed, distinct totals 4 → 5, median 7 → 7, maximum 20 → 20.4 |
+| 3. History | holds: `corpus:report` 0 of 36 observations and 0 of 220 metric groups changed, 0 disagreements; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 4. Hosts | holds: parity tests for CLI, workbench, MCP export, Claude pane, Pi, OpenCode and the Codex viewer, EN and ES (browser suite: chromium and webkit green locally; firefox does not launch on this machine and runs in CI) |
+| 5. Earlier judges | holds: `npm test` 662 pass, 13 skipped, 0 fail |
+
