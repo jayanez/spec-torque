@@ -1,0 +1,102 @@
+name: Qualify host MCP and skills routes
+# Each terminal host's documented route for the stdio MCP server, driven headlessly with the host's own
+# commands from the packed tarball: Claude Code, Codex CLI, Gemini CLI and OpenCode, plus the Codex
+# app-server run (npm run qualify:codex) that connects, lists and calls the tools. No model turn, no
+# credentials, no secrets; the hosts are pinned npm packages. The plugin and package routes of Claude
+# Code, OpenCode and Pi are qualify-claude, qualify-opencode and qualify-pi; Windows is #34.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/qualify-mcp-routes.yml'
+      - 'scripts/mcp-routes.*'
+      - 'scripts/qualify-mcp-routes.mjs'
+      - 'scripts/qualify-codex.mjs'
+      - 'scripts/scratch-git.mjs'
+      - 'fixtures/**'
+      - 'skills/**'
+      - 'src/**'
+      - 'package*.json'
+permissions:
+  contents: read
+env:
+  CLAUDE_VERSION: 2.1.311
+  OPENCODE_VERSION: 2.1.4
+  CODEX_VERSION: 0.170.0
+  GEMINI_VERSION: 0.72.1
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+jobs:
+  routes:
+    name: ${{ matrix.variant }} ${{ matrix.host }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, macos-latest]
+        host: [claude, codex, gemini, opencode]
+        include:
+          - { runner: ubuntu-latest, variant: linux-x64 }
+          - { runner: macos-latest, variant: darwin-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Install the packed tarball the hosts will launch
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/npm
+          archive="$(npm pack --ignore-scripts --pack-destination artifacts/npm --quiet)"
+          npm install --no-audit --ignore-scripts --prefix artifacts/install "artifacts/npm/$archive"
+          echo "SPECTORQUE_CLI=$PWD/artifacts/install/node_modules/spectorque/dist/cli.js" >> "$GITHUB_ENV"
+      - name: Install the pinned host
+        env:
+          HOST: ${{ matrix.host }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/host"
+          mkdir -p "$dir"
+          case "$HOST" in
+            claude)
+              package="$(npm pack --quiet --ignore-scripts --pack-destination "$dir" "@anthropic-ai/claude-code-$VARIANT@$CLAUDE_VERSION")"
+              tar -xzf "$dir/$package" -C "$dir"
+              executable="$dir/package/claude" ;;
+            opencode)
+              package="$(npm pack --quiet --ignore-scripts --pack-destination "$dir" "@opencode/cli-$VARIANT@$OPENCODE_VERSION")"
+              tar -xzf "$dir/$package" -C "$dir"
+              executable="$dir/package/bin/opencode" ;;
+            codex)
+              npm install --prefix "$dir" --no-audit --no-fund "@openai/codex@$CODEX_VERSION"
+              executable="$dir/node_modules/.bin/codex" ;;
+            gemini)
+              npm install --prefix "$dir" --no-audit --no-fund --ignore-scripts "@google/gemini-cli@$GEMINI_VERSION"
+              executable="$dir/node_modules/.bin/gemini" ;;
+          esac
+          "$executable" --version
+          echo "HOST_EXECUTABLE=$executable" >> "$GITHUB_ENV"
+      - name: Qualify the documented MCP route
+        run: node scripts/qualify-mcp-routes.mjs "${{ matrix.host }}" "$HOST_EXECUTABLE" --cli "$SPECTORQUE_CLI"
+      - name: Qualify Codex through its app-server (connect, skills, seven tools, browser handoff)
+        if: matrix.host == 'codex'
+        run: |
+          set -euo pipefail
+          npm run browsers:install -- --with-deps
+          CODEX_EXECUTABLE="$HOST_EXECUTABLE" npm run qualify:codex
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mcp-route-${{ matrix.variant }}-${{ matrix.host }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          path: |
+            .spec-torque/mcp-route-*/
+            .spec-torque/codex-run-*/evidence.json
