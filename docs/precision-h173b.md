@@ -223,3 +223,12 @@ The owner's authorization of the gate-4 labelers (2026-12-08, Amendments H173-1 
 decided on 2026-12-08 (asked in the orchestrating session of the post-pilot wave): two new blind Sonnet agent sessions, one packet
 each, no other model call, on the same terms as H171b. Neither H173 nor H173a made a labeler call. Nothing beyond those two calls is
 authorized.
+
+### Amendment H173b-2 (2026-12-08): power check, run after the candidate was committed
+
+**Status: recorded with the run.** It changes no rule, prediction, gate, threshold, seed or label.
+
+The frozen page puts the power check before the candidate. It ran after the candidate commit (`4e6c191`), because the freeze, the
+candidate and the three expectation updates were done in one sitting; the command reads only the baseline's classification
+(`--baseline` B173b, no candidate), prints counts and no text, and decides nothing, so the candidate cannot have shaped it. Result on the
+250 roots: 75 roots with a range citation, 2,488 distinct range lines (engine 0.1.29). Gate 5 is still judged on the draw.
