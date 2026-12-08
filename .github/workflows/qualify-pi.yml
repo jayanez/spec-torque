@@ -58,7 +58,7 @@ jobs:
         env:
           RUNNER_LABEL: ${{ matrix.os }}
         run: |
-          variant="win32-$(printf '%s' "$RUNNER_ARCH" | tr 'A-Z' 'a-z')"
+          variant="win32-$(printf '%s' "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')"
           archive="artifacts/spectorque-pi-$(node -p "require('./integrations/pi/package.json').version").zip"
           node scripts/qualification-evidence.mjs record --host pi --variant "$variant" --runner "$RUNNER_LABEL" \
             --native .spec-torque/pi-evidence.json --package "$archive" --package-name pi-spectorque --fixtures en-draft,es-draft,en-complete --summary

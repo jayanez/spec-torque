@@ -76,7 +76,7 @@ jobs:
         run: npm run qualify:codex
       - name: Qualify the local-marketplace install, binding, restart and removal
         if: ${{ !cancelled() }}
-        run:node scripts/qualify-codex-install.mjs "$env:CODEX_ZIP"
+        run: node scripts/qualify-codex-install.mjs "$env:CODEX_ZIP"
       - name: Record the uniform Windows evidence (#34)
         if: always()
         shell: bash
