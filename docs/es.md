@@ -20,8 +20,8 @@ SpecTorque 0.3.2 es una **versión preliminar** en GitHub y VS Code Marketplace.
 |---|---|---|
 | Claude Code (CLI y pestaña Code de Desktop) | `claude plugin marketplace add jayanez/spec-torque` y `claude plugin install spectorque@spectorque` | `/spectorque` |
 | Codex (CLI y Desktop) | `codex plugin marketplace add jayanez/spec-torque` y `codex plugin add spectorque@spectorque` | [Vincula el worktree con `$spec-setup`](../integrations/codex/README.md#install-and-bind-a-worktree) y abre otro chat local para `$spec-view` (visor integrado: solo Desktop) |
-| OpenCode | Añade `"opencode-spectorque"` a `plugins` en `~/.config/opencode/cli.json` | `/spectorque` en una sesión |
-| Pi | `pi install npm:pi-spectorque` | `/spectorque` |
+| OpenCode (solo V2; probado con 2.1.4) | Añade `"opencode-spectorque"` a `plugins` en `~/.config/opencode/cli.json` | `/spectorque` en una sesión |
+| Pi ([página en la galería](https://pi.dev/packages/pi-spectorque)) | `pi install npm:pi-spectorque` | `/spectorque` |
 | ThinkRail (con Pi) | Instala `pi-spectorque` por nombre de paquete npm. Consulta la [guía de ThinkRail](integrations.md#thinkrail) | `/spectorque` en un proyecto de confianza |
 | VS Code | Busca **SpecTorque** y elige *Switch to Pre-Release*, o `code --install-extension jayanez.spectorque --pre-release` | **SpecTorque: Open Specification Workbench** |
 | Cursor, Windsurf, VSCodium | El VSIX de la [release de GitHub](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*); en Open VSX cuando se apruebe el namespace `jayanez` (instalable, aún sin cualificar) | El mismo comando |
