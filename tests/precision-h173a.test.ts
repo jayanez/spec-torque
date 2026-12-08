@@ -9,7 +9,7 @@ import { budgeted, judge, otherSpec, rangeCitations, rangesIn } from '../scripts
 // H173a (#173): ID ranges cited by plan and tasks lines resolve every ID they cover (docs/precision-h173a.md). Frozen before
 // the candidate with the B173a pin: on B173a (develop 9c91591, engine 0.1.29) the H173a expectations run only with SPECTORQUE_H173A_TESTS=1
 // (and fail there); from the candidate on they are always on, and the B173a pin runs with SPECTORQUE_H173A_BASELINE=1 on a
-// B173a engine.
+// B173a engine. H173a stopped at gate 1 (docs/precision-h173a.md, Amendment H173a-3): the expectations now run only on request.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; files: Record<string, string[]>;
   expected: Record<string, string>; findings: string[]; traceability: string[]; note: string };
 const cases = (JSON.parse(readFileSync(new URL('../fixtures/precision/h173a-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] }).cases;
@@ -52,7 +52,7 @@ test('B173a meets the cases its fixture says it meets', { skip: process.env.SPEC
   for (const twin of cases) assert.equal(await meets(twin), twin.baseline === 'met', twin.id);
 });
 
-test('every H173a twin meets its expected statuses, complete findings and traceability', { skip: !onBaseline || process.env.SPECTORQUE_H173A_TESTS === '1' ? false : 'H173a expectations: on B173a set SPECTORQUE_H173A_TESTS=1 (they fail there by design)' }, async () => {
+test('every H173a twin meets its expected statuses, complete findings and traceability', { skip: process.env.SPECTORQUE_H173A_TESTS === '1' ? false : 'H173a stopped: its expectations run only with SPECTORQUE_H173A_TESTS=1 (they fail on every engine without the reverted candidate)' }, async () => {
   const unmet: string[] = [];
   for (const twin of cases) if (!await meets(twin)) unmet.push(twin.id);
   assert.deepEqual(unmet, []);

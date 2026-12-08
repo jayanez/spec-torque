@@ -8,7 +8,7 @@
 import { analyze, ENGINE_VERSION, RUBRIC_VERSION } from './analyze.js';
 import { byCodePoint, lineScope } from './artifacts.js';
 import { definingPosition } from './line-start.js';
-import { idRanges, isOwnSpec, qualifierOf, rangePattern, textBefore } from './references.js';
+import { isOwnSpec, qualifierOf, textBefore } from './references.js';
 import type { Artifact, ArtifactSet, ChangeCheck, ChangeContext, ChangeReport, ChangeScope, Citation, CitationForm, DefinitionChange, DefinitionChangeKind, DefinitionSide, Finding } from './types.js';
 
 /** The limit statement every report carries. */
@@ -26,8 +26,12 @@ const BEFORE = '(?<![A-Za-z0-9-])';
 const AFTER = '(?![A-Za-z0-9-]|\\.\\d)';
 const idPattern = new RegExp(BEFORE + FAMILY + AFTER, 'g');
 const wholeId = new RegExp(`^${FAMILY}$`);
-/** The shared range grammar (references.ts) over this grammar's families. `SC-002 to 95%` is not a range. */
-const ranges = rangePattern('(?:FR|NFR|REQ|SC)-|T');
+/**
+ * `X-001 to X-003`, `X-001 a X-003` (Spanish), `X-001..X-003`, `X-001–X-003`, `X-001-X-003`, and a bare second number
+ * with `..` or an en dash (`X-001..003`, `X-001–003`) of the same digit width. `SC-002 to 95%` is not a range.
+ */
+const rangePattern = new RegExp(BEFORE + '((?:FR|NFR|REQ|SC)-|T)(\\d+)(?:(?:[ \\t]+(?:to|a)[ \\t]+|[ \\t]*(?:\\.\\.|–|-)[ \\t]*)\\1(\\d+)|[ \\t]*(?:\\.\\.|–)[ \\t]*(\\d+))' + AFTER, 'g');
+const MAX_RANGE = 200;
 const definedHere = new RegExp(FAMILY + AFTER, 'y');
 /**
  * line-start.ts `definingId` (H3a, used by the analysis) with this grammar: first on the line after a heading, list marker, checkbox and bold or
@@ -128,13 +132,21 @@ interface Occurrence { id: string; form: 'direct' | 'range'; at: number }
 function occurrences(text: string): Occurrence[] {
   const found: Occurrence[] = [];
   const spans: [number, number][] = [];
-  for (const range of idRanges(text, ranges)) {
-    spans.push([range.index, range.end]);
-    const endpoints = [range.first, range.last].filter(id => wholeId.test(id));
-    for (const id of endpoints) found.push({ id, form: 'direct', at: range.index });
-    // Both endpoints must be IDs; the IDs between them are those an expandable range covers (bounded, #7).
+  for (const match of text.matchAll(rangePattern)) {
+    const [, prefix, low, prefixed, bare] = match;
+    if (bare !== undefined && bare.length !== low.length) continue;
+    const high = prefixed ?? bare;
+    spans.push([match.index, match.index + match[0].length]);
+    const endpoints = [prefix + low, prefix + high].filter(id => wholeId.test(id));
+    for (const id of endpoints) found.push({ id, form: 'direct', at: match.index });
+    // Exact arithmetic and a bounded count (#7): both endpoints must be IDs, and at most MAX_RANGE IDs are expanded.
     if (endpoints.length < 2) continue;
-    for (const id of range.covered.slice(1, -1)) if (wholeId.test(id)) found.push({ id, form: 'range', at: range.index });
+    const first = BigInt(low), last = BigInt(high);
+    if (last - first < 2n || last - first >= BigInt(MAX_RANGE)) continue;
+    for (let n = first + 1n; n < last; n++) {
+      const id = prefix + String(n).padStart(low.length, '0');
+      if (wholeId.test(id)) found.push({ id, form: 'range', at: match.index });
+    }
   }
   for (const match of text.matchAll(idPattern)) {
     if (!spans.some(([start, end]) => match.index >= start && match.index < end)) found.push({ id: match[0], form: 'direct', at: match.index });
