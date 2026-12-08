@@ -232,3 +232,8 @@ The frozen page puts the power check before the candidate. It ran after the cand
 candidate and the three expectation updates were done in one sitting; the command reads only the baseline's classification
 (`--baseline` B173b, no candidate), prints counts and no text, and decides nothing, so the candidate cannot have shaped it. Result on the
 250 roots: 75 roots with a range citation, 2,488 distinct range lines (engine 0.1.29). Gate 5 is still judged on the draw.
+
+### Amendment H173b-3 (2026-12-08): the run
+
+Baseline B173b `85d1bdca0e16e98ac424a185f3d2a30b690025c1`, candidate `4e6c191` (engine 0.1.30). Gates 1 to 5 hold; see the H173b entry in
+[precision decisions](precision-decisions.md) for the counts. The labels are 97 `positive` by both, 3 failing items (limit 5).
