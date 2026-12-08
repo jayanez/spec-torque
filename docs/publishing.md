@@ -28,6 +28,10 @@ A new npm trusted publisher stays *pending validation* until a publish through i
 3. Check the listings: [npm](https://www.npmjs.com/package/spectorque?activeTab=versions), [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) and the GitHub release.
 4. Install through each catalog on a clean profile: `claude plugin marketplace add jayanez/spec-torque`, `codex plugin marketplace add jayanez/spec-torque` and `pi install npm:pi-spectorque@<version> --local`. Record observed results in [compatibility](compatibility.md).
 
+## Stable release (channel `latest`)
+
+A stable VS Code Marketplace listing needs a version number that was never published as a pre-release, and the VSIX is built without `--pre-release`. The maintainer steps, including creating `OVSX_PAT` and the tag-run hazard (a pushed tag starts a run on the `next` channel that must be cancelled, not approved), are in the [maintainer checklist for a stable release](releases.md#maintainer-checklist-for-a-stable-release). `release.yml` publishes stable only for a manual run with `channel` = `latest` and `dry_run` unchecked.
+
 ## Directories and galleries
 
 | Listing | Status | How |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 — 2026-12-08
+
+Product version 0.3.3, engine 0.1.21, rubric `epic-heuristic-1`. The first stable release: it carries the 0.3.2 code under a new version number. The VS Code Marketplace refuses to turn a published pre-release version into a stable one, so a stable Marketplace listing, a GitHub release that is not a prerelease and an Open VSX publication need a version that was never a pre-release. The 0.3.2 pilot decision and its [stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) record apply to this code.
+
+- Version metadata and install documentation only: the root version, every host package, the plugin manifests, both marketplace catalogs, `server.json` and `CITATION.cff` carry 0.3.3. The README, the Spanish guide, [releases](docs/releases.md) and [integrations](docs/integrations.md) describe 0.3.3 as stable and install the VS Code extension without the pre-release switch. No engine, rubric, analysis, packaging-content or host-behavior change.
+- New [maintainer checklist for a stable release](docs/releases.md#maintainer-checklist-for-a-stable-release) (English, with a Spanish guide in `docs/es.md`) and a [stable release section](docs/publishing.md#stable-release-channel-latest) in the publishing checklist: tag, `release` environment approval, `OVSX_PAT`, Open VSX, GitHub release, Marketplace, MCP Registry and npm checks.
+- Branch pattern recorded: like 0.3.2, this release is prepared on `release/v0.3.3`, cut from the previous release commit on `main`, so it does not carry the unreleased `develop` work.
+
 ## 0.3.2 — 2026-12-04
 
 Product version 0.3.2, engine 0.1.21, rubric `epic-heuristic-1`. Stable candidate for the pilot in #8 (freeze on 2026-12-04, decision on 2026-12-09 against the [stable candidate gate](docs/pilot-operations.md#stable-candidate-gate)). Published as a prerelease until that decision. Known limits: `RF-`/`RNF-` requirement IDs (#171), ID ranges (#173), proposals that add an ID or a link with digits (#175), and generic Markdown discovery (#176). Windows and Linux installed clients are qualified by hosted CI only (#34).
