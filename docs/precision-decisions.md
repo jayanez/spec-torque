@@ -2509,3 +2509,32 @@ only edit to a frozen test is a type cast for the version comparison and a basel
 both engines). The orchestrator rebases it before its slot (after #187 and #176) and the replay is re-run as the page states. With
 H171a and H171b, the notation of a Spanish specification no longer decides its identification and admission credit, which #172 depends
 on; #171 can close with the recorded limits above.
+
+### H173: ID ranges resolve every ID they cover — **fails gate 1; reverted and stopped (owner decision: H173a follows)**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173.md](precision-h173.md),
+frozen in `c116465` on B173 = `develop` at `8c5fc8a` (merge of #199, engine 0.1.28). Candidate `8736859` (engine 0.1.29): the change
+report's range grammar and bounds move into `src/core/references.ts`, the change report calls them unchanged, and the analysis cites
+every ID an expandable range on a plan or tasks line covers, with a 200-ID budget per line (Amendment H173-2). Reverted in `96b8fa9`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | **fails**: twins 34/34 on the candidate, B173 meets exactly the 16 controls and limits, but the judge finds 2 violations on the twins (`other-spec-en/es`, a removed `I2.3.undefined-reference`, Amendment H173-3) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; minimal pairs 0 rows changed |
+| 3. Roots | not run: started and stopped unseen, kept for H173a |
+| 4. Adjudication | not run: no packet, no model call |
+| 5. Power | not run |
+
+**Why it fails.** R4 reads a range's qualifier before its first ID. For `SPEC-002 FR-001-FR-003`, B173 reads `FR-003` as unqualified and
+reports it undefined in the citing feature; the candidate reads it as cited from `SPEC-002` and removes that error. The behaviour is
+the one the policy states (and arguably more correct), but prediction 3c said no finding is removed, so the frozen gate fails.
+
+**Found before any gate (Amendment H173-2).** Expansion bounded only per range exhausted memory on a 1 MB line of 80,000 ranges; the
+candidate bounds a line to 200 expanded IDs in all. The change report has the same exposure on such a line today (its occurrences are
+expanded before matching changed IDs); not changed here.
+
+**Decision.** H173 stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.28. The owner accepted the stop on 2026-12-08 and
+asked for **H173a**: the same policy with the 200-ID budget, prediction 3c amended to allow removing an `I2.3.undefined-reference` for an
+ID inside a range qualified by another `SPEC-<n>`, frozen on the `develop` head after #189, with the same roots and the two authorized
+labelers. The H173 judge, packet, twins and tests stay for it.
+
