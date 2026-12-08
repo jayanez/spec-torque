@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { analyze } from '../src/core/analyze.js';
 import { indexWorkspace } from '../src/node/scope.js';
-import { readScope } from '../src/node/workspace.js';
+import { readChanges, readScope } from '../src/node/workspace.js';
 import type { Assessment } from '../src/core/types.js';
 
 const exec = promisify(execFile);
@@ -196,4 +196,80 @@ test('H188: invalid decision configuration is an error that names the field', as
     const root = await repo({ '.spectorque.json': JSON.stringify(value), 'specs/001-a/spec.md': '# A\n\n- FR-001: The system MUST work.\n' });
     try { await assert.rejects(indexWorkspace(root), message, JSON.stringify(value)); } finally { await rm(root, { recursive: true, force: true, maxRetries: 5 }); }
   }
+});
+
+// ---- Review additions (tests only: the rules and the harness are those frozen with the pre-registration) ----
+
+const EN = LANGUAGES[0];
+const ENSPEC = `${EN.feature}/spec.md`;
+
+test('H188: a decision line leaves the opposite-obligation pairing, E2.1 and the actor context', async () => {
+  // A requirement line is added after line 4, so the decision lines appended to the last section are lines 16 and 17.
+  const text = EN.spec.replace('within 5 seconds.', 'within 5 seconds.\n- The exporter MUST NOT keep files.') + '- The exporter MUST keep files.\n- The exporter MUST keep files and MUST delete files.\n';
+  const withConfig = await assess({ '.spectorque.json': config(EN), [ENSPEC]: text }, EN.feature);
+  const without = await assess({ [ENSPEC]: text }, EN.feature);
+  assert.ok(!withConfig.findings.some(f => f.code === 'I2.3.opposite-obligations'));
+  assert.ok(without.findings.some(f => f.code === 'I2.3.opposite-obligations'));
+  assert.deepEqual(requirementFindings(withConfig, 17), []);
+  assert.ok(requirementFindings(without, 17).includes('E2.1.compound-obligation'));
+});
+
+test('H188: a decision line is listed and is E1.1 and P2.5 evidence whatever its wording', async () => {
+  const text = `${EN.spec.replace('- Whether admins MUST approve each export.', '- the retention period\n- Whether admins MUST approve each export.')}- OD-03: retention period\n`;
+  const a = await assess({ '.spectorque.json': config(EN), [ENSPEC]: text }, EN.feature);
+  assert.deepEqual(decisionLines(a), [8, 9, 10, 14, 15, 16]);
+  for (const id of ['E1.1', 'P2.5']) assert.ok(a.practices.find(p => p.id === id)!.evidence.some(e => e.line === 14), id);
+});
+
+test('H188: a section skips fences and blank lines, ignores # inside a fence, and a higher-level heading ends it', async () => {
+  const text = ['# Spec', '', '## Open for the owner', '- first', '', '```text', '# not a heading', '- inside the fence', '```', '- after the fence', '---', '# Next', '- FR-005: The system MUST work.', ''].join('\n');
+  const a = await assess({ '.spectorque.json': config(EN), [ENSPEC]: text }, EN.feature);
+  assert.deepEqual(decisionLines(a), [4, 10]);
+  assert.ok(requirementFindings(a, 13).length === 0 || !requirementFindings(a, 13).includes('I1.2.missing-identifier'));
+  assert.deepEqual(a.decisions.map(d => d.line), [4, 10]);
+});
+
+test('H188: a configured heading nested inside an open section does not reset its level', async () => {
+  const text = ['# Spec', '## Open for the owner', '- a', '### Open for the owner', '- b', '### Other', '- c', '## Next', '- FR-001: The system MUST work.', ''].join('\n');
+  const a = await assess({ '.spectorque.json': config(EN), [ENSPEC]: text }, EN.feature);
+  assert.deepEqual(decisionLines(a), [3, 5, 7]);
+});
+
+test('H188: plan and tasks documents carry decision lines too, research and instruction files do not', async () => {
+  const a = await assess({
+    '.spectorque.json': config(EN), [ENSPEC]: '# Spec\n\n- FR-001: The system MUST work.\n',
+    [`${EN.feature}/plan.md`]: '# Plan\n\n- OD-01: Which store?\n',
+    [`${EN.feature}/tasks.md`]: '# Tasks\n\n## Open for the owner\n- T001 pick a store\n',
+    [`${EN.feature}/research.md`]: '# Research\n\n## Open for the owner\n- decided already\n',
+  }, EN.feature);
+  assert.deepEqual(a.decisions.map(d => `${d.path.split('/').pop()}:${d.line}`), ['plan.md:3', 'tasks.md:4']);
+});
+
+test('H188: a duplicate ID between a decision line and a requirement line is still a duplicate; its namespace still counts', async () => {
+  const text = '# Spec\n\n- FR-001: The system MUST work.\n\n## Open for the owner\n- FR-001: The system MUST also work.\n';
+  const a = await assess({ '.spectorque.json': config(EN), [ENSPEC]: text }, EN.feature);
+  assert.deepEqual(decisionLines(a), [6]);
+  assert.ok(a.findings.some(f => f.code === 'I1.2.duplicate-identifier'));
+});
+
+test('H188: the revision covers the configuration, whatever the order of its keys', async () => {
+  const id = async (decisions: unknown) => (await assess({ '.spectorque.json': JSON.stringify({ specs: { decisions } }), [ENSPEC]: EN.spec }, EN.feature)).id;
+  const a = await id({ markers: ['OD-'], headings: ['Open for the owner'] });
+  assert.equal(await id({ headings: ['Open for the owner'], markers: ['OD-'] }), a);
+  assert.notEqual(await id({ markers: ['OD-'] }), a);
+  assert.notEqual(await id({ markers: ['DP-'], headings: ['Open for the owner'] }), a);
+  assert.equal(await id({ markers: [], headings: [] }), await id({}));
+});
+
+test('H188: a change report applies the configuration on both sides, so unchanged decision lines are no findings', async () => {
+  const files = { '.spectorque.json': config(EN), [ENSPEC]: EN.spec };
+  const root = await repo(files);
+  try {
+    await writeFile(join(root, ENSPEC), EN.spec.replace('within 5 seconds', 'within 6 seconds') + '- OD-03: Which format after CSV?\n');
+    const report = await readChanges(await indexWorkspace(root), { base: 'HEAD' });
+    const decisionRows = [8, 9, 10, 14, 15];
+    const cited = [...report.findings.added, ...report.findings.removed, ...report.checks, ...report.outOfScope].filter(x => decisionRows.includes('evidence' in x ? x.evidence[0].line : x.line));
+    assert.deepEqual(cited, []);
+    assert.ok(!report.findings.added.some(f => f.code === 'I1.2.missing-identifier'));
+  } finally { await rm(root, { recursive: true, force: true, maxRetries: 5 }); }
 });

@@ -155,6 +155,6 @@ async function readFileTarget(full: string, local: { root: string; path: string 
   // A symbolic link out of the work tree is refused, as discovery refuses it.
   if (!await resolvesInside(local.root, local.path)) throw new Error(`${local.path} resolves outside the work tree.`);
   console.error(`${isFrameworkTemplate(local.path) ? notAnalyzedReason(local.path) : await noDocumentReason(index, local.path)} It is read alone, as explicit input.`);
-  return { name: index.name, artifacts: [classifyArtifact(local.path, await readFile(full, 'utf8'), index)] };
+  return { name: index.name, artifacts: [classifyArtifact(local.path, await readFile(full, 'utf8'), index)], ...index.decisions ? { decisions: index.decisions } : {} };
 }
 main().catch(error => { console.error(error instanceof Error ? error.message : 'Operation failed.'); process.exitCode = 1; });

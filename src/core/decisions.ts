@@ -27,6 +27,9 @@ export function parseDecisionConfig(raw: unknown, problems: string[], path = 'sp
     list.forEach((entry, i) => {
       const text = typeof entry === 'string' ? entry.trim() : '';
       if (!text || text.length > DECISION_LIMITS.length || control.test(text)) problems.push(`${path}.${key}.${i}: expected a non-empty string up to ${DECISION_LIMITS.length} characters without line breaks`);
+      // An entry written with the markup the reader strips could never match; say so instead of matching nothing.
+      else if (key === 'markers' && lead.exec(text)![0].length) problems.push(`${path}.markers.${i}: write the marker without a leading list marker or emphasis (the line's own are skipped)`);
+      else if (key === 'headings' && (text.startsWith('#') || headingText(`# ${text}`) !== text)) problems.push(`${path}.headings.${i}: write the heading text without #, emphasis or a trailing colon`);
       else lists[key].push(text);
     });
   }
@@ -38,7 +41,7 @@ const fold = (text: string) => text.normalize('NFC').toLowerCase();
 
 /** What follows a list marker and emphasis opener, which a marker may follow. Linear: every part is a single character class or fixed text. */
 const lead = /^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:\*\*|__|\*|_)?[ \t]*/;
-const wordChar = /[\p{L}\p{N}_]/u;
+const wordChar = /[\p{L}\p{N}\p{M}_]/u;
 
 export interface DecisionMatcher {
   /** Whether a non-heading line starts with a configured marker (after list marker and emphasis), ending at a word boundary. */
@@ -71,7 +74,8 @@ export function decisionMatcher(config: DecisionConfig | undefined): DecisionMat
       const text = fold(line.slice(lead.exec(line)![0].length));
       return markers.some(marker => {
         if (!text.startsWith(marker)) return false;
-        const last = marker[marker.length - 1], next = text[marker.length];
+        // Code points, not UTF-16 units: a letter outside the BMP or a combining mark continues the word.
+        const last = [...marker].at(-1)!, next = text.codePointAt(marker.length) === undefined ? undefined : String.fromCodePoint(text.codePointAt(marker.length)!);
         // A marker that ends in a letter or digit ends at a word boundary: "Open for the owner" is not "Open for the ownership".
         return next === undefined || !(wordChar.test(last) && wordChar.test(next));
       });

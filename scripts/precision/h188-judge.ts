@@ -7,9 +7,11 @@
  *
  *   node --import tsx scripts/precision/h188-judge.ts --baseline <ref> [--candidate <ref>] --roots <roots.json> [--out <file>]
  */
+import { realpathSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { archiveEngine, commit, type Engine } from './engines.js';
 import { rootSchema, snapshot } from './sources.js';
@@ -44,7 +46,8 @@ function minus(a: string[], b: string[]) {
 // ---- The judge's own reading of R2 and R3 ----
 
 const fold = (s: string) => s.normalize('NFC').toLowerCase();
-const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}_]/u.test(c);
+const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}\p{M}_]/u.test(c);
+const codePointAt = (text: string, index: number) => text.codePointAt(index) === undefined ? undefined : String.fromCodePoint(text.codePointAt(index)!);
 /** The text of a list item or paragraph line after its list marker and one emphasis opener. */
 function afterLead(line: string): string {
   let t = line.trimStart();
@@ -56,7 +59,7 @@ function afterLead(line: string): string {
 }
 function markerLine(line: string, markers: string[]): boolean {
   const t = fold(afterLead(line));
-  return markers.map(fold).some(m => t.startsWith(m) && !(isWord(m.at(-1)) && isWord(t[m.length])));
+  return markers.map(fold).some(m => t.startsWith(m) && !(isWord([...m].at(-1)) && isWord(codePointAt(t, m.length))));
 }
 function headingOf(line: string): { level: number; text: string } | undefined {
   // A heading is a run of one to six `#` followed by a space or tab, as the engine reads it.
@@ -169,7 +172,7 @@ export function judgeConfigured(b: Result, c: Result, decided: Set<string>) {
   return { violations, counts };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const { values } = parseArgs({ options: { baseline: { type: 'string' }, candidate: { type: 'string', default: 'HEAD' }, roots: { type: 'string' }, out: { type: 'string' } } });
   if (!values.baseline || !values.roots) throw new Error('Use: h188-judge.ts --baseline <ref> [--candidate <ref>] --roots <roots.json> [--out <file>]');
   const temp = await mkdtemp(join(tmpdir(), 'spectorque-h188-'));
@@ -229,5 +232,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (values.out) await writeFile(values.out, JSON.stringify({ ...report, detail }, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
   // A root that cannot be read, or a run that reads none, fails the gate as a violation would.
-  if (totals.violations || totals.unreadable.length || !totals.roots) process.exitCode = 1;
+  // A run that compares nothing (no feature read, or no decision line at all) is not a pass either.
+  if (totals.violations || totals.unreadable.length || !totals.roots || !totals.features.common || !totals.decisionLines) process.exitCode = 1;
 }
