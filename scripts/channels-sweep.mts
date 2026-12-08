@@ -88,7 +88,8 @@ async function request(context: Context, url: string, init: RequestInit = {}, no
       if (response.status >= 500 || response.status === 429) { failure = `HTTP ${response.status}`; await response.body?.cancel(); continue; }
       if (response.status === 404) {
         if (notFound === 'unexpected') { await response.body?.cancel(); return unexpected('HTTP 404 from an endpoint that answers 200 for a missing item'); }
-        try { JSON.parse(await response.text()); return { kind: 'absent' }; } catch { return unexpected('HTTP 404 without a JSON error body'); }
+        const body = await response.text(); // a stalled or reset body is an outage: it reaches the retry loop below
+        try { JSON.parse(body); return { kind: 'absent' }; } catch { return unexpected('HTTP 404 without a JSON error body'); }
       }
       if (!response.ok) { await response.body?.cancel(); return { kind: 'unreachable', detail: `HTTP ${response.status}` }; }
       const text = await response.text();
@@ -105,15 +106,19 @@ const worst = (statuses: Status[]): Status => statuses.reduce((a, b) => (ORDER.i
 const failed = (outcome: Outcome): outcome is Extract<Outcome, { kind: 'unreachable' | 'unexpected' }> => outcome.kind === 'unreachable' || outcome.kind === 'unexpected';
 const safeVersion = (value: unknown): value is string => typeof value === 'string' && VERSION.test(value);
 
-/** Compares dotted numeric versions; a value that is not numeric sorts below every numeric one. */
+/** Compares dotted numeric versions; a pre-release suffix (`0.3.2-1`) sorts below its release, as in semver. */
 function compareVersions(a: string, b: string) {
-  const parts = (version: string) => version.split(/[.+-]/u).map(part => (/^\d+$/u.test(part) ? Number(part) : -1));
-  const [x, y] = [parts(a), parts(b)];
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const difference = (x[i] ?? 0) - (y[i] ?? 0);
+  const split = (version: string) => {
+    const [core, ...suffix] = version.replace(/\+.*$/u, '').split('-');
+    return { numbers: core.split('.').map(part => (/^\d+$/u.test(part) ? Number(part) : -1)), pre: suffix.join('-') };
+  };
+  const [x, y] = [split(a), split(b)];
+  for (let i = 0; i < Math.max(x.numbers.length, y.numbers.length); i++) {
+    const difference = (x.numbers[i] ?? 0) - (y.numbers[i] ?? 0);
     if (difference) return difference;
   }
-  return 0;
+  if (x.pre === y.pre) return 0;
+  return x.pre === '' ? 1 : y.pre === '' ? -1 : x.pre < y.pre ? -1 : 1;
 }
 const highest = (versions: string[]) => versions.reduce<string | null>((best, version) => (best === null || compareVersions(version, best) > 0 ? version : best), null);
 
@@ -150,12 +155,24 @@ async function sweepMcp(context: Context): Promise<Report['channels']['mcpRegist
   }
   if (versions.length === 0) return { ...base, status: 'unexpected', detail: 'the registry answered 200 with no versions' };
   const latest = versions.filter(v => v.isLatest);
-  if (latest.length !== 1) return { ...base, versions, status: 'unexpected', detail: `${latest.length} versions are marked latest, expected one` };
   const truncated = isRecord(body.metadata) && typeof body.metadata.nextCursor === 'string' && body.metadata.nextCursor !== '';
+  // On a partial list the latest marker may sit on a page that was not read: report the truncation, not a broken API.
+  if (truncated && latest.length === 0) return { ...base, status: 'ok', versions, truncated };
+  if (latest.length !== 1) return { ...base, versions, status: 'unexpected', detail: `${latest.length} versions are marked latest, expected one` };
   return { ...base, status: 'ok', versions, latest: latest[0].version, latestStatus: latest[0].status, ...(truncated ? { truncated } : {}) };
 }
 
-async function sweepGithub(context: Context): Promise<Report['channels']['github']> {
+type GithubResult = Report['channels']['github'];
+
+/** A release published between the two reads makes them disagree: read again once before calling the channel unexpected. */
+async function sweepGithub(context: Context): Promise<GithubResult> {
+  let read = await readGithub(context);
+  if (read.contradiction) { await delay(context.retryDelayMs); read = await readGithub(context); }
+  const { contradiction: _, ...result } = read;
+  return result;
+}
+
+async function readGithub(context: Context): Promise<GithubResult & { contradiction?: true }> {
   const base = { repository: REPOSITORY, releases: [] as Report['channels']['github']['releases'], latestStable: null as string | null };
   const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   const root = `https://api.github.com/repos/${REPOSITORY}/releases`;
@@ -176,7 +193,7 @@ async function sweepGithub(context: Context): Promise<Report['channels']['github
   const extra = truncated ? { truncated } : {};
   // /releases/latest answers 404 while no stable (non-prerelease, non-draft) release exists.
   if (latest.kind === 'absent') {
-    if (releases.some(r => !r.prerelease && !r.draft)) return { ...base, releases, status: 'unexpected', detail: 'the list has a stable release but releases/latest answered 404' };
+    if (releases.some(r => !r.prerelease && !r.draft)) return { ...base, releases, status: 'unexpected', contradiction: true, detail: 'the list has a stable release but releases/latest answered 404' };
     return { ...base, ...extra, status: 'ok', releases };
   }
   if (latest.kind !== 'ok' || !isRecord(latest.body) || typeof latest.body.tag_name !== 'string' || !TAG.test(latest.body.tag_name)) {
@@ -184,7 +201,7 @@ async function sweepGithub(context: Context): Promise<Report['channels']['github
   }
   const tag = latest.body.tag_name;
   if (!truncated && !releases.some(r => r.tag === tag && !r.prerelease && !r.draft)) {
-    return { ...base, releases, status: 'unexpected', detail: `releases/latest names ${tag}, which is not a stable release in the list` };
+    return { ...base, releases, status: 'unexpected', contradiction: true, detail: `releases/latest names ${tag}, which is not a stable release in the list` };
   }
   return { ...base, ...extra, releases, status: 'ok', latestStable: tag };
 }
@@ -267,7 +284,7 @@ function findDrift(report: Report): Finding[] {
 
   if (mcp.status === 'absent') add('mcpRegistry', 'mcp-server-absent', `${mcp.name} is not listed in the MCP Registry.`);
   if (mcp.status === 'ok') {
-    if (mcp.latestStatus !== 'active') add('mcpRegistry', 'mcp-latest-not-active', `The latest registry version ${mcp.latest} has status ${mcp.latestStatus}.`);
+    if (mcp.latest !== undefined && mcp.latestStatus !== 'active') add('mcpRegistry', 'mcp-latest-not-active', `The latest registry version ${mcp.latest} has status ${mcp.latestStatus}.`);
     const message = differs(mcp.latest, 'The MCP Registry latest version');
     if (message) add('mcpRegistry', 'mcp-latest-differs-from-npm', message);
     if (mcp.truncated) add('mcpRegistry', 'mcp-versions-truncated', 'The registry has more versions than one page; the list is partial.');

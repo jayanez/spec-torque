@@ -483,3 +483,34 @@ test('the workflow is read-only and never hides a failed sweep', async () => {
   const uses = [...text.matchAll(/uses: (\S+)/gu)].map(m => m[1]);
   assert.deepEqual([...new Set(uses)].sort(), ['actions/checkout@v4', 'actions/setup-node@v4', 'actions/upload-artifact@v4']);
 });
+
+test('review fixes: truncation without a latest marker, a stalled 404 body, a release race and pre-release ordering', async () => {
+  // MCP Registry: the latest marker may sit on a page that was not read. That is truncation, not a changed API.
+  const official = 'io.modelcontextprotocol.registry/official';
+  const page = { servers: [{ server: { version: '0.3.1' }, _meta: { [official]: { status: 'active', isLatest: false } } }], metadata: { nextCursor: 'next' } };
+  let report = await runSweep(options({}, { [recorded['mcp:versions'].url]: answer(200, page) }).args);
+  assert.equal(report.channels.mcpRegistry.status, 'ok');
+  assert.deepEqual(codes(report).filter(code => code.startsWith('mcp')), ['mcp-versions-truncated']);
+  // A 404 whose body never arrives is an outage to retry, not a changed API.
+  const stalled = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input) !== OPEN_VSX) return fakeFetch().fetch(input, init);
+    return new Response(new ReadableStream({ start(controller) { init?.signal?.addEventListener('abort', () => controller.error(init.signal!.reason)); } }), { status: 404 });
+  }) as typeof fetch;
+  const keepAlive = setTimeout(() => undefined, 10_000);
+  report = await runSweep({ fetch: stalled, expectedVersion: '0.3.2', attempts: 2, retryDelayMs: 0, timeoutMs: 30 }).finally(() => clearTimeout(keepAlive));
+  assert.equal(report.channels.openVsx.status, 'unreachable');
+  // A release published between the two GitHub reads: the list is read again once before the channel is called unexpected.
+  const fresh = release('v0.3.3');
+  let reads = 0;
+  const racing = options({}, {
+    [recorded['github:releases'].url]: () => answer(200, ++reads === 1 ? [release('v0.3.2', { prerelease: true })] : [fresh, release('v0.3.2', { prerelease: true })]),
+    [recorded['github:latest'].url]: answer(200, fresh),
+  });
+  report = await runSweep(racing.args);
+  assert.equal(report.channels.github.status, 'ok');
+  assert.equal(report.channels.github.latestStable, 'v0.3.3');
+  // A pre-release sorts below its release.
+  const body = vsxBody([{ version: '0.3.2-1', properties: [] }, { version: '0.3.2', properties: [] }]);
+  report = await runSweep(options({}, { [`POST ${VSX_QUERY}`]: answer(200, body) }).args);
+  assert.equal(report.channels.vscodeMarketplace.latestStable, '0.3.2');
+});
