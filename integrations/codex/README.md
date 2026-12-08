@@ -56,6 +56,10 @@ Open **Preview a change**, enter the proposed line and inspect the exact diff. F
 
 Use **Export in local workbench** to select the scope data and paste it into the same loopback URL with `?export=1`. Download JSON or ZIP there. Export checks the worktree and revision. Refresh and copy a new selection if the revision changed.
 
+## If the chat is in another worktree
+
+A binding is written for one worktree. If a `.codex/config.toml` from another checkout reaches a worktree (it was committed, or copied), the server would read that other checkout. When the Codex host reports that the chat works in a different work tree than the bound one, `open_spectorque` still opens the viewer and adds a warning, without paths, to run `$spec-setup` in this worktree and open a new chat. The warning is advisory: the server never takes its root from the host. Why: [Codex root binding](../../docs/codex-binding.md).
+
 ## Update and remove
 
 On update, run `codex plugin marketplace upgrade spectorque` and reinstall the plugin (offline: verify and extract the replacement ZIP into the marketplace source and reinstall). Run `$spec-setup` in each affected worktree to check and repair the MCP binding, and replace the action command separately if you use it. Then start a new local chat. To remove the integration for a worktree, stop the workbench using the method in the table, remove its `spectorque-workspace` block and **Open SpecTorque workbench** action, and open a new chat. When the plugin is no longer needed, run `codex plugin remove spectorque@spectorque` and `codex plugin marketplace remove spectorque` (offline: `spectorque@spectorque-local` and `spectorque-local`).
