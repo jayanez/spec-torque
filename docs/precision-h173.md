@@ -5,7 +5,7 @@ owner decision 2026-12-01). Method: [precision replay](precision-replay.md) (#39
 [precision decisions](precision-decisions.md). Wave plan: [#154](https://github.com/jayanez/spec-torque/issues/154) (engine slot 4,
 after #187, #176 and H171b, before #189).
 
-**Status: frozen on 2026-12-08, on baseline B173 and before the candidate exists.** Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated
+**Status: frozen on 2026-12-08, on baseline B173 and before the candidate exists.** Measured on 2026-12-08: **fails gate 1; reverted and stopped** ([decision](precision-decisions.md#h173-id-ranges-resolve-every-id-they-cover--fails-gate-1-reverted-and-stopped-owner-decision-h173a-follows)); H173a follows. Nothing in the sections before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated
 amendments; a gate's row keeps the result of the frozen harness.
 
 Scope bounds: `develop` only, for 0.4.0 (not part of the 0.3.2 pilot candidate). The only model calls this page plans are the two
@@ -207,3 +207,19 @@ is not expanded (its line cites what B173 cites for it). On that line the candid
 The judge is unchanged: it checks that every added entry is covered by a range on its line, so a range left unexpanded by the budget
 cannot pass as a violation, and the twins (no line covers more than 5 IDs) do not reach the budget. A line that the budget cuts in
 the root set is counted in the report.
+
+### Amendment H173-3 (2026-12-08): the run, and the stop
+
+**Status: recorded after gates 1 and 2 ran on the candidate `8736859`.** It changes no rule, prediction, gate, threshold, seed or label.
+
+- **Gate 1 fails.** The candidate meets all 34 twins and B173 meets exactly the 16 controls and limits, but the frozen judge on the twins
+  finds **2 violations**, `other-spec-en` and `other-spec-es`: "a finding was removed". B173 reads the last ID of
+  `SPEC-002 FR-001-FR-003` as unqualified (the text right before it is `FR-001-`, a range start, so neither a namespace nor `SPEC-<n>`)
+  and reports `I2.3.undefined-reference` for `FR-003`; the candidate, as R4 states, reads every ID of the range through the qualifier
+  before its first ID, so `FR-003` is cited from `SPEC-002` and the error goes. Prediction 3c ("no finding is removed") did not foresee
+  this consequence of R4: the prediction is wrong, not the harness, and the gate row keeps the failure.
+- **Gate 2 holds:** `npm run corpus:report -- --baseline 8c5fc8a`: 0 of 36 observations and 0 of 220 metric groups changed;
+  `replay.ts synthetic`: 0 rows changed, 0 regressions.
+- **Not run.** The power check and the gate 3 root scan were started and stopped before any output was read, so that H173a can use the
+  same roots unseen. Gates 4 and 5: no packet was built and no model call was made.
+- The candidate is reverted in `96b8fa9`; `ENGINE_VERSION` stays 0.1.28.
