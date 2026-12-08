@@ -2444,3 +2444,68 @@ supplied text (MCP `set`, the server's `/api/analyze`) is classified without `.s
 
 **Decision.** H176 holds every gate and lands: `ENGINE_VERSION` 0.1.27, with the README and `docs/rubric.md` engine badges,
 `docs/architecture.md`, `docs/es.md` and `CHANGELOG.md` updated. No rule, prediction or gate was changed after the candidate existed.
+
+### H171b: admission of `RF-`/`RNF-` definitions in defining position — **holds; lands in engine 0.1.28**
+
+Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171). Pre-registered in [docs/precision-h171b.md](precision-h171b.md) (frozen in
+`5c564b6` before the candidate; Amendment H171b-1 in `3e5fc32` recorded the owner's authorization of the two labelers, Amendment H171b-2
+in `99b5ef1` the fresh set, the power check and the gate 3 roots; Amendment H171b-3 records the run). The owner's choice of 2026-12-03 to
+attempt it before #172. A `develop`-only change: no 0.3.2 backport.
+- Baseline B171b = `develop` at `ef275c8` (engine 0.1.25, H171a landed). The modal-less limit H171 and H171a measured motivated it and is
+  not evidence for it.
+- Design (rule A1): a spec line whose defining-position ID is `RF-<n>` or `RNF-<n>`, with a word of three or more letters after its IDs,
+  is a requirement line. It only adds admission: the `FR`/`NFR`/`REQ` mention rule and the modal rule are unchanged, so nothing H2d stopped
+  admitting can be lost; prose mentions (`Ver RF-99`), table rows, lists of IDs, traces and plan or tasks lines are not admitted, so the
+  H2c cross-reference flood cannot occur.
+- Candidate `9bcf989` (engine 0.1.26).
+
+| Gate | Result |
+|---|---|
+| 1. Twins, controls, minimal pairs | holds: 38 of 38 twins (B171b meets exactly the 25 recorded), judge on the twins 0 violations; `replay.ts synthetic` changes exactly the 3 predicted rows (`id-position-es` lines 3 and 8, `spanish-requirement-id-es` line 4, each now admitted as expected), 0 regressions, Spanish admission errors 31 → 28; spike-58 L58-44 reads `supported`, every other row as on B171b; the earlier tests change only as prediction 1c lists; `npm run check` (508 tests: 502 pass, 6 skipped, 0 fail) and `npm run package:integrations` pass |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 3. Earlier roots (236) and H2c development roots (17) | holds: 236 roots, 17,775 features, 169 with an A1 line, 168 changed, **0 violations**; 3 features over the 500-document limit and 6 Markdown files over 1 MB listed, not judged. Development roots: 422 features, 39 with an A1 line, 38 changed, 0 violations |
+| 4. Fresh set (14 new roots) and adjudication | **holds**: 193 features, 36 with an A1 line, 36 changed, **0 violations**; 100 items drawn (seed 71174) from 436 distinct admitted lines, labeled blind by two new Sonnet sessions: **99 agreed `positive`, 1 agreed `negative`** (a narrative line that starts with `RF-35 pide auditar…`), 0 `unknown`, 0 disagreements; threshold 5. Both quoted 100 of 100 target lines exactly |
+| 5. Evidence | holds: every added finding and new evidence item is one the judge accepts, at its path and line (predictions 3b to 3i) |
+| 6. Power | holds: 100 items, all labeled Spanish by both labelers (at least 40 and 30 required) |
+
+**Measured effect (0 violations everywhere).**
+- Features without an A1 line are identical (prediction 2).
+- **No new undefined-reference error** in any set (0 added, 0 removed), so the owner's risk (modal-less `RF-001:` lines cited by tasks)
+  does not occur; no traceability entry changed.
+- Gate 3: 4,859 A1 lines; I1.2/I2.2 `missing`→`partial` 34, `unknown`→`supported` 19, `unknown`→`partial` 3, `supported`→`partial` 2; 66
+  `duplicate-identifier` errors added (IDs defined twice in one feature, as for `FR-`); 1 `unbounded-wording` warning. Fresh set: 436 A1 lines,
+  I1.2/I2.2 `missing`→`partial` 11, 11 duplicate-identifier errors, 2 unbounded-wording warnings. Development roots: 441 A1 lines, I1.2 `missing`→`partial`
+  8 and `unknown`→`supported` 2, 10 duplicate-identifier errors.
+- **The E1.4 drift that stopped H2c is here by construction**, and gate 4 says the lines behind it are requirements: E1.4 `supported`→`partial`
+  in 146 features (and `unknown`→`missing` in 22) of the earlier roots, 36 (every changed feature) of the fresh set and 36 (and 2) of the
+  development roots, against H2c's 60 on its fresh set. An A1 line has no modal, so a specification that mixes modal and modal-less
+  requirements reads E1.4 `partial`, as its `FR-` twin does. E1.2 moved `missing`→`partial` 39 times in gate 3 (a few A1 lines carry a
+  bounded quantity); P2.1/C1.1 `missing`→`partial` 18 and `partial`→`missing` 2; C1.2 `missing`→`partial` 21.
+
+**Protocol deviation (recorded, not corrected).** The labeling guide asks each labeler for a one-line reason grounded in the supplied
+text per item. Both labelers returned templated reasons (2 and 5 distinct texts for 100 items), and labeler B filled the `quote` field by
+script from the packet's marker. The labels themselves are per item and complete, both labelers agree on all 100, and a reading of the
+100 target lines by the session that ran the gate (not a gate) finds the same single non-requirement. Under the stop rules no label is
+redrawn and no further model call is authorized; the owner may weigh this.
+
+**Known limits.** Both labelers are of one model family. The fresh set is concentrated: one root holds 383 of the 436 admitted lines and 91
+of the 100 drawn items (recorded before the candidate in Amendment H171b-2). The gate 3 roots are reconstructions. Policy limits: mentions,
+table rows and bare labels stay English-only admissions; `- RF-433: antena …` (a radio code in defining position) is admitted; a narrative
+paragraph that starts with an `RF-` ID is admitted (the one negative of gate 4); a Spanish tasks line is not admitted.
+
+**Rebase before the slot (Amendment H171b-4, 2026-12-07).** #187 (engine 0.1.26) and #176 (engine 0.1.27) merged first, so the
+candidate was rebased on `develop` at `7c5c7fe` (B171b′) and takes engine 0.1.28. Every gate was re-run against B171b′ with the same judge,
+roots and seed, and holds: twins 38/38 (B171b′ meets the same 25), judge on the twins 0 violations; `replay.ts synthetic` the same 3 rows
+(Spanish admission errors 31 → 28, 0 regressions); 716 predictions unchanged (0/36, 0/220); 236 earlier roots (17,770 features, 170 with an
+A1 line, 169 changed; E1.4 `supported`→`partial` 147, `unknown`→`missing` 22; 67 duplicate-identifier errors), 17 development roots and the
+14 fresh roots with **0 violations**. The fresh set is unchanged: 436 admitted lines, the same as the labeled run, and the packet rebuilt from
+the rebased scan is byte-identical to the labeled packet, so the gate 4 labels stand without a new model call. The small gate 3 differences
+(five fewer features, one more with an A1 line) come from #187 and #176's discovery changes in the baseline, not from H171b.
+`npm run check` (601 tests, 0 fail), `npm run package:integrations` and `claude plugin test integrations/claude` (25 pass) pass.
+
+**Decision.** H171b holds every gate and lands: `ENGINE_VERSION` 0.1.28 (0.1.26 before the rebase), with `docs/architecture.md`, `docs/es.md`, `CHANGELOG.md`, the
+README and `docs/rubric.md` updated. No rule, threshold, query, seed or label was changed after the candidate existed (the candidate's
+only edit to a frozen test is a type cast for the version comparison and a baseline reading of E1.4 in one judge check, so they run on
+both engines). The orchestrator rebases it before its slot (after #187 and #176) and the replay is re-run as the page states. With
+H171a and H171b, the notation of a Spanish specification no longer decides its identification and admission credit, which #172 depends
+on; #171 can close with the recorded limits above.
