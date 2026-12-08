@@ -212,4 +212,6 @@ the number of active specifications outside the scope).
 states for a docs-only H173 record. The stopped H173's twin expectations were gated on engine 0.1.28 and would run (and fail) on any
 other version; they now run only with `SPECTORQUE_H173_TESTS=1`. Its B173 pin (`SPECTORQUE_H173_BASELINE=1`) passes on the H189 engine.
 On the rebased branch `npm run check` (632 tests: 622 pass, 10 skipped, 0 fail), `npm run package:integrations` and
-`claude plugin test integrations/claude` pass.
+`claude plugin test integrations/claude` pass. The rebase rewrote the commit IDs this page cites before it: freeze `769d265` → `21b0f8f`, candidate `bc6a0ab` →
+`a0aff32`, review fixes `b29583b` → `71fbf23` and `288ca4f` → `c0a2c2e` (same changes, on the merged `develop` above). The gates ran on
+`288ca4f`.

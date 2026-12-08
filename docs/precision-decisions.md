@@ -2551,7 +2551,8 @@ checks against the documents.
   same line and at the same position. The node layer (`discoverWorkspace`) and `selectFeature` list the definitions of the active
   specifications a scope leaves out in `ArtifactSet.outside`; the assessment ID covers them. Artifacts, practices, scores, decisions and
   traceability do not change.
-- Candidate `bc6a0ab`, with the review fixes `b29583b` and `288ca4f` (gates run on `288ca4f`), engine 0.1.29.
+- Candidate `bc6a0ab`, with the review fixes `b29583b` and `288ca4f` (gates run on `288ca4f`), engine 0.1.29; after the rebase on `develop`
+  `1cd9797` these are `a0aff32`, `71fbf23` and `c0a2c2e`, and the freeze `769d265` is `21b0f8f` (Amendment H189-1).
 
 | Gate | Result |
 |---|---|
