@@ -153,6 +153,15 @@ for (const l of LANGUAGES) {
     assert.deepEqual(decisionLines(a), [l.lines.owner, l.lines.od1, l.lines.od2, l.lines.section, 15]);
   });
 
+  test(`H188 ${l.lang}: an ID defined on a decision line still defines it, so a reference to it still resolves`, async () => {
+    const id = l.lang === 'en' ? 'FR-009' : 'RF-009';
+    const text = `${l.spec}- ${id}: ${l.lang === 'en' ? 'Exports MUST be signed.' : 'Las exportaciones DEBEN firmarse.'}\n`;
+    const a = await assess({ '.spectorque.json': config(l), [spec]: text, [`${l.feature}/plan.md`]: `# Plan\n\nUses ${id}.\n` }, l.feature);
+    assert.ok(decisionLines(a).includes(15));
+    assert.deepEqual(requirementFindings(a, 15), []);
+    assert.ok(!a.findings.some(f => f.code === 'I2.3.undefined-reference'));
+  });
+
   test(`H188 ${l.lang}: the CLI reads the configuration, so its JSON and summary carry the decisions`, async () => {
     const root = await repo({ '.spectorque.json': config(l), [spec]: l.spec });
     try {

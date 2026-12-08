@@ -6,17 +6,18 @@ Tracking: [#188](https://github.com/jayanez/spec-torque/issues/188). Method: [pr
 and G, then I, 0.3.1). Part 1 of #188 (PR #215) relabelled the count as recognized markers on every surface, with no engine
 change; this hypothesis is part 2.
 
-**Status: DRAFT, not frozen.** It is frozen, with its date and B188, when the engine slot opens and before the candidate
-exists. Until then any section may change. After freezing, nothing in the sections before [Amendments](#amendments) is
-changed; later facts go in dated amendments.
+**Status: frozen on 2026-12-08, on baseline B188 and before the candidate exists** (the candidate's files are not in the
+repository at this commit; the twins, the root builder and the judge are). Nothing in the sections before
+[Amendments](#amendments) is changed after the candidate is built. Later facts go in dated amendments; a gate's row keeps the
+result of the frozen harness.
 
 Scope bounds: `develop` only. No model call is authorized for H188, so no blind labeling is run; every change must be
 predicted below (or the gate fails).
 
 ## Baseline engine
 
-**B188 = `develop` at `<sha>`** (to be pinned at freezing: the head after #173 and #189 land, engine 0.1.<n>). The candidate
-takes the next patch version and keeps it only if every gate holds.
+**B188 = `develop` at `a4e68ac`** (merge of #231, H173b; #199, #173 and #189 are in it; engine 0.1.30). The candidate takes
+the next patch version, 0.1.31, and keeps it only if every gate holds.
 
 ## The gap
 
@@ -64,8 +65,9 @@ Read from `analyze.ts` and `catalog.ts`, not assumed:
 - **R4, what a decision line is.** A decision line is listed in `decisions` (in document and line order, with the marker lines
   of B188; a line is listed once) and is no requirement line: no line rule runs on it, and it leaves every spec ratio (E1.2,
   E1.4, E2.1, I1.2, I2.2) and the opposite-obligation pairing. Like a marked line, it is a pattern hit only for E1.1 and P2.5,
-  and for those two it is a hit whatever its wording. A requirement ID on a decision line is not a definition for I1.2 and
-  is not admitted, but still resolves references to it (no reference becomes undefined because its target is a decision).
+  and for those two it is a hit whatever its wording; it is no context for P2.1 and C1.1 and no C1.2 evidence. The identifier
+  machinery is unchanged: an ID defined on a decision line is still a definition (duplicates, resolution, the namespaces of
+  the feature's own spec), so no reference becomes undefined, and none is resolved, because a line is a decision.
 - **R5, where the configuration travels.** The index reads it with `specs.folders`; the artifact set carries it to the
   engine, so every host and the CLI apply it through the shared scope reader, and an archived engine replays it from the set.
   The assessment revision covers it when it is non-empty; without it the revision is unchanged.
@@ -93,11 +95,14 @@ Read from `analyze.ts` and `catalog.ts`, not assumed:
    b. A removed finding lies on a decision line, or is an `I2.3.opposite-obligations` error whose cited earlier line is a
       decision line. An added finding is only an `I2.3.opposite-obligations` error on a line whose B188 finding cited a
       decision line. No `I2.3.undefined-reference` is added.
-   c. E1.1 and P2.5: no status goes down; new evidence lies on decision lines. Every other practice: evidence items are only
-      removed, each on a decision line, and a status changes only when its evidence or (for the spec ratios) its
-      requirement lines changed. Status changes are listed with their direction.
+   c. E1.1 and P2.5: no status goes down; every new evidence item lies on a decision line; evidence leaves only from a full
+      list (the lists keep 4 items). The spec ratios (E1.2, E1.4, E2.1, I1.2, I2.2) and the actor practices (P2.1, C1.1) change
+      only in a feature that has a decision line. Every other practice: evidence items leave only from decision lines, evidence
+      is added only to fill the places they leave (a list keeps 4 items), and a status changes only when an item leaves a
+      decision line. Status changes are listed with their direction.
    d. Traceability is unchanged.
    e. A dimension score changes only in a dimension with a changed practice; changes are listed.
+   f. A feature with no decision line is identical to B188 in every output (it is a case of a).
 5. **Evidence.** Every evidence item of the candidate cites a line that exists at its path and starts with the cited text.
 
 ## Gates (all must hold to land)
@@ -112,8 +117,12 @@ Read from `analyze.ts` and `catalog.ts`, not assumed:
 
 ## Roots
 
-The 30 earlier Spec Kit roots of H176/H187 (`.spec-torque/precision/h187-roots.json`, each at its pinned commit). They were
-chosen for H6/H7, not for this change. A root that cannot be fetched is listed, never substituted.
+The distinct repositories of the earlier Spec Kit sets `h6`, `h6a`, `h6a-2`, `h7` and `h7-2`
+(`fixtures/precision/*-sources.json`, 30 of them), each at its pinned commit, fetched shallow by
+`scripts/precision/h188-roots.ts` into the git-ignored `.spec-torque/precision/roots-h188/` (the same set as H176 and H187, built
+anew because the earlier checkout is not kept). They were chosen for H6/H7, not for this change. A root that cannot be fetched is
+listed, never substituted; the run reports the roots it read. The synthetic configuration is the judge's `SYNTHETIC` constant
+(`scripts/precision/h188-judge.ts`), the one of prediction 4.
 
 ## Candidate
 
@@ -128,7 +137,8 @@ backtracking pattern built from repository text (markers are compared as strings
 npx tsx --test tests/precision-h188.test.ts
 node --import tsx scripts/precision/replay.ts synthetic --baseline <B188> --candidate <candidate>
 npm run corpus:report -- --baseline <B188>
-node --import tsx scripts/precision/h188-judge.ts --baseline <B188> --candidate <candidate> --roots .spec-torque/precision/h187-roots.json [--out <file>]
+node --import tsx scripts/precision/h188-roots.ts
+node --import tsx scripts/precision/h188-judge.ts --baseline <B188> --candidate <candidate> --roots .spec-torque/precision/h188-roots.json [--out <file>]
 npm run check
 npm run package:integrations
 claude plugin test integrations/claude
