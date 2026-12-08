@@ -33,10 +33,10 @@ test('OpenCode and Pi: terminalSummary renders Spanish engine text, and English 
   const [finding] = a.findings;
   const english = terminalSummary(a), spanish = terminalSummary(a, 'es');
   assert.equal(english.join('\n'), terminalSummary(a, 'en').join('\n'));
-  assert.match(english[1], / findings? · .* open decisions? · engine /);
+  assert.match(english[1], / findings? · .* recognized decision markers? · engine /);
   assert.ok(english.some(line => line.endsWith(' · ' + finding.message)));
   assert.ok(english.some(line => line.startsWith('E1  Unambiguity')), english.join('\n'));
-  assert.match(spanish[1], / hallazgos? · .* decisi(ón|ones) pendientes? · motor /);
+  assert.match(spanish[1], / hallazgos? · .* marcador(es)? de decisión reconocidos? · motor /);
   assert.ok(spanish.some(line => line.startsWith('Hallazgo 1 de ') && line.endsWith(' · ' + presentation('es').findingText(finding))), spanish.join('\n'));
   assert.ok(spanish.some(line => line.startsWith('E1  Sin ambigüedad')), spanish.join('\n'));
   // Spanish titles are longer; the bars still start in one column.

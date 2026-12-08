@@ -214,7 +214,7 @@ async function openPane(ui) {
   await ui.key('/spectorque', 800);
   await ui.see('/spectorque');
   await ui.key('\r', 1500);
-  await ui.see(/open decisions|Analysis failed/);
+  await ui.see(/recognized decision markers|Analysis failed/);
 }
 /**
  * Every work-tree file's digest. A repository's `.git` is left out: git creates and removes lock files there on its own
@@ -237,7 +237,7 @@ async function snapshot(root) {
 }
 const expected = async (root, feature) => analyze(selectFeature(await discoverWorkspace(root), feature));
 const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
-const counts = report => plural(report.findings.length, 'finding') + ' · ' + plural(report.decisions.length, 'open decision');
+const counts = report => plural(report.findings.length, 'finding') + ' · ' + plural(report.decisions.length, 'recognized decision marker');
 // Portable listener check: a loopback TCP connection succeeds only while the server listens.
 const listening = port => new Promise(done => {
   const socket = connect({ host: '127.0.0.1', port: Number(port) });
@@ -434,7 +434,7 @@ try {
   await mkdir(empty);
   await session('empty-workspace', empty, ['--plugin-dir', zip], async ui => {
     await openPane(ui);
-    await ui.see('0 findings · 0 open decisions');
+    await ui.see('0 findings · 0 recognized decision markers');
     await ui.see('No rule findings in this scope.');
   });
   record('empty workspace reports no findings');

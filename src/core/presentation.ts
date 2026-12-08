@@ -96,7 +96,7 @@ function build(locale: Language) {
     titleLine,
     /** "20/30 (highest reachable 20)" (#125). */
     scoreText,
-    /** "15/30 (highest reachable 20) · 13 findings · 0 open decisions · engine 0.1.9". */
+    /** "15/30 (highest reachable 20) · 13 findings · 0 recognized decision markers · engine 0.1.9". */
     summaryLine: (a: Summarized) => [scoreText(a), text('findings', { count: a.findings.length }), text('decisions', { count: a.decisions.length }), text('engine', { version: a.engineVersion })].join(' · '),
     dimensionsLine,
     findingCard,

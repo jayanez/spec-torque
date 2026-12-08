@@ -1,31 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { capture, goldenSets } from './golden-support.js';
+import { goldenSets, normalizedCapture, readGolden, strip } from './golden-support.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
-import { analyze, ENGINE_VERSION, FINDING_CODES, REASON_CODES } from '../src/core/analyze.js';
-import { PRODUCT_VERSION } from '../src/version.js';
+import { analyze, FINDING_CODES, REASON_CODES } from '../src/core/analyze.js';
 import en from '../src/locales/en.json' with { type: 'json' };
 
 // 98b (#98): engine output, reports, presentation and clarification text stay byte-identical to the golden outputs
 // captured from engine 0.1.22 before message codes. Only the additive 98b fields may differ.
-const read = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/golden/${name}.json`, import.meta.url), 'utf8')) as Record<string, unknown>;
 // #165 translated the Spanish builder text on purpose: its documents are pinned by 165.json (scripts/capture-golden-165.ts);
 // 98b.json keeps the earlier bytes as the record of that change. #191 marked the template prompts in every draft: 191.json
-// (scripts/capture-golden-191.ts) pins them, and 165.json keeps the bytes from before.
-const golden98b = read('98b'), golden165 = read('165'), golden191 = read('191');
-const golden = { ...golden98b, ...golden165, ...golden191 };
-const ADDED = new Set(['code', 'params', 'reasonCode', 'reasonParams']);
-const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
-  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([k]) => !ADDED.has(k)).map(([k, v]) => [k, k === 'schemaVersion' ? '1.0' : strip(v)])) : value;
-
-// The engine and product versions move with every rule change and release (docs/releases.md); the golden outputs pin
-// message bytes, so the running versions are read as the captured ones.
-const CAPTURED_ENGINE = '0.1.22';
-const CAPTURED_PRODUCT = '0.3.1';
+// (scripts/capture-golden-191.ts) pins them, and 165.json keeps the bytes from before. #188 labelled the decision count as
+// recognized markers: 188.json (scripts/capture-golden-188.ts) pins, per set, only the outputs that show it.
+const golden98b = readGolden('98b'), golden165 = readGolden('165'), golden191 = readGolden('191');
+const golden: Record<string, unknown> = { ...golden98b, ...golden165, ...golden191 };
+for (const [key, outputs] of Object.entries(readGolden('188'))) golden[key] = { ...golden[key] as object, ...outputs as object };
 
 test('every golden output is reproduced byte for byte', async () => {
-  const now = JSON.parse(JSON.stringify(await capture()).replaceAll(ENGINE_VERSION, CAPTURED_ENGINE).replaceAll(PRODUCT_VERSION, CAPTURED_PRODUCT)) as Record<string, unknown>;
+  const now = await normalizedCapture();
   assert.deepEqual(Object.keys(now), Object.keys(golden));
   for (const key of Object.keys(golden)) assert.deepEqual(strip(now[key]), golden[key], key);
 });
