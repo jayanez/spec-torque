@@ -45,6 +45,13 @@ for (const dir of ['web-dist', 'skills']) {
 }
 // Codex-only skills (they call tools only the Codex server has) live in skill-src and join the shared ones.
 await cp(codexRoot + '/skill-src', codexRoot + '/skills', { recursive: true });
+// Each host package must carry the canonical skills byte for byte; a Codex-only skill of the same name would overwrite one.
+for (const host of ['claude', 'pi', 'codex']) {
+  for (const name of ['spec-author', 'spec-refine', 'spec-review']) {
+    const [source, copy] = await Promise.all([readFile(`skills/${name}/SKILL.md`), readFile(`integrations/${host}/skills/${name}/SKILL.md`)]);
+    if (!source.equals(copy)) throw new Error(`integrations/${host}/skills/${name}/SKILL.md differs from skills/${name}/SKILL.md`);
+  }
+}
 for (const filename of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']) {
   await cp(filename, codexRoot + '/' + filename);
 }
