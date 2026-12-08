@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -9,7 +10,8 @@ import { unzipSync, zipSync } from 'fflate';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 // No `claude` on PATH, whatever the case of the variable's name: the client's own validation is skipped here.
-const noClaude = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'path')), PATH: '' };
+// An empty directory, not an empty string, because an empty PATH can mean the working directory.
+const noClaude = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'path')), PATH: mkdtempSync(join(tmpdir(), 'spectorque-no-claude-')) };
 const run = (script: string, path: string, ...flags: string[]) => spawnSync(process.execPath, [script, path, ...flags], { encoding: 'utf8', env: noClaude });
 const problem = (result: { stdout: string; stderr: string }) => result.stderr + result.stdout;
 
@@ -138,6 +140,11 @@ test('the Claude bundle validator requires every referenced runtime, skill and a
     await mutated('flat-icon', async root => { const icon = Buffer.from(await readFile('docs/assets/brand/icon-256.png')); icon.writeUInt32BE(100, 20); await writeFile(join(root, 'assets/icon.png'), icon); }, /square PNG/u);
     await mutated('edited-skill', async root => { await writeFile(join(root, 'skills/spec-review/SKILL.md'), 'changed'); }, /differs from the canonical skill/u);
     await mutated('hook-import', async root => { await writeFile(join(root, 'hooks/register.js'), 'const a = await import("../dist/missing.js");\n'); }, /missing\.js/u);
+    await mutated('side-effect-import', async root => { await writeFile(join(root, 'hooks/register.js'), "import '../dist/missing.js';\n"); }, /missing\.js/u);
+    await mutated('template-import', async root => { await writeFile(join(root, 'hooks/register.js'), 'import { a } from "../dist/cli.js";\nawait import(`../dist/${a}.js`);\n'); }, /cannot follow/u);
+    await mutated('absolute-module', async root => { await writeFile(join(root, 'hooks/hooks.json'), JSON.stringify({ modules: ['/register.js'] })); }, /relative to the plugin/u);
+    await mutated('stray-file', async root => { await writeFile(join(root, '.env'), 'x'); }, /outside the plugin layout/u);
+    await mutated('skill-extra-file', async root => { await writeFile(join(root, 'skills/spec-review/extra.md'), 'x'); }, /outside the plugin layout/u);
     await mutated('no-hook-modules', async root => { await writeFile(join(root, 'hooks/hooks.json'), JSON.stringify({ modules: [] })); }, /names no module/u);
   } finally { await rm(scratch, { recursive: true, force: true }); }
 });

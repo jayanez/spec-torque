@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
 import { productVersion } from './versions.mjs';
-import { PUBLIC_SKILLS, assertCanonicalSkill, assertSquareIcon, readBundle, text } from './read-bundle.mjs';
+import { PUBLIC_SKILLS, assertCanonicalSkill, assertSquareIcon, checkoutPath, readBundle, text } from './read-bundle.mjs';
 
 // Validates what Anthropic would receive: the ZIP from package:claude or the extracted folder of a public tag.
 // Every runtime, skill and asset the manifest, MCP config and hooks module name must be inside it.
@@ -14,17 +14,21 @@ const requireClaude = args.includes('--require-claude');
 const version = await productVersion();
 const target = resolve(args.find(arg => !arg.startsWith('--')) ?? 'artifacts/spectorque-claude-' + version + '.zip');
 const entries = await readBundle(target);
-const read = path => { assert.ok(entries[path], path + ' is not in the bundle.'); return text(entries[path]); };
+const read = path => { assert.ok(Object.hasOwn(entries, path), path + ' is not in the bundle.'); return text(entries[path]); };
 const insideBundle = (path, from) => {
   const resolved = posix.normalize(from ? posix.join(posix.dirname(from), path) : path.replace(/^\.\//u, ''));
-  assert.ok(!resolved.startsWith('../') && entries[resolved], `${from ?? 'plugin.json'} names ${path}, which is not in the bundle.`);
+  assert.ok(!resolved.startsWith('../') && Object.hasOwn(entries, resolved), `${from ?? 'plugin.json'} names ${path}, which is not in the bundle.`);
   return resolved;
 };
 
 const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
 assert.equal(manifest.version, version);
 for (const file of ['README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'web-dist/index.html']) read(file);
-assert.ok(!Object.keys(entries).some(path => /(^|\/)(tests|node_modules|\.git)\//u.test(path)), 'Tests and dependencies stay out of the bundle.');
+assert.ok(!Object.keys(entries).some(path => /(^|\/)(tests|node_modules|\.git)(\/|$)/u.test(path)), 'Tests and dependencies stay out of the bundle.');
+// Only the plugin's own folders and files; the skills folders hold SKILL.md alone.
+const TOP = new Set(['.claude-plugin', '.mcp.json', 'hooks', 'dist', 'web-dist', 'skills', 'assets', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']);
+const stray = Object.keys(entries).filter(path => !TOP.has(path.split('/')[0]) || (path.startsWith('skills/') && !/^skills\/[^/]+\/SKILL\.md$/u.test(path)));
+assert.deepEqual(stray, [], 'Files outside the plugin layout.');
 
 // Listing assets: the icon the directory shows and the skills it advertises.
 assertSquareIcon(entries[insideBundle(manifest.icon)], 'icon');
@@ -47,16 +51,21 @@ for (const server of servers) {
 const hooks = JSON.parse(read('hooks/hooks.json'));
 assert.ok(hooks.modules?.length > 0, 'hooks/hooks.json names no module.');
 for (const module of hooks.modules) {
+  assert.match(module, /^\.\//u, 'hooks module paths must be relative to the plugin: ' + module);
   const path = insideBundle(module, 'hooks/hooks.json');
   const source = read(path);
   // Static and dynamic imports and `new URL('<relative>', import.meta.url)` are the ways the module reaches another file.
-  const loaded = [...source.matchAll(/(?:from|import\()\s*(['"])(\.[^'"]+)\1/gu), ...source.matchAll(/new URL\((['"])(\.[^'"]+)\1,\s*import\.meta\.url\)/gu)].map(match => match[2]);
+  const loaded = [...source.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*(['"])(\.[^'"]+)\1/gu), ...source.matchAll(/new URL\((['"])(\.[^'"]+)\1,\s*import\.meta\.url\)/gu)].map(match => match[2]);
   assert.ok(loaded.length > 0, path + ' loads nothing; the check would be vacuous.');
+  // Anything this scan cannot resolve to a literal path must not pass unnoticed.
+  const dynamic = (source.match(/\bimport\s*\(|import\.meta\.resolve\s*\(|createRequire\s*\(/gu) ?? []).length;
+  const literal = (source.match(/\bimport\s*\(\s*(['"])\.[^'"]+\1\s*\)/gu) ?? []).length;
+  assert.equal(dynamic, literal, path + ' loads a file by a means this check cannot follow.');
   for (const file of loaded) insideBundle(file, path);
 }
 
 // The catalog entry must describe this plugin and its tags must be searchable through the plugin's own keywords.
-const catalog = JSON.parse(await readFile('.claude-plugin/marketplace.json', 'utf8')).plugins[0];
+const catalog = JSON.parse(await readFile(checkoutPath('.claude-plugin/marketplace.json'), 'utf8')).plugins[0];
 assert.equal(catalog.name, manifest.name);
 assert.equal(catalog.displayName, manifest.displayName);
 assert.equal(catalog.source.version, version);
@@ -75,7 +84,7 @@ if (probe.error || probe.status !== 0) {
       await mkdir(dirname(join(folder, path)), { recursive: true });
       await writeFile(join(folder, path), bytes);
     }
-    const run = spawnSync('claude', ['plugin', 'validate', '--profile', 'directory', '--strict', folder], { encoding: 'utf8' });
+    const run = spawnSync('claude', ['plugin', 'validate', '--profile', 'directory', '--strict', folder], { encoding: 'utf8', timeout: 180_000 });
     assert.equal(run.status, 0, `claude plugin validate failed:\n${run.stdout}${run.stderr}`);
     console.log(`claude plugin validate --profile directory --strict passed (${probe.stdout.trim()}).`);
   } finally { await rm(folder, { recursive: true, force: true }); }

@@ -1,6 +1,9 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { join, relative, sep } from 'node:path';
+
+// Canonical sources live in the checkout this script belongs to, whatever the working directory.
+export const checkoutPath = path => join(import.meta.dirname, '..', path);
 import { unzipSync } from 'fflate';
 
 // A candidate package as { posix path: bytes }, from a ZIP or from an extracted folder.
@@ -38,6 +41,6 @@ export function assertSquareIcon(bytes, label) {
 // A bundled skill must match the canonical one in this checkout, apart from line endings.
 export async function assertCanonicalSkill(entries, name) {
   const path = `skills/${name}/SKILL.md`;
-  assert.ok(entries[path], path + ' is not in the bundle.');
-  assert.equal(text(entries[path]), text(await readFile(path)), name + ' differs from the canonical skill.');
+  assert.ok(Object.hasOwn(entries, path), path + ' is not in the bundle.');
+  assert.equal(text(entries[path]), text(await readFile(checkoutPath(path))), name + ' differs from the canonical skill.');
 }
