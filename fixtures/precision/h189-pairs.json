@@ -1,6 +1,6 @@
 {
  "version": 1,
- "description": "H189 synthetic twins (#189): a reference defined outside the analyzed scope says where. Constructed before the H189 candidate from the draft design; not independent labels. construct: target pairs change under the candidate in both languages; control pairs are identical in both engines; limit pairs record a stated behavior. baseline records whether B189 meets the case. scope is the feature read (null: the whole tree); findings pins the complete findings of the scope (code|path|line|params with sorted keys).",
+ "description": "H189 synthetic twins (#189): a reference defined outside the analyzed scope says where. Constructed before the H189 candidate from the frozen design; not independent labels. construct: target pairs change under the candidate in both languages; control pairs are identical in both engines; limit pairs record a stated behavior. baseline records whether B189 meets the case. scope is the feature read (null: the whole tree); findings pins the complete findings of the scope (code|path|line|params with sorted keys).",
  "cases": [
   {
    "id": "sibling-en",
@@ -289,72 +289,6 @@
     "I2.3.defined-outside-scope|specs/001-checkout/plan.md|3|{\"id\":\"RF-032\",\"line\":6,\"path\":\"specs/002-platform/spec.md\"}"
    ],
    "note": "Two siblings define the ID: the first by path is named."
-  },
-  {
-   "id": "range-en",
-   "construct": "target",
-   "language": "en",
-   "baseline": "unmet",
-   "scope": "specs/001-checkout",
-   "files": {
-    "specs/001-checkout/spec.md": [
-     "# Checkout",
-     "",
-     "## Requirements",
-     "",
-     "- FR-001: The system MUST log every access.",
-     "- FR-003: The system MUST export the audit log."
-    ],
-    "specs/001-checkout/tasks.md": [
-     "# Tasks",
-     "",
-     "- [ ] T001 Implement FR-001 to FR-003."
-    ],
-    "specs/002-platform/spec.md": [
-     "# Platform",
-     "",
-     "## Requirements",
-     "",
-     "- FR-002: The system MUST limit requests per client."
-    ]
-   },
-   "findings": [
-    "I2.3.defined-outside-scope|specs/001-checkout/tasks.md|3|{\"id\":\"FR-002\",\"line\":5,\"path\":\"specs/002-platform/spec.md\"}"
-   ],
-   "note": "An ID inside a cited range (H173) that a sibling defines."
-  },
-  {
-   "id": "range-es",
-   "construct": "target",
-   "language": "es",
-   "baseline": "unmet",
-   "scope": "specs/001-checkout",
-   "files": {
-    "specs/001-checkout/spec.md": [
-     "# Checkout",
-     "",
-     "## Requisitos",
-     "",
-     "- RF-001: El sistema DEBE registrar cada acceso.",
-     "- RF-003: El sistema DEBE exportar el registro de auditoría."
-    ],
-    "specs/001-checkout/tasks.md": [
-     "# Tareas",
-     "",
-     "- [ ] T001 Implementar RF-001 a RF-003."
-    ],
-    "specs/002-platform/spec.md": [
-     "# Platform",
-     "",
-     "## Requisitos",
-     "",
-     "- RF-002: El sistema DEBE limitar las solicitudes por cliente."
-    ]
-   },
-   "findings": [
-    "I2.3.defined-outside-scope|specs/001-checkout/tasks.md|3|{\"id\":\"RF-002\",\"line\":5,\"path\":\"specs/002-platform/spec.md\"}"
-   ],
-   "note": "An ID inside a cited range (H173) that a sibling defines."
   },
   {
    "id": "nowhere-en",

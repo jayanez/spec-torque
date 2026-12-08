@@ -1,10 +1,10 @@
 # Pre-registered hypothesis H189: a reference defined outside the analyzed scope says where (#189)
 
 Tracking: [#189](https://github.com/jayanez/spec-torque/issues/189). Method: [precision replay](precision-replay.md) (#39). Results go
-to [precision decisions](precision-decisions.md). Wave plan: [#154](https://github.com/jayanez/spec-torque/issues/154) (engine slot 5,
-after #173 and before #188). Requested by #8 participants (sessions F and G, 0.3.1).
+to [precision decisions](precision-decisions.md). Wave plan: [#154](https://github.com/jayanez/spec-torque/issues/154) (the engine slot after H171b; H173 stopped at its gate 1 and its
+re-frozen H173a comes after this one, before #188). Requested by #8 participants (sessions F and G, 0.3.1).
 
-**Status: draft, not frozen.** It is frozen on B189 (below) once #173 has merged, before the candidate exists. Nothing in the sections
+**Status: frozen on 2026-12-08, on baseline B189 and before the candidate exists.** Nothing in the sections
 before [Amendments](#amendments) is changed after the candidate is built. Later facts go in dated amendments; a gate's row keeps the
 result of the frozen harness.
 
@@ -13,8 +13,10 @@ mechanical replacement that the judge checks against the documents, so no blind 
 
 ## Baseline engine
 
-**B189 = `develop` at the merge of #173 (H173). SHA: to be recorded at the freeze.** The candidate takes the next patch version after
-B189's and keeps it only if every gate holds.
+**B189 = `develop` at the merge of PR #213 (#177; engine 0.1.28 since H171b, PR #199). SHA:
+`7729904db24d0036597481dff495ca9f80d2a895`.** #213 changed only workbench strings since H171b's `8c5fc8a`, no engine code. A
+docs-only H173 stop record that merges before the candidate changes no engine code either; it is recorded, and the comparator
+stays B189. The candidate takes the next patch version, 0.1.29, and keeps it only if every gate holds.
 
 ## The gap
 
@@ -57,7 +59,7 @@ sibling changes the score of the feature under review.
   MCP `analyze_specs`, the workbench's scoped assessment and the library hosts); EN and ES render the new code from
   `src/locales`.
 - **Not changed.** What resolves a reference (the feature's own definitions and admitted spec lines), the qualifier exemption (H9),
-  ranges (H173), the change report (`readChanges` compares the two sides of one scope and reads no out-of-scope definition), every
+  the change report (`readChanges` compares the two sides of one scope and reads no out-of-scope definition), every
   other practice, finding and limit.
 
 **Recorded limits (EN/ES parity, CONSTITUTION §9).** Both languages read the same definitions and render the same code. A whole-tree
@@ -90,14 +92,14 @@ copy of the defining-position grammar.
 
 ## Twins
 
-`fixtures/precision/h189-pairs.json`, EN/ES pairs (English `FR-`, Spanish `RF-`), each a small work tree with several features and a
+`fixtures/precision/h189-pairs.json`, 24 cases (12 EN/ES pairs; English `FR-`, Spanish `RF-`), each a small work tree with several features and a
 scope. Each pins the complete findings (`code|path|line|params`) of the scope, read two ways: by the node layer (a temporary work
 tree, `discoverWorkspace` with the scope) and by the core (`selectFeature` on the whole set). `baseline` records whether B189 meets
 the case: every target is unmet, every control and limit met.
 
 | Pair | Construct | What it pins |
 |---|---|---|
-| `sibling`, `heading`, `tasks`, `first-location`, `range` | target | an ID that a sibling defines (list item, heading, cited from tasks, defined by two siblings, inside a cited range) is reported as defined outside, at the first location |
+| `sibling`, `heading`, `tasks`, `first-location` | target | an ID that a sibling defines (list item, heading, cited from tasks, defined by two siblings) is reported as defined outside, at the first location |
 | `nowhere`, `mention-only`, `archived`, `fenced`, `plan-only` | control | an ID that no active spec defines outside the scope (only mentioned, archived, fenced, in a plan) stays undefined |
 | `own`, `qualified` | control | an own definition resolves; a reference qualified by another `SPEC-<n>` reports nothing |
 | `whole-tree` | limit | a read of the whole tree keeps `I2.3.undefined-reference` for a sibling's definition |
@@ -118,8 +120,9 @@ the workbench and the library hosts report the same findings for a feature scope
 
 ## Roots
 
-The roots of H173's gates: the 236 roots of H171b's gate 3 and the 14 of its fresh set (250 roots,
-`.spec-torque/precision/roots-h94/`, git-ignored, at their pinned commits), and the 17 H2c development roots
+The roots of H171b's gates, as H173 drew them: the 236 roots of its gate 3 and the 14 of its fresh set (250 roots,
+`.spec-torque/precision/roots-h94/`, git-ignored, at their pinned commits; the folder of `umyunsang/UMMAYA`, which was never
+fetched (Amendment H171b-2), is not a root), and the 17 H2c development roots
 (`.spec-torque/precision/roots-h171-dev/`), reported separately. They were chosen for earlier hypotheses, not for this one. None is
 substituted.
 
@@ -133,7 +136,7 @@ recorded in an amendment and decides nothing.
 exports the function that lists a set's definitions (the `definitionsOf` reading), reports R2, and hashes `outside` into the
 assessment ID when it is not empty. `src/core/artifacts.ts` `selectFeature` keeps a set's `outside` and adds the definitions of the
 documents it leaves out. `src/node/workspace.ts` `discoverWorkspace` reads the active specification documents its scope leaves out
-(R1). `src/locales/en.json` and `es.json` gain the code. `ENGINE_VERSION` takes the next patch only if H189 lands (with the README
+(R1). `src/locales/en.json` and `es.json` gain the code. `ENGINE_VERSION` 0.1.28 → 0.1.29 only if H189 lands (with the README
 and `docs/rubric.md` engine badges, `docs/architecture.md`, `docs/es.md` and `CHANGELOG.md`); otherwise the candidate is reverted.
 
 ## Replay
@@ -151,8 +154,8 @@ claude plugin test integrations/claude
 
 ## Stop rules
 
-- A gate that fails stops H189: it is recorded in [precision decisions](precision-decisions.md), the candidate is reverted, the engine
-  version stays B189's, and a docs-only record is proposed.
+- A gate that fails stops H189: it is recorded in [precision decisions](precision-decisions.md), the candidate is reverted, `ENGINE_VERSION`
+  stays 0.1.28, and a docs-only record is proposed.
 - No rule, prediction or gate is changed after the candidate exists. A harness defect found after a gate has run is fixed in a dated
   amendment that reports both runs; the gate row keeps the frozen harness's result.
 

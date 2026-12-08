@@ -10,13 +10,13 @@ import type { Assessment } from '../src/core.js';
 import { discoverWorkspace } from '../src/node/workspace.js';
 import { definedBy, judgeFeature, outsideDefinitions, OUTSIDE, UNDEFINED, type Doc } from '../scripts/precision/h189-judge.js';
 
-// H189 (#189): a reference defined outside the analyzed scope says where (docs/precision-h189.md). Drafted before the freeze:
-// on the engines before the candidate (B189 and earlier) the H189 expectations run only with SPECTORQUE_H189_TESTS=1 (and fail
+// H189 (#189): a reference defined outside the analyzed scope says where (docs/precision-h189.md). Frozen with the B189 pin:
+// on B189 (develop 7729904, engine 0.1.28) the H189 expectations run only with SPECTORQUE_H189_TESTS=1 (and fail
 // there); from the candidate on they are always on, and the B189 pin runs with SPECTORQUE_H189_BASELINE=1 on a B189 engine.
 type Twin = { id: string; construct: 'target' | 'control' | 'limit'; language: 'en' | 'es'; baseline: 'met' | 'unmet'; scope: string | null;
   files: Record<string, string[]>; findings: string[]; note: string };
 const cases = (JSON.parse(readFileSync(new URL('../fixtures/precision/h189-pairs.json', import.meta.url), 'utf8')) as { cases: Twin[] }).cases;
-const onBaseline = ['0.1.28', '0.1.29'].includes(ENGINE_VERSION as string);
+const onBaseline = (ENGINE_VERSION as string) === '0.1.28';
 const contents = (twin: Twin) => Object.entries(twin.files).map(([path, lines]) => [path, lines.join('\n') + '\n'] as const);
 const keys = (a: Assessment) => a.findings.map(f => `${f.code}|${f.evidence[0]?.path}|${f.evidence[0]?.line}|${JSON.stringify(Object.fromEntries(Object.entries(f.params).sort()))}`);
 
