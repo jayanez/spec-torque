@@ -4,7 +4,7 @@
 
 A native pane, three author/review/refine skills and seven read-only MCP tools, all backed by the shared SpecTorque engine.
 
-**Español:** Revisa especificaciones con un panel nativo, evidencia en las líneas de origen y cambios que puedes revisar antes de aplicarlos. Incluye tres skills y seis herramientas MCP de solo lectura. El análisis se ejecuta en local; el asistente del host puede ofrecer ayuda opcional con modelos.
+**Español:** Revisa especificaciones con un panel nativo, evidencia en las líneas de origen y cambios que puedes revisar antes de aplicarlos. Incluye tres skills y siete herramientas MCP de solo lectura. El análisis se ejecuta en local; el asistente del host puede ofrecer ayuda opcional con modelos.
 
 ![SpecTorque 0.3.0 review pane in Claude Code CLI, showing findings beside the conversation](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/claude.png)
 

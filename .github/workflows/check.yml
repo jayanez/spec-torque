@@ -25,6 +25,10 @@ jobs:
       - run: npm run check
       - run: npm run package:codex
       - run: npm run verify:codex-package
+      - run: npm run package:codex-skills
+      - run: npm run verify:codex-skills
+      - run: npm run package:claude
+      - run: npm run verify:claude-package
       - run: node scripts/package-vscode.mjs
       - run: npm audit --audit-level=high
       - name: Smoke-test the packaged CLI from an empty installation

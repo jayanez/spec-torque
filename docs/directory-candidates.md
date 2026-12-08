@@ -6,7 +6,18 @@ The candidate ZIP and validation below cover the skills-only route in [#203](htt
 
 Run `npm ci --ignore-scripts` and `npm run package:codex-skills` with Node.js 22.20 or newer. The archive and SHA-256 file appear in `artifacts/`. The builder reads the product version from the root package manifest and includes the three canonical `SKILL.md` files, the icon, and license notices. The package ID is `spectorque-skills` and the display name is SpecTorque. The full [Codex integration](../integrations/codex/README.md) provides the viewer and local engine.
 
-The ZIP provides English listing copy and Spanish translation metadata. OpenAI retains imported translations. Check which text the portal and directory display when the candidate is submitted. The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission) documents the archive format and submission stages.
+The listing copy follows the shared text in the [listing kit](listing-kit.md); this change keeps it local to the two Codex manifests until the shared listing content has merged. The ZIP provides English listing copy and Spanish translation metadata. OpenAI retains imported translations but does not yet show them. Check which text the portal and directory display when the candidate is submitted.
+
+Run `npm run verify:codex-skills` on the built ZIP. It reads the archive itself, not its inputs, and fails unless:
+
+- the entries are exactly the manifest, `LICENSE`, `NOTICE`, the icon and the three skills, so a viewer, runtime, MCP configuration or `.app.json` cannot enter;
+- the manifest declares no `apps`, `hooks` or `mcpServers` (the public portal excludes packages with them), no onboarding skill and no reviewer credentials;
+- the logo and composer icon exist in the ZIP as square PNGs of at least 128 px, and the listing has a category, capabilities, support and privacy links, and at most three starter prompts of 128 characters;
+- each translation has a one-line subtitle of at most 30 characters and a description of at most 4,000 characters, and an `es-ES` entry exists;
+- each skill is byte-identical to the canonical skill, names itself, states in `compatibility` what needs the full installation, and does not depend on the viewer or on package files outside the ZIP;
+- the `.sha256` file matches.
+
+The skills work on documents the user supplies. Where a skill mentions the engine's tools, its `compatibility` line says they need the full installation, which is the [native Codex viewer integration](../integrations/codex/README.md). Skill descriptions belong to [#206](https://github.com/jayanez/spec-torque/issues/206) and are not changed here. The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission) documents the archive format and submission stages.
 
 Extract the ZIP into a local Codex marketplace to verify discovery and installation without uploading it. Try these tasks in an isolated client session with the public [booking draft](../fixtures/en-draft/specs/booking/spec.md):
 
@@ -28,9 +39,25 @@ Compare the installed files to the intended repository revision. While qualifyin
 
 ## Claude plugin bundle
 
-Run `npm run package:claude`, extract its ZIP into a clean directory, and run `claude plugin validate <directory>`. The bundle includes the generated engine, hooks, workbench, canonical skills, icon and notices. A source tag alone does not include those generated files. Prepare a public tag that contains the built plugin directory and give Anthropic that exact tag and folder. Record the package digest and tag commit before checking the portal. See the [Claude submission guide](https://claude.com/docs/plugins/submit).
+Run `npm run package:claude`, then `npm run verify:claude-package`. The verifier reads the ZIP (or, given a path, the extracted folder) and fails unless every file the manifest, MCP configuration and hooks module name is inside it: the icon, the three canonical skills, the engine entry the MCP server starts, the Mods hooks module and each file it imports, the pane's presentation module and CLI, the workbench and the notices. It also checks that the catalog entry names this plugin, repeats its display name and version, and that every catalog tag is also a plugin keyword. When the `claude` CLI is installed it extracts the bundle and runs `claude plugin validate --profile directory --strict` on it, and says so when it cannot; `--require-claude` turns that skip into a failure. The Claude catalog entry sets `displayName`, `category` and `tags`; the icon, documentation, support and privacy links live in `plugin.json`, because the directory reads them there and `claude plugin validate` reports them as unknown in a catalog entry.
+
+A source tag alone does not include the generated engine, the pane's presentation module or the workbench, because they are not committed. Prepare a public tag whose tree contains the extracted bundle as a folder, check that folder out and run `node scripts/verify-claude-package.mjs <folder>` from a SpecTorque checkout, then give Anthropic that exact tag and folder. Record the package digest and tag commit before checking the portal. See the [Claude submission guide](https://claude.com/docs/plugins/submit).
 
 Track local packaging, client verification, portal upload and public availability as separate observations.
+
+## Observation states
+
+| Step | Codex skills ZIP | Claude bundle |
+|---|---|---|
+| Built and content-validated locally | Observed for 0.3.2 development builds (`verify:codex-skills`) | Observed for 0.3.2 development builds (`verify:claude-package`, `claude plugin validate`) |
+| Installed through a real client catalog | Observed on 5 December 2026 (below); not repeated for 0.4.0 | Observed on 5 December 2026 (below); not repeated for 0.4.0 |
+| Listing shown in a desktop client (screenshot) | Not observed | Not observed |
+| Public tag and folder prepared | Not applicable | Not observed |
+| Uploaded to the provider portal and portal validation | Not observed | Not observed |
+| Provider review decision | Not observed | Not observed |
+| Public availability in the directory | Not observed | Not observed |
+
+External submission, review and publication are maintainer actions. Record each only after seeing it, with its date and the artifact digest.
 
 ## Local candidate evidence
 
