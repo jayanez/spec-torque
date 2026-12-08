@@ -1,7 +1,10 @@
 {
   "name": "spectorque-skills",
   "description": "Draft, review and refine specs for spec-driven development (SDD) in English and Spanish using briefs, notes and documents you provide.",
-  "author": { "name": "jayanez", "url": "https://github.com/jayanez" },
+  "author": {
+    "name": "jayanez",
+    "url": "https://github.com/jayanez"
+  },
   "homepage": "https://github.com/jayanez/spec-torque",
   "repository": "https://github.com/jayanez/spec-torque",
   "license": "Apache-2.0",
@@ -21,7 +24,16 @@
     "longDescription": "Support spec-driven development (SDD) with SpecTorque. Draft specifications from briefs, review supplied documents with source evidence, and preview proposed wording changes. These skills use the host assistant. Install the full SpecTorque integration from the project website for local engine checks and the Codex Desktop viewer.",
     "developerName": "jayanez",
     "category": "Developer Tools",
-    "capabilities": ["Draft specifications", "Review documents", "Preview revisions"],
+    "capabilities": [
+      "Draft specifications",
+      "Review documents",
+      "Preview revisions"
+    ],
+    "defaultPrompt": [
+      "Draft a booking spec from this one-sentence brief and ask about acceptance.",
+      "Review the attached specification and cite what is missing to verify FR-001.",
+      "Propose a revision of FR-001 that keeps the obligation and asks for a measurable limit."
+    ],
     "websiteURL": "https://github.com/jayanez/spec-torque/blob/develop/integrations/codex/README.md",
     "supportURL": "https://github.com/jayanez/spec-torque/issues",
     "privacyPolicyURL": "https://github.com/jayanez/spec-torque/blob/develop/docs/privacy.md",

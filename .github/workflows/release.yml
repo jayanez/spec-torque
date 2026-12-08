@@ -58,6 +58,9 @@ jobs:
           set -euo pipefail
           for host in claude codex opencode pi; do node "scripts/package-$host.mjs"; done
           npm run verify:codex-package
+          node scripts/package-codex-skills.mjs
+          npm run verify:codex-skills
+          npm run verify:claude-package
           if [[ "$CHANNEL" == next ]]; then node scripts/package-vscode.mjs --pre-release; else node scripts/package-vscode.mjs; fi
       - name: Collect release assets
         shell: bash
