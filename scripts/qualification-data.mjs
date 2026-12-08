@@ -119,8 +119,8 @@ export const COVERAGE = {
     exports: covered('codex-cli'),
     uninstall: asserted('`plugin remove` and `marketplace remove`, skills no longer discovered'),
     restart: asserted('a new app-server process finds the install and the project binding'),
-    'workspace-isolation': asserted('two projects with two bindings each answer for their own root'),
-    'lifecycle-cleanup': asserted('the installed cache is removed and the MCP child processes have exited'),
+    'workspace-isolation': asserted('two projects with their own bindings each assess their own root in one app-server, and a second CODEX_HOME inherits nothing'),
+    'lifecycle-cleanup': asserted('`plugin remove` deletes the installed cache, `marketplace remove` the registration, and every app-server process exits; MCP child ports are not probed'),
     'trust-denial': notAsserted('both projects are trusted; denial is only observed in Desktop on macOS'),
   },
   vscode: {
