@@ -60,6 +60,30 @@ For Codex upgrades, regenerate the project MCP block and workbench environment a
 
 **Current and historical documents.** Install instructions in the README, this page, [integrations](integrations.md), the [Spanish guide](es.md) and the host READMEs describe the current version and are updated every release; `tests/docs.test.ts` rejects a stale product version there. Qualification records ([compatibility](compatibility.md), [host qualification](host-common-qualification.md), [Codex Desktop probe](codex-desktop-probe.md), the precision pages and past changelog entries) are evidence for the exact version they name. They are never rewritten; a new observation adds a row.
 
+## Channels sweep
+
+The [channels sweep](../.github/workflows/channels-sweep.yml) is a read-only check of every place a release is listed. It runs daily, on demand (*Actions → channels sweep → Run workflow*, optionally with the version to compare against) and on pull requests that touch it. It publishes nothing, moves no tag, writes no issue comment, holds only `contents: read` and uses no secret; the automatic workflow token only raises the GitHub API rate limit for two release reads. The job summary tables each channel and the `channels-sweep` artifact keeps the same data as JSON (`schema: 1`). Run it locally with `node scripts/channels-sweep.mts --json sweep.json --summary sweep.md`.
+
+| Channel | Endpoint read | What it reports |
+|---|---|---|
+| npm | `registry.npmjs.org/-/package/<name>/dist-tags` for the five packages | `latest` and `next` of each |
+| MCP Registry | `registry.modelcontextprotocol.io/v0/servers/io.github.jayanez%2Fspectorque/versions` | Every version, its status and the one marked latest |
+| GitHub releases | `api.github.com/repos/jayanez/spec-torque/releases` and `/releases/latest` | The pre-release flag of each release and the latest stable one (`/releases/latest` returns none while only pre-releases exist) |
+| VS Code Marketplace | The public gallery `extensionquery` for `jayanez.spectorque` | Each version and whether it carries the `Microsoft.VisualStudio.Code.PreRelease` property |
+| Open VSX | `open-vsx.org/api/jayanez/spectorque` and `/api/jayanez` | The latest version, its pre-release flag and whether the namespace is verified |
+
+Each channel ends in one of four states. `ok` means the answer was read. `absent` means the registry answered that the package, server or extension does not exist. `unreachable` means no usable answer arrived: a network error, a timeout, HTTP 5xx or 429 after three tries, or an HTTP status such as 403 that is not a clear 404. `unexpected` means an answer arrived but not in the shape the sweep reads. An `unreachable` or `unexpected` channel makes the run exit with code 2 and fail, after the summary and artifact are written, so an outage or a changed API is never a silent pass.
+
+Drift is informational and never fails the run. The sweep lists these codes in the summary:
+
+- `npm-latest-differs-from-repo`, `npm-packages-disagree` and `npm-package-absent`: npm `latest` is not the repository version (or the version given on demand), the five packages do not share one `latest`, or one is not published.
+- `mcp-server-absent`, `mcp-latest-not-active` and `mcp-latest-differs-from-npm`.
+- `github-no-stable-release`, `github-stable-differs-from-npm` and `github-release-missing-for-npm`.
+- `vscode-no-stable-listing`, `vscode-stable-differs-from-npm` and `vscode-extension-absent`: every Marketplace version is a pre-release, the stable one lags npm, or the extension is not listed.
+- `openvsx-extension-absent`, `openvsx-no-stable-listing`, `openvsx-latest-differs-from-npm` and `openvsx-namespace-unverified`.
+
+Other channels are compared with the npm `latest` of `spectorque`. A scheduled workflow stops after 60 days without repository activity; start it again from the Actions tab if that happens. Run the sweep after each release to confirm it landed on every channel. The sweep sees only public listings: it cannot tell whether `OVSX_PAT` exists or whether an environment approval is pending.
+
 ## Build a candidate
 
 Use two independently checked out copies of the exact commit, with LF source checkout (`core.autocrlf=false`), Node 22.20.0, npm 10.9.3 and the committed lockfile. Use a fresh absolute output directory outside both repositories.
