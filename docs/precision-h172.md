@@ -5,9 +5,9 @@ Tracking: [#172](https://github.com/jayanez/spec-torque/issues/172). Method: [pr
 [#154](https://github.com/jayanez/spec-torque/issues/154) (engine slot after #173, #189 and #188). Depends on #171 (notation
 must not decide credit, landed as H171b, engine 0.1.28) and #166 (host locale, presentation in every host).
 
-**Status: draft, not frozen.** The formula, presentation, tests and judge are prepared on branch
-`claude/172-epic-heuristic-2`. This page is frozen, with the baseline SHA filled in, when the orchestrator opens the slot;
-nothing above [Amendments](#amendments) changes after that, and the final run is recorded in an amendment.
+**Status: frozen** on 2026-12-08, when the orchestrator opened the slot, against B172 below. The formula, presentation,
+tests and judge are on branch `claude/172-epic-heuristic-2`. Nothing above [Amendments](#amendments) changes after this;
+the final run is recorded in an amendment.
 
 ## What changes, and what does not
 
@@ -28,8 +28,8 @@ Out of scope (the issue's decision): raising the credit for presence so that sig
 
 ## Baseline engine
 
-**B172 = `develop` at the head when the slot opens (after #173, #189 and #188). SHA: _filled in at freeze_.** The
-candidate takes the next patch version of that head's engine and rubric `epic-heuristic-2`.
+**B172 = `develop` at `a4e68ac44a6693d8219205a46beeaa03fd4e0db3` (H173b, #231; engine 0.1.30), the head when the slot
+opened after #173, #189 and #188.** The candidate is engine 0.1.31 with rubric `epic-heuristic-2`.
 
 ## Predictions
 
