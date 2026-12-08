@@ -185,3 +185,12 @@ claude plugin test integrations/claude
   dated amendment that reports both runs; the gate row keeps the frozen harness's result.
 
 ## Amendments
+
+### Amendment H173-1 (2026-12-08): labeler authorization, before the freeze and the candidate
+
+**Status: recorded before the page is frozen, before the candidate exists and before any gate is run.** It changes no rule,
+prediction, gate, threshold, seed or label.
+
+The owner authorized, on 2026-12-08 (asked in the orchestrating session of the post-pilot wave), the two gate-4 labelers of
+[Labelers](#labelers): two new blind Sonnet agent sessions, one packet each, no other model call, on the same terms as H171b.
+Nothing beyond those two calls is authorized.
