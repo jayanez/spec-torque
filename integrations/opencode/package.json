@@ -1,7 +1,7 @@
 {
   "name": "opencode-spectorque",
   "version": "0.3.2",
-  "description": "SpecTorque for spec-driven development (SDD) in OpenCode. Review specs in a native terminal panel with scoped analysis, source-line evidence and reviewed changes.",
+  "description": "SpecTorque for spec-driven development (SDD) in OpenCode V2. Run /spectorque to review specs in a terminal panel with source-line evidence and reviewed changes. Local analysis, no model turn.",
   "type": "module",
   "author": {
     "name": "jayanez",
