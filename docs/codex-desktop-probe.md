@@ -170,6 +170,8 @@ Tested the installed ZIP from PR #124 commit `3ea927ac94423c69f41ae68829bd06fefa
 - **Viewer.** The original chat had no `open_spectorque` call or viewer after the write. A new local chat in the same worktree called the candidate runtime and rendered the assessment for that root. The profile had other SpecTorque installs and showed two identical **Spectorque: Spec View** entries, so the exact viewer skill selected is unknown. The verified binding identified the MCP runtime that served the result.
 - **Scope.** The candidate was installed through a local marketplace via the CLI. A fresh Desktop profile, installation from the Desktop store, custom TOML and repair after a runtime upgrade were outside the native run. The app-server, package and browser checks are separate evidence from the observed Desktop workflow.
 
+The Track A re-evaluation with the current Codex CLI, the trust decision and the owner-run update-and-repair checklist are in [Codex root binding](codex-binding.md).
+
 ## Clean up
 
 Close the probe views. Disable and remove the probe in **Plugins** and confirm it disappears after restart. Check that probe processes have exited and close any separately started workbench listener. Remove any marketplace registration added for the probe and preserve only sanitized evidence. For the CLI route, use `codex plugin remove spectorque-desktop-probe@spectorque-desktop-qualification` and `codex plugin marketplace remove spectorque-desktop-qualification`. The two linked repositories and direct-MCP configuration are all under the generated run directory. Remove only that directory and the disposable profile or VM when their evidence is retained.
