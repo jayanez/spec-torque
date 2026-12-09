@@ -38,6 +38,9 @@ test('host npm packages carry publish metadata', async () => {
     for (const required of ['README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'assets']) assert.ok(pkg.files.includes(required), `${host} files ${required}`);
   }
   const pi = await json('integrations/pi/package.json');
+  assert.match((await json('integrations/opencode/package.json')).description, /OpenCode V2/, 'OpenCode V1 and V2 plugins are not interchangeable');
+  assert.match(pi.description, /\/spectorque/, 'Pi listing names its command');
+  for (const [field, url] of Object.entries({ image: pi.pi.image, video: pi.pi.video })) assert.match(url, /^https:\/\/[^?#]*[0-9a-f]{40}[^?#]*\.(png|mp4)$/, `pi.${field} must be pinned to a commit`);
   assert.ok(pi.keywords.includes('pi-package'), 'Pi gallery uses the pi-package keyword');
   assert.ok(pi.keywords.includes('thinkrail-extension'), 'ThinkRail gallery uses the thinkrail-extension keyword');
   assert.deepEqual(pi.thinkrail, { api: '1.0', title: 'SpecTorque', server: './thinkrail.ts' });
@@ -106,4 +109,32 @@ test('spec-setup is a Codex-only, explicit onboarding skill', async () => {
   const plugin = JSON.parse(await readFile('integrations/codex/plugin.json', 'utf8'));
   assert.equal(plugin.extensions['com.openai'].onboardingSkill, './skills/spec-setup/SKILL.md');
   await assert.rejects(readFile('skills/spec-setup/SKILL.md', 'utf8'), { code: 'ENOENT' });
+});
+
+test('catalog entries, plugin manifests and the directory manifest share one listing', async () => {
+  const shared = ['spec-driven-development', 'sdd', 'spec-review', 'requirements-engineering', 'acceptance-criteria', 'requirements-traceability', 'agent-specifications'];
+  const claude = await json('integrations/claude/.claude-plugin/plugin.json');
+  const [claudeEntry] = (await json('.claude-plugin/marketplace.json')).plugins;
+  assert.equal(claudeEntry.displayName, claude.displayName);
+  assert.ok(claudeEntry.category && claudeEntry.description);
+  assert.deepEqual(claudeEntry.tags, shared);
+  const full = await json('integrations/codex/plugin.json');
+  const directory = await json('integrations/codex-directory/.codex-plugin/plugin.json');
+  const [codexEntry] = (await json('.agents/plugins/marketplace.json')).plugins;
+  for (const manifest of [claude, full, directory]) for (const keyword of shared) assert.ok(manifest.keywords.includes(keyword), `${manifest.name}: ${keyword}`);
+  const interfaces = [full.extensions['com.openai'].interface, directory.interface];
+  for (const ui of interfaces) {
+    assert.equal(ui.displayName, 'SpecTorque');
+    assert.equal(ui.category, codexEntry.category);
+    assert.ok(ui.shortDescription.length <= 30 && ui.capabilities.length > 0);
+    assert.ok(ui.defaultPrompt.length <= 3 && ui.defaultPrompt.every((prompt: string) => prompt.length <= 128), 'the client caps starter prompts at three of 128 characters');
+    assert.equal(ui.logo, './assets/icon.png');
+    assert.equal(ui.composerIcon, './assets/icon.png');
+  }
+  for (const manifest of [full, directory]) {
+    const { subtitle, description } = manifest.extensions['com.openai'].publication.translations['es-ES'];
+    assert.ok(subtitle.length <= 30 && description.length <= 4000, manifest.name);
+  }
+  // The public portal refuses apps references and lifecycle hooks, and a skills-only package has no MCP server.
+  for (const field of ['apps', 'hooks', 'mcpServers']) assert.ok(!(field in directory) && !(field in directory.extensions['com.openai']), field);
 });

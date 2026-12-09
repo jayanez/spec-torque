@@ -50,6 +50,10 @@ Observed on 2026-11-26 after release [v0.3.0](https://github.com/jayanez/spec-to
 
 OpenCode was not reinstalled from npm in this pass.
 
+## OpenCode 0.3.2 package (macOS 27.2 arm64, Node 22.20.0)
+
+Observed on 2026-12-08 for [#204](https://github.com/jayanez/spec-torque/issues/204), from the #204 branch (`develop` at `b8c4533` plus the metadata and README changes, which the ZIP carries). `npm run qualify:opencode` on the rebuilt `spectorque-opencode-0.3.2.zip` (SHA-256 `ffbe8e47626e8d052a1791d99fa6d8eace70c52caf4d1010955772dd9ef54e62`) with OpenCode 2.1.4, darwin-arm64, passed in EN and ES, and `npm run pack:hosts` and `npm run check` passed. The npm registry route was not exercised. Pi was not installed on this Mac, so the Pi package was not re-qualified; its package was packed only.
+
 ## Host language (#166)
 
 Observed on 2026-12-03 (macOS 27.2 arm64, Node 22.20.0, Claude Code 2.1.311) from the working tree of #166, before merge. These are automated checks with simulated hosts, not real-client acceptance, and do not extend the qualification rows above. Interactive acceptance in each host is pending.
@@ -80,3 +84,13 @@ fourteen probes, 28 format-based project sets, focused controls and a
 published OpenSpec example. The resulting compatibility evidence is scoped
 to the supplied Markdown variants. The lexical comparison uses blind agent
 labels. Human calibration remains pending.
+
+## Codex root binding spike (#117)
+
+Observed on 2026-12-08 (macOS 27.2.1 arm64, Node 22.20.0) with Codex CLI 0.174.0 (current npm release, scratch install) and 0.170.0, from the working tree of #117 before merge. These are headless app-server and `codex exec` runs against a scripted loopback model provider with a probe server and an isolated `CODEX_HOME` per scenario: no inference, no credentials, 81 runs per version. They are not Codex Desktop observations and do not extend the Codex Desktop viewer row.
+
+| Surface | Observed | Pending |
+|---|---|---|
+| Codex CLI 0.174.0 and 0.170.0, server registered without `cwd` | The legacy plugin `.mcp.json` and the project config server got the chat's directory as process cwd in 108 of 108 calls (subdirectory, linked worktree, symbolic link, non-git folder, two threads, a turn that overrides `cwd`); the portable `mcp.json` got the plugin directory. MCP roots were not advertised. Turn-metadata `workspaces` was empty on 63 of 75 (0.170.0) and 30 of 75 (0.174.0) model-turn calls. `codex/sandbox-state` `sandboxCwd` reached a server that advertised it on 18 of 18 model-turn calls on both versions and on direct app-server calls on 0.174.0 only. A project-scoped server did not start in an untrusted or unlisted project; a plugin server did. Decision and sources: [Codex root binding](codex-binding.md). | The same measurements in the installed Desktop app and its bundled Codex. |
+| Binding guard, shipped `runtime/server.mjs` under the same Codex versions | With the committed config of the main checkout checked out in a linked worktree, `open_spectorque` answered with the `$spec-setup` warning on model-driven calls (both versions) and on direct calls (0.174.0); the bound worktree answered without it. | Desktop (step 9 of the owner-run list). |
+| Codex Desktop update and repair of a stale binding | Not observed. Packaged-CLI control only (2026-12-04, issue #117). | Owner-run checklist and record format in [Codex root binding](codex-binding.md#owner-run-codex-desktop-update-and-repair-observation). |

@@ -2601,3 +2601,51 @@ unchanged, with no exception list (H171b's and H176's 1c list theirs). As for H1
 prediction 1c listing exactly those three expectations as changing by design, frozen on the `develop` head that includes this record,
 with the same roots (still unseen) and the two authorized labelers.
 
+
+### H173b: ID ranges resolve every ID they cover, third attempt — **holds every gate; engine 0.1.30**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173b.md](precision-h173b.md),
+frozen in `1f5e773` on B173b = `develop` at `85d1bdca0e16e98ac424a185f3d2a30b690025c1` (engine 0.1.29, after the H173a stop record),
+before the candidate. Candidate `4e6c191`: H173a's policy (200-ID budget per line, word boundaries in the analysis, prediction 3c
+allowing the removal of an unresolved-reference finding for an ID covered by a range qualified by another `SPEC-<n>`) and prediction 1c
+listing exactly three expectations as changing by design (`tests/definitions.test.ts` H9; `range-end-undefined-en/es` in the H171 and
+H171a twins). The range grammar and bounds move to `src/core/references.ts`, shared with the change report (output unchanged).
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: twins 36/36 on the candidate, B173b meets exactly the 18 controls and limits, judge on the twins 0 violations, `npm run check` 649 pass, `package:integrations` and `claude plugin test integrations/claude` green (25 tests) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Roots | holds: 250 roots, 17,963 features, 2,513 range lines, 719 changed features, 0 violations; 13,561 traceability entries added, 12,844 resolved, 507 unresolved (each an added unresolved-reference finding, in 49 features), 0 findings removed; 0 lines cut by the budget. 3 features over the 500-document limit and 6 Markdown files over 1 MB listed, not dropped. 17 development roots, reported apart: 9 with a range, 68 entries added, all resolved, 0 violations |
+| 4. Adjudication | holds: 100 items (seed 17317, from 2,616 distinct citations); both labelers `positive` on 97; 3 fail (R052 and R081 by both, R085 by one), limit 5. R052 `R-01 – R-04` are research notes, not requirement IDs; R081 `R-1 to R-6` are runtime "seams", unsettled; R085 `FR-001–FR-052` is a mis-stated count the text criticizes |
+| 5. Power | holds: 100 items drawn (minimum 20); power check 75 roots with a range, 2,488 distinct range lines |
+
+**Labelers.** Two new Sonnet sessions, one packet each, no other model call (Amendment H173b-1). They read only the packet.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+**Decision.** H173b lands: engine 0.1.30. A range cited on a plan or tasks line cites every ID it covers (references, traceability, I2.3);
+malformed, reversed, oversized or namespaced ranges are read as before. Limits recorded: the Spanish `a` and English `to` share one grammar;
+a range on a spec line defines only the IDs written; a research-note or label series such as `R-01 – R-04` expands like any other
+(3 of 100 draws, within the threshold).
+
+
+### H172: rubric `epic-heuristic-2`, levels plus verification — **holds every gate; engine 0.1.31**
+
+Tracking: [#172](https://github.com/jayanez/spec-torque/issues/172), increment 1. Pre-registered in [docs/precision-h172.md](precision-h172.md),
+frozen against B172 = `develop` at `a4e68ac44a6693d8219205a46beeaa03fd4e0db3` (engine 0.1.30, after H173b), before the final run.
+A rubric change, not a detector change: no status, finding, reference or decision moves; only dimension scores, the total, `reachable`,
+`rubricVersion` and `engineVersion` do. A dimension with `n` applicable practices, `s` with a signal and `v` verified scores `2 × s / n`
+while `s < n` and `2 + v / n` once `s = n`; verified is automatic only (`supported`); an unknown practice still means no score and no total.
+
+| Gate | Result |
+|---|---|
+| 1. Formula | holds: boundaries pinned (`s < n`, `s = n` with `v = 0`, `0 < v < n`, `v = n`, unknown, not applicable), engine and judge agree for every combination up to five practices |
+| 2. Scopes | holds: 95 scopes (75 calibration + 20 golden; the issue's 84 was never a defined set), 0 violations; 24 totals changed (8 raised, 16 lowered), 446 dimension scores, maximum 20 → 20.4 |
+| 3. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 4. Hosts | holds: the same segmented bar (signal, verified, missing) in every host, EN and ES |
+| 5. Earlier judges | holds: historical judges recompute under the rubric their assessment names |
+
+**Decision.** H172 lands: engine 0.1.31, rubric `epic-heuristic-2`; the highest reachable total for a full scope is 21.2/30 (was 20).
+Raising presence credit, human confirmation (#216), automatic checks one at a time (#217) and the E3.1 outcome predicate (#218) are later increments.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
