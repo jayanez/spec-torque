@@ -2747,3 +2747,29 @@ untouched and no word list is adjusted. The predicate's lists reject most outcom
 thing, a state in other wording), and 8 outcomes were in neither English nor Spanish. A successor predicate would be a new hypothesis with its own
 pre-registration and a new fresh draw. Limit: both labelers are Claude-family (same-model-family limit declared by the owner). Raw labels, key and
 `h218-labels.ts` output: `fixtures/precision/h218-labels/`.
+
+
+### H217c: I1.1 is supported when every work document opens with a title and keeps its headings in order — **holds every gate; engine 0.1.34**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 3 of 5. Pre-registered in
+[docs/precision-h217c.md](precision-h217c.md), frozen in `894c6af` against B217c = `develop` at `590282c03dea84b3846ef57e2c62c429c72d587b`
+(merge of #241, engine 0.1.33), before the candidate. Candidate (engine 0.1.34): I1.1 is `supported` when B217c reports it `partial` and every work
+document (specification, plan or tasks, not archived) has a titled level-1 heading as its first non-blank line, at least one level-2 or level-3 heading,
+and no heading more than one level deeper than the one before it (fenced lines are no headings; instructions and context documents are no units). Otherwise
+the status is what it was. I1.1 becomes `supportable`; the reachable maximum for a full scope is 22.4/30 (was 22.0). No finding, reference, decision or
+evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 30 twins (15 constructs, EN/ES; one added by the review, Amendment H217c-2): 12 fail on B217c (the six target constructs) and all 30 pass on the candidate; `npm run check` 888 pass, 0 fail; `package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: I1.1 `partial` → `supported` in 629 scopes; 152 totals raised, none lowered; distinct totals 131 → 132, maximum 21.2 → 21.5. No fresh set and no blind labels
+(no model call is authorized for #217; the check reads the first line, heading markers and their levels, and its prediction is exact).
+
+**Decision.** H217c lands: engine 0.1.34. Limits recorded: front matter or a comment before the title leaves a document without a title; a Setext heading is not a heading;
+an empty work document blocks credit; the wording of a heading is not read, so the check says the shape is regular, not that the sections are the right ones. Next in the series:
+H217d (C1.1 behavioral product specification).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
