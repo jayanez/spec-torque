@@ -1,0 +1,454 @@
+{
+  "version": 1,
+  "description": "H218 outcome-observability twins (#218), constructed from the frozen predicate before any candidate; not independent labels. construct: a kind twin (state, artifact, refusal, exit-code) must be accepted with exactly that kind; quantified-unobservable and unobservable twins must be rejected; observable-unquantified twins must be accepted with the stated kind. outcome is the text after the Then keyword.",
+  "cases": [
+    {
+      "id": "state-en-1",
+      "construct": "state",
+      "language": "en",
+      "outcome": "the order status becomes `shipped`",
+      "observable": true,
+      "kinds": [
+        "state"
+      ]
+    },
+    {
+      "id": "state-en-2",
+      "construct": "state",
+      "language": "en",
+      "outcome": "the account is locked",
+      "observable": true,
+      "kinds": [
+        "state"
+      ]
+    },
+    {
+      "id": "state-en-3",
+      "construct": "state",
+      "language": "en",
+      "outcome": "the task remains in the Pending column",
+      "observable": true,
+      "kinds": [
+        "state"
+      ]
+    },
+    {
+      "id": "state-es-1",
+      "construct": "state",
+      "language": "es",
+      "outcome": "el pedido queda en estado enviado",
+      "observable": true,
+      "kinds": [
+        "state"
+      ]
+    },
+    {
+      "id": "state-es-2",
+      "construct": "state",
+      "language": "es",
+      "outcome": "la cuenta está bloqueada",
+      "observable": true,
+      "kinds": [
+        "state"
+      ]
+    },
+    {
+      "id": "state-es-3",
+      "construct": "state",
+      "language": "es",
+      "outcome": "la tarea pasa a completada",
+      "observable": true,
+      "kinds": [
+        "state"
+      ]
+    },
+    {
+      "id": "artifact-en-1",
+      "construct": "artifact",
+      "language": "en",
+      "outcome": "a CSV file is created in the output folder",
+      "observable": true,
+      "kinds": [
+        "artifact"
+      ]
+    },
+    {
+      "id": "artifact-en-2",
+      "construct": "artifact",
+      "language": "en",
+      "outcome": "the system sends a confirmation email to the user",
+      "observable": true,
+      "kinds": [
+        "artifact"
+      ]
+    },
+    {
+      "id": "artifact-en-3",
+      "construct": "artifact",
+      "language": "en",
+      "outcome": "an audit log entry is written",
+      "observable": true,
+      "kinds": [
+        "artifact"
+      ]
+    },
+    {
+      "id": "artifact-es-1",
+      "construct": "artifact",
+      "language": "es",
+      "outcome": "se genera un archivo CSV en la carpeta de salida",
+      "observable": true,
+      "kinds": [
+        "artifact"
+      ]
+    },
+    {
+      "id": "artifact-es-2",
+      "construct": "artifact",
+      "language": "es",
+      "outcome": "el sistema envía un correo de confirmación al usuario",
+      "observable": true,
+      "kinds": [
+        "artifact"
+      ]
+    },
+    {
+      "id": "artifact-es-3",
+      "construct": "artifact",
+      "language": "es",
+      "outcome": "se registra una entrada en el log de auditoría",
+      "observable": true,
+      "kinds": [
+        "artifact"
+      ]
+    },
+    {
+      "id": "refusal-en-1",
+      "construct": "refusal",
+      "language": "en",
+      "outcome": "the system rejects the request with an error message",
+      "observable": true,
+      "kinds": [
+        "refusal"
+      ]
+    },
+    {
+      "id": "refusal-en-2",
+      "construct": "refusal",
+      "language": "en",
+      "outcome": "access is denied",
+      "observable": true,
+      "kinds": [
+        "refusal"
+      ]
+    },
+    {
+      "id": "refusal-en-3",
+      "construct": "refusal",
+      "language": "en",
+      "outcome": "the form is not submitted and a validation error is shown",
+      "observable": true,
+      "kinds": [
+        "refusal"
+      ]
+    },
+    {
+      "id": "refusal-es-1",
+      "construct": "refusal",
+      "language": "es",
+      "outcome": "el sistema rechaza la solicitud con un mensaje de error",
+      "observable": true,
+      "kinds": [
+        "refusal"
+      ]
+    },
+    {
+      "id": "refusal-es-2",
+      "construct": "refusal",
+      "language": "es",
+      "outcome": "se deniega el acceso",
+      "observable": true,
+      "kinds": [
+        "refusal"
+      ]
+    },
+    {
+      "id": "refusal-es-3",
+      "construct": "refusal",
+      "language": "es",
+      "outcome": "no se permite la operación",
+      "observable": true,
+      "kinds": [
+        "refusal"
+      ]
+    },
+    {
+      "id": "exit-en-1",
+      "construct": "exit-code",
+      "language": "en",
+      "outcome": "the command exits with code 2",
+      "observable": true,
+      "kinds": [
+        "exit-code"
+      ]
+    },
+    {
+      "id": "exit-en-2",
+      "construct": "exit-code",
+      "language": "en",
+      "outcome": "the process returns a non-zero exit code",
+      "observable": true,
+      "kinds": [
+        "exit-code"
+      ]
+    },
+    {
+      "id": "exit-en-3",
+      "construct": "exit-code",
+      "language": "en",
+      "outcome": "the API responds with HTTP 404",
+      "observable": true,
+      "kinds": [
+        "exit-code"
+      ]
+    },
+    {
+      "id": "exit-es-1",
+      "construct": "exit-code",
+      "language": "es",
+      "outcome": "el comando termina con código de salida 2",
+      "observable": true,
+      "kinds": [
+        "exit-code"
+      ]
+    },
+    {
+      "id": "exit-es-2",
+      "construct": "exit-code",
+      "language": "es",
+      "outcome": "el proceso devuelve un código de salida distinto de cero",
+      "observable": true,
+      "kinds": [
+        "exit-code"
+      ]
+    },
+    {
+      "id": "exit-es-3",
+      "construct": "exit-code",
+      "language": "es",
+      "outcome": "la API responde con HTTP 404",
+      "observable": true,
+      "kinds": [
+        "exit-code"
+      ]
+    },
+    {
+      "id": "quantified-unobservable-en-1",
+      "construct": "quantified-unobservable",
+      "language": "en",
+      "outcome": "the page loads in under 2 seconds",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "quantified-unobservable-en-2",
+      "construct": "quantified-unobservable",
+      "language": "en",
+      "outcome": "the system responds within 200 ms",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "quantified-unobservable-en-3",
+      "construct": "quantified-unobservable",
+      "language": "en",
+      "outcome": "at least 95% of users are satisfied",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "quantified-unobservable-en-4",
+      "construct": "quantified-unobservable",
+      "language": "en",
+      "outcome": "the operation completes in less than 5 seconds for 10,000 records",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "quantified-unobservable-es-5",
+      "construct": "quantified-unobservable",
+      "language": "es",
+      "outcome": "la página carga en menos de 2 segundos",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "quantified-unobservable-es-6",
+      "construct": "quantified-unobservable",
+      "language": "es",
+      "outcome": "el sistema responde en menos de 200 ms",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "quantified-unobservable-es-7",
+      "construct": "quantified-unobservable",
+      "language": "es",
+      "outcome": "al menos el 95% de los usuarios queda satisfecho",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "quantified-unobservable-es-8",
+      "construct": "quantified-unobservable",
+      "language": "es",
+      "outcome": "la operación termina en menos de 5 segundos para 10.000 registros",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "observable-unquantified-en-1",
+      "construct": "observable-unquantified",
+      "language": "en",
+      "outcome": "the invoice is marked as paid",
+      "observable": true,
+      "kinds": [
+        "state"
+      ]
+    },
+    {
+      "id": "observable-unquantified-en-2",
+      "construct": "observable-unquantified",
+      "language": "en",
+      "outcome": "the system rejects the upload",
+      "observable": true,
+      "kinds": [
+        "refusal"
+      ]
+    },
+    {
+      "id": "observable-unquantified-en-3",
+      "construct": "observable-unquantified",
+      "language": "en",
+      "outcome": "a PDF report is generated",
+      "observable": true,
+      "kinds": [
+        "artifact"
+      ]
+    },
+    {
+      "id": "observable-unquantified-en-4",
+      "construct": "observable-unquantified",
+      "language": "en",
+      "outcome": "the script exits with status 1",
+      "observable": true,
+      "kinds": [
+        "exit-code"
+      ]
+    },
+    {
+      "id": "observable-unquantified-es-5",
+      "construct": "observable-unquantified",
+      "language": "es",
+      "outcome": "la factura queda marcada como pagada",
+      "observable": true,
+      "kinds": [
+        "state"
+      ]
+    },
+    {
+      "id": "observable-unquantified-es-6",
+      "construct": "observable-unquantified",
+      "language": "es",
+      "outcome": "el sistema rechaza la carga",
+      "observable": true,
+      "kinds": [
+        "refusal"
+      ]
+    },
+    {
+      "id": "observable-unquantified-es-7",
+      "construct": "observable-unquantified",
+      "language": "es",
+      "outcome": "se genera un informe PDF",
+      "observable": true,
+      "kinds": [
+        "artifact"
+      ]
+    },
+    {
+      "id": "observable-unquantified-es-8",
+      "construct": "observable-unquantified",
+      "language": "es",
+      "outcome": "el script termina con código de salida 1",
+      "observable": true,
+      "kinds": [
+        "exit-code"
+      ]
+    },
+    {
+      "id": "unobservable-en-1",
+      "construct": "unobservable",
+      "language": "en",
+      "outcome": "the system works correctly",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "unobservable-en-2",
+      "construct": "unobservable",
+      "language": "en",
+      "outcome": "the user is happy with the result",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "unobservable-en-3",
+      "construct": "unobservable",
+      "language": "en",
+      "outcome": "everything behaves as expected",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "unobservable-en-4",
+      "construct": "unobservable",
+      "language": "en",
+      "outcome": "the feature is intuitive",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "unobservable-es-5",
+      "construct": "unobservable",
+      "language": "es",
+      "outcome": "el sistema funciona correctamente",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "unobservable-es-6",
+      "construct": "unobservable",
+      "language": "es",
+      "outcome": "el usuario queda contento con el resultado",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "unobservable-es-7",
+      "construct": "unobservable",
+      "language": "es",
+      "outcome": "todo se comporta como se espera",
+      "observable": false,
+      "kinds": []
+    },
+    {
+      "id": "unobservable-es-8",
+      "construct": "unobservable",
+      "language": "es",
+      "outcome": "la funcionalidad es intuitiva",
+      "observable": false,
+      "kinds": []
+    }
+  ]
+}
