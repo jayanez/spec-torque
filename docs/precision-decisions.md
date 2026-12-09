@@ -2702,3 +2702,29 @@ C2.3 `supported`; a citation on a phase heading does not cover the tasks under i
 shows that a task names a requirement, not that it implements it. Two more, from the reviews: a citation resolves as I2.3 resolves it, so an ID that a specification line only mentions counts for C2.3 (C1.3 still needs a defined requirement); and C1.3 accepts a citation on a tasks heading where C2.3 does not (R4 reads any tasks line), so one phase heading that cites a range reaches it. Next in the series: H217b (C2.2 task organization).
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217b: C2.2 task organization is supported when every top-level task item is a checkbox task — **holds every gate; engine 0.1.33**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 2 of 5. Pre-registered in
+[docs/precision-h217b.md](precision-h217b.md), frozen in `bb814e2` against B217b = `develop` at `958f6c4d819c021ed3fa5e38dd7f3380239ec5cb`
+(merge of #238, engine 0.1.32), before the candidate. Candidate (engine 0.1.33): C2.2 is `supported` when B217b reports it `partial` and every
+top-level list item of the feature's tasks documents (the items at the least indentation of their document; wrapped lines, fenced lines, headings,
+prose, tables and nested details are no units) is a checkbox task, with at least one. Otherwise the status is what it was. C2.2 becomes `supportable`;
+the reachable maximum for a full scope is 22.0/30 (was 21.8). No finding, reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 36 twins (18 constructs, EN/ES; one added by the review, Amendment H217b-2): 20 fail on B217b (the ten target constructs) and all 36 pass on the candidate; `npm run check`, `npm run package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: C2.2 `partial` → `supported` in 509 scopes; 40 totals raised, none lowered; distinct totals 131 → 131, maximum 21.0 → 21.2 (a dimension gains from verification only once every practice in it has a signal, so a C2 score moves only in scopes where C2.1 to C2.4 all do).
+No fresh set and no
+blind labels (no model call is authorized for #217; the check reads list markers, indentation and a checkbox, and its prediction is exact).
+
+**Decision.** H217b lands: engine 0.1.33. Limits recorded: a plain bullet at the top level of a tasks document (a "Notes" list) keeps C2.2 `partial`; a `+` or numbered
+task list alone leaves it `missing` (the signal reads `-` and `*`); a checkbox says a task is individually checkable, not that it is small, ordered or well-scoped. Next in the series:
+H217c (I1.1 standardized document structure).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

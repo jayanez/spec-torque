@@ -5,7 +5,7 @@ import { boundedQuantity, compoundObligation, conjoinedObligation } from './line
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.32';
+export const ENGINE_VERSION = '0.1.33';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -283,6 +283,21 @@ function traceHolds(id: string, lines: Line[], { definitions, resolutions }: Tra
   return tasks.length > 0 && tasks.every(l => covered.has(l.unit));
 }
 
+// H217b (#217): a list item, and its indentation (a tab counts four).
+const listItem = /^(\s*)(?:[-*+]|\d+[.)])(?:[ \t]|$)/;
+/**
+ * H217b (#217): the tasks documents are organized into checkable tasks when every top-level list item (the items at the least
+ * indentation of their document; wrapped lines, fenced lines and nested items are no units) is a checkbox task, and there is one.
+ */
+function tasksOrganized(lines: Line[]): boolean {
+  const items = lines.filter(l => l.artifact.role === 'tasks' && !l.continuation && !l.fenced && !thematicBreak.test(l.text) && listItem.test(l.text))
+    .map(line => ({ line, indent: listItem.exec(line.text)![1].replace(/\t/g, '    ').length }));
+  const least = new Map<string, number>();
+  for (const { line, indent } of items) least.set(line.path, Math.min(indent, least.get(line.path) ?? indent));
+  const top = items.filter(({ line, indent }) => indent === least.get(line.path));
+  return top.length > 0 && top.every(({ line }) => taskItem.test(line.text));
+}
+
 function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>, trace: Trace): { status: Status; hits: Line[] } | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
   const ratio = (predicate: (l: Line) => boolean) => {
@@ -386,10 +401,12 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
       }
       return true;
     });
-    const status = special?.status ?? (hits.length ? 'partial' : 'missing');
+    // H217b (#217): C2.2's signal (a checkbox line) is verified when the whole list is checkbox tasks.
+    const verified = def.id === 'C2.2' && hits.length > 0 && tasksOrganized(lines);
+    const status = verified ? 'supported' : special?.status ?? (hits.length ? 'partial' : 'missing');
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);
     // The reason follows the hits, not the status: C1.2, for one, is `missing` with hits.
-    const reasonCode = special?.status === 'supported' ? 'reason.check-satisfied' : hits.length ? 'reason.signals-found' : 'reason.no-evidence';
+    const reasonCode = status === 'supported' ? 'reason.check-satisfied' : hits.length ? 'reason.signals-found' : 'reason.no-evidence';
     return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), ...reasonOf(reasonCode) };
   });
   const findings: Finding[] = [];

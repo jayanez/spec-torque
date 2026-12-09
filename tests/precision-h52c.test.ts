@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { archiveEngine, git } from '../scripts/precision/engines.js';
 import { enteringLines, judge } from '../scripts/precision/scenario-judge.js';
-import { asRubric1 } from '../scripts/precision/rubric.js';
+import { asBefore217a, asRubric1 } from '../scripts/precision/rubric.js';
 
 // The comparator 0.1.20 is needed in full. A shallow CI clone lacks it and skips visibly; any other git failure fails.
 const COMPARATOR = '297b7ed2c71b38955e9995f696d4e16cad6ee9e5';
@@ -48,11 +48,11 @@ test('the judge accepts every twin against 0.1.20 and counts violations', { skip
   const baseline = await archiveEngine(COMPARATOR, join(directory, 'engine'));
   for (const entry of cases) {
     const each = setOf(entry);
-    // #172: 0.1.20 scores under epic-heuristic-1; this checkout is re-scored under it.
-    assert.deepEqual(judge(await baseline.analyze(each), asRubric1(await analyze(each)), enteringLines(each.artifacts)), [], entry.id);
+    // #172: 0.1.20 scores under epic-heuristic-1; this checkout is re-scored under it, with the checks of #217 (0.1.32 on) read back as partial.
+    assert.deepEqual(judge(await baseline.analyze(each), asRubric1(asBefore217a(await analyze(each))), enteringLines(each.artifacts)), [], entry.id);
   }
   const set = twin('step-with-and-en');
-  const [before, after] = [await baseline.analyze(set), asRubric1(await analyze(set))];
+  const [before, after] = [await baseline.analyze(set), asRubric1(asBefore217a(await analyze(set)))];
   const entering = enteringLines(set.artifacts);
   const stray = { ...after.findings[0], evidence: [{ path: 'specs/001-demo/spec.md', line: 1, text: '# Lock' }] };
   assert.ok(judge(after, { ...after, findings: [...after.findings, stray] }, entering).some(v => v.startsWith('finding added')));
@@ -65,7 +65,7 @@ test('the judge accepts every twin against 0.1.20 and counts violations', { skip
   assert.deepEqual(judge(before, after, entering), []);
   // H52c-a allowances: each holds only for its own construct.
   const ns = twin('namespace-from-step-en');
-  const [nsBefore, nsAfter, nsEntering] = [await baseline.analyze(ns), asRubric1(await analyze(ns)), enteringLines(ns.artifacts)];
+  const [nsBefore, nsAfter, nsEntering] = [await baseline.analyze(ns), asRubric1(asBefore217a(await analyze(ns))), enteringLines(ns.artifacts)];
   assert.deepEqual(judge(nsBefore, nsAfter, nsEntering), []);
   const foreign = { ...nsAfter.findings[0], evidence: [{ ...nsAfter.findings[0].evidence[0], text: '- [ ] T001 Wire OTHER-REQ-02.' }] };
   assert.ok(judge(nsBefore, { ...nsAfter, findings: [foreign] }, nsEntering).some(v => v.startsWith('finding added')));
@@ -74,10 +74,10 @@ test('the judge accepts every twin against 0.1.20 and counts violations', { skip
   const severity = { ...after, findings: after.findings.map((f, i) => i === 0 ? { ...f, severity: 'error' as const } : f) };
   assert.ok(judge(before, severity, entering).some(v => v.startsWith('finding added')));
   const conflict = twin('conflict-unchanged-en');
-  const [cBefore, cAfter] = [await baseline.analyze(conflict), asRubric1(await analyze(conflict))];
+  const [cBefore, cAfter] = [await baseline.analyze(conflict), asRubric1(asBefore217a(await analyze(conflict)))];
   assert.ok(judge(cBefore, { ...cAfter, findings: cAfter.findings.filter(f => f.practiceId !== 'I2.3') }, enteringLines(conflict.artifacts)).some(v => v.startsWith('finding removed I2.3')));
   const toPartial = twin('e14-missing-to-partial-en');
-  assert.deepEqual(judge(await baseline.analyze(toPartial), asRubric1(await analyze(toPartial)), enteringLines(toPartial.artifacts)), []);
+  assert.deepEqual(judge(await baseline.analyze(toPartial), asRubric1(asBefore217a(await analyze(toPartial))), enteringLines(toPartial.artifacts)), []);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
