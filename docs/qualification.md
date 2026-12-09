@@ -94,3 +94,7 @@ their provenance and abstentions. Human validation remains separate.
 See [the bounded Claude, OpenCode and Pi walkthroughs](host-common-qualification.md)
 for real terminal interactions and the separate `qualify:handoff` browser check.
 These results do not close four-host, package-discovery or cross-platform acceptance.
+
+## Windows hosted qualification (#34)
+
+[Windows qualification](windows-qualification.md) ([Spanish](windows-qualification.es.md)) describes the hosted Windows jobs for Claude Code, OpenCode, Pi, Codex CLI and VS Code on x64 and ARM64, the uniform evidence record each job writes, the matrix of rows that are automated, owner-run, inaccessible or unsupported, and the generated checklist for the installed Codex Desktop and Claude Desktop rows. Hosted evidence (`ci-hosted`) and installed-Desktop evidence (`installed-desktop`) stay in separate records. No row is added to [compatibility](compatibility.md) until a run exists.

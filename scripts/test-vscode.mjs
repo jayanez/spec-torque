@@ -1,7 +1,8 @@
 import { build } from 'esbuild';
 import { runTests, resolveCliArgsFromVSCodeExecutablePath } from '@vscode/test-electron';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, cp, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, cp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join, basename } from 'node:path';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -27,7 +28,8 @@ await build({ entryPoints: ['integrations/vscode/tests/host.ts'], bundle: true, 
 const executable = process.env.VSCODE_EXECUTABLE;
 if (!executable) throw new Error('Set VSCODE_EXECUTABLE to an installed VS Code executable; this test does not download or change your editor.');
 const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(executable);
-const installation = spawnSync(cli, [...cliArgs, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
+const profileArgs = ['--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions')];
+const installation = spawnSync(cli, [...cliArgs, ...profileArgs, '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
 if (installation.error) throw installation.error;
 if (installation.status !== 0) throw new Error('VSIX installation failed.');
 const harness = join(run, 'harness');
@@ -40,6 +42,7 @@ await mkdir(join(run, 'codex-home'));
 await writeFile(join(run, 'codex-home/config.toml'), 'model_provider = "offline"\nmodel = "offline"\n[model_providers.offline]\nname = "Offline qualification"\nbase_url = "http://127.0.0.1:9/v1"\nwire_api = "responses"\n[analytics]\nenabled = false\n[feedback]\nenabled = false\n');
 const extensionTestsEnv = { SPECTORQUE_CDP_PORT: String(port), SPECTORQUE_EVIDENCE_DIR: run, SPECTORQUE_RESTRICTED: restricted ? '1' : '0', SPECTORQUE_WITH_CODEX: codexExtension && !restricted ? '1' : '0', CODEX_HOME: join(run, 'codex-home') };
 const launchArgs = [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--skip-welcome', '--skip-release-notes', `--remote-debugging-port=${port}`];
+try {
 if (restricted) {
   // test-electron 3.1.0 unconditionally disables trust. Launch the documented
   // extension-test entrypoint directly so this negative test exercises trust.
@@ -56,4 +59,27 @@ if (restricted) {
   extensionTestsEnv,
   launchArgs,
 });
+// Evidence for scripts/qualification-evidence.mjs (#34): the installed VSIX digest and, for the positive run, a removal check.
+const evidencePath = join(run, 'evidence.json');
+const evidence = JSON.parse(await readFile(evidencePath, 'utf8'));
+evidence.sha256 = createHash('sha256').update(await readFile(join(root, 'artifacts', vsixName()))).digest('hex');
+evidence.vsix = vsixName();
+if (!restricted) {
+  const removal = spawnSync(cli, [...cliArgs, ...profileArgs, '--uninstall-extension', 'jayanez.spectorque'], { stdio: 'inherit', shell: process.platform === 'win32' });
+  if (removal.error) throw removal.error;
+  if (removal.status !== 0) throw new Error('VSIX removal failed.');
+  const listing = spawnSync(cli, [...cliArgs, ...profileArgs, '--list-extensions'], { encoding: 'utf8', shell: process.platform === 'win32' });
+  if (listing.error) throw listing.error;
+  evidence.uninstalled = listing.status === 0 && !/jayanez\.spectorque/i.test(listing.stdout);
+  if (!evidence.uninstalled) throw new Error('The extension is still listed after removal.');
+}
+await writeFile(evidencePath, JSON.stringify(evidence, null, 2));
+} finally {
+  // A workflow sets this to keep the evidence files (not the profile) after the run, passed or failed.
+  const keep = process.env.SPECTORQUE_VSCODE_EVIDENCE_OUT;
+  if (keep) {
+    await mkdir(keep, { recursive: true });
+    for (const name of await readdir(run)) if (/\.(json|png|zip)$/.test(name)) await cp(join(run, name), join(keep, name));
+  }
+}
 console.log(`VS Code evidence: ${run}`);

@@ -1,0 +1,181 @@
+name: Qualify Windows (Codex CLI and VS Code)
+# Hosted evidence for #34 on Windows x64 and Windows 11 ARM64. The Claude Code, OpenCode and Pi Windows jobs live in
+# their own qualify-*.yml workflows and record the same evidence. Every record is class `ci-hosted`: none of this is
+# an installed Desktop. windows-11-arm runners spend billable minutes, so this workflow runs only on
+# workflow_dispatch and on pull requests that touch the files below.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/qualify-windows.yml'
+      - 'scripts/qualify-codex.mjs'
+      - 'scripts/qualify-codex-install.mjs'
+      - 'scripts/codex-app-server.mjs'
+      - 'scripts/qualify-common-handoff.mjs'
+      - 'scripts/qualification-*.mjs'
+      - 'scripts/test-vscode.mjs'
+      - 'scripts/fetch-vscode.mjs'
+      - 'scripts/scratch-git.mjs'
+      - 'scripts/package-*.mjs'
+      - 'integrations/codex/**'
+      - 'integrations/vscode/**'
+      - 'fixtures/**'
+      - 'skills/**'
+      - 'src/**'
+      - 'package*.json'
+permissions:
+  contents: read
+jobs:
+  codex-cli:
+    name: codex-cli ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, variant: win32-x64 }
+          - { runner: windows-11-arm, variant: win32-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      CODEX_VERSION: 0.170.0
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run package:codex
+      - name: Locate the versioned Codex archive
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          printf 'CODEX_ZIP=artifacts/spectorque-codex-%s.zip\n' "$version" >> "$GITHUB_ENV"
+      - run: npm run browsers:install -- chromium
+      - name: Install the pinned Codex CLI
+        shell: bash
+        env:
+          CODEX_VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          codex_dir="$RUNNER_TEMP/codex-qualification"
+          codex_dir="$(cygpath -u "$codex_dir")"
+          mkdir -p "$codex_dir"
+          package="$(npm pack --quiet --ignore-scripts --pack-destination "$codex_dir" "@openai/codex@$CODEX_VERSION-$CODEX_VARIANT")"
+          tar -xzf - -C "$codex_dir" < "$codex_dir/$package"
+          executable="$(find "$codex_dir/package/vendor" -path '*/bin/codex.exe' | head -n 1)"
+          test -n "$executable"
+          executable="$(cygpath -m "$executable")"
+          "$executable" --version
+          printf 'CODEX_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Qualify the app-server route (EN/ES, rejection, stale source, approval, exports)
+        run: npm run qualify:codex
+      - name: Qualify the local-marketplace install, binding, restart and removal
+        if: ${{ !cancelled() }}
+        run: node scripts/qualify-codex-install.mjs "$env:CODEX_ZIP"
+      - name: Record the uniform Windows evidence (#34)
+        if: always()
+        shell: bash
+        env:
+          VARIANT: ${{ matrix.variant }}
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: |
+          # A failed record exits non-zero; both records are still written before the step fails.
+          status=0
+          native="$(ls -t .spec-torque/codex-run-*/evidence.json 2>/dev/null | head -n 1 || true)"
+          node scripts/qualification-evidence.mjs record --host codex-cli --variant "$VARIANT" --runner "$RUNNER_LABEL" \
+            --native "${native:-.spec-torque/missing-native-evidence.json}" --package dist/mcp.js --package-name "dist/mcp.js (built MCP runtime)" \
+            --fixtures en-draft,es-draft --summary || status=1
+          native="$(ls -t .spec-torque/codex-install-*/evidence.json 2>/dev/null | head -n 1 || true)"
+          node scripts/qualification-evidence.mjs record --host codex-cli-install --variant "$VARIANT" --runner "$RUNNER_LABEL" \
+            --native "${native:-.spec-torque/missing-native-evidence.json}" --package "$CODEX_ZIP" --package-name "$(basename "$CODEX_ZIP")" \
+            --fixtures en-draft,es-draft --summary || status=1
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codex-cli-${{ matrix.variant }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          path: |
+            artifacts/spectorque-codex-*.zip
+            .spec-torque/codex-run-*/
+            .spec-torque/codex-install-*/
+            .spec-torque/handoff-*/
+            .spec-torque/evidence/
+
+  vscode:
+    name: vscode ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, variant: win32-x64 }
+          - { runner: windows-11-arm, variant: win32-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      VSCODE_VERSION: 1.149.0
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run package:vscode
+      - name: Locate the versioned VSIX
+        shell: bash
+        run: |
+          version="$(node -p "require('./integrations/vscode/package.json').version")"
+          printf 'VSIX=artifacts/spectorque-%s.vsix\n' "$version" >> "$GITHUB_ENV"
+      - name: Download the pinned VS Code archive build
+        shell: bash
+        run: |
+          set -euo pipefail
+          executable="$(node scripts/fetch-vscode.mjs "$VSCODE_VERSION" "$RUNNER_TEMP/vscode" | tail -n 1)"
+          test -f "$executable"
+          printf 'VSCODE_EXECUTABLE=%s\n' "$executable" >> "$GITHUB_ENV"
+      - name: Test the installed VSIX in a trusted workspace
+        run: npm run test:vscode
+        env:
+          SPECTORQUE_VSCODE_EVIDENCE_OUT: .spec-torque/vscode-evidence/trusted
+      - name: Test the installed VSIX in Restricted Mode
+        if: ${{ !cancelled() }}
+        run: npm run test:vscode -- --restricted
+        env:
+          SPECTORQUE_VSCODE_EVIDENCE_OUT: .spec-torque/vscode-evidence/restricted
+      - name: Record the uniform Windows evidence (#34)
+        if: always()
+        shell: bash
+        env:
+          VARIANT: ${{ matrix.variant }}
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: |
+          # A failed record exits non-zero; both records are still written before the step fails.
+          status=0
+          node scripts/qualification-evidence.mjs record --host vscode --variant "$VARIANT" --runner "$RUNNER_LABEL" \
+            --native .spec-torque/vscode-evidence/trusted/evidence.json --package "$VSIX" --package-name "$(basename "$VSIX")" --fixtures en-draft --summary || status=1
+          node scripts/qualification-evidence.mjs record --host vscode-restricted --variant "$VARIANT" --runner "$RUNNER_LABEL" \
+            --native .spec-torque/vscode-evidence/restricted/evidence.json --package "$VSIX" --package-name "$(basename "$VSIX")" --fixtures en-draft --summary || status=1
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vscode-${{ matrix.variant }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          path: |
+            artifacts/spectorque-*.vsix
+            .spec-torque/vscode-evidence/
+            .spec-torque/evidence/
