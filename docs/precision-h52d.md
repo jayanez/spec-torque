@@ -202,7 +202,7 @@ model call.
 
 ### Amendment H52d-1 (proposed, pending owner approval): freeze proposal, 2026-12-09
 
-**Status: proposed, pending owner approval. Nothing here is frozen until the owner approves it and a freeze commit lands before the candidate is built.** Docs only: no engine file, no `ENGINE_VERSION`, no model call, no packet drawn. It changes no rule, gate or threshold above; every value that this page marks as open or owner-fixed gets a proposal and a one-line reason. Owner authorization of 2026-12-09 (comment on #52): two Sonnet labelers on the samples this page names, nothing else.
+**Status: proposed, pending owner approval. Nothing here is frozen until the owner approves it and a freeze commit (this amendment's values, the twins file and the extended scoring harness) lands before the candidate is built; the comparator re-pin is a separate amendment, H52d-2, written when the slot opens.** Docs only: no engine file, no `ENGINE_VERSION`, no model call, no packet drawn. It changes no rule, gate or threshold above; every value that this page marks as open or owner-fixed gets a proposal and a one-line reason. Owner authorization of 2026-12-09 (comment on #52): two Sonnet labelers on the samples this page names, nothing else.
 
 Scope note: the freeze below is for the block-level spike (the Unit and Rule A above, gate 4). **H52d-a and H52d-b are line-level follow-ups with their own pre-registration** (see [Follow-ups](#follow-ups-h52c-a-each-its-own-hypothesis-line-level-not-gated-by-entry-conditions-1-to-4)); they need no guide v3 and are not frozen here.
 
@@ -211,17 +211,17 @@ Scope note: the freeze below is for the block-level spike (the Unit and Rule A a
 | # | Parameter | Proposed value | Reason |
 |---|---|---|---|
 | 1 | Unit and Rule A | As written above (block unit; identity own, parent, heading; table rows never admitted; nested units inherit, are no definition) | Already proposed; the freeze makes it binding |
-| 2 | Draw seed | **52052** | Issue number repeated, as 71174 and 218218 were; fixed before any packet exists |
+| 2 | Draw seed | **52052** | Issue number twice; fixed before any packet exists |
 | 3 | Fresh set | T2 (15 repositories) and T2b (28), `fixtures/precision/r52-t2-sources.json` and `r52-t2b-sources.json`, opened once after the freeze commit | Fixed by this page (gate 4); the repurposing is recorded in requirement-classification before use |
 | 4 | Twins file | `fixtures/precision/h52d-pairs.json`, **40 cases = 20 EN/ES pairs**, 2 pairs per row of the Twins table (10 rows), content committed in the freeze commit | Matches "at least 40 cases (20 pairs)"; every construct and limit pinned in both languages |
-| 5 | Labelers | **Two new Sonnet sessions**, one packet each, no other model call; neither wrote the rule or reads twins, predictions, engine output, key or this page | Authorized 2026-12-09; same as #218 |
-| 6 | Adjudicator | **A third new Sonnet session** for every disagreement and every `unknown`, as this page requires; it sees the two labels and the item, not the key | This page requires an adjudicator; **the 2026-12-09 authorization covers two labelers only, so the adjudicator needs a separate OK.** Alternative if refused: no adjudicator, a discordant item counts as an error for precision and as `requirement` for recall (conservative; needs an amendment because it departs from this page) |
-| 7 | Precision sample | One distinct unit per lineage, drawn with seed 52052 from the units the candidate newly admits in T2 and T2b, **up to 150 lineages** (all if fewer; fewer than 100 fails the bound) | The bound needs at least 100 lineages and tolerates 1 error lineage at 100; the margin covers duplicates and unlabelable units |
-| 8 | Recall sample | A uniform sample of distinct prose units the candidate does not admit, **up to 400**, one per lineage, seed 52052 | At T1's 33% requirement rate, 300 lineages carry about 100; 400 leaves margin. Smaller means a likely low-power result; owner may trade cost for power |
-| 9 | Acceptance sample | The units the candidate tags `acceptance` in the same fresh set, up to 100 lineages, seed 52052 (usually unchanged from 0.1.31) | The protocol's third bound; Rule A adds no acceptance admission |
-| 10 | Context per item | Heading chain plus two lines of context on each side (guide v2 default); the block is shown whole, with its inherited ID named | Same as v2; the unit is the block |
+| 5 | Labelers | **Two new Sonnet sessions** labeling the **same** packet (needed for agreement and κ), blind to each other, no other model call; neither wrote the rule or reads twins, predictions, engine output, key or this page | Authorized 2026-12-09; same as #218 |
+| 6 | Adjudicator | **A third new Sonnet session** for every disagreement and every `unknown`, as this page requires; it sees the two labels and the item, not the key | This page requires an adjudicator; **the 2026-12-09 authorization covers two labelers only, so the adjudicator needs a separate OK.** Alternative if refused: no adjudicator, a discordant item and any `unknown` count as an error for precision and as `requirement` for recall (conservative; needs an amendment because it departs from this page) |
+| 7 | Precision sample | One distinct unit per lineage, drawn with seed 52052 from the units the candidate newly admits in T2 and T2b, **up to 150 lineages** (all if fewer; fewer than 100 fails the bound) | The bound needs at least 100 lineages (1 error lineage tolerated at 100; `score.ts` computes the tolerance at any n); the margin covers duplicates and unlabelable units |
+| 8 | Recall sample | A uniform sample of distinct prose units the candidate does not admit, **up to 400**, one per lineage, seed 52052 (all lineages if T2 and T2b hold fewer; fewer than 100 lineages adjudicated `requirement` or `unknown` in it is inconclusive) | The recall population is the sampled units adjudicated `requirement` or `unknown`, and it needs at least 100 lineages; at the 33% requirement rate measured on T1 (see above) about 300 sampled lineages supply them, 400 leaves margin. Smaller means a likely low-power result; owner may trade cost for power |
+| 9 | Acceptance sample | The lines the candidate tags `acceptance` in the same fresh set (a line-level tag, shown with its enclosing block), up to 100 lineages, seed 52052 | The protocol's third bound; Rule A adds no acceptance admission |
+| 10 | Context per item | Heading chain plus two lines of context on each side (guide v2 default); the block is shown whole, with its inherited ID named | Same as v2; the unit is the block. Showing the inherited ID is deliberate (it is part of the unit's identity); the guide says the identifier alone does not make a requirement |
 | 11 | Per-item fields | Label, language (`es`, `pt`, `en`, `other`), one-line reason quoting the unit | Needed for the Spanish power minimum (gate 5) |
-| 12 | Thresholds (copied, not changed) | Precision ≤5%, recall ≤5%, acceptance ≤10%, one-sided 95% Clopper-Pearson, lineage-counted, at least 100 lineages; adjudicated `unknown` is an error; at least 30 Spanish lineages; P2.1/C1.1 drift ≤2% of earlier features | Gates 4 and 5 and the Error budgets above |
+| 12 | Thresholds (copied, not changed) | Precision ≤5%, recall ≤5%, acceptance ≤10%, one-sided 95% Clopper-Pearson, lineage-counted, at least 100 lineages; adjudicated `unknown` is an error; at least 30 Spanish lineages, counted across the labeled samples (gate 5). The P2.1/C1.1 drift limit of the Error budgets (≤2%, chosen without measurement) is unchanged and is not a protocol threshold | Gates 4 and 5 and the Error budgets above |
 | 13 | Scoring | `scripts/precision/score.ts`, extended to block units in the freeze commit with its own tests, before any label exists | The harness must exist before the draw; no threshold changes |
 | 14 | Time box | Freeze within 5 working days of the slot opening, whole spike within 10 | Kept as proposed above |
 | 15 | Same-family limit | Declared; scoped to "agreement of same-family reviewers" (entry condition 3) | #65 has not calibrated a second family |
@@ -248,22 +248,15 @@ Scope note: the freeze below is for the block-level spike (the Unit and Rule A a
 > Whether the requirement is well written, testable, complete or true does not matter. Record the unit's language
 > (`es`, `pt`, `en`, `other`) and a one-line reason that quotes the unit. Do not guess what any rule or tool would decide.
 
-Differences from v2: the label applies to the block (continuation and inherited identity), not the first line; a requirement
+The examples are v2's, not the twins'. Differences from v2: the label applies to the block (continuation and inherited identity), not the first line; a requirement
 heading or identifier alone does not make a unit a requirement; table rows are `other`. v2's scenario rule is unchanged.
-
-#### Twin allocation (the content is written at the freeze, from the definitions only)
-
-Two EN/ES pairs per construct of the Twins table: modal-less item under an own ID with wrapped continuation; nested item under an
-ID parent; item under an ID heading; item under an OpenSpec `### Requirement:` heading; imperative or negative constraint; future
-tense or capability wording; question, cross-reference lead, change-log entry or quoted modal (control); item under a `Notes` or
-`Changelog` heading (control); table row under an ID heading (limit); `AND`/`BUT`/`Y` step (limit). That is 10 × 2 pairs = 40 cases.
 
 #### Decisions this proposal leaves open
 
 - **Authorization of the adjudicator (row 6)** and of the sample sizes (rows 7 to 9): the labelers read up to about 650 units each
   (150 + 400 + 100); a #218-sized packet (100) would not reach the power the bounds need.
 - Row 8 can be lowered if the owner accepts a likely inconclusive recall bound.
-- **Slot:** the freeze commit follows the first re-pin amendment, after #217's engine PR (or its stop record) has merged.
+- **Slot:** #218 has stopped (H218-2); the slot opens after #217's last engine PR or stop record, as the order #217 → #52 → H188a fixes. The re-pin (H52d-2) precedes the freeze commit, which carries the twins file, this amendment's values and the extended `score.ts`/packet builder.
 
 ## Resumen en español
 
