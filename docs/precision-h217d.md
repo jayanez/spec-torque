@@ -115,4 +115,30 @@ claude plugin test integrations/claude
 
 ## Amendments
 
-None yet.
+### Amendment H217d-1 (2026-12-09): final run
+
+**Status: recorded after the candidate and after every gate ran with the frozen harness.** It changes no rule, prediction or gate.
+
+Frozen against B217d = `59125af` (engine 0.1.34); candidate engine 0.1.35.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 36 twins (18 constructs × EN/ES, two added by Amendment H217d-2): 20 fail on B217d (the ten target constructs) and all 36 pass on the candidate; `npm run check` 900 pass, 0 fail; `package:integrations` and the Claude plugin test (28/28) pass |
+| 2. History | holds: `corpus:report` 0 of 36 observations (716 units) and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows (165), 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots, 0 over the limit), **0 violations**, 0 invalid evidence |
+
+Power (a measurement, not a gate): C1.1 `partial` → `supported` in 35 scopes, 7 totals raised, none lowered; distinct totals 132 → 132, maximum 21.5 → 21.9; the full-scope `reachable` is 22.8.
+Few specifications state every obligation with a listed actor, which is the point of a check that holds for every unit.
+
+**What else changed with the candidate.** `scripts/precision/rubric.ts` reads C1.1 back as `partial` in `asBefore217a`, `asBefore217b` and `asBefore217c` and gains `SUPPORTABLE_0_1_34` and `asBefore217d`
+(this checkout as engine 0.1.34); the H217c test judges through it; the golden outputs that the new reachable maximum changes are pinned in `fixtures/golden/217d.json`
+(`scripts/capture-golden-217d.ts`). In the engine, `behaviorSpecified` is registered in `VERIFIERS` next to the checks of C2.2 and I1.1.
+
+### Amendment H217d-2 (2026-12-09): two twins added by the review, before the merge
+
+**Status: recorded after the final run, from the quality review's mutation check.** It changes no rule, prediction or gate, and no engine code.
+
+Six mutants of `behaviorSpecified` were run against the twins (drop the at-least-one-unit guard, drop the NFC normalization, read fenced lines, read headings and quotes, read any document role, accept
+`some` unit instead of `every`). Two stayed green with the first fifteen constructs: the guard (a scope whose only requirement is an identifier line without a modal has B217d's `partial` signal but no unit, so it
+would be vacuously `supported`) and the normalization (a Spanish actor word spelled with a combining accent). The constructs `identifier-only` (EN/ES, expected `partial`, a control on B217d) and `decomposed-accent`
+(EN/ES, expected `supported`, a target on B217d) pin them: all six mutants now fail a twin.

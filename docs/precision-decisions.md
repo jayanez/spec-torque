@@ -2773,3 +2773,28 @@ an empty work document blocks credit; the wording of a heading is not read, so t
 H217d (C1.1 behavioral product specification).
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217d: C1.1 is supported when every normative specification line names who acts — **holds every gate; engine 0.1.35**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 4 of 5. Pre-registered in
+[docs/precision-h217d.md](precision-h217d.md), frozen in `91cb138` against B217d = `develop` at `59125aff830a0414d83dd40233a0abd658c99842`
+(merge of #242, engine 0.1.34), before the candidate. Candidate (engine 0.1.35): C1.1 is `supported` when B217d reports it `partial` and every normative
+line of the specification documents (outside fences, not a heading or a quote, carrying a normative modal) names an actor or system from a closed English and
+Spanish word list; at least one such line must exist. Otherwise the status is what it was. C1.1 becomes `supportable`; the reachable maximum for a full scope is
+22.8/30 (was 22.4). No finding, reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 36 twins (18 constructs, EN/ES; two added by the review, Amendment H217d-2): 20 fail on B217d (the ten target constructs) and all 36 pass on the candidate; `npm run check` 900 pass, 0 fail; `package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: C1.1 `partial` → `supported` in 35 scopes; 7 totals raised, none lowered; distinct totals 132 → 132, maximum 21.5 → 21.9. No fresh set and no blind labels
+(no model call is authorized for #217; the check reads modal words, fences and a closed word list, and its prediction is exact).
+
+**Decision.** H217d lands: engine 0.1.35. Limits recorded: a unit is one physical line, so a wrapped requirement whose actor is on another line has none; the list is read anywhere in the
+line, not in subject position ("Errors MUST be shown to the user" counts, "Passwords MUST be hashed" does not); a role noun outside the list does not count; the check says every obligation mentions
+an actor, not that the behavior is observable or complete. Next in the series: H217e (C2.1 technical context and foundations).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

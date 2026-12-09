@@ -17,11 +17,11 @@ const words = {
   en: { title: '# Booking', section: '## Behavior', context: 'The user opens the booking list.', system: 'The system MUST confirm a booking within 2 seconds.', user: 'A user SHOULD see the booking list.',
     bare: 'Passwords MUST be hashed.', passive: 'Errors MUST be shown to the user.', outside: 'The buyer MUST confirm the order.', plural: 'Users MUST be able to cancel a booking.',
     inside: 'Usernames MUST be unique.', lower: 'The system must confirm a booking.', lowerBare: 'Passwords must be hashed.', calendar: 'The release is due in May 2026.',
-    idLine: 'FR-002: Hashed passwords', wrapped: ['Passwords MUST be hashed', 'by the system.'], plan: '# Plan' },
+    idLine: 'FR-002: Hashed passwords', decomposed: 'The application MUST confirm a booking.', wrapped: ['Passwords MUST be hashed', 'by the system.'], plan: '# Plan' },
   es: { title: '# Reservas', section: '## Comportamiento', context: 'El usuario abre el listado de reservas.', system: 'El sistema DEBE confirmar una reserva en menos de 2 segundos.', user: 'Un usuario DEBERÍA ver el listado de reservas.',
     bare: 'Las contraseñas DEBEN cifrarse.', passive: 'Los errores DEBEN mostrarse al usuario.', outside: 'El comprador DEBE confirmar el pedido.', plural: 'Los usuarios DEBEN poder cancelar una reserva.',
     inside: 'Los superusuarios DEBEN ser únicos.', lower: 'El sistema debe confirmar una reserva.', lowerBare: 'Las contraseñas deben cifrarse.', calendar: 'La versión sale en mayo de 2026.',
-    idLine: 'RF-002: Contraseñas cifradas', wrapped: ['Las contraseñas DEBEN cifrarse', 'por el sistema.'], plan: '# Plan' },
+    idLine: 'RF-002: Contraseñas cifradas', decomposed: 'La aplicacio\u0301n DEBE confirmar una reserva.', wrapped: ['Las contraseñas DEBEN cifrarse', 'por el sistema.'], plan: '# Plan' },
 } as const;
 const dir = 'specs/001-booking/';
 const doc = (...lines: string[]) => lines.join('\n') + '\n';
@@ -43,6 +43,10 @@ const constructs: [string, Status, 'met' | 'unmet', (l: Lang) => Files][] = [
   ['modal-inside-a-fence', 'supported', 'unmet', l => ({ 'spec.md': spec(l, words[l].system, '', '```', words[l].bare, '```') })],
   ['modal-in-heading-and-quote', 'supported', 'unmet', l => ({ 'spec.md': spec(l, words[l].system, '', `## ${words[l].bare}`, '', `> ${words[l].bare}`) })],
   ['identifier-line-without-modal', 'supported', 'unmet', l => ({ 'spec.md': spec(l, words[l].system, '', words[l].idLine) })],
+  // Only an identifier line carries the requirement: B217d reads it as a requirement (the signal), but it has no modal, so there is no unit to credit.
+  ['identifier-only', 'partial', 'met', l => ({ 'spec.md': spec(l, words[l].idLine) })],
+  // The Spanish line spells its accent as a letter plus a combining mark; the actor word is still read.
+  ['decomposed-accent', 'supported', 'unmet', l => ({ 'spec.md': spec(l, words[l].decomposed) })],
   ['calendar-month', 'supported', 'unmet', l => ({ 'spec.md': spec(l, words[l].system, '', words[l].calendar) })],
   ['wrapped-obligation', 'partial', 'met', l => ({ 'spec.md': spec(l, ...words[l].wrapped) })],
   ['obligation-only-in-a-plan', 'supported', 'unmet', l => ({ 'spec.md': spec(l, words[l].system), 'plan.md': doc(words[l].plan, '', words[l].bare) })],
