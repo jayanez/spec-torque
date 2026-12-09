@@ -7,7 +7,7 @@ import { posix } from 'node:path';
 // ThinkRail's built-in extension names and slots are reserved; a package cannot take them.
 const RESERVED = new Set(['ask-user-question', 'hint-mode', 'next-steps', 'outputs', 'session-insights', 'visualize', 'web-access', 'mcp', 'tool-search']);
 // The extension API this repository's server entry is written for; ThinkRail loads the same major with an equal or older minor.
-export const THINKRAIL_API = '1.0';
+const THINKRAIL_API = '1.0';
 const GALLERY_DESCRIPTION_LIMIT = 400;
 const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/u;
 const FIELDS = new Set(['api', 'server', 'web', 'styles', 'title', 'image']);

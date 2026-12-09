@@ -24,6 +24,8 @@ test('each ThinkRail rule is reported when broken', () => {
   assert.match(broken(pkg => { delete pkg.thinkrail.server; }), /server or a web entry/);
   assert.match(broken(pkg => { pkg.thinkrail.styles = './web.css'; pkg.thinkrail.server = './thinkrail.ts'; }), /styles is allowed only with web/);
   assert.match(broken(pkg => { pkg.thinkrail.server = '../thinkrail.ts'; }), /inside the package/);
+  assert.match(broken(pkg => { pkg.thinkrail.server = 5; }), /inside the package/);
+  assert.match(broken(pkg => { pkg.thinkrail.server = '/etc/thinkrail.ts'; }), /inside the package/);
   assert.match(broken(() => {}, ['index.ts']), /not in the packed files/);
   assert.match(broken(pkg => { pkg.thinkrail.image = 'https://example.test/a.png'; }), /image is unused/);
   assert.match(broken(pkg => { pkg.thinkrail.theme = 'dark'; }), /not a manifest field/);
