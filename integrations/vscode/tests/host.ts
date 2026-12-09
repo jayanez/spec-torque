@@ -33,8 +33,8 @@ async function listedFiles(frame: Frame, expected: string[]): Promise<(string | 
 
 /** The workbench's own text per display language; the English column is what #10 first exercised. */
 const WORKBENCH = {
-  en: { finding: 'Unbounded wording: “fast”', editor: 'Source text editor', replacementLabel: 'Proposed replacement', review: 'Review difference', reject: 'Reject', write: 'Write this change to the local workspace', accept: 'Accept change', accepted: 'Change accepted.', close: /Close/, replacementText: 'FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].' },
-  es: { finding: 'Expresión sin límite: «rápido»', editor: 'Editor del texto fuente', replacementLabel: 'Texto propuesto', review: 'Revisar diferencia', reject: 'Rechazar', write: 'Escribir este cambio en el proyecto local', accept: 'Aceptar cambio', accepted: 'Cambio aceptado', close: /Cerrar/, replacementText: 'FR-001: El sistema DEBE ser [NEEDS CLARIFICATION: definir rápido].' },
+  en: { artifacts: 'Artifacts', second: 'Unbounded wording: “as needed”', staleReplacement: 'FR-003: It MUST send notifications [NEEDS CLARIFICATION: define as needed].', finding: 'Unbounded wording: “fast”', editor: 'Source text editor', replacementLabel: 'Proposed replacement', review: 'Review difference', reject: 'Reject', write: 'Write this change to the local workspace', accept: 'Accept change', accepted: 'Change accepted.', close: /Close/, replacementText: 'FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].' },
+  es: { artifacts: 'Documentos', second: 'Expresión sin límite: «cuando sea necesario»', staleReplacement: 'FR-003: Esto DEBE enviar notificaciones [NEEDS CLARIFICATION: definir cuando sea necesario].', finding: 'Expresión sin límite: «rápido»', editor: 'Editor del texto fuente', replacementLabel: 'Texto propuesto', review: 'Revisar diferencia', reject: 'Rechazar', write: 'Escribir este cambio en el proyecto local', accept: 'Aceptar cambio', accepted: 'Cambio aceptado', close: /Cerrar/, replacementText: 'FR-001: El sistema DEBE ser [NEEDS CLARIFICATION: definir rápido].' },
 } as const;
 
 export async function run() {
@@ -106,20 +106,20 @@ export async function run() {
     await saved.saveAs(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'assessment.json'));
     // The ZIP holds the exact bytes of the applied work tree (#34).
     const zipDownload = frame.page().waitForEvent('download');
-    await frame.getByRole('button', { name: '↓ Artifacts', exact: true }).click();
+    await frame.getByRole('button', { name: `↓ ${words.artifacts}`, exact: true }).click();
     await (await zipDownload).saveAs(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'artifacts.zip'));
     const archived = unzipSync(await readFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'artifacts.zip')));
     assert.ok(archived['specs/booking/spec.md'], 'The ZIP lists the booking specification.');
     assert.deepEqual(Buffer.from(archived['specs/booking/spec.md']), await readFile(join(root, 'specs/booking/spec.md')));
     // An external edit made while a proposal waits for approval is refused and kept (#34).
     const spec = join(root, 'specs/booking/spec.md');
-    await frame.getByRole('button').filter({ hasText: 'Unbounded wording: “as needed”' }).click();
-    await frame.getByRole('textbox', { name: 'Proposed replacement' }).fill('FR-003: It MUST send notifications [NEEDS CLARIFICATION: define as needed].');
-    await frame.getByRole('button', { name: 'Review difference', exact: true }).click();
-    await frame.getByRole('checkbox', { name: 'Write this change to the local workspace' }).check();
+    await frame.getByRole('button').filter({ hasText: words.second }).click();
+    await frame.getByRole('textbox', { name: words.replacementLabel }).fill(words.staleReplacement);
+    await frame.getByRole('button', { name: words.review, exact: true }).click();
+    await frame.getByRole('checkbox', { name: words.write }).check();
     const reviewed = await readFile(spec, 'utf8');
     await appendFile(spec, '\nExternal edit during review.\n');
-    await frame.getByRole('button', { name: 'Accept change', exact: true }).click();
+    await frame.getByRole('button', { name: words.accept, exact: true }).click();
     await frame.getByRole('alert').filter({ hasText: 'Source changed' }).waitFor();
     assert.equal(await readFile(spec, 'utf8'), reviewed + '\nExternal edit during review.\n', 'A stale proposal must not overwrite the external edit.');
     await frame.page().screenshot({ path: join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'webview.png') });
