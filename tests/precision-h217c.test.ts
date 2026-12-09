@@ -38,6 +38,8 @@ const constructs: [string, Status, 'met' | 'unmet', (l: Lang) => Files][] = [
   ['leading-blank-lines', 'supported', 'unmet', l => ({ 'spec.md': spec(l, '', '', words[l].title, '', words[l].sections) })],
   ['front-matter', 'partial', 'met', l => ({ 'spec.md': spec(l, '---', 'status: draft', '---', words[l].title, '', words[l].sections) })],
   ['instructions-ignored', 'supported', 'unmet', l => ({ 'spec.md': spec(l, words[l].title, '', words[l].sections), '../../AGENTS.md': doc(words[l].prose) })],
+  // Only an instructions document has headings: B217c's signal counts them, but there is no work document, so no vacuous credit.
+  ['no-work-document', 'partial', 'met', l => ({ '../../AGENTS.md': doc(words[l].title, '', words[l].sections) })],
   ['empty-title', 'partial', 'met', l => ({ 'spec.md': spec(l, '# ', '', words[l].sections) })],
 ];
 const cases: Twin[] = constructs.flatMap(([name, expected, baseline, files]) => (['en', 'es'] as const).map(language => ({

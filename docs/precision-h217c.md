@@ -129,3 +129,12 @@ Power (a measurement, not a gate): I1.1 `partial` → `supported` in 629 scopes,
 (this checkout as engine 0.1.33); the H217b test judges through it; the golden outputs that the new reachable maximum changes are pinned in `fixtures/golden/217c.json`
 (`scripts/capture-golden-217c.ts`). In the engine, the practice loop reads the checks of C2.2 and I1.1 from one table (`VERIFIERS`).
 
+### Amendment H217c-2 (2026-12-09): one twin added by the review, before the merge
+
+**Status: recorded after the final run, from the quality review's mutation check.** It changes no rule, prediction or gate, and no engine code.
+
+Removing the `documents.size > 0` guard of `structureStandard` (a scope whose only headings are in an instructions or context document still carries B217c's `partial` signal, but has no work
+document, so it would be vacuously `supported`) left every twin green. The construct `no-work-document` (EN/ES, expected `partial`, a control on B217c) now pins it: 30 twins (15 constructs), 12 of
+them fail on B217c, all pass on the candidate. The judge needs no change: it also requires at least one unit. Two other mutants are equivalent under R5, not gaps: counting a level-4 heading as a
+section (a level-4 heading needs a level-3 one before it, which already is a section) and dropping the heading test on the first line (its `#` test already excludes fenced and indented-code starts).
+

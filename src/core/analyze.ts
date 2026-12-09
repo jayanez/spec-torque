@@ -305,7 +305,12 @@ function tasksOrganized(lines: Line[]): boolean {
  */
 function structureStandard(lines: Line[]): boolean {
   const documents = new Map<string, Line[]>();
-  for (const line of lines) if (['spec', 'plan', 'tasks'].includes(line.artifact.role)) documents.set(line.path, [...documents.get(line.path) ?? [], line]);
+  for (const line of lines) {
+    if (!['spec', 'plan', 'tasks'].includes(line.artifact.role)) continue;
+    const document = documents.get(line.path) ?? [];
+    document.push(line);
+    documents.set(line.path, document);
+  }
   const regular = (document: Line[]) => {
     const first = document.find(l => l.text.trim() !== '');
     const levels = document.filter(l => l.heading).map(l => headingLevel(l.text));
