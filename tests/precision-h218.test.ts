@@ -58,6 +58,19 @@ test('verbs that are also nouns count only as verbs', () => {
   assert.deepEqual(observability('se envía un correo').kinds, ['artifact']);
 });
 
+test('extraction: a Then line keeps its whole text, even when it says "then" again', () => {
+  assert.deepEqual(outcomesOf('Then the order is saved, and then the email is sent.').map(o => o.text), ['the order is saved, and then the email is sent']);
+  assert.deepEqual(outcomesOf('Given a cart, When it is paid, Then the stock drops, then the page closes').map(o => o.text), ['the page closes']);
+});
+
+test('kappa of no items is not a number', () => {
+  assert.throws(() => cohenKappa([]));
+});
+
+test('sample: a pool too small for a stratum is refused, not silently shortened', () => {
+  assert.throws(() => drawSample([{ id: 'a', text: 'x', kinds: ['state'] }], 10, 1), /fewer/);
+});
+
 test('robust: a long adversarial outcome is bounded and fast', () => {
   const started = performance.now();
   const result = observability('is '.repeat(5000) + 'x');

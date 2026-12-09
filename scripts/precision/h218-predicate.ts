@@ -69,11 +69,10 @@ const continuation = /^(?:and|but|y|e|pero)(?![\p{L}\p{N}_])[\s,:]*(.*)$/iu;
 const thenLine = new RegExp(`^${thenKeyword}${E}[\\s,:]*(.*)$`, 'iu');
 const givenLine = new RegExp(String.raw`^(?:given|dad[oa]s?)${E}.*${B}${thenKeyword}${E}[\s,:]*(.*)$`, 'iu');
 const whenLine = new RegExp(String.raw`^(?:when|cuando)${E}.*?${B}${thenKeyword}${E}[\s,:]*(.*)$`, 'iu');
-const lastThen = (m: RegExpExecArray, plain: string) => {
-  // `Given … When … Then …`: the outcome is the text after the last Then keyword of the line.
-  const all = [...plain.matchAll(new RegExp(`${B}${thenKeyword}${E}`, 'giu'))];
-  const at = all.at(-1);
-  return at ? plain.slice(at.index! + at[0].length).replace(/^[\s,:]+/, '') : m[1];
+/** `Given … When … Then …`: the outcome is the text after the last Then keyword of the line (the caller matched one). */
+const lastThen = (plain: string) => {
+  const at = [...plain.matchAll(new RegExp(`${B}${thenKeyword}${E}`, 'giu'))].at(-1)!;
+  return plain.slice(at.index! + at[0].length).replace(/^[\s,:]+/, '');
 };
 
 /** The scenario outcomes of a document: Then steps and the And/But steps that directly follow them. 1-based lines. */
@@ -83,8 +82,10 @@ export function outcomesOf(content: string): Outcome[] {
   content.split(/\r?\n/).forEach((raw, index) => {
     const plain = raw.replace(leading, '').replace(/\*+|__/g, '').trim();
     let text: string | undefined;
-    const step = thenLine.exec(plain) ?? givenLine.exec(plain) ?? whenLine.exec(plain);
-    if (step) text = step === thenLine.exec(plain) ? step[1] : lastThen(step, plain);
+    const first = thenLine.exec(plain);
+    const longer = first ? undefined : givenLine.exec(plain) ?? whenLine.exec(plain);
+    if (first) text = first[1];
+    else if (longer) text = lastThen(plain);
     else if (inOutcome) text = continuation.exec(plain)?.[1];
     inOutcome = text !== undefined;
     text = text?.trim().replace(/[.;]+$/, '').trim();
@@ -111,6 +112,7 @@ export function drawSample(pool: readonly PoolItem[], size: number, seed: number
   const half = Math.floor(size / 2);
   const accepted = shuffled(pool.filter(p => p.kinds.length > 0), random).slice(0, half);
   const rejected = shuffled(pool.filter(p => p.kinds.length === 0), random).slice(0, size - half);
+  if (accepted.length < half || rejected.length < size - half) throw new Error(`The pool has fewer accepted or rejected outcomes than the ${half} and ${size - half} the sample needs.`);
   const chosen = shuffled([...accepted, ...rejected], random);
   return {
     packet: chosen.map(p => ({ id: p.id, text: p.text })),
@@ -121,6 +123,7 @@ export function drawSample(pool: readonly PoolItem[], size: number, seed: number
 /** Cohen's κ for two labelers over the same items; 1 when both always give the same single answer. */
 export function cohenKappa(pairs: readonly (readonly [boolean, boolean])[]): number {
   const n = pairs.length;
+  if (!n) throw new Error('Cohen\'s kappa needs at least one item.');
   const observed = pairs.filter(([a, b]) => a === b).length / n;
   const yes = (i: 0 | 1) => pairs.filter(p => p[i]).length / n;
   const chance = yes(0) * yes(1) + (1 - yes(0)) * (1 - yes(1));

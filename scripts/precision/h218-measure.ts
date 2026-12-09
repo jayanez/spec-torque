@@ -18,14 +18,14 @@ import { rootSchema, snapshot } from './sources.js';
 import { drawSample, observability, outcomesOf, type Kind } from './h218-predicate.js';
 
 /** Where one group of documents stands: outcomes read, accepted, by kind, by language. */
-export interface Tally { documents: number; outcomes: number; accepted: number; kinds: Record<Kind, number>; spanish: { outcomes: number; accepted: number } }
+interface Tally { documents: number; outcomes: number; accepted: number; kinds: Record<Kind, number>; spanish: { outcomes: number; accepted: number } }
 const emptyTally = (): Tally => ({ documents: 0, outcomes: 0, accepted: 0, kinds: { state: 0, artifact: 0, refusal: 0, 'exit-code': 0 }, spanish: { outcomes: 0, accepted: 0 } });
 const spanish = /[áéíóúñ¿¡]|(?<![\p{L}])(?:el|la|los|las|se|que|con|para|una?)(?![\p{L}])/iu;
 const share = (a: number, b: number) => b ? Number((a / b).toFixed(4)) : null;
 
-export interface Item { path: string; line: number; text: string; context: string[]; kinds: Kind[] }
+interface Item { path: string; line: number; text: string; context: string[]; kinds: Kind[] }
 /** Reads the active specification documents of a file map; `add` receives every outcome. */
-export function measure(files: Iterable<[string, string]>, add: (item: Item) => void): Tally {
+function measure(files: Iterable<[string, string]>, add: (item: Item) => void): Tally {
   const tally = emptyTally();
   for (const [path, content] of files) {
     if (!isSpecCandidate(path)) continue;
@@ -82,7 +82,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       (perCase.get(key) ?? perCase.set(key, []).get(key)!).push([rest.join('/'), readFileSync(file, 'utf8')]);
     }
     const rows = [...perCase].map(([key, files]) => ({ case: key, ...report(measure(files, () => {})) }));
-    const total = report(sum(rows.map(r => ({ documents: r.documents, outcomes: r.outcomes, accepted: r.accepted, kinds: r.kinds, spanish: r.spanish }))));
+    const total = report(sum(rows));
     console.log(JSON.stringify({ cases: rows.length, withOutcomes: rows.filter(r => r.outcomes).length, ...total, rows: rows.filter(r => r.outcomes) }, null, 2));
   } else if (mode === 'roots' || mode === 'sample') {
     if (!values.roots?.length) throw new Error('Use: h218-measure.ts roots|sample --roots <roots.json> [--roots <roots.json> ...]');
@@ -103,9 +103,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const bySet = (set: string) => report(sum(rows.filter(r => r.set === set)));
     const summary = { roots: rows.length, withOutcomes: rows.filter(r => r.outcomes).length, unread, ...report(sum(rows)), sets: Object.fromEntries([...new Set(rows.map(r => r.set))].map(set => [set, bySet(set)])) };
     if (mode === 'roots') {
-      const out = { ...summary, rows };
-      if (values.out) writeFileSync(values.out, JSON.stringify(out, null, 2) + '\n'); else console.log(JSON.stringify(out, null, 2));
-      if (values.out) console.log(JSON.stringify(summary, null, 2));
+      if (values.out) writeFileSync(values.out, JSON.stringify({ ...summary, rows }, null, 2) + '\n');
+      console.log(JSON.stringify(values.out ? summary : { ...summary, rows }, null, 2));
     } else {
       if (!values.out) throw new Error('sample needs --out <dir>');
       // Distinct texts, one per document first; ids are opaque so the packet shows no path.
