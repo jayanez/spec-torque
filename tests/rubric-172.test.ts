@@ -5,8 +5,8 @@ import { dimensionScore, RUBRIC_VERSION } from '../src/core/analyze.js';
 import { BAR, dimensionBar, dimensionSegments, presentation } from '../src/core/presentation.js';
 import { terminalSummary } from '../src/integration.js';
 import type { Assessment, Status } from '../src/core/types.js';
-import { judge, predictedTenths, SUPPORTABLE, summarize } from '../scripts/precision/h172-judge.js';
-import { asRubric1, scoreUnder, totalUnder } from '../scripts/precision/rubric.js';
+import { judge as judgeWith, predictedTenths, SUPPORTABLE, summarize } from '../scripts/precision/h172-judge.js';
+import { asBefore217a, asRubric1, scoreUnder, SUPPORTABLE_0_1_31, totalUnder } from '../scripts/precision/rubric.js';
 import { PRACTICES } from '../src/core/catalog.js';
 import { normalizedCapture, readGolden } from './golden-support.js';
 
@@ -59,6 +59,8 @@ test('the engine and the H172 judge agree on every status combination up to five
   for (let n = 1; n <= 5; n++) for (const rows of combos(n)) assert.equal(dimensionScore(rows), predictedTenths(rows)! / 10, rows.join(','));
 });
 
+// Later checks make more practices supportable (H217a: C1.3 and C2.3); the H172 judge predicts `reachable` from the set it is given.
+const judge = (before: Assessment, after: Assessment) => judgeWith(before, after, new Set(PRACTICES.filter(p => p.supportable).map(p => p.id)));
 test('the H172 judge accepts the rubric change alone and rejects anything else', async () => {
   const a = await analyze({ name: 'x', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n'), classifyArtifact('specs/001-a/tasks.md', '- [ ] T001 Implement FR-001.\n')] });
   const before = asRubric1(a);
@@ -137,7 +139,9 @@ test('asRubric1 reproduces the pinned epic-heuristic-1 scores', async () => {
   const now = await normalizedCapture(), pinned = readGolden('98b');
   let compared = 0;
   for (const [key, outputs] of Object.entries(pinned) as [string, { assessment?: Assessment }][]) {
-    const was = outputs.assessment, is = (now[key] as { assessment?: Assessment } | undefined)?.assessment;
+    const was = outputs.assessment, current = (now[key] as { assessment?: Assessment } | undefined)?.assessment;
+    // H217a (engine 0.1.32) lifts C1.3 and C2.3 to supported where every unit holds: read this checkout as 0.1.31 did.
+    const is = current && asBefore217a(current);
     if (!was || !is || JSON.stringify(was.practices.map(p => p.status)) !== JSON.stringify(is.practices.map(p => p.status))) continue;
     const back = asRubric1(is);
     assert.equal(back.rubricVersion, 'epic-heuristic-1');
@@ -176,8 +180,11 @@ test('the H172 judge also rejects a wrong total, a dropped dimension and a chang
   assert.ok(judge(asRubric1(unknown), { ...unknown, summary: { ...unknown.summary, score: 10 } }).some(v => v.startsWith('P3')));
 });
 
-test('the judge keeps its own list of supportable practices equal to the catalog', () => {
-  assert.deepEqual([...SUPPORTABLE].sort(), PRACTICES.filter(p => p.supportable).map(p => p.id).sort());
+test('the judge keeps its own frozen list of the five supportable practices of #172, and the catalog adds only what later checks register', () => {
+  assert.deepEqual([...SUPPORTABLE].sort(), ['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
+  assert.deepEqual([...SUPPORTABLE_0_1_31].sort(), [...SUPPORTABLE].sort());
+  // H217a (#217): C1.3 and C2.3. Each later check adds its practices here, with its pre-registration.
+  assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id).sort(), [...SUPPORTABLE, 'C1.3', 'C2.3'].sort());
 });
 
 test('summarize counts changed totals, direction, distinct totals and the median', () => {

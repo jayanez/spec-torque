@@ -28,7 +28,10 @@ const run = async (twin: Twin) => {
 // H171b (#171, engine 0.1.28): a modal-less `RF-001:` definition is a requirement line, so the two cases whose only spec line
 // is one read I1.2 `supported` (docs/precision-h171b.md, prediction 1c). Every other expectation is unchanged.
 const H171B = { 'modal-less-cited-es': { 'I1.2': 'supported' }, 'modal-less-defined-only-es': { 'I1.2': 'supported' } } as Record<string, Record<string, string>>;
-const expectedOf = (twin: Twin) => ({ ...twin.expected, ...H171B[twin.id] });
+// H217a (#217, engine 0.1.32): C2.3 (every task cites a requirement that resolves) and C1.3 (every requirement is named by a task) read
+// `supported` where the case's tasks cover every unit (docs/precision-h217a.md); every other expectation is unchanged.
+const H217A = { 'reference-resolved-en': { 'C1.3': 'supported', 'C2.3': 'supported' }, 'reference-resolved-es': { 'C1.3': 'supported', 'C2.3': 'supported' }, 'modal-less-cited-en': { 'C2.3': 'supported' }, 'modal-less-cited-es': { 'C2.3': 'supported' }, 'table-row-cited-en': { 'C2.3': 'supported' }, 'table-row-cited-es': { 'C2.3': 'supported' }, 'range-end-undefined-en': { 'C2.3': 'supported' }, 'range-end-undefined-es': { 'C2.3': 'supported' }, 'fenced-definition-es': { 'C2.3': 'supported' } } as Record<string, Record<string, string>>;
+const expectedOf = (twin: Twin) => ({ ...twin.expected, ...H171B[twin.id], ...H217A[twin.id] });
 const meets = async (twin: Twin, expected = expectedOf(twin)) => {
   const { status, findings } = await run(twin);
   return isDeepStrictEqual(status, expected) && isDeepStrictEqual(findings, [...twin.findings].sort());

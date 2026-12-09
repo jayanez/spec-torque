@@ -1,5 +1,6 @@
-import { dimensionScore } from '../../src/core/analyze.js';
-import { DIMENSIONS, PRACTICES } from '../../src/core/catalog.js';
+import { dimensionScore, totalOf } from '../../src/core/analyze.js';
+import { DIMENSIONS } from '../../src/core/catalog.js';
+import { render } from '../../src/core/i18n.js';
 import type { Assessment, Status } from '../../src/core/types.js';
 
 /**
@@ -29,6 +30,8 @@ export function totalUnder(rubric: string, scores: readonly number[]): number {
   return rubric === RUBRIC_1 ? scores.reduce((n, score) => n + score, 0) : scores.reduce((n, score) => n + Math.round(score * 10), 0) / 10;
 }
 
+/** The practices with a deterministic check up to engine 0.1.31 (#172): the set `epic-heuristic-1` and the first `epic-heuristic-2` were defined with. */
+export const SUPPORTABLE_0_1_31 = new Set(['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
 /** `a` re-scored under `epic-heuristic-1`: dimension scores, total, reachable maximum and rubric version; nothing else changes. */
 export function asRubric1(a: Assessment): Assessment {
   const applicable = a.practices.filter(p => p.status !== 'not_applicable');
@@ -36,9 +39,30 @@ export function asRubric1(a: Assessment): Assessment {
     const rows = applicable.filter(p => p.dimension === d.id);
     return { ...d, score: !rows.length || rows.some(p => p.status === 'unknown') ? null : rubric1Score(rows.map(p => p.status)) };
   });
-  const supportable = new Set(PRACTICES.filter(p => p.supportable).map(p => p.id));
-  const best = DIMENSIONS.map(([id]) => applicable.filter(p => p.dimension === id).map(p => supportable.has(p.id) ? 'supported' as const : 'partial' as const));
+  const best = DIMENSIONS.map(([id]) => applicable.filter(p => p.dimension === id).map(p => SUPPORTABLE_0_1_31.has(p.id) ? 'supported' as const : 'partial' as const));
   const reachable = best.some(rows => !rows.length) ? null : best.reduce((n, rows) => n + rubric1Score(rows), 0);
   const score = dimensions.every(d => d.score !== null) ? dimensions.reduce((n, d) => n + (d.score ?? 0), 0) : null;
   return { ...a, rubricVersion: RUBRIC_1, dimensions, summary: { ...a.summary, score, reachable } };
+}
+
+/**
+ * #217 (H217a, engine 0.1.32): `a` as engine 0.1.31 read it. C1.3 and C2.3 are `partial` again where the trace checks made them
+ * `supported`, with the reason of a signal; the dimension scores, total, reachable maximum and summary counts follow under the rubric
+ * the assessment names (`epic-heuristic-2`). A judge pre-registered before H217a compares an older engine with this checkout through it,
+ * so only its own hypothesis is judged.
+ */
+export function asBefore217a(a: Assessment): Assessment {
+  if (a.rubricVersion !== RUBRIC_2) throw new Error(`asBefore217a re-scores epic-heuristic-2, not ${JSON.stringify(a.rubricVersion)}`);
+  const practices = a.practices.map(p => ['C1.3', 'C2.3'].includes(p.id) && p.status === 'supported'
+    ? { ...p, status: 'partial' as const, reasonCode: 'reason.signals-found' as const, reasonParams: {}, reason: render('en', 'reason.signals-found') } : p);
+  const applicable = practices.filter(p => p.status !== 'not_applicable');
+  const dimensions = a.dimensions.map(d => {
+    const rows = applicable.filter(p => p.dimension === d.id);
+    return { ...d, score: !rows.length || rows.some(p => p.status === 'unknown') ? null : dimensionScore(rows.map(p => p.status)) };
+  });
+  const best = DIMENSIONS.map(([id]) => applicable.filter(p => p.dimension === id).map(p => SUPPORTABLE_0_1_31.has(p.id) ? 'supported' as const : 'partial' as const));
+  const reachable = best.some(rows => !rows.length) ? null : totalOf(best.map(dimensionScore));
+  const score = dimensions.every(d => d.score !== null) ? totalOf(dimensions.map(d => d.score ?? 0)) : null;
+  const count = (status: string) => practices.filter(p => p.status === status).length;
+  return { ...a, practices, dimensions, summary: { ...a.summary, score, reachable, supported: count('supported'), partial: count('partial') } };
 }

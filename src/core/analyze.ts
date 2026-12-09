@@ -5,7 +5,7 @@ import { boundedQuantity, compoundObligation, conjoinedObligation } from './line
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.31';
+export const ENGINE_VERSION = '0.1.32';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -157,6 +157,36 @@ function referencesOf(lines: Line[]): Map<Line, Reference[]> {
   return new Map(lines.filter(l => ['plan', 'tasks'].includes(l.artifact.role)).map(l => [l,
     citedIds(l.text).filter(reference => familyOf(reference.id)?.has(l.artifact.featureId) ?? true)]));
 }
+/** A reference on a plan or tasks line, and whether it resolves in its feature (I2.3). `external`: its own line qualifies it by another specification. */
+interface Resolution { line: Line; reference: Reference; id: string; resolved: boolean; external: boolean }
+/**
+ * Resolves every reference against the feature's defining positions and, as before, any ID on an admitted spec line.
+ * H171: an RF or RNF ID named on any spec line resolves, requirement line or not, so a modal-less `RF-001:` definition cited by a
+ * task is no undefined reference; the other families resolve from admitted lines only. H9: namespaces that the feature's own spec
+ * lines join to an ID qualify a reference as the feature's own.
+ */
+function resolveReferences(lines: Line[], references: Map<Line, Reference[]>, definitions: Map<string, Line[]>): Resolution[] {
+  const resolvable = new Set(definitions.keys());
+  for (const line of lines.filter(l => l.artifact.role === 'spec')) {
+    for (const raw of line.text.match(line.requirement ? requirementId : spanishId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
+  }
+  const ownNamespaces = new Set<string>();
+  for (const line of lines.filter(l => l.artifact.role === 'spec' && (l.requirement || l.heading))) {
+    for (const match of line.text.matchAll(requirementId)) {
+      const namespace = namespaceOf(textBefore(line.text, match.index), match[0]);
+      if (namespace) ownNamespaces.add(line.artifact.featureId + ':' + familyOfId(match[0]) + namespace);
+    }
+  }
+  const external = (featureId: string, prefix: string, id: string) => {
+    const qualifier = qualifierOf(prefix, id);
+    return qualifier !== undefined && !ownNamespaces.has(featureId + ':' + familyOfId(id) + qualifier) && !isOwnSpec(qualifier, featureId);
+  };
+  return [...references].flatMap(([line, cited]) => cited.map(reference => {
+    const id = reference.id.toUpperCase();
+    const resolved = resolvable.has(line.artifact.featureId + ':' + id);
+    return { line, reference, id, resolved, external: !resolved && external(line.artifact.featureId, textBefore(line.text, reference.index), reference.id) };
+  }));
+}
 const evidenceOf = (line: Evidence): Evidence => ({ path: line.path, line: line.line, text: line.text.slice(0, 300) });
 const vagueTerms = /\b(fast|quickly|easily|user-friendly|scalable|etc\.?|as needed|rápid[oa]s?|fácilmente|amigable|escalable|etcétera|cuando sea necesario)\b/giu;
 const minimumDuration = /(?<![\p{L}\p{N}\p{M}_])al menos\s+\d+(?:[.,]\d+)?\s+(?:segundos?|minutos?|horas?|días?|semanas?)(?![\p{L}\p{N}\p{M}_])/iu;
@@ -232,7 +262,28 @@ function namesActor(line: Line): boolean {
   return !line.fenced && (genericActor.test(line.text) || userStory.test(line.text) || roleActor(line));
 }
 
-function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>): { status: Status; hits: Line[] } | undefined {
+/** What the trace checks read: the defining positions per feature-qualified ID, and every reference with its resolution. */
+interface Trace { definitions: Map<string, Line[]>; resolutions: Resolution[] }
+// H217a (#217): a task is a checkbox list item.
+const taskItem = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+\S/;
+/**
+ * H217a (#217): the two directions of the trace, each `supported` only when every unit holds. C2.3: every task (a checkbox item with
+ * its wrapped lines, outside fences) has a reference that resolves on one of its lines. C1.3: every requirement the specification
+ * defines is named by a reference that resolves on a tasks line. A plan citation, a heading above a task and a sub-item below it
+ * cover nothing; an unresolved or other-specification citation counts for neither.
+ */
+function traceHolds(id: 'C1.3' | 'C2.3', lines: Line[], { definitions, resolutions }: Trace): boolean {
+  const cited = resolutions.filter(r => r.resolved && r.line.artifact.role === 'tasks');
+  if (id === 'C1.3') {
+    const reached = new Set(cited.map(r => r.line.artifact.featureId + ':' + r.id));
+    return definitions.size > 0 && [...definitions.keys()].every(key => reached.has(key));
+  }
+  const covered = new Set(cited.map(r => r.line.unit));
+  const tasks = lines.filter(l => l.artifact.role === 'tasks' && !l.continuation && !l.fenced && taskItem.test(l.text));
+  return tasks.length > 0 && tasks.every(l => covered.has(l.unit));
+}
+
+function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>, trace: Trace): { status: Status; hits: Line[] } | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
   const ratio = (predicate: (l: Line) => boolean) => {
     const hits = specRequirements.filter(predicate);
@@ -255,7 +306,7 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   }
   if (['I2.3', 'C1.3', 'C2.3'].includes(id)) {
     const hits = lines.filter(l => references.get(l)?.length);
-    return { status: hits.length ? 'partial' : 'missing', hits };
+    return { status: !hits.length ? 'missing' : (id === 'C1.3' || id === 'C2.3') && traceHolds(id, lines, trace) ? 'supported' : 'partial', hits };
   }
   if (id === 'C1.2') {
     const hits = lines.filter(l => l.artifact.role !== 'spec' && !l.text.includes('[NEEDS CLARIFICATION:') && /architecture|component|technical|arquitectura|componente|técnico|^- \[[ x]\]/i.test(l.text));
@@ -309,6 +360,8 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   const lines = active.flatMap(linesOf);
   const requirements = lines.filter(l => l.requirement);
   const references = referencesOf(lines);
+  const definitions = definitionsOf(lines);
+  const trace: Trace = { definitions, resolutions: resolveReferences(lines, references, definitions) };
   const roles = new Set(active.map(a => a.role));
   const multipleFeatures = new Set(active.filter(a => a.role === 'spec').map(a => a.featureId)).size > 1;
   const practices: PracticeResult[] = PRACTICES.map(def => {
@@ -323,7 +376,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     // H6a (#88): quickstart lines count only as validation-method evidence (E3.2). H7a (#79): checklist lines are
     // never requirements or decisions, but count like any context document.
     const relevant = lines.filter(l => def.roles.includes(l.artifact.role) && (l.scope !== 'validation' || def.id === 'E3.2'));
-    const special = evaluateSpecial(def.id, relevant, requirements, references);
+    const special = evaluateSpecial(def.id, relevant, requirements, references, trace);
     const hits = special?.hits ?? relevant.filter((l, i) => {
       if (!def.pattern?.test(l.text) || l.text.trim().length < 4) return false;
       if (l.text.includes('[NEEDS CLARIFICATION:') && !['E1.1', 'P2.5'].includes(def.id)) return false;
@@ -352,41 +405,18 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     if (!identifiedOnLine(line) && !inherited.has(line) && line.artifact.role === 'spec') add('I1.2.missing-identifier', line);
     if (conjoinedObligation(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1.compound-obligation', line);
   }
-  const definitions = definitionsOf(lines);
   for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId(entries[1].text)) }, 'error');
-  // References resolve against defining positions and, as before, any ID on an admitted spec line.
-  const resolvable = new Set(definitions.keys());
-  // H171: an RF or RNF ID named on any spec line resolves, requirement line or not, so a modal-less `RF-001:` definition
-  // cited by a task is no undefined reference. The other families resolve from admitted lines only, as before.
-  for (const line of lines.filter(l => l.artifact.role === 'spec')) {
-    for (const raw of line.text.match(line.requirement ? requirementId : spanishId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
-  }
-  // H9: namespaces that the feature's own spec lines join to an ID.
-  const ownNamespaces = new Set<string>();
-  for (const line of lines.filter(l => l.artifact.role === 'spec' && (l.requirement || l.heading))) {
-    for (const match of line.text.matchAll(requirementId)) {
-      const namespace = namespaceOf(textBefore(line.text, match.index), match[0]);
-      if (namespace) ownNamespaces.add(line.artifact.featureId + ':' + familyOfId(match[0]) + namespace);
-    }
-  }
-  const external = (featureId: string, prefix: string, id: string) => {
-    const qualifier = qualifierOf(prefix, id);
-    return qualifier !== undefined && !ownNamespaces.has(featureId + ':' + familyOfId(id) + qualifier) && !isOwnSpec(qualifier, featureId);
-  };
   // H189 (#189): the first definition of each ID outside the scope, if the host listed any.
   const outside = [...set.outside ?? []].sort(byLocation);
   const elsewhere = new Map<string, OutsideDefinition>();
   for (const definition of outside) { const id = definition.id.toUpperCase(); if (!elsewhere.has(id)) elsewhere.set(id, definition); }
   const traceability: Assessment['traceability'] = [];
-  for (const [line, cited] of references) {
-    for (const reference of cited) {
-      const id = reference.id.toUpperCase(); const resolved = resolvable.has(line.artifact.featureId + ':' + id);
-      traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
-      if (resolved || !roles.has('spec') || external(line.artifact.featureId, textBefore(line.text, reference.index), reference.id)) continue;
-      const definition = elsewhere.get(id);
-      if (definition) add('I2.3.defined-outside-scope', line, { id, path: definition.path, line: definition.line }, 'warning');
-      else add('I2.3.undefined-reference', line, { id }, 'error');
-    }
+  for (const { line, id, resolved, external } of trace.resolutions) {
+    traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
+    if (resolved || !roles.has('spec') || external) continue;
+    const definition = elsewhere.get(id);
+    if (definition) add('I2.3.defined-outside-scope', line, { id, path: definition.path, line: definition.line }, 'warning');
+    else add('I2.3.undefined-reference', line, { id }, 'error');
   }
   // Only report contradictions that have explicit opposite obligations on the same normalized behavior.
   const behaviors = new Map<string, { line: Line; negative: boolean }>();
