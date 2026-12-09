@@ -138,3 +138,10 @@ document, so it would be vacuously `supported`) left every twin green. The const
 them fail on B217c, all pass on the candidate. The judge needs no change: it also requires at least one unit. Two other mutants are equivalent under R5, not gaps: counting a level-4 heading as a
 section (a level-4 heading needs a level-3 one before it, which already is a section) and dropping the heading test on the first line (its `#` test already excludes fenced and indented-code starts).
 
+### Amendment H217c-3 (2026-12-09): linear grouping, found by the review, before the merge
+
+**Status: recorded after the final run, from the code review.** It changes no rule, prediction or gate.
+
+`structureStandard` grouped a document's lines by copying the array for each line (quadratic in the length of a document); it now pushes onto it. The behavior is the same. **Both runs** of gate 3 on the 1,225 scopes,
+baseline B217c: the first candidate (`715a9fd`) and the fixed one (`102719f`) report the same counts (629 I1.1 moves, 152 totals raised, 0 violations, 0 invalid evidence); `npm run check` 888 pass, 0 fail.
+
