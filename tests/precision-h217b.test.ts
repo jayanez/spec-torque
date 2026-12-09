@@ -38,6 +38,8 @@ const constructs: [string, Status, 'met' | 'unmet', (l: Lang) => string][] = [
   ['wrapped-task', 'supported', 'unmet', l => doc(words[l].title, `- [ ] T001 ${words[l].tasks[0]}`, `  ${words[l].wrap}`, `- [ ] T002 ${words[l].tasks[1]}`)],
   ['plus-only', 'missing', 'met', l => doc(words[l].title, `+ [ ] T001 ${words[l].tasks[0]}`, `+ [ ] T002 ${words[l].tasks[1]}`)],
   ['plain-list', 'missing', 'met', l => doc(words[l].title, `- T001 ${words[l].plain} A`, `- T002 ${words[l].plain} B`)],
+  // The only checkbox lines are inside a fence: B217b's signal counts them, but there is no top-level item, so no vacuous credit.
+  ['fenced-only', 'partial', 'met', l => doc(words[l].title, '```', `- [ ] T001 ${words[l].tasks[0]}`, '```')],
   ['two-documents', 'partial', 'met', l => doc(words[l].title, `- [ ] T001 ${words[l].tasks[0]}`)],
 ];
 const cases: Twin[] = constructs.flatMap(([name, expected, baseline, tasks]) => (['en', 'es'] as const).map(language => ({

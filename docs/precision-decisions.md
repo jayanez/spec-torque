@@ -2715,7 +2715,7 @@ the reachable maximum for a full scope is 22.0/30 (was 21.8). No finding, refere
 
 | Gate | Result |
 |---|---|
-| 1. Twins and checks | holds: 34 twins (17 constructs, EN/ES): 20 fail on B217b (the ten target constructs) and all 34 pass on the candidate; `npm run check`, `npm run package:integrations` and the Claude plugin test pass |
+| 1. Twins and checks | holds: 36 twins (18 constructs, EN/ES; one added by the review, Amendment H217b-2): 20 fail on B217b (the ten target constructs) and all 36 pass on the candidate; `npm run check`, `npm run package:integrations` and the Claude plugin test pass |
 | 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
 | 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
 

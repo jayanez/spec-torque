@@ -119,7 +119,7 @@ Frozen against B217b = `958f6c4` (engine 0.1.32); candidate engine 0.1.33.
 
 | Gate | Result |
 |---|---|
-| 1. Twins and checks | holds: 34 twins (17 constructs × EN/ES): 20 fail on B217b and all 34 pass on the candidate |
+| 1. Twins and checks | holds: 34 twins (17 constructs × EN/ES): 20 fail on B217b and all 34 pass (36 after Amendment H217b-2) on the candidate |
 | 2. History | holds: `corpus:report` 0 of 36 observations (716 units) and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
 | 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots, 0 unreadable, 0 over the limit), **0 violations**, 0 invalid evidence |
 
@@ -128,4 +128,12 @@ Power (a measurement, not a gate): C2.2 `partial` → `supported` in 509 scopes,
 **What else changed with the candidate.** The earlier judges read this checkout through `scripts/precision/rubric.ts`: `asBefore217a` now reads C2.2 back as `partial` too, and `asBefore217b` reads
 this checkout as engine 0.1.32 (the H217a test judges it that way); the H52c cross-version judge and the H171b one read this checkout as 0.1.31 through `asBefore217a`; the golden outputs that the
 new reachable maximum changes are pinned in `fixtures/golden/217b.json` (`scripts/capture-golden-217b.ts`).
+
+### Amendment H217b-2 (2026-12-09): one twin added by the review, before the merge
+
+**Status: recorded after the final run, from the quality review's mutation check.** It changes no rule, prediction or gate, and no engine code.
+
+Removing the `top.length > 0` guard of `tasksOrganized` (a tasks document whose only checkbox lines are inside a fence still carries B217b's `partial` signal, but has no top-level item, so it
+would be vacuously `supported`) left every twin green. The construct `fenced-only` (EN/ES, expected `partial`, a control on B217b) now pins it: 36 twins (18 constructs), 20 of them fail on B217b, all pass on
+the candidate. The judge needs no change: it also requires at least one top-level item (checked by the judge run, which is unchanged).
 
