@@ -1,0 +1,369 @@
+{
+  "recordedOn": "2026-12-08",
+  "note": "Live responses of each channel endpoint, trimmed to the fields the sweep reads (see tests/channels-sweep.test.ts).",
+  "responses": {
+    "npm:spectorque": {
+      "method": "GET",
+      "url": "https://registry.npmjs.org/-/package/spectorque/dist-tags",
+      "status": 200,
+      "body": {
+        "latest": "0.3.2",
+        "next": "0.3.2"
+      }
+    },
+    "npm:spectorque-claude": {
+      "method": "GET",
+      "url": "https://registry.npmjs.org/-/package/spectorque-claude/dist-tags",
+      "status": 200,
+      "body": {
+        "latest": "0.3.2",
+        "next": "0.3.2"
+      }
+    },
+    "npm:spectorque-codex": {
+      "method": "GET",
+      "url": "https://registry.npmjs.org/-/package/spectorque-codex/dist-tags",
+      "status": 200,
+      "body": {
+        "latest": "0.3.2",
+        "next": "0.3.2"
+      }
+    },
+    "npm:opencode-spectorque": {
+      "method": "GET",
+      "url": "https://registry.npmjs.org/-/package/opencode-spectorque/dist-tags",
+      "status": 200,
+      "body": {
+        "latest": "0.3.2",
+        "next": "0.3.2"
+      }
+    },
+    "npm:pi-spectorque": {
+      "method": "GET",
+      "url": "https://registry.npmjs.org/-/package/pi-spectorque/dist-tags",
+      "status": 200,
+      "body": {
+        "latest": "0.3.2",
+        "next": "0.3.2"
+      }
+    },
+    "npm:missing": {
+      "method": "GET",
+      "url": "https://registry.npmjs.org/-/package/spectorque-nonexistent-zz-9/dist-tags",
+      "status": 404,
+      "body": "Not Found"
+    },
+    "mcp:versions": {
+      "method": "GET",
+      "url": "https://registry.modelcontextprotocol.io/v0/servers/io.github.jayanez%2Fspectorque/versions",
+      "status": 200,
+      "body": {
+        "servers": [
+          {
+            "server": {
+              "name": "io.github.jayanez/spectorque",
+              "version": "0.3.2"
+            },
+            "_meta": {
+              "io.modelcontextprotocol.registry/official": {
+                "status": "active",
+                "statusChangedAt": "2026-12-04T07:47:06.893631Z",
+                "publishedAt": "2026-12-04T07:47:06.893631Z",
+                "updatedAt": "2026-12-04T07:47:06.893631Z",
+                "isLatest": true
+              }
+            }
+          },
+          {
+            "server": {
+              "name": "io.github.jayanez/spectorque",
+              "version": "0.3.1"
+            },
+            "_meta": {
+              "io.modelcontextprotocol.registry/official": {
+                "status": "active",
+                "statusChangedAt": "2026-11-29T20:52:07.630832Z",
+                "publishedAt": "2026-11-29T20:52:07.630832Z",
+                "updatedAt": "2026-11-29T20:52:07.630832Z",
+                "isLatest": false
+              }
+            }
+          },
+          {
+            "server": {
+              "name": "io.github.jayanez/spectorque",
+              "version": "0.3.0"
+            },
+            "_meta": {
+              "io.modelcontextprotocol.registry/official": {
+                "status": "active",
+                "statusChangedAt": "2026-11-26T12:07:00.774805Z",
+                "publishedAt": "2026-11-26T12:07:00.774805Z",
+                "updatedAt": "2026-11-26T12:07:00.774805Z",
+                "isLatest": false
+              }
+            }
+          }
+        ],
+        "metadata": {
+          "count": 3
+        }
+      }
+    },
+    "mcp:missing": {
+      "method": "GET",
+      "url": "https://registry.modelcontextprotocol.io/v0/servers/io.github.jayanez%2Fnonexistent-zz/versions",
+      "status": 404,
+      "body": {
+        "title": "Not Found",
+        "status": 404,
+        "detail": "Server not found"
+      }
+    },
+    "github:releases": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/jayanez/spec-torque/releases?per_page=100",
+      "status": 200,
+      "body": [
+        {
+          "tag_name": "v0.3.2",
+          "name": "SpecTorque 0.3.2",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-04T07:47:15Z",
+          "html_url": "https://github.com/jayanez/spec-torque/releases/tag/v0.3.2"
+        },
+        {
+          "tag_name": "v0.3.1",
+          "name": "SpecTorque 0.3.1",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-11-29T20:52:32Z",
+          "html_url": "https://github.com/jayanez/spec-torque/releases/tag/v0.3.1"
+        },
+        {
+          "tag_name": "v0.3.0",
+          "name": "SpecTorque 0.3.0",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-11-26T12:07:10Z",
+          "html_url": "https://github.com/jayanez/spec-torque/releases/tag/v0.3.0"
+        },
+        {
+          "tag_name": "v0.2.0",
+          "name": "SpecTorque 0.2.0 · pilot prerelease",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-11-20T13:40:16Z",
+          "html_url": "https://github.com/jayanez/spec-torque/releases/tag/v0.2.0"
+        },
+        {
+          "tag_name": "v0.1.0",
+          "name": "SpecTorque 0.1.0 · executable preview",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-11-16T17:10:21Z",
+          "html_url": "https://github.com/jayanez/spec-torque/releases/tag/v0.1.0"
+        }
+      ]
+    },
+    "github:latest": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/jayanez/spec-torque/releases/latest",
+      "status": 404,
+      "body": {
+        "message": "Not Found",
+        "documentation_url": "https://docs.github.com/rest/releases/releases#get-the-latest-release",
+        "status": "404"
+      }
+    },
+    "vscode:spectorque": {
+      "method": "POST",
+      "url": "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "extensions": [
+              {
+                "publisher": {
+                  "publisherName": "jayanez"
+                },
+                "extensionName": "spectorque",
+                "flags": "validated, public",
+                "lastUpdated": "2026-12-04T07:48:07.22Z",
+                "versions": [
+                  {
+                    "version": "0.3.2",
+                    "flags": "validated",
+                    "lastUpdated": "2026-12-04T07:48:07.22Z",
+                    "properties": [
+                      {
+                        "key": "Microsoft.VisualStudio.Code.PreRelease",
+                        "value": "true"
+                      }
+                    ]
+                  },
+                  {
+                    "version": "0.3.1",
+                    "flags": "validated",
+                    "lastUpdated": "2026-11-29T18:32:12.003Z",
+                    "properties": [
+                      {
+                        "key": "Microsoft.VisualStudio.Code.PreRelease",
+                        "value": "true"
+                      }
+                    ]
+                  },
+                  {
+                    "version": "0.3.0",
+                    "flags": "validated",
+                    "lastUpdated": "2026-11-26T12:08:27.283Z",
+                    "properties": [
+                      {
+                        "key": "Microsoft.VisualStudio.Code.PreRelease",
+                        "value": "true"
+                      }
+                    ]
+                  }
+                ],
+                "versionsTruncated": false
+              }
+            ],
+            "pagingToken": null,
+            "resultMetadata": [
+              {
+                "metadataType": "ResultCount",
+                "metadataItems": [
+                  {
+                    "name": "TotalCount",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "vscode:stable-shape": {
+      "method": "POST",
+      "url": "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "extensions": [
+              {
+                "publisher": {
+                  "publisherName": "ms-python"
+                },
+                "extensionName": "python",
+                "flags": "validated, public",
+                "lastUpdated": "2026-12-08T11:13:47.433Z",
+                "versions": [
+                  {
+                    "version": "2026.15.2026120801",
+                    "targetPlatform": "win32-x64",
+                    "flags": "validated",
+                    "lastUpdated": "2026-12-08T11:12:44.743Z",
+                    "properties": [
+                      {
+                        "key": "Microsoft.VisualStudio.Code.PreRelease",
+                        "value": "true"
+                      }
+                    ]
+                  },
+                  {
+                    "version": "2026.10.0",
+                    "targetPlatform": "win32-x64",
+                    "flags": "validated",
+                    "lastUpdated": "2026-10-14T21:47:39.803Z",
+                    "properties": []
+                  }
+                ],
+                "versionsTruncated": false
+              }
+            ],
+            "pagingToken": null,
+            "resultMetadata": [
+              {
+                "metadataType": "ResultCount",
+                "metadataItems": [
+                  {
+                    "name": "TotalCount",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "vscode:missing": {
+      "method": "POST",
+      "url": "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "extensions": [],
+            "pagingToken": null,
+            "resultMetadata": [
+              {
+                "metadataType": "ResultCount",
+                "metadataItems": [
+                  {
+                    "name": "TotalCount",
+                    "count": 0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "openvsx:spectorque": {
+      "method": "GET",
+      "url": "https://open-vsx.org/api/jayanez/spectorque",
+      "status": 404,
+      "body": {
+        "deprecated": false,
+        "downloadable": false,
+        "error": "Extension not found: jayanez.spectorque"
+      }
+    },
+    "openvsx:namespace": {
+      "method": "GET",
+      "url": "https://open-vsx.org/api/jayanez",
+      "status": 200,
+      "body": {
+        "extensions": {},
+        "name": "jayanez",
+        "verified": true
+      }
+    },
+    "openvsx:present-shape": {
+      "method": "GET",
+      "url": "https://open-vsx.org/api/redhat/java",
+      "status": 200,
+      "body": {
+        "name": "java",
+        "namespace": "redhat",
+        "version": "1.60.2026120808",
+        "preRelease": true,
+        "deprecated": false,
+        "timestamp": "2026-12-08T08:18:37.532780Z",
+        "verified": true,
+        "allVersions": {
+          "latest": "https://open-vsx.org/api/redhat/java/latest",
+          "pre-release": "https://open-vsx.org/api/redhat/java/pre-release",
+          "1.60.2026120808": "https://open-vsx.org/api/redhat/java/1.60.2026120808",
+          "1.59.2026120208": "https://open-vsx.org/api/redhat/java/1.59.2026120208"
+        }
+      }
+    }
+  }
+}

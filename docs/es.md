@@ -220,6 +220,12 @@ gemela en inglés, mientras `Los administradores y los auditores DEBEN poder con
 
 Los rangos como `REQ-001–004` todavía no se resuelven ID a ID ([#173](https://github.com/jayanez/spec-torque/issues/173)). Los IDs `RF-`/`RNF-` se reconocen desde el motor 0.1.25 (ver [Cómo funciona el motor](#cómo-funciona-el-motor)); el candidato 0.3.2 del piloto, con el motor 0.1.21, aún no los reconoce.
 
+## Barrido de canales
+
+El [barrido de canales](releases.md#channels-sweep) comprueba, solo con lectura, dónde está listada cada versión: npm (los cinco paquetes), el registro MCP, las releases de GitHub, VS Code Marketplace y Open VSX. Se ejecuta cada día, a demanda (*Actions → channels sweep → Run workflow*) y en los pull requests que lo modifican. No publica, no mueve etiquetas, no comenta en issues, solo tiene `contents: read` y no usa secretos. En la salida del job aparece una tabla por canal y el artefacto `channels-sweep` guarda los mismos datos en JSON.
+
+Cada canal termina en uno de cuatro estados: `ok` (respuesta leída), `absent` (el registro responde, con un cuerpo JSON, que el paquete, servidor o extensión no existe), `unreachable` (no llegó una respuesta utilizable: error de red, tiempo agotado, HTTP 5xx o 429 tras tres intentos, u otro estado como 403) y `unexpected` (llegó una respuesta con un formato que el barrido no lee o que se contradice, por ejemplo una página HTML con 404 o los cinco paquetes de npm con 404). Un canal `unreachable` o `unexpected` hace fallar la ejecución con código 2 después de escribir el resumen, así que una caída nunca pasa en silencio. Las diferencias entre canales (por ejemplo, que `latest` de npm no coincida con la versión del repositorio o que falte la ficha estable en un marketplace) son solo informativas y no hacen fallar la ejecución. Ejecútalo en local con `node scripts/channels-sweep.mts --json sweep.json --summary sweep.md`.
+
 ## Corpus de formatos
 
 El [corpus de formatos](format-corpus.md) reúne catorce casos iniciales, 28 conjuntos EN/ES de siete familias y controles de archivos históricos, proyectos anidados e identificadores compartidos. Dos sesiones agénticas independientes etiquetaron la muestra y una tercera resolvió discrepancias. Las etiquetas y los casos `unknown` se conservan con su procedencia. Los resultados describen esa muestra y la calibración humana sigue pendiente.
