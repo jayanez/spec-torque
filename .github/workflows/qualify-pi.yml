@@ -1,19 +1,10 @@
 name: Qualify installed Pi package
 on:
   workflow_dispatch:
+  # No `paths` filter: the develop ruleset requires the three `qualify (…-latest)` checks, and a pull
+  # request that touches none of the Pi package's files (documentation, other workflows) would never
+  # produce them and could not merge.
   pull_request:
-    paths:
-      - '.github/workflows/qualify-pi.yml'
-      - 'scripts/qualify-pi*.mjs'
-      - 'scripts/package-archive.mjs'
-      - 'scripts/package-pi.mjs'
-      - 'scripts/qualify-common-handoff.mjs'
-      - 'fixtures/**'
-      - 'scripts/package-integrations.mjs'
-      - 'integrations/pi/**'
-      - 'src/**'
-      - 'skills/**'
-      - 'package*.json'
 permissions:
   contents: read
 jobs:
@@ -21,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     env:
       GIT_CONFIG_COUNT: '1'
@@ -52,12 +43,24 @@ jobs:
           git rev-parse HEAD
           archive="artifacts/spectorque-pi-$(node -p "require('./integrations/pi/package.json').version").zip"
           npm run qualify:pi -- "$pi_prefix/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" --installed-archive "$archive" --terminal-driver "$pty_prefix/node_modules/node-pty"
+      - name: Record the uniform Windows evidence (#34)
+        if: always() && runner.os == 'Windows'
+        shell: bash
+        env:
+          RUNNER_LABEL: ${{ matrix.os }}
+        run: |
+          variant="win32-$(printf '%s' "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')"
+          archive="artifacts/spectorque-pi-$(node -p "require('./integrations/pi/package.json').version").zip"
+          node scripts/qualification-evidence.mjs record --host pi --variant "$variant" --runner "$RUNNER_LABEL" \
+            --native .spec-torque/pi-evidence.json --package "$archive" --package-name pi-spectorque --fixtures en-draft,es-draft,en-complete --summary
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: pi-handoff-${{ matrix.os }}
           path: |
             .spec-torque/handoff-*/
+            .spec-torque/pi-evidence.json
+            .spec-torque/evidence/
             artifacts/spectorque-pi-*.zip
           include-hidden-files: true
           if-no-files-found: ignore
