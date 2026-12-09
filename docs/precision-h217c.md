@@ -110,3 +110,22 @@ claude plugin test integrations/claude
   amendment that reports both runs.
 
 ## Amendments
+
+### Amendment H217c-1 (2026-12-09): final run, and the earlier tests that read this checkout
+
+**Status: recorded after the candidate and after every gate ran with the frozen harness.** It changes no rule, prediction or gate.
+
+Frozen against B217c = `590282c` (engine 0.1.33); candidate engine 0.1.34.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 28 twins (14 constructs × EN/ES): 12 fail on B217c and all 28 pass on the candidate |
+| 2. History | holds: `corpus:report` 0 of 36 observations (716 units) and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots, 0 unreadable, 0 over the limit), **0 violations**, 0 invalid evidence |
+
+Power (a measurement, not a gate): I1.1 `partial` → `supported` in 629 scopes, 152 totals raised, none lowered; distinct totals 131 → 132, maximum 21.2 → 21.5; the full-scope `reachable` is 22.4.
+
+**What else changed with the candidate.** `scripts/precision/rubric.ts` reads I1.1 back as `partial` in `asBefore217a` and `asBefore217b` and gains `SUPPORTABLE_0_1_33` and `asBefore217c`
+(this checkout as engine 0.1.33); the H217b test judges through it; the golden outputs that the new reachable maximum changes are pinned in `fixtures/golden/217c.json`
+(`scripts/capture-golden-217c.ts`). In the engine, the practice loop reads the checks of C2.2 and I1.1 from one table (`VERIFIERS`).
+
