@@ -5,7 +5,7 @@ import type { Assessment, Status } from '../src/core.js';
 import { PRACTICES } from '../src/core/catalog.js';
 import { judgeScope, summarize } from '../scripts/precision/h217.js';
 import { BASE_SUPPORTABLE, check, taskItems } from '../scripts/precision/h217a-judge.js';
-import { asBefore217a } from '../scripts/precision/rubric.js';
+import { asBefore217a, asBefore217b } from '../scripts/precision/rubric.js';
 
 // H217a (#217): C2.3 (tasks cite requirements) and C1.3 (requirements are reached by tasks) are `supported` when every unit
 // holds (docs/precision-h217a.md). Frozen before the candidate with the B217a pin: on B217a (develop 10e4a6c, engine 0.1.31)
@@ -108,7 +108,8 @@ test('a supported trace check is shown as the check being satisfied, with the ev
 test('only the targets become supportable, and each check registers its own set', () => {
   assert.deepEqual([...BASE_SUPPORTABLE].sort(), ['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
   assert.deepEqual([...check.supportable].sort(), [...BASE_SUPPORTABLE, 'C1.3', 'C2.3'].sort());
-  if (!onBaseline) assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id).sort(), [...check.supportable].sort());
+  // Later checks add practices to the catalog (H217b: C2.2); this check's set is the one it registered.
+  if (!onBaseline) for (const id of check.supportable) assert.ok(PRACTICES.find(p => p.id === id)?.supportable, id);
 });
 
 // ---- The judge's reader and rules ---------------------------------------------------------------------------------
@@ -119,8 +120,8 @@ test('the judge reads a task item with its wrapped lines, outside fences, and no
 
 test('the judge accepts the predicted change and rejects every other change', { skip: onBaseline ? 'candidate only' : false }, async () => {
   const twin = cases.find(c => c.id === 'task-uncited-en')!;
-  const after = await run(twin);
-  // The baseline is this assessment read as engine 0.1.31 did, so the whole judgement, scores included, must hold.
+  // This checkout read as engine 0.1.32 (before H217b's C2.2) is the candidate; read as 0.1.31 it is the baseline.
+  const after = asBefore217b(await run(twin));
   const before = asBefore217a(after);
   assert.equal(before.practices.find(p => p.id === 'C1.3')!.status, 'partial');
   const predicted = { 'C1.3': 'supported', 'C2.3': 'partial' } as const;

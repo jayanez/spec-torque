@@ -141,7 +141,7 @@ test('asRubric1 reproduces the pinned epic-heuristic-1 scores', async () => {
   for (const [key, outputs] of Object.entries(pinned) as [string, { assessment?: Assessment }][]) {
     const was = outputs.assessment, current = (now[key] as { assessment?: Assessment } | undefined)?.assessment;
     // H217a (engine 0.1.32) lifts C1.3 and C2.3 to supported where every unit holds: read this checkout as 0.1.31 did.
-    const is = current && asBefore217a(current);
+    const is = current && asBefore217a(current); // H217b (0.1.33) lifts C2.2 too: asBefore217a reads both back
     if (!was || !is || JSON.stringify(was.practices.map(p => p.status)) !== JSON.stringify(is.practices.map(p => p.status))) continue;
     const back = asRubric1(is);
     assert.equal(back.rubricVersion, 'epic-heuristic-1');
@@ -183,8 +183,8 @@ test('the H172 judge also rejects a wrong total, a dropped dimension and a chang
 test('the judge keeps its own frozen list of the five supportable practices of #172, and the catalog adds only what later checks register', () => {
   assert.deepEqual([...SUPPORTABLE].sort(), ['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
   assert.deepEqual([...SUPPORTABLE_0_1_31].sort(), [...SUPPORTABLE].sort());
-  // H217a (#217): C1.3 and C2.3. Each later check adds its practices here, with its pre-registration.
-  assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id).sort(), [...SUPPORTABLE, 'C1.3', 'C2.3'].sort());
+  // H217a (#217): C1.3 and C2.3; H217b: C2.2. Each later check adds its practices here, with its pre-registration.
+  assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id).sort(), [...SUPPORTABLE, 'C1.3', 'C2.2', 'C2.3'].sort());
 });
 
 test('summarize counts changed totals, direction, distinct totals and the median', () => {

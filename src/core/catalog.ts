@@ -70,7 +70,7 @@ export const PRACTICES: PracticeDefinition[] = ([
   { id: 'C1.2', title: 'Separation of product and project concerns', roles: ['spec', 'plan', 'tasks'] },
   { id: 'C1.3', title: 'Traceable transition to implementation', supportable: true, roles: ['spec', 'tasks'] },
   { id: 'C2.1', title: 'Technical context and foundations', roles: p, pattern: /technical context|architecture|tech stack|contexto técnico|arquitectura|tecnologías/i },
-  { id: 'C2.2', title: 'Task organization', roles: t, pattern: /^\s*[-*]\s+\[[ x]\]\s+\S+/i },
+  { id: 'C2.2', title: 'Task organization', supportable: true, roles: t, pattern: /^\s*[-*]\s+\[[ x]\]\s+\S+/i },
   { id: 'C2.3', title: 'Requirements-to-implementation traceability', supportable: true, roles: ['spec', 'tasks'] },
   { id: 'C2.4', title: 'Data models and evolution', roles: p, pattern: /data model|interface\s+\w+|schema|migration|modelo de datos|contrato|migración/i },
 ] satisfies Omit<PracticeDefinition, 'fix'>[]).map(def => ({ ...def, fix: render('en', `fix.${def.id}`) }));
