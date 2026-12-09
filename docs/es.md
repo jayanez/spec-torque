@@ -104,6 +104,8 @@ EPIC reúne 40 prácticas en diez dimensiones a partir de un estudio de 114 repo
 
 Desde el motor 0.1.9, cada cambio de detección sigue una reproducción preregistrada frente a un comparador congelado y el corpus EN/ES antes de publicarse. [Método de precisión](research.md#precision-method)
 
+La preinscripción de la admisión de requisitos por bloques (#52, H52d) está en [docs/precision-h52d.md](precision-h52d.md) (en inglés, como los demás registros de precisión). Declara el límite de revisores de la misma familia de modelos, las puertas con mellizos EN/ES y mínimos de potencia en español, y que las etiquetas ciegas necesitan autorización del propietario: no se ha ejecutado ninguna.
+
 La precisión permite comprobar una obligación. Si una reserva debe confirmarse «rápido», queda por decidir qué tiempo de respuesta se acepta y en qué condiciones. La selectividad consiste en preguntar por decisiones que cambian la implementación o la aceptación. Los estudios de aclaración con agentes evalúan esa capacidad en tareas concretas. El efecto de SpecTorque sobre los defectos de implementación sigue pendiente de evaluación. [Fundamento y límites](research.md) · [Corpus EN/ES](format-corpus.md)
 
 ## Entorno y verificación reproducible
