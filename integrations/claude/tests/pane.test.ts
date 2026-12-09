@@ -583,6 +583,23 @@ test('an applied change is reported even when the refreshed analysis fails', asy
 const codedFinding = (path: string) => ({ ...finding(path), practiceId: 'E1.2', code: 'E1.2.unbounded-wording', params: { term: 'fast' }, message: 'Unbounded wording: “fast”.', suggestion: 'Specify observable behavior and its conditions. Ask for any missing limit.' });
 const codedReport = () => ({ ...report(null), findings: [codedFinding('specs/booking/spec.md')] });
 
+// #172: the same segmented bars as every host (src/core/presentation.ts dimensionLines and barLegend), restated here
+// because Mods tests import only "claude-code".
+test('the pane shows a segmented bar per dimension, with the legend', async ($, on) => {
+  const dimension = (id: string, title: string, score: number | null) => ({ id, title, category: 'x', score, evaluated: 1, applicable: 1 });
+  const scored = { ...report(null), dimensions: [dimension('E1', 'Unambiguity', 2.4), dimension('I1', 'Identification', null), dimension('C2', 'Implementation', 1.6)] };
+  stubHost(on, args => args[0] === 'analyze' ? ok(scored) : fail('unexpected ' + args.join(' ')));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: [
+    'E1  Unambiguity                ▓▓▓▓▓▓▓▓▓▓██░░░ 2.4/3',
+    'I1  Identification             not assessed',
+    'C2  Implementation             ▓▓▓▓▓▓▓▓░░░░░░░ 1.6/3',
+    '▓ signal · █ verified · ░ missing',
+  ].join('\n') })).toBeDefined();
+  await ui.unmount();
+});
+
 for (const [name, locale] of [
   ['Claude Code language setting', { setting: 'spanish' }],
   ['locale variables when no language is set', { env: { LANG: 'es_ES.UTF-8' } }],

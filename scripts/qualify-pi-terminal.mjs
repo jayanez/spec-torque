@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFile, cp, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { analyze, dimensionsLine, discoverWorkspace, featureLabel, findingChoice, hostIndex, selectFeature, summaryLine, terminalSummary, DISCLAIMER } from '../dist/integration.js';
+import { analyze, dimensionLines, discoverWorkspace, featureLabel, findingChoice, hostIndex, selectFeature, summaryLine, terminalSummary, DISCLAIMER } from '../dist/integration.js';
 
 export async function qualifyTerminal(pty, { client, args, env, workspace, language }) {
   const source = join(workspace, 'specs/booking/spec.md');
@@ -47,8 +47,8 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
     const offset = output.length;
     columns = columns === 160 ? 161 : 160;
     terminal.resize(columns, 45);
-    // Title, scope, summary and dimensions, then the closing note.
-    for (const line of [terminalSummary(report)[0], 'Scope: ' + scope, summaryLine(report), dimensionsLine(report), DISCLAIMER]) await waitFor(line, offset);
+    // Title, scope, summary, the bars (their own widget) and the legend closing the summary, then the closing note.
+    for (const line of [terminalSummary(report)[0], 'Scope: ' + scope, summaryLine(report), ...dimensionLines(report), DISCLAIMER]) await waitFor(line, offset);
     return offset;
   }
 

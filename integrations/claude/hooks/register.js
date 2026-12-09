@@ -1,4 +1,4 @@
-import { choiceScope, dimensionsLine, findingMatches, languageFrom, presentation, scopeArgs, scopeLabel as labelScope, scopeValue, titleLine, workbenchScope,
+import { choiceScope, findingMatches, languageFrom, presentation, scopeArgs, scopeLabel as labelScope, scopeValue, titleLine, workbenchScope,
   workbenchUrl } from '../dist/presentation.js';
 
 const PANE = 'spectorque';
@@ -233,7 +233,7 @@ export function register(on) {
     // Summary and dimensions, then the selected finding's card.
     if (assessment) {
       children.push(Text({ children: [view.summaryLine(assessment)] }));
-      children.push(Text({ children: [dimensionsLine(assessment)] }));
+      children.push(Text({ children: [[...view.dimensionLines(assessment), view.barLegend].join('\n')] }));
       if (!finding) children.push(Text({ children: ['No rule findings in this scope.'] }));
     }
     if (finding && ev) {
