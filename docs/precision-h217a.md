@@ -157,3 +157,25 @@ the same engine (`261eb40`, engine 0.1.31) as baseline and B217a as "candidate",
 (95 calibration and golden, 1,130 features of the 30 roots), 0 unreadable roots, 0 over the limit. The two arms are the same engine, so the
 only violations are the expected ones: `reachable` (the judge already predicts 21.8) in every scope, and the judge's prediction of a
 `supported` C1.3 or C2.3 where the engine, unchanged, still says `partial` (267 practice results).
+
+### Amendment H217a-2 (2026-12-09): final run, and the earlier tests that read this checkout
+
+**Status: recorded after the candidate and after every gate ran with the frozen harness.** It changes no rule, prediction or gate.
+
+Frozen against B217a = `10e4a6c` (engine 0.1.31); candidate engine 0.1.32 (`6d0549c`).
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: the 30 twins (15 constructs × EN/ES) fail on B217a for the 24 target cases and pass on the candidate; `npm run check` 810 pass, 0 fail, 42 skipped; `npm run package:integrations` and `claude plugin test integrations/claude` (28/28) pass |
+| 2. History | holds: `corpus:report` 0 of 36 observations (716 units) and 0 of 220 metric groups changed, 0 disagreements; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots, 0 unreadable, 0 over the limit), **0 violations**, 0 invalid evidence |
+
+Power (a measurement, not a gate): C1.3 `partial` → `supported` in 176 scopes and C2.3 in 91 (184 scopes changed, 110 totals raised, none lowered,
+none from unscored); distinct totals 126 → 131, maximum total 20.4 → 21.0 (reachable 21.2 → 21.8).
+
+**What else changed with the candidate.** Tests of earlier hypotheses pinned statuses that the trace checks now lift, or compared an older engine
+with this checkout; each keeps judging its own hypothesis: the H171, H171a and H171b twins list C1.3 and C2.3 `supported` for the cases whose tasks
+cover every unit (an override map like H171b's for I1.2); the H171b cross-version judge reads this checkout through `asBefore217a`
+(`scripts/precision/rubric.ts`, C1.3 and C2.3 `partial` again and the scores recomputed); `asRubric1` takes the five practices that
+`epic-heuristic-1` was defined with; the H172 judge's `judge` accepts the supportable set as a third argument (its default is the frozen five); the golden
+outputs that the new reachable maximum changes are pinned in `fixtures/golden/217a.json` (`scripts/capture-golden-217a.ts`).

@@ -2676,3 +2676,29 @@ while `s < n` and `2 + v / n` once `s = n`; verified is automatic only (`support
 Raising presence credit, human confirmation (#216), automatic checks one at a time (#217) and the E3.1 outcome predicate (#218) are later increments.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217a: C2.3 and C1.3 trace directions are supported when every unit holds — **holds every gate; engine 0.1.32**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 1 of 5. Pre-registered in
+[docs/precision-h217a.md](precision-h217a.md), frozen in `49e84a4` against B217a = `develop` at `10e4a6c27524cf134a0bcf753ae300bb4495a90d`
+(merge of #236, engine 0.1.31), before the candidate. Candidate (engine 0.1.32): C2.3 is `supported` when every task (a checkbox list item with its
+wrapped lines, outside fences) has a reference that resolves on one of its lines; C1.3 when every requirement the specification defines is named by a
+resolving reference on a tasks line (ranges count; a plan citation, a heading above a task and a sub-item below it do not; FR, NFR, REQ, R, RF and RNF
+alike). Otherwise the status is what it was. Both become `supportable`; the reachable maximum for a full scope is 21.8/30 (was 21.2). No finding,
+reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 30 twins (15 constructs, EN/ES), the 24 target cases fail on B217a and pass on the candidate; `npm run check` 810 pass, 0 fail; `package:integrations` and the Claude plugin test (28/28) pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: C1.3 `partial` → `supported` in 176 scopes and C2.3 in 91; 184 scopes changed, 110 totals raised, none lowered; distinct totals 126 → 131, maximum
+20.4 → 21.0. No fresh set and no blind labels (no model call is authorized for #217; the check reads positions, and its prediction is exact).
+
+**Decision.** H217a lands: engine 0.1.32. Limits recorded: a task without a checkbox has no unit, so a tasks document of plain list items or table rows cannot make
+C2.3 `supported`; a citation on a phase heading does not cover the tasks under it; every defined requirement is a unit, non-functional and removed ones included; a citation
+shows that a task names a requirement, not that it implements it. Next in the series: H217b (C2.2 task organization).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
