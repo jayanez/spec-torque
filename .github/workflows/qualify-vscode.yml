@@ -1,0 +1,91 @@
+name: Qualify installed VS Code extension
+# The packaged VSIX in a real, pinned VS Code extension host (@vscode/test-electron), in English and
+# Spanish and in Restricted Mode, on hosted Linux and macOS. Windows is #34's workflow. No secrets, no
+# credentials, no model; the editor and the Spanish language pack are downloaded from Microsoft.
+on:
+  workflow_dispatch:
+    inputs:
+      vscode:
+        description: 'VS Code version to download (x.y.z, stable or insiders)'
+        default: '1.149.0'
+  pull_request:
+    paths:
+      - '.github/workflows/qualify-vscode.yml'
+      - 'scripts/test-vscode.mjs'
+      - 'scripts/download-vscode.mjs'
+      - 'scripts/package-vscode.mjs'
+      - 'scripts/package-integrations.mjs'
+      - 'integrations/vscode/**'
+      - 'fixtures/**'
+      - 'src/**'
+      - 'package*.json'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, variant: linux-x64 }
+          - { runner: macos-latest, variant: darwin-arm64 }
+          - { runner: macos-15-intel, variant: darwin-x64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      VSCODE_VERSION: ${{ inputs.vscode || '1.149.0' }}
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run package:vscode
+      - name: Install the virtual display VS Code needs on a headless Linux runner
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Download the pinned VS Code
+        run: node scripts/download-vscode.mjs "$VSCODE_VERSION"
+      - name: Qualify on Linux under xvfb
+        if: runner.os == 'Linux'
+        env:
+          SPECTORQUE_VSCODE_ARGS: --no-sandbox --disable-gpu --disable-dev-shm-usage
+        run: |
+          set -euo pipefail
+          xvfb-run -a npm run test:vscode
+          xvfb-run -a npm run test:vscode -- --locale es
+          xvfb-run -a npm run test:vscode -- --restricted
+      - name: Qualify on macOS
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          npm run test:vscode
+          npm run test:vscode -- --locale es
+          npm run test:vscode -- --restricted
+      - name: Install the Codex extension into its own folder, outside the test profile
+        run: node scripts/download-vscode.mjs "$VSCODE_VERSION" --codex
+      - name: Codex extension coexistence on Linux (its sidebar opens beside the workbench; no sign-in, no turn)
+        if: runner.os == 'Linux'
+        env:
+          SPECTORQUE_VSCODE_ARGS: --no-sandbox --disable-gpu --disable-dev-shm-usage
+          SPECTORQUE_REQUIRE_CODEX: '1'
+        run: xvfb-run -a npm run test:vscode
+      - name: Codex extension coexistence on macOS
+        if: runner.os == 'macOS'
+        env:
+          SPECTORQUE_REQUIRE_CODEX: '1'
+        run: npm run test:vscode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vscode-${{ matrix.variant }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          path: .spec-torque/vscode-run-*/

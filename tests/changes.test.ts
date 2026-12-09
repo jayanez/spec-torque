@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
+import { TOOLS } from '../scripts/mcp-routes.mjs';
 import { indexWorkspace, ScopeError } from '../src/node/scope.js';
 import { readChanges, type ChangeRequest } from '../src/node/workspace.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
@@ -718,6 +719,7 @@ test('CLI JSON and the MCP verify_changes result are equal, and verify_changes i
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     const tools = (await request('tools/list', {})).result.tools;
     assert.equal(tools.length, 7);
+    assert.deepEqual(tools.map((x: any) => x.name).sort(), TOOLS, 'scripts/mcp-routes.mjs lists the tools the server registers');
     const tool = tools.find((x: any) => x.name === 'verify_changes');
     assert.deepEqual(tool?.annotations, { readOnlyHint: true, destructiveHint: false, openWorldHint: false });
     const call = await request('tools/call', { name: 'verify_changes', arguments: { base, feature: BOOKING } });

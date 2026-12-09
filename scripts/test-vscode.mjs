@@ -2,20 +2,32 @@ import { build } from 'esbuild';
 import { runTests, resolveCliArgsFromVSCodeExecutablePath } from '@vscode/test-electron';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, cp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, join, basename } from 'node:path';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 const root = resolve(import.meta.dirname, '..');
 const vsixName = () => { const m = JSON.parse(readFileSync(join(root, 'integrations/vscode/package.json'), 'utf8')); return `${m.name}-${m.version}.vsix`; };
 const restricted = process.argv.includes('--restricted');
+// `--locale es` launches the editor in Spanish (VS Code's --locale) over the Spanish fixture: the editor
+// and the workbench the extension opens run in Spanish. The extension's own scope prompts for a named
+// base ("against another base", "Base branch or revision") are English strings in every language.
+const localeAt = process.argv.findIndex(a => a === '--locale' || a.startsWith('--locale='));
+const language = localeAt < 0 ? 'en' : (process.argv[localeAt].split('=')[1] ?? process.argv[localeAt + 1]);
+if (!['en', 'es'].includes(language)) throw new Error('--locale must be en or es.');
+// A misspelt flag must not quietly run the default (English, trusted) case.
+const args = process.argv.slice(2);
+const unknown = args.filter((a, at) => a !== '--restricted' && a !== `--locale=${language}` && !(a === '--locale' && args[at + 1] === language) && !(args[at - 1] === '--locale' && a === language));
+if (unknown.length) throw new Error(`Unknown argument: ${unknown.join(' ')}. Use --restricted and --locale <en|es>.`);
+// Extra editor arguments for hosted runners, e.g. SPECTORQUE_VSCODE_ARGS="--no-sandbox --disable-gpu" on Linux.
+const extraArgs = (process.env.SPECTORQUE_VSCODE_ARGS ?? '').split(/\s+/u).filter(Boolean);
 // VS Code's IPC socket lives in the user-data folder, and macOS limits socket paths to 103
 // characters, so the run uses a short temporary root rather than the checkout.
 const run = await mkdtemp(join(process.platform === 'win32' ? tmpdir() : '/tmp', 'stq-vscode-'));
 const workspace = join(run, 'workspace');
-await cp(join(root, 'fixtures/en-draft'), workspace, { recursive: true });
+await cp(join(root, `fixtures/${language}-draft`), workspace, { recursive: true });
 await mkdir(join(run, 'user-data/User'), { recursive: true });
 await writeFile(join(run, 'user-data/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoCheckUpdates': false, 'extensions.autoUpdate': false, 'workbench.startupEditor': 'none', 'chat.disableAIFeatures': true, 'security.workspace.trust.startupPrompt': 'never' }));
 const probe = createServer();
@@ -28,21 +40,49 @@ await build({ entryPoints: ['integrations/vscode/tests/host.ts'], bundle: true, 
 const executable = process.env.VSCODE_EXECUTABLE;
 if (!executable) throw new Error('Set VSCODE_EXECUTABLE to an installed VS Code executable; this test does not download or change your editor.');
 const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(executable);
+// Evidence survives a failed run: the files of this run are copied to the checkout's ignored .spec-torque
+// folder on the way out, replacing what an earlier run left there.
+const withCodex = Boolean(process.env.CODEX_VSCODE_EXTENSION) && !restricted;
+// The coexistence step sets SPECTORQUE_REQUIRE_CODEX so that a missing Codex extension fails it instead of running a plain pass.
+if (process.env.SPECTORQUE_REQUIRE_CODEX === '1' && !withCodex) throw new Error('SPECTORQUE_REQUIRE_CODEX is set, but CODEX_VSCODE_EXTENSION is not.');
+const evidenceFolder = join(root, '.spec-torque', `vscode-run-${process.platform}-${process.arch}-${language}${restricted ? '-restricted' : ''}${withCodex ? '-codex' : ''}`);
+// A run that fails before it can copy anything must not leave an earlier run's passing record behind.
+await rm(evidenceFolder, { recursive: true, force: true });
+async function copyEvidence(outcome) {
+  await rm(evidenceFolder, { recursive: true, force: true });
+  await mkdir(evidenceFolder, { recursive: true });
+  for (const name of (await readdir(run)).filter(name => /\.(json|png)$/u.test(name))) await cp(join(run, name), join(evidenceFolder, name));
+  await writeFile(join(evidenceFolder, 'outcome.json'), JSON.stringify({ passed: outcome === undefined, error: outcome === undefined ? null : String(outcome?.message ?? outcome) }, null, 2));
+}
+try {
 const profileArgs = ['--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions')];
 const installation = spawnSync(cli, [...cliArgs, ...profileArgs, '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
 if (installation.error) throw installation.error;
 if (installation.status !== 0) throw new Error('VSIX installation failed.');
+// A display language other than English needs its Microsoft language pack; without it VS Code reports
+// `en` whatever --locale says. The pack comes from the Marketplace into the isolated extensions folder.
+if (language !== 'en') {
+  const pack = spawnSync(cli, [...cliArgs, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--install-extension', `MS-CEINTL.vscode-language-pack-${language}`], { stdio: 'inherit', shell: process.platform === 'win32' });
+  if (pack.error) throw pack.error;
+  if (pack.status !== 0) throw new Error(`The ${language} language pack could not be installed.`);
+}
 const harness = join(run, 'harness');
 await mkdir(harness);
 await writeFile(join(harness, 'package.json'), JSON.stringify({ name: 'spectorque-qualification-harness', publisher: 'local', version: '0.0.0', engines: { vscode: '^1.100.0' } }));
 const codexExtension = process.env.CODEX_VSCODE_EXTENSION;
-if (codexExtension && !restricted) await cp(codexExtension, join(run, 'extensions', basename(codexExtension)), { recursive: true });
-const developmentPaths = [harness, ...(codexExtension && !restricted ? [join(run, 'extensions', basename(codexExtension))] : [])];
+if (withCodex) await cp(codexExtension, join(run, 'extensions', basename(codexExtension)), { recursive: true });
+const developmentPaths = [harness, ...(withCodex ? [join(run, 'extensions', basename(codexExtension))] : [])];
 await mkdir(join(run, 'codex-home'));
 await writeFile(join(run, 'codex-home/config.toml'), 'model_provider = "offline"\nmodel = "offline"\n[model_providers.offline]\nname = "Offline qualification"\nbase_url = "http://127.0.0.1:9/v1"\nwire_api = "responses"\n[analytics]\nenabled = false\n[feedback]\nenabled = false\n');
-const extensionTestsEnv = { SPECTORQUE_CDP_PORT: String(port), SPECTORQUE_EVIDENCE_DIR: run, SPECTORQUE_RESTRICTED: restricted ? '1' : '0', SPECTORQUE_WITH_CODEX: codexExtension && !restricted ? '1' : '0', CODEX_HOME: join(run, 'codex-home') };
-const launchArgs = [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--skip-welcome', '--skip-release-notes', `--remote-debugging-port=${port}`];
-try {
+if (language !== 'en') {
+  // VS Code writes languagepacks.json, the registry of installed packs, when it first starts, not when the
+  // CLI installs a pack; the pack takes effect from the next start. One short launch records it.
+  await writeFile(join(run, 'warm-up.cjs'), "exports.run = () => new Promise(done => setTimeout(done, 4000));");
+  await runTests({ vscodeExecutablePath: executable, extensionDevelopmentPath: harness, extensionTestsPath: join(run, 'warm-up.cjs'), launchArgs: [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), ...extraArgs] });
+  if (!existsSync(join(run, 'user-data/languagepacks.json'))) throw new Error('VS Code did not register the language pack.');
+}
+const extensionTestsEnv = { SPECTORQUE_CDP_PORT: String(port), SPECTORQUE_EVIDENCE_DIR: run, SPECTORQUE_RESTRICTED: restricted ? '1' : '0', SPECTORQUE_LANGUAGE: language, SPECTORQUE_WITH_CODEX: withCodex ? '1' : '0', CODEX_HOME: join(run, 'codex-home') };
+const launchArgs = [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--skip-welcome', '--skip-release-notes', `--locale=${language}`, `--remote-debugging-port=${port}`, ...extraArgs];
 if (restricted) {
   // test-electron 3.1.0 unconditionally disables trust. Launch the documented
   // extension-test entrypoint directly so this negative test exercises trust.
@@ -59,21 +99,28 @@ if (restricted) {
   extensionTestsEnv,
   launchArgs,
 });
-// Evidence for scripts/qualification-evidence.mjs (#34): the installed VSIX digest and, for the positive run, a removal check.
-const evidencePath = join(run, 'evidence.json');
-const evidence = JSON.parse(await readFile(evidencePath, 'utf8'));
-evidence.sha256 = createHash('sha256').update(await readFile(join(root, 'artifacts', vsixName()))).digest('hex');
-evidence.vsix = vsixName();
-if (!restricted) {
-  const removal = spawnSync(cli, [...cliArgs, ...profileArgs, '--uninstall-extension', 'jayanez.spectorque'], { stdio: 'inherit', shell: process.platform === 'win32' });
-  if (removal.error) throw removal.error;
-  if (removal.status !== 0) throw new Error('VSIX removal failed.');
-  const listing = spawnSync(cli, [...cliArgs, ...profileArgs, '--list-extensions'], { encoding: 'utf8', shell: process.platform === 'win32' });
-  if (listing.error) throw listing.error;
-  evidence.uninstalled = listing.status === 0 && !/jayanez\.spectorque/i.test(listing.stdout);
-  if (!evidence.uninstalled) throw new Error('The extension is still listed after removal.');
-}
-await writeFile(evidencePath, JSON.stringify(evidence, null, 2));
+  // An editor that exits 0 without running the tests (for example by handing off to a running instance) is not a pass.
+  if (!existsSync(join(run, 'evidence.json'))) throw new Error('The editor exited without writing evidence.json: the tests did not run.');
+  // Evidence for scripts/qualification-evidence.mjs (#34): the installed VSIX digest and, for the positive run, a removal check.
+  const evidencePath = join(run, 'evidence.json');
+  const evidence = JSON.parse(await readFile(evidencePath, 'utf8'));
+  evidence.sha256 = createHash('sha256').update(await readFile(join(root, 'artifacts', vsixName()))).digest('hex');
+  evidence.vsix = vsixName();
+  if (!restricted) {
+    const removal = spawnSync(cli, [...cliArgs, ...profileArgs, '--uninstall-extension', 'jayanez.spectorque'], { stdio: 'inherit', shell: process.platform === 'win32' });
+    if (removal.error) throw removal.error;
+    if (removal.status !== 0) throw new Error('VSIX removal failed.');
+    const listing = spawnSync(cli, [...cliArgs, ...profileArgs, '--list-extensions'], { encoding: 'utf8', shell: process.platform === 'win32' });
+    if (listing.error) throw listing.error;
+    evidence.uninstalled = listing.status === 0 && !/jayanez\.spectorque/i.test(listing.stdout);
+    if (!evidence.uninstalled) throw new Error('The extension is still listed after removal.');
+  }
+  await writeFile(evidencePath, JSON.stringify(evidence, null, 2));
+  await copyEvidence();
+} catch (error) {
+  // Keep the evidence of the failed run without letting a copy problem replace the real failure.
+  await copyEvidence(error).catch(copyError => console.error(`Could not keep the evidence: ${copyError.message}`));
+  throw error;
 } finally {
   // A workflow sets this to keep the evidence files (not the profile) after the run, passed or failed.
   const keep = process.env.SPECTORQUE_VSCODE_EVIDENCE_OUT;
@@ -81,5 +128,5 @@ await writeFile(evidencePath, JSON.stringify(evidence, null, 2));
     await mkdir(keep, { recursive: true });
     for (const name of await readdir(run)) if (/\.(json|png|zip)$/.test(name)) await cp(join(run, name), join(keep, name));
   }
+  console.log(`VS Code evidence: ${run}\nKept: ${evidenceFolder}`);
 }
-console.log(`VS Code evidence: ${run}`);
