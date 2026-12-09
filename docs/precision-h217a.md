@@ -188,3 +188,7 @@ Removing the `definitions.size > 0` guard of C1.3 (a specification that only men
 left every twin green. The construct `mentioned-only` (EN/ES: the ID appears on a requirement line but not in a defining position, and a task cites it:
 C1.3 stays `partial`, C2.3 `supported`) now pins it: 32 twins (16 constructs), 30 of them fail on B217a (both `no-citation` controls pass), all pass on the
 candidate. The judge needs no change: its C1.3 unit set is the same `definitionsIn` and an empty set predicts no lift (checked by the judge run, which is unchanged).
+
+The review also made the harness's P3 stricter (`summary.assessedDimensions` and `summary.maximum` are now compared) and the guard of `evaluateSpecial` simpler
+(same behavior). **Both runs** of gate 3 on the 1,225 scopes, baseline B217a: the first harness (`6d0549c`) and the stricter one (`2e0d304`) report the same
+counts (176 C1.3 and 91 C2.3 moves, 184 scopes changed, 110 totals raised, 0 violations, 0 invalid evidence).
