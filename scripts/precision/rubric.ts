@@ -45,24 +45,30 @@ export function asRubric1(a: Assessment): Assessment {
   return { ...a, rubricVersion: RUBRIC_1, dimensions, summary: { ...a.summary, score, reachable } };
 }
 
+/** The practices with a deterministic check up to engine 0.1.32 (#217, H217a): the five of #172 and the two trace directions. */
+export const SUPPORTABLE_0_1_32 = new Set([...SUPPORTABLE_0_1_31, 'C1.3', 'C2.3']);
 /**
- * #217 (H217a, engine 0.1.32): `a` as engine 0.1.31 read it. C1.3 and C2.3 are `partial` again where the trace checks made them
- * `supported`, with the reason of a signal; the dimension scores, total, reachable maximum and summary counts follow under the rubric
- * the assessment names (`epic-heuristic-2`). A judge pre-registered before H217a compares an older engine with this checkout through it,
- * so only its own hypothesis is judged.
+ * `a` with the practices `lifted` `partial` again where a later check made them `supported` (the reason of a signal), the dimension
+ * scores, total, reachable maximum (over `supportable`) and summary counts re-computed under the rubric the assessment names
+ * (`epic-heuristic-2`). A judge pre-registered before a check compares an older engine with this checkout through it, so only its
+ * own hypothesis is judged.
  */
-export function asBefore217a(a: Assessment): Assessment {
-  if (a.rubricVersion !== RUBRIC_2) throw new Error(`asBefore217a re-scores epic-heuristic-2, not ${JSON.stringify(a.rubricVersion)}`);
-  const practices = a.practices.map(p => ['C1.3', 'C2.3'].includes(p.id) && p.status === 'supported'
+function asBefore(a: Assessment, lifted: readonly string[], supportable: ReadonlySet<string>): Assessment {
+  if (a.rubricVersion !== RUBRIC_2) throw new Error(`The judges re-score epic-heuristic-2 here, not ${JSON.stringify(a.rubricVersion)}`);
+  const practices = a.practices.map(p => lifted.includes(p.id) && p.status === 'supported'
     ? { ...p, status: 'partial' as const, reasonCode: 'reason.signals-found' as const, reasonParams: {}, reason: render('en', 'reason.signals-found') } : p);
   const applicable = practices.filter(p => p.status !== 'not_applicable');
   const dimensions = a.dimensions.map(d => {
     const rows = applicable.filter(p => p.dimension === d.id);
     return { ...d, score: !rows.length || rows.some(p => p.status === 'unknown') ? null : dimensionScore(rows.map(p => p.status)) };
   });
-  const best = DIMENSIONS.map(([id]) => applicable.filter(p => p.dimension === id).map(p => SUPPORTABLE_0_1_31.has(p.id) ? 'supported' as const : 'partial' as const));
+  const best = DIMENSIONS.map(([id]) => applicable.filter(p => p.dimension === id).map(p => supportable.has(p.id) ? 'supported' as const : 'partial' as const));
   const reachable = best.some(rows => !rows.length) ? null : totalOf(best.map(dimensionScore));
   const score = dimensions.every(d => d.score !== null) ? totalOf(dimensions.map(d => d.score ?? 0)) : null;
   const count = (status: string) => practices.filter(p => p.status === status).length;
   return { ...a, practices, dimensions, summary: { ...a.summary, score, reachable, supported: count('supported'), partial: count('partial') } };
 }
+/** #217 (H217a, engine 0.1.32): `a` as engine 0.1.31 read it: the trace checks and every later check are `partial` again. */
+export const asBefore217a = (a: Assessment) => asBefore(a, ['C1.3', 'C2.3', 'C2.2'], SUPPORTABLE_0_1_31);
+/** #217 (H217b, engine 0.1.33): `a` as engine 0.1.32 read it: C2.2 and every later check are `partial` again. */
+export const asBefore217b = (a: Assessment) => asBefore(a, ['C2.2'], SUPPORTABLE_0_1_32);
