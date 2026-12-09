@@ -335,8 +335,8 @@ function behavioralSpecification(lines: Line[]): boolean {
     const prose = document.filter(l => !l.fenced);
     return prose.some(l => requiredBehavior.test(l.text.normalize('NFC'))) && prose.some(l => userStory.test(l.text) || scenarioStep.test(l.text));
   };
-  const documents = documentsOf(lines, ['spec']);
-  return documents.length > 0 && documents.every(behavioral);
+  // The practice's signal (a requirement line in a specification) means at least one unit exists, so `every` is never vacuous.
+  return documentsOf(lines, ['spec']).every(behavioral);
 }
 /** The checks that raise a practice from `partial` to `supported`, by practice ID, over the lines of every active document. */
 const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard, 'C1.1': behavioralSpecification };
