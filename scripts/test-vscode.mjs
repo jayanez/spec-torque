@@ -1,7 +1,8 @@
 import { build } from 'esbuild';
 import { runTests, resolveCliArgsFromVSCodeExecutablePath } from '@vscode/test-electron';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, cp, readdir, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, join, basename } from 'node:path';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -54,7 +55,8 @@ async function copyEvidence(outcome) {
   await writeFile(join(evidenceFolder, 'outcome.json'), JSON.stringify({ passed: outcome === undefined, error: outcome === undefined ? null : String(outcome?.message ?? outcome) }, null, 2));
 }
 try {
-const installation = spawnSync(cli, [...cliArgs, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
+const profileArgs = ['--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions')];
+const installation = spawnSync(cli, [...cliArgs, ...profileArgs, '--install-extension', join(root, 'artifacts', vsixName())], { stdio: 'inherit', shell: process.platform === 'win32' });
 if (installation.error) throw installation.error;
 if (installation.status !== 0) throw new Error('VSIX installation failed.');
 // A display language other than English needs its Microsoft language pack; without it VS Code reports
@@ -99,9 +101,32 @@ if (restricted) {
 });
   // An editor that exits 0 without running the tests (for example by handing off to a running instance) is not a pass.
   if (!existsSync(join(run, 'evidence.json'))) throw new Error('The editor exited without writing evidence.json: the tests did not run.');
+  // Evidence for scripts/qualification-evidence.mjs (#34): the installed VSIX digest and, for the positive run, a removal check.
+  const evidencePath = join(run, 'evidence.json');
+  const evidence = JSON.parse(await readFile(evidencePath, 'utf8'));
+  evidence.sha256 = createHash('sha256').update(await readFile(join(root, 'artifacts', vsixName()))).digest('hex');
+  evidence.vsix = vsixName();
+  if (!restricted) {
+    const removal = spawnSync(cli, [...cliArgs, ...profileArgs, '--uninstall-extension', 'jayanez.spectorque'], { stdio: 'inherit', shell: process.platform === 'win32' });
+    if (removal.error) throw removal.error;
+    if (removal.status !== 0) throw new Error('VSIX removal failed.');
+    const listing = spawnSync(cli, [...cliArgs, ...profileArgs, '--list-extensions'], { encoding: 'utf8', shell: process.platform === 'win32' });
+    if (listing.error) throw listing.error;
+    evidence.uninstalled = listing.status === 0 && !/jayanez\.spectorque/i.test(listing.stdout);
+    if (!evidence.uninstalled) throw new Error('The extension is still listed after removal.');
+  }
+  await writeFile(evidencePath, JSON.stringify(evidence, null, 2));
   await copyEvidence();
 } catch (error) {
   // Keep the evidence of the failed run without letting a copy problem replace the real failure.
   await copyEvidence(error).catch(copyError => console.error(`Could not keep the evidence: ${copyError.message}`));
   throw error;
-} finally { console.log(`VS Code evidence: ${run}\nKept: ${evidenceFolder}`); }
+} finally {
+  // A workflow sets this to keep the evidence files (not the profile) after the run, passed or failed.
+  const keep = process.env.SPECTORQUE_VSCODE_EVIDENCE_OUT;
+  if (keep) {
+    await mkdir(keep, { recursive: true });
+    for (const name of await readdir(run)) if (/\.(json|png|zip)$/.test(name)) await cp(join(run, name), join(keep, name));
+  }
+  console.log(`VS Code evidence: ${run}\nKept: ${evidenceFolder}`);
+}

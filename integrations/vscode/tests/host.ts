@@ -1,10 +1,11 @@
 import * as vscode from 'vscode';
 import assert from 'node:assert/strict';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium, type Browser, type Frame } from 'playwright';
+import { unzipSync } from 'fflate';
 import { presentation } from '../../../src/core/presentation.js';
 import { indexWorkspace } from '../../../src/node/scope.js';
 import { readScope } from '../../../src/node/workspace.js';
@@ -103,6 +104,24 @@ export async function run() {
     await frame.getByRole('button', { name: '↓ JSON', exact: true }).click();
     const saved = await download;
     await saved.saveAs(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'assessment.json'));
+    // The ZIP holds the exact bytes of the applied work tree (#34).
+    const zipDownload = frame.page().waitForEvent('download');
+    await frame.getByRole('button', { name: '↓ Artifacts', exact: true }).click();
+    await (await zipDownload).saveAs(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'artifacts.zip'));
+    const archived = unzipSync(await readFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'artifacts.zip')));
+    assert.ok(archived['specs/booking/spec.md'], 'The ZIP lists the booking specification.');
+    assert.deepEqual(Buffer.from(archived['specs/booking/spec.md']), await readFile(join(root, 'specs/booking/spec.md')));
+    // An external edit made while a proposal waits for approval is refused and kept (#34).
+    const spec = join(root, 'specs/booking/spec.md');
+    await frame.getByRole('button').filter({ hasText: 'Unbounded wording: “as needed”' }).click();
+    await frame.getByRole('textbox', { name: 'Proposed replacement' }).fill('FR-003: It MUST send notifications [NEEDS CLARIFICATION: define as needed].');
+    await frame.getByRole('button', { name: 'Review difference', exact: true }).click();
+    await frame.getByRole('checkbox', { name: 'Write this change to the local workspace' }).check();
+    const reviewed = await readFile(spec, 'utf8');
+    await appendFile(spec, '\nExternal edit during review.\n');
+    await frame.getByRole('button', { name: 'Accept change', exact: true }).click();
+    await frame.getByRole('alert').filter({ hasText: 'Source changed' }).waitFor();
+    assert.equal(await readFile(spec, 'utf8'), reviewed + '\nExternal edit during review.\n', 'A stale proposal must not overwrite the external edit.');
     await frame.page().screenshot({ path: join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'webview.png') });
     const countPanels = () => vscode.window.tabGroups.all.flatMap(group => group.tabs).filter(tab => tab.label.startsWith('SpecTorque')).length;
     assert.equal(countPanels(), 1);
@@ -161,6 +180,6 @@ export async function run() {
     assert.ok(basedFrame, 'The changed set against the named base opens in a new workbench.');
     assert.deepEqual(await listedFiles(basedFrame, expected), expected, 'VS Code reads the same documents as --changed --base main.');
     assert.ok(vscode.window.tabGroups.all.flatMap(g => g.tabs).some(tab => tab.label === 'SpecTorque · ' + LABELS.changed + ' (vs main)'));
-    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, node: process.version, platform: process.platform, arch: process.arch, language, languagePackVersion: vscode.extensions.getExtension(`ms-ceintl.vscode-language-pack-${language}`)?.packageJSON.version ?? null, installedVsix: extension.extensionPath.includes('extensions'), codexSidebarVersion: codexVersion ?? null, panelRendered: true, changedSet: true, changedBase: true, rejected: true, applied: true, exported: true, singletonPanel: true, serverStopped: true, limits: 'Installed VSIX in an isolated trusted extension test host. Optional Codex coexistence activates its isolated sidebar without submitting a turn; it establishes no authenticated workflow. Windows and any editor other than the stock VS Code build remain separate records.' }, null, 2));
+    await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'evidence.json'), JSON.stringify({ vscode: vscode.version, node: process.version, platform: process.platform, arch: process.arch, language, languagePackVersion: vscode.extensions.getExtension(`ms-ceintl.vscode-language-pack-${language}`)?.packageJSON.version ?? null, installedVsix: extension.extensionPath.includes('extensions'), codexSidebarVersion: codexVersion ?? null, panelRendered: true, changedSet: true, changedBase: true, rejected: true, applied: true, staleRejected: true, exported: true, zipExported: true, singletonPanel: true, serverStopped: true, limits: 'Installed VSIX in an isolated trusted extension test host. Optional Codex coexistence activates its isolated sidebar without submitting a turn; it establishes no authenticated workflow. Any editor other than the stock VS Code build remains a separate record.' }, null, 2));
   } finally { await browser.close(); }
 }

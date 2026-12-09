@@ -147,6 +147,16 @@ jobs:
             Remove-NetFirewallRule -Name $rule
           }
           exit $result
+      - name: Record the uniform Windows evidence (#34)
+        if: always() && runner.os == 'Windows'
+        shell: bash
+        env:
+          VARIANT: ${{ matrix.variant }}
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: |
+          native="$(ls -t .spec-torque/opencode-*/evidence.json 2>/dev/null | head -n 1 || true)"
+          node scripts/qualification-evidence.mjs record --host opencode --variant "$VARIANT" --runner "$RUNNER_LABEL" \
+            --native "${native:-.spec-torque/missing-native-evidence.json}" --package "$OPENCODE_ZIP" --package-name "$(basename "$OPENCODE_ZIP")" --fixtures en-draft,es-draft,en-complete --summary
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -157,3 +167,4 @@ jobs:
             artifacts/spectorque-opencode-*.zip
             .spec-torque/opencode-*/
             .spec-torque/handoff-*/
+            .spec-torque/evidence/

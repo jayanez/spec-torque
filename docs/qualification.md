@@ -98,3 +98,7 @@ These results do not close four-host, package-discovery or cross-platform accept
 ## Hosted editor and route qualification
 
 `npm run test:vscode -- --locale es` runs the same installed-extension walkthrough with the Spanish display language: it installs Microsoft's Spanish language pack into the isolated profile, starts the editor once so that it registers the pack, then asserts `vscode.env.language === 'es'` and the Spanish workbench. The hosted workflows that run these checks on Linux and macOS, the documented MCP routes of the terminal hosts and the owner-run Cursor, Copilot and Codex IDE checklists are in the [editor and host matrix](editor-matrix.md).
+
+## Windows hosted qualification (#34)
+
+[Windows qualification](windows-qualification.md) ([Spanish](windows-qualification.es.md)) describes the hosted Windows jobs for Claude Code, OpenCode, Pi, Codex CLI and VS Code on x64 and ARM64, the uniform evidence record each job writes, the matrix of rows that are automated, owner-run, inaccessible or unsupported, and the generated checklist for the installed Codex Desktop and Claude Desktop rows. Hosted evidence (`ci-hosted`) and installed-Desktop evidence (`installed-desktop`) stay in separate records. No row is added to [compatibility](compatibility.md) until a run exists.
