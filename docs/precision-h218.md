@@ -135,6 +135,8 @@ A short query is recorded and not replaced. The roots are shallow-fetched at the
 
 ## Blind labels (not run; needs owner authorization)
 
+*Superseded: run on 2026-12-09, see [Amendment H218-2](#amendment-h218-2-gate-6-blind-labels-run-2026-12-09).*
+
 No model call is authorized for Phase A. `h218-measure.ts sample` builds the packet **without sending it anywhere**: **100**
 outcomes drawn with **seed 218218** from the earlier roots and the fresh set together, 50 from those the predicate accepts and
 50 from those it rejects (distinct texts, one per feature when possible), shuffled, with three lines of context each, and a
@@ -189,7 +191,7 @@ owner authorizes the two labeler sessions and gate 6 holds. Otherwise H218 stops
 ### Amendment H218-2: gate 6, blind labels run, 2026-12-09
 
 Owner authorization of 2026-12-09 (comment on #218): two Sonnet labelers, the sample of this page, no other spend. Nothing above was
-changed; the draw, the question and the scoring are those of [Blind labels](#blind-labels-not-run-needs-owner-authorization). Not
+changed apart from the Status line and a "superseded" note under the Blind labels heading; the draw, the question and the scoring are those of [Blind labels](#blind-labels-not-run-needs-owner-authorization). Not
 specified there and fixed here before the draw, none of which touches a threshold: the roots are the two sets of Amendment H218-1 (the 30
 earlier roots from `.spec-torque/precision/h188-roots.json` and the 20 fresh ones fetched by `h218-roots.ts`); "three lines of context" is
 the scenario lines around the outcome that `h218-measure.ts sample` writes into `packet.json` (as built in Phase A, not changed);
@@ -211,7 +213,7 @@ only `packet.json` and the question, with no key, predicate or other labeler's a
 Labelers agreed on 94 of 100 items (6 discordant, listed in `result.json`); A said yes to 78, B to 76. The labels are conclusive (κ
 holds), so by stop rule 4 **H218 stops**: precision and miss rate both fail, gate 6 fails, Phase B does not start, and no word list is
 adjusted (stop rule 5). Where the predicate missed: of the 32 rejected outcomes both labelers called observable, the kinds named were
-mostly `artifact` (15/13) and `state` (12/13), then `refusal` and one `exit-code`; the predicate's word lists are too narrow for the
+`artifact` 13, `state` 12, `refusal` 6 and `exit-code` 1 (the kind each labeler gave; both labelers' counts are identical); the predicate's word lists are too narrow for the
 verbs and nouns real specifications use (for example a tool "returns" or "lists" a thing). Limits, recorded and not corrected: (a) both
 labelers are Claude-family agents (the owner's declared same-family limit); (b) 8 of the 100 outcomes are neither English nor Spanish (7 Chinese, 1 Portuguese, by both labelers' language fields): all 8 were drawn from the rejected side, 7 were called observable by both labelers; scored as drawn, and without them the miss rate is 25/42 = 0.60 and precision 42/50, so the failure does not depend on them; (c) the "yes" question is broad ("a reviewer
 could see"), so the labelers' yes rate (about 77%) is higher than the predicate's design intent; the pre-registered thresholds were not

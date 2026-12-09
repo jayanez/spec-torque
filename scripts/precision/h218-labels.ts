@@ -23,14 +23,17 @@ export function score(a: z.infer<typeof labels>, b: z.infer<typeof labels>, k: z
   const items = k.map(entry => ({ ...entry, a: answer(a, entry.id), b: answer(b, entry.id) }));
   const positive = (i: (typeof items)[number]) => i.a && i.b;
   const accepted = items.filter(i => i.accepted), rejected = items.filter(i => !i.accepted);
-  const precision = accepted.filter(positive).length / accepted.length;
-  const missRate = rejected.filter(positive).length / rejected.length;
+  if (!accepted.length || !rejected.length) throw new Error('The key needs accepted and rejected items.');
+  const positiveAmongAccepted = accepted.filter(positive).length, positiveAmongRejected = rejected.filter(positive).length;
+  const discordant = items.filter(i => i.a !== i.b);
+  const precision = positiveAmongAccepted / accepted.length;
+  const missRate = positiveAmongRejected / rejected.length;
   const kappa = cohenKappa(items.map(i => [i.a, i.b] as const));
   return {
     items: items.length, accepted: accepted.length, rejected: rejected.length,
-    positiveAmongAccepted: accepted.filter(positive).length, positiveAmongRejected: rejected.filter(positive).length,
-    discordant: items.filter(i => i.a !== i.b).length, discordantIds: items.filter(i => i.a !== i.b).map(i => ({ id: i.id, predicate: i.accepted, a: i.a, b: i.b })),
-    precision, missRate, kappa: Number(kappa.toFixed(4)),
+    positiveAmongAccepted, positiveAmongRejected,
+    discordant: discordant.length, discordantIds: discordant.map(i => ({ id: i.id, predicate: i.accepted, a: i.a, b: i.b })),
+    precision, missRate, kappa: Number(kappa.toFixed(4)), // rounded for display; the verdict uses the exact value
     verdict: { precision: precision >= THRESHOLDS.precision, missRate: missRate <= THRESHOLDS.missRate, kappa: kappa >= THRESHOLDS.kappa },
   };
 }
