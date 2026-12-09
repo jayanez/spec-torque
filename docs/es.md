@@ -102,6 +102,8 @@ Un único motor determinista en TypeScript da servicio al CLI, al servidor MCP, 
 
 EPIC reúne 40 prácticas en diez dimensiones a partir de un estudio de 114 repositorios de código abierto y la evaluación de 15 profesionales. SpecTorque usa ese marco para revisar especificaciones, planes y tareas con evidencias en inglés y español. [Estudio EPIC](https://arxiv.org/abs/2610.07534)
 
+Un predicado de observabilidad de resultados para E3.1 está preregistrado y medido sin modelos en [precision-h218](precision-h218.md#resumen-en-español) (fase A; las etiquetas ciegas esperan autorización).
+
 Desde el motor 0.1.9, cada cambio de detección sigue una reproducción preregistrada frente a un comparador congelado y el corpus EN/ES antes de publicarse. [Método de precisión](research.md#precision-method)
 
 La preinscripción de la admisión de requisitos por bloques (#52, H52d) está en [docs/precision-h52d.md](precision-h52d.md) (en inglés, como los demás registros de precisión). Declara el límite de revisores de la misma familia de modelos, las puertas con mellizos EN/ES y mínimos de potencia en español, y que las etiquetas ciegas necesitan autorización del propietario: no se ha ejecutado ninguna.
