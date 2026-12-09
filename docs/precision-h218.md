@@ -4,7 +4,7 @@ Tracking: [#218](https://github.com/jayanez/spec-torque/issues/218), increment 4
 [#172](https://github.com/jayanez/spec-torque/issues/172). Method: [precision replay](precision-replay.md) (#39). Results go to
 [precision decisions](precision-decisions.md). Engine order: #217, then #218, then #52 and H188a, then 0.4.0.
 
-**Status: Phase A, frozen before any candidate.** This page, `fixtures/precision/h218-twins.json` and the gates below are
+**Status: Phase A measured (Amendment H218-1); frozen before any candidate.** This page, `fixtures/precision/h218-twins.json` and the gates below are
 committed before `scripts/precision/h218-predicate.ts` exists. Nothing before [Amendments](#amendments) is changed after the
 predicate is written; later facts go in dated amendments, and a gate's row keeps the result of the frozen harness.
 
@@ -158,4 +158,40 @@ and Phase B does not start.
 
 ## Amendments
 
-(None yet.)
+### Amendment H218-1: Phase A measurements, 2026-12-09
+
+Recorded after the predicate and the measurement script were written, on the frozen twins, fresh set and gates. Nothing in the
+sections above was changed; no outcome text was read to adjust a word list (the twins were written from the definitions, and the
+two twin failures found while writing the predicate were fixed from the definitions: `enviado` is a state word, not an artifact
+verb, and `records` counts as a verb only before a determiner). Comparator: `develop` at `d6b072f` (engine 0.1.31); no `src`
+file differs from it.
+
+| Gate | Result |
+|---|---|
+| 1. Twins | holds: 48/48 (`h218-measure.ts twins`, `tests/precision-h218.test.ts`: 56 tests, extraction shapes, robustness, sampling, κ) |
+| 2. Earlier roots | holds: 30 of 30 roots fetched, 22 with outcomes, 798 specification documents, **10,255 outcomes, 2,057 accepted (20.1 %)**, inside 5 %–85 %; kinds (an outcome can name several): state 1,135, refusal 570, artifact 500, exit-code 31; no exception, deterministic, whole run 3 min 24 s including `git` reads |
+| 3. Historical documents | holds: the 36 cases of `fixtures/calibration` (the corpus of the 716 predictions) run without exception; 15 have outcomes: 66 outcomes, 13 accepted (19.7 %) |
+| 4. Fresh set | holds: 20 repositories selected by the frozen script on 2026-12-09 (4 queries × 5, none short, no incomplete page, 828 earlier repositories and 848 owners excluded), 20 of 20 fetched, 19 with outcomes, 320 documents, **8,026 outcomes, 1,601 accepted (19.9 %)**: 0.1 percentage points from the earlier roots (limit 15); kinds: state 806, refusal 555, artifact 317, exit-code 51 |
+| 5. History unchanged | holds trivially: no `src`, test fixture or golden file of the engine is touched; Phase B re-runs `corpus:report` and `precision:replay synthetic` on the re-pinned comparator |
+| 6. Blind labels | **not run: needs two model calls, awaiting owner authorization.** The packet builder works: `h218-measure.ts sample --roots <earlier> --roots <fresh> --out <dir>` drew 100 outcomes (50 accepted, 50 rejected) from 17,262 distinct outcome texts with seed 218218, writing `packet.json` and a separate `key.json` into a git-ignored folder; nothing was sent to any labeler |
+
+Limits, recorded and not corrected: (a) the Spanish outcomes of the earlier roots are 31 by a crude language test (accented letters
+or common Spanish words), so Spanish acceptance there (0 of 31) says little; the fresh set has 523 Spanish outcomes with 161
+accepted (30.8 %), against about 19 % overall. Gate 6's labelers record each outcome's language. (b) The acceptance share is a
+share of accepted text, not a precision: only gate 6 measures precision and miss rate. (c) A scenario-level or feature-level
+E3.1 check (every requirement linked to a scenario with an accepted outcome) is Phase B and is not measured here. (d) Fenced
+Gherkin and tables of scenarios in prose are read as written; a scenario outcome split over several lines without a keyword is
+not.
+
+**Phase B starts only when** every #217 check has merged or stopped (the comparator is then re-pinned by an amendment), the
+owner authorizes the two labeler sessions and gate 6 holds. Otherwise H218 stops with the recorded reason.
+
+## Resumen en español
+
+H218 preregistra un predicado de observabilidad de resultados para E3.1: un resultado de escenario (`Entonces …`, `Y …`, `Then …`,
+`And …`) es observable cuando nombra un estado, un artefacto, un rechazo o un código de salida; lo cuantificado pero no observable
+("responde en menos de 200 ms") y lo observable sin cifra ("el pedido queda marcado como enviado") están cubiertos por gemelos
+en español e inglés. La fase A mide el predicado sin llamadas a modelo (48 gemelos, 10.255 resultados de 30 raíces anteriores con un
+20,1 % aceptado, 8.026 resultados de una serie nueva de 20 repositorios con un 19,9 %) y no cambia el motor. Las etiquetas ciegas
+(dos etiquetadores) necesitan autorización de la persona responsable y no se han ejecutado; la fase B (la comprobación E3.1 en
+`src/core`) no empieza hasta que terminen las comprobaciones de #217 y se cumplan todas las puertas.
