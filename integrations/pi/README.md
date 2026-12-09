@@ -22,6 +22,6 @@ pi install npm:pi-spectorque@<version>
 
 Add `--local` to install for one project in Pi. Remove with `pi remove npm:pi-spectorque`.
 
-In ThinkRail, open **Settings → Extensions & skills → Install package…** and enter `npm:pi-spectorque@<version>`. In a trusted workspace, a release with the ThinkRail manifest provides `/spectorque-review [feature | folder | --changed [base]]`, a local read-only review with file and line evidence. It opens no model turn. ThinkRail Browse and the public gallery depend on catalog indexing of a published package with that manifest.
+In ThinkRail, open **Settings → Extensions & skills → Install package…** and enter `npm:pi-spectorque` (add `@<version>` to pin one), a git URL or a folder path. The package's `thinkrail` manifest (API 1.0, title SpecTorque) adds `/spectorque-review [feature | folder | --changed [base]]`, a local read-only review with file and line evidence that opens no model turn and leaves source files unchanged; `/spectorque` still works as a Pi command. ThinkRail's gallery has no submission: it lists the npm package when its latest version has the `thinkrail-extension` keyword and a valid manifest, and shows the package title and description, not images.
 
 From a source checkout, build and package the repository first, then load `pi --extension /absolute/spectorque/integrations/pi/index.ts` or install the generated package. Consult the repository [compatibility matrix](https://github.com/jayanez/spec-torque/blob/develop/docs/compatibility.md) before claiming full host acceptance.

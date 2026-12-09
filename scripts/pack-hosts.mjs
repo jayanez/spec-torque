@@ -2,9 +2,12 @@
 // into artifacts/npm and verifies each tarball from a clean extraction.
 // Run after `npm run package:integrations`: npm run pack:hosts
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { access, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { thinkrailProblems } from './thinkrail-manifest.mjs';
 
 const out = resolve('artifacts/npm');
 await mkdir(out, { recursive: true });
@@ -34,8 +37,23 @@ for (const [dir, required] of Object.entries(PACKAGES)) {
   try {
     execFileSync('tar', ['-xzf', join(out, filename), '-C', scratch]);
     await Promise.all(required.map(path => access(join(scratch, 'package', path))));
+    if (dir === 'integrations/pi') await verifyPiEntries(join(scratch, 'package'), listed);
   } finally { await rm(scratch, { recursive: true, force: true }); }
   tarballs.push(filename);
   console.log(`${filename}: ${files.length} files`);
 }
 console.log('Packed ' + tarballs.length + ' packages into ' + out);
+
+// The packed Pi package must satisfy ThinkRail's manifest rules, and both entries must load from the
+// extracted files: Pi's `index.ts` and ThinkRail's `thinkrail.ts`, whose descriptor name is the package name.
+async function verifyPiEntries(root, listed) {
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const problems = thinkrailProblems(pkg, listed);
+  if (problems.length) throw new Error('pi-spectorque breaks ThinkRail manifest rules:\n- ' + problems.join('\n- '));
+  const entry = await import(pathToFileURL(join(root, 'index.ts')).href);
+  if (typeof entry.default !== 'function') throw new Error('The packed Pi entry does not export an extension function.');
+  const { default: descriptor } = await import(pathToFileURL(join(root, pkg.thinkrail.server)).href);
+  if (descriptor?.name !== pkg.name || !Array.isArray(descriptor.extensions) || !descriptor.extensions.length) {
+    throw new Error('The packed ThinkRail entry must export a descriptor named ' + pkg.name + ' with extensions.');
+  }
+}
