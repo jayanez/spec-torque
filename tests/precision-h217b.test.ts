@@ -5,7 +5,7 @@ import type { Assessment, Status } from '../src/core.js';
 import { PRACTICES } from '../src/core/catalog.js';
 import { judgeScope } from '../scripts/precision/h217.js';
 import { check, listItems } from '../scripts/precision/h217b-judge.js';
-import { asBefore217b } from '../scripts/precision/rubric.js';
+import { asBefore217b, asBefore217c } from '../scripts/precision/rubric.js';
 
 // H217b (#217): C2.2 (task organization) is `supported` when every top-level item of the tasks documents is a checkbox task
 // (docs/precision-h217b.md). Frozen before the candidate with the B217b pin: on B217b (develop 958f6c4, engine 0.1.32) the cases a
@@ -75,7 +75,8 @@ test('a supported C2.2 is shown as the check being satisfied, with the evidence 
 
 test('only the registered practices are supportable', () => {
   assert.deepEqual([...check.supportable].sort(), ['C1.3', 'C2.2', 'C2.3', 'E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
-  if (!onBaseline) assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id).sort(), [...check.supportable].sort());
+  // Later checks add practices to the catalog (H217c: I1.1); this check's set is the one it registered.
+  if (!onBaseline) for (const id of check.supportable) assert.ok(PRACTICES.find(p => p.id === id)?.supportable, id);
 });
 
 // ---- The judge's reader and rules ---------------------------------------------------------------------------------
@@ -87,7 +88,8 @@ test('the judge reads list items with their indentation, outside fences, wrapped
 });
 
 test('the judge accepts the predicted change and rejects every other change', { skip: onBaseline ? 'candidate only' : false }, async () => {
-  const after = await run(cases.find(c => c.id === 'every-task-en')!);
+  // This checkout read as engine 0.1.33 (before H217c's I1.1) is the candidate; read as 0.1.32 it is the baseline.
+  const after = asBefore217c(await run(cases.find(c => c.id === 'every-task-en')!));
   const before = asBefore217b(after);
   assert.equal(before.practices.find(p => p.id === 'C2.2')!.status, 'partial');
   const predicted = { 'C2.2': 'supported' } as const;

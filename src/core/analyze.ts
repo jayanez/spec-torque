@@ -5,7 +5,7 @@ import { boundedQuantity, compoundObligation, conjoinedObligation } from './line
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.33';
+export const ENGINE_VERSION = '0.1.34';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -298,6 +298,24 @@ function tasksOrganized(lines: Line[]): boolean {
   return top.length > 0 && top.every(({ line }) => taskItem.test(line.text));
 }
 
+/**
+ * H217c (#217): the work documents (specification, plan, tasks) have one recognizable shape when each opens with a titled level-1
+ * heading, has a level-2 or level-3 section, and never goes more than one level deeper than the heading before it. Fenced lines are
+ * no headings; instructions and context documents are no units.
+ */
+function structureStandard(lines: Line[]): boolean {
+  const documents = new Map<string, Line[]>();
+  for (const line of lines) if (['spec', 'plan', 'tasks'].includes(line.artifact.role)) documents.set(line.path, [...documents.get(line.path) ?? [], line]);
+  const regular = (document: Line[]) => {
+    const first = document.find(l => l.text.trim() !== '');
+    const levels = document.filter(l => l.heading).map(l => headingLevel(l.text));
+    return Boolean(first?.heading && /^\s*#[ \t]+\S/.test(first.text) && levels.some(level => level === 2 || level === 3) && levels.every((level, i) => level <= (levels[i - 1] ?? 0) + 1));
+  };
+  return documents.size > 0 && [...documents.values()].every(regular);
+}
+/** The checks that raise a practice from `partial` to `supported`, by practice ID, over the lines of every active document. */
+const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard };
+
 function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>, trace: Trace): { status: Status; hits: Line[] } | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
   const ratio = (predicate: (l: Line) => boolean) => {
@@ -401,8 +419,8 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
       }
       return true;
     });
-    // H217b (#217): C2.2's signal (a checkbox line) is verified when the whole list is checkbox tasks.
-    const verified = def.id === 'C2.2' && hits.length > 0 && tasksOrganized(lines);
+    // H217b, H217c (#217): a practice whose signal exists is verified when its check holds for every unit.
+    const verified = hits.length > 0 && VERIFIERS[def.id]?.(lines);
     const status = verified ? 'supported' : special?.status ?? (hits.length ? 'partial' : 'missing');
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);
     // The reason follows the hits, not the status: C1.2, for one, is `missing` with hits.

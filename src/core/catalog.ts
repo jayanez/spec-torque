@@ -56,7 +56,7 @@ export const PRACTICES: PracticeDefinition[] = ([
   { id: 'P2.3', title: 'Operational and quality constraints', roles: s, pattern: /NFR-\d+|\bRNF-\d+\b|non-functional|no funcional|availability|accessibility|observability|disponibilidad|accesibilidad|observabilidad/i },
   { id: 'P2.4', title: 'Dependency and delivery planning', roles: ['plan', 'tasks'], pattern: /milestone|release|delivery|hito|entrega|phase|fase/i },
   { id: 'P2.5', title: 'Completeness management', roles: all, pattern: /open questions|decisiones pendientes|NEEDS CLARIFICATION|PENDIENTE DE ACLARAR|no unresolved|sin decisiones pendientes/i },
-  { id: 'I1.1', title: 'Standardized document structure', roles: all, pattern: /^#{1,3}\s+\S+/i },
+  { id: 'I1.1', title: 'Standardized document structure', supportable: true, roles: all, pattern: /^#{1,3}\s+\S+/i },
   { id: 'I1.2', title: 'Stable unique requirement identifiers', supportable: true, roles: s },
   { id: 'I1.3', title: 'Explicit template declaration', roles: all, pattern: /(?:schema|template|format|plantilla|formato|esquema)\s*[:=]\s*\S+/i },
   { id: 'I2.1', title: 'Shared terminology', roles: all, pattern: /glossary|glosario|terminology|terminología|domain terms|términos del dominio/i },

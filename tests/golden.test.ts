@@ -15,9 +15,10 @@ import en from '../src/locales/en.json' with { type: 'json' };
 // (scripts/capture-golden-172.ts) pins, per set, only the outputs it changed, and the earlier files keep the bytes from before.
 // #217 (H217a, C1.3 and C2.3 supportable) moved the reachable maximum to 21.8: 217a.json (scripts/capture-golden-217a.ts) pins what it changed.
 // #217 (H217b, C2.2 supportable) moved it to 22.0: 217b.json (scripts/capture-golden-217b.ts) pins what that changed.
+// #217 (H217c, I1.1 supportable) moved it to 22.4: 217c.json (scripts/capture-golden-217c.ts) pins what that changed.
 const golden98b = readGolden('98b'), golden165 = readGolden('165'), golden191 = readGolden('191');
 const golden: Record<string, unknown> = { ...golden98b, ...golden165, ...golden191 };
-for (const file of ['188', '172', '217a', '217b']) for (const [key, outputs] of Object.entries(readGolden(file))) golden[key] = { ...golden[key] as object, ...outputs as object };
+for (const file of ['188', '172', '217a', '217b', '217c']) for (const [key, outputs] of Object.entries(readGolden(file))) golden[key] = { ...golden[key] as object, ...outputs as object };
 
 test('every golden output is reproduced byte for byte', async () => {
   const now = await normalizedCapture();
