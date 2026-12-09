@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import {
   analyze, defaultScope, DISCLAIMER, findingCard, hostIndex, parseScopeArgs, PRODUCT_VERSION,
-  readScope, scopeLabel, scopeRequest, summaryLine, titleLine,
+  readScope, scopeLabel, scopeRequest, summaryLine, titleLine, loadCredit, presentation,
 } from './runtime/integration.js';
 
 const COMMAND = 'spectorque-review';
@@ -17,13 +17,16 @@ function registerReview(pi: ExtensionAPI) {
         const scope = parseScopeArgs(args, index) ?? defaultScope(index);
         if (!scope) throw new Error('Choose a feature or folder to review in this workspace.');
         const assessment = await analyze(await readScope(index, scopeRequest(scope)));
+        const credit = await loadCredit(index.root, assessment);
+        const confirmations = presentation().confirmationLines(credit);
         const findings = assessment.findings.slice(0, FINDING_LIMIT)
           .map((_, position) => findingCard(assessment, position).join('\n'));
         if (findings.length < assessment.findings.length) {
           findings.push(`Showing ${findings.length} of ${assessment.findings.length} findings. Select a narrower scope for more detail.`);
         }
         content = [
-          titleLine(PRODUCT_VERSION, assessment.name), 'Scope: ' + scopeLabel(scope), summaryLine(assessment),
+          titleLine(PRODUCT_VERSION, assessment.name), 'Scope: ' + scopeLabel(scope), summaryLine(assessment, credit),
+          ...(confirmations.length ? [confirmations.join('\n')] : []),
           ...findings, DISCLAIMER,
         ].join('\n\n');
       } catch (error) {

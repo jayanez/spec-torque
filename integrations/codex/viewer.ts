@@ -2,6 +2,7 @@ import { PRODUCT_VERSION } from '../../src/version.js';
 import { fitsReadLimit, READ_LIMIT } from '../../src/core/artifacts.js';
 import { dimensionBar, languageFor, presentation, titleLine } from '../../src/core/presentation.js';
 import { t } from '../../src/core/i18n.js';
+import type { Credit } from '../../src/core/confirmation.js';
 import type { Assessment, Evidence, Finding, PatchProposal } from '../../src/core/types.js';
 
 interface AssessmentView {
@@ -15,6 +16,8 @@ interface AssessmentView {
   /** The base revision the changed set was read against, when the viewer was opened with one. */
   base?: string;
   assessment: Assessment | null;
+  /** The work tree's confirmations applied to the assessment (#216); null without an assessment. */
+  credit?: Credit | null;
 }
 type LoadedView = AssessmentView & { assessment: Assessment };
 // Without a feature, a changed view assesses every changed feature; previews and packets name that set.
@@ -236,11 +239,14 @@ function draw(view: AssessmentView) {
   const loaded = view as LoadedView;
   const result = loaded.assessment;
   // Summary and dimensions first, then the finding card, as in every host.
-  const bars = element('pre', [...messages().dimensionLines(result), messages().barLegend].join('\n'));
+  const credit = loaded.credit ?? undefined;
+  const bars = element('pre', [...messages().dimensionLines(result, credit), messages().legendFor(credit)].join('\n'));
   // The glyphs are not words to a screen reader: the same segments, in words, are the accessible name.
   bars.setAttribute('role', 'img');
-  bars.setAttribute('aria-label', result.dimensions.map(d => d.id + ' ' + (d.score == null ? messages().notAssessed : messages().segmentsText(d.score))).join('. '));
-  report.replaceChildren(element('p', messages().summaryLine(result)), bars);
+  bars.setAttribute('aria-label', result.dimensions.map(d => d.id + ' ' + (d.score == null ? messages().notAssessed : messages().segmentsText(d.score, messages().dimensionShare(d, credit).confirmed))).join('. '));
+  // Automatic and confirmed credit apart, then each confirmation by name (#216).
+  const confirmations = messages().confirmationLines(credit);
+  report.replaceChildren(element('p', messages().summaryLine(result, credit)), bars, ...(confirmations.length ? [(() => { const list = element('ul'); list.append(...confirmations.slice(1).map(line => element('li', line))); return list; })()] : []));
 
   if (result.findings.length) {
     const picker = element('label');
@@ -299,7 +305,8 @@ function draw(view: AssessmentView) {
   root.className = 'path';
   const dimensions = element('ul');
   for (const dim of result.dimensions) {
-    dimensions.append(element('li', dim.id + ' ' + dim.title + ' · ' + (dim.score == null ? label('Unknown', 'Desconocido') : dimensionBar(dim.score) + ' ' + dim.score + '/3 (' + messages().segmentsText(dim.score) + ')')));
+    const { score, confirmed } = messages().dimensionShare(dim, credit);
+    dimensions.append(element('li', dim.id + ' ' + dim.title + ' · ' + (dim.score == null || score == null ? label('Unknown', 'Desconocido') : dimensionBar(dim.score, confirmed) + ' ' + score + '/3 (' + messages().segmentsText(dim.score, confirmed) + ')')));
   }
   overview.append(element('summary', label('Assessment details', 'Detalles de la evaluación')),
     dimensions, element('p', label('Revision ', 'Revisión ') + result.id), root);

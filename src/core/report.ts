@@ -1,5 +1,6 @@
 import { scoped } from './i18n.js';
-import { dimensionBar, presentation } from './presentation.js';
+import { dimensionBar, hasConfirmations, presentation, showsCredit } from './presentation.js';
+import type { Credit } from './confirmation.js';
 import type { Assessment, Finding, Language, PracticeResult } from './types.js';
 /** Drops the spaces and tabs that end a line, in linear time (a backtracking regex is quadratic on long space runs). */
 function trimLineEnd(line: string): string {
@@ -11,13 +12,26 @@ function trimLineEnd(line: string): string {
  * The Markdown report (#126: no line ends in spaces or tabs; evidence text in the assessment is unchanged). English by
  * default; `locale` (98b, #98) renders the fixed text and coded messages in Spanish, while evidence, paths, names and
  * caller-supplied text stay verbatim. The JSON assessment, in English, stays the canonical record.
+ * `credit` (#216) adds the confirmations of a work tree: automatic and confirmed credit apart, and a section that names each
+ * confirmation. Without one the report is the automatic one, byte for byte.
  */
-export function markdownReport(a: Assessment, locale: Language = 'en'): string {
+export function markdownReport(a: Assessment, locale: Language = 'en', credit?: Credit): string {
   const r = scoped(locale, 'report');
   const view = presentation(locale);
   const { title } = view;
+  const split = hasConfirmations(credit) ? credit : undefined;
+  const section = showsCredit(credit) ? credit : undefined;
   const score = a.summary.score === null ? r('scoreIncomplete', { assessed: a.summary.assessedDimensions })
+    : split && split.total !== null ? r('scoreCredit', { score: split.total.toFixed(1), maximum: a.summary.maximum, automatic: a.summary.score.toFixed(1), confirmed: split.confirmed.toFixed(1), reachable: String(a.summary.reachable) })
     : r('score', { score: a.summary.score, maximum: a.summary.maximum, reachable: String(a.summary.reachable) });
+  const dimension = (d: Assessment['dimensions'][number]) => {
+    const { score, confirmed } = view.dimensionShare(d, split);
+    return d.score == null || score == null ? r('notAssessed') : `${score}/3 \`${dimensionBar(d.score, confirmed)}\` (${view.segmentsText(d.score, confirmed)})`;
+  };
+  const confirmation = (c: ReturnType<typeof view.shownConfirmations>[number]) => [
+    `- **${c.practiceId}** · ${view.confirmationState(c.state)} · ${c.reviewer} · ${c.confirmedAt.slice(0, 10)} · ${r('revisionOf', { id: c.revision.slice(0, 8) })}`,
+    ...c.evidence.map(e => `  - ${e.path}:${e.line}: ${e.text}`),
+  ].join('\n');
   const practice = (p: PracticeResult) => [
     `### ${p.id} ${title('practice', p.id, p.title)} — ${r(`status.${p.status}`)}`,
     view.reasonText(p),
@@ -29,7 +43,8 @@ export function markdownReport(a: Assessment, locale: Language = 'en'): string {
     `# ${r('title', { name: a.name })}`, '',
     r('revision', { id: a.id }), r('versions', { engine: a.engineVersion, rubric: a.rubricVersion }), ...(locale === 'en' ? [] : [r('translated')]), '',
     score, '', r('disclaimer', { maximum: a.summary.maximum }), '',
-    `## ${r('dimensions')}`, '', a.dimensions.map(d => `- ${d.id} ${title('dimension', d.id, d.title)}: ${d.score == null ? r('notAssessed') : `${d.score}/3 \`${dimensionBar(d.score)}\` (${view.segmentsText(d.score)})`}`).join('\n'), '', view.barLegend, '',
+    `## ${r('dimensions')}`, '', a.dimensions.map(d => `- ${d.id} ${title('dimension', d.id, d.title)}: ${dimension(d)}`).join('\n'), '', view.legendFor(credit), '',
+    ...(section ? [`## ${r('confirmations')}`, '', ...(split ? [r('confirmationsIntro'), ''] : []), ...(section.problem ? [view.confirmationProblem(section), ''] : []), ...view.shownConfirmations(section).map(confirmation), ''] : []),
     `## ${r('practices')}`, '', a.practices.map(practice).join('\n\n'), '',
     `## ${r('findings')}`, '', a.findings.map(finding).join('\n'), '',
     `## ${r('decisions')}`, '', a.decisions.map(e => `- ${e.path}:${e.line}: ${e.text}`).join('\n') || r('noDecisions'), '',

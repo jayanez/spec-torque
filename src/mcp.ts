@@ -7,6 +7,7 @@ import { analyze, createProposal, markdownReport, refinementPrompt } from './cor
 import { draftSpecs, readChanges, readScope, readWorkspaceArtifact } from './node/workspace.js';
 import { indexWorkspace, resolveImplicitRoot } from './node/scope.js';
 import { parseSet, builderSchema, scopedSelection } from './node/schemas.js';
+import { loadCredit } from './node/confirmations.js';
 // An explicit SPECTORQUE_ROOT is used as given; otherwise the work tree of the host's project folder.
 const { root, focus } = process.env.SPECTORQUE_ROOT ? { root: resolve(process.env.SPECTORQUE_ROOT), focus: null }
   : await resolveImplicitRoot(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
@@ -42,7 +43,10 @@ register('refinement_context', 'Get a source line and an untrusted-data prompt f
   return { original, prompt: refinementPrompt(original, content, language) };
 });
 register('propose_refinement', 'Validate a host/user rewrite and return a stale-write-protected proposal. Does not write.', z.object({ path: z.string(), line: z.number().int().positive(), replacement: z.string(), reason: z.string() }), async ({ path, line, replacement, reason }) => createProposal(path, await readWorkspaceArtifact(root, path), line, replacement, reason, 'host'));
-register('export_report', 'Return a Markdown report for a scope of the current work tree.', z.object(scope), async (input: ScopeInput) => markdownReport(await analyze(await read(input))));
+register('export_report', 'Return a Markdown report for a scope of the current work tree, with the practices a person confirmed (by whom, against which revision, which are stale) and automatic and confirmed credit apart.', z.object(scope), async (input: ScopeInput) => {
+  const assessment = await analyze(await read(input));
+  return markdownReport(assessment, 'en', await loadCredit(root, assessment));
+});
 register('verify_changes', 'Compare a scope of the current work tree with a base revision (resolved to its merge-base with HEAD): changed requirement and task definitions, unchanged lines that cite them as yes/no checks, and findings that appeared or disappeared. Without feature or paths, reads the whole work tree when it fits. Does not judge the changes.', z.object({
   base: z.string().min(1).max(200).describe('Base revision: a commit, tag or branch. The report compares its merge-base with HEAD against the work tree on disk.'),
   feature: scope.feature, paths: scope.paths,

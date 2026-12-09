@@ -96,7 +96,8 @@
       "selectArtifact": "Select an artifact",
       "editor": "Source text editor",
       "directEdits": "Direct edits stay in memory. Export artifacts to keep them.",
-      "footer": "Evidence before assumptions."
+      "footer": "Evidence before assumptions.",
+      "creditSplit": "automatic {{automatic}} · +{{confirmed}} confirmed"
     },
     "builder": {
       "title": "From intent to reviewable artifacts",
@@ -250,6 +251,30 @@
       "ambiguousDraft": "Ambiguous draft",
       "fullSample": "Spec + plan + tasks",
       "privacy": "Local analysis. No telemetry."
+    },
+    "confirm": {
+      "heading": "Human confirmation",
+      "explain": "No check can verify this practice. Cite the lines you reviewed and confirm it. The confirmation counts only while the documents you cite stay unchanged.",
+      "evidence": "Lines you reviewed for {{practice}}",
+      "reviewer": "Reviewer name",
+      "submit": "Confirm {{practice}}",
+      "submitAgain": "Confirm {{practice}} again",
+      "busy": "Confirming…",
+      "done": "Confirmed {{practice}}.",
+      "unsaved": "Save or reload your edits before confirming: a confirmation binds to the documents on disk.",
+      "stale": "Stale: a cited document changed since {{reviewer}} confirmed this on {{date}}. It gives no credit. Review the evidence and confirm again.",
+      "credited": "Confirmed by {{reviewer}} on {{date}}. It counts toward the score.",
+      "pending": "Confirmed by {{reviewer}} on {{date}}. No credit yet: another practice in its dimension has no signal.",
+      "list": "Confirmations ({{count}})",
+      "error": {
+        "unknownPractice": "That practice is not in the catalog.",
+        "noEvidence": "Select at least one line you reviewed.",
+        "tooMuchEvidence": "Select at most 20 lines.",
+        "missingLine": "A cited line no longer exists. Reload the work tree.",
+        "noReviewer": "Enter a reviewer name of up to 100 characters, on one line."
+      },
+      "confirmedTag": "confirmed",
+      "staleTag": "stale"
     }
   },
   "dimension": {
@@ -496,7 +521,11 @@
       "error": "error",
       "warning": "warning",
       "info": "info"
-    }
+    },
+    "scoreCredit": "Score: {{score}}/{{maximum}} (automatic {{automatic}} · +{{confirmed}} confirmed) · highest automatic reachable for this scope: {{reachable}}",
+    "confirmations": "Confirmations",
+    "confirmationsIntro": "A person confirmed these practices against the artifact hashes below. A stale confirmation gives no credit; confirm it again after reviewing the change.",
+    "revisionOf": "revision `{{id}}`"
   },
   "presentation": {
     "disclaimer": "Heuristic evidence, not a correctness certificate.",
@@ -534,7 +563,8 @@
     "segment": {
       "signal": "signal",
       "verified": "verified",
-      "missing": "missing"
+      "missing": "missing",
+      "confirmed": "confirmed"
     },
     "segments": "signal {{signal}} · verified {{verified}} · missing {{missing}}",
     "allUnavailable": "All documents is unavailable: this work tree has {{total}} documents, more than {{limit}} analyzed at once.",
@@ -545,7 +575,19 @@
     "findingFilter": "Filter findings ({{shown}} of {{total}})",
     "byPractice": "Practice {{practice}} ({{count}})",
     "bySeverity": "Severity {{severity}} ({{count}})",
-    "byFile": "File {{path}} ({{count}})"
+    "byFile": "File {{path}} ({{count}})",
+    "creditScore": "{{score}}/{{maximum}} (automatic {{automatic}} · +{{confirmed}} confirmed · highest automatic reachable {{reachable}})",
+    "segmentsConfirmed": "signal {{signal}} · verified {{verified}} · confirmed {{confirmed}} · missing {{missing}}",
+    "confirmations": {
+      "heading": "Confirmations",
+      "record": "{{practice}} · {{state}} · {{reviewer}} · {{date}} · revision {{revision}}",
+      "problem": "Confirmations not applied: {{reason}}",
+      "state": {
+        "credited": "confirmed, credited",
+        "pending": "confirmed, no credit yet",
+        "stale": "stale: a cited document changed, confirm again"
+      }
+    }
   },
   "builder": {
     "heading": {

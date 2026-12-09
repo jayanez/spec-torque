@@ -4,6 +4,8 @@ import { choiceScope, findingMatches, languageFrom, presentation, scopeArgs, sco
 const PANE = 'spectorque';
 const SHOWN = 12;
 let assessment;
+// The work tree's confirmations applied to `assessment` (#216): automatic and confirmed credit apart, from `spectorque credit --json`.
+let credit;
 // The workspace index: root, mode, focus, total and the shared feature list.
 let index;
 // { kind: 'all' } | { kind: 'feature', id } | { kind: 'path', path } | { kind: 'changed', base? }
@@ -112,20 +114,23 @@ async function refresh($, requested) {
     if (target?.kind === 'feature' && !index.features.some(f => f.id === target.id)) target = await defaultScope($);
     if (target?.kind === 'all' && !fits()) target = undefined;
     scope = target;
-    if (!target) { assessment = undefined; error = ''; selected = 0; $.ui.invalidate('ui.render'); return; }
+    if (!target) { assessment = undefined; credit = undefined; error = ''; selected = 0; $.ui.invalidate('ui.render'); return; }
     // The focus folder (the session's working folder) is read implicitly, from that folder: it keeps reading the
     // instruction files above it even when it holds no document (#187), where an explicit --path would say so.
     const focused = target.kind === 'path' && index.focus && target.path === index.focus;
-    const result = await run($, focused ? ['analyze', '--json'] : ['analyze', index.root, '--json', ...scopeArgs(target)], cwd);
+    const read = command => run($, focused ? [command, '--json'] : [command, index.root, '--json', ...scopeArgs(target)], cwd);
+    // Confirmations are read first and never fail the analysis: when they cannot be read the pane says so and shows the automatic credit.
+    const credited = await read('credit').catch(e => ({ automatic: null, total: null, confirmed: 0, dimensions: [], records: [], problem: message(e) }));
+    const result = await read('analyze');
     if (request !== generation) return;
-    assessment = result; proposal = undefined; error = ''; sources.clear();
+    assessment = result; credit = credited; proposal = undefined; error = ''; sources.clear();
     // A filter that matches nothing would hide every finding, and with one finding its control is not shown.
     if (result.findings.length < 2 || !visible().length) findingFilter = 'all';
     selected = visible()[0] ?? 0;
     await $.store.set(storeKey(), target).catch(() => {});
   } catch (e) {
     if (request !== generation) return;
-    assessment = undefined; proposal = undefined; error = 'Analysis failed: ' + message(e);
+    assessment = undefined; credit = undefined; proposal = undefined; error = 'Analysis failed: ' + message(e);
     $.ui.invalidate('ui.render');
     return error;
   }
@@ -232,8 +237,11 @@ export function register(on) {
     }
     // Summary and dimensions, then the selected finding's card.
     if (assessment) {
-      children.push(Text({ children: [view.summaryLine(assessment)] }));
-      children.push(Text({ children: [[...view.dimensionLines(assessment), view.barLegend].join('\n')] }));
+      children.push(Text({ children: [view.summaryLine(assessment, credit)] }));
+      children.push(Text({ children: [[...view.dimensionLines(assessment, credit), view.legendFor(credit)].join('\n')] }));
+      // Each confirmation by name, and any that is stale, so a reviewer sees what needs confirming again (#216).
+      const confirmations = view.confirmationLines(credit);
+      if (confirmations.length) children.push(Text({ wrap: 'wrap', children: [confirmations.join('\n')] }));
       if (!finding) children.push(Text({ children: ['No rule findings in this scope.'] }));
     }
     if (finding && ev) {

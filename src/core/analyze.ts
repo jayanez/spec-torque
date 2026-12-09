@@ -277,7 +277,7 @@ function dimensionTenths(statuses: readonly Status[]): number {
 /** A dimension's score, one decimal. */
 export const dimensionScore = (statuses: readonly Status[]) => dimensionTenths(statuses) / 10;
 /** The sum of dimension scores, kept in tenths so the total has one decimal and no floating-point residue. */
-const totalOf = (scores: readonly number[]) => scores.reduce((n, score) => n + Math.round(score * 10), 0) / 10;
+export const totalOf = (scores: readonly number[]) => scores.reduce((n, score) => n + Math.round(score * 10), 0) / 10;
 const SUPPORTABLE = new Set(PRACTICES.filter(p => p.supportable).map(p => p.id));
 /**
  * #125: the highest total a scope can reach, with each applicable practice at its best status (supported when the

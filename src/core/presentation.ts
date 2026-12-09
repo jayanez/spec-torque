@@ -1,6 +1,7 @@
 import { canRender, hasMessage, label, render, scoped, type FindingCode } from './i18n.js';
 export { languageFor, languageFrom } from './i18n.js';
 import type { Assessment, Evidence, Finding, Language, MessageParams, PracticeResult } from './types.js';
+import { isShown, type Credit, type ShownConfirmation } from './confirmation.js';
 
 /**
  * Host-independent presentation text. Every host builds its title, summary, finding card,
@@ -35,16 +36,34 @@ export function dimensionSegments(score: number): { signal: number; verified: nu
   const tenths = Math.min(30, Math.max(0, Math.round(score * 10)));
   return { signal: Math.min(tenths, 20) / 10, verified: Math.max(tenths - 20, 0) / 10, missing: (30 - tenths) / 10 };
 }
-/** The text bar's glyphs: signal, verified and missing. */
-export const BAR = { signal: '▓', verified: '█', missing: '░' } as const;
+/** The text bar's glyphs: signal, verified (automatic), confirmed (by a person, #216) and missing. */
+export const BAR = { signal: '▓', verified: '█', confirmed: '▤', missing: '░' } as const;
 /** Cells per point in the text bar: 15 cells for a 0–3 dimension. */
 const CELLS = 5;
-/** A dimension's text bar: "▓▓▓▓▓▓▓▓▓▓██░░░" for 2.4 (signal 2.0, verified 0.4, missing 0.6). */
-export function dimensionBar(score: number): string {
+/** The cells a share of `tenths` tenths of a point fills. */
+const cells = (tenths: number) => Math.round(tenths * CELLS / 10);
+/**
+ * A dimension's text bar: "▓▓▓▓▓▓▓▓▓▓██░░░" for 2.4 (signal 2.0, verified 0.4, missing 0.6). With a confirmed share (#216), `score`
+ * is the automatic score and `confirmed` the points a person's confirmations add: "▓▓▓▓▓▓▓▓▓▓██▤▤░" for 2.3 and 0.4. A confirmed
+ * share too small for a whole cell still shows one, so the bar never hides a confirmation.
+ */
+export function dimensionBar(score: number, confirmed = 0): string {
   const { signal, verified } = dimensionSegments(score);
   const signalCells = Math.round(signal * CELLS), verifiedCells = Math.round(verified * CELLS);
-  return BAR.signal.repeat(signalCells) + BAR.verified.repeat(verifiedCells) + BAR.missing.repeat(3 * CELLS - signalCells - verifiedCells);
+  if (confirmed <= 0) return BAR.signal.repeat(signalCells) + BAR.verified.repeat(verifiedCells) + BAR.missing.repeat(3 * CELLS - signalCells - verifiedCells);
+  const confirmedCells = Math.min(3 * CELLS - signalCells - verifiedCells, Math.max(1, cells(Math.round(score * 10) + Math.round(confirmed * 10)) - signalCells - verifiedCells));
+  return BAR.signal.repeat(signalCells) + BAR.verified.repeat(verifiedCells) + BAR.confirmed.repeat(confirmedCells) + BAR.missing.repeat(3 * CELLS - signalCells - verifiedCells - confirmedCells);
 }
+/** #216: a dimension's four segments when a person's confirmations lift its automatic score to `score`. */
+export function creditSegments(automatic: number, score: number): { signal: number; verified: number; confirmed: number; missing: number } {
+  const { signal, verified } = dimensionSegments(automatic);
+  const confirmed = (Math.round(score * 10) - Math.round(automatic * 10)) / 10;
+  return { signal, verified, confirmed, missing: dimensionSegments(score).missing };
+}
+/** Whether a credit holds a confirmation of this scope (one that cites a document outside it belongs to another scope), so its score is drawn apart. */
+export const hasConfirmations = (credit: Credit | undefined): credit is Credit => Array.isArray(credit?.records) && credit!.records.some(isShown);
+/** Whether a credit has anything to show apart from the automatic one: such a confirmation, or why the stored ones could not be read. */
+export const showsCredit = (credit: Credit | undefined): credit is Credit => Boolean(credit?.problem) || hasConfirmations(credit);
 
 /** One-line dimension scores: "E1 2/3   E2 —   …". */
 export const dimensionsLine = (a: Pick<Assessment, 'dimensions'>) => a.dimensions.map(d => d.id + ' ' + (d.score == null ? '—' : d.score + '/3')).join('   ');
@@ -91,8 +110,29 @@ function build(locale: Language) {
   } as const;
   const findingText = (f: Coded) => findingPart(f, 'message');
   const findingSuggestion = (f: Coded) => findingPart(f, 'suggestion');
-  const scoreText = (a: Pick<Assessment, 'summary'>) => a.summary.score === null ? text('incomplete')
-    : text('score', { score: a.summary.score, maximum: a.summary.maximum, reachable: String(a.summary.reachable) });
+  /** "20/30 (highest reachable 20)", or with confirmations "21.3/30 (automatic 20.9 · +0.4 confirmed · highest automatic reachable 21.2)" (#216). */
+  const scoreText = (a: Pick<Assessment, 'summary'>, credit?: Credit) => a.summary.score === null ? text('incomplete')
+    : hasConfirmations(credit) && credit.total !== null
+      ? text('creditScore', { score: credit.total.toFixed(1), maximum: a.summary.maximum, automatic: a.summary.score.toFixed(1), confirmed: credit.confirmed.toFixed(1), reachable: String(a.summary.reachable) })
+      : text('score', { score: a.summary.score, maximum: a.summary.maximum, reachable: String(a.summary.reachable) });
+  const legend = (parts: readonly ('signal' | 'verified' | 'confirmed' | 'missing')[]) => parts.map(part => BAR[part] + ' ' + text(`segment.${part}`)).join(' · ');
+  const barLegend = legend(['signal', 'verified', 'missing']), creditLegend = legend(['signal', 'verified', 'confirmed', 'missing']);
+  const segmentsText = (score: number, confirmed = 0) => {
+    if (confirmed <= 0) { const s = dimensionSegments(score); return text('segments', { signal: s.signal.toFixed(1), verified: s.verified.toFixed(1), missing: s.missing.toFixed(1) }); }
+    const s = creditSegments(score, score + confirmed);
+    return text('segmentsConfirmed', { signal: s.signal.toFixed(1), verified: s.verified.toFixed(1), confirmed: s.confirmed.toFixed(1), missing: s.missing.toFixed(1) });
+  };
+  /** One confirmation: "I1.1 · confirmed, credited · Ana · 2026-12-09 · revision 1a2b3c4d" (an outside one belongs to another scope and is not shown). */
+  const confirmationState = (state: ShownConfirmation['state']) => text(`confirmations.state.${state}`);
+  const confirmationProblem = (credit: Credit) => text('confirmations.problem', { reason: credit.problem ?? '' });
+  const confirmationLine = (c: ShownConfirmation) => text('confirmations.record', { practice: c.practiceId, state: confirmationState(c.state), reviewer: c.reviewer, date: c.confirmedAt.slice(0, 10), revision: c.revision.slice(0, 8) });
+  const shown = (credit: Credit) => credit.records.filter(isShown);
+  /** The confirmations of this scope, or why they could not be read, one entry per line; nothing when there are none. */
+  const confirmationLines = (credit?: Credit): string[] => !showsCredit(credit) ? [] : [
+    text('confirmations.heading'),
+    ...(credit.problem ? [confirmationProblem(credit)] : []),
+    ...shown(credit).map(confirmationLine),
+  ];
 
   /** A finding's card: heading, location, message, quoted evidence and fix, one entry per line. */
   function findingCard(a: { findings: readonly Finding[] }, index: number, evidence: Evidence | undefined = a.findings[index]?.evidence[0]): string[] {
@@ -107,12 +147,20 @@ function build(locale: Language) {
     ];
   }
 
+  /** A dimension's score with the confirmations applied (#216), and the points they added to its automatic score. */
+  const dimensionShare = (d: { id: string; score: number | null }, credit?: Credit): { score: number | null; confirmed: number } => {
+    const score = hasConfirmations(credit) ? credit.dimensions.find(c => c.id === d.id)?.score ?? d.score : d.score;
+    return { score, confirmed: d.score === null || score === null ? 0 : (Math.round(score * 10) - Math.round(d.score * 10)) / 10 };
+  };
   /** One bar per dimension: "E1  Unambiguity                ▓▓▓▓▓▓▓▓▓▓██░░░ 2.4/3"; a dimension this build does not name keeps its stored title. */
-  function dimensionLines(a: Pick<Assessment, 'dimensions'>): string[] {
+  function dimensionLines(a: Pick<Assessment, 'dimensions'>, credit?: Credit): string[] {
     const titles = a.dimensions.map(d => title('dimension', d.id, d.title));
     // Spanish titles run longer than English ones (C2 has 34 characters), so the bars line up after the longest.
     const width = Math.max(26, ...titles.map(t => t.length));
-    return a.dimensions.map((d, i) => `${d.id.padEnd(3)} ${titles[i].padEnd(width)} ${d.score == null ? text('notAssessed') : `${dimensionBar(d.score)} ${d.score}/3`}`);
+    return a.dimensions.map((d, i) => {
+      const { score, confirmed } = dimensionShare(d, credit);
+      return `${d.id.padEnd(3)} ${titles[i].padEnd(width)} ${d.score == null || score == null ? text('notAssessed') : `${dimensionBar(d.score, confirmed)} ${score}/3`}`;
+    });
   }
   const title = (kind: 'dimension' | 'practice', id: string, stored: string) => locale !== 'en' && hasMessage(locale, `${kind}.${id}`) ? label(locale, kind, id) : stored;
 
@@ -127,15 +175,26 @@ function build(locale: Language) {
     /** "20/30 (highest reachable 20)" (#125). */
     scoreText,
     /** "15/30 (highest reachable 20) · 13 findings · 0 recognized decision markers · engine 0.1.9". */
-    summaryLine: (a: Summarized) => [scoreText(a), text('findings', { count: a.findings.length }), text('decisions', { count: a.decisions.length }), text('engine', { version: a.engineVersion })].join(' · '),
+    summaryLine: (a: Summarized, credit?: Credit) => [scoreText(a, credit), text('findings', { count: a.findings.length }), text('decisions', { count: a.decisions.length }), text('engine', { version: a.engineVersion })].join(' · '),
     dimensionsLine,
     dimensionLines,
     /** "▓ signal · █ verified · ░ missing", the key under the dimension bars. */
-    barLegend: (['signal', 'verified', 'missing'] as const).map(part => BAR[part] + ' ' + text(`segment.${part}`)).join(' · '),
+    barLegend,
+    /** The key under the dimension bars: the confirmed one only when the bars draw a person's confirmations. */
+    legendFor: (credit?: Credit) => hasConfirmations(credit) ? creditLegend : barLegend,
+    /** "▓ signal · █ verified · ▤ confirmed · ░ missing": the key when a person's confirmations are drawn (#216). */
+    creditLegend,
     /** The segment names, for a graphical bar's legend. */
-    segmentNames: { signal: text('segment.signal'), verified: text('segment.verified'), missing: text('segment.missing') },
-    /** "signal 2.0 · verified 0.4 · missing 0.6", a bar's segments in words, for assistive technology and exports. */
-    segmentsText: (score: number) => { const s = dimensionSegments(score); return text('segments', { signal: s.signal.toFixed(1), verified: s.verified.toFixed(1), missing: s.missing.toFixed(1) }); },
+    segmentNames: { signal: text('segment.signal'), verified: text('segment.verified'), confirmed: text('segment.confirmed'), missing: text('segment.missing') },
+    /** "signal 2.0 · verified 0.4 · missing 0.6", a bar's segments in words, for assistive technology and exports; with `confirmed` points a person added to the automatic `score`, "… · confirmed 0.4 · …". */
+    segmentsText,
+    confirmationLine,
+    confirmationLines,
+    confirmationState,
+    confirmationProblem,
+    dimensionShare,
+    /** The confirmations that belong to this scope: one that cites a document outside it is not shown. */
+    shownConfirmations: shown,
     findingCard,
     /** A finding as one compact list entry: "Finding 2 of 13 · I1.2 · warning · specs/a/spec.md:5". */
     findingChoice(a: { findings: readonly Finding[] }, index: number): string {
