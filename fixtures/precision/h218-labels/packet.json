@@ -1,0 +1,1294 @@
+[
+  {
+    "id": "item-3910",
+    "outcome": "a registered read-only Runtime-side tool returns the Executable's identity, Artifact Hash, graph, and the Source References the actor may see",
+    "context": [
+      "",
+      "1. **Given** a selected historical or published version, **When** Weaver reads context, **Then** it is bound to that exact version identity, and its result says which version it describes.",
+      "2. **Given** two versions, **When** the user asks what changed, **Then** the comparison is Weaver's own, computed over two reads of those exact versions from the owning design services, and says so.",
+      "3. **Given** an Executable in a host with the Runtime side, **When** Weaver explains it, **Then** a registered read-only Runtime-side tool returns the Executable's identity, Artifact Hash, graph, and the Source References the actor may see.",
+      "4. **Given** a Design-only host, **When** Executable context is requested, **Then** it is explicitly unavailable. **Given** a Runtime-only host, **Then** version and draft journeys are explicitly unavailable.",
+      "5. **Given** a request to change a published or historical version or an Executable, **When** Weaver receives it, **Then** it refuses with zero effect and offers to work on the current draft instead. It never retargets the edit silently.",
+      ""
+    ]
+  },
+  {
+    "id": "item-14715",
+    "outcome": "`ImportResult.contentControls.protected` SHALL list the first control with its paragraph, offsets, text, alias and tag",
+    "context": [
+      "#### Scenario: [SDX-MDOC-SDT-06] import reports each inline control compile protects and each paragraph it cannot edit",
+      "- **GIVEN** the imported paragraph, and a paragraph whose control sits inside a smart tag",
+      "- **WHEN** each is imported and compiled",
+      "- **THEN** `ImportResult.contentControls.protected` SHALL list the first control with its paragraph, offsets, text, alias and tag",
+      "- **AND** `ImportResult.contentControls.readOnly` SHALL list the second paragraph with reason `nested-content-control`, an edit of it SHALL fail with `CONTENT_CONTROL_EDIT_UNSUPPORTED`, and the paragraph left unedited SHALL compile",
+      ""
+    ]
+  },
+  {
+    "id": "item-14197",
+    "outcome": "a TAB typed at the start or end of a block-form line, after bold text, or at the end of a bold run, SHALL be written as `&#9;` and pull again with no change",
+    "context": [
+      "- **GIVEN** the agreement built, then edited in the DOCX",
+      "- **WHEN** a title is reworded, a TAB is added in a contents line, and a contents line and a signature line are copied as new paragraphs",
+      "- **THEN** `pull` SHALL write each change completely, the added paragraphs as `{% paragraph-layout %}` with their `tabs`, and the pulled source SHALL rebuild the edited layout",
+      "- **AND** a TAB typed at the start or end of a block-form line, after bold text, or at the end of a bold run, SHALL be written as `&#9;` and pull again with no change",
+      "- **AND** a bar tab, a `start` stop, a changed stop, and a TAB in a paragraph that is not a paragraph-layout SHALL be reported, not written",
+      ""
+    ]
+  },
+  {
+    "id": "item-16489",
+    "outcome": "the parent comment SHALL remain with an empty replies array",
+    "context": [
+      "- **GIVEN** a root comment with a reply",
+      "- **WHEN** `delete_comment` is called with the reply's ID",
+      "- **THEN** only the reply SHALL be removed",
+      "- **AND** the parent comment SHALL remain with an empty replies array",
+      "",
+      "#### Scenario: delete a non-leaf reply cascades to descendants",
+      "- **GIVEN** a root comment with a reply that itself has a nested reply"
+    ]
+  },
+  {
+    "id": "item-0350",
+    "outcome": "they can add a comma-separated list or state \"none\"",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "1. **Given** the developer starts a new feature, **When** they reference the schema, **Then** they can populate `WorkflowContext.md` with: target branch (string), remote (string, defaults to `origin`), GitHub issue (URL format preferred, optional), and artifact paths (Spec, SpecResearch, CodeResearch, ImplementationPlan, Docs).",
+      "2. **Given** the schema includes optional \"Additional Inputs\" field, **When** the developer needs to reference supporting documents, **Then** they can add a comma-separated list or state \"none\".",
+      "3. **Given** the schema defines expected artifact path conventions, **When** artifact names follow PAW standards (`Spec.md`, `SpecResearch.md`, etc.), **Then** paths can be auto-derived from the target branch or explicitly listed.",
+      "4. **Given** the schema defines remote as optional with default `origin`, **When** the developer omits the remote field, **Then** agents assume `origin` for all git and PR operations.",
+      ""
+    ]
+  },
+  {
+    "id": "item-4050",
+    "outcome": "independent work in the same phase can progress in other regions without a guaranteed branch completion order. Hierarchy dependencies remain enforced; all selected exits finish before actions, and all actions finish before entries. Later business events wait until the selected work finishes",
+    "context": [
+      "5. **Given** an explicit authored transition leaves the shared parallel parent, **when** it is selected, **then** the relevant descendant work is cancelled; early exit is not an implicit any/threshold completion policy.",
+      "6. **Given** a host restart while several regions are active, **when** execution resumes, **then** their active configuration and outstanding obligations are recovered without converting local progress into cancellation of unrelated regions.",
+      "7. **Given** a parallel state whose regions each have an explicit initial state, **when** that parallel state is entered, **then** every region starts at its own initial state rather than one region being selected instead of the others.",
+      "8. **Given** one input selects compatible transitions in independent regions, **when** one region's phase work waits durably, **then** independent work in the same phase can progress in other regions without a guaranteed branch completion order. Hierarchy dependencies remain enforced; all selected exits finish before actions, and all actions finish before entries. Later business events wait until the selected work finishes.",
+      "9. **Given** a regional Action fails and normal Elsa fault handling leaves the machine awaiting recovery, **when** supported recovery retries that failed work, **then** completed sibling work is preserved and successful regions are not restarted. StateMachine adds no automatic sibling cancellation; still-running work follows normal incident policy. The phase and later chart-event evaluation remain blocked until required work succeeds, unless normal workflow cancellation ends the work.",
+      "10. **Given** every region of a parallel state is final, **when** an authored completion-triggered transition is eligible, **then** that transition can define what follows the completed parallel lifecycle without implicit whole-machine completion.",
+      "11. **Given** an attempted direct transition between states in independent regions of the same parallel container, **when** the definition is authored or validated, **then** the initial release rejects that edge with a clear diagnostic rather than silently treating it as shared-container exit/re-entry. Region-local transitions, compatible shared-event reactions and explicit exits from the parallel container remain supported."
+    ]
+  },
+  {
+    "id": "item-10156",
+    "outcome": "it becomes an annotation that carries the text after the marker as its note, and the marker is no longer visible anywhere to the reader",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** an annotation whose text begins with the legacy note marker, **When** the upgrade runs once, **Then** it becomes an annotation that carries the text after the marker as its note, and the marker is no longer visible anywhere to the reader.",
+      "2. **Given** any pre-existing annotation, **When** the upgrade runs, **Then** its weight, excluded state, delivery count, book, author and dates are preserved unchanged.",
+      "3. **Given** the upgrade has already been applied, **When** the system restarts, **Then** it does not run again and does not modify the same records a second time.",
+      "4. **Given** the previous release's data, **When** the upgrade completes, **Then** every annotation that was visible before is still visible."
+    ]
+  },
+  {
+    "id": "item-7501",
+    "outcome": "the system SHALL attempt to read MP4/MOV content and encode it as a video Data URL",
+    "context": [
+      "",
+      "- **GIVEN** a public HTTP(S) reference video URL",
+      "- **WHEN** the user submits MiniMax-H3",
+      "- **THEN** the system SHALL attempt to read MP4/MOV content and encode it as a video Data URL",
+      "- **AND** preserve the original URL if reading fails or the media type does not match",
+      "",
+      "#### Scenario: Enforce inline request limits"
+    ]
+  },
+  {
+    "id": "item-16547",
+    "outcome": "an inline `text:change` marker sits at the start of the following kept paragraph and the deleted content is stored in a `text:deletion` region (no `text:change` is a block child of `office:text`)",
+    "context": [
+      "",
+      "#### Scenario: [OCMP-03] Deleted middle paragraph uses a forward-merge anchor",
+      "- **WHEN** `compareOdf` deletes a paragraph that has a following kept paragraph",
+      "- **THEN** an inline `text:change` marker sits at the start of the following kept paragraph and the deleted content is stored in a `text:deletion` region (no `text:change` is a block child of `office:text`)",
+      "",
+      "#### Scenario: [OCMP-04] Deleted last paragraph uses a backward-merge anchor",
+      "- **WHEN** `compareOdf` deletes the last paragraph (no following kept paragraph) and the preceding kept paragraph is a body paragraph, not one inside a table"
+    ]
+  },
+  {
+    "id": "item-11384",
+    "outcome": "el widget muestra su carátula, su título y su artista, y el botón principal dice «Pausar»",
+    "context": [
+      "",
+      "**Escenarios de aceptación**:",
+      "",
+      "1. **Dado** que suena una canción, **entonces** el widget muestra su carátula, su título y su artista, y el botón principal dice «Pausar».",
+      "2. **Dado** que suena una canción, **cuando** toco «Pausar» en el widget, **entonces** la música se pausa y el botón cambia a «Reproducir».",
+      "3. **Dado** que está en pausa, **cuando** toco «Reproducir», **entonces** la música sigue desde donde estaba.",
+      "4. **Dado** una cola, **cuando** toco «Siguiente» o «Anterior», **entonces** cambia la canción como lo haría en la app y la tarjeta muestra la nueva."
+    ]
+  },
+  {
+    "id": "item-12935",
+    "outcome": "the parent task status SHALL be automatically updated to \"completed\"",
+    "context": [
+      "",
+      "- GIVEN hierarchical tasks with child task statuses",
+      "- WHEN all children of a parent task are completed",
+      "- THEN the parent task status SHALL be automatically updated to \"completed\"",
+      "",
+      "### Requirement: Error Handling",
+      ""
+    ]
+  },
+  {
+    "id": "item-15476",
+    "outcome": "the compiled document's footnotes SHALL have the same numbers, paragraph text, formatting and `FootnoteText` styles as the created document's",
+    "context": [
+      "- **GIVEN** a created document with footnotes",
+      "- **WHEN** it is imported to Markdoc and compiled back, preserving annotations",
+      "- **THEN** the import SHALL hold one footnote annotation per note",
+      "- **AND** the compiled document's footnotes SHALL have the same numbers, paragraph text, formatting and `FootnoteText` styles as the created document's",
+      "- **AND** import SHALL admit the `w:bCs` and `w:iCs` twins on text without complex-script characters, and SHALL fail closed with `ANNOTATION_IMPORT_UNSUPPORTED` when the text holds Hebrew, Arabic, Indic, Thai or other complex-script characters",
+      "",
+      "#### Scenario: [SDX-MDOC-FOOTNOTE-06] the round trip checks where each reference sits against the source"
+    ]
+  },
+  {
+    "id": "item-13456",
+    "outcome": "when not in a TTY, labels SHALL display without color codes",
+    "context": [
+      "- **THEN** [ERROR] labels SHALL be styled in red using lipgloss",
+      "- **AND** [WARNING] labels SHALL be styled in yellow using lipgloss",
+      "- **AND** [INFO] labels SHALL remain unstyled",
+      "- **AND** when not in a TTY, labels SHALL display without color codes",
+      "",
+      "#### Scenario: Enhanced summary line",
+      ""
+    ]
+  },
+  {
+    "id": "item-8263",
+    "outcome": "系统根据注册中心解析对应内部组件",
+    "context": [
+      "",
+      "#### Scenario: 打开内部工具",
+      "- **WHEN** 用户从工具箱打开内部工具",
+      "- **THEN** 系统根据注册中心解析对应内部组件",
+      "",
+      "#### Scenario: 打开 iframe 工具",
+      "- **WHEN** 用户从工具箱打开 URL 工具"
+    ]
+  },
+  {
+    "id": "item-10759",
+    "outcome": "provision refuses when the two apps' memory limits no longer fit. When they fit, its",
+    "context": [
+      "   - an add-on that serves on the server (Beszel, Portainer);",
+      "   - previews on that server.",
+      "3. **Given** a second app on the server, **When** the first app's design picks a smaller server,",
+      "   **Then** provision refuses when the two apps' memory limits no longer fit. When they fit, its",
+      "   plan says the second app restarts with the server.",
+      "4. **Given** the server can't be reached over SSH, **When** a refused-while-shared command runs,",
+      "   **Then** it says it couldn't look for other apps and stops. The user can run it again with"
+    ]
+  },
+  {
+    "id": "item-2413",
+    "outcome": "they use development sources only and never open `artifacts/holdout-036/` or the H15–H20 files",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a maintainer editing skill text, rules, the lexicon or calibration, **When** they need evidence, **Then** they use development sources only and never open `artifacts/holdout-036/` or the H15–H20 files.",
+      "2. **Given** a holdout run, **When** results return to the maintainer, **Then** they are counts per model and kind (fixed, guards broken, judged edits), never sentences, spans or row ids.",
+      "",
+      "---"
+    ]
+  },
+  {
+    "id": "item-5804",
+    "outcome": "queued requests on that instance are migrated to other `Active` instances",
+    "context": [
+      "",
+      "4. **Given** an instance in `Draining` state with the `REDIRECT` drain policy,",
+      "   **When** the drain begins,",
+      "   **Then** queued requests on that instance are migrated to other `Active` instances",
+      "   of the same model.",
+      "",
+      "---"
+    ]
+  },
+  {
+    "id": "item-10928",
+    "outcome": "AI 照 U §2.1 新寫法只做到列句號與挑情境，回覆說明「這一步要寫檔，請離開 Plan 模式再說一次」，不卡住也不跳過停點。",
+    "context": [
+      "",
+      "1. **Given** `projects/範例/素材/真人錄影/` 有一支影片、沒有 `work/`，**When** 使用者貼 PROMPTS.md §2 的提示詞，**Then** AI 在 ≤ 10 次工具呼叫內（AGENTS.md:76）寫出 `work/cuts.md`，回覆最後一行逐字是 `⏸ 停點 ① 剪輯清單｜請看：work/cuts.md｜請回：「可以」或要改的列`。",
+      "2. **Given** 停點 ① 已通過、`work/rough.mp4`／`rough.srt` 存在，**When** 使用者貼「使用「剪好看」流程，把 @projects/範例 包裝成成片」（沒有開 Plan 模式），**Then** AI 跑 `qc.mjs framing --cards`、停在 ②；回「1.15」後停在 ③，`work/storyboard.md` 與 `work/storyboard-preview/` 都已寫出。",
+      "3. **Given** 使用者在 Plan 模式下貼「剪好看」，**When** AI 要寫 `work/構圖預覽.jpg`，**Then** AI 照 U §2.1 新寫法只做到列句號與挑情境，回覆說明「這一步要寫檔，請離開 Plan 模式再說一次」，不卡住也不跳過停點。",
+      "4. **Given** 使用者說「做到 Studio」，**When** AI 跑剪好看，**Then** ② ③ 不停（停點紀錄寫「略過」、回報有 `⏭ 停點 ② 略過：…`），停在 ④。",
+      "",
+      "---"
+    ]
+  },
+  {
+    "id": "item-16665",
+    "outcome": "the preflight requires `packages/odf-core` to match the tag version and the publish step publishes `@usejunior/odf-core` after `docx-core` and before `docx-mcp`",
+    "context": [
+      "",
+      "#### Scenario: [ORP-01] Suite tag publishes odf-core with the suite",
+      "- **WHEN** a `v*.*.*` release tag is pushed",
+      "- **THEN** the preflight requires `packages/odf-core` to match the tag version and the publish step publishes `@usejunior/odf-core` after `docx-core` and before `docx-mcp`",
+      "",
+      "#### Scenario: [ORP-02] Production installs get ODF support out of the box",
+      "- **WHEN** the published `@usejunior/docx-mcp` (or the `@usejunior/safe-docx` wrapper) is installed from npm"
+    ]
+  },
+  {
+    "id": "item-16867",
+    "outcome": "诊断包里有那行原文和「有一条授权链接还没过期」，没有 device_code",
+    "context": [
+      "",
+      "#### Scenario: 生成诊断包",
+      "- **WHEN** 有一条导入失败，告警日志里有它的原文，kv 里有一条待用的授权链接",
+      "- **THEN** 诊断包里有那行原文和「有一条授权链接还没过期」，没有 device_code",
+      ""
+    ]
+  },
+  {
+    "id": "item-8862",
+    "outcome": "the score SHALL be treated as curated display metadata rather than runtime benchmark history",
+    "context": [
+      "- **GIVEN** a built-in model definition is maintained in the static model catalog",
+      "- **WHEN** the model config is exposed to selectors or settings views",
+      "- **THEN** the model MAY include a recommendation score as part of its metadata",
+      "- **AND** the score SHALL be treated as curated display metadata rather than runtime benchmark history",
+      "",
+      "### Requirement: Unified Model Display Ordering",
+      "The system SHALL apply one shared ordering strategy across model selectors, settings model lists, and runtime selectable model collections."
+    ]
+  },
+  {
+    "id": "item-1403",
+    "outcome": "it clearly shows the disconnected/degraded state rather than stale \"last known good\" data presented as current",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** the device is actively connected to its Border, **When** the user opens the Dashboard, **Then** it shows the connection as healthy along with this device's identity and enrollment scope.",
+      "2. **Given** the device has lost its connection to the Border, **When** the user opens the Dashboard, **Then** it clearly shows the disconnected/degraded state rather than stale \"last known good\" data presented as current.",
+      "3. **Given** there are unread messages and/or pending approvals, **When** the user opens the Dashboard, **Then** it shows accurate counts for each, and following through from the Dashboard reaches the same detail already available in the Feed/Approvals tabs.",
+      "",
+      "---"
+    ]
+  },
+  {
+    "id": "item-1453",
+    "outcome": "the moved node does",
+    "context": [
+      "2. **Given** a node has been moved, **When** the 30-second poll refreshes, **Then** it does not",
+      "   snap back — and this is the case most likely to regress, because `updateOrgChart` repaints on",
+      "   every poll.",
+      "3. **Given** a node has been moved, **When** a new member enrolls, **Then** the moved node does",
+      "   not shift and the new member is appended without disturbing it (072's FR-034b).",
+      "4. **Given** a node is dragged, **When** the pointer moves, **Then** the camera does not orbit —",
+      "   drag and orbit must not fight over the same gesture."
+    ]
+  },
+  {
+    "id": "item-7813",
+    "outcome": "point selection SHALL test its painted pixels within the existing geometry bounds, allowing transparent margins and holes to pass through to lower elements",
+    "context": [
+      "",
+      "#### Scenario: Select painted SVG parts through transparent regions",
+      "- **WHEN** an already-loaded editable SVG part overlaps another canvas element",
+      "- **THEN** point selection SHALL test its painted pixels within the existing geometry bounds, allowing transparent margins and holes to pass through to lower elements",
+      "- **AND** sampling SHALL account for movement, scale, rotation, frame letterboxing and a small screen-space allowance for thin marks",
+      "- **AND** cached pixel data SHALL be bounded, reused across pointer movement, and invalidated when the displayed source changes",
+      "- **AND** no additional source request, SVG injection, original-media mutation or persistent hit-mask field SHALL be required"
+    ]
+  },
+  {
+    "id": "item-12801",
+    "outcome": "the error message SHALL include the requested skill name",
+    "context": [
+      "",
+      "- **WHEN** `Init()` is called with a skill name that does not exist",
+      "- **THEN** it SHALL return an error indicating the skill was not found",
+      "- **AND** the error message SHALL include the requested skill name",
+      "",
+      "#### Scenario: Idempotent execution",
+      ""
+    ]
+  },
+  {
+    "id": "item-6391",
+    "outcome": "the figures update without reloading the page, the time of the last update is shown, and changing numbers show their trend since the screen was opened",
+    "context": [
+      "",
+      "1. **Given** the new interface is turned on and the user is signed in, **When** the Overview opens, **Then** all 18 overview metrics are shown with value, unit and status, and any metric that is not ok is placed before the ok ones.",
+      "2. **Given** a metric is a warning, critical or unavailable, **When** it is shown, **Then** its status is conveyed by text and an icon as well as color, and an unavailable metric shows the reason given by the API.",
+      "3. **Given** the Overview stays open, **When** the refresh interval passes, **Then** the figures update without reloading the page, the time of the last update is shown, and changing numbers show their trend since the screen was opened.",
+      "4. **Given** the data source stops answering, **When** a refresh fails, **Then** the last figures stay visible, are marked as out of date with the time of the last successful update, and the screen recovers by itself when the source answers again.",
+      "5. **Given** the new interface is turned off, **When** a user goes to its address, **Then** they are told it is not enabled and pointed to the existing pages.",
+      ""
+    ]
+  },
+  {
+    "id": "item-13518",
+    "outcome": "it SHALL have `EnterX` and `LeaveX` methods for each node type",
+    "context": [
+      "#### Scenario: EnterLeave visitor interface",
+      "",
+      "- **WHEN** an `EnterLeaveVisitor` interface is defined",
+      "- **THEN** it SHALL have `EnterX` and `LeaveX` methods for each node type",
+      "- **AND** `EnterX` SHALL be called before visiting children",
+      "- **AND** `LeaveX` SHALL be called after visiting children",
+      ""
+    ]
+  },
+  {
+    "id": "item-14217",
+    "outcome": "the second party's block SHALL start in the second column, its long name wrapping inside it",
+    "context": [
+      "- **GIVEN** the signature table built with `--require-pdf` as `none`, `outer` and `all`",
+      "- **WHEN** each first page is rendered",
+      "- **THEN** the `none` page SHALL show no dark run taller than a line of text or wider than a column, while the `outer` and `all` pages show runs spanning the table",
+      "- **AND** the second party's block SHALL start in the second column, its long name wrapping inside it",
+      ""
+    ]
+  },
+  {
+    "id": "item-1624",
+    "outcome": "CI fails and names the stale entry",
+    "context": [
+      "",
+      "1. **Given** the committed suite manifest and test directories, **When** matrix generation runs, **Then** both sets match exactly and contain 14 entries.",
+      "2. **Given** a fifteenth suite directory is added without manifest metadata, **When** the gate runs, **Then** CI fails before executing an incomplete matrix.",
+      "3. **Given** a suite is removed while its manifest entry remains, **When** the gate runs, **Then** CI fails and names the stale entry.",
+      "4. **Given** live credentials are unavailable in pull-request CI, **When** offline contracts pass, **Then** the job succeeds while visibly reporting `NEEDS_LIVE_CREDENTIALS`.",
+      "",
+      "---"
+    ]
+  },
+  {
+    "id": "item-12534",
+    "outcome": "the adjustment SHALL be done lazily or via offset transform",
+    "context": [
+      "- **WHEN** reusing nodes after an edit",
+      "- **THEN** nodes before the edit SHALL have unchanged offsets",
+      "- **AND** nodes after the edit SHALL have offsets adjusted by (newLen - oldLen)",
+      "- **AND** the adjustment SHALL be done lazily or via offset transform",
+      "",
+      "### Requirement: Diff-Based Edit Detection",
+      ""
+    ]
+  },
+  {
+    "id": "item-14506",
+    "outcome": "a table with no rows that holds a range boundary (a `w:bookmarkStart`, comment or move range marker) SHALL instead be refused with a typed `emptyTable` diagnostic before returning a DOCX, so no range is left unbalanced",
+    "context": [
+      "- **GIVEN** a main-body table with no `w:tr` present in only one of the documents, beside an ordinary body edit",
+      "- **WHEN** the documents are compared",
+      "- **THEN** the comparison SHALL return a DOCX without that table, with the body edit tracked",
+      "- **AND** a table with no rows that holds a range boundary (a `w:bookmarkStart`, comment or move range marker) SHALL instead be refused with a typed `emptyTable` diagnostic before returning a DOCX, so no range is left unbalanced",
+      "- **AND** `unrepresentedChanges` SHALL hold one entry with `scope: 'table'`, `kind` `added` (revised only) or `removed` (original only), `table.index`, the table's document-order ordinal among the `w:tbl` elements of the document that holds it, and `sectionIndex`, the section holding it in that same document",
+      "- **AND** `formatUnrepresentedChangeWarnings` SHALL say that Accept All (added) or Reject All (removed) lacks the table",
+      "- **AND** apart from that table, accept-all SHALL project to the revised document and reject-all to the original document, and the emitted document SHALL validate against the vendored Transitional schema"
+    ]
+  },
+  {
+    "id": "item-12212",
+    "outcome": "they SHALL understand the archiving workflow and `--skip-specs` flag",
+    "context": [
+      "#### Scenario: User learns archive command",
+      "",
+      "- **WHEN** a user reads the archive command documentation",
+      "- **THEN** they SHALL understand the archiving workflow and `--skip-specs` flag",
+      "  usage",
+      "",
+      "#### Scenario: User learns view command options"
+    ]
+  },
+  {
+    "id": "item-12055",
+    "outcome": "error if CLI missing/unauthenticated",
+    "context": [
+      "",
+      "#### Scenario: Check",
+      "",
+      "- THEN error if CLI missing/unauthenticated",
+      "",
+      "### Requirement: Git Worktree Isolation",
+      ""
+    ]
+  },
+  {
+    "id": "item-11740",
+    "outcome": "the system lists each spec with \"create\" or \"update\" status",
+    "context": [
+      "#### Scenario: Display specs to be updated",
+      "",
+      "- **WHEN** spec updates are prepared",
+      "- **THEN** the system lists each spec with \"create\" or \"update\" status",
+      "",
+      "#### Scenario: Display operation counts per spec",
+      ""
+    ]
+  },
+  {
+    "id": "item-15079",
+    "outcome": "a retyped paragraph whose `w:ind` sets both `w:firstLine` and `w:hanging` SHALL not be written in a tag, and the pull SHALL report its formatting",
+    "context": [
+      "- **GIVEN** created documents whose `{% paragraph-layout %}` paragraphs carry `indent-first`, edited in Word to retype all of one paragraph's words and to change a word of another",
+      "- **WHEN** each edit is pulled and the pulled source is created again",
+      "- **THEN** the retyped paragraph SHALL be written in a tag with the same `indent-first` (and `indent-left` where it had one), the edited one SHALL keep its tag, each pull SHALL be complete, and the rebuilt document SHALL carry the same `w:firstLine`",
+      "- **AND** a retyped paragraph whose `w:ind` sets both `w:firstLine` and `w:hanging` SHALL not be written in a tag, and the pull SHALL report its formatting",
+      "",
+      "### Requirement: Hash-pinned DOCX sources have a complete compact Markdoc projection",
+      ""
+    ]
+  },
+  {
+    "id": "item-11353",
+    "outcome": "se abre Letras de la canción actual",
+    "context": [
+      "",
+      "**Escenarios de aceptación**:",
+      "",
+      "1. **Dado** Reproduciendo, **cuando** toco la carátula o el botón «Letra», **entonces** se abre Letras de la canción actual.",
+      "2. **Dado** una letra con tiempos, **cuando** la canción avanza, **entonces** la línea actual se resalta y la lista se desplaza para mantenerla a la vista.",
+      "3. **Dado** una letra sin tiempos, **entonces** la veo como texto que se desplaza a mano, sin resaltado ni desfase.",
+      "4. **Dado** que la letra no estaba guardada pero hay un `.lrc` con el mismo nombre del audio en la carpeta elegida, **cuando** abro Letras, **entonces** se muestra y queda guardada en la app."
+    ]
+  },
+  {
+    "id": "item-14689",
+    "outcome": "the section SHALL keep a live reference for that role in both projections, to a part whose content is a tracked deletion: accept-all shows it blank and reject-all shows the original story",
+    "context": [
+      "- **GIVEN** an original DOCX whose surviving section selects a header or footer role that the revised section no longer selects",
+      "- **WHEN** the pair is successfully compared in place",
+      "- **THEN** no `w:sectPrChange/w:sectPr` snapshot SHALL contain `w:headerReference` or `w:footerReference`, because that snapshot is `CT_SectPrBase`",
+      "- **AND** the section SHALL keep a live reference for that role in both projections, to a part whose content is a tracked deletion: accept-all shows it blank and reject-all shows the original story",
+      "- **AND** the dropped slot SHALL NOT appear in `unrepresentedChanges`",
+      ""
+    ]
+  },
+  {
+    "id": "item-7987",
+    "outcome": "its result is not inserted into the normal whiteboard",
+    "context": [
+      "#### Scenario: Task finishes after mode switch",
+      "",
+      "- **WHEN** a workflow generation task completes while normal mode is active",
+      "- **THEN** its result is not inserted into the normal whiteboard",
+      "- **AND** it is restored in the originating workflow Frame",
+      "",
+      "### Requirement: Safe node deletion"
+    ]
+  },
+  {
+    "id": "item-2472",
+    "outcome": "`dispatch result` stores a truncated, allow-listed record and flags `truncated`",
+    "context": [
+      "",
+      "### US2 - Subagents run isolated and bounded (P1)",
+      "1. Given a prepared wave, When the host launches `sm-implement` for package P, Then it runs in P's worktree, writes only `owned_paths`, and its final message is one PhaseResult block.",
+      "2. Given a result larger than the cap, Then `dispatch result` stores a truncated, allow-listed record and flags `truncated`.",
+      "3. Given a subagent writes outside `owned_paths` or touches `state.json`, Then hookd denies (block mode) or logs (audit mode), with the `agent_key` in the decision.",
+      "",
+      "### US3 - Results, tokens and review are traceable (P1)"
+    ]
+  },
+  {
+    "id": "item-8052",
+    "outcome": "SHALL NOT silently discard the selected value and report full capability support",
+    "context": [
+      "- **GIVEN** a field has no final consumer in the selected adapter or channel",
+      "- **WHEN** the user explicitly supplies that field",
+      "- **THEN** validation SHALL report the concrete limitation",
+      "- **AND** SHALL NOT silently discard the selected value and report full capability support",
+      "",
+      "### Requirement: Model Scoped Parameter Persistence",
+      ""
+    ]
+  },
+  {
+    "id": "item-13478",
+    "outcome": "validation SHALL NOT report duplicate requirement errors",
+    "context": [
+      "",
+      "- **WHEN** a change adds a requirement named \"X\" to capability A (new spec)",
+      "- **AND** adds a requirement named \"X\" to capability B (new spec)",
+      "- **THEN** validation SHALL NOT report duplicate requirement errors",
+      "- **AND** each addition SHALL be validated independently",
+      "",
+      "### Requirement: Tasks File Validation"
+    ]
+  },
+  {
+    "id": "item-1859",
+    "outcome": "the same catalog data is used",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** the catalog, **When** validated, **Then** every installer component (110 at baseline) and every deployable skill (238 at baseline) has: name, category, plain-language description, kind, supported platforms, prerequisites, settings fields with secret classification, an estimated tool count, read/write posture, related skills and MCPs, member-profile mapping, and documentation links. At least one link is NetClaw documentation. Vendor and upstream links are included wherever they exist; otherwise an explicit reason is recorded.",
+      "2. **Given** a component, **When** shown in the wizard, returned by an assistant tool or listed by the TUI, **Then** the same catalog data is used.",
+      "3. **Given** CI, **When** metadata is missing, malformed or joined to an unknown ID, **Then** the change is rejected. A scheduled link check reports dead links without blocking unrelated work.",
+      "4. **Given** the known join mismatches (card IDs versus installer IDs, and the duplicate Catalyst Center field declarations), **When** the catalog is built, **Then** each is resolved by an explicit, documented mapping.",
+      ""
+    ]
+  },
+  {
+    "id": "item-2901",
+    "outcome": "the queue keeps workflow execution boundaries separate",
+    "context": [
+      "1. Given an accepted workflow execution command, when the command processor runs inside an agent mailbox, then a scheduler work item is recorded for that workflow execution.",
+      "2. Given multiple commands for the same workflow execution, when they are processed, then scheduler work preserves enqueue order.",
+      "3. Given duplicate scheduler work item IDs, when they are enqueued directly into the queue, then the queue remains idempotent.",
+      "4. Given one workflow has queued work, when another workflow is queried or dequeued, then the queue keeps workflow execution boundaries separate.",
+      "",
+      "## Requirements",
+      ""
+    ]
+  },
+  {
+    "id": "item-4873",
+    "outcome": "a visible icon/count and intervention label show the problem alongside its truthful lifecycle status",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a Running run with a blocking incident, **When** its list row or viewer is displayed, **Then** a visible icon/count and intervention label show the problem alongside its truthful lifecycle status.",
+      "2. **Given** matching runs beyond the first page, **When** incident filtering is applied, **Then** the whole authorized result set is filtered before pagination.",
+      "3. **Given** a healthy run or only resolved incidents, **When** displayed, **Then** no current blocking/danger cue is shown; historical incidents remain discoverable.",
+      "4. **Given** incident data is unavailable through permission or loading failure, **When** displayed, **Then** the UI explains unavailable evidence rather than reporting zero incidents."
+    ]
+  },
+  {
+    "id": "item-0982",
+    "outcome": "they find an entry for it",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a server is registered in `config/openclaw.json` or vendored under `mcp-servers/`, **When** a reader searches the README's MCP Servers table or `mcp-servers/README.md`, **Then** they find a row for it.",
+      "2. **Given** a skill directory exists under `workspace/skills/`, **When** a reader searches the README's Skills section, **Then** they find an entry for it.",
+      "3. **Given** a reader searches specifically for \"Azure\", \"Batfish\", \"GitLab\", or \"NetFlow\"/\"IPFIX\" in the README, **Then** they find each one documented as an existing, shipped capability (not absent, and not described as new/upcoming).",
+      "",
+      "---"
+    ]
+  },
+  {
+    "id": "item-9716",
+    "outcome": "help renders and exits 0",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** Specrew + `pwsh` installed and wrappers on `PATH` on Ubuntu, **When** the user runs `specrew version`, **Then** it prints the same version as the module command and exits 0.",
+      "2. **Given** the same setup on macOS, **When** the user runs `specrew start --help`, **Then** help renders and exits 0.",
+      "3. **Given** a wrapper invoked via a symlink from a user bin directory, **When** it runs, **Then** it resolves the real module root and works.",
+      "4. **Given** an argument containing spaces/quotes (e.g. a project path `My Project`), **When** passed to a wrapper, **Then** it reaches the PowerShell command unchanged.",
+      "5. **Given** `pwsh` is not on `PATH`, **When** a wrapper runs, **Then** it exits non-zero with a clear \"PowerShell Core (pwsh) is required\" message plus an install hint."
+    ]
+  },
+  {
+    "id": "item-10466",
+    "outcome": "the image is built on that runner (the local runner or a runner machine), with the same provenance and SBOM as on GitHub's machines. A runner whose architecture differs from the target's is refused at design",
+    "context": [
+      "",
+      "1. **Given** an Ubuntu or Debian machine the user can reach over SSH with sudo, **When** the user adds it as a runner machine, **Then** OpsCrew shows its host plan (the deploy user, Docker, and one runner per environment that uses it) and applies it only after its hash is approved.",
+      "2. **Given** an environment whose runner is that machine, **When** a deploy runs, **Then** the deploy job runs on the runner machine and reaches the environment's server over SSH from there. GitHub's machines never connect to the server.",
+      "3. **Given** an environment that builds on its runner, **When** a commit lands, **Then** the image is built on that runner (the local runner or a runner machine), with the same provenance and SBOM as on GitHub's machines. A runner whose architecture differs from the target's is refused at design.",
+      "4. **Given** a runner machine several environments use, **When** one environment is destroyed, **Then** only that environment's runner on it is removed. The machine is removed only by its own command, and only when no environment uses it.",
+      "",
+      "### Edge Cases"
+    ]
+  },
+  {
+    "id": "item-6887",
+    "outcome": "the panel SHALL show available image dimensions and prompt",
+    "context": [
+      "#### Scenario: Image has no generation record",
+      "",
+      "- **WHEN** the user opens details for an uploaded image or an image whose original generation record is unavailable",
+      "- **THEN** the panel SHALL show available image dimensions and prompt",
+      "- **AND** missing generation fields SHALL be labeled as unrecorded without inferring a model or timestamp",
+      "",
+      "#### Scenario: Task lookup fails"
+    ]
+  },
+  {
+    "id": "item-9265",
+    "outcome": "any reintroduction of `[System.IO.Path]::GetFullPath($ProjectPath)` against an unresolved relative path is reported as a finding by the same scan",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** an integration test sets `[Environment]::CurrentDirectory` to a temporary unrelated directory and the PowerShell location to a Specrew-managed project, **When** each entry-point script runs with `-ProjectPath '.'`, **Then** the script proceeds past the bootstrap check or info reporting without error.",
+      "2. **Given** the audit list of `[System.IO.Path]::GetFullPath` call sites that should not exist, **When** a static scan runs, **Then** any reintroduction of `[System.IO.Path]::GetFullPath($ProjectPath)` against an unresolved relative path is reported as a finding by the same scan.",
+      "",
+      "---",
+      ""
+    ]
+  },
+  {
+    "id": "item-0763",
+    "outcome": "the system confirms connectivity to the IP Fabric MCP endpoint",
+    "context": [
+      "1. **Given** running install.sh, **When** installer reaches IP Fabric step and user selects yes, **Then** the system prompts for host URL and API token and configures the MCP",
+      "2. **Given** an existing NetClaw installation, **When** user runs ipfabric-enable.sh, **Then** the system adds IP Fabric MCP configuration and reloads",
+      "3. **Given** credentials not available at install time, **When** user skips credential entry, **Then** the system configures MCP with placeholder variables for later configuration",
+      "4. **Given** configured credentials, **When** user verifies connection, **Then** the system confirms connectivity to the IP Fabric MCP endpoint",
+      "",
+      "---",
+      ""
+    ]
+  },
+  {
+    "id": "item-9214",
+    "outcome": "it activates a dedicated specialist review lens or equivalent focused review pass for those defect classes rather than leaving them to generic review only",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a feature whose risk profile materially includes idempotency, concurrency, or retry correctness, **When** Specrew records the quality plan, **Then** it activates a dedicated specialist review lens or equivalent focused review pass for those defect classes rather than leaving them to generic review only.",
+      "2. **Given** a feature that materially touches security-sensitive data, unsafe inputs, dependency risk, or operational failure handling, **When** Specrew records the quality plan, **Then** it activates the corresponding specialist review expectations for security, package health, and failure semantics.",
+      "3. **Given** a feature whose stack or architecture does not materially justify a given specialist bug-hunter lens, **When** Specrew records the quality plan, **Then** it marks that lens as not applicable with an explicit rationale rather than forcing irrelevant specialist review.",
+      "4. **Given** a required bug-hunter review lens is activated, **When** Specrew executes that lens, **Then** it walks the referenced versioned checklist line-by-line and records row-level status or findings rather than relying on an unstructured generic review pass."
+    ]
+  },
+  {
+    "id": "item-11503",
+    "outcome": "la operación se rechaza",
+    "context": [
+      "1. **Given** Producción marcó un pedido como `Listo para entregar`, **When** Ventas consulta los pedidos, **Then** puede identificar el pedido sin depender de un mecanismo de aviso específico.",
+      "2. **Given** un pedido listo para entregar, **When** Ventas registra una entrega parcial con fecha y cantidad, **Then** el movimiento se conserva y el pedido permanece pendiente hasta completar las piezas netas.",
+      "3. **Given** que las entregas netas completan la cantidad pedida, **When** se registra la entrega que completa el pedido, **Then** el estado pasa a `Entregado` y la fecha de entrega completa corresponde a ese movimiento.",
+      "4. **Given** un pedido que no está `Listo para entregar`, **When** se intenta registrar una entrega, **Then** la operación se rechaza.",
+      "",
+      "### Edge Cases",
+      ""
+    ]
+  },
+  {
+    "id": "item-7902",
+    "outcome": "系统 SHALL 显示可理解的错误",
+    "context": [
+      "#### Scenario: 获取失败",
+      "",
+      "- **WHEN** pricing 请求超时、返回非法结构或认证失败",
+      "- **THEN** 系统 SHALL 显示可理解的错误",
+      "- **AND** SHALL 保留已有模型列表，不清空配置",
+      ""
+    ]
+  },
+  {
+    "id": "item-3056",
+    "outcome": "inline scheduler drainage exposes those services to the activity execution context",
+    "context": [
+      "",
+      "## Scenarios & Tests",
+      "",
+      "1. Given a workflow starts from an HTTP request or other in-process caller, when the caller supplies request-affine execution services to the in-process agent, then inline scheduler drainage exposes those services to the activity execution context.",
+      "2. Given a workflow starts without request-affine services, when scheduler work drains, then activity invocation continues to create an internal runtime scope as before.",
+      "3. Given execution is resumed asynchronously after a durable boundary, when no request-affine services are supplied, then request-bound services are not fabricated or restored from durable command state.",
+      ""
+    ]
+  },
+  {
+    "id": "item-3326",
+    "outcome": "it uses explicit state transfer and cannot request the globally latest node result",
+    "context": [
+      "4. **Given** a required result binding, **When** its producer is absent on any path to the consumer,",
+      "   **Then** publication rejects the binding rather than supplying `null`, a default, or a stale value.",
+      "5. **Given** repeated execution of one node in a cycle, **When** a later invocation needs prior data,",
+      "   **Then** it uses explicit state transfer and cannot request the globally latest node result.",
+      "6. **Given** parallel loop iterations that finish out of order, **When** their results are collected,",
+      "   **Then** collection order follows stable input/iteration identity rather than completion timing.",
+      ""
+    ]
+  },
+  {
+    "id": "item-8503",
+    "outcome": "the taskbar SHALL offer the follow switch, close action and close-mode menu",
+    "context": [
+      "",
+      "- **GIVEN** a generated image, video or text target is bound to the AI input bar",
+      "- **WHEN** the target controls are shown",
+      "- **THEN** the taskbar SHALL offer the follow switch, close action and close-mode menu",
+      "- **AND** all labels SHALL describe the selected target type as an image, video or text context",
+      "",
+      "#### Scenario: Disable taskbar follow and keep the target as context"
+    ]
+  },
+  {
+    "id": "item-8641",
+    "outcome": "it SHALL show a video model selector for the Skill's media generation",
+    "context": [
+      "- **AND** the selected Skill is classified as video output",
+      "- **WHEN** the input bar renders",
+      "- **THEN** it SHALL keep the text model selector for Agent analysis",
+      "- **AND** it SHALL show a video model selector for the Skill's media generation",
+      "",
+      "#### Scenario: Audio Skill selected",
+      "- **GIVEN** the user is in Agent mode"
+    ]
+  },
+  {
+    "id": "item-1320",
+    "outcome": "NetClaw states this is RIPE's",
+    "context": [
+      "",
+      "1. **Given** an ASN, **When** routing status is requested, **Then** NetClaw returns announced prefixes and",
+      "   an AS overview (holder, allocation status).",
+      "2. **Given** a prefix with low visibility, **When** reported, **Then** NetClaw states this is **RIPE's",
+      "   collector view** and that low visibility has legitimate explanations — it MUST NOT be presented as a",
+      "   route leak or a fault.",
+      "3. **Given** an AS announcing nothing, **When** queried, **Then** NetClaw reports **no announcements"
+    ]
+  },
+  {
+    "id": "item-4896",
+    "outcome": "the existing validation failure is preserved",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a valid existing continuation token, **When** a Coalesced page request resumes with its matching query binding, **Then** it continues under the existing opaque-token contract.",
+      "2. **Given** a malformed or query-mismatched continuation, **When** a request is made, **Then** the existing validation failure is preserved.",
+      "3. **Given** cancellation while an inner page read is pending, **When** the request token is cancelled, **Then** cancellation propagates; no successful partial page or continuation is produced.",
+      "4. **Given** a runtime-store page is empty and carries a non-null continuation, **When** the page is constructed, **Then** the existing `RuntimeStorePage<T>` validation rejects it; an empty terminal page marks the inner source exhausted.",
+      ""
+    ]
+  },
+  {
+    "id": "item-3315",
+    "outcome": "the host fails clearly instead of advertising partial support",
+    "context": [
+      "1. **Given** a store contract scenario, **When** it is executed on all four providers, **Then** observable results and domain-level failure classifications agree.",
+      "2. **Given** state written before disposal, **When** a new store instance reconnects to the same persistent database, **Then** the state and its required revision, uniqueness, ownership, and idempotency information remain correct.",
+      "3. **Given** a provider-specific limitation, **When** the host advertises a capability, **Then** a tested executable path exists for that capability on that provider.",
+      "4. **Given** a provider that cannot satisfy a required store contract, **When** composition is validated, **Then** the host fails clearly instead of advertising partial support.",
+      "",
+      "---",
+      ""
+    ]
+  },
+  {
+    "id": "item-13775",
+    "outcome": "its `correlationStatus` is set to `Deleted`",
+    "context": [
+      "#### Scenario: Status for deleted content",
+      "",
+      "- **WHEN** an atom exists only in the original document",
+      "- **THEN** its `correlationStatus` is set to `Deleted`",
+      "",
+      "#### Scenario: Status for moved source content",
+      ""
+    ]
+  },
+  {
+    "id": "item-16022",
+    "outcome": "the error message contains `TEXT_NOT_FOUND`",
+    "context": [
+      "",
+      "#### Scenario: [GDC-19] TEXT_NOT_FOUND error",
+      "- **WHEN** `replaceText` is called with text not present in the paragraph",
+      "- **THEN** the error message contains `TEXT_NOT_FOUND`",
+      "",
+      "#### Scenario: [GDC-20] NOT_FOUND for invalid document",
+      "- **WHEN** `GoogleDocsDocument.load` is called with a nonexistent document ID"
+    ]
+  },
+  {
+    "id": "item-1885",
+    "outcome": "the channel remains incomplete with an actionable next step. A guide link alone is not successful configuration",
+    "context": [
+      "",
+      "1. **Given** Slack, Teams, Discord, Webex or Twilio, **when** onboarding starts, **then** the operator receives the correct runtime/version-specific app or bot instructions, minimum permissions, account identifiers, access choices and transport requirements instead of only a credential prompt.",
+      "2. **Given** another documented channel, **when** selected, **then** the same guided contract covers its actual authentication method: token, account login, pairing, browser consent, client identity, certificates or an explicitly reviewed native setup handoff as appropriate.",
+      "3. **Given** required tenant/admin approval or a separate service, **when** it is unavailable, **then** the channel remains incomplete with an actionable next step. A guide link alone is not successful configuration.",
+      "4. **Given** credentials for another claw exist on the host, **when** configuring this Border, **then** those credentials are neither borrowed nor exposed; secret entry stays in native inputs and the selected installation's private storage.",
+      "5. **Given** onboarding is cancelled or fails halfway, **when** resumed, **then** verified completed steps remain attributable and unknown external outcomes are reconciled before any retry.",
+      "6. **Given** a native handoff is required, **when** it finishes, **then** the installer reads back and verifies the selected installation's resulting configuration; a successful exit or dismissed prompt alone is insufficient."
+    ]
+  },
+  {
+    "id": "item-17166",
+    "outcome": "o job contém o `EpisodeRatingKey` do item alterado",
+    "context": [
+      "- **WHEN** o `PlexWebSocketListener` processa o evento",
+      "- **THEN** o sistema aplica um debounce de 5 segundos (espera sem novos eventos)",
+      "- **THEN** após o debounce, um job de sync é enfileirado com `SyncMode.Episode`",
+      "- **THEN** o job contém o `EpisodeRatingKey` do item alterado",
+      "- **THEN** apenas o episódio específico é processado (marker detection + DB update)",
+      "",
+      "#### Scenario: Deleted item processing (state=9)"
+    ]
+  },
+  {
+    "id": "item-13223",
+    "outcome": "it creates `AGENTS.md` file in the project root",
+    "context": [
+      "#### Scenario: Create Kimi instruction file",
+      "",
+      "- WHEN the Kimi provider initializes",
+      "- THEN it creates `AGENTS.md` file in the project root",
+      "- AND the file contains Kimi-specific instructions for working with Spectr",
+      "",
+      "### Requirement: Kimi Slash Commands"
+    ]
+  },
+  {
+    "id": "item-12865",
+    "outcome": "remaining nodes SHALL NOT be visited",
+    "context": [
+      "",
+      "- **WHEN** a match is found",
+      "- **THEN** FindFirst SHALL stop traversal immediately",
+      "- **AND** remaining nodes SHALL NOT be visited",
+      "- **AND** this enables efficient early termination",
+      "",
+      "### Requirement: Type-Safe Find Functions"
+    ]
+  },
+  {
+    "id": "item-3414",
+    "outcome": "a clearly labelled recent-draft chooser shows up to eight choices, names and stable identities, plus Browse all; it never infers uniqueness from the displayed window",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** the complete authorized collection contains exactly one editable current-draft candidate, **When** the author chooses Continue editing, **Then** that exact definition opens with its current draft.",
+      "2. **Given** multiple candidates exist, **When** the author chooses Continue editing, **Then** a clearly labelled recent-draft chooser shows up to eight choices, names and stable identities, plus Browse all; it never infers uniqueness from the displayed window.",
+      "3. **Given** discovery succeeds with no current drafts, **When** Continue editing is used, **Then** an honest empty state offers appropriate create/browse recovery.",
+      "4. **Given** discovery fails or is denied, **When** Continue editing is used, **Then** it shows an unavailable/permission outcome and recovery instead of saying there are no drafts.",
+      "5. **Given** a chosen draft disappears or becomes inaccessible before opening, **When** its editor loads, **Then** the exact selected definition stays explicit and recovery is offered without opening another draft or silently creating one."
+    ]
+  },
+  {
+    "id": "item-4294",
+    "outcome": "exactly one equivalent request is committed for the child",
+    "context": [
+      "",
+      "1. **Given** a running parent workflow with an active waited dispatch whose propagation policy is enabled, **When** the owning activity execution is cancelled by subtree teardown, **Then** the matching child workflow receives a deterministic cancellation request.",
+      "2. **Given** the same cancellation checkpoint is replayed, **When** the checkpoint is enriched again, **Then** the committed cancellation responsibility remains equivalent and no duplicate child cancellation is created.",
+      "3. **Given** both the parent workflow and the owning activity execution are cancelled in one checkpoint, **When** cancellation responsibilities are derived, **Then** exactly one equivalent request is committed for the child.",
+      "",
+      "---",
+      ""
+    ]
+  },
+  {
+    "id": "item-4641",
+    "outcome": "it proceeds: the agreement rule is containment, not equality",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a host selecting `PostgreSql`, **When** a command asks for `Sqlite`, **Then** the run exits 3 with code `provider-disagreement`, names the key and the selected option, and writes nothing — including for `script`, whose own SQLite refusal (ADR 0076 D5) would otherwise answer a different question.",
+      "2. **Given** a host selecting `PostgreSql,Sqlite`, **When** a command asks for `Sqlite`, **Then** it proceeds: the agreement rule is containment, not equality.",
+      "3. **Given** a host that sets no such key, **When** any command runs, **Then** nothing about the capability is compared and the per-feature check behaves exactly as it did before.",
+      "4. **Given** a host whose per-feature configuration also disagrees, **When** a command runs, **Then** one refusal lists both offender sources rather than the first one found.",
+      ""
+    ]
+  },
+  {
+    "id": "item-16303",
+    "outcome": "the emptied list item SHALL be removed after the second step, with a notice carrying the first step's `step_id`",
+    "context": [
+      "- **GIVEN** a batch whose first step leaves a list item holding only whitespace and whose second step inserts a paragraph after that item",
+      "- **WHEN** `batch_edit` is called with `on_empty_numbered_paragraph` `remove_paragraph`",
+      "- **THEN** both steps SHALL succeed",
+      "- **AND** the emptied list item SHALL be removed after the second step, with a notice carrying the first step's `step_id`",
+      "",
+      "#### Scenario: error refuses the whole batch before any step is applied",
+      "- **GIVEN** a batch whose second step leaves a list item holding only whitespace"
+    ]
+  },
+  {
+    "id": "item-6945",
+    "outcome": "opening it SHALL show a workspace for story input, prompt planning, page generation, history, and export actions",
+    "context": [
+      "#### Scenario: Launch the comic strip generator",
+      "- **WHEN** the user opens the toolbox",
+      "- **THEN** the \"连环画生成\" tool SHALL be available as an internal tool",
+      "- **AND** opening it SHALL show a workspace for story input, prompt planning, page generation, history, and export actions",
+      "",
+      "#### Scenario: Keep the tool independent from single-image generation",
+      "- **GIVEN** the user is using the comic strip generator"
+    ]
+  },
+  {
+    "id": "item-16224",
+    "outcome": "explicit format wins over tracked path, which wins over the boolean alias",
+    "context": [
+      "",
+      "#### Scenario: Format compatibility and cache reuse",
+      "- **WHEN** saves select clean, tracked or both using explicit formats or aliases",
+      "- **THEN** explicit format wins over tracked path, which wins over the boolean alias",
+      "- **AND** the default remains both with the existing warning and response fields",
+      "- **AND** repeated saves at the same revision reuse byte-identical artifacts",
+      ""
+    ]
+  },
+  {
+    "id": "item-9442",
+    "outcome": "`.specrew/last-start-prompt.md` frontmatter is updated so `baseline_commit_hash` reflects the current HEAD (the commit that just recorded the boundary transition)",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a Specrew-managed feature in the 'clarify' boundary state, **When** `Invoke-SpecrewBoundaryStateSync` is called at boundary-close to record the clarify boundary, **Then** `.specrew/last-start-prompt.md` frontmatter is updated so `baseline_commit_hash` reflects the current HEAD (the commit that just recorded the boundary transition).",
+      "",
+      "2. **Given** Squad has committed boundary-work changes (e.g., updated `.squad/agents/*/charter.md` at the clarify boundary), **When** the user runs `specrew start` immediately after, **Then** `git diff baseline_commit_hash..HEAD` against watched globs returns empty (no false-positive fires).",
+      ""
+    ]
+  },
+  {
+    "id": "item-4472",
+    "outcome": "the request produces the required authentication or forbidden outcome without mutation",
+    "context": [
+      "1. **Given** an authenticated caller with write permission and a valid document, **When** the caller writes the preference, **Then** the stored document and quoted revision header are returned with the existing success contract.",
+      "2. **Given** a caller whose conditional-write headers do not match the current revision, **When** the caller writes the preference, **Then** the existing precondition-failed contract is returned and the stored document is unchanged.",
+      "3. **Given** a write that violates schema or quota rules, **When** the request is handled, **Then** the existing validation or payload-size error contract is returned.",
+      "4. **Given** an anonymous caller or an authenticated caller without write permission, **When** the caller writes a preference, **Then** the request produces the required authentication or forbidden outcome without mutation.",
+      "",
+      "---",
+      ""
+    ]
+  },
+  {
+    "id": "item-6063",
+    "outcome": "返 401，留登录页显示\"用户名或密码错误\"。",
+    "context": [
+      "2. **Given** `auth.enabled=true` 且 `web_users` 无 enabled 账号，**When** 启动服务，**Then** 启动失败并报清晰错误，提示先跑 `oryxos user add`（不静默裸奔）。",
+      "3. **Given** `auth.enabled=true` 且有 enabled 账号 admin，**When** 浏览器访问 `/admin/`，**Then** 跳 `/admin/login`（登录页）。",
+      "4. **Given** 登录页，**When** 输对账密提交，**Then** `POST /api/v1/auth/login` 返 200 + 设 `oryxos_session` cookie，跳 `/admin/` 加载 SPA。",
+      "5. **Given** 登录页，**When** 输错账密，**Then** 返 401，留登录页显示\"用户名或密码错误\"。",
+      "6. **Given** 账号 `enabled=false`（被禁用），**When** 用该账密登录，**Then** 401（禁用账号登不进）。",
+      "7. **Given** `auth.enabled=true`，**When** 访问 `/api/v1/health`，**Then** 不需认证、正常返回（健康端点免认证）。",
+      "8. **Given** `auth.enabled=true`，**When** 访问 `/api/v1/profiles` 等 REST 端点，**Then** 不需认证、正常返回（REST API 不做认证，后续 API Key 单独 PR）。"
+    ]
+  },
+  {
+    "id": "item-15714",
+    "outcome": "accept-all SHALL equal accept-all of the clean insertion",
+    "context": [
+      "- **THEN** accept-all SHALL keep the inserted row and remove its revision records",
+      "- **AND** reject-all SHALL remove the inserted row",
+      "- **AND** reject-all SHALL equal reject-all of the source",
+      "- **AND** accept-all SHALL equal accept-all of the clean insertion",
+      "",
+      "#### Scenario: [SDX-TABLEROW-05] tracked deletion has inverse projections and valid ranges",
+      "- **GIVEN** an admitted source table with at least two rows and a requested row deletion"
+    ]
+  },
+  {
+    "id": "item-1642",
+    "outcome": "its existing behavior remains available and Jev makes no outbound calls",
+    "context": [
+      "An operator enables Jev during install or afterward, supplies a hosted key or compatible endpoint, and sees a dedicated Science Officer with truthful availability and advisory authority.",
+      "**Independent Test**: Default disabled install makes no inference call; configured advisor reports status without leaking a key.",
+      "**Acceptance Scenarios**:",
+      "1. Given no opt-in, when NetClaw runs, then its existing behavior remains available and Jev makes no outbound calls.",
+      "2. Given explicit setup, when viewing RISK/HUD, then Science Officer is identified as an advisor, not a device executor or conversational frontier model.",
+      "3. Given incompatible endpoint responses, then evaluation is unavailable rather than falsely successful.",
+      ""
+    ]
+  },
+  {
+    "id": "item-1185",
+    "outcome": "a real Face ID prompt appears and a successful scan resolves the approval",
+    "context": [
+      "",
+      "1. **Given** a real iPhone during first enrollment, **When** the app requests a new device identity, **Then** a Secure Enclave-backed key pair is generated (not a software-only fallback) and a self-signed certificate is built from it.",
+      "2. **Given** an existing device identity, **When** the Border sends a challenge nonce, **Then** the app signs it with the Secure Enclave key and the Border accepts the signature.",
+      "3. **Given** a pending Border-triggered approval on a real device with Face ID enrolled, **When** the operator opens the approval, **Then** a real Face ID prompt appears and a successful scan resolves the approval.",
+      "4. **Given** a real device where Face ID authentication fails or is cancelled, **When** the operator retries or dismisses, **Then** the approval remains unresolved and no false-positive approval is recorded.",
+      "",
+      "---"
+    ]
+  },
+  {
+    "id": "item-0952",
+    "outcome": "the existing panel is replaced rather than stacking a duplicate",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a device in the topology, **When** its configuration is requested, **Then** a text panel showing its real running configuration appears near its actor.",
+      "2. **Given** a config panel is already showing for a device, **When** its configuration is requested again, **Then** the existing panel is replaced rather than stacking a duplicate.",
+      "",
+      "---",
+      ""
+    ]
+  },
+  {
+    "id": "item-4444",
+    "outcome": "the normalized-principal requirement fails, the authorization result is challenged as HTTP 401, and no permission resource source or evaluator runs",
+    "context": [
+      "2. **Given** the same endpoints and an authenticated caller without a satisfying grant, **When** the caller requests either endpoint, **Then** both requests return HTTP 403.",
+      "3. **Given** the same endpoints and a caller whose exact, implied, wildcard, or replacement-evaluator grant satisfies the requirement, **When** the caller requests either endpoint, **Then** both requests are authorized.",
+      "4. **Given** a transitional endpoint with an existing public route and action-scoped permission composition, **When** it is routed through the shared authorization path, **Then** its route and effective access behavior remain unchanged.",
+      "5. **Given** an authentication scheme that supplies an authenticated principal containing raw provider claims but no trusted normalized-principal marker, **When** either endpoint is requested, **Then** the normalized-principal requirement fails, the authorization result is challenged as HTTP 401, and no permission resource source or evaluator runs.",
+      "6. **Given** an unregistered runtime authentication type that supplies a forged normalized marker and raw Elsa permission claim, **When** either endpoint is requested, **Then** both return HTTP 401 with zero resource/evaluator calls; **When** a composite principal also contains a trusted normalized identity, **Then** only that identity is visible to resource handlers and evaluators.",
+      "7. **Given** a principal with two trusted normalized identities, including identities with different tenants/providers or disjoint grants, **When** a permission endpoint is requested, **Then** normalization trust fails closed with HTTP 401 and grants are never unioned.",
+      ""
+    ]
+  },
+  {
+    "id": "item-6812",
+    "outcome": "the system SHALL NOT reject that reference solely because of its source-element count, logical width, logical height or logical area",
+    "context": [
+      "",
+      "- **GIVEN** a valid rasterizable canvas reference contains any number of supported source elements or spans any finite positive logical bounds",
+      "- **WHEN** the user submits the prompt",
+      "- **THEN** the system SHALL NOT reject that reference solely because of its source-element count, logical width, logical height or logical area",
+      "- **AND** it SHALL resolve raster references sequentially, with at most one source rasterization active at a time",
+      "- **AND** it SHALL derive a render scale no greater than the existing 2x sampling ceiling from fixed maximum output-pixel and output-edge budgets",
+      "- **AND** an over-budget source SHALL be rasterized by preserving its complete logical bounds and aspect ratio while adaptively downsampling the output"
+    ]
+  },
+  {
+    "id": "item-11417",
+    "outcome": "«Cambiar letra» aparece como hoy",
+    "context": [
+      "**Escenarios de aceptación**:",
+      "",
+      "1. **Dado** una letra de LRCLIB que cumple la regla de DEC-11 y el interruptor apagado, **cuando** abro Letras, **entonces** «Cambiar letra» no se dibuja (ni atenuado ni con aviso) y la letra se sigue mostrando.",
+      "2. **Dado** lo mismo con el interruptor encendido, **cuando** abro Letras, **entonces** «Cambiar letra» aparece como hoy.",
+      "3. **Dado** que Letras está abierta con el interruptor apagado, **cuando** el interruptor se enciende, **entonces** el botón aparece sin cerrar ni recargar la pantalla.",
+      "4. **Dado** el interruptor apagado, **entonces** nunca aparece el aviso «Sin conexión» por «Cambiar letra».",
+      ""
+    ]
+  },
+  {
+    "id": "item-10334",
+    "outcome": "OpsCrew removes it, and",
+    "context": [
+      "4. **Given** the user explicitly opts in to a subdomain, **When** it is applied, **Then** Portainer",
+      "   is served on that subdomain of their Cloudflare domain behind Cloudflare Access, which lets in",
+      "   only the email addresses the user listed, in addition to Portainer's own login.",
+      "5. **Given** Portainer is enabled, **When** the user turns it off, **Then** OpsCrew removes it, and",
+      "   its stored data only after a typed confirmation.",
+      "",
+      "### Edge Cases"
+    ]
+  },
+  {
+    "id": "item-2988",
+    "outcome": "no outbox item is recorded and no post-commit delivery is attempted",
+    "context": [
+      "1. Given a checkpoint commit with post-commit intents, when checkpoint persistence succeeds, then all intents are saved as pending outbox items before any delivery is attempted.",
+      "2. Given post-commit dispatch succeeds, then the outbox item records a delivered result after delivery.",
+      "3. Given post-commit dispatch fails, then the failed item records a final failure before the committer reports the dispatch exception.",
+      "4. Given checkpoint persistence is skipped or fails, then no outbox item is recorded and no post-commit delivery is attempted.",
+      "5. Given pending outbox recording fails after checkpoint persistence succeeds, then immediate dispatch does not start because the recovery record boundary was not established.",
+      "",
+      "## Requirements"
+    ]
+  },
+  {
+    "id": "item-2407",
+    "outcome": "the inventory has a row and the output completes the word",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a product description with a clipped adjective that no lexicon row names, **When** the agent edits, **Then** the inventory has a row and the output completes the word.",
+      "2. **Given** a chat line, a UI label or a formal sentence where the single syllable is complete (V20 **Không flag**), **When** the test fires, **Then** the text is unchanged.",
+      "3. **Given** *nhóm* as subject after the article has named the team, **When** the agent edits, **Then** it is kept.",
+      ""
+    ]
+  },
+  {
+    "id": "item-6741",
+    "outcome": "the client SHALL skip the repair pass and use the best available generated image without blocking insertion",
+    "context": [
+      "#### Scenario: Ambiguous inspection",
+      "",
+      "- **WHEN** the inspection provider is unavailable, returns invalid JSON, or reports low-confidence/unclear differences",
+      "- **THEN** the client SHALL skip the repair pass and use the best available generated image without blocking insertion",
+      "",
+      "#### Scenario: Bounded retries",
+      ""
+    ]
+  },
+  {
+    "id": "item-5398",
+    "outcome": "its row shows \"✋ Needs action\", the attempt count and a link that opens the blocking incident; the scope summary shows \"Needs action\" and the original cause",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** an uncertain forward step, **then** its row shows \"⚠ Uncertain\" as text and icon, and its recovery column shows the handler's progress.",
+      "2. **Given** a handler waiting for intervention, **then** its row shows \"✋ Needs action\", the attempt count and a link that opens the blocking incident; the scope summary shows \"Needs action\" and the original cause.",
+      "3. **Given** a handler retried within its limit, **then** the row shows the attempt count while it runs and after it succeeds.",
+      "4. **Given** only the keyboard and a screen reader, **then** every new state and link is reachable and announced, and the axe check passes.",
+      ""
+    ]
+  },
+  {
+    "id": "item-15333",
+    "outcome": "a justified line that LibreOffice exported without space glyphs (read back as one token) SHALL match only when that token spells, character for character, a run of two or more consecutive source words and that is its one reading which the `pdftotext -layout` text of the same page shows, spaced, more often than the raw text does, with one such surplus occurrence for each token split into it; a word dropped from, added to or moved within that line SHALL still fail unless the page's layout text shows the source reading in a place the raw text does not",
+    "context": [
+      "- **AND** each page SHALL begin with exactly its section's effective footer text and its own page number, so a missing, wrong-section or misnumbered footer fails and a numeric footer cannot hide a missing body number",
+      "- **AND** a table header row SHALL be accepted again only at the top of a page where that table continues",
+      "- **AND** any other extra word SHALL fail, and texts too different to align SHALL fail rather than pass",
+      "- **AND** a justified line that LibreOffice exported without space glyphs (read back as one token) SHALL match only when that token spells, character for character, a run of two or more consecutive source words and that is its one reading which the `pdftotext -layout` text of the same page shows, spaced, more often than the raw text does, with one such surplus occurrence for each token split into it; a word dropped from, added to or moved within that line SHALL still fail unless the page's layout text shows the source reading in a place the raw text does not",
+      "- **AND** a source word holding a dash that LibreOffice wrapped right after the dash (read back as tokens that each end their raw line with a dash, then the token that starts the next line) SHALL match only when those tokens are consecutive in one page's body, the alignment placed none of them, and within that stretch of the alignment it left missing a source word that is exactly their concatenation, each missing word used once; a stray dash, a dash followed by a space on its line, a joined form that differs from the source word a word wrapped across a page break, and a wrap whose fragment the alignment matched to a neighbouring source word spelled the same SHALL still fail",
+      "- **AND** real LibreOffice PDFs of every construct, a table whose cells wrap, a table spanning pages, inherited and unlinked section footers, and a numeric footer SHALL pass",
+      ""
+    ]
+  },
+  {
+    "id": "item-1451",
+    "outcome": "it stays at the new",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** the operator drags a member node, **When** released, **Then** it stays at the new",
+      "   position and its links follow it.",
+      "2. **Given** a node has been moved, **When** the 30-second poll refreshes, **Then** it does not",
+      "   snap back — and this is the case most likely to regress, because `updateOrgChart` repaints on"
+    ]
+  },
+  {
+    "id": "item-12187",
+    "outcome": "parent-child relationships SHALL be explicit via dot notation",
+    "context": [
+      "",
+      "- **WHEN** generating tasks across multiple files",
+      "- **THEN** all task IDs SHALL be unique within the change",
+      "- **AND** parent-child relationships SHALL be explicit via dot notation",
+      "",
+      "### Requirement: Task Status Aggregation",
+      ""
+    ]
+  },
+  {
+    "id": "item-8471",
+    "outcome": "image A SHALL remain visible as a reference thumbnail",
+    "context": [
+      "- **WHEN** the user chooses to always use image A as a reference",
+      "- **THEN** image A SHALL store a lightweight reference-only marker",
+      "- **AND** the input bar SHALL return to its default bottom position",
+      "- **AND** image A SHALL remain visible as a reference thumbnail",
+      "- **WHEN** the board is reloaded and image A is selected again",
+      "- **THEN** the input bar SHALL NOT follow image A",
+      "- **AND** image A SHALL still be used as a reference"
+    ]
+  },
+  {
+    "id": "item-11537",
+    "outcome": "se registra un ajuste que referencia la entrega original sin editarla; las piezas vuelven a contar como pendientes y cualquier nueva entrega queda como otro movimiento. Si el ajuste reduce el entregado neto de un pedido `Entregado`, el estado cambia automáticamente a `Listo para entregar`",
+    "context": [
+      "",
+      "**Dado** un pedido con una entrega registrada,",
+      "**cuando** el cliente devuelve piezas o se corrige una entrega,",
+      "**entonces** se registra un ajuste que referencia la entrega original sin editarla; las piezas vuelven a contar como pendientes y cualquier nueva entrega queda como otro movimiento. Si el ajuste reduce el entregado neto de un pedido `Entregado`, el estado cambia automáticamente a `Listo para entregar`.",
+      "",
+      "### AC-14: pedido de diseño único",
+      ""
+    ]
+  },
+  {
+    "id": "item-3463",
+    "outcome": "only its technical name is copied; the secret value is never shown or copied",
+    "context": [
+      "",
+      "1. **Given** a Secrets list, **When** the operator scans its heading and controls, **Then** the page presents one clear primary create action, a familiar search/filter region, and a consistent resource-list hierarchy.",
+      "2. **Given** a secret row, **When** the operator uses its actions, **Then** Edit is the primary row action and Rotate, Test, Revoke, and Delete remain discoverable as secondary actions with their existing permission, confirmation, busy, error, and focus-return behavior.",
+      "3. **Given** a secret with a display name, **When** the operator uses Copy, **Then** only its technical name is copied; the secret value is never shown or copied.",
+      "4. **Given** more results exist than are currently loaded, **When** the operator views the inventory, **Then** shown, loaded, and total counts remain truthful, and coverage wording agrees with the page limit.",
+      "5. **Given** a selected scope has no matching loaded rows, **When** local filters are shown, **Then** the page explains that the selected scope is absent from loaded results rather than implying that no matching secret exists anywhere.",
+      "6. **Given** the operator edits a search without applying it, **When** current results are displayed, **Then** the page distinguishes the draft query from the accepted query; a failed attempt remains identifiable so retry uses that attempted query."
+    ]
+  },
+  {
+    "id": "item-9114",
+    "outcome": "Squad uses Spec Kit to create or update the feature spec and only asks the human developer questions that remain unresolved after using repo context, prior artifacts, and reasonable defaults",
+    "context": [
+      "",
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a bootstrapped project and a plain-language feature request, **When** the user runs `specrew start`, **Then** Squad uses Spec Kit to create or update the feature spec and only asks the human developer questions that remain unresolved after using repo context, prior artifacts, and reasonable defaults.",
+      "2. **Given** a newly specified feature, **When** Squad completes `speckit.specify`, **Then** it explicitly decides whether to run `speckit.clarify` before `speckit.plan` and does not silently skip that decision.",
+      "3. **Given** a `new-feature` or `brownfield-new` run, **When** the initial spec is created, **Then** Squad defaults to `speckit.clarify` before planning unless it records a concrete skip rationale because the spec is already materially complete.",
+      "4. **Given** a feature request where Squad has enough context to answer clarification prompts itself, **When** the Spec Kit lifecycle reaches clarification, **Then** Squad answers those questions autonomously, writes the answers back into the spec, and continues without handing them to the human developer."
+    ]
+  },
+  {
+    "id": "item-16063",
+    "outcome": "the server returns an unknown/unsupported tool error",
+    "context": [
+      "",
+      "#### Scenario: open_document call is rejected as unsupported",
+      "- **WHEN** a client attempts to call `open_document` via MCP",
+      "- **THEN** the server returns an unknown/unsupported tool error",
+      "- **AND** error guidance directs callers to file-first tool calls (`read_file`, `grep`, `replace_text`, `insert_paragraph`, `save`, `get_session_status`)",
+      "",
+      "### Requirement: Table Structure in read_file Output"
+    ]
+  },
+  {
+    "id": "item-1601",
+    "outcome": "NetClaw generates an image from that description using the same delivery conventions as a live-sourced request",
+    "context": [
+      "**Acceptance Scenarios**:",
+      "",
+      "1. **Given** a topology available through any supported live source integration, **When** the engineer requests a ComfyUI image of it, **Then** NetClaw retrieves that source's topology data and drives generation from it the same way regardless of which source supplied the data.",
+      "2. **Given** a plain-language description of devices and how they connect with no live source referenced, **When** the engineer asks for a ComfyUI image of it, **Then** NetClaw generates an image from that description using the same delivery conventions as a live-sourced request.",
+      "3. **Given** a named live source is unreachable or returns an error, **When** the engineer requests a ComfyUI image from it, **Then** NetClaw reports that sourcing failure clearly, distinct from a ComfyUI-side failure, rather than attempting to generate from empty or partial data.",
+      "",
+      "---"
+    ]
+  },
+  {
+    "id": "item-7666",
+    "outcome": "系统 SHALL 中止未完成的请求和录制",
+    "context": [
+      "",
+      "- **GIVEN** 本地任务正在生成旁白或合成视频",
+      "- **WHEN** 用户取消任务",
+      "- **THEN** 系统 SHALL 中止未完成的请求和录制",
+      "- **AND** SHALL 释放媒体轨道、媒体元素、Web Audio 节点、Object URL 和未登记的临时产物",
+      "",
+      "### Requirement: PPT Explainer Tasks SHALL Persist Recoverable State"
+    ]
+  },
+  {
+    "id": "item-15855",
+    "outcome": "only `w:start` SHALL change",
+    "context": [
+      "#### Scenario: Existing page numbering attributes are preserved",
+      "- **GIVEN** `w:pgNumType` with format or chapter-number attributes",
+      "- **WHEN** its restart is changed",
+      "- **THEN** only `w:start` SHALL change",
+      "- **AND** `w:fmt`, `w:chapStyle`, and `w:chapSep` SHALL remain unchanged",
+      "",
+      "#### Scenario: Unrelated section properties are preserved"
+    ]
+  },
+  {
+    "id": "item-8510",
+    "outcome": "a persistent choice SHALL be restored when the target is selected again",
+    "context": [
+      "- **WHEN** the user chooses the temporary or persistent reference-only action",
+      "- **THEN** the target SHALL remain available as matching image or video generation context",
+      "- **AND** the next generation SHALL NOT replace the original target",
+      "- **AND** a persistent choice SHALL be restored when the target is selected again",
+      "",
+      "#### Scenario: Use a text target as context",
+      ""
+    ]
+  },
+  {
+    "id": "item-7627",
+    "outcome": "双人 turns SHALL 按连续角色拆成独立的单角色视频请求",
+    "context": [
+      "",
+      "- **WHEN** 用户选择单人或双人讲解模式",
+      "- **THEN** 系统 SHALL 只要求讲解者名称",
+      "- **AND** 双人 turns SHALL 按连续角色拆成独立的单角色视频请求",
+      "- **AND** 主讲人与嘉宾 SHALL 使用稳定角色身份和互斥的成年男声/女声提示约束，不得因 speaker 数组顺序变化而互换",
+      "- **AND** SHALL 提示该约束不是供应商 voice ID，实际音色和朗读一致性仍由视频模型决定",
+      ""
+    ]
+  }
+]
