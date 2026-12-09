@@ -107,9 +107,12 @@ export async function qualifyTerminal(pty, { client, args, env, workspace, langu
       assert.ok(!reports.get(feature).findings.some(finding => finding.evidence.some(evidence => evidence.path === 'AGENTS.md')));
     }
     const companion = ['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3'];
-    for (const [feature, status] of [[null, 'unknown'], [other, 'partial']]) {
+    // H217a (#217): in the complete feature every task cites a requirement and every requirement is reached by a
+    // task, so the two trace directions (C1.3, C2.3) are supported; the other companion practices stay partial.
+    const traced = ['C1.3', 'C2.3'];
+    for (const [feature, statusOf] of [[null, () => 'unknown'], [other, id => traced.includes(id) ? 'supported' : 'partial']]) {
       const practices = reports.get(feature).practices.filter(practice => companion.includes(practice.id));
-      assert.deepEqual(practices.map(practice => practice.status), companion.map(() => status));
+      assert.deepEqual(practices.map(practice => practice.status), companion.map(statusOf));
     }
     async function expectArtifacts(edit) {
       for (const artifact of full.artifacts) {

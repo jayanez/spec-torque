@@ -28,9 +28,12 @@ const run = async (twin: Twin) => {
     findings: a.findings.map(f => `${f.practiceId}|${f.evidence[0]?.path}|${f.evidence[0]?.line}`).sort(),
   };
 };
-const meets = async (twin: Twin) => {
+// H217a (#217, engine 0.1.32): C2.3 (every task cites a requirement that resolves) and C1.3 (every requirement is named by a task) read
+// `supported` where the case's tasks cover every unit (docs/precision-h217a.md); every other expectation is unchanged.
+const H217A = { 'modal-less-cited-en': { 'C2.3': 'supported' }, 'modal-less-cited-es': { 'C2.3': 'supported' }, 'r-family-resolved-en': { 'C2.3': 'supported' }, 'r-family-resolved-es': { 'C2.3': 'supported' }, 'tasks-line-en': { 'C2.3': 'supported' }, 'tasks-line-es': { 'C2.3': 'supported' } } as Record<string, Record<string, string>>;
+const meets = async (twin: Twin, expected: Record<string, string> = { ...twin.expected, ...H217A[twin.id] }) => {
   const { status, findings } = await run(twin);
-  return isDeepStrictEqual(status, twin.expected) && isDeepStrictEqual(findings, [...twin.findings].sort());
+  return isDeepStrictEqual(status, expected) && isDeepStrictEqual(findings, [...twin.findings].sort());
 };
 
 test('H171b twins have unique IDs and an EN/ES twin of the same construct, with the owner\'s pair and the radio-frequency control', () => {
@@ -54,7 +57,7 @@ test('H171b twins have unique IDs and an EN/ES twin of the same construct, with 
 });
 
 test('B171b meets the cases its fixture says it meets', { skip: process.env.SPECTORQUE_H171B_BASELINE === '1' || onBaseline ? false : 'the B171b pin: set SPECTORQUE_H171B_BASELINE=1 on a B171b engine' }, async () => {
-  for (const twin of cases) assert.equal(await meets(twin), twin.baseline === 'met', twin.id);
+  for (const twin of cases) assert.equal(await meets(twin, twin.expected), twin.baseline === 'met', twin.id);
 });
 
 test('every H171b twin meets its expected statuses and complete findings', { skip: !onBaseline || process.env.SPECTORQUE_H171B_TESTS === '1' ? false : 'H171b expectations: on B171b set SPECTORQUE_H171B_TESTS=1 (they fail there by design)' }, async () => {
@@ -154,15 +157,15 @@ test('the packet builder takes a short draw only with --allow-short and rejects 
 
 test('the judge compares B171b with this checkout on the twins without a violation', { skip: onBaseline ? 'this checkout is B171b' : (() => { try { execFileSync('git', ['cat-file', '-e', `${B171B}^{commit}`], { stdio: 'ignore' }); return false; } catch { return 'B171b is not in this clone (shallow)'; } })() }, async () => {
   const { archiveEngine } = await import('../scripts/precision/engines.js');
-  // #172: B171b scores under epic-heuristic-1; this checkout is re-scored under it, so only the H171b change is judged.
-  const { asRubric1 } = await import('../scripts/precision/rubric.js');
+  // #172: B171b scores under epic-heuristic-1; this checkout is re-scored under it, so only the H171b change is judged. #217: and read as engine 0.1.31 did.
+  const { asBefore217a, asRubric1 } = await import('../scripts/precision/rubric.js');
   const temp = await mkdtemp(join(tmpdir(), 'spectorque-h171b-test-'));
   try {
     const before = await archiveEngine(B171B, join(temp, 'b'));
     const violations: string[] = [];
     for (const twin of cases) {
       const set = { name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => before.classifyArtifact(path, lines.join('\n') + '\n')) };
-      const [was, now] = [await before.analyze(set), asRubric1(await analyze({ name: twin.id, artifacts: artifactsOf(twin) }))];
+      const [was, now] = [await before.analyze(set), asRubric1(asBefore217a(await analyze({ name: twin.id, artifacts: artifactsOf(twin) })))];
       violations.push(...judge(was, now, set.artifacts).map(v => `${twin.id}: ${v}`));
     }
     assert.deepEqual(violations, []);
