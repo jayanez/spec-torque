@@ -1,0 +1,54 @@
+{
+  "items": 100,
+  "accepted": 50,
+  "rejected": 50,
+  "positiveAmongAccepted": 42,
+  "positiveAmongRejected": 32,
+  "discordant": 6,
+  "discordantIds": [
+    {
+      "id": "item-7813",
+      "predicate": false,
+      "a": false,
+      "b": true
+    },
+    {
+      "id": "item-8052",
+      "predicate": false,
+      "a": false,
+      "b": true
+    },
+    {
+      "id": "item-9214",
+      "predicate": true,
+      "a": true,
+      "b": false
+    },
+    {
+      "id": "item-15714",
+      "predicate": false,
+      "a": true,
+      "b": false
+    },
+    {
+      "id": "item-12187",
+      "predicate": false,
+      "a": true,
+      "b": false
+    },
+    {
+      "id": "item-9114",
+      "predicate": true,
+      "a": true,
+      "b": false
+    }
+  ],
+  "precision": 0.84,
+  "missRate": 0.64,
+  "kappa": 0.8307,
+  "verdict": {
+    "precision": false,
+    "missRate": false,
+    "kappa": true
+  }
+}

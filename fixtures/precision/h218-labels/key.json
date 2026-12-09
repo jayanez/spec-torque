@@ -1,0 +1,706 @@
+[
+  {
+    "id": "item-3910",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/1193-weaver-workflow-journeys/spec.md:203"
+  },
+  {
+    "id": "item-14715",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "UseJunior__safe-docx:openspec/changes/update-markdoc-edit-beside-content-controls/specs/docx-markdoc/spec.md:65"
+  },
+  {
+    "id": "item-14197",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "UseJunior__safe-docx:openspec/changes/add-created-paragraph-tab-stops/specs/docx-markdoc/spec.md:127"
+  },
+  {
+    "id": "item-16489",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "UseJunior__safe-docx:openspec/specs/mcp-server/spec.md:2712"
+  },
+  {
+    "id": "item-0350",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "lossyrob__phased-agent-workflow:.paw/work/workflow-context/Spec.md:26"
+  },
+  {
+    "id": "item-4050",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/1210-state-machine/spec.md:102"
+  },
+  {
+    "id": "item-10156",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "krusty93__relego:specs/012-reading-annotations/spec.md:78"
+  },
+  {
+    "id": "item-7501",
+    "accepted": false,
+    "kinds": [],
+    "source": "ljquan__opentu:openspec/changes/add-minimax-h3-api-version-toggle/specs/provider-routing/spec.md:78"
+  },
+  {
+    "id": "item-16547",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "UseJunior__safe-docx:openspec/specs/odf-core/spec.md:414"
+  },
+  {
+    "id": "item-11384",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "MrX-zeta__rola:specs/009-widget/spec.md:55"
+  },
+  {
+    "id": "item-12935",
+    "accepted": false,
+    "kinds": [],
+    "source": "connerohnesorge__spectr:spectr/specs/slash-commands/spec.md:121"
+  },
+  {
+    "id": "item-15476",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "UseJunior__safe-docx:openspec/specs/docx-markdoc/spec.md:1764"
+  },
+  {
+    "id": "item-13456",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "connerohnesorge__spectr:spectr/specs/validation/spec.md:429"
+  },
+  {
+    "id": "item-8263",
+    "accepted": false,
+    "kinds": [],
+    "source": "ljquan__opentu:openspec/changes/refactor-toolbox-plugin-runtime/specs/toolbox-plugin-runtime/spec.md:16"
+  },
+  {
+    "id": "item-10759",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "opscrew-hub__opscrew:specs/030-shared-created-server/spec.md:109"
+  },
+  {
+    "id": "item-2413",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "finolabs__vietnamizer:specs/037-ai-error-detection/spec.md:126"
+  },
+  {
+    "id": "item-5804",
+    "accepted": false,
+    "kinds": [],
+    "source": "inference-sim__inference-sim:specs/001-infra-nodes-gpus-instances/spec.md:140"
+  },
+  {
+    "id": "item-10928",
+    "accepted": false,
+    "kinds": [],
+    "source": "dean9703111__auto-edit-workspace:specs/001-skills-docs/spec.md:29"
+  },
+  {
+    "id": "item-16665",
+    "accepted": false,
+    "kinds": [],
+    "source": "UseJunior__safe-docx:openspec/specs/release-publishing/spec.md:24"
+  },
+  {
+    "id": "item-16867",
+    "accepted": false,
+    "kinds": [],
+    "source": "3396720182-tech__larkyard:openspec/changes/add-user-auth-link/specs/user-auth-link/spec.md:62"
+  },
+  {
+    "id": "item-8862",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "ljquan__opentu:openspec/specs/runtime-model-discovery/spec.md:13"
+  },
+  {
+    "id": "item-1403",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "automateyournetwork__netclaw:specs/099-mobile-prerelease-sweep/spec.md:85"
+  },
+  {
+    "id": "item-1453",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/102-hud-webgpu-interactive-layout/spec.md:209"
+  },
+  {
+    "id": "item-7813",
+    "accepted": false,
+    "kinds": [],
+    "source": "ljquan__opentu:openspec/changes/add-source-aware-svg-canvas/specs/svg-canvas/spec.md:26"
+  },
+  {
+    "id": "item-12801",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "connerohnesorge__spectr:spectr/specs/provider-system/spec.md:757"
+  },
+  {
+    "id": "item-6391",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "diashenrique__iris-history-monitor:specs/002-new-ui/spec.md:25"
+  },
+  {
+    "id": "item-13518",
+    "accepted": false,
+    "kinds": [],
+    "source": "connerohnesorge__spectr:spectr/specs/visitor/spec.md:132"
+  },
+  {
+    "id": "item-14217",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "UseJunior__safe-docx:openspec/changes/add-created-table-borders/specs/docx-markdoc/spec.md:55"
+  },
+  {
+    "id": "item-1624",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/123-contributor-quality-gates/spec.md:85"
+  },
+  {
+    "id": "item-12534",
+    "accepted": false,
+    "kinds": [],
+    "source": "connerohnesorge__spectr:spectr/specs/parser/spec.md:67"
+  },
+  {
+    "id": "item-14506",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "UseJunior__safe-docx:openspec/changes/add-table-topology-comparison/specs/docx-comparison/spec.md:77"
+  },
+  {
+    "id": "item-12212",
+    "accepted": false,
+    "kinds": [],
+    "source": "connerohnesorge__spectr:spectr/specs/documentation/spec.md:86"
+  },
+  {
+    "id": "item-12055",
+    "accepted": false,
+    "kinds": [],
+    "source": "connerohnesorge__spectr:spectr/specs/cli-interface/spec.md:949"
+  },
+  {
+    "id": "item-11740",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "connerohnesorge__spectr:spectr/specs/archive-workflow/spec.md:290"
+  },
+  {
+    "id": "item-15079",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "UseJunior__safe-docx:openspec/specs/docx-markdoc/spec.md:195"
+  },
+  {
+    "id": "item-11353",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "MrX-zeta__rola:specs/008-letras/spec.md:49"
+  },
+  {
+    "id": "item-14689",
+    "accepted": true,
+    "kinds": [
+      "state",
+      "refusal"
+    ],
+    "source": "UseJunior__safe-docx:openspec/changes/surface-unrepresented-section-changes/specs/docx-comparison/spec.md:47"
+  },
+  {
+    "id": "item-7987",
+    "accepted": false,
+    "kinds": [],
+    "source": "ljquan__opentu:openspec/changes/add-workflow-canvas-mode/specs/workflow-canvas-mode/spec.md:88"
+  },
+  {
+    "id": "item-2472",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "theguitarvity__spec-master:specs/018-multi-agent-dispatch/spec.md:47"
+  },
+  {
+    "id": "item-8052",
+    "accepted": false,
+    "kinds": [],
+    "source": "ljquan__opentu:openspec/changes/complete-top50-media-model-parameters/specs/ai-input-generation/spec.md:19"
+  },
+  {
+    "id": "item-13478",
+    "accepted": false,
+    "kinds": [],
+    "source": "connerohnesorge__spectr:spectr/specs/validation/spec.md:541"
+  },
+  {
+    "id": "item-1859",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/153-ide-installer/inputs/153-vs-code-installation-process/spec.md:293"
+  },
+  {
+    "id": "item-2901",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/022-runtime-scheduler-work-queue/spec.md:13"
+  },
+  {
+    "id": "item-4873",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "elsa-workflows__elsa-foundation:specs/192-incident-troubleshooting/spec.md:27"
+  },
+  {
+    "id": "item-0982",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/047-docs-inventory-reconciliation/spec.md:37"
+  },
+  {
+    "id": "item-9716",
+    "accepted": true,
+    "kinds": [
+      "state",
+      "exit-code"
+    ],
+    "source": "alonf__specrew:specs/140-unix-native-install/spec.md:32"
+  },
+  {
+    "id": "item-10466",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "opscrew-hub__opscrew:specs/015-environments-runners/spec.md:123"
+  },
+  {
+    "id": "item-6887",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "ljquan__opentu:openspec/changes/add-canvas-image-details/specs/image-generation/spec.md:77"
+  },
+  {
+    "id": "item-9265",
+    "accepted": false,
+    "kinds": [],
+    "source": "alonf__specrew:specs/009-project-path-resolution/spec.md:91"
+  },
+  {
+    "id": "item-0763",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/032-ipfabric-mcp-integration/spec.md:149"
+  },
+  {
+    "id": "item-9214",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "alonf__specrew:specs/005-stack-aware-quality-bar/spec.md:93"
+  },
+  {
+    "id": "item-11503",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "acuscorp__embroidery-price-estimator:specs/001-finanzas-ventas/spec.md:72"
+  },
+  {
+    "id": "item-7902",
+    "accepted": false,
+    "kinds": [],
+    "source": "ljquan__opentu:openspec/changes/add-tuzi-fixed-channel-model-discovery/specs/tuzi-channel/spec.md:54"
+  },
+  {
+    "id": "item-3056",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/069-runtime-request-affine-execution/spec.md:10"
+  },
+  {
+    "id": "item-3326",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/095-value-flow-redesign/spec.md:140"
+  },
+  {
+    "id": "item-8503",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "ljquan__opentu:openspec/changes/update-target-bound-generation-controls/specs/ai-input-generation/spec.md:54"
+  },
+  {
+    "id": "item-8641",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "ljquan__opentu:openspec/specs/ai-input-generation/spec.md:22"
+  },
+  {
+    "id": "item-1320",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/081-bgp-registry-intel/spec.md:141"
+  },
+  {
+    "id": "item-4896",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/193-bounded-coalesced-pagination/spec.md:57"
+  },
+  {
+    "id": "item-3315",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/094-harden-groundwork-stores/spec.md:155"
+  },
+  {
+    "id": "item-13775",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "UseJunior__safe-docx:docs/migration/junior-ai-email-bot/openspec/changes/2026-02-19-add-wmlcomparer-core-types/specs/docx-comparison/spec.md:24"
+  },
+  {
+    "id": "item-16022",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "UseJunior__safe-docx:openspec/specs/google-docs-core/spec.md:116"
+  },
+  {
+    "id": "item-1885",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/155-border-channel-setup/spec.md:44"
+  },
+  {
+    "id": "item-17166",
+    "accepted": false,
+    "kinds": [],
+    "source": "digodps__plex-autoplay:openspec/specs/sync/performance/spec.md:162"
+  },
+  {
+    "id": "item-13223",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "connerohnesorge__spectr:spectr/specs/support-kimi/spec.md:18"
+  },
+  {
+    "id": "item-12865",
+    "accepted": false,
+    "kinds": [],
+    "source": "connerohnesorge__spectr:spectr/specs/query/spec.md:47"
+  },
+  {
+    "id": "item-3414",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "elsa-workflows__elsa-foundation:specs/1000-studio-home-golden-path/spec.md:39"
+  },
+  {
+    "id": "item-4294",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/137-dispatch-cancel-on-subtree/spec.md:25"
+  },
+  {
+    "id": "item-4641",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/172-engine-capability-declaration/spec.md:76"
+  },
+  {
+    "id": "item-16303",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "UseJunior__safe-docx:openspec/specs/mcp-server/spec.md:1661"
+  },
+  {
+    "id": "item-6945",
+    "accepted": true,
+    "kinds": [
+      "state",
+      "artifact"
+    ],
+    "source": "ljquan__opentu:openspec/changes/add-comic-strip-generator/specs/comic-generation-workflow/spec.md:9"
+  },
+  {
+    "id": "item-16224",
+    "accepted": false,
+    "kinds": [],
+    "source": "UseJunior__safe-docx:openspec/specs/mcp-server/spec.md:1341"
+  },
+  {
+    "id": "item-9442",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "alonf__specrew:specs/029-baseline-hygiene/spec.md:41"
+  },
+  {
+    "id": "item-4472",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "elsa-workflows__elsa-foundation:specs/153-studio-preferences-api-canary/spec.md:44"
+  },
+  {
+    "id": "item-6063",
+    "accepted": false,
+    "kinds": [],
+    "source": "oryx-labs__oryxos:specs/012-web-auth/spec.md:35"
+  },
+  {
+    "id": "item-15714",
+    "accepted": false,
+    "kinds": [],
+    "source": "UseJunior__safe-docx:openspec/specs/docx-primitives/spec.md:479"
+  },
+  {
+    "id": "item-1642",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/125-jev-science-officer/spec.md:14"
+  },
+  {
+    "id": "item-1185",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/071-ios-mobile-port/spec.md:46"
+  },
+  {
+    "id": "item-0952",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/045-ue5-digital-twin/spec.md:144"
+  },
+  {
+    "id": "item-4444",
+    "accepted": true,
+    "kinds": [
+      "exit-code"
+    ],
+    "source": "elsa-workflows__elsa-foundation:specs/151-foundation-identity-permission-policy-bridge/spec.md:28"
+  },
+  {
+    "id": "item-6812",
+    "accepted": true,
+    "kinds": [
+      "refusal"
+    ],
+    "source": "ljquan__opentu:openspec/changes/add-canvas-association-mentions/specs/ai-input-generation/spec.md:109"
+  },
+  {
+    "id": "item-11417",
+    "accepted": false,
+    "kinds": [],
+    "source": "MrX-zeta__rola:specs/012-experiencia/spec.md:41"
+  },
+  {
+    "id": "item-10334",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "opscrew-hub__opscrew:specs/009-own-server/spec.md:173"
+  },
+  {
+    "id": "item-2988",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "elsa-workflows__elsa-foundation:specs/047-runtime-post-commit-outbox-recording/spec.md:14"
+  },
+  {
+    "id": "item-2407",
+    "accepted": false,
+    "kinds": [],
+    "source": "finolabs__vietnamizer:specs/037-ai-error-detection/spec.md:94"
+  },
+  {
+    "id": "item-6741",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "ljquan__opentu:openspec/changes/add-ai-semantic-layer-decomposition/specs/semantic-layer-decomposition/spec.md:56"
+  },
+  {
+    "id": "item-5398",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "elsa-workflows__elsa-foundation:specs/251-compensation-uncertainty/spec.md:89"
+  },
+  {
+    "id": "item-15333",
+    "accepted": true,
+    "kinds": [
+      "state",
+      "artifact"
+    ],
+    "source": "UseJunior__safe-docx:openspec/specs/docx-markdoc/spec.md:1272"
+  },
+  {
+    "id": "item-1451",
+    "accepted": false,
+    "kinds": [],
+    "source": "automateyournetwork__netclaw:specs/102-hud-webgpu-interactive-layout/spec.md:204"
+  },
+  {
+    "id": "item-12187",
+    "accepted": false,
+    "kinds": [],
+    "source": "connerohnesorge__spectr:spectr/specs/cli-interface/spec.md:1756"
+  },
+  {
+    "id": "item-8471",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "ljquan__opentu:openspec/changes/update-target-bound-ai-taskbar/specs/ai-input-generation/spec.md:121"
+  },
+  {
+    "id": "item-11537",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "acuscorp__embroidery-price-estimator:specs/pedidos/spec.md:175"
+  },
+  {
+    "id": "item-3463",
+    "accepted": false,
+    "kinds": [],
+    "source": "elsa-workflows__elsa-foundation:specs/1004-resource-consistency/spec.md:25"
+  },
+  {
+    "id": "item-9114",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "alonf__specrew:specs/001-specrew-product/spec.md:156"
+  },
+  {
+    "id": "item-16063",
+    "accepted": false,
+    "kinds": [],
+    "source": "UseJunior__safe-docx:openspec/specs/mcp-server/spec.md:656"
+  },
+  {
+    "id": "item-1601",
+    "accepted": true,
+    "kinds": [
+      "artifact"
+    ],
+    "source": "automateyournetwork__netclaw:specs/120-comfyui-topology-viz/spec.md:68"
+  },
+  {
+    "id": "item-7666",
+    "accepted": false,
+    "kinds": [],
+    "source": "ljquan__opentu:openspec/changes/add-ppt-explainer-video-agent/specs/ppt-explainer-video/spec.md:273"
+  },
+  {
+    "id": "item-15855",
+    "accepted": false,
+    "kinds": [],
+    "source": "UseJunior__safe-docx:openspec/specs/docx-primitives/spec.md:1208"
+  },
+  {
+    "id": "item-8510",
+    "accepted": true,
+    "kinds": [
+      "state"
+    ],
+    "source": "ljquan__opentu:openspec/changes/update-target-bound-generation-controls/specs/ai-input-generation/spec.md:75"
+  },
+  {
+    "id": "item-7627",
+    "accepted": false,
+    "kinds": [],
+    "source": "ljquan__opentu:openspec/changes/add-ppt-explainer-video-agent/specs/ppt-explainer-video/spec.md:162"
+  }
+]

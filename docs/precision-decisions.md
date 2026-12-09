@@ -2728,3 +2728,22 @@ task list alone leaves it `missing` (the signal reads `-` and `*`); a checkbox s
 H217c (I1.1 standardized document structure).
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+### H218: outcome-observability predicate for E3.1 — **stopped at gate 6 (blind labels); no engine change**
+
+Tracking: [#218](https://github.com/jayanez/spec-torque/issues/218), increment 4 of #172. Pre-registered in [docs/precision-h218.md](precision-h218.md);
+Phase A (Amendment H218-1) held gates 1 to 5 with no model call (48 twins; 20.1 % of 10,255 outcomes accepted on the earlier roots, 19.9 % of 8,026 on
+the fresh set). Gate 6, run on 2026-12-09 under the owner's authorization (two Sonnet labelers, the pre-registered 100 outcomes, seed 218218, 50
+accepted and 50 rejected; Amendment H218-2):
+
+| Measure | Result | Threshold |
+|---|---|---|
+| Precision | 42/50 = 0.84 | ≥ 0.90: **fails** |
+| Miss rate on rejected outcomes | 32/50 = 0.64 | ≤ 0.15: **fails** |
+| Cohen's κ | 0.83 (94 of 100 items agree) | ≥ 0.6: holds |
+
+**Decision.** The labels are conclusive, so stop rule 4 applies: H218 stops, Phase B (the E3.1 check in `src/core`) does not start, `ENGINE_VERSION` is
+untouched and no word list is adjusted. The predicate's lists reject most outcomes that reviewers see as observable (a tool "returns" or "lists" a
+thing, a state in other wording), and 8 outcomes were in neither English nor Spanish. A successor predicate would be a new hypothesis with its own
+pre-registration and a new fresh draw. Limit: both labelers are Claude-family (same-model-family limit declared by the owner). Raw labels, key and
+`h218-labels.ts` output: `fixtures/precision/h218-labels/`.

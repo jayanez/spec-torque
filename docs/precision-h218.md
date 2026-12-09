@@ -4,7 +4,7 @@ Tracking: [#218](https://github.com/jayanez/spec-torque/issues/218), increment 4
 [#172](https://github.com/jayanez/spec-torque/issues/172). Method: [precision replay](precision-replay.md) (#39). Results go to
 [precision decisions](precision-decisions.md). Engine order: #217, then #218, then #52 and H188a, then 0.4.0.
 
-**Status: Phase A measured (Amendment H218-1); frozen before any candidate.** This page, `fixtures/precision/h218-twins.json` and the gates below are
+**Status: Phase A measured (Amendment H218-1); gate 6 run and FAILED (Amendment H218-2): H218 stops, no Phase B.** Frozen before any candidate. This page, `fixtures/precision/h218-twins.json` and the gates below are
 committed before `scripts/precision/h218-predicate.ts` exists. Nothing before [Amendments](#amendments) is changed after the
 predicate is written; later facts go in dated amendments, and a gate's row keeps the result of the frozen harness.
 
@@ -186,6 +186,37 @@ not.
 **Phase B starts only when** every #217 check has merged or stopped (the comparator is then re-pinned by an amendment), the
 owner authorizes the two labeler sessions and gate 6 holds. Otherwise H218 stops with the recorded reason.
 
+### Amendment H218-2: gate 6, blind labels run, 2026-12-09
+
+Owner authorization of 2026-12-09 (comment on #218): two Sonnet labelers, the sample of this page, no other spend. Nothing above was
+changed; the draw, the question and the scoring are those of [Blind labels](#blind-labels-not-run-needs-owner-authorization). Not
+specified there and fixed here before the draw, none of which touches a threshold: the roots are the two sets of Amendment H218-1 (the 30
+earlier roots from `.spec-torque/precision/h188-roots.json` and the 20 fresh ones fetched by `h218-roots.ts`); "three lines of context" is
+the scenario lines around the outcome that `h218-measure.ts sample` writes into `packet.json` (as built in Phase A, not changed);
+the packet ids are the pool index (`item-NNNN`), which carries no verdict; each labeler also records `language` (`en`, `es`, or what it
+sees) and a `kind` of `state`, `artifact`, `refusal`, `exit-code` or `none`.
+
+Run: `h218-measure.ts sample --roots <earlier> --roots <fresh> --out <dir>` (seed 218218) drew 100 outcomes, 50 accepted and 50 rejected
+by the predicate, from the distinct outcome texts of 50 roots (18,281 outcomes before deduplication). Two new Sonnet sessions each read
+only `packet.json` and the question, with no key, predicate or other labeler's answers, and wrote 100 labels. Files in
+`fixtures/precision/h218-labels/`: `packet.json`, `labeler-a.json`, `labeler-b.json`, then `key.json` (added after both label files) and
+`result.json`, from `scripts/precision/h218-labels.ts` (`tests/precision-h218-labels.test.ts` covers the scoring).
+
+| Measure | Result | Threshold | |
+|---|---|---|---|
+| Precision (positive among the 50 accepted) | **42/50 = 0.84** | ≥ 0.90 | **fails** |
+| Miss rate (positive among the 50 rejected) | **32/50 = 0.64** | ≤ 0.15 | **fails** |
+| Cohen's κ over 100 items | **0.83** | ≥ 0.6 | holds |
+
+Labelers agreed on 94 of 100 items (6 discordant, listed in `result.json`); A said yes to 78, B to 76. The labels are conclusive (κ
+holds), so by stop rule 4 **H218 stops**: precision and miss rate both fail, gate 6 fails, Phase B does not start, and no word list is
+adjusted (stop rule 5). Where the predicate missed: of the 32 rejected outcomes both labelers called observable, the kinds named were
+mostly `artifact` (15/13) and `state` (12/13), then `refusal` and one `exit-code`; the predicate's word lists are too narrow for the
+verbs and nouns real specifications use (for example a tool "returns" or "lists" a thing). Limits, recorded and not corrected: (a) both
+labelers are Claude-family agents (the owner's declared same-family limit); (b) 8 of the 100 outcomes are neither English nor Spanish (7 Chinese, 1 Portuguese, by both labelers' language fields): all 8 were drawn from the rejected side, 7 were called observable by both labelers; scored as drawn, and without them the miss rate is 25/42 = 0.60 and precision 42/50, so the failure does not depend on them; (c) the "yes" question is broad ("a reviewer
+could see"), so the labelers' yes rate (about 77%) is higher than the predicate's design intent; the pre-registered thresholds were not
+changed after seeing labels. A successor predicate would be a new hypothesis with its own pre-registration and fresh draw.
+
 ## Resumen en español
 
 H218 preregistra un predicado de observabilidad de resultados para E3.1: un resultado de escenario (`Entonces …`, `Y …`, `Then …`,
@@ -195,3 +226,8 @@ en español e inglés. La fase A mide el predicado sin llamadas a modelo (48 gem
 20,1 % aceptado, 8.026 resultados de una serie nueva de 20 repositorios con un 19,9 %) y no cambia el motor. Las etiquetas ciegas
 (dos etiquetadores) necesitan autorización de la persona responsable y no se han ejecutado; la fase B (la comprobación E3.1 en
 `src/core`) no empieza hasta que terminen las comprobaciones de #217 y se cumplan todas las puertas.
+
+**Actualización (enmienda H218-2, 2026-12-09):** la puerta 6 se ejecutó con dos etiquetadores Sonnet ciegos sobre 100 resultados
+(50 aceptados y 50 rechazados por el predicado, semilla 218218). Precisión 42/50 = 0,84 (mínimo 0,90: **falla**), tasa de fallos
+32/50 = 0,64 (máximo 0,15: **falla**), κ de Cohen 0,83 (mínimo 0,6: se cumple). Por la regla de parada 4, **H218 se detiene**: no
+hay fase B ni cambio de motor, y no se ajusta ninguna lista de palabras. Un predicado sucesor sería una hipótesis nueva.
