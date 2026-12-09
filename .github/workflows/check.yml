@@ -53,6 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run package:integrations
+          npm run pack:hosts
           mkdir -p artifacts/npm
           archive="$(npm pack --ignore-scripts --pack-destination artifacts/npm --quiet)"
           npm install --no-audit --ignore-scripts --prefix artifacts/install "artifacts/npm/$archive"
