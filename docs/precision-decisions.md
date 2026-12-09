@@ -2690,7 +2690,7 @@ reference, decision or evidence item changes, and no score goes down.
 
 | Gate | Result |
 |---|---|
-| 1. Twins and checks | holds: 30 twins (15 constructs, EN/ES), the 24 target cases fail on B217a and pass on the candidate; `npm run check` 810 pass, 0 fail; `package:integrations` and the Claude plugin test (28/28) pass |
+| 1. Twins and checks | holds: 30 twins (15 constructs, EN/ES): 28 fail on B217a (the two no-citation controls pass) and all 30 pass on the candidate; `npm run check` 810 pass, 0 fail; `package:integrations` and the Claude plugin test (28/28) pass |
 | 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
 | 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
 
