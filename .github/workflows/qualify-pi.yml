@@ -1,19 +1,10 @@
 name: Qualify installed Pi package
 on:
   workflow_dispatch:
+  # No `paths` filter: the develop ruleset requires the three `qualify (…-latest)` checks, and a pull
+  # request that touches none of the Pi package's files (documentation, other workflows) would never
+  # produce them and could not merge.
   pull_request:
-    paths:
-      - '.github/workflows/qualify-pi.yml'
-      - 'scripts/qualify-pi*.mjs'
-      - 'scripts/package-archive.mjs'
-      - 'scripts/package-pi.mjs'
-      - 'scripts/qualify-common-handoff.mjs'
-      - 'fixtures/**'
-      - 'scripts/package-integrations.mjs'
-      - 'integrations/pi/**'
-      - 'src/**'
-      - 'skills/**'
-      - 'package*.json'
 permissions:
   contents: read
 jobs:
