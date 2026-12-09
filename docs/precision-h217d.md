@@ -118,4 +118,20 @@ claude plugin test integrations/claude
 
 ## Amendments
 
-None yet.
+### Amendment H217d-1 (2026-12-09): final run, and the earlier tests that read this checkout
+
+**Status: recorded after the candidate and after every gate ran with the frozen harness.** It changes no rule, prediction or gate.
+
+Frozen against B217d = `59125af` (engine 0.1.34); candidate engine 0.1.35.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 24 twins (12 constructs × EN/ES): 14 fail on B217d and all 24 pass on the candidate |
+| 2. History | holds: `corpus:report` 0 of 36 observations (716 units) and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots, 0 unreadable, 0 over the limit), **0 violations**, 0 invalid evidence |
+
+Power (a measurement, not a gate): C1.1 `partial` → `supported` in 174 scopes, 83 totals raised, none lowered; distinct totals 132 → 134, maximum 21.5 → 21.9; the full-scope `reachable` is 22.8.
+
+**What else changed with the candidate.** `scripts/precision/rubric.ts` reads C1.1 back as `partial` in `asBefore217a`, `asBefore217b` and `asBefore217c` and gains `SUPPORTABLE_0_1_34` and `asBefore217d`
+(this checkout as engine 0.1.34); the H217c test and the H104 actor twins (`tests/actors.test.ts`, which pin the actor signal) judge through it; the golden outputs that the new reachable maximum changes
+are pinned in `fixtures/golden/217d.json` (`scripts/capture-golden-217d.ts`). In the engine, `structureStandard` and `behavioralSpecification` share one `documentsOf` grouping and both are registered in `VERIFIERS`.

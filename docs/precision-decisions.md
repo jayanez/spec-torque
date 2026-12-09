@@ -2773,3 +2773,28 @@ an empty work document blocks credit; the wording of a heading is not read, so t
 H217d (C1.1 behavioral product specification).
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217d: C1.1 is supported when every specification document states required behavior from a user's perspective — **holds every gate; engine 0.1.35**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 4 of 5. Pre-registered in
+[docs/precision-h217d.md](precision-h217d.md), frozen in `e5a3b4f` against B217d = `develop` at `59125aff830a0414d83dd40233a0abd658c99842`
+(merge of #242, engine 0.1.34), before the candidate. Candidate (engine 0.1.35): C1.1 is `supported` when B217d reports it `partial` and every specification
+document (not archived) has, outside fenced blocks, a line of required behavior (the whole word MUST, SHALL, SHOULD, DEBE, DEBEN, DEBERÁ, DEBERÁN, DEBERÍA or DEBERÍAN;
+MAY and PUEDE are permission) and a user story or a Given/When/Then step. Otherwise the status is what it was. C1.1 becomes `supportable`; the reachable maximum for a full scope
+is 22.8/30 (was 22.4). No finding, reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 24 twins (12 constructs, EN/ES): 14 fail on B217d (the seven target constructs) and all 24 pass on the candidate; `npm run check` 899 pass, 0 fail; `package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots, 0 unreadable, 0 over the limit), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: C1.1 `partial` → `supported` in 174 scopes; 83 totals raised, none lowered; distinct totals 132 → 134, maximum 21.5 → 21.9. No fresh set and no blind labels
+(no model call is authorized for #217; the check reads words and positions and its prediction is exact).
+
+**Decision.** H217d lands: engine 0.1.35. Limits recorded: a story or a scenario step says the behavior is told from a user's side, not that it is correct, complete or testable; a purely
+technical specification without stories or Given/When/Then steps stays `partial`; text only inside a fence does not count; permission (MAY, PUEDE) is not required behavior; one plain specification
+document keeps the practice `partial`. Next in the series: H217e (C2.1 technical context and foundations).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
