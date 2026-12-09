@@ -153,9 +153,8 @@ declared (entry condition 3).** Label guide v3 extends v2 to the unit: the label
 continuation and inherited identity), `requirement` when the block states what the product does, must do or must be in any wording
 or tense; v2's rule for scenario steps with a modal is unchanged. The guide text is fixed in the freeze amendment.
 
-> **Needs owner authorization.** The blind labels, the adjudication and any other model call of gate 4 are **not authorized and
-> have not been run**. Authorization of the labelers (models, number of sessions, packet size) is requested from the owner before the
-> freeze; without it gate 4 cannot hold and H52d stops as inconclusive. Phase A of #52 makes no model call.
+> **Authorized by the owner on 2026-12-09 (Amendment H52d-1).** The blind labels and the adjudication of gate 4 **have not been run**;
+> they run in #52's engine slot on the built candidate. Phase A of #52 makes no model call.
 
 ## Follow-ups (H52c-a), each its own hypothesis, line level, not gated by entry conditions 1 to 4
 
@@ -200,9 +199,9 @@ model call.
 
 ## Amendments
 
-### Amendment H52d-1 (proposed, pending owner approval): freeze proposal, 2026-12-09
+### Amendment H52d-1 (approved by the owner, 2026-12-09): freeze values
 
-**Status: proposed, pending owner approval. Nothing here is frozen until the owner approves it and a freeze commit (this amendment's values, the twins file and the extended scoring harness) lands before the candidate is built; the comparator re-pin is a separate amendment, H52d-2, written when the slot opens.** Docs only: no engine file, no `ENGINE_VERSION`, no model call, no packet drawn. It changes no rule, gate or threshold above; every value that this page marks as open or owner-fixed gets a proposal and a one-line reason. Owner authorization of 2026-12-09 (comment on #52): two Sonnet labelers for the samples named in this page's pre-registration, nothing else. That wording does not cover the sample sizes below (the pre-registration names none) nor an adjudicator: **both need the owner's explicit OK**, and this amendment supersedes the "not authorized" note under Labelers above only for the two labelers.
+**Status: approved by the owner on 2026-12-09 as proposed, with the adjudicator ([comment on #52](https://github.com/jayanez/spec-torque/issues/52#issuecomment-7567903575)). The values are binding once a freeze commit (this amendment's values, the twins file and the extended scoring harness) lands before the candidate is built; the comparator re-pin is a separate amendment, H52d-2, written when the slot opens.** Docs only: no engine file, no `ENGINE_VERSION`, no model call, no packet drawn. It changes no rule, gate or threshold above; every value that this page marks as open or owner-fixed gets a proposal and a one-line reason. Owner authorization of 2026-12-09: two blind Sonnet labelers on the same packet, a Sonnet adjudicator, and the sample sizes of rows 7 to 9 (about 650 units per labeler). The authorization note under Labelers above records it. The round runs in #52's engine slot, after the freeze commit and the candidate build.
 
 Scope note: the freeze below is for the block-level spike (the Unit and Rule A above, gate 4). **H52d-a and H52d-b are line-level follow-ups with their own pre-registration** (see [Follow-ups](#follow-ups-h52c-a-each-its-own-hypothesis-line-level-not-gated-by-entry-conditions-1-to-4)); they need no guide v3 and are not frozen here.
 
@@ -215,7 +214,7 @@ Scope note: the freeze below is for the block-level spike (the Unit and Rule A a
 | 3 | Fresh set | T2 (15 repositories) and T2b (28), `fixtures/precision/r52-t2-sources.json` and `r52-t2b-sources.json`, opened once after the freeze commit | Fixed by this page (gate 4); the repurposing is recorded in requirement-classification before use |
 | 4 | Twins file | `fixtures/precision/h52d-pairs.json`, **40 cases = 20 EN/ES pairs**, 2 pairs per row of the Twins table (10 rows; the control row with four constructs is covered by two of them per pair, the freeze may add pairs), content committed in the freeze commit | Matches "at least 40 cases (20 pairs)" |
 | 5 | Labelers | **Two new Sonnet sessions** labeling the **same** packet (needed for agreement and κ), blind to each other, no other model call; neither wrote the rule or reads twins, predictions, engine output, key or this page | Authorized 2026-12-09 (two labelers; the sample volume of rows 7 to 9 still needs the owner's OK); same as #218 |
-| 6 | Adjudicator | **A third new Sonnet session** for every disagreement and every `unknown`, as this page requires; it sees the two labels and the item, not the key | This page requires an adjudicator; **the 2026-12-09 authorization covers two labelers only, so the adjudicator needs a separate OK.** Alternative if refused: no adjudicator, a discordant item and any `unknown` count as an error for precision and as `requirement` for recall (conservative; needs an amendment because it departs from this page) |
+| 6 | Adjudicator | **A third new Sonnet session** for every disagreement and every `unknown`, as this page requires; it sees the two labels and the item, not the key | This page requires an adjudicator; authorized by the owner on 2026-12-09 |
 | 7 | Precision sample | One distinct unit per lineage, drawn with seed 52052 from the units the candidate newly admits in T2 and T2b, **up to 150 lineages** (all if fewer; fewer than 100 lineages is inconclusive under gate 5) | The bound needs at least 100 lineages (1 error lineage tolerated at 100; `score.ts` computes the tolerance at any n); the margin covers duplicates and unlabelable units |
 | 8 | Recall sample | A uniform sample of distinct prose units the candidate does not admit, **up to 400**, one per lineage, seed 52052 (all lineages if T2 and T2b hold fewer; fewer than 100 lineages adjudicated `requirement` or `unknown` in it is inconclusive) | The recall population is the sampled units adjudicated `requirement` or `unknown`, and it needs at least 100 lineages; at the 33% share of requirement lineages measured on T1 ([requirement-classification](requirement-classification.md#h3-freeze-2026-11-22)) about 300 sampled lineages supply them (T2 alone has 189 lineages, so T2 + T2b must supply the rest; the shortfall rule applies), 400 leaves margin. Smaller means a likely low-power result; owner may trade cost for power |
 | 9 | Acceptance sample | The lines the candidate tags `acceptance` in the same fresh set (a line-level tag, shown with its enclosing block), up to 100 lineages, seed 52052 | The protocol's third bound; Rule A adds no acceptance admission |
@@ -251,18 +250,17 @@ Scope note: the freeze below is for the block-level spike (the Unit and Rule A a
 The examples are v2's, not the twins'. Differences from v2: the label applies to the block (continuation and inherited identity), not the first line; a requirement
 heading or identifier alone does not make a unit a requirement; table rows are `other`. v2's scenario rule is unchanged.
 
-#### Decisions this proposal leaves open
+#### Owner decisions and slot
 
-- **Authorization of the adjudicator (row 6)** and of the sample sizes (rows 7 to 9): the labelers read up to about 650 units each
+- **Authorized 2026-12-09:** the adjudicator (row 6) and the sample sizes (rows 7 to 9), about 650 units per labeler
   (150 + 400 + 100); a #218-sized packet (100) would not reach the power the bounds need.
-- Row 8 can be lowered if the owner accepts a likely inconclusive recall bound.
 - **Slot:** #218 has stopped (H218-2); the slot opens after #217's last engine PR or stop record, as the order #217 → #52 → H188a fixes. The re-pin (H52d-2) precedes the freeze commit, which carries the twins file, this amendment's values and the extended `score.ts`/packet builder.
 
 ## Resumen en español
 
-La enmienda H52d-1 (propuesta, pendiente de aprobación de la persona responsable) reúne los valores que deben congelarse antes de
+La enmienda H52d-1 (aprobada por la persona responsable el 2026-12-09, tal como se propuso) reúne los valores que deben congelarse antes de
 construir el candidato de H52d: unidad y regla A, semilla 52052, conjunto nuevo T2/T2b, archivo de gemelos
-(`h52d-pairs.json`, 40 casos = 20 pares EN/ES), dos etiquetadores Sonnet ciegos, un adjudicador (necesita autorización aparte),
+(`h52d-pairs.json`, 40 casos = 20 pares EN/ES), dos etiquetadores Sonnet ciegos, un adjudicador Sonnet (autorizado),
 tamaños de muestra (precisión hasta 150 linajes, recall hasta 400, aceptación hasta 100), el texto de la guía de etiquetado v3 y los
 umbrales copiados sin cambios (5 % / 5 % / 10 %, al menos 100 linajes, al menos 30 en español). No cambia el motor, no sube
 `ENGINE_VERSION` y no ejecuta ninguna llamada a modelo. H52d-a y H52d-b son seguimientos a nivel de línea con su propio
