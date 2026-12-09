@@ -29,7 +29,7 @@ export function predictedTenths(statuses: readonly Status[]): number | null {
   const v = rows.filter(status => status === 'supported').length;
   return s < n ? Math.round(20 * s / n) : 20 + Math.round(10 * v / n);
 }
-/** The five catalog practices with a deterministic check (`supportable`), frozen with the pre-registration. */
+/** The five catalog practices with a deterministic check (`supportable`), frozen with the pre-registration; a later check passes its own set to `judge`. */
 export const SUPPORTABLE = new Set(['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
 
 /** Everything P1 holds constant: the assessment without versions, time and the scored fields. */
@@ -41,7 +41,7 @@ function constant(a: Assessment) {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The violations of P1–P3 for one scope; empty when the candidate differs only as predicted. */
-export function judge(before: Assessment, after: Assessment): string[] {
+export function judge(before: Assessment, after: Assessment, supportable: ReadonlySet<string> = SUPPORTABLE): string[] {
   const violations: string[] = [];
   if (!same(constant(before), constant(after))) violations.push('P1: an unscored field changed');
   if (after.dimensions.length !== DIMENSIONS.length) violations.push(`P2: ${after.dimensions.length} dimensions, not ${DIMENSIONS.length}`);
@@ -54,7 +54,7 @@ export function judge(before: Assessment, after: Assessment): string[] {
   const total = tenths.every(t => t !== null) ? tenths.reduce((n: number, t) => n + t!, 0) / 10 : null;
   if (after.summary.score !== total) violations.push(`P3: total ${after.summary.score} (predicted ${total})`);
   const best = after.dimensions.map(d => predictedTenths(before.practices.filter(p => p.dimension === d.id && p.status !== 'not_applicable')
-    .map(p => SUPPORTABLE.has(p.id) ? 'supported' : 'partial')));
+    .map(p => supportable.has(p.id) ? 'supported' : 'partial')));
   const reachable = best.every(t => t !== null) ? best.reduce((n: number, t) => n + t!, 0) / 10 : null;
   if (after.summary.reachable !== reachable) violations.push(`P3: reachable ${after.summary.reachable} (predicted ${reachable})`);
   return violations;
