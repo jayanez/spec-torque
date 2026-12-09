@@ -47,3 +47,13 @@ test('the census counts kinds, nesting, ID sources, modals and modal-less units 
     modalLessUnadmitted: 4,
   });
 });
+
+test('an unindented line led by a defining ID starts its own unit, as in the engine; a one-dash cell row is a row', () => {
+  const found = units(['- parent', 'RF-2: El sistema guarda.', '| - | x |']);
+  assert.deepEqual(found.map(u => [u.kind, u.start, u.ownId ?? null]), [['item', 1, null], ['paragraph', 2, 'RF-2'], ['table-row', 3, null]]);
+});
+
+test('the census reads full-scope documents only', () => {
+  const body = '- FR-001: The system MUST save.\n';
+  assert.equal(censusOf([{ path: 'specs/001-a/spec.md', content: body }, { path: 'specs/001-a/checklists/requirements.md', content: body }]).units, 1);
+});

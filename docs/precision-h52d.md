@@ -51,22 +51,21 @@ A **block unit** (`scripts/precision/block-units.ts`, tested in `tests/precision
   item, or, when there is none, the ID of the nearest heading above it. Nested items therefore inherit; the issue's 27% of nested
   sub-items among public candidate lines is why.
 
-The census over the 24 Spanish-leaning roots of H171a and H171b (counts only, engine 0.1.31, development data, **not evidence**):
+The census over the 24 Spanish-leaning roots of H171a and H171b (counts only, engine 0.1.31, full-scope spec documents, development data, **not evidence**):
 
 | Count | Value |
 |---|---|
 | Lineages (distinct repository + feature) | 208 |
-| Block units | 16,429 (items 7,827; paragraphs 2,688; table rows 5,914) |
+| Block units | 16,442 (items 7,827; paragraphs 2,701; table rows 5,914) |
 | Nested units (depth > 0) | 548 (3.3%) |
-| Units by ID source | own 701; parent 155; heading 481; none 15,092 |
+| Units by ID source | own 714; parent 155; heading 481; none 15,092 |
 | Units with a modal | 1,508 |
-| Units under an `RF`/`RNF` ID | 1,268 |
-| Modal-less units with no `FR`/`NFR`/`REQ` mention (the units a block rule could add) | 14,902 |
+| Units under an `RF`/`RNF` ID | 1,281 |
+| Modal-less units with no `FR`/`NFR`/`REQ` mention (the units a block rule could add) | 14,915 |
 
 Reading it: the pool is dominated by table rows and by ID-less prose, so a rule that admitted "modal-less units" broadly would
 repeat the H3/H4 failures; admission must be anchored to identity or to a requirement heading. The census is the evidence that
-gate 4 can reach 100 lineages: 208 lineages carry candidates in roots that are already earlier roots. The fresh set must reach
-the same size on new roots.
+gate 4 has enough material: the roots hold 208 lineages (every one has modal-less units, so this bounds the pool, not the number of true requirements, which only the labels measure). The fresh set must reach at least 100 lineages on new roots.
 
 ### Rule A (proposed candidate; frozen at the freeze)
 

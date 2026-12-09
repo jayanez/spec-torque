@@ -3,6 +3,7 @@
  * lines, a paragraph, or a table row. A nested item inherits the ID of its nearest ancestor that has one, and a unit under a
  * heading with a defining ID inherits the heading's. Measurement only: no engine code is read, no model is called.
  */
+import { lineScope } from '../../src/core/artifacts.js';
 import { definedId } from '../../src/core/line-start.js';
 import { hasModal } from './h171b-judge.js';
 
@@ -13,7 +14,7 @@ const fence = /^\s*(?:```|~~~)/;
 const heading = /^\s*#{1,6}(?:[ \t]|$)/;
 const item = /^(\s*)(?:[-*+]|\d+[.)])[ \t]+/;
 const closed = /^\s*(?:>|<)/;
-const separatorRow = /^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/;
+const separatorRow = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 const thematicBreak = /^\s*(?:[-*_=][ \t]*){3,}$/;
 
 export function blockUnits(text: string): BlockUnit[] {
@@ -44,7 +45,8 @@ export function blockUnits(text: string): BlockUnit[] {
       open = unit;
       return;
     }
-    if (open) { open.end = number; open.text += `\n${line}`; return; }
+    // An unindented line led by a defining ID starts its own unit (one requirement per line), as in the engine.
+    if (open && !(/^\S/.test(line) && definedId(line))) { open.end = number; open.text += `\n${line}`; return; }
     stack = [];
     open = make('paragraph', number, 0, line, headingId, undefined);
     units.push(open);
@@ -65,7 +67,7 @@ export interface Census { units: number; byKind: Record<BlockUnit['kind'], numbe
 /** Counts only, no text: unit kinds, nesting, where each unit's ID comes from, and the units the engine rule does not admit. */
 export function censusOf(docs: { path: string; content: string }[]): Census {
   const c: Census = { units: 0, byKind: { item: 0, paragraph: 0, 'table-row': 0 }, nested: 0, byIdSource: { own: 0, parent: 0, heading: 0, none: 0 }, withModal: 0, spanishId: 0, modalLessUnadmitted: 0 };
-  for (const doc of docs) for (const unit of blockUnits(doc.content)) {
+  for (const doc of docs.filter(d => lineScope(d.path) === 'all')) for (const unit of blockUnits(doc.content)) {
     c.units++;
     c.byKind[unit.kind]++;
     c.byIdSource[unit.idSource]++;
