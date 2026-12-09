@@ -18,6 +18,9 @@ if (!cli || extra.length || (option !== undefined && (!['--installed-package', '
 const client = resolve(cli);
 const pty = ptyPath && createRequire(import.meta.url)(resolve(ptyPath));
 const scratch = await mkdtemp(join(tmpdir(), 'spectorque-pi-'));
+// Native evidence for scripts/qualification-evidence.mjs (#34): one case per verified step.
+const native = { node: process.version, platform: `${process.platform}/${process.arch}`, package: {}, cases: [], result: 'failed' };
+const record = (name, details = {}) => { native.cases.push({ name, ...details }); console.log((details.status === 'skipped' ? '- ' : '✓ ') + name); };
 
 function isolatedEnv(agent) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
@@ -123,7 +126,8 @@ async function extractPiArchive(archivePath, artifact) {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content, { flag: 'wx' });
   }
-  console.log('Package ZIP SHA-256: ' + createHash('sha256').update(bytes).digest('hex'));
+  native.package.sha256 = createHash('sha256').update(bytes).digest('hex');
+  console.log('Package ZIP SHA-256: ' + native.package.sha256);
 }
 
 try {
@@ -147,7 +151,10 @@ try {
       digest.update(JSON.stringify([path, hash]) + '\n');
     }
     console.log(`Package file digest (SHA-256): ${digest.digest('hex')}`);
-    console.log(`Pi ${runPi(scratch, scratch, ['--version']).stdout.trim()} / ${manifest.name}@${manifest.version} / Node ${process.version} / ${process.platform}/${process.arch}`);
+    native.pi = runPi(scratch, scratch, ['--version']).stdout.trim();
+    native.package.name = manifest.name;
+    native.package.version = manifest.version;
+    console.log(`Pi ${native.pi} / ${manifest.name}@${manifest.version} / Node ${process.version} / ${process.platform}/${process.arch}`);
   }
   for (const language of ['en', 'es']) {
     const workspace = join(scratch, language);
@@ -164,6 +171,7 @@ try {
       await assert.rejects(access(join(agent, 'settings.json')), { code: 'ENOENT' });
       verifyDiscovery(workspace, agent, '--no-approve', false, artifact);
       verifyDiscovery(workspace, agent, '--approve', true, artifact);
+      record(`${language}: project-local install; untrusted discovers nothing, trusted discovers the extension and three skills; the agent directory keeps no settings`);
     }
     for (const mode of ['text', 'json']) {
       const load = artifact ? ['--approve'] : [
@@ -182,7 +190,7 @@ try {
         assert.ok(!events.some(event => event.type === 'agent_start'), 'No model turn may start');
       }
       assert.deepEqual(await readFile(source), before);
-      console.log(`${language}/${mode}: exact summary, source unchanged, isolated offline client passed`);
+      record(`${language}/${mode}: exact summary, source unchanged, no model turn`);
     }
     {
       const load = artifact ? ['--approve'] : [
@@ -207,16 +215,28 @@ try {
       assert.match(String(staleRun.notice), /Source changed since this assessment/);
       await writeFile(target, original);
       await rm(other, { recursive: true });
-      console.log(`${language}/rpc: feature scope offered and applied, stale source reported before proposing, source unchanged`);
+      record(`${language}/rpc: feature scope offered and applied, stale source reported before proposing, source unchanged`);
     }
     if (artifact) {
-      if (pty) await qualifyTerminal(pty, {
-        client, args: [...common, '--approve'], env: isolatedEnv(agent), workspace, language,
-      });
+      if (pty) {
+        await qualifyTerminal(pty, {
+          client, args: [...common, '--approve'], env: isolatedEnv(agent), workspace, language,
+        });
+        record(`${language}/terminal: scope picker, reject, apply, refresh, JSON/ZIP handoff and stale-source preservation in a pseudo-terminal`);
+      } else record(`${language}/terminal`, { status: 'skipped', reason: 'no --terminal-driver was supplied' });
       runPi(workspace, agent, ['remove', artifact, '--local', '--approve']);
       verifyDiscovery(workspace, agent, '--approve', false, artifact);
+      record(`${language}: removal leaves no extension or skill discoverable`);
     }
   }
+  native.result = 'passed';
+} catch (error) {
+  native.error = String(error?.stack ?? error);
+  throw error;
 } finally {
+  // A stable path, so that a workflow step can read it after a failure too.
+  const evidence = process.env.SPECTORQUE_PI_EVIDENCE ?? resolve('.spec-torque/pi-evidence.json');
+  await mkdir(dirname(evidence), { recursive: true });
+  await writeFile(evidence, JSON.stringify(native, null, 2));
   await rm(scratch, { recursive: true, force: true });
 }
