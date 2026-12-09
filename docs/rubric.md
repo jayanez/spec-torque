@@ -69,7 +69,7 @@ Increment 2 of #172 (#216) lets a person verify what no deterministic check can:
 - **Shown apart.** Every host and report shows automatic and confirmed credit separately: `21.3/30 (automatic 20.9 · +0.4 confirmed · highest automatic reachable 21.2)`. The text bars add a fourth glyph, `▤` confirmed, after `█` verified; the workbench draws a fourth segment and names the four in the bar's accessible name. A work tree without confirmations is drawn as before.
 - **Exports.** The Markdown report (CLI `report`, MCP `export_report`, the workbench download) has a **Confirmations** section: each practice, whether it counts, who confirmed it, when, against which revision, the cited lines, and which are stale. `spectorque credit --json`, the workbench JSON download and the Codex JSON export carry the same data as `credit`; `analyze --json` and MCP `analyze_specs` stay the canonical English assessment.
 
-Only the workbench writes confirmations, after an explicit action; the CLI, MCP and the other hosts only read them. A confirmation is evidence of a person's review, not of correctness.
+The CLI gates `--min` and `--require-complete` read the automatic score only: a reviewer's confirmation never moves a gate without a decision to say so. Only the workbench writes confirmations, after an explicit action; the CLI, MCP and the other hosts only read them. A confirmation is evidence of a person's review, not of correctness.
 
 ### Earlier rubric
 

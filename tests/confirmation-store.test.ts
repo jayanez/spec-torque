@@ -56,7 +56,20 @@ test('the work tree, not the request, supplies the cited text and hashes', async
     await assert.rejects(confirmPractice(root, await request('# Another document\n')), /changed since it was assessed/);
     await assert.rejects(confirmPractice(root, { ...await request(), evidence: [{ path: 'specs/001-a/spec.md', line: 99 }] }), (e: unknown) => e instanceof ConfirmationError && e.code === 'missingLine');
     await assert.rejects(confirmPractice(root, { ...await request(), practiceId: 'Z9.9' }), (e: unknown) => e instanceof ConfirmationError && e.code === 'unknownPractice');
-    await assert.rejects(confirmPractice(root, { ...await request(), evidence: [{ path: '../outside.md', line: 1 }] }), /outside the workspace|not a document/);
+    await assert.rejects(confirmPractice(root, { ...await request(), evidence: [{ path: '../outside.md', line: 1 }] }), /not a specification document/);
+    await assert.rejects(readFile(join(root, CONFIRMATIONS_PATH)), { code: 'ENOENT' });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('only a document that discovery lists can be cited: no other file of the work tree is copied into the record', async () => {
+  const root = await workTree();
+  try {
+    await writeFile(join(root, '.env'), 'TOKEN=secret\n');
+    await writeFile(join(root, 'notes.txt'), 'private note\n');
+    for (const path of ['.env', 'notes.txt']) {
+      const hash = await contentHash(await readFile(join(root, path), 'utf8'));
+      await assert.rejects(confirmPractice(root, { ...await request(), evidence: [{ path, line: 1 }], artifacts: [{ path, hash }] }), (e: unknown) => e instanceof ConfirmationError && e.code === 'missingLine');
+    }
     await assert.rejects(readFile(join(root, CONFIRMATIONS_PATH)), { code: 'ENOENT' });
   } finally { await rm(root, { recursive: true, force: true }); }
 });

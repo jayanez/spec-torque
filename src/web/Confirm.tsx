@@ -1,13 +1,12 @@
 import { useId, useMemo, useState } from 'react';
 import type { Assessment, Language, PracticeResult } from '../core/types.js';
-import type { ConfirmationView } from '../core/confirmation.js';
-import { MAX_REVIEWER } from '../core/confirmation.js';
+import { isShown, MAX_REVIEWER, type ConfirmationView, type ShownConfirmation } from '../core/confirmation.js';
 import { t, type MessageKey } from '../core/i18n.js';
 import { api } from './api.js';
 import { errorMessage, errorText, type ErrorMessage } from './errors.js';
 
 // The sentence for each state a confirmation of this scope can be in (the interface names them, as the reports do).
-const STATE_KEYS: Record<Exclude<ConfirmationView['state'], 'outside'>, MessageKey> = {
+const STATE_KEYS: Record<ShownConfirmation['state'], MessageKey> = {
   credited: 'ui.confirm.credited', pending: 'ui.confirm.pending', stale: 'ui.confirm.stale',
 };
 
@@ -26,7 +25,7 @@ export function PracticeConfirm({ practice, assessment, records, reviewer, langu
   onConfirmed: () => Promise<void>;
 }) {
   const id = useId();
-  const mine = useMemo(() => records.flatMap(r => r.practiceId === practice.id && r.state !== 'outside' ? [{ ...r, state: r.state }] : []), [records, practice.id]);
+  const mine = useMemo(() => records.filter(isShown).filter(r => r.practiceId === practice.id), [records, practice.id]);
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<ErrorMessage>();

@@ -7,7 +7,7 @@ import { addConfirmation, createConfirmation, creditFor, CONFIRMATION_SCHEMA, Co
 import type { Assessment } from '../core/types.js';
 import { confirmationFileSchema, type confirmRequestSchema } from './schemas.js';
 import { readWorkspaceArtifact } from './workspace.js';
-import { within } from './scope.js';
+import { indexWorkspace, within } from './scope.js';
 
 /** Confirmations live in the work tree, so they are versioned with the specifications they confirm (#216). */
 export const CONFIRMATIONS_PATH = '.spectorque/confirmations.json';
@@ -55,6 +55,11 @@ const serialized = <T>(action: () => Promise<T>): Promise<T> => { const run = wr
 export function confirmPractice(root: string, request: Omit<z.infer<typeof confirmRequestSchema>, 'approved'>, now: Date = new Date()): Promise<Confirmation> {
   return serialized(async () => {
     const paths = [...new Set(request.evidence.map(e => e.path))];
+    // Only a document discovery lists can be cited: the record copies the cited line into a file that is committed, so a
+    // line of any other file of the work tree (a secret in `.env`, say) must never reach it.
+    const listed = new Set((await indexWorkspace(root)).entries.map(entry => entry.path));
+    const unlisted = paths.find(path => !listed.has(path));
+    if (unlisted !== undefined) throw new ConfirmationError('missingLine', `${unlisted} is not a specification document of this work tree.`);
     const artifacts = await Promise.all(paths.map(async path => ({ path, content: await readWorkspaceArtifact(root, path).catch(() => { throw new ConfirmationError('missingLine', `${path} is not a document of this work tree.`); }) })));
     for (const { path, content } of artifacts) {
       const seen = request.artifacts.find(a => a.path === path);

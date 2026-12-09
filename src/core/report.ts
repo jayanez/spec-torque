@@ -25,10 +25,8 @@ export function markdownReport(a: Assessment, locale: Language = 'en', credit?: 
     : split && split.total !== null ? r('scoreCredit', { score: split.total.toFixed(1), maximum: a.summary.maximum, automatic: a.summary.score.toFixed(1), confirmed: split.confirmed.toFixed(1), reachable: String(a.summary.reachable) })
     : r('score', { score: a.summary.score, maximum: a.summary.maximum, reachable: String(a.summary.reachable) });
   const dimension = (d: Assessment['dimensions'][number]) => {
-    const credited = split?.dimensions.find(c => c.id === d.id)?.score ?? d.score;
-    if (d.score == null || credited == null) return r('notAssessed');
-    const confirmed = credited - d.score;
-    return `${credited}/3 \`${dimensionBar(d.score, confirmed)}\` (${view.segmentsText(d.score, confirmed)})`;
+    const { score, confirmed } = view.dimensionShare(d, split);
+    return d.score == null || score == null ? r('notAssessed') : `${score}/3 \`${dimensionBar(d.score, confirmed)}\` (${view.segmentsText(d.score, confirmed)})`;
   };
   const confirmation = (c: ReturnType<typeof view.shownConfirmations>[number]) => [
     `- **${c.practiceId}** · ${view.confirmationState(c.state)} · ${c.reviewer} · ${c.confirmedAt.slice(0, 10)} · ${r('revisionOf', { id: c.revision.slice(0, 8) })}`,

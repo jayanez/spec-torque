@@ -31,6 +31,9 @@ export interface ConfirmationFile { schemaVersion: typeof CONFIRMATION_SCHEMA; c
 /** `credited` counts; `pending` is current but earns nothing yet; `stale` and `outside` are no longer bound to what is read. */
 export type ConfirmationState = 'credited' | 'pending' | 'stale' | 'outside';
 export interface ConfirmationView extends Confirmation { state: ConfirmationState }
+/** A confirmation that belongs to the scope read: one that cites a document outside it is left out of every text. */
+export type ShownConfirmation = ConfirmationView & { state: Exclude<ConfirmationState, 'outside'> };
+export const isShown = (c: ConfirmationView): c is ShownConfirmation => c.state !== 'outside';
 export interface DimensionCredit { id: string; automatic: number | null; score: number | null }
 /** Automatic and confirmed credit, kept apart: `total = automatic + confirmed` whenever every dimension is scored. */
 export interface Credit {

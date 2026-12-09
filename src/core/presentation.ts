@@ -1,7 +1,7 @@
 import { canRender, hasMessage, label, render, scoped, type FindingCode } from './i18n.js';
 export { languageFor, languageFrom } from './i18n.js';
 import type { Assessment, Evidence, Finding, Language, MessageParams, PracticeResult } from './types.js';
-import type { Credit, ConfirmationView } from './confirmation.js';
+import { isShown, type Credit, type ShownConfirmation } from './confirmation.js';
 
 /**
  * Host-independent presentation text. Every host builds its title, summary, finding card,
@@ -61,7 +61,7 @@ export function creditSegments(automatic: number, score: number): { signal: numb
   return { signal, verified, confirmed, missing: dimensionSegments(score).missing };
 }
 /** Whether a credit holds a confirmation of this scope (one that cites a document outside it belongs to another scope), so its score is drawn apart. */
-export const hasConfirmations = (credit: Credit | undefined): credit is Credit => Array.isArray(credit?.records) && credit!.records.some(r => r.state !== 'outside');
+export const hasConfirmations = (credit: Credit | undefined): credit is Credit => Array.isArray(credit?.records) && credit!.records.some(isShown);
 /** Whether a credit has anything to show apart from the automatic one: such a confirmation, or why the stored ones could not be read. */
 export const showsCredit = (credit: Credit | undefined): credit is Credit => Boolean(credit?.problem) || hasConfirmations(credit);
 
@@ -123,10 +123,10 @@ function build(locale: Language) {
     return text('segmentsConfirmed', { signal: s.signal.toFixed(1), verified: s.verified.toFixed(1), confirmed: s.confirmed.toFixed(1), missing: s.missing.toFixed(1) });
   };
   /** One confirmation: "I1.1 · confirmed, credited · Ana · 2026-12-09 · revision 1a2b3c4d" (an outside one belongs to another scope and is not shown). */
-  const confirmationState = (state: Exclude<ConfirmationView['state'], 'outside'>) => text(`confirmations.state.${state}`);
+  const confirmationState = (state: ShownConfirmation['state']) => text(`confirmations.state.${state}`);
   const confirmationProblem = (credit: Credit) => text('confirmations.problem', { reason: credit.problem ?? '' });
-  const confirmationLine = (c: ConfirmationView & { state: Exclude<ConfirmationView['state'], 'outside'> }) => text('confirmations.record', { practice: c.practiceId, state: confirmationState(c.state), reviewer: c.reviewer, date: c.confirmedAt.slice(0, 10), revision: c.revision.slice(0, 8) });
-  const shown = (credit: Credit) => credit.records.flatMap(c => c.state === 'outside' ? [] : [{ ...c, state: c.state }]);
+  const confirmationLine = (c: ShownConfirmation) => text('confirmations.record', { practice: c.practiceId, state: confirmationState(c.state), reviewer: c.reviewer, date: c.confirmedAt.slice(0, 10), revision: c.revision.slice(0, 8) });
+  const shown = (credit: Credit) => credit.records.filter(isShown);
   /** The confirmations of this scope, or why they could not be read, one entry per line; nothing when there are none. */
   const confirmationLines = (credit?: Credit): string[] => !showsCredit(credit) ? [] : [
     text('confirmations.heading'),
