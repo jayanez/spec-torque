@@ -2,6 +2,8 @@
 
 Measurement log format for [#202](https://github.com/jayanez/spec-torque/issues/202). The immutable pre-change baseline is [4 December 2026](listing-search-baseline-2026-12-04.md). Keep later measurements separate from that baseline and from listing availability checks.
 
+**Resumen en español.** Cada registro anota superficie, fecha y hora (local y UTC), consulta, filtros, URL del listado, posición y si aparece entre los diez primeros resultados orgánicos. Las mediciones tras la publicación (publicación, +7 y +30 días) se hacen por superficie con las mismas consultas, idioma y orden que la línea base del 4 de diciembre de 2026. Un error de acceso se registra como `unknown`, y la disponibilidad directa se anota aparte del posicionamiento. Estar entre los diez primeros en consultas de tarea es una métrica de mejora, no una posición garantizada; la visibilidad de la marca es el objetivo inicial. Las filas pendientes no implican que exista ni esté indexado ningún listado de la versión 0.4.0.
+
 ## Schedule
 
 Set a separate publication timestamp for every surface because listings can be submitted, reviewed, published and indexed on different dates. At the publication event, record the exact public version, URL and client/provider result. Repeat the same searches at seven and thirty calendar days after that surface's publication timestamp. Keep the baseline queries, locale, sorting and filters fixed. Record the first observed indexing date separately if indexing happens after publication; continue the scheduled measurements from the publication date.
@@ -58,6 +60,43 @@ On 5 December 2026, the signed-out English Pi catalog used **All types** and **M
 | [`specs`](https://pi.dev/packages?name=specs) | 25 | Absent from all 25 results | No |
 
 Repeat these supplemental queries with the same filters at publication, +7 days and +30 days. The catalog searches package name, description and author. The candidate description contains “review specs before coding” and “spec-driven development (SDD)”. Check whether the package is returned once the catalog indexes the description. The selected ordering ranks matching packages by downloads.
+
+## VS Code Marketplace search · prepublication observation
+
+The 4 December baseline left the VS Code Marketplace search unmeasured. On 8 December 2026 at 13:01 CET (12:01 UTC) the signed-out Marketplace gallery API (`POST https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery`, target `Microsoft.VisualStudio.Code`, search-text filter, `pageSize` 10, `sortBy` 0 for the default relevance order, `flags` 0) returned the following for the target `jayanez.spectorque`. The version in the listing was not read (the request used `flags` 0); the observation precedes the 0.4.0 package and is not a before/after comparison. The Extensions view inside the editor was not exercised, so this API result is not the in-editor rank. Listing URL: <https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque>.
+
+Request body per query (`TEXT` is the exact query; header `Accept: application/json;api-version=3.0-preview.1`): `{"filters":[{"criteria":[{"filterType":8,"value":"Microsoft.VisualStudio.Code"},{"filterType":10,"value":"TEXT"}],"pageNumber":1,"pageSize":10,"sortBy":0,"sortOrder":0}],"flags":0}`. Locale: queries were sent as written (English and Spanish), with no locale header. Profile: signed out. Filters: none beyond the VS Code target. The responses were not saved; the table is the evidence. For `SpecTorque` the API returned a complete result set of one, so top ten is yes.
+
+| Query | Results read | Position | Top ten |
+|---|---:|---|---|
+| `SpecTorque` | 1 | 1 | Yes |
+| `Spec Torque` | 10 | outside first ten | No |
+| `spec review` | 10 | outside first ten | No |
+| `spec-driven development` | 10 | outside first ten | No |
+| `requirements traceability` | 10 | outside first ten | No |
+| `acceptance criteria` | 10 | outside first ten | No |
+| `revisión de especificaciones` | 10 | outside first ten | No |
+| `criterios de aceptación` | 10 | outside first ten | No |
+| `SDD` (supplemental) | 10 | outside first ten | No |
+
+The two Spanish rows are weak signals: the gallery reported the same total (36053 matches) for both, and its first page was unrelated tooling, so it appears not to match the accented phrases. Read them as a query-handling limit of this API, not as a ranking. Repeat with the same request at publication, +7 days and +30 days after the 0.4.0 extension is published.
+
+## Direct availability · 8 December 2026
+
+Direct checks between 13:01 and 13:20 CET (12:01–12:20 UTC) on 8 December, after the search above (exact per-request times were not recorded), signed out, HTTP status only (availability, not rank): [VS Code Marketplace listing](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) 200; [Open VSX API lookup](https://open-vsx.org/api/jayanez/spectorque) 404 (unchanged from the baseline); [Pi direct page](https://pi.dev/packages/pi-spectorque) 200; [ThinkRail public gallery](https://thinkrail.ai/extensions/) 200, and the served page text contained no SpecTorque entry (the page was not rendered in a browser, so a client-rendered list is unmeasured). `npm view spectorque dist-tags` returned `latest` 0.3.2 and `next` 0.3.2. No 0.4.0 listing exists yet, so the publication, +7 and +30 rows stay pending.
+
+## Pinned media check · 8 December 2026
+
+Same window as above. Each pinned URL was fetched signed out and its bytes compared by SHA-256 with the committed file in this repository. The check proves the URL serves the committed bytes, not that a client plays or renders it.
+
+| Asset | Pinned URL | Status and type | Bytes match |
+|---|---|---|---|
+| `booking-evidence.png` | [raw, commit `14c97baf`](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-evidence.png) | 200, `image/png` | Yes |
+| `booking-difference.png` | [raw, commit `14c97baf`](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-difference.png) | 200, `image/png` | Yes |
+| `booking-review.mp4` | [raw, commit `14c97baf`](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-review.mp4) | 200, `application/octet-stream` | Yes |
+| `pi-booking-review.mp4` | [jsDelivr, commit `af6cacfa`](https://cdn.jsdelivr.net/gh/jayanez/spec-torque@af6cacfaa449742f91ad7c595f382fab96a77715/docs/assets/listing/pi-booking-review.mp4) | 200, `video/mp4` | Yes |
+
+The Pi video is not present at commit `14c97baf` (HTTP 404 there); its listing and `integrations/pi/package.json` pin commit `af6cacfa`, which is the one checked.
 
 ## One search observation
 
