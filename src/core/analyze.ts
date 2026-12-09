@@ -301,7 +301,12 @@ function tasksOrganized(lines: Line[]): boolean {
 /** The lines of each document with one of `roles`, by path. */
 function documentsOf(lines: Line[], roles: readonly Role[]): Line[][] {
   const documents = new Map<string, Line[]>();
-  for (const line of lines) if (roles.includes(line.artifact.role)) documents.set(line.path, [...documents.get(line.path) ?? [], line]);
+  for (const line of lines) {
+    if (!roles.includes(line.artifact.role)) continue;
+    const document = documents.get(line.path) ?? [];
+    document.push(line);
+    documents.set(line.path, document);
+  }
   return [...documents.values()];
 }
 /**
