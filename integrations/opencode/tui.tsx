@@ -4,7 +4,7 @@ import { createEffect, createMemo, createRoot, createSignal, For, Show } from 's
 import { spawn } from 'node:child_process';
 import {
   analyze, applyWorkspaceProposal, choiceScope, contentHash, createProposal, defaultScope, fitsReadLimit, hostIndex, openWorkbench,
-  parseScopeArgs, presentation, readScope, readWorkspaceArtifact, scopeChoices, scopeLabel, scopeRequest, scopeValue, systemLanguage, terminalSummary,
+  parseScopeArgs, presentation, readScope, readWorkspaceArtifact, scopeChoices, scopeLabel, scopeRequest, scopeValue, systemLanguage, terminalSummary, loadCredit, type Credit,
   workbenchScope, PRODUCT_VERSION, titleLine, workbenchUrl,
   type ArtifactSet, type Assessment, type Evidence, type Finding, type HostScope, type WorkspaceIndex,
 } from './runtime/integration.js';
@@ -16,6 +16,8 @@ type Snapshot = {
   index: WorkspaceIndex;
   source: ArtifactSet;
   report: Assessment;
+  /** The work tree's confirmations applied to the report (#216). */
+  credit: Credit;
 };
 const panelName = 'spectorque.review';
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -117,7 +119,9 @@ export default Plugin.define({
       const source: ArtifactSet = await readScope(next, scopeRequest(chosen));
       const report: Assessment = await analyze(source);
       if (!current(location, request)) return;
-      const result = { root: next.root, scope: chosen, index: next, source, report };
+      const credit = await loadCredit(next.root, report);
+      if (!current(location, request)) return;
+      const result = { root: next.root, scope: chosen, index: next, source, report, credit };
       scope = chosen;
       setStatus('');
       setSnapshot(result);
@@ -166,7 +170,7 @@ export default Plugin.define({
       const requested = input?.trim() ? parseScopeArgs(input, index ?? await hostIndex(await rootFor(location))) : undefined;
       const view = await refresh(location, request, requested);
       if (!view || panel) return;
-      await context.ui.dialog.alert({ title: 'SpecTorque', message: [...terminalSummary(view.report, language), '', DISCLAIMER].join('\n') });
+      await context.ui.dialog.alert({ title: 'SpecTorque', message: [...terminalSummary(view.report, language, view.credit), '', DISCLAIMER].join('\n') });
     });
 
     const changeScope = () => act(async (location, request) => {
@@ -262,7 +266,7 @@ export default Plugin.define({
       }));
       // Title with version, scope, summary and dimensions, findings, then the actions and the closing note.
       return <box flexDirection="column" padding={1}>
-        <Show when={snapshot()} keyed fallback={<><text>{titleLine(PRODUCT_VERSION)}</text><text>{status()}</text></>}>{view => { const [title, ...summary] = terminalSummary(view.report, language); return <>
+        <Show when={snapshot()} keyed fallback={<><text>{titleLine(PRODUCT_VERSION)}</text><text>{status()}</text></>}>{view => { const [title, ...summary] = terminalSummary(view.report, language, view.credit); return <>
           <text>{title}</text>
           <text>Scope: {scopeLabel(view.scope, language)} · {view.index.features.length} features · {view.index.mode}</text>
           <For each={summary}>{line => <text>{line}</text>}</For>

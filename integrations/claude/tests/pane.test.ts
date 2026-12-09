@@ -645,3 +645,31 @@ test('SPECTORQUE_LANGUAGE overrides the language setting', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /^Could not read the language/ })).toBeUndefined();
   await ui.unmount();
 });
+
+// #216: the pane shows automatic and confirmed credit apart, names each confirmation, and says when they cannot be read.
+const confirmed = { automatic: 6.5, total: 6.9, confirmed: 0.4, dimensions: [], problem: undefined, records: [
+  { practiceId: 'I1.1', state: 'credited', reviewer: 'Ana Reviewer', confirmedAt: '2026-12-09T10:00:00.000Z', revision: 'c'.repeat(64), evidence: [], artifacts: [] },
+  { practiceId: 'I3.1', state: 'stale', reviewer: 'Ana Reviewer', confirmedAt: '2026-12-08T10:00:00.000Z', revision: 'd'.repeat(64), evidence: [], artifacts: [] },
+] };
+const withScore = { ...report(null), summary: { score: 6.5, maximum: 30, reachable: 21.2 }, dimensions: [{ id: 'I1', title: 'Conformance', category: 'Interpretable', score: 2.3, evaluated: 3, applicable: 3 }] };
+test('pane shows automatic and confirmed credit apart and names each confirmation (#216)', async ($, on) => {
+  const calls = stubHost(on, args => args[0] === 'credit' ? ok({ ...confirmed, dimensions: [{ id: 'I1', automatic: 2.3, score: 2.7 }] }) : args[0] === 'analyze' ? ok(withScore) : fail('unexpected ' + args.join(' ')));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: /^6\.9\/30 \(automatic 6\.5 · \+0\.4 confirmed · highest automatic reachable 21\.2\)/ })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /I1 .*▤.* 2\.7\/3[\s\S]*▓ signal · █ verified · ▤ confirmed · ░ missing/ })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /Confirmations\nI1\.1 · confirmed, credited · Ana Reviewer · 2026-12-09 · revision cccccccc\nI3\.1 · stale: a cited document changed, confirm again/ })).toBeDefined();
+  // The analysis is the last call, so what the pane asks of the CLI for a scope is unchanged.
+  expect(calls.at(-1)).toEqual(['analyze', '/sample', '--json']);
+  expect(calls.some(args => args[0] === 'credit' && args.join(' ') === 'credit /sample --json')).toBe(true);
+  await ui.unmount();
+});
+
+test('pane keeps the automatic credit and says why when confirmations cannot be read (#216)', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(withScore) : fail('credit failed: boom'));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: /^6\.5\/30 \(highest reachable 21\.2\)/ })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /Confirmations not applied: credit failed: boom/ })).toBeDefined();
+  await ui.unmount();
+});

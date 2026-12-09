@@ -2,6 +2,7 @@ import { t, type MessageKey, type Params } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 import { ArchiveError, type ArchiveErrorCode } from './archive.js';
 import { BuilderError } from '../core/builder.js';
+import type { ConfirmationErrorCode } from '../core/confirmation.js';
 
 /** An error the interface raises, kept as a message key so a banner already shown follows a language change. */
 export class InterfaceError extends Error {
@@ -28,12 +29,28 @@ const BUILDER_KEYS: Record<BuilderError['code'], MessageKey> = {
   'output-exists': 'ui.builder.outputExists',
 };
 
+// The server refuses a confirmation by code (#216); the interface names it in the viewer's language.
+const CONFIRM_KEYS: Record<ConfirmationErrorCode, MessageKey> = {
+  unknownPractice: 'ui.confirm.error.unknownPractice',
+  noEvidence: 'ui.confirm.error.noEvidence',
+  tooMuchEvidence: 'ui.confirm.error.tooMuchEvidence',
+  missingLine: 'ui.confirm.error.missingLine',
+  noReviewer: 'ui.confirm.error.noReviewer',
+};
+// Duck-typed: an ApiError carries the server's `reason`, and api.ts already imports this module.
+const confirmationCode = (error: unknown): ConfirmationErrorCode | undefined => {
+  const reason = error instanceof Error ? (error as { reason?: unknown }).reason : undefined;
+  return typeof reason === 'string' && Object.hasOwn(CONFIRM_KEYS, reason) ? reason as ConfirmationErrorCode : undefined;
+};
+
 /** `fallback` names the failure when the error has no usable text. */
 export function errorMessage(error: unknown, fallback: MessageKey = 'ui.common.operationFailed'): ErrorMessage {
   if (error instanceof InterfaceError) return { key: error.key, params: error.params };
   if (error instanceof ArchiveError) return { key: ARCHIVE_KEYS[error.code] };
   // The engine names the refusal by code (98b), so the builder banner follows a language change.
   if (error instanceof BuilderError) return { key: BUILDER_KEYS[error.code], params: error.params };
+  const confirmation = confirmationCode(error);
+  if (confirmation) return { key: CONFIRM_KEYS[confirmation] };
   const text = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   if (text.trim()) return { verbatim: text };
   // Nothing usable to show: name the failure rather than raise a blank banner, and keep the cause for debugging.

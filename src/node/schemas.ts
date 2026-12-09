@@ -18,3 +18,24 @@ export const scopedExportSchema = z.object({
   revision: z.string().regex(/^[a-f0-9]{64}$/),
   createdAt: z.iso.datetime(),
 });
+
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+/** A stored confirmation (#216), validated whenever the file is read: unknown keys are refused, as are malformed hashes and times. */
+export const confirmationSchema = z.strictObject({
+  practiceId: z.string().min(1).max(10),
+  evidence: z.array(z.strictObject({ path: z.string().min(1).max(500), line: z.number().int().positive(), text: z.string().max(300) })).min(1).max(20),
+  reviewer: z.string().min(1).max(100),
+  confirmedAt: z.iso.datetime(),
+  revision: sha256,
+  artifacts: z.array(z.strictObject({ path: z.string().min(1).max(500), hash: sha256 })).min(1).max(20),
+});
+export const confirmationFileSchema = z.strictObject({ schemaVersion: z.literal('1.0'), confirmations: z.array(confirmationSchema).max(2000) });
+/** What the workbench sends to confirm a practice: the cited lines and the hash of each cited document it displayed. */
+export const confirmRequestSchema = z.object({
+  practiceId: z.string().min(1).max(10),
+  evidence: z.array(z.object({ path: z.string().min(1).max(500), line: z.number().int().positive() })).min(1).max(20),
+  reviewer: z.string().max(400),
+  revision: sha256,
+  artifacts: z.array(z.object({ path: z.string().min(1).max(500), hash: sha256 })).min(1).max(20),
+  approved: z.literal(true),
+});

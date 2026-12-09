@@ -7,10 +7,14 @@ import { createProposal } from '../core/refine.js';
 import { checkScopeRequest, discoverWorkspace, readWorkspaceArtifactBytes } from './workspace.js';
 import { changedFeatures, hasFeature, indexWorkspace, ScopeError, type WorkspaceIndex } from './scope.js';
 import { ARCHIVE_LIMIT, ArchiveError, zipArtifactBytes } from '../web/archive.js';
+import { showsCredit } from '../core/presentation.js';
+import type { Credit } from '../core/confirmation.js';
 import type { Assessment, PatchProposal } from '../core/types.js';
+import { loadCredit } from './confirmations.js';
 
 interface AssessOptions { changed?: boolean; base?: string }
-interface AssessmentView<T> { root: string; feature: string | null; features: string[]; total: number; assessment: T }
+/** `credit` (#216): the work tree's confirmations applied to the assessment, apart from the automatic credit. */
+interface AssessmentView<T> { root: string; feature: string | null; features: string[]; total: number; assessment: T; credit?: Credit }
 
 /** What an assessment read: one feature, the features changed on the branch, or (neither) the whole worktree. */
 interface Selection { feature: string | null; changed?: boolean; base?: string }
@@ -66,7 +70,7 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
     const assessment = feature === null && options.changed
       ? await analyze(await discoverWorkspace(root, { features }, index))
       : (await load({ feature }, index)).assessment;
-    return { ...view, assessment };
+    return { ...view, assessment, credit: await loadCredit(root, assessment) };
   }
 
   async function propose(input: ReviewInput) {
@@ -83,11 +87,12 @@ export async function bindWorkspace(configuredRoot: string | undefined) {
     assess,
     /** Checks that a selection can be read, as opening a viewer on it requires; reads no document content. */
     async check(selection: Selection) { await resolveSelection(selection); },
-    async exportScope(selection: ScopedExport, format: 'json' | 'zip') {
+    async exportScope(selection: ScopedExport, format: 'json' | 'zip'): Promise<{ assessment?: Assessment; credit?: Credit; archive?: string }> {
       if (selection.root !== root) throw new Error('The export belongs to another worktree.');
       const { scope, assessment } = await load(selection);
       if (assessment.id !== selection.revision) throw new StaleAssessmentError('The assessment is stale. Refresh before exporting.');
-      if (format === 'json') return { assessment: { ...assessment, createdAt: selection.createdAt } };
+      // The JSON export names the confirmations too, when there are any (#216); the assessment stays the canonical record.
+      if (format === 'json') { const credit = await loadCredit(root, assessment); return { assessment: { ...assessment, createdAt: selection.createdAt }, ...(showsCredit(credit) ? { credit } : {}) }; }
 
       const files = [];
       let size = 0;

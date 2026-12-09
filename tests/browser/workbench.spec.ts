@@ -12,6 +12,7 @@ import { bindWorkspace } from '../../src/node/scoped-review.js';
 import { badgeSvg, markdownReport } from '../../src/core/report.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
 import { presentation } from '../../src/core/presentation.js';
+import { t } from '../../src/core/i18n.js';
 
 const test = base.extend<{ workspace: { root: string; url: string } }>({
   workspace: async ({}, use) => {
@@ -1394,3 +1395,81 @@ test('the builder drafts against the selected feature in its convention', async 
   await expect(page.getByTitle('specs/003-waitlist/spec.md')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/^- FR-003: The service MUST offer a waitlist\.\n- FR-004: The service MUST extend SPEC-001\/FR-001\.$/m);
 });
+
+// #216: a reviewer confirms a practice in the workbench; automatic and confirmed credit are shown apart, and an edit to
+// a cited document makes the confirmation stale. The whole flow is keyboard-operable, named for assistive technology, and in EN/ES.
+const CONFIRM_SPEC = '# A\n\nTemplate: spec-kit\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n';
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} a reviewer confirms a practice, credit is shown apart, and an edit makes it stale`, async ({ page, workspace }) => {
+    const lang = es ? 'es' : 'en';
+    const view = presentation(lang);
+    const say = (key: Parameters<typeof t>[1], params?: Record<string, string | number>) => t(lang, key, params);
+    const dir = join(workspace.root, 'specs/001-a');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'spec.md'), CONFIRM_SPEC);
+    await writeFile(join(dir, 'plan.md'), '# Plan\n\nImplements FR-001 with a queue.\n');
+    await writeFile(join(dir, 'tasks.md'), '- [ ] T001 Implement FR-001.\n');
+    const before = (await (await bindWorkspace(workspace.root)).assess(null)).assessment!;
+    // I1 has a signal for every practice, and I1.1 is not verified by a check: confirming it lifts I1 only.
+    expect(before.practices.find(p => p.id === 'I1.1')!.status).toBe('partial');
+    const automatic = before.summary.score!;
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    const overview = page.getByRole('region', { name: say('ui.app.overview') });
+    await expect(overview.getByText(`${automatic}/30`, { exact: true })).toBeVisible();
+    await expect(overview.getByText(/\+.* (confirmed|confirmado)/)).toHaveCount(0);
+    await page.getByRole('button', { name: say('ui.app.viewPractices'), exact: true }).click();
+    const practice = page.locator('.checklist details').filter({ has: page.locator('summary strong', { hasText: /^I1\.1$/ }) });
+    await practice.locator('summary').click();
+
+    // The citation picker, the reviewer field and the action are reached and used by keyboard alone.
+    const cited = practice.getByRole('checkbox', { name: /specs\/001-a\/plan\.md:1/ });
+    const submit = practice.getByRole('button', { name: say('ui.confirm.submit', { practice: 'I1.1' }), exact: true });
+    await expect(submit).toBeDisabled();
+    await expect(practice.getByRole('group', { name: say('ui.confirm.evidence', { practice: 'I1.1' }) })).toBeVisible();
+    await cited.focus();
+    await page.keyboard.press('Space');
+    await expect(cited).toBeChecked();
+    const reviewer = practice.getByRole('textbox', { name: say('ui.confirm.reviewer') });
+    await reviewer.focus();
+    await page.keyboard.type('Ana Reviewer');
+    await expect(submit).toBeEnabled();
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+    await page.keyboard.press('Enter');
+    await expect(practice.getByRole('status')).toHaveText(say('ui.confirm.done', { practice: 'I1.1' }));
+
+    // Automatic and confirmed credit apart: 0.4 more in I1 only, and the stored file names the reviewer and the bound hashes.
+    const credited = (before.summary.score! * 10 + 4) / 10;
+    await expect(overview.getByText(`${credited}/30`, { exact: true })).toBeVisible();
+    await expect(overview.getByText(say('ui.app.creditSplit', { automatic: automatic.toFixed(1), confirmed: '0.4' }), { exact: true })).toBeVisible();
+    await expect(overview.locator('.bar-legend').getByText(view.segmentNames.confirmed, { exact: true })).toBeVisible();
+    const i1 = before.dimensions.find(d => d.id === 'I1')!.score!;
+    await expect(overview.getByRole('img', { name: view.segmentsText(i1, 0.4), exact: true })).toBeVisible();
+    await expect(practice.getByText(say('ui.confirm.credited', { reviewer: 'Ana Reviewer', date: new Date().toISOString().slice(0, 10) }))).toBeVisible();
+    const stored = JSON.parse(await readFile(join(workspace.root, '.spectorque/confirmations.json'), 'utf8'));
+    expect(stored.confirmations).toHaveLength(1);
+    expect(stored.confirmations[0]).toMatchObject({ practiceId: 'I1.1', reviewer: 'Ana Reviewer', revision: before.id });
+    expect(stored.confirmations[0].artifacts).toEqual([{ path: 'specs/001-a/plan.md', hash: before.artifacts.find(a => a.path === 'specs/001-a/plan.md')!.hash }]);
+    const report = page.waitForEvent('download');
+    await page.getByRole('button', { name: `↓ ${say('ui.app.report')}`, exact: true }).click();
+    expect(await readFile(await (await report).path(), 'utf8')).toContain('**I1.1** · ' + presentation('en').confirmationState('credited') + ' · Ana Reviewer');
+
+    // An edit to the cited document on disk: after a reload the confirmation is stale and gives no credit.
+    await writeFile(join(dir, 'plan.md'), '# Plan\n\nImplements FR-001 with a queue.\nImplements FR-002 with a log.\n');
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true }).click();
+    const after = (await (await bindWorkspace(workspace.root)).assess(null)).assessment!;
+    await expect(overview.getByText(`${after.summary.score}/30`, { exact: true })).toBeVisible();
+    // The stale confirmation is still named, and gives nothing: the confirmed share is zero.
+    await expect(overview.getByText(say('ui.app.creditSplit', { automatic: after.summary.score!.toFixed(1), confirmed: '0.0' }), { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: say('ui.app.viewPractices'), exact: true }).click();
+    const again = page.locator('.checklist details').filter({ has: page.locator('summary strong', { hasText: /^I1\.1$/ }) });
+    await expect(again.locator('summary small')).toContainText(say('ui.confirm.staleTag'));
+    await again.locator('summary').click();
+    await expect(again.getByText(say('ui.confirm.stale', { reviewer: 'Ana Reviewer', date: new Date().toISOString().slice(0, 10) }))).toBeVisible();
+    await expect(again.getByRole('button', { name: say('ui.confirm.submitAgain', { practice: 'I1.1' }), exact: true })).toBeDisabled();
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+    const small = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    expect(small).toBe(true);
+  });
+}

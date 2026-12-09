@@ -10,6 +10,8 @@ import { changedFeatures, hasFeature, indexWorkspace, resolveImplicitRoot, resol
 import { importGitHub } from './node/github.js';
 import { startServer } from './node/server.js';
 import { terminalSummary } from './integration.js';
+import { loadCredit } from './node/confirmations.js';
+import { presentation } from './core/presentation.js';
 import { builderSchema, proposalSchema } from './node/schemas.js';
 import { isFrameworkTemplate, notAnalyzedReason, READ_LIMIT } from './core/artifacts.js';
 import type { Language } from './core/types.js';
@@ -24,7 +26,7 @@ async function main() {
   const [command = 'help', explicitSource] = positionals;
   const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'serve') {
     const port = Number(values.port ?? 4317);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port.');
@@ -69,7 +71,7 @@ async function main() {
     if (values.output) await writeFile(resolve(values.output), output, { flag: 'wx' }); else console.log(output);
     return;
   }
-  if (!['features', 'discover', 'analyze', 'report', 'badge'].includes(command)) throw new Error(`Unknown command: ${command}`);
+  if (!['features', 'discover', 'analyze', 'report', 'badge', 'credit'].includes(command)) throw new Error(`Unknown command: ${command}`);
   const scopeFlags = [values.feature !== undefined, values.path !== undefined, Boolean(values.changed)].filter(Boolean).length;
   const isRemote = explicitSource !== undefined && (source.startsWith('https://') || /^[\w-]+\/[\w.-]+$/.test(source) && !(await stat(resolve(source)).then(() => true, () => false)));
   const full = resolve(source);
@@ -84,6 +86,8 @@ async function main() {
   if ((isRemote || isFile) && (scopeFlags || command === 'features') && values.feature === undefined) throw new Error('Scope options and features need a local folder.');
   let feature = values.feature ?? null;
   let discovered;
+  // The work tree whose confirmations apply (#216): a local read only, never a file, a GitHub import or a supplied set.
+  let treeRoot: string | undefined;
   if (isRemote) discovered = await importGitHub(source);
   else if (isFile) discovered = await readFileTarget(full, local);
   else {
@@ -92,6 +96,7 @@ async function main() {
     // path, so a folder with nothing to analyze gets the notice.
     const target = explicit && focus !== null;
     const index = await indexWorkspace(root, target && command !== 'features' ? null : focus);
+    treeRoot = index.root;
     const changed = values.changed ? await changedFeatures(index, values.base) : undefined;
     if (command === 'features') {
       const features = changed ? index.features.filter(f => changed.includes(f.id)) : index.features;
@@ -117,7 +122,12 @@ async function main() {
   // A GitHub set narrowed to a feature gains its outside definitions (H189); discovery prints the documents only.
   if (command === 'discover') { console.log(values.json ? JSON.stringify({ name: set.name, artifacts: set.artifacts }, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
   const result = await analyze(set);
-  const output = command === 'report' ? markdownReport(result, language) : command === 'badge' ? badgeSvg(result) : values.json ? JSON.stringify(result, null, 2) : terminalSummary(result).join('\n');
+  // `analyze --json` stays the canonical record; confirmations appear in the report, the summary and `credit` (#216).
+  if (command === 'credit' && !treeRoot) throw new Error('Confirmations belong to a local work tree.');
+  const credit = treeRoot ? await loadCredit(treeRoot, result) : undefined;
+  const output = command === 'report' ? markdownReport(result, language, credit) : command === 'badge' ? badgeSvg(result)
+    : command === 'credit' ? values.json ? JSON.stringify(credit, null, 2) : [presentation().summaryLine(result, credit), ...presentation().confirmationLines(credit)].join('\n')
+    : values.json ? JSON.stringify(result, null, 2) : terminalSummary(result, 'en', credit).join('\n');
   if (values.output) await writeFile(resolve(values.output), output, { flag: 'wx' }); else console.log(output);
   if (values.min !== undefined) {
     const minimum = Number(values.min);

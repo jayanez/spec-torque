@@ -96,7 +96,8 @@
       "selectArtifact": "Selecciona un archivo",
       "editor": "Editor del texto fuente",
       "directEdits": "La edición directa permanece en memoria. Exporta los documentos para conservarla.",
-      "footer": "Evidencias antes que suposiciones."
+      "footer": "Evidencias antes que suposiciones.",
+      "creditSplit": "automático {{automatic}} · +{{confirmed}} confirmado"
     },
     "builder": {
       "title": "De una idea a documentos revisables",
@@ -250,6 +251,30 @@
       "ambiguousDraft": "Borrador ambiguo",
       "fullSample": "Spec + plan + tareas",
       "privacy": "Análisis local. Sin telemetría."
+    },
+    "confirm": {
+      "heading": "Confirmación humana",
+      "explain": "Ninguna comprobación puede verificar esta práctica. Cita las líneas que revisaste y confírmala. La confirmación cuenta solo mientras los documentos citados no cambien.",
+      "evidence": "Líneas que revisaste para {{practice}}",
+      "reviewer": "Nombre de quien revisa",
+      "submit": "Confirmar {{practice}}",
+      "submitAgain": "Confirmar {{practice}} de nuevo",
+      "busy": "Confirmando…",
+      "done": "{{practice}} confirmada.",
+      "unsaved": "Guarda o recarga tus cambios antes de confirmar: la confirmación se vincula a los documentos en disco.",
+      "stale": "Obsoleta: un documento citado cambió desde que {{reviewer}} la confirmó el {{date}}. No da crédito. Revisa la evidencia y confirma de nuevo.",
+      "credited": "Confirmada por {{reviewer}} el {{date}}. Cuenta en la puntuación.",
+      "pending": "Confirmada por {{reviewer}} el {{date}}. Aún sin crédito: otra práctica de su dimensión no tiene señal.",
+      "list": "Confirmaciones ({{count}})",
+      "error": {
+        "unknownPractice": "Esa práctica no está en el catálogo.",
+        "noEvidence": "Selecciona al menos una línea que revisaste.",
+        "tooMuchEvidence": "Selecciona como máximo 20 líneas.",
+        "missingLine": "Una línea citada ya no existe. Recarga el proyecto.",
+        "noReviewer": "Escribe un nombre de hasta 100 caracteres, en una sola línea."
+      },
+      "confirmedTag": "confirmada",
+      "staleTag": "obsoleta"
     }
   },
   "dimension": {
@@ -496,7 +521,11 @@
       "error": "error",
       "warning": "aviso",
       "info": "información"
-    }
+    },
+    "scoreCredit": "Puntuación: {{score}}/{{maximum}} (automática {{automatic}} · +{{confirmed}} confirmado) · máximo automático alcanzable en este alcance: {{reachable}}",
+    "confirmations": "Confirmaciones",
+    "confirmationsIntro": "Una persona confirmó estas prácticas contra los hashes de documento siguientes. Una confirmación obsoleta no da crédito; confírmala de nuevo tras revisar el cambio.",
+    "revisionOf": "revisión `{{id}}`"
   },
   "presentation": {
     "disclaimer": "Evidencia heurística, no un certificado de corrección.",
@@ -534,7 +563,8 @@
     "segment": {
       "signal": "señal",
       "verified": "verificada",
-      "missing": "falta"
+      "missing": "falta",
+      "confirmed": "confirmada"
     },
     "segments": "señal {{signal}} · verificada {{verified}} · falta {{missing}}",
     "allUnavailable": "«Todos los documentos» no está disponible: este proyecto tiene {{total}} documentos, más de {{limit}} analizados a la vez.",
@@ -545,7 +575,19 @@
     "findingFilter": "Filtrar hallazgos ({{shown}} de {{total}})",
     "byPractice": "Práctica {{practice}} ({{count}})",
     "bySeverity": "Severidad {{severity}} ({{count}})",
-    "byFile": "Archivo {{path}} ({{count}})"
+    "byFile": "Archivo {{path}} ({{count}})",
+    "creditScore": "{{score}}/{{maximum}} (automático {{automatic}} · +{{confirmed}} confirmado · máximo automático alcanzable {{reachable}})",
+    "segmentsConfirmed": "señal {{signal}} · verificada {{verified}} · confirmada {{confirmed}} · falta {{missing}}",
+    "confirmations": {
+      "heading": "Confirmaciones",
+      "record": "{{practice}} · {{state}} · {{reviewer}} · {{date}} · revisión {{revision}}",
+      "problem": "Confirmaciones sin aplicar: {{reason}}",
+      "state": {
+        "credited": "confirmada, con crédito",
+        "pending": "confirmada, aún sin crédito",
+        "stale": "obsoleta: cambió un documento citado, confirma de nuevo"
+      }
+    }
   },
   "builder": {
     "heading": {

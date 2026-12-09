@@ -56,3 +56,24 @@
    scroll when taller than the window; the column itself keeps its full height. The inline padding keeps focus outlines
    inside the scroll container's clip. */
 @media(min-width:1251px){.detail-content{position:sticky;top:16px;max-height:calc(100vh - 32px);display:flex;flex-direction:column}.detail-content>.panel-body{flex:1;min-height:0;overflow-y:auto;margin:0 -8px;padding:0 8px 8px}}
+/* #216: a person's confirmations, apart from the automatic credit. Amber is the confirmed segment; text keeps AA contrast. */
+.track i.confirmed{background:var(--amber)}
+.bar-legend i.confirmed{background:var(--amber)}
+.confirmations{margin:0 0 14px;padding:0 10px}
+.confirmations h3{font-size:13px;margin:0 0 6px}
+.confirmations ul{margin:0;padding-left:18px;font-size:12px}
+.confirm{margin:14px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.confirm h4{margin:0 0 6px;font-size:12px}
+.confirm form{display:grid;gap:10px;min-width:0}
+.confirm fieldset{margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:4px;min-width:0}
+.confirm legend{font-size:12px;padding:0 4px}
+.confirm .cite{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:12px;min-height:24px}
+.confirm .cite input{width:auto;margin-top:2px;padding:0;flex:none}
+.confirm .cite span{min-width:0;overflow-wrap:anywhere}
+.confirm .reviewer{display:grid;gap:4px;font-size:12px}
+.confirm .reviewer input{font:inherit;padding:8px;border:1px solid #8698a3;border-radius:4px;min-height:36px;max-width:100%}
+.confirm button[type=submit]{justify-self:start}
+.confirm-state.stale,.refusal{color:#8a2f24}
+.confirm-state.credited{color:#1e5a49}
+.confirm-state.pending{color:var(--muted)}
+.confirm-state{font-size:12px;margin:0 0 8px}

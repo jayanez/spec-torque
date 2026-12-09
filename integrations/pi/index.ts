@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import {
-  analyze, terminalSummary, titleLine, PRODUCT_VERSION, readWorkspaceArtifact, createProposal, applyWorkspaceProposal, contentHash, hostIndex, parseScopeArgs,
+  analyze, loadCredit, terminalSummary, titleLine, PRODUCT_VERSION, readWorkspaceArtifact, createProposal, applyWorkspaceProposal, contentHash, hostIndex, parseScopeArgs,
   defaultScope, readScope, scopeRequest, scopeLabel, scopeChoices, choiceScope, fitsReadLimit, presentation, systemLanguage, READ_LIMIT,
-  type HostScope, type Language, type WorkspaceIndex,
+  type Credit, type HostScope, type Language, type WorkspaceIndex,
 } from './runtime/integration.js';
 
 type CommandContext = Parameters<Parameters<ExtensionAPI['registerCommand']>[1]['handler']>[1];
@@ -43,7 +43,7 @@ export default function (pi: ExtensionAPI) {
     handler: async (args, ctx) => {
       // Pi has no locale API of its own: the system locale decides, and SPECTORQUE_LANGUAGE overrides it (#166).
       const language = systemLanguage();
-      const { LABELS, DISCLAIMER, summaryLine, dimensionLines, barLegend, scoreText, findingCard, findingChoice, findingText, findingSuggestion, replacementLabel, lastFinding, applyTo } = presentation(language);
+      const { LABELS, DISCLAIMER, summaryLine, dimensionLines, legendFor, scoreText, confirmationLines, findingCard, findingChoice, findingText, findingSuggestion, replacementLabel, lastFinding, applyTo } = presentation(language);
       try {
         // The shared index lists the work tree's features without reading content.
         const index = await hostIndex(ctx.cwd);
@@ -51,7 +51,8 @@ export default function (pi: ExtensionAPI) {
         if (!ctx.hasUI) {
           const headless = requested ?? defaultScope(index);
           if (!headless) throw new Error(`This work tree has ${index.entries.length} documents, more than ${READ_LIMIT} analyzed at once. Run /spectorque <feature | folder | --changed>.`);
-          const summary = terminalSummary(await analyze(await readScope(index, scopeRequest(headless))), language).join('\n');
+          const assessed = await analyze(await readScope(index, scopeRequest(headless)));
+          const summary = terminalSummary(assessed, language, await loadCredit(index.root, assessed)).join('\n');
           // Pi print mode only renders assistant messages and redirects console output
           // to stderr. Write the report to stdout explicitly; JSON keeps host events.
           if (ctx.mode === 'print') writeFileSync(1, summary + '\n');
@@ -61,16 +62,23 @@ export default function (pi: ExtensionAPI) {
         const selection = requested ?? (index.features.length > 1 && !index.focus ? await pickScope(ctx, index, language) : defaultScope(index));
         if (!selection) return;
         // A later assessment indexes the work tree again: a stale source may come with added or removed files.
-        const assess = async (from?: WorkspaceIndex) => analyze(await readScope(from ?? await hostIndex(ctx.cwd), scopeRequest(selection)));
+        // The work tree's confirmations (#216) are read with each assessment, so the credit shown is the one of its documents.
+        let credit: Credit | undefined;
+        const assess = async (from?: WorkspaceIndex) => {
+          const source = from ?? await hostIndex(ctx.cwd);
+          const next = await analyze(await readScope(source, scopeRequest(selection)));
+          credit = await loadCredit(source.root, next);
+          return next;
+        };
         let report = await assess(index);
         // Title, scope, summary and dimensions, then the selected finding's card and the closing note.
         const showAssessment = (assessment: typeof report, card: string[] = []) => {
           // Pi shows at most 10 lines of a widget, so the ten segmented bars (#172) are a widget of their own and the legend takes
           // the summary widget's old dimensions line.
-          ctx.ui.setWidget('spectorque-dimensions', dimensionLines(assessment));
-          ctx.ui.setWidget('spectorque', [titleLine(PRODUCT_VERSION, assessment.name), 'Scope: ' + scopeLabel(selection, language), summaryLine(assessment),
-            barLegend, ...(card.length ? ['', ...card] : []), DISCLAIMER]);
-          ctx.ui.setStatus('spectorque', 'Specs: ' + scoreText(assessment));
+          ctx.ui.setWidget('spectorque-dimensions', [...dimensionLines(assessment, credit)]);
+          ctx.ui.setWidget('spectorque', [titleLine(PRODUCT_VERSION, assessment.name), 'Scope: ' + scopeLabel(selection, language), summaryLine(assessment, credit),
+            legendFor(credit), ...confirmationLines(credit), ...(card.length ? ['', ...card] : []), DISCLAIMER]);
+          ctx.ui.setStatus('spectorque', 'Specs: ' + scoreText(assessment, credit));
         };
         // The last finding acted on, so Back to findings returns to the same scope and says where the reviewer was.
         let last: string | undefined;
