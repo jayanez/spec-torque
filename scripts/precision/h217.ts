@@ -79,9 +79,11 @@ export function judgeScope(check: Check, before: Assessment, after: Assessment, 
     .map(p => check.supportable.has(p.id) ? 'supported' : 'partial')));
   const reachable = best.every(t => t !== null) ? best.reduce((n: number, t) => n + t!, 0) / 10 : null;
   if (after.summary.reachable !== reachable) v(`P3: reachable ${after.summary.reachable} (predicted ${reachable})`);
+  if (after.summary.assessedDimensions !== after.dimensions.filter(d => d.score !== null).length) v(`P3: summary.assessedDimensions ${after.summary.assessedDimensions}`);
+  if (after.summary.maximum !== before.summary.maximum) v(`P3: summary.maximum ${after.summary.maximum}`);
   const count = (a: Assessment, status: Status) => a.practices.filter(p => p.status === status).length;
   for (const status of ['supported', 'partial', 'missing', 'unknown'] as const) {
-    const key = status; if (after.summary[key] !== count(after, status)) v(`P3: summary.${key} ${after.summary[key]}`);
+    if (after.summary[status] !== count(after, status)) v(`P3: summary.${status} ${after.summary[status]}`);
   }
   return violations;
 }

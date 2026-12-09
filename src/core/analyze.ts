@@ -272,7 +272,7 @@ const taskItem = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+\S/;
  * defines is named by a reference that resolves on a tasks line. A plan citation, a heading above a task and a sub-item below it
  * cover nothing; an unresolved or other-specification citation counts for neither.
  */
-function traceHolds(id: 'C1.3' | 'C2.3', lines: Line[], { definitions, resolutions }: Trace): boolean {
+function traceHolds(id: string, lines: Line[], { definitions, resolutions }: Trace): boolean {
   const cited = resolutions.filter(r => r.resolved && r.line.artifact.role === 'tasks');
   if (id === 'C1.3') {
     const reached = new Set(cited.map(r => r.line.artifact.featureId + ':' + r.id));
@@ -306,7 +306,7 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   }
   if (['I2.3', 'C1.3', 'C2.3'].includes(id)) {
     const hits = lines.filter(l => references.get(l)?.length);
-    return { status: !hits.length ? 'missing' : (id === 'C1.3' || id === 'C2.3') && traceHolds(id, lines, trace) ? 'supported' : 'partial', hits };
+    return { status: !hits.length ? 'missing' : id !== 'I2.3' && traceHolds(id, lines, trace) ? 'supported' : 'partial', hits };
   }
   if (id === 'C1.2') {
     const hits = lines.filter(l => l.artifact.role !== 'spec' && !l.text.includes('[NEEDS CLARIFICATION:') && /architecture|component|technical|arquitectura|componente|técnico|^- \[[ x]\]/i.test(l.text));

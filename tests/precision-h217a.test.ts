@@ -5,6 +5,7 @@ import type { Assessment, Status } from '../src/core.js';
 import { PRACTICES } from '../src/core/catalog.js';
 import { judgeScope, summarize } from '../scripts/precision/h217.js';
 import { BASE_SUPPORTABLE, check, taskItems } from '../scripts/precision/h217a-judge.js';
+import { asBefore217a } from '../scripts/precision/rubric.js';
 
 // H217a (#217): C2.3 (tasks cite requirements) and C1.3 (requirements are reached by tasks) are `supported` when every unit
 // holds (docs/precision-h217a.md). Frozen before the candidate with the B217a pin: on B217a (develop 10e4a6c, engine 0.1.31)
@@ -58,6 +59,10 @@ const constructs: [string, Status, Status, 'met' | 'unmet', (l: Lang) => Record<
   ['child-citation', 'supported', 'partial', 'unmet', l => ({
     'spec.md': spec(l),
     'tasks.md': tasks(`- [ ] T001 ${vocabulary[l].task[0]}`, `  - ${id(l, 1)}`, `- [ ] T002 ${vocabulary[l].task[1]} (${id(l, 2)})`) })],
+  // The ID is only mentioned on a specification line, never defined: nothing to reach, so C1.3 has no unit (and no vacuous credit).
+  ['mentioned-only', 'partial', 'supported', 'unmet', l => ({
+    'spec.md': `${vocabulary[l].title}\n\n- ${vocabulary[l].confirm.replace('.', '')} (${id(l, 1)}).\n`,
+    'tasks.md': tasks(`- [ ] T001 ${vocabulary[l].task[0]} (${id(l, 1)})`) })],
   ['no-citation', 'missing', 'missing', 'met', l => ({ 'spec.md': spec(l), 'tasks.md': tasks(`- [ ] T001 ${vocabulary[l].task[0]}`, `- [ ] T002 ${vocabulary[l].task[1]}`) })],
   ['checked-task', 'supported', 'supported', 'unmet', l => ({ 'spec.md': spec(l), 'tasks.md': tasks(`- [x] T001 ${vocabulary[l].task[0]} (${id(l, 1)})`, `- [ ] T002 ${vocabulary[l].task[1]} (${id(l, 2)})`) })],
 ];
@@ -115,11 +120,11 @@ test('the judge reads a task item with its wrapped lines, outside fences, and no
 test('the judge accepts the predicted change and rejects every other change', { skip: onBaseline ? 'candidate only' : false }, async () => {
   const twin = cases.find(c => c.id === 'task-uncited-en')!;
   const after = await run(twin);
-  const before = structuredClone(after);
-  before.practices.find(p => p.id === 'C1.3')!.status = 'partial';
-  before.practices.find(p => p.id === 'C1.3')!.reasonCode = 'reason.signals-found';
+  // The baseline is this assessment read as engine 0.1.31 did, so the whole judgement, scores included, must hold.
+  const before = asBefore217a(after);
+  assert.equal(before.practices.find(p => p.id === 'C1.3')!.status, 'partial');
   const predicted = { 'C1.3': 'supported', 'C2.3': 'partial' } as const;
-  assert.deepEqual(judgeScope(check, before, after, predicted).filter(v => !v.startsWith('P3')), []);
+  assert.deepEqual(judgeScope(check, before, after, predicted), []);
   assert.ok(judgeScope(check, before, after, { ...predicted, 'C2.3': 'supported' }).some(v => v.startsWith('P2')), 'a wrong prediction is a violation');
   const moved = structuredClone(after); moved.practices.find(p => p.id === 'E1.1')!.status = 'supported';
   assert.ok(judgeScope(check, before, moved, predicted).some(v => v.startsWith('P1')), 'another practice moved');

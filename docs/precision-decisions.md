@@ -2690,7 +2690,7 @@ reference, decision or evidence item changes, and no score goes down.
 
 | Gate | Result |
 |---|---|
-| 1. Twins and checks | holds: 30 twins (15 constructs, EN/ES): 28 fail on B217a (the two no-citation controls pass) and all 30 pass on the candidate; `npm run check` 810 pass, 0 fail; `package:integrations` and the Claude plugin test (28/28) pass |
+| 1. Twins and checks | holds: 32 twins (16 constructs, EN/ES): 30 fail on B217a (the two no-citation controls pass) and all 32 pass on the candidate (one construct added by the review, Amendment H217a-3); `npm run check` 810 pass, 0 fail; `package:integrations` and the Claude plugin test (28/28) pass |
 | 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
 | 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
 
@@ -2699,6 +2699,6 @@ Power: C1.3 `partial` → `supported` in 176 scopes and C2.3 in 91; 184 scopes c
 
 **Decision.** H217a lands: engine 0.1.32. Limits recorded: a task without a checkbox has no unit, so a tasks document of plain list items or table rows cannot make
 C2.3 `supported`; a citation on a phase heading does not cover the tasks under it; every defined requirement is a unit, non-functional and removed ones included; a citation
-shows that a task names a requirement, not that it implements it. Next in the series: H217b (C2.2 task organization).
+shows that a task names a requirement, not that it implements it. Two more, from the reviews: a citation resolves as I2.3 resolves it, so an ID that a specification line only mentions counts for C2.3 (C1.3 still needs a defined requirement); and C1.3 accepts a citation on a tasks heading where C2.3 does not (R4 reads any tasks line), so one phase heading that cites a range reaches it. Next in the series: H217b (C2.2 task organization).
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

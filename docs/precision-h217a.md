@@ -179,3 +179,12 @@ cover every unit (an override map like H171b's for I1.2); the H171b cross-versio
 (`scripts/precision/rubric.ts`, C1.3 and C2.3 `partial` again and the scores recomputed); `asRubric1` takes the five practices that
 `epic-heuristic-1` was defined with; the H172 judge's `judge` accepts the supportable set as a third argument (its default is the frozen five); the golden
 outputs that the new reachable maximum changes are pinned in `fixtures/golden/217a.json` (`scripts/capture-golden-217a.ts`).
+
+### Amendment H217a-3 (2026-12-09): one twin added by the review, before the merge
+
+**Status: recorded after the final run, from the quality review's mutation check.** It changes no rule, prediction or gate, and no engine code.
+
+Removing the `definitions.size > 0` guard of C1.3 (a specification that only mentions an ID, never defines it, would make C1.3 vacuously `supported`)
+left every twin green. The construct `mentioned-only` (EN/ES: the ID appears on a requirement line but not in a defining position, and a task cites it:
+C1.3 stays `partial`, C2.3 `supported`) now pins it: 32 twins (16 constructs), 30 of them fail on B217a (both `no-citation` controls pass), all pass on the
+candidate. The judge needs no change: its C1.3 unit set is the same `definitionsIn` and an empty set predicts no lift (checked by the judge run, which is unchanged).
