@@ -2853,7 +2853,7 @@ could still measure precision on the drawn packet (75 lineages) as information, 
 Tracking: [#188](https://github.com/jayanez/spec-torque/issues/188). Pre-registered in [docs/precision-h188a.md](precision-h188a.md), frozen in `d0ab458` on
 B188a = `develop` at `62881d0` (merge of #248, engine 0.1.36) before the candidate. H188's candidate (`31362f1`) ported onto B188a, with the one change the
 gate-4 diagnosis required: a heading that matches the E1.1 or P2.5 pattern (`## Open questions`) stays a hit above decision lines. The judge (`h188a-judge.ts`)
-tests prediction 4c's cap on the candidate's list. Candidate `5fd2b2d`, engine 0.1.37. No model call.
+tests prediction 4c's cap on the candidate's list. Candidate `5fd2b2d` (engine 0.1.37), with two review fixes in `6103c0c` (a decision line that only starts with `#` is content, not a heading; `markers: null` is a `config` error); the gates were run on `5fd2b2d` and again on `6103c0c`, with the same results. No model call.
 
 | Gate | Result |
 |---|---|
