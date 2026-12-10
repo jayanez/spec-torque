@@ -41,6 +41,9 @@ function runPi(workspace, agent, args, input) {
   return result;
 }
 
+// Pi 1.6 and later warn on stderr when no model is configured, which every offline qualification run is. That Pi notice (the
+// "Warning: No models available" line and its indented documentation paths) is not SpecTorque output; any other stderr still fails.
+const noModelWarning = /^Warning: No models available\.[^\n]*\r?\n(?:[ \t]+[^\n]*\r?\n)*/;
 const common = ['--offline', '--no-session', '--no-context-files', '--no-mcp'];
 const skills = ['spec-author', 'spec-refine', 'spec-review'];
 const resources = ['spectorque', ...skills.map(name => 'skill:' + name)];
@@ -178,7 +181,7 @@ try {
         '--no-extensions', '--no-skills', '--extension', resolve('integrations/pi/index.ts'),
       ];
       const result = runPi(workspace, agent, [...common, ...load, '--mode', mode, '-p', '/spectorque']);
-      assert.equal(result.stderr, '');
+      assert.equal(result.stderr.replace(noModelWarning, ''), '');
       if (mode === 'text') assert.equal(result.stdout, expected + '\n');
       else {
         const events = result.stdout.trim().split('\n').map(line => JSON.parse(line));

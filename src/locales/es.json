@@ -169,7 +169,7 @@
     },
     "connect": {
       "title": "El mismo motor, en tu entorno",
-      "intro": "Las integraciones comparten análisis y evidencias. SpecTorque {{version}} es una versión preliminar; consulta la matriz de versiones probadas antes de instalar.",
+      "intro": "Las integraciones comparten análisis y evidencias. Comprueba SpecTorque {{version}} en la matriz de versiones probadas antes de instalar.",
       "claudeSurface": "Plugin + Mod nativo",
       "claudeThen": "Ejecuta /spectorque",
       "codexSurface": "Plugin + visor integrado",
