@@ -84,4 +84,11 @@ claude plugin test integrations/claude
 
 ## Amendments
 
-None yet.
+### Amendment H188a-1 (2026-12-10): the run
+
+**Status: recorded after gates 1 to 4 ran.** It changes no rule, prediction or gate.
+
+Candidate `5fd2b2d` (engine 0.1.37), B188a `62881d0`, the 30 roots of `h188-roots.json`: gate 1 holds (30 twins and 8 unit tests pass on the candidate; 28 twins
+fail and 2 controls pass on B188a); gate 2 holds (0 of 716 units, 36 observations and 220 metric groups changed; `replay.ts synthetic` 0 rows); gate 3 holds (1,130
+features, 0 differences apart from `engineVersion`); gate 4 holds (0 violations; 284 decision lines in 26 features, 30 findings removed, no practice, traceability or
+dimension change, 0 invalid evidence). H188a lands: see [the decision](precision-decisions.md#h188a-project-decision-markers-and-headings-second-attempt--holds-every-gate-engine-0137).
