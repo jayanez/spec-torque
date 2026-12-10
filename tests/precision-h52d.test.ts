@@ -105,7 +105,7 @@ test('B52d′ meets the cases its fixture says it meets', { skip: process.env.SP
   for (const twin of cases) assert.equal(await meets(twin), twin.baseline === 'met', twin.id);
 });
 
-test('every H52d twin meets its expected statuses and complete findings', { skip: !onBaseline || process.env.SPECTORQUE_H52D_TESTS === '1' ? false : 'H52d expectations: on B52d′ set SPECTORQUE_H52D_TESTS=1 (they fail there by design)' }, async () => {
+test('every H52d twin meets its expected statuses and complete findings', { skip: process.env.SPECTORQUE_H52D_TESTS === '1' ? false : 'H52d expectations: the candidate (engine 0.1.37, branch claude/52-h52d-candidate) meets them; set SPECTORQUE_H52D_TESTS=1 there (they fail on B52d′ by design)' }, async () => {
   const unmet: string[] = [];
   for (const twin of cases) if (!await meets(twin)) unmet.push(twin.id);
   assert.deepEqual(unmet, []);
@@ -154,11 +154,11 @@ test('the judge accepts an unchanged assessment where it is allowed and rejects 
   assert.match(judge(was, traced, docs).join('|'), /traceability entries changed/);
 });
 
-test('the probe tells which units an engine reads: all on B52d′, none from the candidate', async () => {
+test('the probe tells which units an engine reads: none on B52d′ (read by the candidate with SPECTORQUE_H52D_TESTS=1)', async () => {
   const artifacts = specDocs.filter(d => !d.archived).map(d => classifyArtifact(d.path, d.content));
   const units = admittedUnits(specDocs);
   const unread = await unreadUnits({ analyze }, artifacts, units);
-  assert.equal(unread.length, onBaseline ? units.length : 0);
+  assert.equal(unread.length, process.env.SPECTORQUE_H52D_TESTS === '1' ? 0 : units.length);
 });
 
 // ---- Scoring and the packet draw ----------------------------------------------------------------------------------------
@@ -184,8 +184,10 @@ test('scoreBlocks scores each sample on its own bound and counts Spanish lineage
   assert.equal(good.pass, true);
   assert.deepEqual([good.precision.errorLineages, good.precision.lineages, good.recall.lineages, good.acceptance.lineages], [1, 100, 120, 100]);
   assert.equal(good.spanishLineages, 100 + 120 + 100);
-  // Two error lineages in 100 exceed the 5% bound; 7 of 120 requirements missed exceed the recall bound (6 of 120 is within 5%'s upper limit).
+  // Two error lineages in 100 exceed the 5% bound; 7 of 120 requirements missed exceed the recall bound (the upper limit at 120 lineages is 3.9% for 1 missed, 5.2% for 2).
   assert.equal(make(2, 0).precision.pass, false);
+  assert.equal(make(1, 1).recall.pass, true);
+  assert.equal(make(1, 2).recall.pass, false);
   assert.equal(make(1, 7).recall.pass, false);
   assert.equal(make(1, 0).recall.pass, true);
 });

@@ -18,15 +18,13 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { headingChain, sample } from './prose.js';
 import { rootSchema } from './sources.js';
-import type { JudgedUnit } from './h52d-judge.js';
-import type { Kind, Sample } from './score.js';
+import type { JudgedUnit, Population } from './h52d-judge.js';
+import { LANGUAGES, type Kind, type Sample } from './score.js';
 
 export const GUIDE = 'fixtures/precision/h52d-guide-v3.md';
 export const LABELS = ['requirement', 'acceptance', 'other', 'unknown'] as const;
-export const LANGUAGES = ['es', 'pt', 'en', 'other'] as const;
 const PREDICTED = { precision: 'requirement', acceptance: 'acceptance' } as const;
 
-interface Population { root: string; repository: string; sha: string; feature: string; lineage: string; admitted: JudgedUnit[]; acceptance: JudgedUnit[]; prose: JudgedUnit[] }
 type Candidate = JudgedUnit & { root: string; repository: string; sha: string; feature: string; lineage: string };
 export interface Drawn { sample: Sample; short: boolean; lineages: number; candidates: number }
 
@@ -36,12 +34,12 @@ export interface Drawn { sample: Sample; short: boolean; lineages: number; candi
  */
 export function draw(units: Candidate[], size: number, seed: number, taken: Set<string>): { picked: Candidate[]; short: boolean; lineages: number } {
   const byLineage = new Map<string, Candidate[]>();
-  for (const unit of [...units].sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)) byLineage.set(unit.lineage, [...byLineage.get(unit.lineage) ?? [], unit]);
-  const onePerLineage: Candidate[] = [];
+  for (const unit of [...units].sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)) (byLineage.get(unit.lineage) ?? byLineage.set(unit.lineage, []).get(unit.lineage)!).push(unit);
+  const onePerLineage: Candidate[] = [], seen = new Set<string>();
   for (const lineage of [...byLineage.keys()].sort()) {
     const pool = byLineage.get(lineage)!.filter(unit => !taken.has(unit.text.trim()));
     const [unit] = sample(pool, 1, seed);
-    if (unit && !onePerLineage.some(other => other.text.trim() === unit.text.trim())) onePerLineage.push(unit);
+    if (unit && !seen.has(unit.text.trim())) { seen.add(unit.text.trim()); onePerLineage.push(unit); }
   }
   const picked = sample(onePerLineage, size, seed);
   for (const unit of picked) taken.add(unit.text.trim());

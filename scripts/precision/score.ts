@@ -153,11 +153,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const samples = z.array(z.object({ id: z.string(), sample: z.enum(SAMPLES) })).parse(key);
     const given = z.record(z.string(), z.object({ label: z.enum([...kinds, 'unknown']), language: z.enum(LANGUAGES) }));
     const [a, b, adjudication] = await Promise.all(['labels-a', 'labels-b', 'adjudication'].map(async name => given.parse(await read(join(values.blocks!, `${name}.json`)))));
-    const items = ids.map(item => ({
-      id: item.id, lineages: [...new Set(item.occurrences.map(o => o.lineage))], sample: samples.find(s => s.id === item.id)!.sample,
-      reviewerA: a[item.id]?.label ?? null, reviewerB: b[item.id]?.label ?? null, adjudicated: adjudication[item.id]?.label ?? null,
-      languages: { reviewerA: a[item.id]?.language ?? null, reviewerB: b[item.id]?.language ?? null, adjudicated: adjudication[item.id]?.language ?? null },
-    }));
+    const sampleOf = new Map(samples.map(s => [s.id, s.sample]));
+    const items = ids.map(item => {
+      const sample = sampleOf.get(item.id);
+      if (!sample) throw new Error(`${item.id} is in packet.json but not in key.json.`);
+      // The adjudicator settles disagreements and unknowns; a label both labelers gave and no one disputed stands.
+      const agreed = a[item.id] && a[item.id].label === b[item.id]?.label && a[item.id].label !== 'unknown' ? a[item.id] : undefined;
+      const settled = adjudication[item.id] ?? agreed;
+      return {
+      id: item.id, lineages: [...new Set(item.occurrences.map(o => o.lineage))], sample,
+      reviewerA: a[item.id]?.label ?? null, reviewerB: b[item.id]?.label ?? null, adjudicated: settled?.label ?? null,
+      languages: { reviewerA: a[item.id]?.language ?? null, reviewerB: b[item.id]?.language ?? null, adjudicated: settled?.language ?? null },
+    }; });
     result = JSON.stringify(scoreBlocks(items, z.record(z.string(), z.enum(kinds)).parse(predictions)), null, 2) + '\n';
   } else {
     if (!values.packet || !values.predictions) throw new Error('Use --packet <packet.json> --predictions <predictions.json>, or --blocks <dir>.');

@@ -45,13 +45,14 @@ export function earlierAdmits(text: string): boolean {
 /** The text of a unit read for Rule A's third condition: IDs and the leading list, checkbox, bold and punctuation markup removed. */
 const bodyOf = (text: string) => text.replace(anyId, ' ').replace(/^\s*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?/, '').replace(/^[\s*_`:—–-]+/u, '');
 
+const at = (e: Evidence) => `${e.path}:${e.line}`;
+export interface Population { root: string; repository: string; sha: string; feature: string; lineage: string; admitted: JudgedUnit[]; acceptance: JudgedUnit[]; prose: JudgedUnit[] }
 export type JudgedUnit = Evidence & { end: number; id?: string; idSource: BlockUnit['idSource']; kind: 'item' | 'paragraph'; predicted?: 'requirement' | 'acceptance' | 'other' };
-const linesOf = (doc: Doc) => doc.content.split(/\r?\n/);
 const active = (docs: Doc[]) => docs.filter(d => !d.archived);
 const specUnits = (docs: Doc[]) => active(docs).filter(d => d.role === 'spec' && lineScope(d.path) === 'all').flatMap(doc =>
   blockUnits(doc.content).filter((u): u is BlockUnit & { kind: 'item' | 'paragraph' } => u.kind !== 'table-row').map(unit => ({ doc, unit })));
 const judged = ({ doc, unit }: ReturnType<typeof specUnits>[number]): JudgedUnit => ({
-  path: doc.path, line: unit.start, text: linesOf(doc)[unit.start - 1].slice(0, 300), end: unit.end, ...(unit.id ? { id: unit.id } : {}), idSource: unit.idSource, kind: unit.kind,
+  path: doc.path, line: unit.start, text: firstLine(unit).slice(0, 300), end: unit.end, ...(unit.id ? { id: unit.id } : {}), idSource: unit.idSource, kind: unit.kind,
 });
 const firstLine = (unit: BlockUnit) => unit.text.split('\n')[0];
 
@@ -80,15 +81,18 @@ export function acceptanceUnits(docs: Doc[]): JudgedUnit[] {
  */
 export function proseUnits(docs: Doc[]): JudgedUnit[] {
   const admitted = new Set(admittedUnits(docs).map(at));
-  return specUnits(docs).map(judged).filter(unit => /\p{L}{3,}/u.test(unit.text)).map(unit => ({ ...unit,
-    predicted: admitted.has(at(unit)) || earlierAdmits(unit.text) ? 'requirement' as const : earlierScenario.test(unit.text) ? 'acceptance' as const : 'other' as const }));
+  return specUnits(docs).flatMap(entry => {
+    const unit = judged(entry), first = firstLine(entry.unit);
+    if (!/\p{L}{3,}/u.test(entry.unit.text)) return [];
+    const predicted = admitted.has(at(unit)) || earlierAdmits(first) ? 'requirement' as const : earlierScenario.test(first) ? 'acceptance' as const : 'other' as const;
+    return [{ ...unit, predicted }];
+  });
 }
 
 // ---- Judge -----------------------------------------------------------------------------------------------------
 const CHANGEABLE = new Set(['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2', 'P2.1', 'C1.1', 'C1.2']);
 const ADDABLE = new Set(['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 'E2.1.compound-obligation']);
 const whole = (f: Finding) => JSON.stringify({ ...f, id: undefined });
-const at = (e: Evidence) => `${e.path}:${e.line}`;
 /** The reason the engine derives from a status and its hits; a practice that stays unknown or not applicable keeps its reason. */
 const reasonOk = (was: PracticeResult, now: PracticeResult) => now.status === was.status && ['unknown', 'not_applicable'].includes(now.status) ? now.reasonCode === was.reasonCode
   : now.reasonCode === (now.status === 'supported' ? 'reason.check-satisfied' : now.evidence.length ? 'reason.signals-found' : 'reason.no-evidence');
@@ -241,7 +245,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
   const unread: { root: string; feature: string; units: string[] }[] = [];
   const overLimit: { root: string; feature: string }[] = [];
   const skippedLarge: { root: string; path: string }[] = [];
-  const populations: { root: string; repository: string; sha: string; feature: string; lineage: string; admitted: JudgedUnit[]; acceptance: JudgedUnit[]; prose: JudgedUnit[] }[] = [];
+  const populations: Population[] = [];
   const bump = (table: Record<string, number>, key: string, n = 1) => { table[key] = (table[key] ?? 0) + n; };
   const compare = async (root: string, repo: string, sha: string, feature: string, set: { name: string; artifacts: Artifact[] }) => {
     if (set.artifacts.length > 500 || set.artifacts.some(a => a.content.length > 1_000_000)) { overLimit.push({ root, feature }); return; }
