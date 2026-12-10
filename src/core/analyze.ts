@@ -5,7 +5,7 @@ import { boundedQuantity, compoundObligation, conjoinedObligation } from './line
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.35';
+export const ENGINE_VERSION = '0.1.36';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -328,8 +328,26 @@ function behaviorSpecified(lines: Line[]): boolean {
   const units = lines.filter(l => l.artifact.role === 'spec' && !l.fenced && !/^\s*[#>]/.test(l.text) && hasNormativeModal(l.text));
   return units.length > 0 && units.every(l => behaviorActor.test(l.text.normalize('NFC')));
 }
+// H217e (#217): the headings that state the technical context of a plan (the terms of C2.1), read as whole words.
+const contextTerm = /(?<![\p{L}\p{N}\p{M}_])(?:technical context|architecture|tech stack|contexto técnico|arquitectura|tecnologías)(?![\p{L}\p{N}\p{M}_])/iu;
+/** H217e (#217): every plan document has a heading with a technical-context term and content (not another heading) below it; at least one plan exists. */
+function contextStated(lines: Line[]): boolean {
+  const plans = new Map<string, Line[]>();
+  for (const line of lines) {
+    if (line.artifact.role !== 'plan') continue;
+    const plan = plans.get(line.path) ?? [];
+    plan.push(line);
+    plans.set(line.path, plan);
+  }
+  const stated = (plan: Line[]) => plan.some((line, i) => {
+    if (!line.heading || !contextTerm.test(line.text.normalize('NFC'))) return false;
+    const next = plan.slice(i + 1).find(n => n.text.trim() !== '');
+    return next !== undefined && !/^\s*#/.test(next.text);
+  });
+  return plans.size > 0 && [...plans.values()].every(stated);
+}
 /** The checks that raise a practice from `partial` to `supported`, by practice ID, over the lines of every active document. */
-const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard, 'C1.1': behaviorSpecified };
+const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard, 'C1.1': behaviorSpecified, 'C2.1': contextStated };
 
 function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>, trace: Trace): { status: Status; hits: Line[] } | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
@@ -434,7 +452,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
       }
       return true;
     });
-    // H217b, H217c, H217d (#217): a practice whose signal exists is verified when its check holds for every unit.
+    // H217b, H217c, H217d, H217e (#217): a practice whose signal exists is verified when its check holds for every unit.
     const verified = hits.length > 0 && VERIFIERS[def.id]?.(lines);
     const status = verified ? 'supported' : special?.status ?? (hits.length ? 'partial' : 'missing');
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);

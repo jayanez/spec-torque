@@ -183,8 +183,8 @@ test('the H172 judge also rejects a wrong total, a dropped dimension and a chang
 test('the judge keeps its own frozen list of the five supportable practices of #172, and the catalog adds only what later checks register', () => {
   assert.deepEqual([...SUPPORTABLE].sort(), ['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
   assert.deepEqual([...SUPPORTABLE_0_1_31].sort(), [...SUPPORTABLE].sort());
-  // H217a (#217): C1.3 and C2.3; H217b: C2.2; H217c: I1.1; H217d: C1.1. Each later check adds its practices here, with its pre-registration.
-  assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id).sort(), [...SUPPORTABLE, 'C1.1', 'C1.3', 'C2.2', 'C2.3', 'I1.1'].sort());
+  // H217a (#217): C1.3 and C2.3; H217b: C2.2; H217c: I1.1; H217d: C1.1; H217e: C2.1. Each later check adds its practices here, with its pre-registration.
+  assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id).sort(), [...SUPPORTABLE, 'C1.1', 'C1.3', 'C2.1', 'C2.2', 'C2.3', 'I1.1'].sort());
 });
 
 test('summarize counts changed totals, direction, distinct totals and the median', () => {
