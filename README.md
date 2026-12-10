@@ -182,7 +182,7 @@ Each integration brings the same engine into the host you already use. `npm run 
 
 Read dimension scores and the current finding beside the conversation, step through findings, propose a replacement, refresh the analysis or open the common workbench. The pane calls no model. [Install for Claude Code](docs/integrations.md#claude-code)
 
-[![SpecTorque 0.3.0 pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings](docs/assets/panels/claude.png)](docs/assets/panels/claude.png)
+[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.3.0](docs/assets/panels/claude.png)](docs/assets/panels/claude.png)
 
 </details>
 
@@ -200,7 +200,7 @@ Install the plugin from the marketplace, start a session in the Code tab, then r
 
 Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](docs/assets/panels/codex-desktop.jpg)
 
-[![SpecTorque 0.3.0 inline viewer with the summary, dimensions, finding card and change preview](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
+[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.3.0](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
 
 </details>
 
@@ -209,7 +209,7 @@ Use `$spec-setup` to bind a trusted worktree, then open a new local chat and inv
 
 Press **s** for scope, **e** for the exact source line, **r** for reviewed changes and **w** for the local workbench URL. [Install for OpenCode](docs/integrations.md#opencode)
 
-[![SpecTorque 0.3.0 panel in the OpenCode terminal UI with dimension scores and findings](docs/assets/panels/opencode.png)](docs/assets/panels/opencode.png)
+[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.3.0](docs/assets/panels/opencode.png)](docs/assets/panels/opencode.png)
 
 </details>
 
@@ -218,7 +218,7 @@ Press **s** for scope, **e** for the exact source line, **r** for reviewed chang
 
 The widget shows the scope and dimension scores; pick a finding to open its exact evidence, then review the before and after wording. Headless runs print the same report without a model turn. [Install for Pi](docs/integrations.md#pi)
 
-[![SpecTorque 0.3.0 widget and finding picker in the Pi terminal](docs/assets/panels/pi.png)](docs/assets/panels/pi.png)
+[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.3.0](docs/assets/panels/pi.png)](docs/assets/panels/pi.png)
 
 </details>
 
@@ -227,7 +227,7 @@ The widget shows the scope and dimension scores; pick a finding to open its exac
 
 ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `npm:pi-spectorque`, a git URL or a folder. Its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. `/spectorque` runs as a project extension command without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
 
-[![SpecTorque 0.3.0 finding picker and summary in ThinkRail running Pi](docs/assets/panels/thinkrail.jpg)](docs/assets/panels/thinkrail.jpg)
+[![SpecTorque finding picker and summary in ThinkRail running Pi, captured from 0.3.0](docs/assets/panels/thinkrail.jpg)](docs/assets/panels/thinkrail.jpg)
 
 </details>
 
