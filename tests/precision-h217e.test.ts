@@ -42,8 +42,8 @@ const constructs: [string, Status, 'met' | 'unmet', (l: Lang) => Files][] = [
   ['fence-as-content', 'supported', 'unmet', l => ({ [one + 'plan.md']: doc(words[l].plan, '', words[l].arch, '', '```', words[l].body, '```') })],
   // The Spanish heading spells its accent as a letter plus a combining mark; a prose line gives B217e the signal either way.
   ['decomposed-accent', 'supported', 'unmet', l => ({ [one + 'plan.md']: doc(words[l].plan, '', words[l].decomposed, '', words[l].body, '', words[l].prose) })],
-  // No plan at all: the practice reads plan documents only, so it is missing and stays so.
-  ['no-plan', 'missing', 'met', l => ({ [one + 'spec.md']: doc(words[l].spec, '', words[l].arch, '', words[l].body) })],
+  // No plan at all: the practice reads plan documents only, so it is not assessed (unknown) and stays so.
+  ['no-plan', 'unknown', 'met', l => ({ [one + 'spec.md']: doc(words[l].spec, '', words[l].arch, '', words[l].body) })],
 ];
 const cases: Twin[] = constructs.flatMap(([name, expected, baseline, files]) => (['en', 'es'] as const).map(language => ({
   id: `${name}-${language}`, language, baseline, expected, files: files(language),
