@@ -224,7 +224,6 @@ gemela en inglés, mientras `Los administradores y los auditores DEBEN poder con
 (su gemela en inglés sí); la conjunción `e` no cuenta. Consulta los
 [ejemplos y límites](normative-recognition.md). La ampliación y revisión agéntica del corpus se completaron en [#2](https://github.com/jayanez/spec-torque/issues/2). La calibración humana sigue pendiente.
 
-
 ## Barrido de canales
 
 El [barrido de canales](releases.md#channels-sweep) comprueba, solo con lectura, dónde está listada cada versión: npm (los cinco paquetes), el registro MCP, las releases de GitHub, VS Code Marketplace y Open VSX. Se ejecuta cada día, a demanda (*Actions → channels sweep → Run workflow*) y en los pull requests que lo modifican. No publica, no mueve etiquetas, no comenta en issues, solo tiene `contents: read` y no usa secretos. En la salida del job aparece una tabla por canal y el artefacto `channels-sweep` guarda los mismos datos en JSON.
