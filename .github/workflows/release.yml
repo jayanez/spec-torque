@@ -119,7 +119,7 @@ jobs:
     environment: release
     permissions:
       contents: read
-      id-token: write # VS Code Marketplace and Open VSX trusted publishing
+      id-token: write # VS Code Marketplace trusted publishing
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -136,6 +136,24 @@ jobs:
           pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
           if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
           npx --yes "$VSCE" publish --oidc --skip-duplicate --packagePath "$vsix" "${pre[@]}"
+
+  # Its own job: the GitHub release does not wait for it, so a refused Open VSX exchange does not
+  # block the other channels. If it fails, upload the release VSIX at https://open-vsx.org/publish.
+  openvsx:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # Open VSX trusted publishing
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: release
       - name: Publish to Open VSX
         shell: bash
         run: |
