@@ -2798,3 +2798,26 @@ line, not in subject position ("Errors MUST be shown to the user" counts, "Passw
 an actor, not that the behavior is observable or complete. Next in the series: H217e (C2.1 technical context and foundations).
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217e: C2.1 is supported when every plan document has a technical-context section — **holds every gate; engine 0.1.36**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 5 of 5. Pre-registered in
+[docs/precision-h217e.md](precision-h217e.md), frozen against B217e = `develop` at `52fb15915da1ee2bfbc846da77b8cac19e27f4cc`
+(merge of #245, engine 0.1.35), before the candidate. Candidate (engine 0.1.36): C2.1 is `supported` when B217e reports it `partial` and every active plan document
+has a heading (outside fences) containing `technical context`, `architecture`, `tech stack`, `contexto técnico`, `arquitectura` or `tecnologías` as a whole word, followed by content rather
+than another heading. Otherwise the status is what it was. C2.1 becomes `supportable`; the reachable maximum for a full scope is 23.1/30 (was 22.8). No finding, reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 34 twins (17 constructs, EN/ES): 16 fail on B217e (the eight target constructs) and all 34 pass on the candidate; `npm run check` 906 pass, 0 fail; `package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots), 0 violations of P1–P3 and P5, 0 invalid evidence |
+
+Power: C2.1 `partial` → `supported` in 173 scopes; 27 totals raised, none lowered; distinct totals 132 → 132, maximum 21.9 → 22.2. No fresh set and no blind labels
+(no model call is authorized for #217; the check reads headings and positions, and its prediction is exact).
+
+**Decision.** H217e lands: engine 0.1.36. Limits recorded: the section is found by its heading, so architecture stated only in prose or under another name ("Stack", "Foundations") has none; a heading that merely contains a term counts;
+the check says every plan has a titled section with something under it, not that the content is accurate or states compatibility. This closes the five checks of #217.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

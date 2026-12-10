@@ -108,3 +108,24 @@ claude plugin test integrations/claude
   amendment that reports both runs.
 
 ## Amendments
+
+### Amendment H217e-1 (2026-12-10): final run
+
+**Status: recorded after the candidate and after every gate ran with the frozen harness.** It changes no rule, prediction or gate.
+
+Frozen against B217e = `52fb159` (engine 0.1.35); candidate engine 0.1.36.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 34 twins (17 constructs × EN/ES): 16 fail on B217e (the eight target constructs) and all 34 pass on the candidate; `npm run check` 906 pass, 0 fail; `package:integrations` and the Claude plugin test (28/28) pass |
+| 2. History | holds: `corpus:report` 0 of 36 observations and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows (165), 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots, 0 over the limit), **0 violations**, 0 invalid evidence |
+
+Power (a measurement, not a gate): C2.1 `partial` → `supported` in 173 scopes, 27 totals raised, none lowered; distinct totals 132 → 132, maximum 21.9 → 22.2; the full-scope `reachable` is 23.1
+(C2 reaches 2.8: three of its four practices verified).
+
+**What else changed with the candidate.** `scripts/precision/rubric.ts` reads C2.1 back as `partial` in every earlier `asBefore217*` and gains `SUPPORTABLE_0_1_35` and `asBefore217e`; the H217d test judges through it;
+the golden outputs that the new reachable maximum changes are pinned in `fixtures/golden/217e.json` (`scripts/capture-golden-217e.ts`). In the engine, `contextStated` is registered in `VERIFIERS`.
+A scope with no plan document reads C2.1 `unknown`, so the "no plan" twin expects `unknown`, not `missing` (a fix to the twin made before any gate ran).
+
+A mutation check of `contextStated` (drop the content guard, drop NFC, `some` instead of `every`, the immediate line instead of the next non-blank one, allow a heading below, read any line) leaves no mutant alive.
