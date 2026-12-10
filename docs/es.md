@@ -14,7 +14,7 @@ Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu 
 
 ## Instalación
 
-SpecTorque 0.4.0 es la versión **estable** actual: `latest` en npm, el canal estable de VS Code Marketplace y una release de GitHub que no es preliminar. Todas las rutas usan el mismo motor local y necesitan Node.js 22.20 o superior en el `PATH`. Para reproducir una instalación, consulta [cómo instalar una versión exacta de npm](releases.md#install-an-exact-npm-version).
+SpecTorque 0.4.0 es la versión **estable** actual: `latest` en npm, el canal estable de VS Code Marketplace, la primera ficha de Open VSX y una release de GitHub que no es preliminar. Todas las rutas usan el mismo motor local y necesitan Node.js 22.20 o superior en el `PATH`. Para reproducir una instalación, consulta [cómo instalar una versión exacta de npm](releases.md#install-an-exact-npm-version).
 
 | Plataforma | Instalación | Después |
 |---|---|---|

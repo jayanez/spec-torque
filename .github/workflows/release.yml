@@ -1,7 +1,7 @@
 name: release
 # Builds every distributable from one commit and publishes it.
 # A pushed tag v<version> publishes the stable channel (`latest`) in one run. A manual
-# run defaults to a dry run; a pilot candidate on `next` needs a manual run with channel=next.
+# run defaults to a dry run on `next`; publishing `latest` happens only from a tag.
 # See docs/releases.md#versioning-and-releases and docs/publishing.md.
 on:
   push:
@@ -12,7 +12,7 @@ on:
         description: 'npm dist-tag and editor channel'
         type: choice
         options: [next, latest]
-        default: latest
+        default: next
       dry_run:
         description: 'Build and validate without publishing'
         type: boolean
@@ -46,6 +46,9 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Tag $GITHUB_REF_NAME does not match package.json $version" >&2; exit 1
+          fi
+          if [[ "$CHANNEL" == latest && "$GITHUB_REF_TYPE" != tag && "$DRY_RUN" != true ]]; then
+            echo "The latest channel publishes only from a v<version> tag" >&2; exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: npm ci --ignore-scripts
@@ -132,7 +135,7 @@ jobs:
           vsix="$(ls release/*.vsix)"
           pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
           if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
-          npx --yes "$VSCE" publish --oidc --packagePath "$vsix" "${pre[@]}"
+          npx --yes "$VSCE" publish --oidc --skip-duplicate --packagePath "$vsix" "${pre[@]}"
       - name: Publish to Open VSX
         shell: bash
         run: |
@@ -142,7 +145,7 @@ jobs:
           if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
           # Trusted publishing: the job's OIDC token is exchanged for a short-lived token for the
           # namespace jayanez (registered publisher: this repository, release.yml, environment release).
-          npx --yes "$OVSX" publish "$vsix" --trusted-publishing "${pre[@]}"
+          npx --yes "$OVSX" publish "$vsix" --trusted-publishing --skip-duplicate "${pre[@]}"
 
   mcp-registry:
     needs: [build, npm]
