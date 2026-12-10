@@ -5,7 +5,7 @@ import { boundedQuantity, compoundObligation, conjoinedObligation } from './line
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.34';
+export const ENGINE_VERSION = '0.1.35';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -318,8 +318,18 @@ function structureStandard(lines: Line[]): boolean {
   };
   return documents.size > 0 && [...documents.values()].every(regular);
 }
+// H217d (#217): a closed list of actor and system words (English and Spanish), read as whole words anywhere in a line.
+const behaviorActor = new RegExp(String.raw`(?<![\p{L}\p{N}\p{M}_])(?:${[
+  '(?:users?|visitors?|customers?|actors?|admins?|administrators?|operators?|developers?|reviewers?|maintainers?|authors?|owners?|members?|readers?|clients?|systems?|applications?|apps?|services?|servers?|apis?|clis?|tools?|platforms?|engines?|agents?)',
+  '(?:usuari[oa]s?|visitantes?|clientes?|actor(?:es)?|administrador(?:a|es|as)?|operador(?:a|es|as)?|desarrollador(?:a|es|as)?|revisor(?:a|es|as)?|mantenedor(?:es)?|autor(?:a|es|as)?|propietari[oa]s?|miembros?|lectores?|lector|sistemas?|aplicaci[oó]n(?:es)?|servicios?|servidor(?:es)?|herramientas?|plataformas?|motor(?:es)?|agentes?)',
+].join('|')})(?![\p{L}\p{N}\p{M}_])`, 'iu');
+/** H217d (#217): every normative line of the specification documents (outside fences, not a heading or quote) names who acts; at least one exists. */
+function behaviorSpecified(lines: Line[]): boolean {
+  const units = lines.filter(l => l.artifact.role === 'spec' && !l.fenced && !/^\s*[#>]/.test(l.text) && hasNormativeModal(l.text));
+  return units.length > 0 && units.every(l => behaviorActor.test(l.text.normalize('NFC')));
+}
 /** The checks that raise a practice from `partial` to `supported`, by practice ID, over the lines of every active document. */
-const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard };
+const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard, 'C1.1': behaviorSpecified };
 
 function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>, trace: Trace): { status: Status; hits: Line[] } | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
@@ -424,7 +434,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
       }
       return true;
     });
-    // H217b, H217c (#217): a practice whose signal exists is verified when its check holds for every unit.
+    // H217b, H217c, H217d (#217): a practice whose signal exists is verified when its check holds for every unit.
     const verified = hits.length > 0 && VERIFIERS[def.id]?.(lines);
     const status = verified ? 'supported' : special?.status ?? (hits.length ? 'partial' : 'missing');
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);

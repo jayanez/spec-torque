@@ -42,7 +42,7 @@ test('CLI refine --expect-hash rejects a source changed since the assessment', a
 
 test('CLI help states the reachable maximum (#125)', async () => {
   const { stdout } = await cli('help');
-  assert.match(stdout, /highest reachable total for a full scope is 22\.4\. Choose --min at or below it\./);
+  assert.match(stdout, /highest reachable total for a full scope is 22\.8\. Choose --min at or below it\./);
 });
 
 // 98b (#98): only `report` takes --language; the JSON assessment stays the English canonical record.

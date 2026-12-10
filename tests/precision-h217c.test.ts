@@ -5,7 +5,7 @@ import type { Assessment, Status } from '../src/core.js';
 import { PRACTICES } from '../src/core/catalog.js';
 import { judgeScope } from '../scripts/precision/h217.js';
 import { check, readHeadings, regular } from '../scripts/precision/h217c-judge.js';
-import { asBefore217c } from '../scripts/precision/rubric.js';
+import { asBefore217c, asBefore217d } from '../scripts/precision/rubric.js';
 
 // H217c (#217): I1.1 (standardized document structure) is `supported` when every work document has a title, sections and headings in
 // order (docs/precision-h217c.md). Frozen before the candidate with the B217c pin: on B217c (develop 590282c, engine 0.1.33) the cases a
@@ -92,7 +92,8 @@ test('the judge reads headings outside fences, with their levels, and a title on
 });
 
 test('the judge accepts the predicted change and rejects every other change', { skip: onBaseline ? 'candidate only' : false }, async () => {
-  const after = await run(cases.find(c => c.id === 'regular-en')!);
+  // This checkout read as engine 0.1.34 (before H217d's C1.1) is the candidate; read as 0.1.33 it is the baseline.
+  const after = asBefore217d(await run(cases.find(c => c.id === 'regular-en')!));
   const before = asBefore217c(after);
   assert.equal(before.practices.find(p => p.id === 'I1.1')!.status, 'partial');
   const predicted = { 'I1.1': 'supported' } as const;

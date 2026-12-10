@@ -66,7 +66,7 @@ export const PRACTICES: PracticeDefinition[] = ([
   { id: 'I3.1', title: 'Structured document organization', roles: all, pattern: /^#{1,3}\s+\S+/i },
   { id: 'I3.2', title: 'Cross-document navigation', roles: ['spec', 'plan', 'tasks'], pattern: /\[[^\]]+\]\([^)]*\.md(?:#[^)]*)?\)/i },
   { id: 'I3.3', title: 'Comprehension support', roles: s, pattern: /purpose|problem statement|example|user story|objetivo|propósito|problema|ejemplo|historia de usuario/i },
-  { id: 'C1.1', title: 'Behavioral product specification', roles: s },
+  { id: 'C1.1', title: 'Behavioral product specification', supportable: true, roles: s },
   { id: 'C1.2', title: 'Separation of product and project concerns', roles: ['spec', 'plan', 'tasks'] },
   { id: 'C1.3', title: 'Traceable transition to implementation', supportable: true, roles: ['spec', 'tasks'] },
   { id: 'C2.1', title: 'Technical context and foundations', roles: p, pattern: /technical context|architecture|tech stack|contexto técnico|arquitectura|tecnologías/i },
