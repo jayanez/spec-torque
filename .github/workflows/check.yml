@@ -14,7 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # ubuntu-latest is moving to 26.04, where Playwright 1.65 cannot install browser dependencies; the matrix
+    # value keeps the required check names (check/qualify (ubuntu-latest)).
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,7 +42,7 @@ jobs:
           node artifacts/install/node_modules/spectorque/dist/cli.js analyze fixtures/en-draft --feature specs/booking --json
           node artifacts/install/node_modules/spectorque/dist/cli.js analyze fixtures/es-draft --feature specs/booking --json
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
