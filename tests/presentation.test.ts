@@ -186,6 +186,7 @@ test('the decision count is labelled as recognized markers, and empty states nam
     assert.match(report, locale === 'en' ? /^## Open decisions \(recognized markers\)$/m : /^## Decisiones pendientes \(marcadores reconocidos\)$/m);
     assert.match(report, /NEEDS CLARIFICATION (?:or|o) PENDIENTE DE ACLARAR/);
     assert.match(t(locale, 'ui.app.noDecisions'), /NEEDS CLARIFICATION (?:or|o) PENDIENTE DE ACLARAR/);
+    assert.match(t(locale, 'ui.app.noDecisions'), /specs\.decisions/);
   }
   assert.equal(t('en', 'ui.app.decisionMarkers', { count: 1 }), 'recognized decision marker');
   assert.equal(t('es', 'ui.app.decisionMarkers', { count: 2 }), 'marcadores de decisión reconocidos');

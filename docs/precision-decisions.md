@@ -2847,3 +2847,31 @@ could still measure precision on the drawn packet (75 lineages) as information, 
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
 
+
+### H188a: project decision markers and headings, second attempt — **holds every gate; engine 0.1.37**
+
+Tracking: [#188](https://github.com/jayanez/spec-torque/issues/188). Pre-registered in [docs/precision-h188a.md](precision-h188a.md), frozen in `d0ab458` on
+B188a = `develop` at `62881d0` (merge of #248, engine 0.1.36) before the candidate. H188's candidate (`31362f1`) ported onto B188a, with the one change the
+gate-4 diagnosis required: a heading that matches the E1.1 or P2.5 pattern (`## Open questions`) stays a hit above decision lines. The judge (`h188a-judge.ts`)
+tests prediction 4c's cap on the candidate's list. Candidate `5fd2b2d` (engine 0.1.37), with two review fixes in `6103c0c` (a decision line that only starts with `#` is content, not a heading; `markers: null` is a `config` error); the gates were run on `5fd2b2d` and again on `6103c0c`, with the same results. No model call.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 30 EN/ES twins (the 28 of H188's candidate and the 2 heading twins) and 8 matcher and parser tests pass on the candidate; on B188a 28 twins fail and the 2 controls pass; `npm run check`, `npm run package:integrations` and `claude plugin test integrations/claude` pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed (`corpus:report`); `replay.ts synthetic` 0 regressions, 0 rows changed |
+| 3. Roots without configuration | holds: 30 roots, 1,130 features, 0 differences from B188a apart from `engineVersion` |
+| 4. Roots with the synthetic configuration | holds: **0 violations** of predictions 4 and 5. 284 decision lines in 26 features (4 roots; the same count H188 read), all listed as new decisions, none removed (4a); 30 findings removed, all on decision lines (4b); **no practice, traceability entry or dimension score changed** (4c to 4e); 0 invalid evidence items (5) |
+
+**What changed from H188.** The 40 violations of H188 were 20 features × 2 practices. The judge's cap test moved to the candidate's list (a truncation by decision
+lines is allowed), and the heading hit that the candidate dropped is kept: with both, every E1.1 and P2.5 list is unchanged on the roots.
+
+**Known limits** (recorded, not defects; each is a decision for a later hypothesis): a decision section lists every non-blank line, table rules and bare list markers
+included; an empty ATX heading and setext headings do not end a section; a checklist item (`- [ ] OD-01`) does not start with the marker; a heading preceded by a no-break
+space does not open a section; a requirement heading above decision lines still counts as an identified unit in I1.2 and I2.2; R6's clause on clarification holds
+vacuously (a decision line carries no E1.2 finding to anchor a question on); a hard-wrapped continuation of a marker line is still a requirement line (R2 is per line); a decision line shorter than 4 characters is listed but is no E1.1/P2.5 evidence (the engine's length guard). A supplied set (MCP `set`, `/api/analyze`) carries no configuration.
+
+**Decision.** H188a holds every gate and lands: `ENGINE_VERSION` 0.1.37, with `docs/architecture.md`, `docs/es.md`, `docs/rubric.md`, the README badge and `CHANGELOG.md`
+updated. The count is labelled as recognized markers on every surface since part 1 (#215); the empty states name the configured markers too (R6). No rule, prediction
+or gate was changed after the candidate existed.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

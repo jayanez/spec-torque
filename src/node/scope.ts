@@ -2,7 +2,8 @@ import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { byCodePoint, classifyArtifact, classifyPath, isFrameworkTemplate, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
-import type { ArtifactSet } from '../core/types.js';
+import type { ArtifactSet, DecisionConfig } from '../core/types.js';
+import { parseDecisionConfig } from '../core/decisions.js';
 
 /** Directory names never read as project input, in git and walk mode alike. */
 export const excludedNames = new Set(['.git', 'node_modules', 'dist', 'web-dist', 'coverage', '.venv', 'vendor', '.spec-torque', '.spectorque']);
@@ -20,6 +21,8 @@ export interface WorkspaceIndex {
   features: FeatureSummary[];
   /** H176 (#176): the specification folders `.spectorque.json` declares, which classification takes into account. */
   specFolders?: readonly string[];
+  /** H188 (#188): the decision markers and headings `.spectorque.json` declares in `specs.decisions`, which analysis takes into account. */
+  decisions?: DecisionConfig;
   /** H176 (#176): listed Markdown paths that are not specification candidates, so a requested path can say why it is not read. */
   skipped?: readonly string[];
 }
@@ -95,9 +98,9 @@ export async function workTreeTarget(target: string): Promise<{ root: string; pa
 
 /**
  * `.spectorque.json`: `include` and `submodules` widen the listing; `specs` says how specifications are read. H176 (#176)
- * defines `specs.folders`; #188 extends the same object with project decision markers.
+ * defines `specs.folders`; H188 (#188) adds `specs.decisions`, the project's decision markers and headings.
  */
-export interface ScopeConfig { include: string[]; submodules: boolean; specFolders: string[] }
+export interface ScopeConfig { include: string[]; submodules: boolean; specFolders: string[]; decisions?: DecisionConfig }
 const NO_CONFIG: ScopeConfig = { include: [], submodules: false, specFolders: [] };
 
 // Validated by hand: discovery stays dependency-free so archived engine revisions can be replayed.
@@ -116,26 +119,27 @@ function parseScopeConfig(raw: unknown): ScopeConfig {
   });
   const submodules = value.submodules ?? false;
   if (typeof submodules !== 'boolean') problems.push('submodules: expected a boolean');
-  const specFolders = parseSpecs(value.specs === undefined ? {} : value.specs, problems);
+  const { folders: specFolders, decisions } = parseSpecs(value.specs === undefined ? {} : value.specs, problems);
   if (problems.length) throw new ScopeError('config', `Invalid ${CONFIG_FILE}: ${problems.join('; ')}`);
-  return { include: include as string[], submodules: submodules as boolean, specFolders };
+  return { include: include as string[], submodules: submodules as boolean, specFolders, ...decisions ? { decisions } : {} };
 }
 
-/** H176 (#176): `specs.folders`, folders below the root that hold specifications (plain relative paths, no globs). */
-function parseSpecs(specs: unknown, problems: string[]): string[] {
-  if (typeof specs !== 'object' || specs === null || Array.isArray(specs)) { problems.push('specs: expected an object'); return []; }
+/** H176 (#176): `specs.folders`, folders below the root that hold specifications (plain relative paths, no globs). H188 (#188): `specs.decisions`. */
+function parseSpecs(specs: unknown, problems: string[]): { folders: string[]; decisions?: DecisionConfig } {
+  if (typeof specs !== 'object' || specs === null || Array.isArray(specs)) { problems.push('specs: expected an object'); return { folders: [] }; }
   const value = specs as Record<string, unknown>;
-  const unknown = Object.keys(value).filter(key => key !== 'folders').length;
-  if (unknown) problems.push(`specs: ${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: folders)`);
+  const unknown = Object.keys(value).filter(key => key !== 'folders' && key !== 'decisions').length;
+  if (unknown) problems.push(`specs: ${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: folders, decisions)`);
+  const decisions = value.decisions === undefined ? undefined : parseDecisionConfig(value.decisions, problems);
   const folders = value.folders === undefined ? [] : value.folders;
-  if (!Array.isArray(folders) || folders.length > 50) { problems.push('specs.folders: expected at most 50 folder paths'); return []; }
+  if (!Array.isArray(folders) || folders.length > 50) { problems.push('specs.folders: expected at most 50 folder paths'); return { folders: [], decisions }; }
   const valid: string[] = [];
   folders.forEach((folder, i) => {
     if (typeof folder !== 'string' || !folder || folder.length > 500) problems.push(`specs.folders.${i}: expected a non-empty string up to 500 characters`);
     else if (/^[\\/]|^[A-Za-z]:|^:|\\|[*?[\]{}!]/.test(folder) || folder.split('/').includes('..') || scopePath(folder) === '') problems.push(`specs.folders.${i}: use a relative folder below the root (no "..", absolute paths, backslashes, globs or the root itself)`);
     else valid.push(scopePath(folder));
   });
-  return valid;
+  return { folders: valid, decisions };
 }
 
 /** Reads `.spectorque.json` at the root. Configuration may only widen discovery inside the work tree. */
@@ -216,7 +220,7 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
     if (!info?.isFile() || !await resolvesInside(root, path)) continue;
     entries.push(classifyPath(path, '', options));
   }
-  return { root, name: basename(root), mode, focus, entries, features: listFeatures(entries), specFolders: config.specFolders, skipped };
+  return { root, name: basename(root), mode, focus, entries, features: listFeatures(entries), specFolders: config.specFolders, ...config.decisions ? { decisions: config.decisions } : {}, skipped };
 }
 
 /**
@@ -299,7 +303,7 @@ export async function indexRevision(root: string, commit: string, options: Disco
   }
   if (entries.length > MAX_INDEXED) throw new ScopeError('limit', `More than ${MAX_INDEXED} candidate documents ${at}; choose a smaller folder.`);
   entries.sort((a, b) => byCodePoint(a.path, b.path));
-  return { root, name: basename(root), mode: 'git', focus: null, commit, entries, features: listFeatures(entries), specFolders: options.specFolders };
+  return { root, name: basename(root), mode: 'git', focus: null, commit, entries, features: listFeatures(entries), specFolders: options.specFolders, ...options.decisions ? { decisions: options.decisions } : {} };
 }
 
 /** Runs `task` on every item, 16 at a time, keeping their order. */
@@ -326,7 +330,7 @@ export async function readRevision(root: string, name: string, commit: string, s
   const large = selected.find((_, i) => !(sizes[i] <= 1_000_000));
   if (large) throw new ScopeError('size', `Artifact exceeds 1 MB ${at}: ${basename(large.path)}`);
   const artifacts = await batched(selected, async entry => classifyArtifact(entry.path, await gitStep(root, ['cat-file', 'blob', entry.blob], what(entry)), options));
-  return { name, artifacts };
+  return { name, artifacts, ...options.decisions ? { decisions: options.decisions } : {} };
 }
 
 /** Features with at least one changed non-instruction artifact. */

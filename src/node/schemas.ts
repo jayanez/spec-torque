@@ -7,6 +7,7 @@ export const builderSchema = z.object({ name: z.string().min(1).max(120), purpos
   feature: z.string().min(1).max(4096).optional().describe('Feature ID to draft against (discover_specs index:true): the draft follows its ID families, next free numbers and NNN- folder prefix in a new sibling folder, and never overwrites files.') });
 export const proposalSchema = z.object({ id: z.string().min(1), path: z.string().min(1).max(500), baseHash: z.string().regex(/^[a-f0-9]{64}$/), line: z.number().int().positive(), original: z.string().max(1_000_000), replacement: z.string().min(1).max(20000), reason: z.string().max(5000), source: z.enum(['human', 'host', 'provider', 'rule']) });
 export const rewriteSchema = z.object({ document: documentSchema, line: z.number().int().positive(), context: z.string().max(12000).default(''), language: z.enum(['en', 'es']).default('en'), provider: z.object({ kind: z.enum(['ollama', 'openai']), model: z.string().min(1).max(200), apiKey: z.string().max(1000).optional() }) });
+/** A set supplied as text carries no `.spectorque.json` configuration (no `decisions`): only a work-tree read applies it. */
 export function parseSet(input: unknown) { const value = setSchema.parse(input); return { name: value.name, artifacts: value.artifacts.map(a => classifyArtifact(a.path, a.content)) }; }
 
 /** The changed set and its base revision, as MCP scopes and Codex viewer packets name them. */

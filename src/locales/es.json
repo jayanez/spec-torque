@@ -86,7 +86,7 @@
       "errors": "Errores",
       "warnings": "Advertencias",
       "noFindings": "Sin hallazgos para este filtro. Revisa también las prácticas y los marcadores de decisión reconocidos.",
-      "noDecisions": "No hay marcadores de decisión reconocidos. Solo cuentan las líneas de especificaciones, planes y tareas marcadas con NEEDS CLARIFICATION o PENDIENTE DE ACLARAR; las decisiones escritas de otra forma no.",
+      "noDecisions": "No hay marcadores de decisión reconocidos. Solo cuentan las líneas de especificaciones, planes y tareas marcadas con NEEDS CLARIFICATION o PENDIENTE DE ACLARAR, o que coinciden con los marcadores y encabezados de .spectorque.json (specs.decisions); las decisiones escritas de otra forma no.",
       "linked": "Vinculada",
       "unresolved": "Sin resolver",
       "noReferences": "No se han encontrado referencias entre los documentos seleccionados.",
@@ -509,7 +509,7 @@
     "decisions": "Decisiones pendientes (marcadores reconocidos)",
     "notAssessed": "no evaluada",
     "next": "Siguiente: {{suggestion}}",
-    "noDecisions": "No hay marcadores de decisión reconocidos. Solo cuentan las líneas de especificaciones, planes y tareas marcadas con NEEDS CLARIFICATION o PENDIENTE DE ACLARAR; las decisiones escritas de otra forma no, así que esto no demuestra que no quede ninguna pendiente.",
+    "noDecisions": "No hay marcadores de decisión reconocidos. Solo cuentan las líneas de especificaciones, planes y tareas marcadas con NEEDS CLARIFICATION o PENDIENTE DE ACLARAR, o que coinciden con los marcadores y encabezados de .spectorque.json (specs.decisions); las decisiones escritas de otra forma no, así que esto no demuestra que no quede ninguna pendiente.",
     "status": {
       "supported": "cubierta",
       "partial": "parcial",
