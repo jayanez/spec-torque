@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spectorque",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Review specs for spec-driven development (SDD) in Codex Desktop. Use a model turn to open the inline viewer, then inspect source-line evidence and preview proposed changes with local analysis.",
   "author": {
     "name": "jayanez",

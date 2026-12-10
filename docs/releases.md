@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.3.2 is the current **prerelease**. Both npm dist-tags `latest` and `next` point to 0.3.2. GitHub and the VS Code Marketplace mark it as a prerelease. Open VSX remains pending namespace approval, and the [stable candidate gate](pilot-operations.md#stable-candidate-gate) tracks readiness for a stable release. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.4.0 is the current **stable** release. npm dist-tag `latest` points to 0.4.0; the GitHub release and the VS Code Marketplace listing are not marked as prereleases. Open VSX remains pending namespace approval. Earlier prereleases remain available: [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -12,14 +12,14 @@ SpecTorque 0.3.2 is the current **prerelease**. Both npm dist-tags `latest` and 
 | OpenCode | `opencode-spectorque` | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` |
 | Pi | `pi-spectorque` | `pi install npm:pi-spectorque` |
 | ThinkRail | `pi-spectorque` | Install by npm package name in ThinkRail. See the [ThinkRail guide](integrations.md#thinkrail). |
-| VS Code | `jayanez.spectorque` | Marketplace, *Switch to Pre-Release*; or `code --install-extension jayanez.spectorque --pre-release` |
+| VS Code | `jayanez.spectorque` | Marketplace, *Install*; or `code --install-extension jayanez.spectorque` |
 | Cursor, Windsurf, VSCodium | `spectorque-<version>.vsix` from the GitHub release; `jayanez/spectorque` on Open VSX once the namespace is approved | *Install from VSIX…* (installable, not yet qualified) |
 
 The Claude Code and Codex catalogs pin their npm package versions. Update those catalogs to upgrade the plugins.
 
 ### Install an exact npm version
 
-For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. For example, `npx -y spectorque@0.3.2 mcp` selects 0.3.2 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. For example, `npx -y spectorque@0.4.0 mcp` selects 0.4.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 
@@ -54,7 +54,7 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 1. Change the root version, run `npm run version:sync`, add a `## <version>` section to the [changelog](../CHANGELOG.md) with the engine and rubric versions, and set `date-released` in `CITATION.cff`.
 2. Merge through review with `npm run check` green.
 3. The maintainer tags `v<version>` on the merged commit. The tag, publication and issue closure each need maintainer authorization.
-4. [`release.yml`](../.github/workflows/release.yml) checks that the tag matches the version, builds every package, archive and the VSIX, writes `SHA256SUMS`, publishes to npm with provenance, publishes the VSIX to both editor registries, publishes `server.json` to the MCP Registry and creates the GitHub release. A manual run is a dry run by default. Account setup is in [publishing](publishing.md).
+4. A pushed tag publishes to the `next` prerelease channel only. For a stable release the maintainer then runs `release.yml` manually on the tag with `channel` `latest` and `dry_run` cleared, which publishes npm `latest`, the stable Marketplace version and a GitHub release that is not a prerelease. [`release.yml`](../.github/workflows/release.yml) checks that the tag matches the version, builds every package, archive and the VSIX, writes `SHA256SUMS`, publishes to npm with provenance, publishes the VSIX to both editor registries, publishes `server.json` to the MCP Registry and creates the GitHub release. A manual run is a dry run by default. Account setup is in [publishing](publishing.md).
 
 For Codex upgrades, regenerate the project MCP block and workbench environment action so they use the new installed path. [Codex update and removal](../integrations/codex/README.md#update-and-remove)
 
@@ -102,7 +102,7 @@ npm run verify:codex-package
 npm run package:codex-skills
 npm run verify:codex-skills
 npm run package:pi
-node scripts/package-vscode.mjs --pre-release
+node scripts/package-vscode.mjs
 VERSION="$(node -p "require('./package.json').version")"
 mkdir -p "$OUT"
 cp artifacts/npm/*.tgz artifacts/spectorque-*-"$VERSION".zip artifacts/spectorque-"$VERSION".vsix "$OUT/"
