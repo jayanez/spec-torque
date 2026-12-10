@@ -2821,3 +2821,29 @@ Power: C2.1 `partial` → `supported` in 173 scopes; 27 totals raised, none lowe
 the check says every plan has a titled section with something under it, not that the content is accurate or states compatibility. This closes the five checks of #217.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H52d: block-level requirement admission — **stopped at gate 5 (power, inconclusive); no engine change**
+
+Tracking: [#52](https://github.com/jayanez/spec-torque/issues/52), Phase B. Pre-registered in [docs/precision-h52d.md](precision-h52d.md), re-pinned on B52d′ = `develop` at
+`b597819` (merge of #247, engine 0.1.36; Amendment H52d-2) and frozen in `cdfadd2` (Amendment H52d-3), before the candidate. Candidate `468cfbe` (engine 0.1.37, branch
+`claude/52-h52d-candidate`): an item or paragraph that the line rule does not admit is a requirement line when its identity is an `FR`, `NFR`, `REQ`, `RF` or `RNF` ID (its own, its
+nearest ancestor item's or its heading's) or it sits under an OpenSpec `Requirement:` heading, read by the requirement-set practices only (it is identified, defines no ID and resolves no
+reference). Not merged: `ENGINE_VERSION` stays 0.1.36 on `develop`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 42 twins (21 EN/ES pairs) pass on the candidate; B52d′ meets exactly the 22 recorded (the 20 it does not meet are the ten target pairs that add a unit); the judge finds 0 violations and 0 unread units on the twins; `npm run check` 915 pass, 0 fail; `package:integrations` and the Claude plugin test pass. The candidate needed versioned expectations in earlier tests: `label-only-es` (H171b) and the range and removed headings (H52), whose paragraph now inherits the heading's first ID |
+| 2. History | holds as predicted: 0 of 36 observations and 0 of 220 metric groups changed; **12 of 716 units changed**, the six distinct lines of the calibration controls, descriptive paragraphs under an OpenSpec `### Requirement:` heading, each E1.2 and E1.4 `unknown` → `negative` (`The station code is WH-320.`, `El folio de ejemplo contiene 98A.`, `In May, the trial used bay 4.`, `El rótulo 4 señala la salida.`, `A dry-run in May used series 21.`, `Nota de versión 4.8 para el pluviómetro.`), the owner's list to review; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Earlier roots | holds: 250 roots, 17,963 features, 718 with an admitted unit (11,140 units), 369 changed, **0 violations** and 0 unread units; E1.4 `supported` → `partial` 281 and `unknown` → `missing` 38, I1.2/I2.2 `missing` → `partial` 145 each, E1.2 `missing` → `partial` 31, `unknown` → `missing` 27, `unknown` → `partial` 11, E2.1 `unknown` → `supported` 38 and `missing` → `partial` 2, C1.2 `missing` → `partial` 24 (features that had no requirement), P2.1/C1.1 `missing` → `partial` 21 each; findings added E1.2 50 and E1.3 45, none removed; **P2.1/C1.1 `partial` → `missing` in 9 features (0.05% of 17,963, under the 2% budget)**. 3 features over the 500-document limit (`gonzalezpazmonica/savia` `.claude/commands`, `phenobarbital/ai-parrot` `sdd/tasks/completed`, `raphaelmansuy/edgequake` `specs/001-benchmark`) and 6 Markdown files over 1 MB listed, not judged; 250 of 251 roots (UMMAYA no longer exists). Recorded with the run, Amendment H52d-4 Development roots (17): 0 violations, 422 features, 12 with an admitted unit (495 units), 10 changed (E1.4 `supported` → `partial` 9, I1.2/I2.2 `missing` → `partial` 3 each, E1.2 `missing` → `partial` 1), 0 `partial` → `missing` of P2.1/C1.1 |
+| 4. Fresh set and labels | **not run**: the judge finds 0 violations and 0 unread units on T2 and T2b (43 roots, 2,053 features, 79 with an admitted unit, 1,552 units; E1.4 `unknown` → `missing` 25, `supported` → `partial` 45; I1.2/I2.2 `unknown` → `supported` 25 and `missing` → `partial` 45; P2.1/C1.1 `missing` → `partial` 8; findings added: E1.2 4, E1.3 7; 0 `partial` → `missing`), but the precision sample has **76 lineages** (75 after the distinct-text rule) and the acceptance sample 47, under the 100 each bound needs. No label or adjudication is made; no model call |
+| 5. Power | **inconclusive**: 76 lineages with a newly admitted unit in T2 and T2b (fewer than 100); the Spanish count needs labels and is unmeasured |
+| 6. Evidence | holds on what ran: every added finding cites a unit the judge found (0 violations on the twins, the development roots and the fresh set) |
+
+**Decision.** H52d stops without an engine change, as the page fixes for a failed gate ("the candidate is reverted, `ENGINE_VERSION` stays at the comparator's"). T2 and T2b held too few lineages with
+admitted units for gate 4's bounds to be reachable (the precision sample draws only the newly admitted units, and only 16 of the 43 roots have any); the frozen design had no reserve query for a short set (unlike H171b). The owner's one-attempt decision on T2 and T2b is used. Observed, for whoever picks it up (not gated): (a) five repositories hold 1,364 of the 1,552 admitted units; (b) the rule admits
+the paragraph under a heading that names a range or a removed requirement, and the six lines of gate 2 above, which the calibration reviews read as descriptive text; labels would have measured both; (c) the unspent authorization (two blind Sonnet labelers, one Sonnet adjudicator, about 650 units per labeler)
+could still measure precision on the drawn packet (75 lineages) as information, not as a gate result.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
