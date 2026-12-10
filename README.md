@@ -33,7 +33,7 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-030) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-040) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
@@ -59,7 +59,7 @@ Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a st
 
 ## Install
 
-SpecTorque 0.4.0 is the current **stable** release: npm `latest`, the VS Code Marketplace stable channel and a GitHub release that is not a prerelease. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
+SpecTorque 0.4.0 is the current **stable** release on every channel. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
@@ -96,7 +96,7 @@ Open the printed loopback URL. Select the finding for `FR-001`, jump to its sour
 - **First stable release.** Engine 0.1.37 with rubric `epic-heuristic-2`: dimensions score levels plus verification, so a verified practice raises the total (reachable 23.1/30 for a full scope).
 - **Eleven practices with an automatic check** (H217a–e: traceability both ways, task organization, document structure, behavioral specification, technical context), human confirmation of the rest in the workbench, and project decision markers in `.spectorque.json` (H188a).
 - **Measured and stopped, no engine change:** H218 (E3.1 outcome observability) and H52d (block-level admission). See [precision decisions](docs/precision-decisions.md).
-- Listings, host and Windows qualification work since 0.3.2. See the [changelog](CHANGELOG.md).
+- See the [changelog](CHANGELOG.md) for the listing, host and Windows qualification work.
 
 ## What's new in 0.3.2
 
