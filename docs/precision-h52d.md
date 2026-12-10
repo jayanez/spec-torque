@@ -256,6 +256,14 @@ heading or identifier alone does not make a unit a requirement; table rows are `
   (150 + 400 + 100); a #218-sized packet (100) would not reach the power the bounds need.
 - **Slot:** #218 has stopped (H218-2); the slot opens after #217's last engine PR or stop record, as the order #217 → #52 → H188a fixes. The re-pin (H52d-2) precedes the freeze commit, which carries the twins file, this amendment's values and the extended `score.ts`/packet builder.
 
+### Amendment H52d-2 (2026-12-10): re-pin the comparator to B52d′
+
+**Status: docs only, written when the slot opened and before the freeze commit and the candidate.** It changes no rule, prediction, gate, threshold, query, seed, label or value of H52d-1. No engine file, no `ENGINE_VERSION`, no model call, no packet drawn.
+
+**B52d′ = `develop` at the merge of PR #247 (#217, H217e). SHA: `b597819cd0acf905f769b82d199c395343e2b581`** (engine 0.1.36; #218 stopped with H218-2 and #217 closed on this head). It replaces `d6b072f` (engine 0.1.31) as the comparator of the run, as [Comparator](#comparator) provides. The candidate is built on it and takes engine **0.1.37**. Gates 1 to 3 and the judge half of gate 4 are run against B52d′ only; no run against `d6b072f` exists, so the re-run clause of [Comparator](#comparator) (two recorded runs; inconclusive if the admitted set differs from a labeled run) has nothing to compare: gate 4's labels are drawn once, from the candidate built on B52d′.
+
+Slot order as [Slot and re-pin](#slot-and-re-pin) fixes it: this amendment, then the freeze commit (twins file `fixtures/precision/h52d-pairs.json`, the values of H52d-1, seed 52052, guide v3 and the extended `scripts/precision/score.ts` and packet builder), then the candidate, then the gates in order. The time box of H52d-1 row 14 runs from 2026-12-10.
+
 ## Resumen en español
 
 La enmienda H52d-1 (aprobada por la persona responsable el 2026-12-09, tal como se propuso) reúne los valores que deben congelarse antes de
@@ -265,3 +273,6 @@ tamaños de muestra (precisión hasta 150 linajes, recall hasta 400, aceptación
 umbrales copiados sin cambios (5 % / 5 % / 10 %, al menos 100 linajes, al menos 30 en español). No cambia el motor, no sube
 `ENGINE_VERSION` y no ejecuta ninguna llamada a modelo. H52d-a y H52d-b son seguimientos a nivel de línea con su propio
 preregistro y no se congelan aquí.
+
+La enmienda H52d-2 (2026-12-10) fija el comparador B52d′ en `develop` en `b597819cd0acf905f769b82d199c395343e2b581` (fusión del PR #247, motor 0.1.36). El candidato
+usará el motor 0.1.37. Solo documentación: no cambia reglas, umbrales, semilla ni etiquetas, y no hace llamadas a modelo.
