@@ -91,7 +91,7 @@ function workflow(page, lang) {
     button,
     load,
     async prepare() {
-      await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).filter({ hasText: fixtureFile + ':5' }).click();
+      await page.getByRole('button').filter({ hasText: label('Unbounded wording:', 'Expresión sin límite:') }).filter({ hasText: fixtureFile + ':5' }).click();
       await page.getByRole('textbox', { name: label('Proposed replacement', 'Texto propuesto') }).fill(styles[lang].line);
       await button('Review difference', 'Revisar diferencia').click();
       await expect(page.locator('ins')).toHaveText(styles[lang].line);
