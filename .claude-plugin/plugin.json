@@ -1,0 +1,33 @@
+{
+  "name": "spectorque",
+  "displayName": "SpecTorque",
+  "version": "0.4.0",
+  "description": "Review specs for spec-driven development (SDD) in Claude Code with a native pane, source-line evidence, three author, review and refinement skills, and seven read-only MCP tools. Analysis runs locally. The host assistant may provide optional model help.",
+  "author": {
+    "name": "jayanez",
+    "url": "https://github.com/jayanez"
+  },
+  "homepage": "https://github.com/jayanez/spec-torque#readme",
+  "repository": "https://github.com/jayanez/spec-torque",
+  "license": "Apache-2.0",
+  "keywords": [
+    "specification",
+    "spec-driven-development",
+    "sdd",
+    "spec-review",
+    "requirements-engineering",
+    "acceptance-criteria",
+    "requirements-traceability",
+    "agent-specifications",
+    "requirements",
+    "review",
+    "mcp",
+    "skills"
+  ],
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://github.com/jayanez/spec-torque/blob/develop/docs/integrations.md#claude-code",
+  "supportUrl": "https://github.com/jayanez/spec-torque/issues",
+  "privacyPolicyUrl": "https://github.com/jayanez/spec-torque/blob/develop/docs/privacy.md",
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}
