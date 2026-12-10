@@ -4,7 +4,7 @@
  * and numbered, so neither order nor ID carries the sample, the root or the feature:
  *   precision   the block units the candidate newly admits (`admitted` of h52d-judge.ts scan --units), up to `--precision` lineages;
  *   recall      a uniform sample of all prose units (admitted or not: the requirements it finds are the recall population), up to `--recall` lineages;
- *   acceptance  the scenario steps without a modal, up to `--acceptance` lineages (each shown with its enclosing block).
+ *   acceptance  the scenario steps without a modal, up to `--acceptance` lineages (each shown with its heading chain and `--context` lines around it, not its whole enclosing block).
  * A sample with fewer lineages than asked is taken whole and recorded as short (gate 5 decides). Writes `packet.json` (for labelers),
  * `key.json` (the sample and the lineage of each item, never shown to them) and `predictions.json` (the candidate's kind of each item).
  *

@@ -8,7 +8,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values } = parseArgs({ options: { sources: { type: 'string' }, dir: { type: 'string', multiple: true }, out: { type: 'string' }, fetch: { type: 'boolean', default: false } } });
@@ -26,9 +26,9 @@ for (const { repository, commit } of [...sources.values()].sort((a, b) => a.repo
   const match = /^github\.com\/([\w.-]+)\/([\w.-]+)$/u.exec(repository);
   if (!match || !/^[0-9a-f]{40}$/u.test(commit)) { missing.push({ repository, commit, reason: 'not a GitHub repository at a full commit' }); continue; }
   const id = `${match[1]}__${match[2]}-${commit.slice(0, 8)}`;
-  let path = values.dir.map(dir => join(dir, id)).find(candidate => existsSync(join(candidate, '.git')) && hasCommit(candidate, commit));
+  let path = values.dir.map(dir => resolve(dir, id)).find(candidate => existsSync(join(candidate, '.git')) && hasCommit(candidate, commit));
   if (!path && values.fetch) {
-    const target = join(values.dir[0], id);
+    const target = resolve(values.dir[0], id);
     try {
       mkdirSync(target, { recursive: true });
       if (!existsSync(join(target, '.git'))) git(target, 'init', '-q');

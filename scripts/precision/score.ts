@@ -154,6 +154,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const given = z.record(z.string(), z.object({ label: z.enum([...kinds, 'unknown']), language: z.enum(LANGUAGES) }));
     const [a, b, adjudication] = await Promise.all(['labels-a', 'labels-b', 'adjudication'].map(async name => given.parse(await read(join(values.blocks!, `${name}.json`)))));
     const sampleOf = new Map(samples.map(s => [s.id, s.sample]));
+    const known = new Set(ids.map(item => item.id));
+    for (const [name, file] of [['labels-a', a], ['labels-b', b], ['adjudication', adjudication]] as const) {
+      const stray = Object.keys(file).filter(id => !known.has(id));
+      if (stray.length) throw new Error(`${name}.json names items that are not in packet.json: ${stray.slice(0, 5).join(', ')}.`);
+    }
     const items = ids.map(item => {
       const sample = sampleOf.get(item.id);
       if (!sample) throw new Error(`${item.id} is in packet.json but not in key.json.`);
