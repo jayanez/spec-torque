@@ -176,6 +176,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish server.json"; cat server.json; exit 0; fi
+          # The MCP Registry has no channels: only stable releases are listed.
+          if [[ "$CHANNEL" == next ]]; then echo "next candidate: MCP Registry skipped"; exit 0; fi
           ./mcp-publisher login github-oidc
           # The registry checks mcpName against npm, which can lag a fresh publish.
           for attempt in 1 2 3 4; do
