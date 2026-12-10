@@ -5,6 +5,8 @@ protocol of [requirement-line classification](requirement-classification.md). Re
 [precision decisions](precision-decisions.md). Wave plan: [#154](https://github.com/jayanez/spec-torque/issues/154), W5. Follows
 [H52c-a](precision-decisions.md) (scenario steps with a modal) and [H171b](precision-h171b.md) (modal-less `RF-`/`RNF-` definitions).
 
+**Outcome (2026-12-10): stopped at gate 5, power inconclusive, no engine change; see [Amendment H52d-4](#amendment-h52d-4-2026-12-10-the-run-and-the-stop) and [precision decisions](precision-decisions.md#h52d-block-level-requirement-admission--stopped-at-gate-5-power-inconclusive-no-engine-change).**
+
 **Status: pre-registration, written on 2026-12-09 on the comparator below, before any candidate or any engine code exists.** The
 spike runs only in its engine slot (see [Slot and re-pin](#slot-and-re-pin)). Until then this page may be amended only to fix
 what it marks as open; it is frozen by a dated amendment that names the twins file, the draw seed and the label guide v3 text,
@@ -256,6 +258,53 @@ heading or identifier alone does not make a unit a requirement; table rows are `
   (150 + 400 + 100); a #218-sized packet (100) would not reach the power the bounds need.
 - **Slot:** #218 has stopped (H218-2); the slot opens after #217's last engine PR or stop record, as the order #217 → #52 → H188a fixes. The re-pin (H52d-2) precedes the freeze commit, which carries the twins file, this amendment's values and the extended `score.ts`/packet builder.
 
+### Amendment H52d-2 (2026-12-10): re-pin the comparator to B52d′
+
+**Status: docs only, written when the slot opened and before the freeze commit and the candidate.** It changes no rule, prediction, gate, threshold, query, seed, label or value of H52d-1. No engine file, no `ENGINE_VERSION`, no model call, no packet drawn.
+
+**B52d′ = `develop` at the merge of PR #247 (#217, H217e). SHA: `b597819cd0acf905f769b82d199c395343e2b581`** (engine 0.1.36; #218 stopped with H218-2 and #217 closed on this head). It replaces `d6b072f` (engine 0.1.31) as the comparator of the run, as [Comparator](#comparator) provides. The candidate is built on it and takes engine **0.1.37**. Gates 1 to 3 and the judge half of gate 4 are run against B52d′ only; no run against `d6b072f` exists, so the re-run clause of [Comparator](#comparator) (two recorded runs; inconclusive if the admitted set differs from a labeled run) has nothing to compare: gate 4's labels are drawn once, from the candidate built on B52d′.
+
+Slot order as [Slot and re-pin](#slot-and-re-pin) fixes it: this amendment, then the freeze commit (twins file `fixtures/precision/h52d-pairs.json`, the values of H52d-1, seed 52052, guide v3 and the extended `scripts/precision/score.ts` and packet builder), then the candidate, then the gates in order. The time box of H52d-1 row 14 runs from 2026-12-10.
+
+### Amendment H52d-3 (2026-12-10): freeze
+
+**Status: this page is frozen by the freeze commit that carries this amendment, before the candidate is built.** Nothing above [Amendments](#amendments) changes; later facts go in dated amendments and a gate's row keeps the result of the frozen harness. Docs, fixtures and harness only: no engine file, no `ENGINE_VERSION`, no model call, no packet drawn, no fresh root fetched or opened. It changes no threshold, seed or label rule. The values of [Amendment H52d-1](#amendment-h52d-1-approved-by-the-owner-2026-12-09-freeze-values), approved by the owner on 2026-12-09, are binding from this commit.
+
+**What the freeze commit holds.**
+
+| Item | Where |
+|---|---|
+| Twins | `fixtures/precision/h52d-pairs.json`: **42 cases, 21 EN/ES pairs** (11 target pairs, 6 control pairs, 4 limit pairs; H52d-1 row 4 allowed the freeze to add pairs). B52d′ (engine 0.1.36) meets 22; the 20 it does not meet are the ten target pairs that add a unit (the eleventh, an item under its own ID, pins a unit the earlier rule already admits). A line the candidate newly admits carries a vague word, so the candidate reads it (an E1.2 finding) and the baseline does not |
+| Seed | **52052** for every draw |
+| Label guide v3 | `fixtures/precision/h52d-guide-v3.md`: the text of H52d-1 under "Label guide v3 (proposed text)", verbatim, the whole instruction of a labeler |
+| Judge | `scripts/precision/h52d-judge.ts` (predictions 1 to 4, its own copy of Rule A and of the 0.1.36 line rule; reads the unit with `block-units.ts`) |
+| Packet and scoring | `scripts/precision/h52d-packet.ts` (the three samples, one distinct unit per lineage, seed 52052) and `scripts/precision/score.ts` (`scoreBlocks`, `--blocks`: per-sample bounds and the Spanish power) |
+| Tests | `tests/precision-h52d.test.ts`; on B52d′ the H52d expectations run only with `SPECTORQUE_H52D_TESTS=1` and fail there by design, and the B52d′ pin passes (`SPECTORQUE_H52D_BASELINE=1` after the candidate) |
+| Fresh set | T2 and T2b stay sealed. They are fetched (shallow, pinned, git-ignored) after this commit and opened once, by the built candidate; the repurposing is recorded in [requirement-classification](requirement-classification.md#h52d-block-level-admission-pointer) |
+
+**Readings fixed before the candidate** (each follows from the page, none changes a threshold):
+
+1. **The unit is the engine's own.** The candidate admits a unit by its **first line** (evidence stays line-based); a unit is the first line plus the wrapped continuation lines the engine already joins. The question and cross-reference tests read the whole unit. Nesting, heading identity and the exclusion of table rows, headings, quotes and fences are as in [Unit](#unit-proposed-the-owner-fixes-it-at-the-freeze), and an item inherits the identity of its nearest ancestor item, a paragraph that of its heading.
+2. **"Not a scenario step" includes the `AND`, `BUT` and `Y` leads.** A unit whose first line starts with `GIVEN`, `WHEN`, `THEN`, `AND`, `BUT`, `DADO`, `CUANDO`, `ENTONCES` or `Y` is not admitted by Rule A, so the limit "AND/BUT/Y steps stay a limit" holds. The earlier scenario rule of H52c-a is unchanged.
+3. **A unit admitted only by Rule A is a requirement line for the practices that read the requirement set** (E1.2, E1.4, E2.1, I1.2, I2.2, C1.2 and the actor context of P2.1/C1.1), **and for nothing else:** it is identified (it raises no `missing-identifier`), defines no ID, resolves no reference, joins no namespace, and can add no `duplicate-identifier` or `undefined-reference`. The judge treats any change of those findings, and of every practice outside that list, as a violation.
+4. **Prediction 1 and the actor-context budget.** `P2.1`/`C1.1` `partial→missing` is counted by the judge per feature (`actorContextLost`) and reported against the 2% limit of the [Error budgets](#error-budgets) on the earlier roots. Any other transition class than the ones of the budgets is a violation.
+5. **Controls pin that the candidate adds nothing.** A quoted modal is already admitted by the modal rule of 0.1.36 (the twin `quoted-modal` pins that); it is not "not admitted", it is unchanged.
+6. **Judge and engine must agree on the units.** The judge probes each unit it found (a vague word appended to its first line): the candidate must read every one as a requirement line (an E1.2 `unbounded-wording` finding there) and the baseline none. A unit the candidate does not read fails the run.
+7. **Recall sample.** H52d-1 row 8 words the recall population as "distinct prose units the candidate does not admit". Its own arithmetic (the requirements of the sample are the recall population; about 33% of the sampled lineages are requirements) only holds for a **uniform sample of all prose units**, admitted or not: over unadmitted units alone every requirement found would be a miss and recall would read 100%. The sample is therefore uniform over every item and paragraph of the spec documents in full scope with a word of three letters, each predicted `requirement` (admitted by 0.1.36 or by Rule A), `acceptance` (a scenario step without a modal) or `other`. Size (up to 400 lineages), seed, one unit per lineage and the bound are those of row 8. The owner can overrule this reading before the candidate is built; it changes the draw, not the budget (about 650 units per labeler).
+8. **Draw.** The three samples are drawn in the order precision (150), acceptance (100), recall (400); a text already drawn is left out of the later samples, so no unit is labeled twice. A sample with fewer lineages than asked is taken whole and recorded as short; gate 5 decides.
+
+**Run order after the candidate** (as the page fixes it): `npm run corpus:report -- --baseline <B52d′>`; `precision:replay` (synthetic); `h52d-judge.ts synthetic`; gate 3 on the 236 earlier roots and 17 development roots (reconstructed from the committed sources files and recorded in an amendment before the gate runs); the judge on T2 and T2b with `--units`; `h52d-packet.ts`; the label round (two blind Sonnet labelers on the same packet, one Sonnet adjudicator, once); `score.ts --blocks`.
+
+### Amendment H52d-4 (2026-12-10): the run, and the stop
+
+**Status: recorded after the gates ran on the candidate `468cfbe` (engine 0.1.37, on B52d′ = `b597819`).** It changes no rule, prediction, gate, threshold, query, seed or label rule. The candidate stays on the branch `claude/52-h52d-candidate`; `develop` keeps engine 0.1.36 (see [precision decisions](precision-decisions.md#h52d-block-level-requirement-admission--stopped-at-gate-5-power-inconclusive-no-engine-change)).
+
+**Gate 3 roots (reconstructed, recorded with the run, not before it).** `scripts/precision/h52d-roots.ts` (frozen in `7b3b18d` on the candidate branch, carried into this PR) lists the pinned repository commits of the sources files of H171b's gate 3 (`h3a`, `h5a`, `h6`, `h6a`, `h6a-2`, `h8`, `h85`, `h9`, `h9-2`, `h104`, `h104a`, `h106`, `h92`, `h92a`, `h52c`, `h52ca`, `h94`, `h152`, `h152a`, `h171`, `h171a`) and adds H171b's own fresh set (`h171b`, 14 repositories, now an earlier set): 251 distinct repository commits, **250 fetched** in the git-ignored `.spec-torque/precision/roots-h94/` of earlier rounds. Not fetched: `github.com/umyunsang/UMMAYA` at `72ed9b5` (the repository no longer exists, Amendment H94-3). The 17 H2c development roots (`h2c`) are reported separately. The list follows from the committed files alone; no choice depended on any result. Features over the 500-document limit are listed and not judged, and Markdown files over 1 MB are listed (`--allow-over-limit`, as H171b).
+
+**Fresh set opened once.** T2 and T2b (`r52-t2-sources.json`, 15 repositories; `r52-t2b-sources.json`, 28) were fetched (shallow, pinned) after the freeze commit and read once, by `h52d-judge.ts scan --units` on the candidate. No repository failed.
+
+**Why no label round ran.** The precision sample is one unit per lineage over the lineages that hold a newly admitted unit. T2 and T2b hold **76** such lineages (1,552 units in 79 features; 75 after the distinct-text rule of the draw), fewer than the 100 that [Gate 4](#gates-all-must-hold-to-land-each-set-frozen-before-use) and H52d-1 row 7 require ("fewer than 100 lineages is inconclusive under gate 5"); the acceptance sample is short as well (47 lineages). No draw, label or adjudication can raise either count, so the outcome is fixed by the frozen design before any label exists. The owner's authorization of the label round (H52d-1 rows 5 to 9) is **unspent**: no model call was made. The packet the frozen builder drew (522 items: 75 precision, 47 acceptance, 400 recall) is kept in the operator directory, not committed.
+
 ## Resumen en español
 
 La enmienda H52d-1 (aprobada por la persona responsable el 2026-12-09, tal como se propuso) reúne los valores que deben congelarse antes de
@@ -265,3 +314,15 @@ tamaños de muestra (precisión hasta 150 linajes, recall hasta 400, aceptación
 umbrales copiados sin cambios (5 % / 5 % / 10 %, al menos 100 linajes, al menos 30 en español). No cambia el motor, no sube
 `ENGINE_VERSION` y no ejecuta ninguna llamada a modelo. H52d-a y H52d-b son seguimientos a nivel de línea con su propio
 preregistro y no se congelan aquí.
+
+La enmienda H52d-2 (2026-12-10) fija el comparador B52d′ en `develop` en `b597819cd0acf905f769b82d199c395343e2b581` (fusión del PR #247, motor 0.1.36). El candidato
+usará el motor 0.1.37. Solo documentación: no cambia reglas, umbrales, semilla ni etiquetas, y no hace llamadas a modelo.
+
+La enmienda H52d-3 (2026-12-10) congela la página: archivo de gemelos (42 casos, 21 pares EN/ES), semilla 52052, guía v3 (`fixtures/precision/h52d-guide-v3.md`),
+juez, constructor de paquetes y puntuación por bloques. Fija además ocho lecturas previas al candidato (unidad del motor, pasos `AND`/`BUT`/`Y`, efectos de una unidad
+admitida solo por la regla A, presupuesto de contexto de actor, controles, concordancia juez–motor, muestra de recall uniforme sobre toda la prosa y orden de sorteo). No cambia
+umbrales, semilla ni reglas de etiquetado, y no hace llamadas a modelo.
+
+La enmienda H52d-4 (2026-12-10) registra la ejecución sobre el candidato `468cfbe` (motor 0.1.37) y la parada: el conjunto nuevo (T2 y T2b) solo tiene 76 linajes con una unidad
+recién admitida (menos de los 100 que exige la puerta 4), así que el resultado es inconcluyente por potencia (puerta 5) y no se ejecutó la ronda de etiquetado, que sigue autorizada
+y sin gastar. El candidato queda en la rama `claude/52-h52d-candidate`; `develop` mantiene el motor 0.1.36.

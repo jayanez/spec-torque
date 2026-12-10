@@ -1,0 +1,1090 @@
+{
+  "version": 1,
+  "description": "H52d synthetic twins (#52): block-level requirement admission (docs/precision-h52d.md, Amendment H52d-3). Constructed before the H52d candidate from the frozen rule; not independent labels. construct: target pairs pin the unit and its inherited identity; control pairs keep the engine unchanged; limit pairs record a stated limit. baseline records whether B52d′ (engine 0.1.36) meets the case. expected and findings are the complete H52d expectation (practice|path|line) for the listed practices. A line the candidate newly admits carries a vague word, so the candidate reads it (an E1.2 finding) and the baseline does not.",
+  "cases": [
+    {
+      "id": "own-id-wrapped-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service saves records",
+          "  quickly in the store."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "A modal-less item under its own ID, with a wrapped continuation, is one identified requirement unit; the unit is its first line."
+    },
+    {
+      "id": "own-id-wrapped-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio guarda registros",
+          "  de forma rápida en el almacén."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "A modal-less item under its own ID, with a wrapped continuation, is one identified requirement unit; the unit is its first line."
+    },
+    {
+      "id": "nested-under-id-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service handles uploads.",
+          "  - Reject oversized files easily."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|6"
+      ],
+      "note": "A nested item inherits the ID of its parent item: it is admitted, read by E1.2, and raises no missing-identifier."
+    },
+    {
+      "id": "nested-under-id-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio gestiona cargas.",
+          "  - Rechaza archivos grandes fácilmente."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|6"
+      ],
+      "note": "A nested item inherits the ID of its parent item: it is admitted, read by E1.2, and raises no missing-identifier."
+    },
+    {
+      "id": "nested-deep-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-002: Exports.",
+          "  - Keep a history.",
+          "    - Store every change easily."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|7"
+      ],
+      "note": "Inheritance reaches every depth below an ID parent."
+    },
+    {
+      "id": "nested-deep-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RNF-002: Exportaciones.",
+          "  - Guarda un historial.",
+          "    - Registra cada cambio fácilmente."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|7"
+      ],
+      "note": "Inheritance reaches every depth below an ID parent."
+    },
+    {
+      "id": "heading-id-item-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-003 — Upload",
+          "",
+          "- The service rejects files easily."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "An item under an ID heading inherits the heading ID."
+    },
+    {
+      "id": "heading-id-item-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-003 — Carga",
+          "",
+          "- El servicio rechaza archivos fácilmente."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "An item under an ID heading inherits the heading ID."
+    },
+    {
+      "id": "heading-id-paragraph-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-004 — Export",
+          "",
+          "The service exports reports easily."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A paragraph under an ID heading inherits the heading ID."
+    },
+    {
+      "id": "heading-id-paragraph-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-004 — Exportación",
+          "",
+          "El servicio exporta informes fácilmente."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A paragraph under an ID heading inherits the heading ID."
+    },
+    {
+      "id": "requirement-heading-item-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Upload",
+          "",
+          "- The service stores files easily."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "An item under an OpenSpec Requirement heading is admitted without an ID."
+    },
+    {
+      "id": "requirement-heading-item-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Carga",
+          "",
+          "- El servicio almacena archivos fácilmente."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "An item under an OpenSpec Requirement heading is admitted without an ID."
+    },
+    {
+      "id": "requirement-heading-paragraph-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Export",
+          "",
+          "The service exports reports easily."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A paragraph under an OpenSpec Requirement heading is admitted without an ID."
+    },
+    {
+      "id": "requirement-heading-paragraph-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Exportación",
+          "",
+          "El servicio exporta informes fácilmente."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A paragraph under an OpenSpec Requirement heading is admitted without an ID."
+    },
+    {
+      "id": "constraint-negative-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Schema",
+          "",
+          "- No schema change to the users table, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A negative constraint is admitted only under a requirement heading."
+    },
+    {
+      "id": "constraint-negative-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Esquema",
+          "",
+          "- Sin cambios de esquema en la tabla usuarios, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A negative constraint is admitted only under a requirement heading."
+    },
+    {
+      "id": "constraint-imperative-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Parser",
+          "",
+          "- Reuse the existing parser exactly, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "An imperative constraint is admitted only under a requirement heading."
+    },
+    {
+      "id": "constraint-imperative-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Analizador",
+          "",
+          "- Reutilizar el analizador existente tal cual, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "An imperative constraint is admitted only under a requirement heading."
+    },
+    {
+      "id": "future-tense-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-005 — Checks",
+          "",
+          "- The scanner will keep duplicates easily."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "Future tense without a modal is admitted under an ID heading."
+    },
+    {
+      "id": "future-tense-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-005 — Controles",
+          "",
+          "- El escáner guardará duplicados fácilmente."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "Future tense without a modal is admitted under an ID heading."
+    },
+    {
+      "id": "capability-wording-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-006 — Scanner",
+          "",
+          "- The scanner can detect duplicates easily."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "Capability wording without a modal is admitted under an ID heading."
+    },
+    {
+      "id": "capability-wording-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-006 — Escáner",
+          "",
+          "- El escáner podrá detectar duplicados fácilmente."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "Capability wording without a modal is admitted under an ID heading."
+    },
+    {
+      "id": "question-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-007 — Open points",
+          "",
+          "- Is the file encrypted easily?"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A question is not admitted."
+    },
+    {
+      "id": "question-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-007 — Puntos abiertos",
+          "",
+          "- ¿Se cifra el archivo fácilmente?"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A question is not admitted."
+    },
+    {
+      "id": "cross-reference-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-008 — Limits",
+          "",
+          "- See the limits section, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A cross-reference lead is not admitted."
+    },
+    {
+      "id": "cross-reference-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-008 — Límites",
+          "",
+          "- Ver la sección de límites, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A cross-reference lead is not admitted."
+    },
+    {
+      "id": "change-log-entry-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- 2026-12-01: reworded the limits, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "I2.2": "unknown",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A change-log entry with no ID or requirement heading is not admitted."
+    },
+    {
+      "id": "change-log-entry-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- 2026-12-01: se reformularon los límites, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "I2.2": "unknown",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A change-log entry with no ID or requirement heading is not admitted."
+    },
+    {
+      "id": "quoted-modal-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- The word \"must\" is reserved."
+        ]
+      },
+      "expected": {
+        "I1.2": "missing",
+        "I2.2": "missing",
+        "E1.4": "supported",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A quoted modal is admitted by the modal rule of 0.1.36 and by no new rule: the candidate changes nothing."
+    },
+    {
+      "id": "quoted-modal-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- La palabra \"debe\" está reservada."
+        ]
+      },
+      "expected": {
+        "I1.2": "missing",
+        "I2.2": "missing",
+        "E1.4": "supported",
+        "E1.2": "missing",
+        "E2.1": "supported"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "A quoted modal is admitted by the modal rule of 0.1.36 and by no new rule: the candidate changes nothing."
+    },
+    {
+      "id": "notes-heading-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-009 — Cache",
+          "",
+          "## Notes",
+          "",
+          "- The cache stores users, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "I2.2": "unknown",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "An item under a Notes heading is not admitted, even after an ID heading."
+    },
+    {
+      "id": "notes-heading-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-009 — Caché",
+          "",
+          "## Notas",
+          "",
+          "- La caché guarda usuarios, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "I2.2": "unknown",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "An item under a Notes heading is not admitted, even after an ID heading."
+    },
+    {
+      "id": "changelog-heading-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-010 — Cache",
+          "",
+          "## Changelog",
+          "",
+          "- Added the cache, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "I2.2": "unknown",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "An item under a Changelog heading is not admitted, even after an ID heading."
+    },
+    {
+      "id": "changelog-heading-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-010 — Caché",
+          "",
+          "## Historial",
+          "",
+          "- Se añadió la caché, etc."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "I2.2": "unknown",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "An item under a Changelog heading is not admitted, even after an ID heading."
+    },
+    {
+      "id": "table-row-id-heading-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-011 — Fields",
+          "",
+          "| Field | Rule |",
+          "| --- | --- |",
+          "| name | Required, etc. |"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A table row under an ID heading is not admitted (H3a)."
+    },
+    {
+      "id": "table-row-id-heading-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-011 — Campos",
+          "",
+          "| Campo | Regla |",
+          "| --- | --- |",
+          "| nombre | Obligatorio, etc. |"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A table row under an ID heading is not admitted (H3a)."
+    },
+    {
+      "id": "table-row-requirement-heading-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Fields",
+          "",
+          "| Field | Rule |",
+          "| --- | --- |",
+          "| name | Required, etc. |"
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "I2.2": "unknown",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A table row under a Requirement heading is not admitted (H3a)."
+    },
+    {
+      "id": "table-row-requirement-heading-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### Requirement: Campos",
+          "",
+          "| Campo | Regla |",
+          "| --- | --- |",
+          "| nombre | Obligatorio, etc. |"
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "I2.2": "unknown",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A table row under a Requirement heading is not admitted (H3a)."
+    },
+    {
+      "id": "and-step-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-012 — Scenario",
+          "",
+          "- GIVEN a file",
+          "- WHEN it is large",
+          "- AND the system warns easily"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "An AND or Y step stays unchanged (H52c-a): it is no requirement unit under an ID heading."
+    },
+    {
+      "id": "and-step-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-012 — Escenario",
+          "",
+          "- DADO un archivo",
+          "- CUANDO es grande",
+          "- Y el sistema avisa fácilmente"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "An AND or Y step stays unchanged (H52c-a): it is no requirement unit under an ID heading."
+    },
+    {
+      "id": "but-step-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### REQ-013 — Scenario",
+          "",
+          "- GIVEN a file",
+          "- WHEN it is large",
+          "- BUT the file stays easily"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A BUT or Y step stays unchanged (H52c-a)."
+    },
+    {
+      "id": "but-step-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "### RF-013 — Escenario",
+          "",
+          "- DADO un archivo",
+          "- CUANDO es grande",
+          "- Y el archivo permanece fácilmente"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "unknown",
+        "E1.2": "unknown",
+        "E2.1": "unknown"
+      },
+      "findings": [],
+      "note": "A BUT or Y step stays unchanged (H52c-a)."
+    }
+  ]
+}

@@ -8,7 +8,8 @@ import { definedId } from '../../src/core/line-start.js';
 import { hasModal } from './h171b-judge.js';
 
 export type IdSource = 'own' | 'parent' | 'heading' | 'none';
-export interface BlockUnit { kind: 'item' | 'paragraph' | 'table-row'; start: number; end: number; depth: number; text: string; ownId?: string; id?: string; idSource: IdSource }
+export interface BlockUnit { kind: 'item' | 'paragraph' | 'table-row'; start: number; end: number; depth: number; text: string; ownId?: string; id?: string; idSource: IdSource; underRequirementHeading: boolean }
+const requirementHeading = /^\s*#{1,6}[ \t]+Requirement:/i;
 
 const fence = /^\s*(?:```|~~~)/;
 const heading = /^\s*#{1,6}(?:[ \t]|$)/;
@@ -21,6 +22,7 @@ export function blockUnits(text: string): BlockUnit[] {
   const units: BlockUnit[] = [];
   let fenced = false;
   let headingId: string | undefined;
+  let underRequirement = false;
   let stack: { indent: number; id?: string }[] = [];
   let open: BlockUnit | undefined;
   text.split(/\r?\n/).forEach((line, index) => {
@@ -28,18 +30,18 @@ export function blockUnits(text: string): BlockUnit[] {
     if (fence.test(line)) { fenced = !fenced; open = undefined; return; }
     if (fenced) return;
     if (line.trim() === '') { open = undefined; return; }
-    if (heading.test(line)) { headingId = definedId(line); stack = []; open = undefined; return; }
+    if (heading.test(line)) { headingId = definedId(line); underRequirement = requirementHeading.test(line); stack = []; open = undefined; return; }
     if (thematicBreak.test(line) || closed.test(line)) { open = undefined; return; }
     if (line.trimStart().startsWith('|')) {
       open = undefined;
-      if (!separatorRow.test(line)) units.push(make('table-row', number, 0, line, headingId, undefined));
+      if (!separatorRow.test(line)) units.push(make('table-row', number, 0, line, headingId, undefined, underRequirement));
       return;
     }
     const marker = item.exec(line);
     if (marker) {
       const indent = marker[1].length;
       while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
-      const unit = make('item', number, stack.length, line, headingId, stack[stack.length - 1]?.id);
+      const unit = make('item', number, stack.length, line, headingId, stack[stack.length - 1]?.id, underRequirement);
       units.push(unit);
       stack.push({ indent, id: unit.id });
       open = unit;
@@ -48,17 +50,17 @@ export function blockUnits(text: string): BlockUnit[] {
     // An unindented line led by a defining ID starts its own unit (one requirement per line), as in the engine.
     if (open && !(/^\S/.test(line) && definedId(line))) { open.end = number; open.text += `\n${line}`; return; }
     stack = [];
-    open = make('paragraph', number, 0, line, headingId, undefined);
+    open = make('paragraph', number, 0, line, headingId, undefined, underRequirement);
     units.push(open);
   });
   return units;
 }
 
-function make(kind: BlockUnit['kind'], start: number, depth: number, line: string, headingId: string | undefined, parentId: string | undefined): BlockUnit {
+function make(kind: BlockUnit['kind'], start: number, depth: number, line: string, headingId: string | undefined, parentId: string | undefined, underRequirementHeading: boolean): BlockUnit {
   const own = definedId(line);
   const id = own ?? parentId ?? headingId;
   const idSource: IdSource = own ? 'own' : parentId ? 'parent' : headingId ? 'heading' : 'none';
-  return { kind, start, end: start, depth, text: line, ...(own ? { ownId: own } : {}), ...(id ? { id } : {}), idSource };
+  return { kind, start, end: start, depth, text: line, ...(own ? { ownId: own } : {}), ...(id ? { id } : {}), idSource, underRequirementHeading };
 }
 
 const earlierId = /\b(?:FR|NFR|REQ)-\d+\b/i;
