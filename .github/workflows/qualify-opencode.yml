@@ -21,16 +21,16 @@ jobs:
       matrix:
         include:
           - { runner: macos-latest, variant: darwin-arm64 }
-          - { runner: ubuntu-latest, variant: linux-x64 }
+          - { runner: ubuntu-24.04, variant: linux-x64 }
           - { runner: windows-latest, variant: windows-x64 }
           - { runner: macos-15-intel, variant: darwin-x64 }
           - { runner: ubuntu-24.04-arm, variant: linux-arm64 }
           - { runner: windows-11-arm, variant: windows-arm64 }
           - { runner: macos-15-intel, variant: darwin-x64-baseline }
-          - { runner: ubuntu-latest, variant: linux-x64-baseline }
+          - { runner: ubuntu-24.04, variant: linux-x64-baseline }
           - { runner: windows-latest, variant: windows-x64-baseline }
-          - { runner: ubuntu-latest, variant: linux-x64-musl }
-          - { runner: ubuntu-latest, variant: linux-x64-baseline-musl }
+          - { runner: ubuntu-24.04, variant: linux-x64-musl }
+          - { runner: ubuntu-24.04, variant: linux-x64-baseline-musl }
           - { runner: ubuntu-24.04-arm, variant: linux-arm64-musl }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20

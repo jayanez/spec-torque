@@ -23,7 +23,7 @@ jobs:
         include:
           - { runner: macos-latest, variant: darwin-arm64 }
           - { runner: macos-15-intel, variant: darwin-x64 }
-          - { runner: ubuntu-latest, variant: linux-x64 }
+          - { runner: ubuntu-24.04, variant: linux-x64 }
           - { runner: ubuntu-24.04-arm, variant: linux-arm64 }
           - { runner: windows-latest, variant: win32-x64 }
           - { runner: windows-11-arm, variant: win32-arm64 }

@@ -33,10 +33,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-latest]
+        runner: [ubuntu-24.04, macos-latest]
         host: [claude, codex, gemini, opencode]
         include:
-          - { runner: ubuntu-latest, variant: linux-x64 }
+          - { runner: ubuntu-24.04, variant: linux-x64 }
           - { runner: macos-latest, variant: darwin-arm64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20

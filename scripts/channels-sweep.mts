@@ -346,7 +346,7 @@ function findDrift(report: Report): Finding[] {
     const message = differs(openVsx.version, 'The latest Open VSX version');
     if (message) add('openVsx', 'openvsx-latest-differs-from-npm', message);
   }
-  if (openVsx.namespaceVerified === false) add('openVsx', 'openvsx-namespace-unverified', `The Open VSX namespace ${EXTENSION.publisher} is not verified; publishing tokens stay unavailable.`);
+  if (openVsx.namespaceVerified === false) add('openVsx', 'openvsx-namespace-unverified', `The Open VSX namespace ${EXTENSION.publisher} is not verified; trusted publishing stays unavailable.`);
   return findings;
 }
 

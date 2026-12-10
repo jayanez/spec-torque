@@ -73,4 +73,4 @@ Use this sequence when a model reviews a specification set and its fixes. It is 
 
    If any answer is no, commit the current text, fix the failing lines, and repeat this step with that commit as the base. Stop when every answer is yes.
 5. Run a full review again only when a fix changes a decision rule, a threshold, the set of open decisions or the task order.
-6. Never use the score as an acceptance signal: under `epic-heuristic-1` the highest total reachable through the CLI or MCP is 20/30, so fixes cannot raise it above 20.
+6. Never use the score as an acceptance signal: under `epic-heuristic-2` the highest automatic total for a full scope is 23.1/30 (`summary.reachable`), so read a total against it; only a reviewer's confirmation in the workbench can add more.

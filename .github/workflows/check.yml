@@ -40,7 +40,7 @@ jobs:
           node artifacts/install/node_modules/spectorque/dist/cli.js analyze fixtures/en-draft --feature specs/booking --json
           node artifacts/install/node_modules/spectorque/dist/cli.js analyze fixtures/es-draft --feature specs/booking --json
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

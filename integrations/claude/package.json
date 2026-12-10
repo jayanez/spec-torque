@@ -1,6 +1,6 @@
 {
   "name": "spectorque-claude",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "SpecTorque for spec-driven development (SDD) in Claude Code. Includes a native review pane, source-line evidence, reviewed changes, three skills and seven read-only MCP tools.",
   "type": "module",
   "author": {
