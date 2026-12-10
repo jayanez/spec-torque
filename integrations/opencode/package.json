@@ -1,7 +1,7 @@
 {
   "name": "opencode-spectorque",
-  "version": "0.3.2",
-  "description": "SpecTorque for OpenCode: native TUI review panel with scoped analysis, evidence and reviewed refinements.",
+  "version": "0.4.0",
+  "description": "SpecTorque for spec-driven development (SDD) in OpenCode V2. Run /spectorque to review specs in a terminal panel with source-line evidence and reviewed changes. Local analysis, no model turn.",
   "type": "module",
   "author": {
     "name": "jayanez",
@@ -28,6 +28,12 @@
     "spectorque",
     "specification",
     "spec-driven-development",
+    "sdd",
+    "spec-review",
+    "requirements-engineering",
+    "acceptance-criteria",
+    "requirements-traceability",
+    "agent-specifications",
     "requirements",
     "epic",
     "mcp",

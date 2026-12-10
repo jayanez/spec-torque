@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { analyze, classifyArtifact } from '../src/core.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation, measurementSpan } from '../src/core/linear-match.js';
+// The frozen H152a reference policy (engine 0.1.24 on), a reference like the 0.1.21 regexes below.
+import { candidateCompound, candidateFlagged, strip } from '../scripts/precision/h152a-policy.js';
 
 // The regexes used up to engine 0.1.21: the references for identical behaviour.
 const conjoinedReference = /\b(?:and|y)\b.+\b(?:MUST|SHALL|DEBE)\b/i;
@@ -35,8 +37,11 @@ const matchers: [string, (text: string) => unknown, string[]][] = [
     'medido desde ' + '\t'.repeat(200_000), 'measured from ' + 'a '.repeat(100_000) + 'to', 'measured from '.repeat(15_000),
   ]],
   ['boundedQuantity', boundedQuantity, ['The system MUST ' + '1'.repeat(50_000), '1'.repeat(100_000) + 'x', '1.'.repeat(100_000), '1' + ' '.repeat(200_000) + 'x']],
-  ['conjoinedObligation', conjoinedObligation, ['- FR-001: The system MUST ' + 'and '.repeat(50_000), 'y '.repeat(100_000) + 'MUSTx']],
-  ['compoundObligation', compoundObligation, ['MUST ' + '; '.repeat(100_000), 'and; '.repeat(40_000)]],
+  ['conjoinedObligation', conjoinedObligation, ['- FR-001: The system MUST ' + 'and '.repeat(50_000), 'y '.repeat(100_000) + 'MUSTx',
+    // H152a: Spanish runs that reach the added forms and the modal count.
+    // H152a: each scans a whole Spanish run before it answers (one added form at most, or none after the lead).
+    'y ' + 'DEBENx '.repeat(30_000) + 'DEBEN', 'DEBERÁ ' + 'y '.repeat(100_000) + 'DEBENx', 'y ' + 'DEBERÁx '.repeat(30_000) + 'DEBEN']],
+  ['compoundObligation', compoundObligation, ['MUST ' + '; '.repeat(100_000), 'and; '.repeat(40_000), '; ' + 'DEBERÁNx '.repeat(30_000) + 'DEBERÁN', 'DEBEN ' + ';'.repeat(200_000)]],
 ];
 
 for (const [name, match, lines] of matchers) {
@@ -90,13 +95,37 @@ function corpus(parts: string[], depth: number, check: (text: string) => void): 
   return cases;
 }
 
-test('the E2.1 checks answer exactly as the single regexes did', () => {
+test('the E2.1 checks answer exactly as the single regexes did on text without DEBEN, DEBERÁ or DEBERÁN', () => {
   const parts = ['and', 'AND', 'y', 'Y', 'sand', 'and_', 'yy', ';', 'MUST', 'must', 'SHALL', 'DEBE', 'MUSTER', 'xMUST', ' ', '\n', '\r', '\u2028', '\u2029', 'x', 'é', '1'];
   const cases = corpus(parts, 4, text => {
     assert.equal(conjoinedObligation(text), conjoinedReference.test(text), JSON.stringify(text));
     assert.equal(compoundObligation(text), compoundReference.test(text), JSON.stringify(text));
   });
   assert.ok(cases > 500_000, `${cases} cases`);
+});
+
+test('the E2.1 checks answer exactly as the frozen H152a reference policy (engine 0.1.24)', () => {
+  // Spaced parts, so that four parts can reach the H152a branch (lead, modal, lead, added form).
+  const parts = ['and ', 'y ', 'Y ', '; ', 'MUST ', 'shall ', 'DEBE ', 'DEBEN ', 'deben ', 'DEBERÁ ', 'deberán ', 'DEBERA\u0301 ', 'DEBERÍAN ', 'DEBERES ',
+    'xDEBEN ', 'éDEBEN ', 'DEBEN_ ', 'MUſT ', 'DEBEN', 'y', '\n', '\r', '\u2028', 'x', 'é', '[NEEDS CLARIFICATION: ', ']'];
+  let added = 0;
+  const cases = corpus(parts, 4, text => {
+    // The engine strips markers before the line rule (analyze.ts); the policy strips them itself.
+    assert.equal(conjoinedObligation(strip(text)), candidateFlagged(text), JSON.stringify(text));
+    assert.equal(compoundObligation(text), candidateCompound(text), JSON.stringify(text));
+    if (compoundObligation(text) !== compoundReference.test(text) || conjoinedObligation(strip(text)) !== conjoinedReference.test(strip(text))) added++;
+  });
+  assert.ok(cases > 500_000, `${cases} cases`);
+  // The corpus reaches the H152a branch often, not by chance.
+  assert.ok(added > 10_000, `${added} cases change from the 0.1.21 rule`);
+  for (const [text, flagged] of [
+    ['El sistema DEBERÁ registrar el pedido y DEBERÁ enviar un correo.', true],
+    ['El servicio DEBE validar el token y los clientes DEBEN registrar cada fallo.', true],
+    ['Los administradores y los auditores DEBEN poder consultar el historial.', false],
+    ['Los servicios DEBEN validar el token y DEBERÍAN registrar cada fallo.', false],
+    ['Los servicios DEBEN validar el token y\nDEBEN registrar cada fallo.', false],
+    ['[NEEDS CLARIFICATION: y DEBEN] El sistema DEBEN validar.', false],
+  ] as const) assert.equal(conjoinedObligation(strip(text)), flagged, text);
 });
 
 test('the bounded quantity answers exactly as the old regex did', () => {

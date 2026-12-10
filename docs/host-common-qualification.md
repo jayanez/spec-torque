@@ -142,7 +142,10 @@ MCP and skills are recorded at three separate levels:
    `discover_specs`, `analyze_specs` (same revision and findings as the engine),
    `refinement_context`, `propose_refinement`, `create_specs` and
    `export_report`, rejects an escaped path, and checks that no workspace file
-   changed.
+   changed. From the next minor release the driver commits the fixture first, lists
+   seven tools and also calls `verify_changes` against `HEAD`, which must report
+   no change ([#130](https://github.com/jayanez/spec-torque/issues/130)); runs
+   recorded before it list six.
 3. **Use by Claude (one model turn per language, outside the driver).** In a
    disposable workspace, run headless with only SpecTorque read tools and
    `Skill` allowed and file edits and the shell denied:

@@ -1,21 +1,21 @@
 # SpecTorque
 
 <p align="center">
-  <img src="docs/assets/brand/icon-128.png" width="72" height="72" alt="">
+  <img src="docs/assets/brand/icon-128.png" width="72" height="72" alt="SpecTorque icon">
 </p>
 
 <p align="center">
-  <a href="https://github.com/jayanez/spec-torque/releases"><img src="https://img.shields.io/github/v/release/jayanez/spec-torque?include_prereleases&amp;label=release&amp;logo=github" alt="Latest GitHub release, including previews"></a>
-  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque/next?label=npm%20next&amp;logo=npm" alt="npm prerelease version of spectorque"></a>
+  <a href="https://github.com/jayanez/spec-torque/releases"><img src="https://img.shields.io/github/v/release/jayanez/spec-torque?label=release&amp;logo=github" alt="Latest GitHub release"></a>
+  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque?label=npm%20latest&amp;logo=npm" alt="npm latest version of spectorque"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque"><img src="https://img.shields.io/badge/VS%20Code%20Marketplace-jayanez.spectorque-007ACC" alt="SpecTorque on the VS Code Marketplace"></a>
   <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque"><img src="https://img.shields.io/badge/MCP%20Registry-io.github.jayanez%2Fspectorque-1f6feb" alt="Listed in the MCP Registry"></a>
   <a href="https://github.com/jayanez/spec-torque/actions/workflows/check.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/jayanez/spec-torque/check.yml?branch=develop&amp;label=Validate%20repository&amp;logo=githubactions&amp;logoColor=white" alt="Validate repository on develop"></a>
 </p>
 
 <p align="center">
-  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.3.2-173f4f" alt="Product version 0.3.2"></a>
-  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.21-196d83" alt="Engine version 0.1.21"></a>
-  <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--1-196d83" alt="Rubric epic-heuristic-1"></a>
+  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.4.0-173f4f" alt="Product version 0.4.0"></a>
+  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.37-196d83" alt="Engine version 0.1.37"></a>
+  <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83" alt="Rubric epic-heuristic-2"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
 </p>
@@ -25,7 +25,7 @@
   <a href="docs/integrations.md#codex-desktop"><img src="https://img.shields.io/badge/Codex-integration-412991?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0ibTMgNCA0IDQtNCA0bTYgMGg0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="Codex Desktop integration"></a>
   <a href="docs/integrations.md#opencode"><img src="https://img.shields.io/badge/OpenCode-integration-211E1E?logo=opencode&amp;logoColor=white" alt="OpenCode integration"></a>
   <a href="docs/integrations.md#pi"><img src="https://img.shields.io/badge/Pi-integration-555?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0ibTMgNCA0IDQtNCA0bTYgMGg0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="Pi integration"></a>
-  <a href="docs/integrations.md#vs-code-workbench"><img src="https://img.shields.io/badge/VS%20Code-preview-007ACC?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0iTTYgNCAyIDhsNCA0bTQtOCA0IDQtNCA0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="VS Code workbench preview"></a>
+  <a href="docs/integrations.md#vs-code-workbench"><img src="https://img.shields.io/badge/VS%20Code-workbench-007ACC?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0iTTYgNCAyIDhsNCA0bTQtOCA0IDQtNCA0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="VS Code workbench"></a>
   <a href="docs/integrations.md#mcp-and-skills"><img src="https://img.shields.io/badge/MCP-read--only-1f6feb?logo=modelcontextprotocol&amp;logoColor=white" alt="Read-only MCP server"></a>
 </p>
 
@@ -33,7 +33,7 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-030) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-040) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
@@ -42,38 +42,38 @@ SpecTorque is a local workbench for writing and reviewing software specification
 From the root of a git repository that holds your specs (Node.js 22.20+):
 
 ```bash
-npx -y spectorque serve --root .
+npx -y spectorque@latest serve --root .
 ```
 
-It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the six read-only tools instead, add the MCP server in one line:
+It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the seven read-only tools instead, add the MCP server in one line:
 
 ```bash
-claude mcp add spectorque -- npx -y spectorque mcp
+claude mcp add spectorque -- npx -y spectorque@latest mcp
 ```
 
 ```bash
-codex mcp add spectorque -- npx -y spectorque mcp
+codex mcp add spectorque -- npx -y spectorque@latest mcp
 ```
 
-Other MCP clients take the same command (`npx -y spectorque mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
+Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
 
 ## Install
 
-SpecTorque 0.3.2 is a **prerelease**, published on the `next` channel until the [pilot's stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) passes. On npm, `latest` still points to 0.3.0, so install this prerelease by its exact version (as below) or with `spectorque@next`. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis.
+SpecTorque 0.4.0 is the current **stable** release on every channel. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
 | **Claude Code** (CLI and Desktop Code tab) | `claude plugin marketplace add jayanez/spec-torque`<br>`claude plugin install spectorque@spectorque` | `/spectorque` |
 | **Codex** (CLI and Desktop) | `codex plugin marketplace add jayanez/spec-torque`<br>`codex plugin add spectorque@spectorque` | [Bind a worktree](integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` (inline viewer: Desktop only) |
-| **OpenCode** | Add `"opencode-spectorque@0.3.2"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
-| **Pi** | `pi install npm:pi-spectorque@0.3.2` | `/spectorque` |
-| **ThinkRail** (runs Pi) | Install the Pi package `pi-spectorque` from ThinkRail's extensions, or run the Pi command above | `/spectorque` in a trusted project |
-| **VS Code** | Extensions view → search **SpecTorque** → *Switch to Pre-Release*, or `code --install-extension jayanez.spectorque --pre-release` | **SpecTorque: Open Specification Workbench** |
-| **Cursor, Windsurf, VSCodium** | The VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*); the Open VSX listing follows once the `jayanez` namespace is approved. Installable, not yet qualified | Same command |
-| **Any MCP client** | `npx -y spectorque@0.3.2 mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Six read-only tools |
-| **Browser workbench / CLI** | `npx -y spectorque@0.3.2 serve --root .` | Open the printed loopback URL |
+| **OpenCode** (V2) | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
+| **Pi** | `pi install npm:pi-spectorque` | `/spectorque` |
+| **ThinkRail** (runs Pi) | Install `npm:pi-spectorque` (or a git URL) from **Install package…** in ThinkRail; see the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
+| **VS Code** | Extensions view → search **SpecTorque** → *Install*, or `code --install-extension jayanez.spectorque` | **SpecTorque: Open Specification Workbench** |
+| **Cursor, Windsurf, VSCodium** | [Open VSX](https://open-vsx.org/extension/jayanez/spectorque) (`jayanez.spectorque`), or the VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*). Installable, not yet qualified | Same command |
+| **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Seven read-only tools |
+| **Browser workbench / CLI** | `npx -y spectorque@latest serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). The Pi and ThinkRail galleries list `pi-spectorque` from npm. Open VSX follows once its namespace is approved.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0). ThinkRail's public gallery listing is still being prepared.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -91,25 +91,12 @@ node dist/cli.js serve --root fixtures/en-draft
 
 Open the printed loopback URL. Select the finding for `FR-001`, jump to its source line, and review the suggested clarification. To use your own Markdown workspace, replace `fixtures/en-draft` with its path. The [EN/ES pilot walkthrough](docs/pilot.md) ([Spanish](docs/pilot.es.md)) covers review and export step by step.
 
-## What's new in 0.3.2
+## What's new in 0.4.0
 
-- **Pilot fixes:** when **Review difference** refuses a proposed change, the workbench now says why, next to the button. The pilot guides explain how to read the score out of 30 and list the known limits of this version.
-- **Faster on pathological input:** five engine patterns now run in linear time, so very long runs of spaces, digits or repeated words no longer stall an analysis. Results are identical.
-- Engine 0.1.21 and rubric `epic-heuristic-1` are unchanged. See the [changelog](CHANGELOG.md).
-
-## What's new in 0.3.1
-
-- **The same "Changed on this branch" everywhere:** VS Code, Codex and the workbench hand-off from the Claude pane and OpenCode now read every feature changed on the branch, as `--changed` does; `serve --changed [--base rev]` and a VS Code base choice are new.
-- **Errors that say what happened:** an unknown `--feature` stops instead of opening everything, base advice works as written, and Codex names the cause (git, base, limit, feature, configuration, depth, size) without exposing paths. A feature is an ID with an active specification in every host; read a plan-only folder with `--path`.
-- **A fully Spanish workbench interface:** typed EN/ES catalogs for every interface string, including error banners, the review and export pages and Builder. Engine findings stay English until a later release.
-- Engine 0.1.21 and rubric `epic-heuristic-1` are unchanged. See the [changelog](CHANGELOG.md).
-
-## What's new in 0.3.0
-
-- **Native marketplace installs** for Claude Code and Codex (this repository is a marketplace for both), npm packages for OpenCode, Pi and ThinkRail, and the VS Code Marketplace for editors (Open VSX once its namespace is approved). One [release workflow](.github/workflows/release.yml) publishes them all from one commit with npm provenance.
-- **Engine 0.1.21** after the 0.2.x precision series, H106, H104a, H92a, H52 and H52c-a: requirement IDs count only in a defining position (H3a), hard-wrapped continuations stay with their item (H5a), acceptance scenarios and validation tables count as verification evidence (H6, H6a), plan-local `R-n` labels and references qualified by another specification are no longer reported as undefined (H8, H9), demonstratives no longer read as pronoun subjects (H85), and Spec Kit `checklists/` are review context, not requirements (H7a), and a labeled `Dependencies: T001` field counts for P1.3 (H106), and actors named by role (developer, operator, maintainer…) count for P2.1 and C1.1 when they act on the product, not on the spec (H104a), and the templates that Spec Kit and Spec Kitty install under `.specify/` and `.kittify/` are no longer discovered, listed or scored (H92a), and a specification heading that carries a requirement ID (`### REQ-001 — …`) counts as an identified requirement for I1.2 and I2.2 even when only scenario steps follow it (H52), and a scenario step that carries a modal (`- THEN the system SHALL lock the account`) is a requirement line (H52c-a). Each change went through the pre-registered replay, and those from engine 0.1.10 on show no change in corpus predictions; see [precision decisions](docs/precision-decisions.md).
-- **Work-tree-scoped discovery** with feature, folder and changed-on-branch scopes in every host, a shared presentation layer so every panel shows the same title, summary, finding card and disclaimer, and a refined workbench with collapsible, resizable panels.
-- **One product version** across the CLI, every host package, the catalogs and the citation, checked in CI. See the [changelog](CHANGELOG.md) and the [versioning policy](docs/releases.md#versioning-and-releases).
+- **First stable release.** Engine 0.1.37 with rubric `epic-heuristic-2`: dimensions score levels plus verification, so a verified practice raises the total (reachable 23.1/30 for a full scope).
+- **Eleven practices with an automatic check** (H217a–e: traceability both ways, task organization, document structure, behavioral specification, technical context), human confirmation of the rest in the workbench, and project decision markers in `.spectorque.json` (H188a).
+- **Measured and stopped, no engine change:** H218 (E3.1 outcome observability) and H52d (block-level admission). See [precision decisions](docs/precision-decisions.md).
+- See the [changelog](CHANGELOG.md) for the listing, host and Windows qualification work.
 
 ## See the difference
 
@@ -122,6 +109,12 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 3. **Keep the decision open.** Preview the change before accepting it. The proposed wording preserves the requirement ID and obligation and records what the team still needs to decide.
 
    > **FR-001** The system MUST be [NEEDS CLARIFICATION: define the response-time limit and measurement conditions].
+
+![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-evidence.png)
+
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-difference.png)
+
+Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-review.mp4) for the full local workflow. It uses the public booking fixture; the capture is in English.
 
 Once the team answers, it can write a testable requirement. For example, if the team chooses booking confirmation, a 500 ms limit at the 95th percentile and a load of 50 concurrent users, the requirement could read:
 
@@ -189,7 +182,7 @@ Each integration brings the same engine into the host you already use. `npm run 
 
 Read dimension scores and the current finding beside the conversation, step through findings, propose a replacement, refresh the analysis or open the common workbench. The pane calls no model. [Install for Claude Code](docs/integrations.md#claude-code)
 
-[![SpecTorque 0.3.0 pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings](docs/assets/panels/claude.png)](docs/assets/panels/claude.png)
+[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.3.0](docs/assets/panels/claude.png)](docs/assets/panels/claude.png)
 
 </details>
 
@@ -207,7 +200,7 @@ Install the plugin from the marketplace, start a session in the Code tab, then r
 
 Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](docs/assets/panels/codex-desktop.jpg)
 
-[![SpecTorque 0.3.0 inline viewer with the summary, dimensions, finding card and change preview](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
+[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.3.0](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
 
 </details>
 
@@ -216,7 +209,7 @@ Use `$spec-setup` to bind a trusted worktree, then open a new local chat and inv
 
 Press **s** for scope, **e** for the exact source line, **r** for reviewed changes and **w** for the local workbench URL. [Install for OpenCode](docs/integrations.md#opencode)
 
-[![SpecTorque 0.3.0 panel in the OpenCode terminal UI with dimension scores and findings](docs/assets/panels/opencode.png)](docs/assets/panels/opencode.png)
+[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.3.0](docs/assets/panels/opencode.png)](docs/assets/panels/opencode.png)
 
 </details>
 
@@ -225,16 +218,16 @@ Press **s** for scope, **e** for the exact source line, **r** for reviewed chang
 
 The widget shows the scope and dimension scores; pick a finding to open its exact evidence, then review the before and after wording. Headless runs print the same report without a model turn. [Install for Pi](docs/integrations.md#pi)
 
-[![SpecTorque 0.3.0 widget and finding picker in the Pi terminal](docs/assets/panels/pi.png)](docs/assets/panels/pi.png)
+[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.3.0](docs/assets/panels/pi.png)](docs/assets/panels/pi.png)
 
 </details>
 
 <details>
 <summary><strong>ThinkRail</strong> · Pi package in a desktop host</summary>
 
-ThinkRail runs Pi natively and installs the same `pi-spectorque` package. `/spectorque` runs as a project extension command without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
+ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `npm:pi-spectorque`, a git URL or a folder. Its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. `/spectorque` runs as a project extension command without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
 
-[![SpecTorque 0.3.0 finding picker and summary in ThinkRail running Pi](docs/assets/panels/thinkrail.jpg)](docs/assets/panels/thinkrail.jpg)
+[![SpecTorque finding picker and summary in ThinkRail running Pi, captured from 0.3.0](docs/assets/panels/thinkrail.jpg)](docs/assets/panels/thinkrail.jpg)
 
 </details>
 
@@ -268,7 +261,7 @@ One deterministic TypeScript engine (`src/core`) runs in Node and the browser. T
 3. **Recognize requirements.** Normative words are recognized as whole words in English and Spanish (`MUST`, `SHALL`, `DEBE`, `DEBERÁ`…), keeping obligation, recommendation and permission apart. An ID defines a requirement only in a defining position; a hard-wrapped line belongs to the item it continues. [Normative recognition](docs/normative-recognition.md) · [Requirement classification](docs/requirement-classification.md)
 4. **Resolve references.** Plan and task references resolve inside the selected feature's ID namespace. Plan-local labels and references qualified by another specification are not reported as undefined.
 5. **Check 40 practices.** Explainable line and document rules for the 40 EPIC practices produce findings with the exact path, line and text as evidence. Each practice is supported, partial, missing, not applicable or unknown.
-6. **Score ten dimensions.** Supported = 1, partial = 0.5, missing = 0, averaged per dimension and rounded to 0–3. An unknown practice leaves its dimension unscored, and the /30 total appears only when every dimension is known. Most practices stop at partial, so the highest reachable total for a full scope is **20/30**; reports and summaries show it next to the score ([why](docs/rubric.md#scoring-and-the-reachable-maximum)). The assessment carries the engine and rubric versions and a SHA-256 revision of its inputs.
+6. **Score ten dimensions.** Rubric `epic-heuristic-2`: a dimension scores the share of its practices with a signal (partial or supported) on 0–2, and, once every practice has a signal, 2 plus the share verified (supported by a deterministic check for every unit), up to 3, with one decimal. Each host draws it as a segmented bar (signal, verified, missing). An unknown practice leaves its dimension unscored, and the /30 total appears only when every dimension is known. Most practices stop at partial, so the highest reachable total for a full scope is **23.1/30**; reports and summaries show it next to the score ([why](docs/rubric.md#scoring-and-the-reachable-maximum)). A reviewer can then confirm, in the workbench, a practice that no check can verify (the cited lines, the reviewer and the document hashes are stored in `.spectorque/confirmations.json`); it counts as verified only while the cited documents are unchanged, and reports and hosts show automatic and confirmed credit apart ([how](docs/rubric.md#human-confirmation-of-practices)). The assessment carries the engine and rubric versions and a SHA-256 revision of its inputs.
 7. **Refine with review.** A clarification question is offered only when the cited wording identifies a decision. A proposal changes one line, must preserve requirement IDs, quantities, obligations and negative clauses, is bound to the source hash, and is written only after explicit human approval. MCP never writes files.
 
 Precision changes follow a pre-registered replay against a frozen comparator and a labeled EN/ES corpus before they ship. [Architecture](docs/architecture.md) · [Rubric](docs/rubric.md) · [Precision method](docs/research.md#precision-method)
@@ -287,7 +280,7 @@ The basic workflow runs locally without an account, a model, a GPU or telemetry.
 
 ## Browser, CLI and coding agents
 
-The workbench, CLI and six read-only MCP tools share the same analysis engine. Integrations and portable skills cover Claude Code, Codex, OpenCode, Pi and ThinkRail, and the VS Code extension installs in Cursor, Windsurf and VSCodium from its VSIX (Open VSX once the namespace is approved); they are not yet qualified. See the [native panels](#native-panels) and check the tested routes and versions before installing. [Integration guides](docs/integrations.md) · [Compatibility matrix](docs/compatibility.md)
+The workbench, CLI and seven read-only MCP tools share the same analysis engine. Integrations and portable skills cover Claude Code, Codex, OpenCode, Pi and ThinkRail, and the VS Code extension installs in Cursor, Windsurf and VSCodium from Open VSX or its VSIX; they are not yet qualified. See the [native panels](#native-panels) and check the tested routes and versions before installing. [Integration guides](docs/integrations.md) · [Compatibility matrix](docs/compatibility.md)
 
 ```sh
 node dist/cli.js analyze fixtures/en-complete --json
@@ -295,7 +288,11 @@ node dist/cli.js create --answers fixtures/builder-en.json
 node dist/cli.js mcp
 ```
 
-For CI, opt into policies such as `--require-complete`, `--fail-on-open` or `--min 18`. Choose a minimum at or below the reachable 20; a higher one can never pass. An unknown total fails the minimum-score check. Use `npm run check` and `npm run package:integrations` to verify a source checkout.
+**Draft against an existing feature.** `spectorque create --answers answers.json --feature <id> [--apply]` (MCP `create_specs` with `feature`, or the workbench checkbox with a local workspace and a feature selected) drafts into a new sibling folder in that feature's convention: its requirement family (`FR-`, `REQ-`, `RF-`…) numbered past the highest global ID (`FR-191` after `FR-190`) or from 1 where IDs repeat per feature, `SC-` success criteria and `T001` tasks when the repository uses them, and the next `NNN-` folder prefix. References to IDs another feature defines are written `SPEC-<n>/<ID>` so they resolve, and existing files are never overwritten. Template prompts are marked `Template prompt:` apart from your own open questions (`questions`).
+
+**What changed since a revision.** `spectorque changes --base <rev> [--feature id | --path prefix…] [--json]` (MCP `verify_changes`) compares a scope of the work tree with the merge-base of `HEAD` and `<rev>`. It lists the requirement and task definitions that changed (`FR-`, `NFR-`, `REQ-`, `SC-`, `T`), each unchanged line that still cites one of them as a yes/no check, and the findings that appeared or disappeared. It checks textual citations only and judges nothing; the output says so every time. Without a scope it reads the whole work tree when that fits one read. [How it works](docs/architecture.md#change-report)
+
+For CI, opt into policies such as `--require-complete`, `--fail-on-open` (fails on recognized decision markers: lines marked `NEEDS CLARIFICATION` or `PENDIENTE DE ACLARAR`, and the markers and headings a project declares in `.spectorque.json`, `specs.decisions`) or `--min 18`. Choose a minimum at or below the reachable 23.1; a higher one can never pass. An unknown total fails the minimum-score check. Use `npm run check` and `npm run package:integrations` to verify a source checkout.
 
 [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Roadmap](docs/roadmap.md) · [Contributing](CONTRIBUTING.md) · [Español](docs/es.md)
 

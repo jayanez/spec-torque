@@ -7,16 +7,18 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
-import { buildArtifacts } from '../core/builder.js';
 import { createProposal, applyProposal } from '../core/refine.js';
 import { changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
-import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
+import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
 import { bindWorkspace } from './scoped-review.js';
 import { ArchiveError } from '../web/archive.js';
-import { parseSet, builderSchema, proposalSchema, rewriteSchema, scopedExportSchema, scopedSelection } from './schemas.js';
+import { BuilderError } from '../core/builder.js';
+import { parseSet, builderSchema, confirmRequestSchema, proposalSchema, rewriteSchema, scopedExportSchema, scopedSelection } from './schemas.js';
+import { ConfirmationError } from '../core/confirmation.js';
+import { ConfirmationFileError, confirmPractice, readConfirmations } from './confirmations.js';
 const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 class RequestTooLarge extends Error {}
 const scopedReviewSchema = z.object({
@@ -40,7 +42,7 @@ export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
  */
 export function errorBody(error: unknown): { error: string; reason?: string } {
   const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
-  const reason = error instanceof ScopeError ? error.reason : error instanceof ArchiveError ? error.code : undefined;
+  const reason = error instanceof ScopeError ? error.reason : error instanceof ArchiveError || error instanceof BuilderError || error instanceof ConfirmationError ? error.code : undefined;
   return { error: message, ...(reason ? { reason } : {}) };
 }
 
@@ -87,10 +89,14 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
           if (feature !== null && !hasFeature(index.features, feature)) { throw new ScopeError('feature', `${feature} is no longer in this work tree. Choose another feature or reload the workspace.`); }
           send(200, await discoverWorkspace(root, feature === null ? {} : { feature }, index)); return;
         }
+        // The stored confirmations (#216); a file that cannot be read is reported, not hidden, and the workbench keeps the automatic credit.
+        if (req.method === 'GET' && url.pathname === '/api/confirmations') {
+          send(200, await readConfirmations(root).then(confirmations => ({ confirmations }), error => { if (error instanceof ConfirmationFileError) return { confirmations: [], problem: error.message }; throw error; })); return;
+        }
         if (req.method !== 'POST') { send(405, { error: 'Method not allowed.' }); return; }
         const input = await body(req);
         if (url.pathname === '/api/analyze') { send(200, await analyze(parseSet(input))); return; }
-        if (url.pathname === '/api/build') { send(200, { artifacts: buildArtifacts(builderSchema.parse(input)) }); return; }
+        if (url.pathname === '/api/build') { send(200, await draftSpecs(builderSchema.parse(input), () => indexWorkspace(root))); return; }
         if (url.pathname === '/api/github') { send(200, await importGitHub(z.object({ source: z.string().max(1000) }).parse(input).source)); return; }
         if (url.pathname === '/api/rewrite') {
           const value = rewriteSchema.parse(input);
@@ -99,6 +105,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
           const suggestion = await requestRewrite(value.provider, original, value.context, value.language);
           send(200, await createProposal(value.document.path, value.document.content, value.line, suggestion.replacement, suggestion.reason, 'provider')); return;
         }
+        if (url.pathname === '/api/confirm') { const { approved: _, ...request } = confirmRequestSchema.parse(input); send(200, await confirmPractice(root, request)); return; }
         if (url.pathname === '/api/scoped-export') {
           const { selection, format } = z.object({ selection: scopedExportSchema, format: z.enum(['json', 'zip']) }).parse(input);
           send(200, await (await bindWorkspace(resolve(root))).exportScope(selection, format)); return;

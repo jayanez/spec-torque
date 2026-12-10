@@ -16,6 +16,9 @@ const twoFeatures = { version: '0.2.2', root: '/sample', mode: 'git', focus: nul
 
 // Pane callbacks start a refresh without waiting for it; wait until the expected command runs.
 async function until(check: () => boolean) { for (let i = 0; i < 200 && !check(); i++) await new Promise(done => setTimeout(done, 5)); }
+// The replacement field is keyed by assessment and finding; these fixtures have no other Input.
+const replacementField = (ui: any) => ui.find({ type: 'Input' });
+const propose = async (ui: any, text: string) => ui.input({ key: (await replacementField(ui))!.key, text });
 const lastIs = (calls: string[][], args: string[]) => () => JSON.stringify(calls.at(-1)) === JSON.stringify(args);
 
 // Read a refine call's options with the CLI's rule (Node's parseArgs): a separate value starting with "-" is ambiguous.
@@ -34,18 +37,32 @@ function refineOptions(args: string[]) {
   return values;
 }
 
-function stubHost(on: any, cli: (args: string[]) => unknown | Promise<unknown>, index: unknown = twoFeatures) {
+// The pane's language signals (#166): Claude Code's `language` setting and the locale variables. English unless a test sets one.
+type Locale = { setting?: string; env?: Record<string, string>; fail?: boolean };
+function stubHost(on: any, cli: (args: string[]) => unknown | Promise<unknown>, index: unknown = twoFeatures, locale: Locale = {}) {
   const calls: string[][] = [];
   const saved = new Map<string, unknown>();
+  on('settings.read', () => { if (locale.fail) return { deny: 'settings unavailable' }; return { value: locale.setting === undefined ? {} : { language: locale.setting } }; });
+  on('env.get', (_: unknown, e: { name: string }) => { if (locale.fail) return { deny: 'environment unavailable' }; return { value: locale.env?.[e.name] }; });
   on('session.cwd', () => ({ value: '/sample' }));
   on('ui.open', () => ({ value: undefined }));
   on('store.get', (_: unknown, e: { key: string }) => ({ value: saved.get(e.key) }));
   on('store.set', (_: unknown, e: { key: string; value: unknown }) => { saved.set(e.key, e.value); return { value: undefined }; });
-  on('process.run', (_: unknown, e: { argv: string[] }) => {
+  // The pane reads each evidence file whole (`discover <file> --json`). Unless a test answers it, the stub serves a
+  // file whose evidence lines are those of the last assessment. Reads are not recorded in `calls`.
+  let assessed: { findings?: { evidence: { path: string; line: number; text: string }[] }[] } = {};
+  on('process.run', async (_: unknown, e: { argv: string[] }) => {
     if (e.argv[1] === '--version') return ok('v22.20.0\n');
     const args = e.argv.slice(2);
-    calls.push(args);
-    return args[0] === 'features' ? ok(index) : cli(args);
+    if (args[0] === 'features') { calls.push(args); return ok(index); }
+    if (args[0] !== 'discover') calls.push(args);
+    const answer: any = await cli(args);
+    if (args[0] === 'analyze' && !answer.value.exitCode) assessed = JSON.parse(answer.value.stdout);
+    if (args[0] !== 'discover' || !String(answer.value.stderr).startsWith('unexpected')) return answer;
+    const path = args[1].slice(String((index as { root: string }).root).length + 1);
+    const lines: string[] = [];
+    for (const f of assessed.findings ?? []) for (const ev of f.evidence) if (ev.path === path) lines[ev.line - 1] = ev.text;
+    return ok({ name: path, artifacts: [{ path, content: Array.from(lines, line => line ?? '').join('\n') }] });
   });
   return calls;
 }
@@ -57,7 +74,7 @@ test('native pane loads in terminal and desktop render harnesses without model c
     const ui = await $.ui.mount({ ...PANE, surface });
     expect(await ui.find({ type: 'Text', text: 'SpecTorque 0.2.2 · Sample' })).toBeDefined();
     await ui.press({ key: 'refresh' });
-    expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 0 findings · 0 open decisions · engine 0.1.9' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 0 findings · 0 recognized decision markers · engine 0.1.9' })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: 'Heuristic evidence, not a correctness certificate. No model is called by this pane.' })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: 'No rule findings in this scope.' })).toBeDefined();
     expect(await ui.find({ key: 'scope-filter' })).toBeUndefined();
@@ -96,12 +113,12 @@ test('scope selection, hash-bound proposal, rejection, application and stale rej
   expect(await ui.find({ type: 'Text', text: /^Scope: specs\/payments/ })).toBeDefined();
   expect(calls.at(-1)).toEqual(['analyze', '/sample', '--json', '--feature', 'specs/payments']);
   expect(await ui.find({ type: 'Text', text: 'Finding 1 of 1 · I1.2 · warning\nspecs/payments/spec.md:5\nUnbounded wording: “fast”.\nEvidence: «FR-001: The system MUST be fast.»\nFix: Ask for any missing limit.' })).toBeDefined();
-  expect((await ui.find({ key: 'replacement-0' }))?.props.label).toBe('Proposed replacement for line 5');
+  expect((await replacementField(ui))?.props.label).toBe('Proposed replacement for line 5');
   expect((await ui.find({ key: 'previous' }))?.props.dimColor).toBe(true);
   expect((await ui.find({ key: 'next' }))?.props.dimColor).toBe(true);
 
   const replacement = 'FR-001: The system MUST respond. [NEEDS CLARIFICATION: response-time limit?]';
-  await ui.input({ key: 'replacement-0', text: replacement });
+  await propose(ui, replacement);
   const refine = calls.at(-1)!;
   expect(refine.slice(0, 2)).toEqual(['refine', '/sample/specs/payments/spec.md']);
   expect(refineOptions(refine)['expect-hash']).toBe('b'.repeat(64));
@@ -110,14 +127,14 @@ test('scope selection, hash-bound proposal, rejection, application and stale rej
   expect(await ui.find({ key: 'apply' })).toBeUndefined();
   expect(calls.some(args => args[0] === 'apply')).toBe(false);
 
-  await ui.input({ key: 'replacement-0', text: replacement });
+  await propose(ui, replacement);
   await ui.press({ key: 'apply' });
   expect(calls.filter(args => args[0] === 'apply')).toHaveLength(1);
   expect(calls.at(-1)).toEqual(['analyze', '/sample', '--json', '--feature', 'specs/payments']);
   expect(await ui.find({ type: 'Text', text: /Scope: specs\/payments/ })).toBeDefined();
 
   stale = true;
-  await ui.input({ key: 'replacement-0', text: replacement });
+  await propose(ui, replacement);
   await ui.press({ key: 'apply' });
   expect(await ui.find({ type: 'Text', text: /Apply failed: Source changed: this edit is stale\. Refresh the analysis/ })).toBeDefined();
   expect(await ui.find({ key: 'apply' })).toBeUndefined();
@@ -158,7 +175,7 @@ test('superseded refreshes and proposals do not replace newer state', async ($, 
   expect(await ui.find({ type: 'Text', text: /specs\/booking\/spec\.md:5/ })).toBeDefined();
   expect(await ui.find({ type: 'Text', text: /specs\/payments\/spec\.md/ })).toBeUndefined();
 
-  const lateProposal = ui.input({ key: 'replacement-0', text: 'late' });
+  const lateProposal = propose(ui, 'late');
   for (let i = 0; i < 100 && !calls.some(args => args[0] === 'refine'); i++) await new Promise(done => setTimeout(done, 5));
   expect(calls.some(args => args[0] === 'refine')).toBe(true);
   await ui.press({ key: 'refresh' });
@@ -201,7 +218,8 @@ test('large work trees wait for a feature, filter the list and accept command ar
 test('a subfolder session focuses its folder and the last scope is remembered per work tree', async ($, on) => {
   const calls = stubHost(on, args => args[0] === 'analyze' ? ok(report(null)) : fail('unexpected'), { ...twoFeatures, focus: 'specs/payments' });
   await $.command.run({ command: 'spectorque', args: '' });
-  expect(calls.at(-1)).toEqual(['analyze', '/sample', '--json', '--path', 'specs/payments']);
+  // The focus folder is read implicitly from the session folder (#187), so a folder with no document keeps its reading.
+  expect(calls.at(-1)).toEqual(['analyze', '--json']);
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
   await ui.select({ key: 'scope', value: 'f:specs/booking' });
   await until(lastIs(calls, ['analyze', '/sample', '--json', '--feature', 'specs/booking']));
@@ -409,16 +427,249 @@ test('a replacement starting with a dash reaches the CLI as one argument, and a 
   await until(() => calls.some(args => args[0] === 'analyze'));
 
   const replacement = '- FR-001: The system MUST log access.';
-  await ui.input({ key: 'replacement-0', text: replacement });
+  await propose(ui, replacement);
   expect(refineOptions(calls.at(-1)!).replacement).toBe(replacement);
   expect(await ui.find({ type: 'Text', text: 'Before: - The system MUST log access.\nAfter: ' + replacement })).toBeDefined();
   expect(await ui.find({ type: 'Text', text: /Proposal failed/ })).toBeUndefined();
 
   await ui.press({ key: 'reject' });
-  await ui.input({ key: 'replacement-0', text: '- The system debe log access.' });
+  await propose(ui, '- The system debe log access.');
   expect(await ui.find({ type: 'Text', text: 'Proposal failed: Changed obligation: preserve normative wording.' })).toBeDefined();
   await ui.press({ key: 'next' });
   expect(await ui.find({ type: 'Text', text: /Proposal failed/ })).toBeUndefined();
-  expect((await ui.find({ key: 'replacement-1' }))?.props.label).toBe('Proposed replacement for line 6');
+  expect((await replacementField(ui))?.props.label).toBe('Proposed replacement for line 6');
+  await ui.unmount();
+});
+
+const coded = (practiceId: string, severity: string, path: string, line: number, text = 'FR-001: The system MUST be fast.') => ({ practiceId, severity, message: practiceId + ' message.', suggestion: 'Fix it.', evidence: [{ path, line, text }] });
+
+test('findings filter by practice, severity or file, and Previous/Next stay inside the filter', async ($, on) => {
+  const findings = [coded('E2.1', 'warning', 'specs/booking/spec.md', 3), coded('E2.1', 'warning', 'specs/booking/spec.md', 4), coded('I1.2', 'info', 'specs/payments/spec.md', 5), coded('E2.1', 'warning', 'specs/payments/spec.md', 6)];
+  stubHost(on, args => args[0] === 'analyze' ? ok({ ...report(null), findings }) : fail('unexpected ' + args.join(' ')));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const filter = () => ui.find({ key: 'finding-filter' });
+  const heading = async (text: string) => expect(await ui.find({ type: 'Text', text: new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) })).toBeDefined();
+  expect((await filter())?.props.label).toBe('Filter findings (4 of 4)');
+  expect((await filter())!.props.options).toEqual([
+    { value: 'all', label: 'All findings (4)' }, { value: 'p:E2.1', label: 'Practice E2.1 (3)' }, { value: 'p:I1.2', label: 'Practice I1.2 (1)' },
+    { value: 's:warning', label: 'Severity warning (3)' }, { value: 's:info', label: 'Severity info (1)' },
+    { value: 'f:specs/booking/spec.md', label: 'File specs/booking/spec.md (2)' }, { value: 'f:specs/payments/spec.md', label: 'File specs/payments/spec.md (2)' },
+  ]);
+  await ui.select({ key: 'finding-filter', value: 'p:I1.2' });
+  expect((await filter())?.props.label).toBe('Filter findings (1 of 4)');
+  await heading('Finding 3 of 4 · I1.2 · info');
+  expect((await ui.find({ key: 'previous' }))?.props.dimColor).toBe(true);
+  expect((await ui.find({ key: 'next' }))?.props.dimColor).toBe(true);
+  await ui.select({ key: 'finding-filter', value: 'f:specs/payments/spec.md' });
+  await heading('Finding 3 of 4 · I1.2 · info');
+  await ui.press({ key: 'next' });
+  await heading('Finding 4 of 4 · E2.1 · warning');
+  expect((await ui.find({ key: 'next' }))?.props.dimColor).toBe(true);
+  await ui.press({ key: 'previous' });
+  await heading('Finding 3 of 4 · I1.2 · info');
+  expect((await ui.find({ key: 'previous' }))?.props.dimColor).toBe(true);
+  await ui.select({ key: 'finding-filter', value: 'all' });
+  await heading('Finding 3 of 4 · I1.2 · info');
+  await ui.press({ key: 'previous' });
+  await heading('Finding 2 of 4 · E2.1 · warning');
+  await ui.unmount();
+});
+
+test('the replacement field is multiline beside the full current line, and a draft never carries to another finding', async ($, on) => {
+  const long = '- FR-001: ' + 'The system MUST keep the booking record readable for the reviewer, '.repeat(4) + 'and fast.';
+  expect(long.length).toBeGreaterThan(250);
+  let line = long;
+  const calls = stubHost(on, args => args[0] === 'analyze' ? ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, line), coded('E2.1', 'warning', 'specs/booking/spec.md', 6)] }) : fail('unexpected ' + args.join(' ')));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const field = () => replacementField(ui);
+  const first = await field();
+  expect(first?.props.rows).toBeGreaterThanOrEqual(3);
+  expect(first?.props.value).toBe(long);
+  // The whole line stays readable where a host ignores rows (VS Code) or the field is narrow.
+  const current = await ui.find({ type: 'Text', text: 'Current line 5: ' + long });
+  expect(current?.props.wrap).toBe('wrap');
+
+  await ui.input({ key: first!.key, text: 'a draft for finding 1', kind: 'change' });
+  await ui.press({ key: 'next' });
+  expect((await field())?.key).not.toBe(first!.key);
+  expect((await field())?.props.value).toBe('FR-001: The system MUST be fast.');
+  await ui.press({ key: 'previous' });
+  // A refreshed assessment starts every field from its own evidence, even at the same position.
+  line = '- FR-002: Another requirement that is fast.';
+  await ui.press({ key: 'refresh' });
+  await until(() => calls.filter(args => args[0] === 'analyze').length >= 2);
+  const refreshed = await field();
+  expect(refreshed?.key).not.toBe(first!.key);
+  expect(refreshed?.props.value).toBe(line);
+  await ui.unmount();
+});
+
+test('a line longer than the 300-character evidence is read whole before the field opens', async ($, on) => {
+  const whole = '- FR-001: ' + 'The system MUST keep each booking record readable and complete for the reviewer. '.repeat(4);
+  expect(whole.length).toBeGreaterThan(300);
+  let content = '# Booking\n\n\n\n' + whole + '\n';
+  const reads: string[][] = [];
+  stubHost(on, args => {
+    if (args[0] === 'analyze') return ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, whole.slice(0, 300))] });
+    if (args[0] === 'discover') { reads.push(args); return ok({ name: 'spec.md', artifacts: [{ path: 'spec.md', content }] }); }
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await until(() => reads.length > 0);
+  expect(reads[0]).toEqual(['discover', '/sample/specs/booking/spec.md', '--json']);
+  for (let i = 0; i < 100 && !(await replacementField(ui)); i++) await new Promise(done => setTimeout(done, 5));
+  expect((await replacementField(ui))?.props.value).toBe(whole);
+  expect(await ui.find({ type: 'Text', text: 'Current line 5: ' + whole })).toBeDefined();
+  await ui.unmount();
+
+  // A line that no longer starts with the evidence opens no field and says why.
+  content = '# Booking\n\n\n\n- FR-001: changed.\n';
+  await $.command.run({ command: 'spectorque', args: '' });
+  const stale = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  for (let i = 0; i < 100 && !(await stale.find({ type: 'Text', text: /Could not read the source line/ })); i++) await new Promise(done => setTimeout(done, 5));
+  expect(await stale.find({ type: 'Text', text: 'Could not read the source line: the line no longer matches the assessment. Refresh the analysis.' })).toBeDefined();
+  expect(await replacementField(stale)).toBeUndefined();
+  await stale.unmount();
+});
+
+test('the findings filter resets when a refresh leaves it empty, and changing it drops a pending proposal', async ($, on) => {
+  let findings = [coded('E2.1', 'warning', 'specs/booking/spec.md', 3), coded('I1.2', 'info', 'specs/booking/spec.md', 5)];
+  stubHost(on, args => {
+    if (args[0] === 'analyze') return ok({ ...report(null), findings });
+    if (args[0] === 'refine') return ok({ applied: false, proposal: { id: 'p1', path: 'specs/booking/spec.md', line: 5, original: 'FR-001: The system MUST be fast.', replacement: 'x', baseHash: 'a'.repeat(64) } });
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await ui.select({ key: 'finding-filter', value: 'p:I1.2' });
+  await propose(ui, 'FR-001: The system MUST respond. [NEEDS CLARIFICATION: limit?]');
+  expect(await ui.find({ key: 'apply' })).toBeDefined();
+  await ui.select({ key: 'finding-filter', value: 'all' });
+  expect(await ui.find({ key: 'apply' })).toBeUndefined();
+
+  await ui.select({ key: 'finding-filter', value: 'p:I1.2' });
+  findings = [coded('E2.1', 'warning', 'specs/booking/spec.md', 3), coded('E2.1', 'warning', 'specs/booking/spec.md', 4)];
+  await ui.press({ key: 'refresh' });
+  expect((await ui.find({ key: 'finding-filter' }))?.props.value).toBe('all');
+  expect((await ui.find({ key: 'finding-filter' }))?.props.label).toBe('Filter findings (2 of 2)');
+  expect((await ui.find({ key: 'next' }))?.props.dimColor).toBe(false);
+
+  // One finding: no filter control, and no hidden filter left behind.
+  findings = [coded('I1.2', 'info', 'specs/booking/spec.md', 5)];
+  await ui.press({ key: 'refresh' });
+  expect(await ui.find({ key: 'finding-filter' })).toBeUndefined();
+  await ui.unmount();
+});
+
+test('an applied change is reported even when the refreshed analysis fails', async ($, on) => {
+  let broken = false;
+  stubHost(on, args => {
+    if (args[0] === 'analyze') return broken ? fail('read limit exceeded') : ok(report(null));
+    if (args[0] === 'refine') return ok({ applied: false, proposal: { id: 'p1', path: 'specs/booking/spec.md', line: 5, original: 'FR-001: The system MUST be fast.', replacement: 'x', baseHash: 'a'.repeat(64) } });
+    if (args[0] === 'apply') { broken = true; return ok({ applied: true, id: 'p1' }); }
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  await propose(ui, 'FR-001: The system MUST respond. [NEEDS CLARIFICATION: limit?]');
+  await ui.press({ key: 'apply' });
+  expect(await ui.find({ type: 'Text', text: 'Change applied. Analysis failed: read limit exceeded' })).toBeDefined();
+  await ui.unmount();
+});
+
+const codedFinding = (path: string) => ({ ...finding(path), practiceId: 'E1.2', code: 'E1.2.unbounded-wording', params: { term: 'fast' }, message: 'Unbounded wording: “fast”.', suggestion: 'Specify observable behavior and its conditions. Ask for any missing limit.' });
+const codedReport = () => ({ ...report(null), findings: [codedFinding('specs/booking/spec.md')] });
+
+// #172: the same segmented bars as every host (src/core/presentation.ts dimensionLines and barLegend), restated here
+// because Mods tests import only "claude-code".
+test('the pane shows a segmented bar per dimension, with the legend', async ($, on) => {
+  const dimension = (id: string, title: string, score: number | null) => ({ id, title, category: 'x', score, evaluated: 1, applicable: 1 });
+  const scored = { ...report(null), dimensions: [dimension('E1', 'Unambiguity', 2.4), dimension('I1', 'Identification', null), dimension('C2', 'Implementation', 1.6)] };
+  stubHost(on, args => args[0] === 'analyze' ? ok(scored) : fail('unexpected ' + args.join(' ')));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: [
+    'E1  Unambiguity                ▓▓▓▓▓▓▓▓▓▓██░░░ 2.4/3',
+    'I1  Identification             not assessed',
+    'C2  Implementation             ▓▓▓▓▓▓▓▓░░░░░░░ 1.6/3',
+    '▓ signal · █ verified · ░ missing',
+  ].join('\n') })).toBeDefined();
+  await ui.unmount();
+});
+
+for (const [name, locale] of [
+  ['Claude Code language setting', { setting: 'spanish' }],
+  ['locale variables when no language is set', { env: { LANG: 'es_ES.UTF-8' } }],
+] as [string, Locale][]) {
+  test('the pane renders engine text in Spanish from the ' + name, async ($, on) => {
+    stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, locale);
+    await $.command.run({ command: 'spectorque', args: '' });
+    const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+    expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 marcadores de decisión reconocidos · motor 0.1.9' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Hallazgo 1 de 1 · E1.2 · warning\nspecs/booking/spec.md:5\nExpresión sin límite: «fast».\nEvidencia: «FR-001: The system MUST be fast.»\nCorrección: Especifica el comportamiento observable y sus condiciones. Pregunta por cualquier límite que falte.' })).toBeDefined();
+    expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Selecciona el alcance');
+    expect(await ui.find({ type: 'Text', text: 'Línea 5 actual: FR-001: The system MUST be fast.' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Evidencia heurística, no un certificado de corrección. No model is called by this pane.' })).toBeDefined();
+    await ui.unmount();
+  });
+}
+
+test('the pane stays in English by default, and an explicit non-Spanish language setting wins over the locale', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { setting: 'english', env: { LANG: 'es_ES.UTF-8' } });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 recognized decision markers · engine 0.1.9' })).toBeDefined();
+  expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Select scope');
+  await ui.unmount();
+});
+
+test('a language signal that cannot be read leaves the pane open in English and says why', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { fail: true });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: 'Incomplete assessment · 1 finding · 0 recognized decision markers · engine 0.1.9' })).toBeDefined();
+  expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Select scope');
+  // The reads run together; the note names the first failure in precedence order (SPECTORQUE_LANGUAGE comes first).
+  expect(await ui.find({ type: 'Text', text: /^Could not read the language \(.*environment unavailable\); the pane may show English\.$/ })).toBeDefined();
+  await ui.unmount();
+});
+
+test('SPECTORQUE_LANGUAGE overrides the language setting', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(codedReport()) : fail('unexpected ' + args.join(' ')), twoFeatures, { setting: 'english', env: { SPECTORQUE_LANGUAGE: 'es' } });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 marcadores de decisión reconocidos · motor 0.1.9' })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /^Could not read the language/ })).toBeUndefined();
+  await ui.unmount();
+});
+
+// #216: the pane shows automatic and confirmed credit apart, names each confirmation, and says when they cannot be read.
+const confirmed = { automatic: 6.5, total: 6.9, confirmed: 0.4, dimensions: [], problem: undefined, records: [
+  { practiceId: 'I1.1', state: 'credited', reviewer: 'Ana Reviewer', confirmedAt: '2026-12-09T10:00:00.000Z', revision: 'c'.repeat(64), evidence: [], artifacts: [] },
+  { practiceId: 'I3.1', state: 'stale', reviewer: 'Ana Reviewer', confirmedAt: '2026-12-08T10:00:00.000Z', revision: 'd'.repeat(64), evidence: [], artifacts: [] },
+] };
+const withScore = { ...report(null), summary: { score: 6.5, maximum: 30, reachable: 21.2 }, dimensions: [{ id: 'I1', title: 'Conformance', category: 'Interpretable', score: 2.3, evaluated: 3, applicable: 3 }] };
+test('pane shows automatic and confirmed credit apart and names each confirmation (#216)', async ($, on) => {
+  const calls = stubHost(on, args => args[0] === 'credit' ? ok({ ...confirmed, dimensions: [{ id: 'I1', automatic: 2.3, score: 2.7 }] }) : args[0] === 'analyze' ? ok(withScore) : fail('unexpected ' + args.join(' ')));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: /^6\.9\/30 \(automatic 6\.5 · \+0\.4 confirmed · highest automatic reachable 21\.2\)/ })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /I1 .*▤.* 2\.7\/3[\s\S]*▓ signal · █ verified · ▤ confirmed · ░ missing/ })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /Confirmations\nI1\.1 · confirmed, credited · Ana Reviewer · 2026-12-09 · revision cccccccc\nI3\.1 · stale: a cited document changed, confirm again/ })).toBeDefined();
+  // The analysis is the last call, so what the pane asks of the CLI for a scope is unchanged.
+  expect(calls.at(-1)).toEqual(['analyze', '/sample', '--json']);
+  expect(calls.some(args => args[0] === 'credit' && args.join(' ') === 'credit /sample --json')).toBe(true);
+  await ui.unmount();
+});
+
+test('pane keeps the automatic credit and says why when confirmations cannot be read (#216)', async ($, on) => {
+  stubHost(on, args => args[0] === 'analyze' ? ok(withScore) : fail('credit failed: boom'));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect(await ui.find({ type: 'Text', text: /^6\.5\/30 \(highest reachable 21\.2\)/ })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /Confirmations not applied: credit failed: boom/ })).toBeDefined();
   await ui.unmount();
 });

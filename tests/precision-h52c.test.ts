@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { archiveEngine, git } from '../scripts/precision/engines.js';
 import { enteringLines, judge } from '../scripts/precision/scenario-judge.js';
+import { asBefore217a, asRubric1 } from '../scripts/precision/rubric.js';
 
 // The comparator 0.1.20 is needed in full. A shallow CI clone lacks it and skips visibly; any other git failure fails.
 const COMPARATOR = '297b7ed2c71b38955e9995f696d4e16cad6ee9e5';
@@ -47,10 +48,11 @@ test('the judge accepts every twin against 0.1.20 and counts violations', { skip
   const baseline = await archiveEngine(COMPARATOR, join(directory, 'engine'));
   for (const entry of cases) {
     const each = setOf(entry);
-    assert.deepEqual(judge(await baseline.analyze(each), await analyze(each), enteringLines(each.artifacts)), [], entry.id);
+    // #172: 0.1.20 scores under epic-heuristic-1; this checkout is re-scored under it, with the checks of #217 (0.1.32 on) read back as partial.
+    assert.deepEqual(judge(await baseline.analyze(each), asRubric1(asBefore217a(await analyze(each))), enteringLines(each.artifacts)), [], entry.id);
   }
   const set = twin('step-with-and-en');
-  const [before, after] = [await baseline.analyze(set), await analyze(set)];
+  const [before, after] = [await baseline.analyze(set), asRubric1(asBefore217a(await analyze(set)))];
   const entering = enteringLines(set.artifacts);
   const stray = { ...after.findings[0], evidence: [{ path: 'specs/001-demo/spec.md', line: 1, text: '# Lock' }] };
   assert.ok(judge(after, { ...after, findings: [...after.findings, stray] }, entering).some(v => v.startsWith('finding added')));
@@ -63,7 +65,7 @@ test('the judge accepts every twin against 0.1.20 and counts violations', { skip
   assert.deepEqual(judge(before, after, entering), []);
   // H52c-a allowances: each holds only for its own construct.
   const ns = twin('namespace-from-step-en');
-  const [nsBefore, nsAfter, nsEntering] = [await baseline.analyze(ns), await analyze(ns), enteringLines(ns.artifacts)];
+  const [nsBefore, nsAfter, nsEntering] = [await baseline.analyze(ns), asRubric1(asBefore217a(await analyze(ns))), enteringLines(ns.artifacts)];
   assert.deepEqual(judge(nsBefore, nsAfter, nsEntering), []);
   const foreign = { ...nsAfter.findings[0], evidence: [{ ...nsAfter.findings[0].evidence[0], text: '- [ ] T001 Wire OTHER-REQ-02.' }] };
   assert.ok(judge(nsBefore, { ...nsAfter, findings: [foreign] }, nsEntering).some(v => v.startsWith('finding added')));
@@ -72,10 +74,10 @@ test('the judge accepts every twin against 0.1.20 and counts violations', { skip
   const severity = { ...after, findings: after.findings.map((f, i) => i === 0 ? { ...f, severity: 'error' as const } : f) };
   assert.ok(judge(before, severity, entering).some(v => v.startsWith('finding added')));
   const conflict = twin('conflict-unchanged-en');
-  const [cBefore, cAfter] = [await baseline.analyze(conflict), await analyze(conflict)];
+  const [cBefore, cAfter] = [await baseline.analyze(conflict), asRubric1(asBefore217a(await analyze(conflict)))];
   assert.ok(judge(cBefore, { ...cAfter, findings: cAfter.findings.filter(f => f.practiceId !== 'I2.3') }, enteringLines(conflict.artifacts)).some(v => v.startsWith('finding removed I2.3')));
   const toPartial = twin('e14-missing-to-partial-en');
-  assert.deepEqual(judge(await baseline.analyze(toPartial), await analyze(toPartial), enteringLines(toPartial.artifacts)), []);
+  assert.deepEqual(judge(await baseline.analyze(toPartial), asRubric1(asBefore217a(await analyze(toPartial))), enteringLines(toPartial.artifacts)), []);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -86,4 +88,14 @@ test('a scenario step with an ID and a modal is an identified requirement that r
   ] });
   assert.deepEqual(a.findings.filter(f => f.practiceId === 'I1.2' || f.practiceId === 'I2.3').map(f => f.message), []);
   assert.deepEqual(a.traceability.map(e => [e.to, e.resolved]), [['FR-001', true]]);
+});
+
+// 98b (#98): across the 98b boundary the judge ignores the new fields; between two coded engines it compares them.
+test('the judge compares codes and schema when both assessments carry them', async () => {
+  const a = await analyze({ name: 'x', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n')] });
+  const renamed = { ...a, findings: a.findings.map(f => ({ ...f, code: f.code + '-renamed' })) };
+  assert.notDeepEqual(judge(a, renamed, []), []);
+  assert.notDeepEqual(judge(a, { ...a, schemaVersion: '2.0' as never }, []), []);
+  const legacy = { ...a, schemaVersion: '1.0' as never, findings: a.findings.map(({ code: _c, params: _p, ...f }) => f), practices: a.practices.map(({ reasonCode: _c, reasonParams: _p, ...p }) => p) } as never;
+  assert.deepEqual(judge(legacy, a, []), []);
 });

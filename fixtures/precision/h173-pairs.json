@@ -1,0 +1,1254 @@
+{
+  "version": 1,
+  "description": "H173 synthetic twins (#173): ID ranges cited by plan and tasks lines resolve every ID they cover. Constructed before the H173 candidate from the frozen design; not independent labels. construct: target pairs change under the candidate in both languages; control pairs are identical in both engines; limit pairs record a stated behavior. baseline records whether B173 meets the case. expected pins the listed practices, findings the complete findings (practice|path|line), and traceability the complete entries (to|resolved), in order.",
+  "cases": [
+    {
+      "id": "bare-en-dash-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3.",
+          "- FR-004: The system MUST log access 4."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001–004."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-002|true",
+        "FR-003|true",
+        "FR-004|true"
+      ],
+      "note": "A bare second number after an en dash (`FR-001–004`) cites every ID from the first to the last."
+    },
+    {
+      "id": "bare-en-dash-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3.",
+          "- RF-004: El sistema DEBE registrar el acceso 4."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001–004."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-002|true",
+        "RF-003|true",
+        "RF-004|true"
+      ],
+      "note": "A bare second number after an en dash (`FR-001–004`) cites every ID from the first to the last."
+    },
+    {
+      "id": "hyphen-prefixed-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001-FR-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-002|true",
+        "FR-003|true"
+      ],
+      "note": "Two IDs joined by a hyphen (`FR-001-FR-003`) are a range, not a namespace."
+    },
+    {
+      "id": "hyphen-prefixed-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001-RF-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-002|true",
+        "RF-003|true"
+      ],
+      "note": "Two IDs joined by a hyphen (`FR-001-FR-003`) are a range, not a namespace."
+    },
+    {
+      "id": "word-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001 to FR-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-002|true",
+        "FR-003|true"
+      ],
+      "note": "A range written with a word: `FR-001 to FR-003` in English, `RF-001 a RF-003` in Spanish."
+    },
+    {
+      "id": "word-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001 a RF-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-002|true",
+        "RF-003|true"
+      ],
+      "note": "A range written with a word: `FR-001 to FR-003` in English, `RF-001 a RF-003` in Spanish."
+    },
+    {
+      "id": "dots-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3.",
+          "- FR-004: The system MUST log access 4.",
+          "- FR-005: The system MUST log access 5."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001..FR-002.",
+          "- [ ] T002 Implement FR-003..005."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-002|true",
+        "FR-003|true",
+        "FR-004|true",
+        "FR-005|true"
+      ],
+      "note": "Two dots, with the second ID written in full or as a bare number of the same width."
+    },
+    {
+      "id": "dots-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3.",
+          "- RF-004: El sistema DEBE registrar el acceso 4.",
+          "- RF-005: El sistema DEBE registrar el acceso 5."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001..RF-002.",
+          "- [ ] T002 Implementar RF-003..005."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-002|true",
+        "RF-003|true",
+        "RF-004|true",
+        "RF-005|true"
+      ],
+      "note": "Two dots, with the second ID written in full or as a bare number of the same width."
+    },
+    {
+      "id": "lowercase-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement fr-001-fr-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-002|true",
+        "FR-003|true"
+      ],
+      "note": "IDs are read in any case, as elsewhere in the analysis; the entries are upper-cased."
+    },
+    {
+      "id": "lowercase-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar rf-001-rf-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-002|true",
+        "RF-003|true"
+      ],
+      "note": "IDs are read in any case, as elsewhere in the analysis; the entries are upper-cased."
+    },
+    {
+      "id": "undefined-inside-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001-FR-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "traceability": [
+        "FR-001|true",
+        "FR-002|false",
+        "FR-003|true"
+      ],
+      "note": "An ID inside the range that the spec does not define is an undefined reference."
+    },
+    {
+      "id": "undefined-inside-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001-RF-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "traceability": [
+        "RF-001|true",
+        "RF-002|false",
+        "RF-003|true"
+      ],
+      "note": "An ID inside the range that the spec does not define is an undefined reference."
+    },
+    {
+      "id": "modal-less-definitions-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system logs access 1.",
+          "- FR-002: The system logs access 2.",
+          "- FR-003: The system logs access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001 to FR-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-002|true",
+        "FR-003|true"
+      ],
+      "note": "Modal-less definitions (FR by mention; RF in defining position since H171b) resolve every ID of a cited range."
+    },
+    {
+      "id": "modal-less-definitions-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema registra el acceso 1.",
+          "- RF-002: El sistema registra el acceso 2.",
+          "- RF-003: El sistema registra el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001 a RF-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-002|true",
+        "RF-003|true"
+      ],
+      "note": "Modal-less definitions (FR by mention; RF in defining position since H171b) resolve every ID of a cited range."
+    },
+    {
+      "id": "other-spec-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement SPEC-002 FR-001-FR-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-002|false",
+        "FR-003|false"
+      ],
+      "note": "A range qualified by another SPEC-<n> cites that specification: its entries stay unresolved and give no error."
+    },
+    {
+      "id": "other-spec-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar SPEC-002 RF-001-RF-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-002|false",
+        "RF-003|false"
+      ],
+      "note": "A range qualified by another SPEC-<n> cites that specification: its entries stay unresolved and give no error."
+    },
+    {
+      "id": "nfr-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- NFR-001: The system MUST answer in 1 s.",
+          "- NFR-002: The system MUST answer in 2 s.",
+          "- NFR-003: The system MUST answer in 3 s."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement NFR-001–003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "NFR-001|true",
+        "NFR-002|true",
+        "NFR-003|true"
+      ],
+      "note": "The non-functional family: `NFR-001–003` and `RNF-001–003`."
+    },
+    {
+      "id": "nfr-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RNF-001: El sistema DEBE responder en 1 s.",
+          "- RNF-002: El sistema DEBE responder en 2 s.",
+          "- RNF-003: El sistema DEBE responder en 3 s."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RNF-001–003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RNF-001|true",
+        "RNF-002|true",
+        "RNF-003|true"
+      ],
+      "note": "The non-functional family: `NFR-001–003` and `RNF-001–003`."
+    },
+    {
+      "id": "reversed-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-003-FR-001."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-003|true",
+        "FR-001|true"
+      ],
+      "note": "A reversed range is not expanded: only the IDs written are cited."
+    },
+    {
+      "id": "reversed-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-003-RF-001."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-003|true",
+        "RF-001|true"
+      ],
+      "note": "A reversed range is not expanded: only the IDs written are cited."
+    },
+    {
+      "id": "oversized-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001-FR-201."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "traceability": [
+        "FR-001|true",
+        "FR-201|false"
+      ],
+      "note": "A range of 200 or more IDs is not expanded (the change report's cap)."
+    },
+    {
+      "id": "oversized-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001-RF-201."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "traceability": [
+        "RF-001|true",
+        "RF-201|false"
+      ],
+      "note": "A range of 200 or more IDs is not expanded (the change report's cap)."
+    },
+    {
+      "id": "bare-width-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001–04."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true"
+      ],
+      "note": "A bare second number of another width is not a range (`FR-001–04`): only the first ID is cited."
+    },
+    {
+      "id": "bare-width-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001–04."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true"
+      ],
+      "note": "A bare second number of another width is not a range (`FR-001–04`): only the first ID is cited."
+    },
+    {
+      "id": "number-after-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001 to 3 nodos."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true"
+      ],
+      "note": "A number after a word is not a range (`FR-001 to 3 nodes`)."
+    },
+    {
+      "id": "number-after-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001 a 3 nodos."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true"
+      ],
+      "note": "A number after a word is not a range (`FR-001 to 3 nodes`)."
+    },
+    {
+      "id": "mixed-family-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001 to NFR-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "traceability": [
+        "FR-001|true",
+        "NFR-003|false"
+      ],
+      "note": "Endpoints of two families are no range (`FR-001 to NFR-003`)."
+    },
+    {
+      "id": "mixed-family-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001 a RNF-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "traceability": [
+        "RF-001|true",
+        "RNF-003|false"
+      ],
+      "note": "Endpoints of two families are no range (`FR-001 to NFR-003`)."
+    },
+    {
+      "id": "list-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001 and FR-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-003|true"
+      ],
+      "note": "A list of IDs is not a range: the ID between them is not cited."
+    },
+    {
+      "id": "list-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001 y RF-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-003|true"
+      ],
+      "note": "A list of IDs is not a range: the ID between them is not cited."
+    },
+    {
+      "id": "namespaced-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST log access 1.",
+          "- FR-002: The system MUST log access 2.",
+          "- FR-003: The system MUST log access 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement VPC-FR-001 to VPC-FR-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "FR-001|true",
+        "FR-003|true"
+      ],
+      "note": "A namespaced range (`VPC-FR-001 to VPC-FR-003`) is not expanded: only the IDs written are cited."
+    },
+    {
+      "id": "namespaced-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001: El sistema DEBE registrar el acceso 1.",
+          "- RF-002: El sistema DEBE registrar el acceso 2.",
+          "- RF-003: El sistema DEBE registrar el acceso 3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar VPC-RF-001 a VPC-RF-003."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [],
+      "traceability": [
+        "RF-001|true",
+        "RF-003|true"
+      ],
+      "note": "A namespaced range (`VPC-FR-001 to VPC-FR-003`) is not expanded: only the IDs written are cited."
+    },
+    {
+      "id": "range-definition-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "One service component."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001 to FR-003: The system MUST log access."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-002."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "traceability": [
+        "FR-002|false"
+      ],
+      "note": "A range in a spec defines only the ID in defining position: a task citing an ID inside it is an undefined reference."
+    },
+    {
+      "id": "range-definition-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "Un componente de servicio."
+        ],
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requisitos",
+          "",
+          "- RF-001 a RF-003: El sistema DEBE registrar el acceso."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-002."
+        ]
+      },
+      "expected": {
+        "I2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "traceability": [
+        "RF-002|false"
+      ],
+      "note": "A range in a spec defines only the ID in defining position: a task citing an ID inside it is an undefined reference."
+    }
+  ]
+}

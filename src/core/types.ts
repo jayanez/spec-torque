@@ -3,13 +3,26 @@ export type Language = 'en' | 'es';
 export type Framework = 'spec-kit' | 'spec-kitty' | 'openspec' | 'kiro' | 'bmad' | 'zeespec' | 'generic';
 export type Status = 'supported' | 'partial' | 'missing' | 'unknown' | 'not_applicable';
 export interface Artifact { path: string; content: string; role: Role; framework: Framework; featureId: string; archived: boolean }
-export interface ArtifactSet { name: string; artifacts: Artifact[] }
+/** H189 (#189): where an active specification document that a scope does not read defines a requirement ID. */
+export interface OutsideDefinition { id: string; path: string; line: number }
+/** `outside`: the definitions of the work tree's other active specifications, when the set is a scope of it (H189). */
+/** H188 (#188): project decision markers and headings from `.spectorque.json` (`specs.decisions`); both lists are trimmed and at most 20 long. */
+export interface DecisionConfig { markers: string[]; headings: string[] }
+/** `decisions`: the project's decision markers and headings, when the set is read from a work tree that declares them (H188). */
+export interface ArtifactSet { name: string; artifacts: Artifact[]; outside?: OutsideDefinition[]; decisions?: DecisionConfig }
 export interface Evidence { path: string; line: number; text: string }
-export interface Finding { id: string; practiceId: string; dimension: string; severity: 'error' | 'warning' | 'info'; message: string; suggestion: string; evidence: Evidence[]; source: 'rule' }
-export interface PracticeResult { id: string; dimension: string; title: string; status: Status; evidence: Evidence[]; reason: string; suggestion: string }
+/** Values interpolated into a coded message; `roles` is the only list parameter. */
+export type MessageParams = Record<string, string | number | readonly Role[]>;
+/**
+ * `code` and `params` (98b, #98) identify the message: `message` and `suggestion` are its canonical English rendering.
+ * A finding code is `<practiceId>.<slug>`; codes are a public, versioned contract (see docs/architecture.md).
+ */
+export interface Finding { id: string; practiceId: string; dimension: string; severity: 'error' | 'warning' | 'info'; code: string; params: MessageParams; message: string; suggestion: string; evidence: Evidence[]; source: 'rule' }
+/** `reasonCode` and `reasonParams` (98b) identify `reason`; `suggestion` is the practice's `fix.<id>` text. */
+export interface PracticeResult { id: string; dimension: string; title: string; status: Status; evidence: Evidence[]; reasonCode: string; reasonParams: MessageParams; reason: string; suggestion: string }
 export interface DimensionResult { id: string; title: string; category: string; score: number | null; evaluated: number; applicable: number }
 export interface Assessment {
-  schemaVersion: '1.0'; engineVersion: string; rubricVersion: string; id: string; createdAt: string; name: string;
+  schemaVersion: '1.1'; engineVersion: string; rubricVersion: string; id: string; createdAt: string; name: string;
   artifacts: (Omit<Artifact, 'content'> & { hash: string })[];
   practices: PracticeResult[]; findings: Finding[]; dimensions: DimensionResult[];
   summary: { score: number | null; maximum: 30; reachable: number | null; assessedDimensions: number; supported: number; partial: number; missing: number; unknown: number; notApplicable: number };
@@ -21,8 +34,51 @@ export interface PatchProposal {
   source: 'human' | 'host' | 'provider' | 'rule';
 }
 export interface BuilderAnswers {
-  name: string; purpose: string; actors: string; behavior: string; success: string;
+  /** One behavior per line, or one per array item (#191): each becomes its own requirement. */
+  name: string; purpose: string; actors: string; behavior: string | readonly string[]; success: string;
   exclusions: string; dependencies: string; failures: string; privacy: string;
   language: Language;
+  /** The user's own open questions, one per line (#191). */
+  questions?: string;
+  /** A feature ID to draft against: the draft follows its convention and goes into a new sibling folder (#191). */
+  feature?: string;
 }
 export interface AnalyzeOptions { notApplicable?: Record<string, string> }
+
+/** Change report (#130): a scope of the work tree compared with a base revision. See docs/architecture.md, public contracts. */
+export type DefinitionChangeKind = 'added' | 'removed' | 'modified';
+/** One side of a definition: where it starts and the lines it owns, the defining line first. */
+export interface DefinitionSide { path: string; line: number; text: string[] }
+export interface DefinitionChange { id: string; feature: string; kind: DefinitionChangeKind; base: DefinitionSide | null; head: DefinitionSide | null }
+export type CitationForm = 'direct' | 'range' | 'qualified';
+export interface Citation { id: string; feature: string; form: CitationForm }
+/** An unchanged work-tree line that cites a changed ID: a yes/no question for a person or the host model. */
+export interface ChangeCheck { path: string; line: number; text: string; cites: Citation[] }
+/**
+ * `all`: the whole work tree (the default when each side fits one read). `changed`: only the features changed since the
+ * base (the default otherwise). `feature` and `paths`: the caller's choice. `features` lists the features read on either side.
+ */
+export interface ChangeScope { mode: 'all' | 'changed' | 'feature' | 'paths'; features: string[]; paths: string[] | null }
+export interface ChangeReport {
+  schemaVersion: '1.0';
+  base: { requested: string; commit: string; assessment: string };
+  head: { assessment: string; uncommitted: boolean };
+  engineVersion: string; rubricVersion: string;
+  scope: ChangeScope;
+  definitions: DefinitionChange[];
+  checks: ChangeCheck[];
+  outOfScope: ChangeCheck[];
+  findings: { added: Finding[]; removed: Finding[] };
+  lines: { total: number; changed: number; impacted: number };
+  limit: string;
+}
+/** What git knows about a comparison, passed to the pure core as plain data. */
+export interface ChangeContext {
+  base: { requested: string; commit: string };
+  uncommitted: boolean;
+  scope: ChangeScope;
+  /** Features outside the scope with a changed document since the base (from paths only; nothing read). */
+  changedOutside: string[];
+  /** Features that a `paths` scope reads only in part; the limit names them. */
+  partial: string[];
+}

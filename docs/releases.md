@@ -1,20 +1,25 @@
 # Releases and installation
 
-SpecTorque 0.3.2 is the current **prerelease**. It is published to npm under the `next` dist-tag, to the VS Code Marketplace as a pre-release (Open VSX follows once the `jayanez` namespace is approved), and as a GitHub pre-release, until the [stable candidate gate](pilot-operations.md#stable-candidate-gate) passes. Earlier previews remain available: [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.4.0 is the current **stable** release. npm dist-tag `latest` points to 0.4.0; the GitHub release, the VS Code Marketplace listing and the first Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
 | Host | Package | Install |
 |---|---|---|
-| CLI, browser workbench, any MCP client | `spectorque` | `npx -y spectorque@<version> serve --root .` or `npx -y spectorque@<version> mcp` |
+| CLI, browser workbench, any MCP client | `spectorque` | `npx -y spectorque@latest serve --root .` or `npx -y spectorque@latest mcp` |
 | Claude Code (CLI and Desktop) | `spectorque-claude` through `.claude-plugin/marketplace.json` | `claude plugin marketplace add jayanez/spec-torque`, then `claude plugin install spectorque@spectorque` |
 | Codex (CLI and Desktop) | `spectorque-codex` through `.agents/plugins/marketplace.json` | `codex plugin marketplace add jayanez/spec-torque`, then `codex plugin add spectorque@spectorque` and [bind a worktree](../integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` |
-| OpenCode | `opencode-spectorque` | Add `"opencode-spectorque@<version>"` to `plugins` in `~/.config/opencode/cli.json` |
-| Pi and ThinkRail | `pi-spectorque` | `pi install npm:pi-spectorque@<version>` |
-| VS Code | `jayanez.spectorque` | Marketplace, *Switch to Pre-Release*; or `code --install-extension jayanez.spectorque --pre-release` |
-| Cursor, Windsurf, VSCodium | `spectorque-<version>.vsix` from the GitHub release; `jayanez/spectorque` on Open VSX once the namespace is approved | *Install from VSIX…* (installable, not yet qualified) |
+| OpenCode | `opencode-spectorque` | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` |
+| Pi | `pi-spectorque` | `pi install npm:pi-spectorque` |
+| ThinkRail | `pi-spectorque` | Install by npm package name in ThinkRail. See the [ThinkRail guide](integrations.md#thinkrail). |
+| VS Code | `jayanez.spectorque` | Marketplace, *Install*; or `code --install-extension jayanez.spectorque` |
+| Cursor, Windsurf, VSCodium | `jayanez.spectorque` on Open VSX, or `spectorque-<version>.vsix` from the GitHub release | The editor's extension view, or *Install from VSIX…* (installable, not yet qualified) |
 
-`<version>` is the release you install, `0.3.2` for this prerelease. The two catalogs pin the npm version they install, so a catalog update is the upgrade path for Claude Code and Codex.
+The Claude Code and Codex catalogs pin their npm package versions. Update those catalogs to upgrade the plugins.
+
+### Install an exact npm version
+
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. For example, `npx -y spectorque@0.4.0 mcp` selects 0.4.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 
@@ -40,20 +45,44 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 
 **Product numbering (SemVer).** Before 1.0, a minor version marks a new public surface or distribution route (0.3.0 added the marketplaces). A patch version covers fixes, presentation changes and engine rule refinements. Versions bumped on `develop` without a tag are internal; the changelog groups them under the next released version (0.2.1–0.2.9 shipped in 0.3.0). The Marketplace accepts only `major.minor.patch`, so prereleases do not use a `-pre` suffix; the channel marks them instead.
 
-**Engine and rubric versions are independent.** `ENGINE_VERSION` in `src/core/analyze.ts` gets a patch bump for every rule change that can alter findings or scores, with its decision recorded in [precision decisions](precision-decisions.md). `RUBRIC_VERSION` (`epic-heuristic-1`) changes only when the practice catalog or scoring policy changes. Both appear in the workbench header, in every host panel and in each exported assessment, so a report always names the rules that produced it. The README engine badge is checked against `ENGINE_VERSION`. The constitution version and the Codex desktop probe version are also separate.
+**Engine and rubric versions are independent.** `ENGINE_VERSION` in `src/core/analyze.ts` gets a patch bump for every rule change that can alter findings, scores or change reports (`src/core/changes.ts`), with its decision recorded in [precision decisions](precision-decisions.md). `RUBRIC_VERSION` (`epic-heuristic-1`) changes only when the practice catalog or scoring policy changes. Both appear in the workbench header, in every host panel and in each exported assessment, so a report always names the rules that produced it. The README engine badge is checked against `ENGINE_VERSION`. The constitution version and the Codex desktop probe version are also separate.
 
-**Channels.** Until a gate in [pilot operations](pilot-operations.md) passes, a release is a prerelease: npm dist-tag `next`, VS Code Marketplace and Open VSX pre-release, GitHub pre-release. Promotion to stable moves npm with `npm dist-tag add <package>@<version> latest` without republishing; the VS Code Marketplace needs a new version number for a stable listing of the same code.
+**Channels.** npm can publish a candidate under `next` and promote that same package version to `latest` without republishing. Follow the [pilot gates](pilot-operations.md#stable-candidate-gate) and the [npm promotion workflow](../.github/workflows/promote-npm.yml). Moving an npm tag does not change the GitHub or editor marketplace listings; the VS Code Marketplace needs a new version number for a stable listing of the same code.
 
 **Release steps.**
 
 1. Change the root version, run `npm run version:sync`, add a `## <version>` section to the [changelog](../CHANGELOG.md) with the engine and rubric versions, and set `date-released` in `CITATION.cff`.
 2. Merge through review with `npm run check` green.
 3. The maintainer tags `v<version>` on the merged commit. The tag, publication and issue closure each need maintainer authorization.
-4. [`release.yml`](../.github/workflows/release.yml) checks that the tag matches the version, builds every package, archive and the VSIX, writes `SHA256SUMS`, publishes to npm with provenance, publishes the VSIX to both editor registries, publishes `server.json` to the MCP Registry and creates the GitHub release. A manual run is a dry run by default. Account setup is in [publishing](publishing.md).
+4. [`release.yml`](../.github/workflows/release.yml) checks that the tag matches the version, builds every package, archive and the VSIX, writes `SHA256SUMS`, publishes to npm with provenance, publishes the VSIX to both editor registries (Open VSX in a separate job that does not block the GitHub release), publishes `server.json` to the MCP Registry and creates the GitHub release. A manual run is a dry run by default. From 0.4.0 a pushed tag publishes the stable channel (`latest`) in one run; a pilot candidate on `next` is a manual run with `channel` `next` on its release branch, without a tag ([publishing](publishing.md#each-later-release)). Account setup is in [publishing](publishing.md).
 
 For Codex upgrades, regenerate the project MCP block and workbench environment action so they use the new installed path. [Codex update and removal](../integrations/codex/README.md#update-and-remove)
 
 **Current and historical documents.** Install instructions in the README, this page, [integrations](integrations.md), the [Spanish guide](es.md) and the host READMEs describe the current version and are updated every release; `tests/docs.test.ts` rejects a stale product version there. Qualification records ([compatibility](compatibility.md), [host qualification](host-common-qualification.md), [Codex Desktop probe](codex-desktop-probe.md), the precision pages and past changelog entries) are evidence for the exact version they name. They are never rewritten; a new observation adds a row.
+
+## Channels sweep
+
+The [channels sweep](../.github/workflows/channels-sweep.yml) is a read-only check of every place a release is listed. It runs daily, on demand (*Actions → channels sweep → Run workflow*, optionally with the version to compare against) and on pull requests that touch it. It publishes nothing, moves no tag, writes no issue comment, holds only `contents: read` and uses no secret or token; its two GitHub reads are unauthenticated (60 requests an hour per runner address). If GitHub ever answers 403 for that reason the run fails as `unreachable` (the detail says when the rate limit resets), never as a pass; then pass a token through `GH_TOKEN` or `GITHUB_TOKEN`, which the script sends to `api.github.com` only. The job summary tables each channel and the `channels-sweep` artifact keeps the same data as JSON (`schema: 1`). Run it locally with `node scripts/channels-sweep.mts --json sweep.json --summary sweep.md`.
+
+| Channel | Endpoint read | What it reports |
+|---|---|---|
+| npm | `registry.npmjs.org/-/package/<name>/dist-tags` for the five packages | `latest` and `next` of each |
+| MCP Registry | `registry.modelcontextprotocol.io/v0/servers/io.github.jayanez%2Fspectorque/versions` | Every version, its status and the one marked latest |
+| GitHub releases | `api.github.com/repos/jayanez/spec-torque/releases` and `/releases/latest` | The pre-release flag of each release and the latest stable one (`/releases/latest` returns none while only pre-releases exist) |
+| VS Code Marketplace | The public gallery `extensionquery` for `jayanez.spectorque` | Each version and whether it carries the `Microsoft.VisualStudio.Code.PreRelease` property |
+| Open VSX | `open-vsx.org/api/jayanez/spectorque` and `/api/jayanez` | The latest version, its pre-release flag and whether the namespace is verified |
+
+Each channel ends in one of four states. `ok` means the answer was read. `absent` means the registry answered, with a JSON body, that the package, server or extension does not exist (the Marketplace gallery answers 200 with an empty list instead). `unreachable` means no usable answer arrived: a network error, a timeout, HTTP 5xx or 429 after three tries, or an HTTP status such as 403 that is not a clear 404. `unexpected` means an answer arrived but not in the shape the sweep reads, or contradicts itself: an HTML 404 page, all five npm packages answering 404, a repository without its own releases, `/releases/latest` disagreeing with the list, a Marketplace version without its property list, or a registry answer that names another server, extension or namespace. An `unreachable` or `unexpected` channel makes the run exit with code 2 and fail, after the summary and artifact are written, so an outage or a changed API is never a silent pass.
+
+Drift is informational and never fails the run. The sweep lists these codes in the summary:
+
+- `npm-latest-differs-from-repo`, `npm-packages-disagree`, `npm-package-absent` and `npm-reference-missing` (npm `spectorque` could not be read, so the other channels were not compared with it): npm `latest` is not the repository version (or the version given on demand), the five packages do not share one `latest`, or one is not published.
+- `mcp-server-absent`, `mcp-latest-not-active`, `mcp-latest-differs-from-npm` and `mcp-versions-truncated` (the registry has more versions than the page read).
+- `github-no-stable-release`, `github-stable-differs-from-npm`, `github-release-missing-for-npm` and `github-releases-truncated` (100 or more releases: one page is read).
+- `vscode-no-stable-listing`, `vscode-stable-differs-from-npm`, `vscode-extension-absent` and `vscode-versions-truncated`: every Marketplace version is a pre-release, the stable one lags npm, the extension is not listed, or the gallery truncated the version list.
+- `openvsx-extension-absent`, `openvsx-newest-is-prerelease`, `openvsx-latest-differs-from-npm` and `openvsx-namespace-unverified`. Open VSX answers with the newest version, pre-releases included, so a pre-release newest version means a stable listing is not confirmed, not that none exists.
+
+Other channels are compared with the npm `latest` of `spectorque`. A scheduled workflow stops after 60 days without repository activity; start it again from the Actions tab if that happens. Run the sweep after each release to confirm it landed on every channel. The sweep sees only public listings: it cannot tell whether a trusted publisher is registered or whether an environment approval is pending.
 
 ## Build a candidate
 
@@ -66,11 +95,14 @@ npm run package:integrations
 npm audit --audit-level=moderate
 npm run pack:hosts
 npm run package:claude
+npm run verify:claude-package
 npm run package:opencode
 npm run package:codex
 npm run verify:codex-package
+npm run package:codex-skills
+npm run verify:codex-skills
 npm run package:pi
-node scripts/package-vscode.mjs --pre-release
+node scripts/package-vscode.mjs
 VERSION="$(node -p "require('./package.json').version")"
 mkdir -p "$OUT"
 cp artifacts/npm/*.tgz artifacts/spectorque-*-"$VERSION".zip artifacts/spectorque-"$VERSION".vsix "$OUT/"

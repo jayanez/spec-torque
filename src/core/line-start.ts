@@ -11,17 +11,47 @@
 // H3a (#83): an ID defines a requirement only in a defining position: first on the line after an
 // optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
 // IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
-const definingPrefix = /^\s*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*/i;
-const leadingId = /(?:FR|NFR|REQ|R)-\d+(?!\.\d)\b/iy;
+const definingPrefix = /^\s*(#{1,6}[ \t]+)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:\*\*|__|`)?[ \t]*/i;
+/** The requirement ID families the analysis reads (H171 adds the Spanish RF and RNF). Admission reads FR, NFR and REQ anywhere on a line, and RF and RNF only as a definition (H171b, analyze.ts). */
+export const spanishFamilies = 'RF|RNF';
+export const idFamilies = `FR|NFR|REQ|R|${spanishFamilies}`;
+/** Whether an ID, or the start of one, is a Spanish RF or RNF ID. */
+export const isSpanishId = (id: string) => /^RN?F-/i.test(id);
+/** A requirement ID of any family, wherever it stands on a line: references and definitions (analyze.ts), and the builder's references (#191). */
+export const requirementId = new RegExp(String.raw`\b(?:${idFamilies})-\d+\b`, 'gi');
+const leadingId = new RegExp(String.raw`(?:${idFamilies})-\d+(?!\.\d)\b`, 'iy');
+
+/**
+ * Where a line's defining position starts, after its leading markup, and whether that markup holds a heading marker.
+ * Shared by the analysis (`definingId` below) and the change report (changes.ts), which read different ID grammars
+ * there. When the ID after the markup fails, giving back a heading marker cannot help, as above, so the heading flag
+ * is the one the single regexes captured.
+ */
+export function definingPosition(text: string): { at: number; heading: boolean } {
+  const prefix = definingPrefix.exec(text)!;
+  return { at: prefix[0].length, heading: prefix[1] !== undefined };
+}
 
 /** The requirement ID in a line's defining position, as written, or undefined when there is none. */
 export function definingId(text: string): string | undefined {
-  leadingId.lastIndex = definingPrefix.exec(text)![0].length;
+  leadingId.lastIndex = definingPosition(text).at;
   return leadingId.exec(text)?.[0];
 }
 
 /** The requirement ID a line defines, upper-cased. */
 export const definedId = (text: string) => definingId(text)?.toUpperCase();
+
+/**
+ * H171b (#171): the RF or RNF ID a line defines, upper-cased, when a word of three or more letters follows it once every
+ * requirement ID is removed. A list of IDs (`RF-001, RF-002`), a trace (`RF-001 → T003`) or a bare label is no definition.
+ */
+export function spanishDefinition(text: string): string | undefined {
+  leadingId.lastIndex = definingPosition(text).at;
+  const id = leadingId.exec(text)?.[0];
+  if (!id || !isSpanishId(id)) return undefined;
+  const rest = text.slice(leadingId.lastIndex).replace(requirementId, ' ');
+  return /\p{L}{3,}/u.test(rest) ? id.toUpperCase() : undefined;
+}
 
 // H104a (#104): quote, list, checkbox and bold markup before a role subject.
 const markupPrefix = /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?\s*/iu;

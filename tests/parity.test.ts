@@ -6,9 +6,8 @@ import { promisify } from 'node:util';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { analyze, classifyArtifact } from '../src/core.js';
-import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, featureLabel, findingCard, summaryLine, dimensionsLine, titleLine, workbenchLine, DISCLAIMER, LABELS, replacementLabel } from '../src/integration.js';
-import * as pane from '../integrations/claude/hooks/text.js';
+import { analyze, classifyArtifact, selectFeature } from '../src/core.js';
+import { hostIndex, readScope, scopeRequest, listFeatures, scopeChoices, scopeLabel, scopeValue, choiceScope, scopeArgs, workbenchScope, openWorkbench, findingFilters, findingMatches, matchFeatures, presentation, LABELS } from '../src/integration.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
 import { startServer } from '../src/node/server.js';
 import { serveArgs } from '../integrations/vscode/src/scope-items.js';
@@ -59,6 +58,8 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
     assert.deepEqual(features, ['specs/001-booking', 'specs/002-payments', 'docs/notes']);
     assert.deepEqual(listFeatures(index.entries).map(f => f.id), features);
     const expected: any = withoutTime(await analyze(await readScope(index, scopeRequest({ kind: 'feature', id: feature }))) as any);
+    // 98b (#98): codes and params are part of what every host must agree on.
+    assert.ok(expected.practices.length && expected.findings.every((f: { code?: string }) => f.code) && expected.practices.every((p: { reasonCode?: string }) => p.reasonCode));
     assert.ok(expected.artifacts.some((a: { path: string }) => a.path === 'AGENTS.md'));
 
     // The Claude pane and scripts use the CLI.
@@ -89,6 +90,81 @@ test('CLI, MCP, the workbench, Codex and the in-process adapters agree on featur
       const set = await (await fetch(url + '/api/workspace?feature=' + encodeURIComponent(feature), { headers })).json();
       assert.deepEqual(withoutTime(await analyze(set) as any), expected);
     } finally { server.close(); server.closeAllConnections(); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('H176 (#176): every host lists and accepts the same generic and declared specification features', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-parity-h176-'));
+  try {
+    await git(root, 'init', '-q');
+    await put(root, '.spectorque.json', JSON.stringify({ specs: { folders: ['docs/requisitos'] } }));
+    await put(root, 'AGENTS.md', '# Agents\nThe agent MUST run tests quickly and commit.\n');
+    await put(root, 'docs/specs/platform/limits.md', '# Limits\n\n- The system MUST answer within 2 seconds.\n');
+    await put(root, 'docs/specs/platform/deep/paging.md', '# Paging\n\n- The system MUST page results.\n');
+    await put(root, 'docs/specs/search/spec.md', '# Search\n\n- El sistema debe buscar.\n');
+    await put(root, 'docs/requisitos/pagos/cobro.md', '# Cobro\n\n- El sistema DEBE cobrar en 5 segundos.\n');
+    await put(root, 'specs/001-booking/spec.md', '# Booking\n\n- FR-001: The system MUST book.\n');
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'fixture');
+    const feature = 'docs/specs/platform';
+
+    const index = await hostIndex(root);
+    const features = index.features.map(f => f.id);
+    assert.deepEqual(features, ['specs/001-booking', 'docs/requisitos/pagos', 'docs/specs/platform', 'docs/specs/search']);
+    assert.deepEqual(listFeatures(index.entries).map(f => f.id), features);
+    const expected: any = withoutTime(await analyze(await readScope(index, scopeRequest({ kind: 'feature', id: feature }))) as any);
+    assert.deepEqual(expected.artifacts.map((a: { path: string }) => a.path), ['AGENTS.md', 'docs/specs/platform/deep/paging.md', 'docs/specs/platform/limits.md']);
+    assert.ok(!expected.findings.some((f: { evidence: { path: string }[] }) => f.evidence[0].path === 'AGENTS.md'));
+
+    const cliFeatures = JSON.parse((await exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'features', '--json'], { cwd: root })).stdout);
+    assert.deepEqual(cliFeatures.features.map((f: { id: string }) => f.id), features);
+    assert.deepEqual(withoutTime(JSON.parse((await exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'analyze', '--feature', feature, '--json'], { cwd: root })).stdout)), expected);
+    const mcp = await mcpAnalyze(root, { feature });
+    assert.deepEqual(mcp.features, features);
+    assert.deepEqual(withoutTime(mcp.assessment), expected);
+    const codex = await (await bindWorkspace(root)).assess(feature);
+    assert.deepEqual(codex.features, features);
+    assert.deepEqual(withoutTime(codex.assessment as any), expected);
+    const { server, url } = await startServer(root, 0, { feature });
+    try {
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const headers = { 'X-SpecTorque-Token': token };
+      assert.deepEqual((await (await fetch(url + '/api/features', { headers })).json()).features.map((f: { id: string }) => f.id), features);
+      assert.deepEqual(withoutTime(await analyze(await (await fetch(url + '/api/workspace?feature=' + encodeURIComponent(feature), { headers })).json()) as any), expected);
+    } finally { server.close(); server.closeAllConnections(); }
+    // hasFeature: an ID outside the list is rejected the same way everywhere.
+    await assert.rejects(exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'analyze', '--feature', 'docs/specs', '--json'], { cwd: root }), /Unknown feature: docs\/specs/);
+    await assert.rejects(startServer(root, 0, { feature: 'docs/specs' }), /Unknown feature: docs\/specs/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('H189 (#189): every host reports a reference defined outside the feature scope at the same location', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-parity-h189-'));
+  try {
+    await git(root, 'init', '-q');
+    await put(root, 'specs/001-checkout/spec.md', '# Checkout\n\n- FR-001: The system MUST log every access.\n');
+    await put(root, 'specs/001-checkout/plan.md', '# Plan\n\n- Reuse the limiter of FR-032.\n');
+    await put(root, 'specs/002-platform/spec.md', '# Platform\n\n- FR-032: The system MUST limit requests per client.\n');
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'fixture');
+    const feature = 'specs/001-checkout';
+    const index = await hostIndex(root);
+    const expected: any = withoutTime(await analyze(await readScope(index, scopeRequest({ kind: 'feature', id: feature }))) as any);
+    assert.deepEqual(expected.findings.filter((f: { practiceId: string }) => f.practiceId === 'I2.3').map((f: { code: string; params: unknown }) => [f.code, f.params]),
+      [['I2.3.defined-outside-scope', { id: 'FR-032', path: 'specs/002-platform/spec.md', line: 3 }]]);
+    const cli = (...args: string[]) => exec(process.execPath, ['--import', tsx, resolve('src/cli.ts'), ...args], { cwd: root });
+    assert.deepEqual(withoutTime(JSON.parse((await cli('analyze', '--feature', feature, '--json')).stdout)), expected);
+    assert.deepEqual(withoutTime((await mcpAnalyze(root, { feature })).assessment), expected);
+    assert.deepEqual(withoutTime((await (await bindWorkspace(root)).assess(feature)).assessment as any), expected);
+    // GitHub mode and the in-browser workbench select the feature from a whole set.
+    const whole = await readScope(await hostIndex(root));
+    assert.deepEqual(withoutTime(await analyze(selectFeature(whole, feature)) as any), expected);
+    const { server, url } = await startServer(root, 0, { feature });
+    try {
+      const token = (await (await fetch(url + '/api/session')).json()).token;
+      const set = await (await fetch(url + '/api/workspace?feature=' + encodeURIComponent(feature), { headers: { 'X-SpecTorque-Token': token } })).json();
+      assert.deepEqual(withoutTime(await analyze(set) as any), expected);
+    } finally { server.close(); server.closeAllConnections(); }
+    // Discovery lists the scope's documents only.
+    assert.deepEqual(Object.keys(JSON.parse((await cli('discover', '--feature', feature, '--json')).stdout)), ['name', 'artifacts']);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -156,13 +232,11 @@ test('"Changed on this branch" reads the same documents in VS Code, Codex and ev
 
     // The Claude pane, VS Code and OpenCode open the workbench on the same part of a scope.
     for (const scope of [{ kind: 'all' }, { kind: 'feature', id: 'specs/001-booking' }, { kind: 'path', path: 'specs' }, { kind: 'changed' }, { kind: 'changed', base: 'main' }] as const) {
-      assert.deepEqual(pane.workbenchScope(scope), workbenchScope(scope));
-      assert.deepEqual(pane.scopeArgs(scope), scopeArgs(scope));
-      assert.deepEqual(['serve', '--root', root, '--port', '0', ...pane.scopeArgs(pane.workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
+      assert.deepEqual(['serve', '--root', root, '--port', '0', ...scopeArgs(workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
     }
 
     // The Claude pane starts the workbench process with the arguments for its changed scope.
-    const child = spawn(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'serve', '--root', root, '--port', '0', ...pane.scopeArgs(pane.workbenchScope({ kind: 'changed' }))], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['--import', tsx, resolve('src/cli.ts'), 'serve', '--root', root, '--port', '0', ...scopeArgs(workbenchScope({ kind: 'changed' }))], { stdio: ['ignore', 'pipe', 'pipe'] });
     try {
       const url = await new Promise<string>((done, fail) => {
         let text = '';
@@ -229,33 +303,26 @@ test('serve --feature rejects an unknown feature at start, and the workbench nev
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('the Claude pane text matches the shared presentation helpers', async () => {
+// The pane renders with the shared presentation and scope helpers themselves (dist/presentation.js, #166).
+test('shared host selectors: finding filters, scope values and choices', async () => {
   const set = { name: 'Parity', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] };
   const assessment = await analyze(set);
-  assert.ok(assessment.findings.length >= 2);
-  for (const at of [0, assessment.findings.length - 1]) assert.deepEqual(pane.findingCard(assessment, at), findingCard(assessment, at));
-  assert.equal(pane.summaryLine(assessment), summaryLine(assessment));
-  const scored = { ...assessment, summary: { ...assessment.summary, score: 12 } };
-  assert.equal(pane.summaryLine(scored), summaryLine(scored));
-  assert.match(pane.summaryLine(scored), /^12\/30 \(highest reachable 20\) · /);
-  assert.equal(pane.dimensionsLine(assessment), dimensionsLine(assessment));
-  assert.equal(pane.titleLine('0.2.2', assessment.name), titleLine('0.2.2', assessment.name));
-  assert.equal(pane.DISCLAIMER, DISCLAIMER);
-  assert.equal(pane.replacementLabel(5), replacementLabel(5));
-  for (const url of ['http://127.0.0.1:4321', 'http://localhost:4321/']) {
-    assert.equal(pane.workbenchLine(url, 'specs/001-a'), workbenchLine(url, 'specs/001-a'));
-    assert.equal(pane.workbenchLine(url), workbenchLine(url));
+  // The finding filter (#190): every option selects the findings its count names.
+  const mixed = { ...assessment, findings: [...assessment.findings, { ...assessment.findings[0], practiceId: 'A0.1', severity: 'error' as const, evidence: [{ path: 'specs/002-b/spec.md', line: 2, text: 'x' }] }] };
+  assert.equal(findingFilters(mixed)[0].value, 'all');
+  assert.ok(findingFilters(mixed).some(o => o.value === 's:error'));
+  for (const { value } of findingFilters(mixed)) {
+    const picked = mixed.findings.filter(f => findingMatches(f, value));
+    assert.equal(picked.length, Number(/\((\d+)\)$/.exec(findingFilters(mixed).find(o => o.value === value)!.label)![1]));
   }
-  for (const feature of [{ id: 'specs/001-a', layout: true }, { id: 'docs/notes', layout: false }]) assert.equal(pane.featureLabel(feature), featureLabel(feature));
-  assert.equal(pane.ALL, LABELS.allDocuments);
-  assert.equal(pane.CHANGED, LABELS.changed);
-  for (const scope of [undefined, { kind: 'all' }, { kind: 'feature', id: 'specs/001-a' }, { kind: 'path', path: 'docs' }, { kind: 'changed' }, { kind: 'changed', base: 'develop' }] as const) {
-    assert.equal(pane.scopeLabel(scope), scopeLabel(scope));
-    // The pane's Select values round-trip exactly like the shared host selectors.
-    assert.equal(pane.scopeValue(scope) ?? '', scopeValue(scope));
-    if (scope) assert.deepEqual(pane.valueScope(pane.scopeValue(scope)!), choiceScope(scopeValue(scope)));
+  // Select values round-trip to their scope.
+  for (const scope of [{ kind: 'all' }, { kind: 'feature', id: 'specs/001-a' }, { kind: 'path', path: 'docs' }, { kind: 'changed' }, { kind: 'changed', base: 'develop' }] as const) {
+    assert.deepEqual(choiceScope(scopeValue(scope)), scope);
   }
   // Host selectors use the same labels as the pane.
   const index = { root: '/r', name: 'r', mode: 'git' as const, focus: null, entries: [], features: [{ id: 'specs/001-a', framework: 'spec-kit' as const, layout: true, artifacts: 1 }, { id: 'docs/notes', framework: 'generic' as const, layout: false, artifacts: 1 }] };
-  assert.deepEqual(scopeChoices(index).map(c => c.title), [pane.ALL, pane.CHANGED, 'specs/001-a', 'Other · docs/notes']);
+  assert.deepEqual(scopeChoices(index).map(c => c.title), [LABELS.allDocuments, LABELS.changed, 'specs/001-a', 'Other · docs/notes']);
+  // A filtered selector keeps its scope entries and lists only the matching features, ignoring case and spaces.
+  assert.deepEqual(scopeChoices(index, undefined, ' NOTES ').map(c => c.title), [LABELS.allDocuments, LABELS.changed, 'Other · docs/notes']);
+  assert.deepEqual(matchFeatures(index.features, '').map(f => f.id), ['specs/001-a', 'docs/notes']);
 });

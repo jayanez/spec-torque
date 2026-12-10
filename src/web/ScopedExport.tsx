@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { t } from '../core/i18n.js';
+import type { Credit } from '../core/confirmation.js';
 import type { Assessment, Language } from '../core/types.js';
 import { api, connectLocal, download, downloadZip, WorkbenchUnavailableError } from './api.js';
 import { errorText, InterfaceError, type ErrorMessage } from './errors.js';
@@ -19,9 +20,9 @@ export function ScopedExport() {
     try {
       const selection = pasted(source, 'ui.scopedExport.invalid') as { revision: string };
       if (!await connectLocal()) throw new WorkbenchUnavailableError();
-      const value = await api<{ assessment?: Assessment; archive?: string }>('scoped-export', { selection, format });
+      const value = await api<{ assessment?: Assessment; credit?: Credit; archive?: string }>('scoped-export', { selection, format });
       const name = 'spectorque-' + selection.revision.slice(0, 12);
-      if (value.assessment) download(name + '.json', JSON.stringify(value.assessment, null, 2), 'application/json');
+      if (value.assessment) download(name + '.json', JSON.stringify(value.credit ? { ...value.assessment, credit: value.credit } : value.assessment, null, 2), 'application/json');
       else if (typeof value.archive === 'string') downloadZip(name + '.zip', value.archive);
       else {
         console.error('SpecTorque: unexpected scoped-export response', value);

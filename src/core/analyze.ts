@@ -1,12 +1,21 @@
-import { contentHash, lineScope, type LineScope } from './artifacts.js';
+import { byCodePoint, contentHash, inFeatureScope, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
-import { afterMarkup, definedId, definingId } from './line-start.js';
+import { decisionMatcher, type DecisionMatcher } from './decisions.js';
+import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, requirementId, spanishDefinition, spanishFamilies } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
-import { isOwnSpec, namespaceOf, qualifierOf, textBefore } from './references.js';
-import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, PracticeResult, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.21';
-export const RUBRIC_VERSION = 'epic-heuristic-1';
-const requirementId = /\b(?:FR|NFR|REQ|R)-\d+\b/gi;
+import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
+import { render, type FindingCode, type ReasonCode } from './i18n.js';
+import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
+export const ENGINE_VERSION = '0.1.37';
+export const RUBRIC_VERSION = 'epic-heuristic-2';
+// H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
+// H171b admits them only in a definition.
+const requirementIdTest = new RegExp(requirementId.source, 'i');
+const spanishId = new RegExp(String.raw`\b(?:${spanishFamilies})-\d+\b`, 'gi');
+const spanishIdTest = new RegExp(spanishId.source, 'i');
+const rIdTest = /\bR-\d+\b/i;
+// H171a: namespaces are joined to an ID within its family class (RF/RNF, or the earlier families), so an `SRS-RF-01` definition does not make `SRS` an own namespace of an `SRS-FR-02` citation.
+const familyOfId = (id: string) => isSpanishId(id) ? 'es:' : '';
 // Match complete Unicode words, including accented Spanish and plural forms.
 const modal = /(?<![\p{L}\p{N}\p{M}_])(?:MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE)(?![\p{L}\p{N}\p{M}_])/iu;
 const calendarMay = /(?<![\p{L}\p{N}\p{M}_])(?:May[ \t]+(?:\d{4}|(?:[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?)(?=[,.]|[ \t]+(?:is|was)\b)|(?:[Ii]n|[Dd]uring|[Ss]ince|[Uu]ntil|[Oo]f)[ \t]+May(?![\p{L}\p{N}\p{M}_]))/gu;
@@ -15,20 +24,27 @@ const monthEnumerationMay = new RegExp(
   `(?<![\\p{L}\\p{N}\\p{M}_])(${monthItem('Apr(?:il)?')}[ \\t]*,[ \\t]*)${monthItem('May')}([ \\t]*,[ \\t]*${monthItem('Jun(?:e)?')})(?![\\p{L}\\p{N}\\p{M}_])`,
   'giu',
 );
+const idPrefix = new RegExp(String.raw`\b(?:${idFamilies})-\d+\s*:?`, 'gi');
 const hasNormativeModal = (text: string) => modal.test(
   text.normalize('NFC').replace(calendarMay, ' ').replace(monthEnumerationMay, '$1 $2'),
 );
 /** H5a (#78): a list item or paragraph with its hard-wrapped continuation lines; `defined` when its first line has a defining ID. */
 interface Unit { defined: boolean }
-/** `fenced`: inside a fenced code block or a fence run. `section`: the nearest heading above the line (H104a). */
-interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirement: boolean; heading: boolean; continuation: boolean; unit: Unit; fenced: boolean; section: string }
+/**
+ * `fenced`: inside a fenced code block or a fence run. `section`: the nearest heading above the line (H104a). `decision` (H188, #188): a
+ * line the project declares an open decision (a configured marker, or a section under a configured heading); it is no requirement
+ * line, so the line rules, the spec ratios and the opposite-obligation pairing skip it. `admitted`: what `requirement` would be without
+ * that override, which the identifier machinery (definitions, resolution, own namespaces) keeps using.
+ */
+interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirement: boolean; admitted: boolean; decision: boolean; heading: boolean; continuation: boolean; unit: Unit; fenced: boolean; section: string }
 // Lines that start a block (or are a fence run), and lines that cannot be continued.
 const blockStart = /^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/;
 const closedBlock = /^\s*(?:#{1,6}(?:[ \t]|$)|\||>|<|```|~~~)/;
 const thematicBreak = /^\s*(?:[-*_=][ \t]*){3,}$/;
-function linesOf(artifact: Artifact): Line[] {
+function linesOf(artifact: Artifact, matcher?: DecisionMatcher): Line[] {
   const scope = lineScope(artifact.path);
   let fenced = false;
+  let decisionLevel = 0;
   let continuable = false;
   let unit: Unit = { defined: false };
   let section = '';
@@ -37,17 +53,28 @@ function linesOf(artifact: Artifact): Line[] {
     if (fenceRun) fenced = !fenced;
     const scenario = /^\s*(?:[-*]\s*)?(?:GIVEN|WHEN|THEN|DADO|CUANDO|ENTONCES)\b/i.test(text);
     // H52c (#52): a scenario step that carries a normative modal is a requirement (label guide v2); one
-    // without a modal is acceptance, even with an ID.
-    const requirement = scope === 'all' && !fenced && !/^\s*(?:#|>|```|~~~)/.test(text) &&
-      (scenario ? hasNormativeModal(text) : /\b(?:FR|NFR|REQ)-\d+\b/i.test(text) || hasNormativeModal(text));
+    // without a modal is acceptance, even with an ID. H171b (#171): a spec line that defines an RF or RNF ID is a
+    // requirement; a line that only mentions one is not (H2c), and FR, NFR and REQ keep their mention rule.
+    const admitted = scope === 'all' && !fenced && !/^\s*(?:#|>|```|~~~)/.test(text) &&
+      (scenario ? hasNormativeModal(text) : /\b(?:FR|NFR|REQ)-\d+\b/i.test(text) || hasNormativeModal(text) ||
+        (artifact.role === 'spec' && spanishDefinition(text) !== undefined));
     const textLine = !fenced && !fenceRun && text.trim() !== '' && !thematicBreak.test(text);
+    const heading = !fenced && /^\s*#{1,6}[ \t]/.test(text);
+    // H188 (#188): a heading section ends at the next heading of the same or a higher level.
+    let decision = false;
+    if (matcher && scope === 'all' && !fenced && !fenceRun) {
+      if (heading) {
+        if (decisionLevel && headingLevel(text) <= decisionLevel) decisionLevel = 0;
+        if (!decisionLevel && matcher.heading(text)) decisionLevel = headingLevel(text);
+      } else decision = textLine && (decisionLevel > 0 || matcher.marker(text));
+    }
+    const requirement = admitted && !decision;
     // An unindented line led by a defining ID starts its own unit (one requirement per line).
     const continuation = continuable && textLine && !blockStart.test(text) && !(/^\S/.test(text) && definedId(text));
     if (!continuation) unit = { defined: Boolean(definedId(text)) };
     continuable = textLine && !closedBlock.test(text);
-    const heading = !fenced && /^\s*#{1,6}[ \t]/.test(text);
     if (heading) section = text;
-    return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, heading, continuation, unit, fenced: fenced || fenceRun, section };
+    return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, admitted, decision, heading, continuation, unit, fenced: fenced || fenceRun, section };
   });
 }
 // H52 (#52, Amendment H52-1): a spec heading that defines one FR, NFR or REQ requirement and has content
@@ -83,14 +110,14 @@ function inheritedLines(lines: Line[]): Set<Line> {
   }
   return inherited;
 }
-const requirementIdIn = (text: string) => /\b(?:FR|NFR|REQ|R)-\d+\b/i.test(text);
+const requirementIdIn = (text: string) => requirementIdTest.test(text);
 /** A line's own ID, or (H5a) a defining ID on the first line of the item or paragraph it belongs to. */
 const identifiedOnLine = (line: Line) => requirementIdIn(line.text) || line.unit.defined;
 /** Defining positions per feature-qualified ID, among admitted spec lines and spec headings. */
 function definitionsOf(lines: Line[]): Map<string, Line[]> {
   const definitions = new Map<string, Line[]>();
   for (const line of lines) {
-    if (line.artifact.role !== 'spec' || !(line.requirement || line.heading) || line.continuation) continue;
+    if (line.artifact.role !== 'spec' || !(line.admitted || line.heading) || line.continuation) continue;
     const id = definedId(line.text);
     if (!id) continue;
     const key = line.artifact.featureId + ':' + id;
@@ -98,14 +125,83 @@ function definitionsOf(lines: Line[]): Map<string, Line[]> {
   }
   return definitions;
 }
+/** In path (code-point) then line order: the first is the location an `I2.3.defined-outside-scope` finding names. */
+const byLocation = (a: OutsideDefinition, b: OutsideDefinition) => byCodePoint(a.path, b.path) || a.line - b.line;
+/**
+ * H189 (#189): the defining positions of the active specification documents among `artifacts`, as a scope reads its own
+ * (`definitionsOf`), in no set order (`analyze` orders them). A host lists those of the documents a scope does not read in `ArtifactSet.outside`.
+ */
+export function definitionsIn(artifacts: readonly Artifact[]): OutsideDefinition[] {
+  const lines = artifacts.filter(a => a.role === 'spec' && !a.archived).flatMap(a => linesOf(a));
+  return [...definitionsOf(lines)].flatMap(([key, entries]) => entries.map(l => ({ id: key.slice(key.lastIndexOf(':') + 1), path: l.path, line: l.line })));
+}
+/**
+ * One feature of a set, or the whole set for `null`. H189 (#189): the result keeps the set's `outside` definitions and adds
+ * those of the active specification documents it leaves out, so a reference defined there says where.
+ */
+export function selectFeature(set: ArtifactSet, feature: string | null): ArtifactSet {
+  if (feature === null) return set;
+  const artifacts = set.artifacts.filter(artifact => inFeatureScope(artifact, feature));
+  const kept = new Set(artifacts);
+  const outside = [...(set.outside ?? []), ...definitionsIn(set.artifacts.filter(artifact => !kept.has(artifact)))];
+  return { ...set, artifacts, ...outside.length ? { outside } : {} };
+}
+// H173a (#173): the change report's range grammar (references.ts) over the analysis families, in any case, at word boundaries.
+const idRange = rangePattern(`(?:${idFamilies})-`, 'i', 'A-Za-z0-9_-');
+/** At most this many IDs from all the ranges of one plan or tasks line (Amendment H173-2), so a line's citations stay linear in its length. */
+const RANGE_BUDGET = 200;
+/** An ID a plan or tasks line cites, at the index whose preceding text qualifies it. */
+interface Reference { id: string; index: number }
+/** The IDs a line cites: each expanded range stands for every ID it covers (H173a), in place of the IDs written inside it. */
+function citedIds(text: string): Reference[] {
+  const ranges = idRanges(text, idRange, RANGE_BUDGET).filter(range => range.covered.length);
+  const inRange = (index: number) => ranges.some(range => index >= range.index && index < range.end);
+  const direct = [...text.matchAll(requirementId)].filter(match => !inRange(match.index)).map(match => ({ id: match[0], index: match.index }));
+  const expanded = ranges.flatMap(range => range.covered.map(id => ({ id, index: range.index })));
+  return [...direct, ...expanded].sort((a, b) => a.index - b.index);
+}
 /**
  * Requirement references per plan or tasks line. H8 (#80): a bare R-n is a reference only when the
  * feature's spec documents use the R- family; otherwise it is a label local to that document.
  */
-function referencesOf(lines: Line[]): Map<Line, RegExpExecArray[]> {
-  const rFamily = new Set(lines.filter(l => l.artifact.role === 'spec' && /\bR-\d+\b/i.test(l.text)).map(l => l.artifact.featureId));
+function referencesOf(lines: Line[]): Map<Line, Reference[]> {
+  // H171: the same gate for RF and RNF, so a radio-frequency code such as RF-433 is no reference in a specification that uses no RF ID.
+  const specs = lines.filter(l => l.artifact.role === 'spec');
+  const featuresUsing = (pattern: RegExp) => new Set(specs.filter(l => pattern.test(l.text)).map(l => l.artifact.featureId));
+  const rFamily = featuresUsing(rIdTest), spanishFamily = featuresUsing(spanishIdTest);
+  const familyOf = (id: string) => /^R-/i.test(id) ? rFamily : isSpanishId(id) ? spanishFamily : undefined;
   return new Map(lines.filter(l => ['plan', 'tasks'].includes(l.artifact.role)).map(l => [l,
-    [...l.text.matchAll(requirementId)].filter(match => !match[0].toUpperCase().startsWith('R-') || rFamily.has(l.artifact.featureId))]));
+    citedIds(l.text).filter(reference => familyOf(reference.id)?.has(l.artifact.featureId) ?? true)]));
+}
+/** A reference on a plan or tasks line, and whether it resolves in its feature (I2.3). `external`: its own line qualifies it by another specification. */
+interface Resolution { line: Line; reference: Reference; id: string; resolved: boolean; external: boolean }
+/**
+ * Resolves every reference against the feature's defining positions and, as before, any ID on an admitted spec line.
+ * H171: an RF or RNF ID named on any spec line resolves, requirement line or not, so a modal-less `RF-001:` definition cited by a
+ * task is no undefined reference; the other families resolve from admitted lines only. H9: namespaces that the feature's own spec
+ * lines join to an ID qualify a reference as the feature's own.
+ */
+function resolveReferences(lines: Line[], references: Map<Line, Reference[]>, definitions: Map<string, Line[]>): Resolution[] {
+  const resolvable = new Set(definitions.keys());
+  for (const line of lines.filter(l => l.artifact.role === 'spec')) {
+    for (const raw of line.text.match(line.admitted ? requirementId : spanishId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
+  }
+  const ownNamespaces = new Set<string>();
+  for (const line of lines.filter(l => l.artifact.role === 'spec' && (l.admitted || l.heading))) {
+    for (const match of line.text.matchAll(requirementId)) {
+      const namespace = namespaceOf(textBefore(line.text, match.index), match[0]);
+      if (namespace) ownNamespaces.add(line.artifact.featureId + ':' + familyOfId(match[0]) + namespace);
+    }
+  }
+  const external = (featureId: string, prefix: string, id: string) => {
+    const qualifier = qualifierOf(prefix, id);
+    return qualifier !== undefined && !ownNamespaces.has(featureId + ':' + familyOfId(id) + qualifier) && !isOwnSpec(qualifier, featureId);
+  };
+  return [...references].flatMap(([line, cited]) => cited.map(reference => {
+    const id = reference.id.toUpperCase();
+    const resolved = resolvable.has(line.artifact.featureId + ':' + id);
+    return { line, reference, id, resolved, external: !resolved && external(line.artifact.featureId, textBefore(line.text, reference.index), reference.id) };
+  }));
 }
 const evidenceOf = (line: Evidence): Evidence => ({ path: line.path, line: line.line, text: line.text.slice(0, 300) });
 const vagueTerms = /\b(fast|quickly|easily|user-friendly|scalable|etc\.?|as needed|rápid[oa]s?|fácilmente|amigable|escalable|etcétera|cuando sea necesario)\b/giu;
@@ -182,7 +278,94 @@ function namesActor(line: Line): boolean {
   return !line.fenced && (genericActor.test(line.text) || userStory.test(line.text) || roleActor(line));
 }
 
-function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, RegExpExecArray[]>): { status: Status; hits: Line[] } | undefined {
+/** What the trace checks read: the defining positions per feature-qualified ID, and every reference with its resolution. */
+interface Trace { definitions: Map<string, Line[]>; resolutions: Resolution[] }
+// H217a (#217): a task is a checkbox list item.
+const taskItem = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+\S/;
+/**
+ * H217a (#217): the two directions of the trace, each `supported` only when every unit holds. C2.3: every task (a checkbox item with
+ * its wrapped lines, outside fences) has a reference that resolves on one of its lines. C1.3: every requirement the specification
+ * defines is named by a reference that resolves on a tasks line. A plan citation, a heading above a task and a sub-item below it
+ * cover nothing; an unresolved or other-specification citation counts for neither.
+ */
+function traceHolds(id: string, lines: Line[], { definitions, resolutions }: Trace): boolean {
+  const cited = resolutions.filter(r => r.resolved && r.line.artifact.role === 'tasks');
+  if (id === 'C1.3') {
+    const reached = new Set(cited.map(r => r.line.artifact.featureId + ':' + r.id));
+    return definitions.size > 0 && [...definitions.keys()].every(key => reached.has(key));
+  }
+  const covered = new Set(cited.map(r => r.line.unit));
+  const tasks = lines.filter(l => l.artifact.role === 'tasks' && !l.continuation && !l.fenced && taskItem.test(l.text));
+  return tasks.length > 0 && tasks.every(l => covered.has(l.unit));
+}
+
+// H217b (#217): a list item, and its indentation (a tab counts four).
+const listItem = /^(\s*)(?:[-*+]|\d+[.)])(?:[ \t]|$)/;
+/**
+ * H217b (#217): the tasks documents are organized into checkable tasks when every top-level list item (the items at the least
+ * indentation of their document; wrapped lines, fenced lines and nested items are no units) is a checkbox task, and there is one.
+ */
+function tasksOrganized(lines: Line[]): boolean {
+  const items = lines.filter(l => l.artifact.role === 'tasks' && !l.continuation && !l.fenced && !thematicBreak.test(l.text) && listItem.test(l.text))
+    .map(line => ({ line, indent: listItem.exec(line.text)![1].replace(/\t/g, '    ').length }));
+  const least = new Map<string, number>();
+  for (const { line, indent } of items) least.set(line.path, Math.min(indent, least.get(line.path) ?? indent));
+  const top = items.filter(({ line, indent }) => indent === least.get(line.path));
+  return top.length > 0 && top.every(({ line }) => taskItem.test(line.text));
+}
+
+/**
+ * H217c (#217): the work documents (specification, plan, tasks) have one recognizable shape when each opens with a titled level-1
+ * heading, has a level-2 or level-3 section, and never goes more than one level deeper than the heading before it. Fenced lines are
+ * no headings; instructions and context documents are no units.
+ */
+function structureStandard(lines: Line[]): boolean {
+  const documents = new Map<string, Line[]>();
+  for (const line of lines) {
+    if (!['spec', 'plan', 'tasks'].includes(line.artifact.role)) continue;
+    const document = documents.get(line.path) ?? [];
+    document.push(line);
+    documents.set(line.path, document);
+  }
+  const regular = (document: Line[]) => {
+    const first = document.find(l => l.text.trim() !== '');
+    const levels = document.filter(l => l.heading).map(l => headingLevel(l.text));
+    return Boolean(first?.heading && /^\s*#[ \t]+\S/.test(first.text) && levels.some(level => level === 2 || level === 3) && levels.every((level, i) => level <= (levels[i - 1] ?? 0) + 1));
+  };
+  return documents.size > 0 && [...documents.values()].every(regular);
+}
+// H217d (#217): a closed list of actor and system words (English and Spanish), read as whole words anywhere in a line.
+const behaviorActor = new RegExp(String.raw`(?<![\p{L}\p{N}\p{M}_])(?:${[
+  '(?:users?|visitors?|customers?|actors?|admins?|administrators?|operators?|developers?|reviewers?|maintainers?|authors?|owners?|members?|readers?|clients?|systems?|applications?|apps?|services?|servers?|apis?|clis?|tools?|platforms?|engines?|agents?)',
+  '(?:usuari[oa]s?|visitantes?|clientes?|actor(?:es)?|administrador(?:a|es|as)?|operador(?:a|es|as)?|desarrollador(?:a|es|as)?|revisor(?:a|es|as)?|mantenedor(?:es)?|autor(?:a|es|as)?|propietari[oa]s?|miembros?|lectores?|lector|sistemas?|aplicaci[oó]n(?:es)?|servicios?|servidor(?:es)?|herramientas?|plataformas?|motor(?:es)?|agentes?)',
+].join('|')})(?![\p{L}\p{N}\p{M}_])`, 'iu');
+/** H217d (#217): every normative line of the specification documents (outside fences, not a heading or quote) names who acts; at least one exists. */
+function behaviorSpecified(lines: Line[]): boolean {
+  const units = lines.filter(l => l.artifact.role === 'spec' && !l.fenced && !/^\s*[#>]/.test(l.text) && hasNormativeModal(l.text));
+  return units.length > 0 && units.every(l => behaviorActor.test(l.text.normalize('NFC')));
+}
+// H217e (#217): the headings that state the technical context of a plan (the terms of C2.1), read as whole words.
+const contextTerm = /(?<![\p{L}\p{N}\p{M}_])(?:technical context|architecture|tech stack|contexto técnico|arquitectura|tecnologías)(?![\p{L}\p{N}\p{M}_])/iu;
+/** H217e (#217): every plan document has a heading with a technical-context term and content (not another heading) below it; at least one plan exists. */
+function contextStated(lines: Line[]): boolean {
+  const plans = new Map<string, Line[]>();
+  for (const line of lines) {
+    if (line.artifact.role !== 'plan') continue;
+    const plan = plans.get(line.path) ?? [];
+    plan.push(line);
+    plans.set(line.path, plan);
+  }
+  const stated = (plan: Line[]) => plan.some((line, i) => {
+    if (!line.heading || !contextTerm.test(line.text.normalize('NFC'))) return false;
+    const next = plan.slice(i + 1).find(n => n.text.trim() !== '');
+    return next !== undefined && !/^\s*#/.test(next.text);
+  });
+  return plans.size > 0 && [...plans.values()].every(stated);
+}
+/** The checks that raise a practice from `partial` to `supported`, by practice ID, over the lines of every active document. */
+const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard, 'C1.1': behaviorSpecified, 'C2.1': contextStated };
+
+function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>, trace: Trace): { status: Status; hits: Line[] } | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
   const ratio = (predicate: (l: Line) => boolean) => {
     const hits = specRequirements.filter(predicate);
@@ -192,7 +375,7 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   if (id === 'E1.4') return ratio(line => hasNormativeModal(line.text));
   if (id === 'E2.1') return ratio(l => !compoundObligation(l.text));
   if (id === 'P2.1' || id === 'C1.1') {
-    const context = lines.some(l => !l.requirement && !/^\s*#/.test(l.text) && namesActor(l));
+    const context = lines.some(l => !l.requirement && !l.decision && !/^\s*#/.test(l.text) && namesActor(l));
     return { status: specRequirements.length && context ? 'partial' : 'missing', hits: specRequirements.length && context ? specRequirements.slice(0, 3) : [] };
   }
   if (id === 'I1.2' || id === 'I2.2') {
@@ -201,21 +384,33 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
     const identified = specRequirements.filter(l => identifiedOnLine(l) || inherited.has(l)).length + headings.length;
     const units = specRequirements.length + headings.length;
     const unique = ![...definitionsOf(lines).values()].some(entries => entries.length > 1);
-    return { status: !units ? 'unknown' : identified === units && unique ? 'supported' : identified ? 'partial' : 'missing', hits: [...specRequirements.filter(l => /\b(?:FR|NFR|REQ|R)-\d+\b/i.test(l.text)), ...headings] };
+    return { status: !units ? 'unknown' : identified === units && unique ? 'supported' : identified ? 'partial' : 'missing', hits: [...specRequirements.filter(l => requirementIdIn(l.text)), ...headings] };
   }
   if (['I2.3', 'C1.3', 'C2.3'].includes(id)) {
     const hits = lines.filter(l => references.get(l)?.length);
-    return { status: hits.length ? 'partial' : 'missing', hits };
+    return { status: !hits.length ? 'missing' : id !== 'I2.3' && traceHolds(id, lines, trace) ? 'supported' : 'partial', hits };
   }
   if (id === 'C1.2') {
-    const hits = lines.filter(l => l.artifact.role !== 'spec' && !l.text.includes('[NEEDS CLARIFICATION:') && /architecture|component|technical|arquitectura|componente|técnico|^- \[[ x]\]/i.test(l.text));
+    const hits = lines.filter(l => l.artifact.role !== 'spec' && !l.decision && !l.text.includes('[NEEDS CLARIFICATION:') && /architecture|component|technical|arquitectura|componente|técnico|^- \[[ x]\]/i.test(l.text));
     return { status: specRequirements.length && hits.length ? 'partial' : 'missing', hits };
   }
   return undefined;
 }
-const credit = (status: Status) => status === 'supported' ? 1 : status === 'partial' ? 0.5 : 0;
-/** A dimension's 0–3 score: supported = 1, partial = 0.5, missing = 0, averaged and rounded. */
-const dimensionScore = (statuses: Status[]) => Math.round(3 * statuses.reduce((n, status) => n + credit(status), 0) / statuses.length);
+/**
+ * #172, rubric `epic-heuristic-2`: a dimension's 0–3 score, in tenths. With `n` applicable practices, `s` with a signal
+ * (partial or supported) and `v` verified (supported: a deterministic check holds for every unit), it is `2 × s / n` while
+ * `s < n`, and `2 + v / n` once every practice has a signal. Verification counts only from there.
+ */
+function dimensionTenths(statuses: readonly Status[]): number {
+  const n = statuses.length;
+  const signals = statuses.filter(status => status === 'partial' || status === 'supported').length;
+  const verified = statuses.filter(status => status === 'supported').length;
+  return signals < n ? Math.round(20 * signals / n) : 20 + Math.round(10 * verified / n);
+}
+/** A dimension's score, one decimal. */
+export const dimensionScore = (statuses: readonly Status[]) => dimensionTenths(statuses) / 10;
+/** The sum of dimension scores, kept in tenths so the total has one decimal and no floating-point residue. */
+export const totalOf = (scores: readonly number[]) => scores.reduce((n, score) => n + Math.round(score * 10), 0) / 10;
 const SUPPORTABLE = new Set(PRACTICES.filter(p => p.supportable).map(p => p.id));
 /**
  * #125: the highest total a scope can reach, with each applicable practice at its best status (supported when the
@@ -223,8 +418,20 @@ const SUPPORTABLE = new Set(PRACTICES.filter(p => p.supportable).map(p => p.id))
  */
 export function reachableTotal(applicable: readonly { id: string }[] = PRACTICES): number | null {
   const scores = DIMENSIONS.map(([dimension]) => applicable.filter(p => p.id.startsWith(dimension + '.')).map(p => SUPPORTABLE.has(p.id) ? 'supported' as const : 'partial' as const));
-  return scores.some(rows => !rows.length) ? null : scores.reduce((n, rows) => n + dimensionScore(rows), 0);
+  return scores.some(rows => !rows.length) ? null : totalOf(scores.map(dimensionScore));
 }
+/** Every finding code the engine can emit (98b, #98). The workbench adds `P2.5.open-decision` for decision cards. */
+export const FINDING_CODES = ['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 'I1.2.missing-identifier', 'E2.1.compound-obligation',
+  'I1.2.duplicate-identifier', 'I2.3.undefined-reference', 'I2.3.defined-outside-scope', 'I2.3.opposite-obligations'] as const satisfies readonly FindingCode[];
+/** Every practice reason code the engine can emit (98b, #98). */
+export const REASON_CODES = ['reason.not-applicable', 'reason.select-one-feature', 'reason.missing-roles', 'reason.check-satisfied',
+  'reason.signals-found', 'reason.no-evidence'] as const satisfies readonly ReasonCode[];
+/** The practice a finding code belongs to: its first two dot-separated parts (`I2.3.undefined-reference` → `I2.3`). */
+const practiceOf = (code: string) => code.split('.').slice(0, 2).join('.');
+/** Practices that compare companion documents of one feature. */
+const COMPANION = new Set(['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3']);
+const reasonOf = (reasonCode: (typeof REASON_CODES)[number], reasonParams: MessageParams = {}) => ({ reasonCode, reasonParams, reason: render('en', reasonCode, reasonParams) });
+
 export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): Promise<Assessment> {
   if (set.artifacts.length > 500 || set.artifacts.some(a => a.content.length > 1_000_000)) throw new Error('Analysis limit: 500 documents, 1 MB per document.');
   if (new Set(set.artifacts.map(a => a.path)).size !== set.artifacts.length) throw new Error('Artifact paths must be unique.');
@@ -232,85 +439,86 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     if (!PRACTICES.some(p => p.id === id) || reason.trim().length < 10) throw new Error('Non-applicability needs a known practice and a meaningful reason.');
   }
   const active = set.artifacts.filter(a => !a.archived);
-  const lines = active.flatMap(linesOf);
+  const matcher = decisionMatcher(set.decisions);
+  const lines = active.flatMap(artifact => linesOf(artifact, matcher));
   const requirements = lines.filter(l => l.requirement);
   const references = referencesOf(lines);
+  const definitions = definitionsOf(lines);
+  const trace: Trace = { definitions, resolutions: resolveReferences(lines, references, definitions) };
   const roles = new Set(active.map(a => a.role));
   const multipleFeatures = new Set(active.filter(a => a.role === 'spec').map(a => a.featureId)).size > 1;
   const practices: PracticeResult[] = PRACTICES.map(def => {
     const dimension = def.id.split('.')[0];
     const base = { id: def.id, dimension, title: def.title, suggestion: def.fix };
     const reason = options.notApplicable?.[def.id];
-    if (reason) return { ...base, status: 'not_applicable', evidence: [], reason };
-    if (multipleFeatures && ['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3'].includes(def.id)) return { ...base, status: 'unknown', evidence: [], reason: 'Select one feature to assess companion-document completeness and cross-artifact consistency.' };
-    const missingRoles = def.roles.filter(role => !roles.has(role));
-    const roleRequired = def.roles.length === 1 || ['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3'].includes(def.id);
-    if ((roleRequired && missingRoles.length) || !active.length) return { ...base, status: 'unknown', evidence: [], reason: `Not assessed: supply ${missingRoles.join(', ') || 'source'} artifacts.` };
+    if (reason) return { ...base, status: 'not_applicable', evidence: [], ...reasonOf('reason.not-applicable', { reason }) };
+    if (multipleFeatures && COMPANION.has(def.id)) return { ...base, status: 'unknown', evidence: [], ...reasonOf('reason.select-one-feature') };
+    const missingRoles: Role[] = def.roles.filter(role => !roles.has(role));
+    const roleRequired = def.roles.length === 1 || COMPANION.has(def.id);
+    if ((roleRequired && missingRoles.length) || !active.length) return { ...base, status: 'unknown', evidence: [], ...reasonOf('reason.missing-roles', { roles: missingRoles }) };
     // H6a (#88): quickstart lines count only as validation-method evidence (E3.2). H7a (#79): checklist lines are
     // never requirements or decisions, but count like any context document.
     const relevant = lines.filter(l => def.roles.includes(l.artifact.role) && (l.scope !== 'validation' || def.id === 'E3.2'));
-    const special = evaluateSpecial(def.id, relevant, requirements, references);
+    const special = evaluateSpecial(def.id, relevant, requirements, references, trace);
     const hits = special?.hits ?? relevant.filter((l, i) => {
-      if (!def.pattern?.test(l.text) || l.text.trim().length < 4) return false;
-      if (l.text.includes('[NEEDS CLARIFICATION:') && !['E1.1', 'P2.5'].includes(def.id)) return false;
-      if (/^\s*#/.test(l.text) && !['I1.1', 'I2.4', 'I3.1'].includes(def.id)) {
+      // H188 (#188): a decision line is evidence of clarification management whatever its wording, and of no other practice.
+      const clarification = ['E1.1', 'P2.5'].includes(def.id);
+      if (l.decision && !clarification) return false;
+      if (!(l.decision || def.pattern?.test(l.text)) || l.text.trim().length < 4) return false;
+      if (l.text.includes('[NEEDS CLARIFICATION:') && !clarification) return false;
+      // A decision line that merely starts with `#` (`#42 who owns billing?`) is content, not a heading.
+      const isHeading = (n: Line) => n.decision ? n.heading : /^\s*#/.test(n.text);
+      if (isHeading(l) && !['I1.1', 'I2.4', 'I3.1'].includes(def.id)) {
         const next = relevant.slice(i + 1).find(n => n.path === l.path && n.text.trim());
-        return Boolean(next && !/^\s*#/.test(next.text) && !next.text.includes('[NEEDS CLARIFICATION:'));
+        // H188a (R4): a heading that matches the E1.1/P2.5 pattern stays a hit above decision lines, which are content for those two.
+        return Boolean(next && !isHeading(next) && (clarification || !next.decision) && !next.text.includes('[NEEDS CLARIFICATION:'));
       }
       return true;
     });
-    const status = special?.status ?? (hits.length ? 'partial' : 'missing');
+    // H217b, H217c, H217d, H217e (#217): a practice whose signal exists is verified when its check holds for every unit.
+    const verified = hits.length > 0 && VERIFIERS[def.id]?.(lines);
+    const status = verified ? 'supported' : special?.status ?? (hits.length ? 'partial' : 'missing');
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);
-    return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), reason: special?.status === 'supported' ? 'The deterministic check is satisfied; semantic review may still find gaps.' : hits.length ? 'Textual signals found. Presence does not establish completeness or correctness.' : 'No evidence found by this check in the supplied artifacts.' };
+    // The reason follows the hits, not the status: C1.2, for one, is `missing` with hits.
+    const reasonCode = status === 'supported' ? 'reason.check-satisfied' : hits.length ? 'reason.signals-found' : 'reason.no-evidence';
+    return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), ...reasonOf(reasonCode) };
   });
   const findings: Finding[] = [];
-  const add = (practiceId: string, line: Evidence, message: string, suggestion: string, severity: Finding['severity'] = 'warning') => {
-    findings.push({ id: `${practiceId}:${line.path}:${line.line}:${findings.length}`, practiceId, dimension: practiceId.split('.')[0], severity, message, suggestion, evidence: [evidenceOf(line)], source: 'rule' });
+  const add = (code: (typeof FINDING_CODES)[number], line: Evidence, params: MessageParams = {}, severity: Finding['severity'] = 'warning') => {
+    const practiceId = practiceOf(code);
+    findings.push({ id: `${practiceId}:${line.path}:${line.line}:${findings.length}`, practiceId, dimension: practiceId.split('.')[0], severity, code, params,
+      message: render('en', `finding.${code}.message`, params), suggestion: render('en', `finding.${code}.suggestion`, params), evidence: [evidenceOf(line)], source: 'rule' });
   };
   const inherited = inheritedLines(lines);
   for (const line of requirements) {
-    for (const match of line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, '').matchAll(vagueTerms)) add('E1.2', line, `Unbounded wording: “${match[0]}”.`, 'Specify observable behavior and its conditions. Ask for any missing limit.');
-    if (pronounSubject(line.text)) add('E1.3', line, 'The subject depends on a pronoun.', 'Name the responsible actor or component.');
-    if (!identifiedOnLine(line) && !inherited.has(line) && line.artifact.role === 'spec') add('I1.2', line, 'Requirement has no stable identifier.', 'Assign a stable requirement ID and reference it from tasks.');
-    if (conjoinedObligation(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1', line, 'This statement may contain independent obligations.', 'Check whether the obligations can fail independently; split them if so.');
+    for (const match of line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, '').matchAll(vagueTerms)) add('E1.2.unbounded-wording', line, { term: match[0] });
+    if (pronounSubject(line.text)) add('E1.3.pronoun-subject', line);
+    if (!identifiedOnLine(line) && !inherited.has(line) && line.artifact.role === 'spec') add('I1.2.missing-identifier', line);
+    if (conjoinedObligation(line.text.replace(/\[NEEDS CLARIFICATION:[^\]]*\]/gi, ''))) add('E2.1.compound-obligation', line);
   }
-  const definitions = definitionsOf(lines);
-  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2', entries[1], `Duplicate requirement identifier ${definingId(entries[1].text)}.`, 'Give distinct obligations distinct IDs within this feature.', 'error');
-  // References resolve against defining positions and, as before, any ID on an admitted spec line.
-  const resolvable = new Set(definitions.keys());
-  for (const line of requirements.filter(l => l.artifact.role === 'spec')) {
-    for (const raw of line.text.match(requirementId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
-  }
-  // H9: namespaces that the feature's own spec lines join to an ID.
-  const ownNamespaces = new Set<string>();
-  for (const line of lines.filter(l => l.artifact.role === 'spec' && (l.requirement || l.heading))) {
-    for (const match of line.text.matchAll(requirementId)) {
-      const namespace = namespaceOf(textBefore(line.text, match.index));
-      if (namespace) ownNamespaces.add(line.artifact.featureId + ':' + namespace);
-    }
-  }
-  const external = (featureId: string, prefix: string) => {
-    const qualifier = qualifierOf(prefix);
-    return qualifier !== undefined && !ownNamespaces.has(featureId + ':' + qualifier) && !isOwnSpec(qualifier, featureId);
-  };
+  for (const entries of definitions.values()) if (entries.length > 1) add('I1.2.duplicate-identifier', entries[1], { id: String(definingId(entries[1].text)) }, 'error');
+  // H189 (#189): the first definition of each ID outside the scope, if the host listed any.
+  const outside = [...set.outside ?? []].sort(byLocation);
+  const elsewhere = new Map<string, OutsideDefinition>();
+  for (const definition of outside) { const id = definition.id.toUpperCase(); if (!elsewhere.has(id)) elsewhere.set(id, definition); }
   const traceability: Assessment['traceability'] = [];
-  for (const [line, matches] of references) {
-    for (const match of matches) {
-      const id = match[0].toUpperCase(); const resolved = resolvable.has(line.artifact.featureId + ':' + id);
-      traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
-      if (!resolved && roles.has('spec') && !external(line.artifact.featureId, textBefore(line.text, match.index))) add('I2.3', line, `Reference ${id} has no definition in the supplied specs.`, 'Correct the reference or include the defining specification.', 'error');
-    }
+  for (const { line, id, resolved, external } of trace.resolutions) {
+    traceability.push({ from: line.path, to: id, evidence: evidenceOf(line), resolved });
+    if (resolved || !roles.has('spec') || external) continue;
+    const definition = elsewhere.get(id);
+    if (definition) add('I2.3.defined-outside-scope', line, { id, path: definition.path, line: definition.line }, 'warning');
+    else add('I2.3.undefined-reference', line, { id }, 'error');
   }
   // Only report contradictions that have explicit opposite obligations on the same normalized behavior.
   const behaviors = new Map<string, { line: Line; negative: boolean }>();
   for (const line of requirements) {
-    const text = line.text.replace(/\b(?:FR|NFR|REQ|R)-\d+\s*:?/gi, '').replace(/^\s*[-*]\s*/, '').normalize('NFC').trim();
+    const text = line.text.replace(idPrefix, '').replace(/^\s*[-*]\s*/, '').normalize('NFC').trim();
     const match = text.match(/^(.*?)(?<![\p{L}\p{N}\p{M}_])(?:(MUST|SHALL)\s+(?:(NOT|never)\s+)?|((?:NO|NUNCA)\s+)?(DEBE|DEBEN|DEBERÁ|DEBERÁN)(?:\s+(nunca))?\s+)(.+)$/iu);
     if (!match) continue;
     const negative = Boolean(match[3] || match[4] || match[6]);
     const key = line.artifact.featureId + ':mandatory:' + (match[1] + match[7]).replace(/\s+/g, ' ').toLowerCase();
     const previous = behaviors.get(key);
-    if (previous && negative !== previous.negative) add('I2.3', line, 'Opposite obligations describe the same behavior.', `Resolve the conflict with ${previous.line.path}:${previous.line.line}.`, 'error');
+    if (previous && negative !== previous.negative) add('I2.3.opposite-obligations', line, { path: previous.line.path, line: previous.line.line }, 'error');
     behaviors.set(key, { line, negative });
   }
   const applicable = practices.filter(p => p.status !== 'not_applicable');
@@ -322,11 +530,12 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   });
   const reachable = reachableTotal(applicable);
   const artifacts = await Promise.all(set.artifacts.map(async ({ content, ...a }) => ({ ...a, hash: await contentHash(content) })));
-  const id = await contentHash(JSON.stringify(artifacts.map(a => [a.path, a.hash])) + JSON.stringify(options));
+  // H189: the definitions outside the scope count too, so a review goes stale when they change; a set without them hashes as before.
+  const id = await contentHash(JSON.stringify(artifacts.map(a => [a.path, a.hash])) + JSON.stringify(options) + (outside.length ? JSON.stringify(outside) : '') + (set.decisions ? JSON.stringify(set.decisions) : ''));
   return {
-    schemaVersion: '1.0', engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION, id, createdAt: new Date().toISOString(), name: set.name,
+    schemaVersion: '1.1', engineVersion: ENGINE_VERSION, rubricVersion: RUBRIC_VERSION, id, createdAt: new Date().toISOString(), name: set.name,
     artifacts, practices, findings, dimensions,
-    summary: { score: dimensions.every(d => d.score !== null) ? dimensions.reduce((n, d) => n + (d.score ?? 0), 0) : null, maximum: 30, reachable, assessedDimensions: dimensions.filter(d => d.score !== null).length, supported: practices.filter(p => p.status === 'supported').length, partial: practices.filter(p => p.status === 'partial').length, missing: practices.filter(p => p.status === 'missing').length, unknown: practices.filter(p => p.status === 'unknown').length, notApplicable: practices.filter(p => p.status === 'not_applicable').length },
-    decisions: lines.filter(l => l.scope === 'all' && /NEEDS CLARIFICATION|PENDIENTE DE ACLARAR/i.test(l.text)).map(evidenceOf), traceability,
+    summary: { score: dimensions.every(d => d.score !== null) ? totalOf(dimensions.map(d => d.score ?? 0)) : null, maximum: 30, reachable, assessedDimensions: dimensions.filter(d => d.score !== null).length, supported: practices.filter(p => p.status === 'supported').length, partial: practices.filter(p => p.status === 'partial').length, missing: practices.filter(p => p.status === 'missing').length, unknown: practices.filter(p => p.status === 'unknown').length, notApplicable: practices.filter(p => p.status === 'not_applicable').length },
+    decisions: lines.filter(l => l.scope === 'all' && (l.decision || /NEEDS CLARIFICATION|PENDIENTE DE ACLARAR/i.test(l.text))).map(evidenceOf), traceability,
   };
 }

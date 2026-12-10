@@ -39,8 +39,21 @@ const FREE = ['E1.2', 'E2.1', 'I1.2', 'I2.2'];
 const MOVES: Record<string, string[]> = { 'E1.4': ['unknown->supported', 'missing->partial'], 'P2.1': ['missing->partial', 'partial->missing'], 'C1.1': ['missing->partial', 'partial->missing'], 'C1.2': ['missing->partial'] };
 const SCORED = new Set(['E1', 'E2', 'I1', 'I2', 'P2', 'C1']);
 
+/**
+ * 98b (#98) added message codes (`code`, `params`, `reasonCode`, `reasonParams`) and schema 1.1 without changing any
+ * rule or text. When one side predates them (a frozen comparator), the judge compares both without them; when both
+ * carry codes, codes and schema are compared like every other field.
+ */
+export function withoutMessageCodes(a: Assessment): Assessment {
+  const findings = a.findings.map(({ code: _c, params: _p, ...f }) => f);
+  const practices = a.practices.map(({ reasonCode: _c, reasonParams: _p, ...p }) => p);
+  return { ...a, schemaVersion: '1.0' as Assessment['schemaVersion'], findings, practices } as unknown as Assessment;
+}
+
 /** Violations of H52c predictions 2 and 3 for one feature; empty when the change is as predicted. */
-export function judge(before: Assessment, after: Assessment, entering: Entering[]): string[] {
+export function judge(rawBefore: Assessment, rawAfter: Assessment, entering: Entering[]): string[] {
+  const coded = (a: Assessment) => a.practices.some(p => 'reasonCode' in p);
+  const [before, after] = coded(rawBefore) && coded(rawAfter) ? [rawBefore, rawAfter] : [withoutMessageCodes(rawBefore), withoutMessageCodes(rawAfter)];
   // `summary.reachable` (#125) is disclosure only and postdates the frozen comparators, so it is not compared.
   const strip = ({ engineVersion: _v, id: _i, createdAt: _c, ...rest }: Assessment) => ({ ...rest, summary: { ...rest.summary, reachable: undefined } });
   if (!entering.length) return same(strip(before), strip(after)) ? [] : ['assessment changed without an entering line'];

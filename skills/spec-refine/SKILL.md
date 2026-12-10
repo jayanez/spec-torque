@@ -1,12 +1,24 @@
 ---
 name: spec-refine
-description: Propose source-grounded specification improvements with reviewed differences. Use when clarifying ambiguous requirements or acting on SpecTorque findings, one line or one feature batch at a time.
+description: Propose evidence-based revisions to ambiguous requirements for spec-driven development (SDD), in English or Spanish. Use for before-and-after wording on supplied text, or to act on a SpecTorque finding for one feature or path:line. For example “Clarify FR-001 from this excerpt and keep its MUST” or «Propón una mejora para RF-001 y conserva el identificador y la obligación».
+compatibility: Before-and-after wording on user-provided text works in any skills-capable host with no installation; it is an assistant comparison without engine validation. Findings, source hashes, proposal validation (`propose_refinement`) and guarded edits need the SpecTorque installation (CLI, MCP server, host pane or workbench, Node.js 22.20+).
+license: Apache-2.0
 argument-hint: "[feature | path:line]"
 ---
 
 # Spec Refine
 
 Target requested (hosts that support skill arguments fill this in; otherwise take it from the request): $ARGUMENTS
+
+## Propose changes to supplied text
+
+When asked to refine pasted or attached text, or when no engine is available, work from the supplied excerpt. Ask for the exact excerpt if it is missing. Quote the original, show the proposed wording and explain why it changes. Preserve IDs, quantities, obligations, prohibitions and recorded decisions. Keep unknown facts as questions. If the measured operation or event is unspecified, leave it open along with the limit and test conditions. “The system MUST be fast” does not establish that booking confirmation is the operation to time. Use placeholders in the proposed wording and ask the user to confirm the operation before turning it into an obligation. Return the preview in the conversation and leave source files untouched. Say which identifiers, quantities and obligations you compared, and identify any uncertainty that needs the user’s review. Describe this as an assistant comparison without engine validation. Attribute a human review only when one took place.
+
+Example (EN): “Clarify FR-001 from this excerpt. Keep its MUST and ask me for the missing performance limit.”
+
+Example (ES): «Propón una mejora para RF-001. Conserva el identificador y la obligación, y muestra el antes y el después».
+
+## Refine with the installed engine
 
 Work on one feature at a time. That is the feature given, the feature of the given `path:line`, or one the user chooses from the feature list (MCP `discover_specs` with `index: true`, or `spectorque features`). Analyze it with `feature` or `--feature` so findings, references and companion checks stay scoped.
 

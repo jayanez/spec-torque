@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "purpose": "H153 (#153) path twins: Spec Kit agent command prompts named speckit.<command>.md (also .prompt.md and .agent.md) are not discovery candidates, wherever they are installed or copied; real specifications whose names look like commands stay. Committed before the candidate. `candidate` holds for both modes: workspace (basename) and GitHub (full path).",
+  "excluded": [
+    ".specify/presets/lean/commands/speckit.converge.md",
+    ".specify/presets/lean/commands/speckit.implement.md",
+    "tools/preset-lean/commands/speckit.converge.md",
+    ".specify/extensions/v-model/commands/speckit.v-model.requirements.md",
+    ".claude/commands/speckit.specify.md",
+    ".github/prompts/speckit.plan.prompt.md",
+    ".github/agents/speckit.tasks.agent.md",
+    ".cursor/commands/speckit.analyze.md",
+    ".windsurf/workflows/speckit.clarify.md",
+    ".opencode/commands/speckit.checklist.md",
+    ".agents/commands/speckit.taskstoissues.md",
+    "speckit.constitution.md",
+    ".claude\\commands\\speckit.plan.md",
+    ".Claude/Commands/SpecKit.Plan.md",
+    "comandos/speckit.especificar.md"
+  ],
+  "kept": [
+    "specs/001-speckit-commands/spec.md",
+    "specs/002-comandos-speckit/especificacion.md",
+    "specs/014-speckit.plan/spec.md",
+    "specs/015-speckit-converge/plan.md",
+    "docs/speckit-plan.md",
+    "docs/speckit_plan.md",
+    "docs/my-speckit.plan.md",
+    "docs/plan.speckit.md",
+    "speckit.md",
+    "speckit-spec.md",
+    ".specify/memory/constitution.md",
+    ".claude/commands/spec-review.md",
+    ".claude/commands/plan.md",
+    ".specify/presets/lean/commands/plan.md"
+  ]
+}

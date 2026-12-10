@@ -21,16 +21,16 @@ jobs:
       matrix:
         include:
           - { runner: macos-latest, variant: darwin-arm64 }
-          - { runner: ubuntu-latest, variant: linux-x64 }
+          - { runner: ubuntu-24.04, variant: linux-x64 }
           - { runner: windows-latest, variant: windows-x64 }
           - { runner: macos-15-intel, variant: darwin-x64 }
           - { runner: ubuntu-24.04-arm, variant: linux-arm64 }
           - { runner: windows-11-arm, variant: windows-arm64 }
           - { runner: macos-15-intel, variant: darwin-x64-baseline }
-          - { runner: ubuntu-latest, variant: linux-x64-baseline }
+          - { runner: ubuntu-24.04, variant: linux-x64-baseline }
           - { runner: windows-latest, variant: windows-x64-baseline }
-          - { runner: ubuntu-latest, variant: linux-x64-musl }
-          - { runner: ubuntu-latest, variant: linux-x64-baseline-musl }
+          - { runner: ubuntu-24.04, variant: linux-x64-musl }
+          - { runner: ubuntu-24.04, variant: linux-x64-baseline-musl }
           - { runner: ubuntu-24.04-arm, variant: linux-arm64-musl }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -147,6 +147,16 @@ jobs:
             Remove-NetFirewallRule -Name $rule
           }
           exit $result
+      - name: Record the uniform Windows evidence (#34)
+        if: always() && runner.os == 'Windows'
+        shell: bash
+        env:
+          VARIANT: ${{ matrix.variant }}
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: |
+          native="$(ls -t .spec-torque/opencode-*/evidence.json 2>/dev/null | head -n 1 || true)"
+          node scripts/qualification-evidence.mjs record --host opencode --variant "$VARIANT" --runner "$RUNNER_LABEL" \
+            --native "${native:-.spec-torque/missing-native-evidence.json}" --package "$OPENCODE_ZIP" --package-name "$(basename "$OPENCODE_ZIP")" --fixtures en-draft,es-draft,en-complete --summary
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -157,3 +167,4 @@ jobs:
             artifacts/spectorque-opencode-*.zip
             .spec-torque/opencode-*/
             .spec-torque/handoff-*/
+            .spec-torque/evidence/

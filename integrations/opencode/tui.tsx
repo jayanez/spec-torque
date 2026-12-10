@@ -4,8 +4,8 @@ import { createEffect, createMemo, createRoot, createSignal, For, Show } from 's
 import { spawn } from 'node:child_process';
 import {
   analyze, applyWorkspaceProposal, choiceScope, contentHash, createProposal, defaultScope, fitsReadLimit, hostIndex, openWorkbench,
-  parseScopeArgs, readScope, readWorkspaceArtifact, scopeChoices, scopeLabel, scopeRequest, scopeValue, terminalSummary, workbenchScope,
-  DISCLAIMER, LABELS, PRODUCT_VERSION, findingCard, replacementLabel, titleLine, workbenchLine, workbenchUrl,
+  parseScopeArgs, presentation, readScope, readWorkspaceArtifact, scopeChoices, scopeLabel, scopeRequest, scopeValue, systemLanguage, terminalSummary, loadCredit, type Credit,
+  workbenchScope, PRODUCT_VERSION, titleLine, workbenchUrl,
   type ArtifactSet, type Assessment, type Evidence, type Finding, type HostScope, type WorkspaceIndex,
 } from './runtime/integration.js';
 
@@ -16,6 +16,8 @@ type Snapshot = {
   index: WorkspaceIndex;
   source: ArtifactSet;
   report: Assessment;
+  /** The work tree's confirmations applied to the report (#216). */
+  credit: Credit;
 };
 const panelName = 'spectorque.review';
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -35,6 +37,10 @@ function sourceLine(snapshot: Snapshot, evidence: Evidence) {
 export default Plugin.define({
   id: 'spectorque',
   setup(context) {
+    // The TUI plugin context exposes no locale, and Bun's Intl reports en-US whatever the system says: the locale
+    // variables decide, and SPECTORQUE_LANGUAGE overrides them (#166).
+    const language = systemLanguage();
+    const { DISCLAIMER, LABELS, findingCard, findingText, findingSuggestion, replacementLabel, workbenchLine } = presentation(language);
     const [snapshot, setSnapshot] = createSignal<Snapshot>();
     const [status, setStatus] = createSignal('Run /spectorque to analyze the workspace.');
     const [workbenchUrl, setWorkbenchUrl] = createSignal<string>();
@@ -113,7 +119,9 @@ export default Plugin.define({
       const source: ArtifactSet = await readScope(next, scopeRequest(chosen));
       const report: Assessment = await analyze(source);
       if (!current(location, request)) return;
-      const result = { root: next.root, scope: chosen, index: next, source, report };
+      const credit = await loadCredit(next.root, report);
+      if (!current(location, request)) return;
+      const result = { root: next.root, scope: chosen, index: next, source, report, credit };
       scope = chosen;
       setStatus('');
       setSnapshot(result);
@@ -124,7 +132,7 @@ export default Plugin.define({
       return context.ui.dialog.select<string>({
         title: 'SpecTorque · ' + LABELS.selectScope + ' (' + workspace.features.length + ' features)',
         current: scopeValue(scope),
-        options: scopeChoices(workspace, scope),
+        options: scopeChoices(workspace, scope, undefined, language),
         search: (query, options) => options.filter(option => option.title.toLowerCase().includes(query.toLowerCase())),
       }).then(value => value === undefined ? undefined : choiceScope(value));
     }
@@ -150,7 +158,7 @@ export default Plugin.define({
       return context.ui.dialog.select<{ finding: Finding; evidence: Evidence; at: number }>({
         title: 'SpecTorque · ' + LABELS.selectFinding,
         options: findings.map(value => ({
-          title: value.finding.message,
+          title: findingText(value.finding),
           description: findingCard(view.report, value.at)[0] + ' · ' + value.evidence.path + ':' + value.evidence.line,
           value,
         })),
@@ -162,7 +170,7 @@ export default Plugin.define({
       const requested = input?.trim() ? parseScopeArgs(input, index ?? await hostIndex(await rootFor(location))) : undefined;
       const view = await refresh(location, request, requested);
       if (!view || panel) return;
-      await context.ui.dialog.alert({ title: 'SpecTorque', message: [...terminalSummary(view.report), '', DISCLAIMER].join('\n') });
+      await context.ui.dialog.alert({ title: 'SpecTorque', message: [...terminalSummary(view.report, language, view.credit), '', DISCLAIMER].join('\n') });
     });
 
     const changeScope = () => act(async (location, request) => {
@@ -201,7 +209,7 @@ export default Plugin.define({
       if (original === undefined) throw new Error('Evidence line is unavailable. Run /spectorque to analyze again.');
       if (!current(location, request)) return;
       const replacement = await context.ui.dialog.prompt({
-        title: replacementLabel(evidence.line) + ' · ' + evidence.path, description: finding.suggestion, value: original,
+        title: replacementLabel(evidence.line) + ' · ' + evidence.path, description: findingSuggestion(finding), value: original,
       });
       if (!replacement || replacement === original || !current(location, request)) return;
       const proposal = await createProposal(evidence.path, content, evidence.line, replacement, finding.suggestion);
@@ -235,7 +243,7 @@ export default Plugin.define({
           opened.server.close();
           return;
         }
-        workbench = { root, opened, value, opensOn: target.kind === 'all' ? null : scopeLabel(target) };
+        workbench = { root, opened, value, opensOn: target.kind === 'all' ? null : scopeLabel(target, language) };
         setWorkbenchUrl(workbenchUrl(opened.url));
       }
       // A read-only alert: the address is shown, not edited. Press o in the panel to open it.
@@ -258,9 +266,9 @@ export default Plugin.define({
       }));
       // Title with version, scope, summary and dimensions, findings, then the actions and the closing note.
       return <box flexDirection="column" padding={1}>
-        <Show when={snapshot()} keyed fallback={<><text>{titleLine(PRODUCT_VERSION)}</text><text>{status()}</text></>}>{view => { const [title, ...summary] = terminalSummary(view.report); return <>
+        <Show when={snapshot()} keyed fallback={<><text>{titleLine(PRODUCT_VERSION)}</text><text>{status()}</text></>}>{view => { const [title, ...summary] = terminalSummary(view.report, language, view.credit); return <>
           <text>{title}</text>
-          <text>Scope: {scopeLabel(view.scope)} · {view.index.features.length} features · {view.index.mode}</text>
+          <text>Scope: {scopeLabel(view.scope, language)} · {view.index.features.length} features · {view.index.mode}</text>
           <For each={summary}>{line => <text>{line}</text>}</For>
           <text>Revision: {view.report.id} · Unknown practices: {view.report.summary.unknown}</text>
           <Show when={!view.report.findings.length}><text>No rule findings in this scope.</text></Show>

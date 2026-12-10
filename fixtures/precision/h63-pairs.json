@@ -1,0 +1,1480 @@
+{
+  "version": 1,
+  "description": "H63 synthetic twins (#63): exceptional scenarios with a condition and an observable outcome in separate steps (E3.3). Original text, constructed before any candidate; not independent labels. `status` and `evidence` (E3.3 line numbers, as shown) are the pre-registered candidate outcome; `baseline` is the comparator outcome; `findings` are every finding both engines must report (predicted unchanged).",
+  "cases": [
+    {
+      "id": "heading-cue-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Export",
+          "",
+          "### Requirement: Draft export",
+          "",
+          "#### Scenario: Invalid export name",
+          "",
+          "- **WHEN** a user saves an export whose name contains a slash",
+          "- **THEN** the export is not saved and the name field shows \"Names cannot contain /\""
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          5
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The heading names the exceptional case; the WHEN step gives the condition and the THEN step an observable outcome."
+    },
+    {
+      "id": "heading-cue-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "### Requisito: Exportación de borradores",
+          "",
+          "#### Escenario: Nombre de exportación inválido",
+          "",
+          "- **CUANDO** una persona guarda una exportación cuyo nombre contiene una barra",
+          "- **ENTONCES** la exportación no se guarda y el campo de nombre muestra \"El nombre no admite /\""
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          5
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The heading names the exceptional case; the WHEN step gives the condition and the THEN step an observable outcome."
+    },
+    {
+      "id": "condition-cue-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Export",
+          "",
+          "#### Scenario: Save during an outage",
+          "- **WHEN** the storage service is unavailable",
+          "- **THEN** the draft stays in the editor and a banner reads \"Saved locally, retrying\""
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The heading has no cue; the condition step states the failure."
+    },
+    {
+      "id": "condition-cue-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "#### Escenario: Guardar durante una interrupción",
+          "- **CUANDO** el servicio de almacenamiento no está disponible",
+          "- **ENTONCES** el borrador sigue en el editor y aparece el aviso \"Guardado en local, reintentando\""
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The heading has no cue; the condition step states the failure."
+    },
+    {
+      "id": "plain-gherkin-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Session",
+          "",
+          "### Scenario: Expired session",
+          "- Given a signed-in user",
+          "- When the session has expired",
+          "- Then the next save opens the sign-in page"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "Title-case list steps without bold, under a level-3 scenario heading."
+    },
+    {
+      "id": "plain-gherkin-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Sesión",
+          "",
+          "### Escenario: Sesión caducada",
+          "- Dado un usuario con la sesión iniciada",
+          "- Cuando la sesión ha caducado",
+          "- Entonces el siguiente intento de guardar abre la página de acceso"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "Title-case list steps without bold, under a level-3 scenario heading."
+    },
+    {
+      "id": "modal-outcome-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Folders",
+          "",
+          "#### Scenario: Unsupported folder kind",
+          "- **WHEN** a folder is declared with a kind outside the supported list",
+          "- **THEN** the configuration check SHALL stop with an error naming the folder"
+        ]
+      },
+      "findings": [
+        "I1.2|openspec/specs/export/spec.md|5|Requirement has no stable identifier."
+      ],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The outcome step carries a modal, as in many OpenSpec specs; its I1.2 finding is unchanged."
+    },
+    {
+      "id": "modal-outcome-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Carpetas",
+          "",
+          "#### Escenario: Tipo de carpeta no admitido",
+          "- **CUANDO** se declara una carpeta con un tipo fuera de la lista admitida",
+          "- **ENTONCES** la comprobación de la configuración DEBE detenerse con un error que nombre la carpeta"
+        ]
+      },
+      "findings": [
+        "I1.2|openspec/specs/export/spec.md|5|Requirement has no stable identifier."
+      ],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The outcome step carries a modal, as in many OpenSpec specs; its I1.2 finding is unchanged."
+    },
+    {
+      "id": "plan-role-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "## Rollout scenarios",
+          "",
+          "#### Scenario: Migration interrupted",
+          "- **WHEN** the schema migration is interrupted halfway",
+          "- **THEN** the previous schema version stays active and the deploy log names the failed step"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          5
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "E3.3 reads every role; a plan scenario counts as before for the lexical rule."
+    },
+    {
+      "id": "plan-role-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "## Escenarios de despliegue",
+          "",
+          "#### Escenario: Migración interrumpida",
+          "- **CUANDO** la migración del esquema se detiene a mitad",
+          "- **ENTONCES** la versión anterior del esquema sigue activa y el registro de despliegue nombra el paso fallido"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          5
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "E3.3 reads every role; a plan scenario counts as before for the lexical rule."
+    },
+    {
+      "id": "evidence-appended-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Import",
+          "",
+          "- Test invalid dates on import.",
+          "",
+          "#### Scenario: Unknown column",
+          "- **WHEN** an imported file has a column the template does not define",
+          "- **THEN** the import stops and the summary names that column"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3,
+          5
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "partial"
+        },
+        "evidence": {
+          "E3.3": [
+            3
+          ]
+        }
+      },
+      "note": "E3.3 is already partial from a lexical hit; the scenario heading is appended after it."
+    },
+    {
+      "id": "evidence-appended-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Importación",
+          "",
+          "- Prueba de fechas inválidas al importar.",
+          "",
+          "#### Escenario: Columna desconocida",
+          "- **CUANDO** un archivo importado tiene una columna que la plantilla no define",
+          "- **ENTONCES** la importación se detiene y el resumen nombra esa columna"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3,
+          5
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "partial"
+        },
+        "evidence": {
+          "E3.3": [
+            3
+          ]
+        }
+      },
+      "note": "E3.3 is already partial from a lexical hit; the scenario heading is appended after it."
+    },
+    {
+      "id": "colon-in-markup-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Tokens",
+          "",
+          "#### **Scenario:** Expired token",
+          "- **WHEN:** a request carries an expired token",
+          "- **THEN:** the API returns 401 and the body names the token"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The colon sits inside the bold markup of the heading and the steps."
+    },
+    {
+      "id": "colon-in-markup-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Tokens",
+          "",
+          "#### **Escenario:** Token caducado",
+          "- **CUANDO:** una petición lleva un token caducado",
+          "- **ENTONCES:** la API devuelve 401 y el cuerpo nombra el token"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The colon sits inside the bold markup of the heading and the steps."
+    },
+    {
+      "id": "empty-heading-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Export",
+          "",
+          "#### Scenario:",
+          "- **WHEN** the export name is invalid",
+          "- **THEN** the export is not saved and the name field shows the rule"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "A scenario heading without a title is not a scenario heading, even with an exceptional condition under it."
+    },
+    {
+      "id": "empty-heading-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "#### Escenario:",
+          "- **CUANDO** el nombre de la exportación es inválido",
+          "- **ENTONCES** la exportación no se guarda y el campo de nombre muestra la regla"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "A scenario heading without a title is not a scenario heading, even with an exceptional condition under it."
+    },
+    {
+      "id": "generic-heading-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Export",
+          "",
+          "#### Scenario: Error handling",
+          "- **WHEN** a user opens the export page",
+          "- **THEN** the page lists the three newest drafts"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "A heading made only of generic and cue words supplies no cue; the steps describe a normal case."
+    },
+    {
+      "id": "generic-heading-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "#### Escenario: Manejo de errores",
+          "- **CUANDO** una persona abre la página de exportación",
+          "- **ENTONCES** la página muestra los tres borradores más recientes"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "A heading made only of generic and cue words supplies no cue; the steps describe a normal case."
+    },
+    {
+      "id": "normal-scenario-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Export",
+          "",
+          "#### Scenario: Export a draft",
+          "- **WHEN** a user selects a draft and chooses Export",
+          "- **THEN** a file named after the draft is downloaded"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "A normal scenario with a condition and an observable outcome, and no exceptional cue."
+    },
+    {
+      "id": "normal-scenario-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "#### Escenario: Exportar un borrador",
+          "- **CUANDO** una persona selecciona un borrador y elige Exportar",
+          "- **ENTONCES** se descarga un archivo con el nombre del borrador"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "A normal scenario with a condition and an observable outcome, and no exceptional cue."
+    },
+    {
+      "id": "neighbouring-sections-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Export",
+          "",
+          "#### Scenario: Invalid export name",
+          "- **WHEN** the export name contains a slash",
+          "",
+          "#### Scenario: Export a draft",
+          "- **WHEN** a user chooses Export",
+          "- **THEN** a file named after the draft is downloaded"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The exceptional scenario has no outcome step; the outcome belongs to the next, normal scenario."
+    },
+    {
+      "id": "neighbouring-sections-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "#### Escenario: Nombre de exportación inválido",
+          "- **CUANDO** el nombre de la exportación contiene una barra",
+          "",
+          "#### Escenario: Exportar un borrador",
+          "- **CUANDO** una persona elige Exportar",
+          "- **ENTONCES** se descarga un archivo con el nombre del borrador"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The exceptional scenario has no outcome step; the outcome belongs to the next, normal scenario."
+    },
+    {
+      "id": "parent-heading-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Export",
+          "",
+          "### Requirement: Reject invalid names",
+          "",
+          "#### Scenario: Save a draft",
+          "- **WHEN** a user saves a draft named \"Q3 plan\"",
+          "- **THEN** the draft list shows \"Q3 plan\""
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The cue sits in the requirement heading above a normal scenario; only the scenario heading can supply it."
+    },
+    {
+      "id": "parent-heading-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "### Requisito: Rechazar nombres inválidos",
+          "",
+          "#### Escenario: Guardar un borrador",
+          "- **CUANDO** una persona guarda un borrador llamado \"Plan T3\"",
+          "- **ENTONCES** la lista de borradores muestra \"Plan T3\""
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The cue sits in the requirement heading above a normal scenario; only the scenario heading can supply it."
+    },
+    {
+      "id": "fenced-example-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Format",
+          "",
+          "Write scenarios like this:",
+          "",
+          "```markdown",
+          "#### Scenario: Invalid export name",
+          "- **WHEN** the export name contains a slash",
+          "- **THEN** the export is not saved and the name field shows the rule",
+          "```"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "An exceptional scenario inside a fenced example."
+    },
+    {
+      "id": "fenced-example-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Formato",
+          "",
+          "Escribe los escenarios así:",
+          "",
+          "```markdown",
+          "#### Escenario: Nombre de exportación inválido",
+          "- **CUANDO** el nombre de la exportación contiene una barra",
+          "- **ENTONCES** la exportación no se guarda y el campo de nombre muestra la regla",
+          "```"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "An exceptional scenario inside a fenced example."
+    },
+    {
+      "id": "quoted-template-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Format",
+          "",
+          "A scenario looks like this:",
+          "",
+          "> #### Scenario: Invalid export name",
+          "> - **WHEN** the export name contains a slash",
+          "> - **THEN** the export is not saved and the name field shows the rule"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "An exceptional scenario quoted in a blockquote."
+    },
+    {
+      "id": "quoted-template-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Formato",
+          "",
+          "Un escenario tiene este aspecto:",
+          "",
+          "> #### Escenario: Nombre de exportación inválido",
+          "> - **CUANDO** el nombre de la exportación contiene una barra",
+          "> - **ENTONCES** la exportación no se guarda y el campo de nombre muestra la regla"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "An exceptional scenario quoted in a blockquote."
+    },
+    {
+      "id": "placeholder-template-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Template",
+          "",
+          "#### Scenario: [Invalid case name]",
+          "- **WHEN** <invalid condition>",
+          "- **THEN** {{observable outcome}}"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "A scenario template with placeholders in the heading and the steps."
+    },
+    {
+      "id": "placeholder-template-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Plantilla",
+          "",
+          "#### Escenario: [Nombre del caso inválido]",
+          "- **CUANDO** <condición inválida>",
+          "- **ENTONCES** {{resultado observable}}"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "A scenario template with placeholders in the heading and the steps."
+    },
+    {
+      "id": "non-observable-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Dates",
+          "",
+          "#### Scenario: Invalid date",
+          "- **WHEN** a user enters an invalid date",
+          "- **THEN** the system handles it appropriately"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The outcome names no observable result."
+    },
+    {
+      "id": "non-observable-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Fechas",
+          "",
+          "#### Escenario: Fecha inválida",
+          "- **CUANDO** una persona introduce una fecha inválida",
+          "- **ENTONCES** el sistema lo gestiona adecuadamente"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The outcome names no observable result."
+    },
+    {
+      "id": "vague-outcome-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Cache",
+          "",
+          "#### Scenario: Corrupted cache",
+          "- **WHEN** the cache file is corrupted",
+          "- **THEN** the application recovers quickly"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The outcome is unbounded wording that E1.2 already treats as vague."
+    },
+    {
+      "id": "vague-outcome-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Caché",
+          "",
+          "#### Escenario: Caché corrupta",
+          "- **CUANDO** el archivo de caché está corrupto",
+          "- **ENTONCES** la aplicación se recupera de forma rápida"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The outcome is unbounded wording that E1.2 already treats as vague."
+    },
+    {
+      "id": "archived-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Export",
+          "",
+          "#### Scenario: Export a draft",
+          "- **WHEN** a user chooses Export",
+          "- **THEN** a file named after the draft is downloaded"
+        ],
+        "openspec/changes/archive/2026-01-05-export/specs/export/spec.md": [
+          "# Export",
+          "",
+          "#### Scenario: Invalid export name",
+          "- **WHEN** the export name contains a slash",
+          "- **THEN** the export is not saved and the name field shows the rule"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The exceptional scenario is only in an archived change; the active spec is normal."
+    },
+    {
+      "id": "archived-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "#### Escenario: Exportar un borrador",
+          "- **CUANDO** una persona elige Exportar",
+          "- **ENTONCES** se descarga un archivo con el nombre del borrador"
+        ],
+        "openspec/changes/archive/2026-01-05-export/specs/export/spec.md": [
+          "# Exportación",
+          "",
+          "#### Escenario: Nombre de exportación inválido",
+          "- **CUANDO** el nombre de la exportación contiene una barra",
+          "- **ENTONCES** la exportación no se guarda y el campo de nombre muestra la regla"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "The exceptional scenario is only in an archived change; the active spec is normal."
+    },
+    {
+      "id": "quickstart-en",
+      "construct": "counterexample",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Export",
+          "",
+          "#### Scenario: Export a draft",
+          "- **WHEN** a user chooses Export",
+          "- **THEN** a file named after the draft is downloaded"
+        ],
+        "specs/001-demo/quickstart.md": [
+          "# Quickstart",
+          "",
+          "#### Scenario: Invalid export name",
+          "- **WHEN** the export name contains a slash",
+          "- **THEN** the export is not saved and the name field shows the rule"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "Spec Kit quickstart lines count only for E3.2 (H6a); a scenario there does not count for E3.3."
+    },
+    {
+      "id": "quickstart-es",
+      "construct": "counterexample",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Exportación",
+          "",
+          "#### Escenario: Exportar un borrador",
+          "- **CUANDO** una persona elige Exportar",
+          "- **ENTONCES** se descarga un archivo con el nombre del borrador"
+        ],
+        "specs/001-demo/quickstart.md": [
+          "# Inicio rápido",
+          "",
+          "#### Escenario: Nombre de exportación inválido",
+          "- **CUANDO** el nombre de la exportación contiene una barra",
+          "- **ENTONCES** la exportación no se guarda y el campo de nombre muestra la regla"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "missing"
+      },
+      "evidence": {
+        "E3.3": []
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "missing"
+        },
+        "evidence": {
+          "E3.3": []
+        }
+      },
+      "note": "Spec Kit quickstart lines count only for E3.2 (H6a); a scenario there does not count for E3.3."
+    },
+    {
+      "id": "lexical-only-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Import",
+          "",
+          "- Test invalid dates on import.",
+          "",
+          "#### Scenario: Import a file",
+          "- **WHEN** a user imports a file with two rows",
+          "- **THEN** the list shows two new entries"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "partial"
+        },
+        "evidence": {
+          "E3.3": [
+            3
+          ]
+        }
+      },
+      "note": "A lexical hit and a normal scenario: unchanged."
+    },
+    {
+      "id": "lexical-only-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Importación",
+          "",
+          "- Prueba de fechas inválidas al importar.",
+          "",
+          "#### Escenario: Importar un archivo",
+          "- **CUANDO** una persona importa un archivo con dos filas",
+          "- **ENTONCES** la lista muestra dos entradas nuevas"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "partial"
+        },
+        "evidence": {
+          "E3.3": [
+            3
+          ]
+        }
+      },
+      "note": "A lexical hit and a normal scenario: unchanged."
+    },
+    {
+      "id": "four-lexical-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Import",
+          "",
+          "- Test invalid dates.",
+          "- Test invalid amounts.",
+          "- Test failure of the upload.",
+          "- Test boundary sizes.",
+          "",
+          "#### Scenario: Unknown column",
+          "- **WHEN** an imported file has a column the template does not define",
+          "- **THEN** the import stops and the summary names that column"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "partial"
+        },
+        "evidence": {
+          "E3.3": [
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      },
+      "note": "Four lexical hits already fill the shown evidence; the scenario adds nothing visible."
+    },
+    {
+      "id": "four-lexical-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Importación",
+          "",
+          "- Prueba de fechas inválidas.",
+          "- Prueba de importes inválidos.",
+          "- Prueba de fallo de la subida.",
+          "- Prueba de tamaños límite.",
+          "",
+          "#### Escenario: Columna desconocida",
+          "- **CUANDO** un archivo importado tiene una columna que la plantilla no define",
+          "- **ENTONCES** la importación se detiene y el resumen nombra esa columna"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "partial"
+        },
+        "evidence": {
+          "E3.3": [
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      },
+      "note": "Four lexical hits already fill the shown evidence; the scenario adds nothing visible."
+    },
+    {
+      "id": "heading-lexical-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Import",
+          "",
+          "#### Scenario: Test invalid dates",
+          "- **WHEN** a user imports a file with the date 2026-02-30",
+          "- **THEN** the import stops and lists line 4 as rejected"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "partial"
+        },
+        "evidence": {
+          "E3.3": [
+            3
+          ]
+        }
+      },
+      "note": "The scenario heading is already a lexical hit; it is not listed twice."
+    },
+    {
+      "id": "heading-lexical-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "openspec/specs/export/spec.md": [
+          "# Importación",
+          "",
+          "#### Escenario: Prueba de fechas inválidas",
+          "- **CUANDO** una persona importa un archivo con la fecha 2026-02-30",
+          "- **ENTONCES** la importación se detiene y marca la línea 4 como rechazada"
+        ]
+      },
+      "findings": [],
+      "status": {
+        "E3.3": "partial"
+      },
+      "evidence": {
+        "E3.3": [
+          3
+        ]
+      },
+      "baseline": {
+        "status": {
+          "E3.3": "partial"
+        },
+        "evidence": {
+          "E3.3": [
+            3
+          ]
+        }
+      },
+      "note": "The scenario heading is already a lexical hit; it is not listed twice."
+    }
+  ]
+}

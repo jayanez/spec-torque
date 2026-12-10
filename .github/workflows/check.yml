@@ -25,6 +25,8 @@ jobs:
       - run: npm run check
       - run: npm run package:codex
       - run: npm run verify:codex-package
+      - run: node scripts/package-claude.mjs
+      - run: npm run verify:claude-package
       - run: node scripts/package-vscode.mjs
       - run: npm audit --audit-level=high
       - name: Smoke-test the packaged CLI from an empty installation
@@ -38,7 +40,7 @@ jobs:
           node artifacts/install/node_modules/spectorque/dist/cli.js analyze fixtures/en-draft --feature specs/booking --json
           node artifacts/install/node_modules/spectorque/dist/cli.js analyze fixtures/es-draft --feature specs/booking --json
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run package:integrations
+          npm run pack:hosts
           mkdir -p artifacts/npm
           archive="$(npm pack --ignore-scripts --pack-destination artifacts/npm --quiet)"
           npm install --no-audit --ignore-scripts --prefix artifacts/install "artifacts/npm/$archive"

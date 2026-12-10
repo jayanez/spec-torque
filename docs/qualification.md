@@ -37,7 +37,7 @@ The MCP tools return drafts and proposals; they do not apply edits. Review the s
 npm run qualify:codex
 ```
 
-This opt-in script requires a local `codex` executable (or `CODEX_EXECUTABLE`). It uses a fresh project, separate `CODEX_HOME`, ephemeral app-server thread and a loopback-only model-provider trap. It starts no model turn. In both languages the real client discovers all three skills and six tools, creates a draft, discovers/analyzes source, reads refinement context, proposes without writing, rejects once in the actual browser, explicitly applies another proposal through the common workbench, reanalyzes and exports through Codex. It also checks an escaped source path. The trap must receive zero inference requests. Evidence and scratch files remain under the printed `.spec-torque/codex-run-*` directory.
+This opt-in script requires a local `codex` executable (or `CODEX_EXECUTABLE`). It uses a fresh project, separate `CODEX_HOME`, ephemeral app-server thread and a loopback-only model-provider trap. It starts no model turn. In both languages the real client discovers all three skills and seven tools, creates a draft, discovers/analyzes source, reads refinement context, proposes without writing, rejects once in the actual browser, explicitly applies another proposal through the common workbench, reanalyzes, exports and reads the change report against the committed fixture (`verify_changes`) through Codex. It also checks an escaped source path. The trap must receive zero inference requests. Evidence and scratch files remain under the printed `.spec-torque/codex-run-*` directory.
 
 ## Codex Desktop viewer probe
 
@@ -94,3 +94,11 @@ their provenance and abstentions. Human validation remains separate.
 See [the bounded Claude, OpenCode and Pi walkthroughs](host-common-qualification.md)
 for real terminal interactions and the separate `qualify:handoff` browser check.
 These results do not close four-host, package-discovery or cross-platform acceptance.
+
+## Hosted editor and route qualification
+
+`npm run test:vscode -- --locale es` runs the same installed-extension walkthrough with the Spanish display language: it installs Microsoft's Spanish language pack into the isolated profile, starts the editor once so that it registers the pack, then asserts `vscode.env.language === 'es'` and the Spanish workbench. The hosted workflows that run these checks on Linux and macOS, the documented MCP routes of the terminal hosts and the owner-run Cursor, Copilot and Codex IDE checklists are in the [editor and host matrix](editor-matrix.md).
+
+## Windows hosted qualification (#34)
+
+[Windows qualification](windows-qualification.md) ([Spanish](windows-qualification.es.md)) describes the hosted Windows jobs for Claude Code, OpenCode, Pi, Codex CLI and VS Code on x64 and ARM64, the uniform evidence record each job writes, the matrix of rows that are automated, owner-run, inaccessible or unsupported, and the generated checklist for the installed Codex Desktop and Claude Desktop rows. Hosted evidence (`ci-hosted`) and installed-Desktop evidence (`installed-desktop`) stay in separate records. No row is added to [compatibility](compatibility.md) until a run exists.

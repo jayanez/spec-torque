@@ -1,36 +1,76 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze, classifyArtifact } from '../src/core.js';
-import { DISCLAIMER, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine, workbenchUrl } from '../src/core/presentation.js';
+import { DISCLAIMER, presentation, findingCard, findingChoice, scoreText, summaryLine, titleLine, workbenchLine, workbenchUrl } from '../src/core/presentation.js';
 import { choiceScope, scopeChoices, scopeValue, terminalSummary, type HostScope } from '../src/integration.js';
 import { listFeatures } from '../src/core/artifacts.js';
 import { markdownReport } from '../src/core/report.js';
-import { spanishLine } from '../integrations/codex/spanish.js';
-import * as pane from '../integrations/claude/hooks/text.js';
+import { t } from '../src/core/i18n.js';
+import { spanishLine } from './golden-support.js';
 
 const sample = () => analyze({ name: 'Sample', artifacts: [classifyArtifact('specs/001-a/spec.md', '# A\n\n- FR-001: The system MUST be fast.\n- FR-002: The system MUST respond as needed.\n')] });
 
 test('summaryLine uses the summary maximum, singular counts and the engine version', async () => {
   const a = await sample();
-  assert.equal(summaryLine(a), `${a.summary.score === null ? 'Incomplete assessment' : `${a.summary.score}/${a.summary.maximum} (highest reachable ${a.summary.reachable})`} · ${a.findings.length} findings · ${a.decisions.length} open decisions · engine ${a.engineVersion}`);
+  assert.equal(summaryLine(a), `${a.summary.score === null ? 'Incomplete assessment' : `${a.summary.score}/${a.summary.maximum} (highest reachable ${a.summary.reachable})`} · ${a.findings.length} findings · ${a.decisions.length} recognized decision markers · engine ${a.engineVersion}`);
   const one = { ...a, summary: { ...a.summary, score: 12 }, findings: a.findings.slice(0, 1), decisions: [a.findings[0].evidence[0]] };
-  assert.equal(summaryLine(one), `12/30 (highest reachable 20) · 1 finding · 1 open decision · engine ${a.engineVersion}`);
+  assert.equal(summaryLine(one), `12/30 (highest reachable ${a.summary.reachable}) · 1 finding · 1 recognized decision marker · engine ${a.engineVersion}`);
   // #125: the Markdown report states the reachable maximum next to the score.
-  assert.match(markdownReport(one), /^Score: 12\/30 · highest reachable for this scope: 20$/m);
+  assert.ok(markdownReport(one).split('\n').includes(`Score: 12/30 · highest reachable for this scope: ${a.summary.reachable}`));
 });
 
 // #134: the Codex viewer translates the shared English score text with regular expressions. If either side
-// changes its wording, the Spanish view would silently show English; this pins both shared copies to the translation.
+// changes its wording, the Spanish view would silently show English; this pins the shared text to the translation.
 test('the Codex viewer Spanish text matches the shared English score text', async () => {
   const a = await sample();
   const scored = { ...a, summary: { ...a.summary, score: 12 } }, incomplete = { ...a, summary: { ...a.summary, score: null } };
-  for (const text of [scoreText, pane.scoreText]) {
-    assert.equal(spanishLine(text(scored)), '12/30 (máximo alcanzable 20)');
-    assert.equal(spanishLine(text(incomplete)), 'Evaluación incompleta');
+  assert.equal(spanishLine(scoreText(scored)), `12/30 (máximo alcanzable ${a.summary.reachable})`);
+  assert.equal(spanishLine(scoreText(incomplete)), 'Evaluación incompleta');
+  assert.equal(spanishLine(summaryLine({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable ${a.summary.reachable}) · 1 hallazgo · 0 marcadores de decisión reconocidos · motor ${a.engineVersion}`);
+});
+
+// 98b (#98): presentation('es') replaces the Codex translation and keeps its fixed text; only engine messages change.
+test("presentation('es') reproduces the Codex Spanish fixed text and translates coded messages", async () => {
+  const a = await sample();
+  const es = presentation('es');
+  const scored = { ...a, summary: { ...a.summary, score: 12 } };
+  assert.equal(es.scoreText(scored), spanishLine(scoreText(scored)));
+  assert.equal(es.scoreText({ ...a, summary: { ...a.summary, score: null } }), 'Evaluación incompleta');
+  for (const findings of [a.findings, a.findings.slice(0, 1)]) for (const decisions of [[], a.findings[0].evidence, [...a.findings[0].evidence, ...a.findings[0].evidence]]) {
+    const view = { ...scored, findings, decisions };
+    assert.equal(es.summaryLine(view), spanishLine(summaryLine(view)));
   }
-  for (const line of [summaryLine, pane.summaryLine]) {
-    assert.equal(spanishLine(line({ ...scored, findings: a.findings.slice(0, 1), decisions: [] })), `12/30 (máximo alcanzable 20) · 1 hallazgo · 0 decisiones pendientes · motor ${a.engineVersion}`);
+  for (let i = 0; i < a.findings.length; i++) {
+    const [heading, location, , evidence, fix] = es.findingCard(a, i);
+    const english = findingCard(a, i).map(spanishLine);
+    assert.deepEqual([heading, location, evidence], [english[0], english[1], english[3]]);
+    assert.ok(fix.startsWith('Corrección: ') && fix !== english[4], fix);
+    assert.notEqual(es.findingText(a.findings[i]), a.findings[i].message);
   }
+  for (const key of Object.keys(presentation('en')) as (keyof ReturnType<typeof presentation>)[]) assert.ok(key in es, key);
+});
+
+test('a record without a code, or with an unknown one, keeps its stored English text', async () => {
+  const a = await sample();
+  const es = presentation('es');
+  const f = a.findings[0];
+  const legacy = { ...f, code: undefined, params: undefined };
+  assert.equal(es.findingText(legacy), f.message);
+  assert.equal(es.findingSuggestion(legacy), f.suggestion);
+  assert.equal(es.findingText({ ...f, code: 'X9.9.from-a-later-engine' }), f.message);
+  const p = a.practices[0];
+  assert.equal(es.reasonText({ id: p.id, reason: p.reason }), p.reason);
+  assert.equal(es.suggestionText({ id: p.id, suggestion: p.suggestion }), p.suggestion);
+  assert.notEqual(es.reasonText(p), p.reason);
+  assert.notEqual(es.suggestionText(p), p.suggestion);
+  // An unknown reason code keeps both the reason and the suggestion in English (#11).
+  const later = { ...p, reasonCode: 'reason.from-a-later-engine' };
+  assert.deepEqual([es.reasonText(later), es.suggestionText(later)], [p.reason, p.suggestion]);
+  // So does a key outside the reason catalog, and a reason without the params it needs.
+  const foreign = { ...p, reasonCode: 'presentation.disclaimer' };
+  assert.deepEqual([es.reasonText(foreign), es.suggestionText(foreign)], [p.reason, p.suggestion]);
+  const incomplete = { ...p, reasonCode: 'reason.missing-roles', reasonParams: {} };
+  assert.deepEqual([es.reasonText(incomplete), es.suggestionText(incomplete)], [p.reason, p.suggestion]);
 });
 
 test('findingCard labels the position, practice, severity, location, evidence and fix', async () => {
@@ -118,4 +158,36 @@ test('VS Code lists features for the chosen scope, with the base a changed set n
   assert.deepEqual(featureArgs('/r', 'c:develop'), ['features', '/r', '--json', '--changed', '--base', 'develop']);
   assert.deepEqual(featureArgs('/r', 'f:specs/001-a'), ['features', '/r', '--json']);
   assert.equal(OTHER_BASE, 'c:');
+});
+
+// #190: the native panels' new controls read the same in both languages.
+test("presentation('es') names the panel filter, navigation and apply-or-keep controls", () => {
+  const es = presentation('es');
+  assert.equal(es.LABELS.applyToFile, 'Aplicar al archivo');
+  assert.equal(es.LABELS.keepUnchanged, 'Dejar sin cambios');
+  assert.equal(es.LABELS.backToFindings, 'Volver a los hallazgos');
+  assert.equal(es.applyTo('specs/a/spec.md:5'), '¿Aplicar este cambio a specs/a/spec.md:5?');
+  assert.equal(es.allUnavailable(640, 500), '«Todos los documentos» no está disponible: este proyecto tiene 640 documentos, más de 500 analizados a la vez.');
+  assert.equal(es.featureMatches(1, 15, '013'), '1 de 15 funcionalidades coinciden con «013»');
+  const en = presentation('en');
+  assert.equal(en.applyTo('specs/a/spec.md:5'), 'Apply this change to specs/a/spec.md:5?');
+  assert.equal(en.allUnavailable(640, 500), 'All documents is unavailable: this work tree has 640 documents, more than 500 analyzed at once.');
+  const one = { findings: [{ practiceId: 'E2.1', severity: 'warning' as const, evidence: [{ path: 'specs/a/spec.md', line: 3, text: 'x' }] }] } as never;
+  assert.deepEqual(es.findingFilters(one).map((o: { label: string }) => o.label), ['Todos los hallazgos (1)', 'Práctica E2.1 (1)', 'Severidad warning (1)', 'Archivo specs/a/spec.md (1)']);
+});
+
+// #188: a zero is a count of recognized markers, not a statement that no decision is open. Every surface labels it so,
+// and each empty state names the markers that are recognized, in English and Spanish.
+test('the decision count is labelled as recognized markers, and empty states name them', async () => {
+  const a = await sample();
+  const none = { ...a, decisions: [] };
+  for (const locale of ['en', 'es'] as const) {
+    const report = markdownReport(none, locale);
+    assert.match(report, locale === 'en' ? /^## Open decisions \(recognized markers\)$/m : /^## Decisiones pendientes \(marcadores reconocidos\)$/m);
+    assert.match(report, /NEEDS CLARIFICATION (?:or|o) PENDIENTE DE ACLARAR/);
+    assert.match(t(locale, 'ui.app.noDecisions'), /NEEDS CLARIFICATION (?:or|o) PENDIENTE DE ACLARAR/);
+    assert.match(t(locale, 'ui.app.noDecisions'), /specs\.decisions/);
+  }
+  assert.equal(t('en', 'ui.app.decisionMarkers', { count: 1 }), 'recognized decision marker');
+  assert.equal(t('es', 'ui.app.decisionMarkers', { count: 2 }), 'marcadores de decisión reconocidos');
 });

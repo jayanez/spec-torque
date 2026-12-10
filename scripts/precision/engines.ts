@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,7 +27,9 @@ export async function archiveEngine(revision: string, directory: string, liftDoc
   // Extract from a file, not stdin: bsdtar (macOS) stops reading at the end-of-archive marker,
   // so piping git archive's trailing padding into it can fail with EPIPE.
   const snapshot = join(directory, '.snapshot.tar');
-  execFileSync('git', ['archive', '-o', snapshot, revision, 'package.json', 'src/core', 'src/node'], { cwd: repository });
+  // From 98b (#98) the engine renders its English messages from src/locales; earlier revisions have no such folder.
+  const locales = spawnSync('git', ['cat-file', '-e', `${revision}:src/locales`], { cwd: repository }).status === 0 ? ['src/locales'] : [];
+  execFileSync('git', ['archive', '-o', snapshot, revision, 'package.json', 'src/core', 'src/node', ...locales], { cwd: repository });
   execFileSync('tar', ['-xf', snapshot, '-C', directory]);
   await rm(snapshot);
   if (liftDocumentLimit) {

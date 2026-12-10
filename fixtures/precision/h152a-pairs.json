@@ -1,0 +1,906 @@
+{
+  "version": 1,
+  "description": "H152a synthetic twins (#152): DEBEN, DEBERÁ and DEBERÁN in E2.1 only on lines with two or more obligatory modals (MUST, SHALL, DEBE, DEBEN, DEBERÁ, DEBERÁN). Constructed before the H152a candidate from the frozen policy; not independent labels. construct: target pairs are flagged by H152a in both languages (B152a meets each English case and fails each Spanish one); control pairs are identical in both engines; limit pairs keep the Spanish case unflagged while the English case is flagged. expected and findings are the complete H152a expectation (practice|path|line). Several rows are copied from fixtures/precision/h152-pairs.json.",
+  "cases": [
+    {
+      "id": "two-modals-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: The system SHALL record the order and SHALL send an email."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "English twin of the owner's H152a example: flagged by B152a and H152a alike."
+    },
+    {
+      "id": "two-modals-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: El sistema DEBERÁ registrar el pedido y DEBERÁ enviar un correo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "The owner's H152a example: two obligatory modals, so DEBERÁ counts; B152a reports nothing, H152a flags it as its English twin."
+    },
+    {
+      "id": "plural-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: The services MUST validate the token and MUST log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "plural-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: Los servicios DEBEN validar el token y DEBEN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Two obligatory modals on the line, so H152a reads the Spanish form; B152a does not. Same outcome as the English twin."
+    },
+    {
+      "id": "future-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-002: The service SHALL validate the token and SHALL log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "future-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-002: El servicio DEBERÁ validar el token y DEBERÁ registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Two obligatory modals on the line, so H152a reads the Spanish form; B152a does not. Same outcome as the English twin."
+    },
+    {
+      "id": "future-plural-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-003: The services SHALL validate the token and SHALL log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "future-plural-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-003: Los servicios DEBERÁN validar el token y DEBERÁN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Two obligatory modals on the line, so H152a reads the Spanish form; B152a does not. Same outcome as the English twin."
+    },
+    {
+      "id": "lowercase-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-004: The services must validate the token and must log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "lowercase-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-004: Los servicios deben validar el token y deben registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Two obligatory modals on the line, so H152a reads the Spanish form; B152a does not. Same outcome as the English twin."
+    },
+    {
+      "id": "mixed-status-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-005: The build MUST pin every base image by digest.",
+          "- REQ-006: The services MUST validate the token and MUST log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "partial"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|6"
+      ],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "mixed-status-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-005: La compilación DEBE fijar cada imagen base por su resumen.",
+          "- REQ-006: Los servicios DEBEN validar el token y DEBEN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "partial"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|6"
+      ],
+      "note": "Two obligatory modals on the line, so H152a reads the Spanish form; B152a does not. Same outcome as the English twin."
+    },
+    {
+      "id": "plan-line-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-007: The build MUST pin every base image by digest."
+        ],
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "- The services MUST validate the token and MUST log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/plan.md|3"
+      ],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "plan-line-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-007: La compilación DEBE fijar cada imagen base por su resumen."
+        ],
+        "specs/001-demo/plan.md": [
+          "# Plan",
+          "",
+          "- Los servicios DEBEN validar el token y DEBEN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/plan.md|3"
+      ],
+      "note": "Two obligatory modals on the line, so H152a reads the Spanish form; B152a does not. Same outcome as the English twin."
+    },
+    {
+      "id": "semicolon-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-008: The services MUST validate the token; MUST log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "semicolon-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-008: Los servicios DEBEN validar el token; DEBEN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [],
+      "note": "Two obligatory modals on the line, so H152a reads the Spanish form; B152a does not. Same outcome as the English twin. Status cue only (`;`)."
+    },
+    {
+      "id": "nfd-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-010: The service SHALL validate the token and SHALL log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "nfd-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-010: El servicio DEBERÁ validar el token y DEBERÁ registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Two obligatory modals on the line, so H152a reads the Spanish form; B152a does not. Same outcome as the English twin."
+    },
+    {
+      "id": "mixed-forms-en",
+      "construct": "target",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: The service MUST validate the token and the clients MUST log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "English twin: identical in B152a and H152a."
+    },
+    {
+      "id": "mixed-forms-es",
+      "construct": "target",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: El servicio DEBE validar el token y los clientes DEBEN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "DEBE and DEBEN: two obligatory modals, and the `y` precedes DEBEN. B152a reads only DEBE, which precedes the `y`."
+    },
+    {
+      "id": "single-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-011: The services MUST validate the token."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: identical in B152a and H152a."
+    },
+    {
+      "id": "single-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-011: Los servicios DEBEN validar el token."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: identical in B152a and H152a."
+    },
+    {
+      "id": "object-list-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-012: The services MUST validate the token and the certificate."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: identical in B152a and H152a."
+    },
+    {
+      "id": "object-list-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-012: Los servicios DEBEN validar el token y el certificado."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: identical in B152a and H152a."
+    },
+    {
+      "id": "out-of-scope-modal-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-013: The services SHOULD validate the token and SHOULD log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: identical in B152a and H152a."
+    },
+    {
+      "id": "out-of-scope-modal-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-013: Los servicios DEBERÍAN validar el token y DEBERÍAN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: identical in B152a and H152a."
+    },
+    {
+      "id": "word-boundary-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-014: The service MUST list the rights and MUSTER points in the runbook."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: identical in B152a and H152a."
+    },
+    {
+      "id": "word-boundary-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-014: El servicio DEBE publicar los derechos y DEBERES del usuario."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: identical in B152a and H152a."
+    },
+    {
+      "id": "comma-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: The services MUST validate the token, MUST log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: two modals and no conjunction or `;`; no finding in either engine."
+    },
+    {
+      "id": "comma-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: Los servicios DEBEN validar el token, DEBEN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: two obligatory modals but no `y` or `;` before one; no finding in either engine."
+    },
+    {
+      "id": "optional-second-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: The services MUST validate the token and SHOULD log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: SHOULD is not an obligatory modal and the `and` follows MUST; no finding."
+    },
+    {
+      "id": "optional-second-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: Los servicios DEBEN validar el token y DEBERÍAN registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Control: DEBERÍAN is not an obligatory modal, so the line carries one; no finding in either engine."
+    },
+    {
+      "id": "debe-unchanged-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: The service MUST validate the token and MUST log each failure."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Control: MUST keeps its B152a rule; flagged in both engines."
+    },
+    {
+      "id": "debe-unchanged-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: El servicio DEBE validar el token y DEBE registrar cada fallo."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Control: DEBE keeps its B152a rule; flagged in both engines."
+    },
+    {
+      "id": "debe-one-modal-en",
+      "construct": "control",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: The client and the server MUST validate the token."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Control: MUST with one modal keeps its B152a finding."
+    },
+    {
+      "id": "debe-one-modal-es",
+      "construct": "control",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: El cliente y el servidor DEBE validar el token."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Control: DEBE with one modal keeps its B152a finding (the H152a count applies to DEBEN, DEBERÁ and DEBERÁN only)."
+    },
+    {
+      "id": "one-modal-subject-en",
+      "construct": "limit",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: The administrators and the auditors MUST be able to view the history."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Limit (the owner's H152a counter-example, English): B152a and H152a flag it; H152a does not change English."
+    },
+    {
+      "id": "one-modal-subject-es",
+      "construct": "limit",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-001: Los administradores y los auditores DEBEN poder consultar el historial."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Limit (the owner's H152a counter-example): one obligatory modal, so DEBEN is not read; no finding, while the English twin keeps one."
+    },
+    {
+      "id": "coordinated-parties-en",
+      "construct": "limit",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-009: The client and the server MUST validate the token."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Limit: flagged by B152a and H152a alike."
+    },
+    {
+      "id": "coordinated-parties-es",
+      "construct": "limit",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-009: El cliente y el servidor DEBEN validar el token."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Limit: one obligatory modal, so DEBEN is not read; no finding, while the English twin keeps one."
+    },
+    {
+      "id": "one-modal-list-en",
+      "construct": "limit",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-021: The credentials, the tokens and the secrets MUST NOT enter any image."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "Limit: flagged by B152a and H152a alike."
+    },
+    {
+      "id": "one-modal-list-es",
+      "construct": "limit",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-021: Las credenciales, los tokens y los secretos NO DEBEN entrar en ninguna imagen."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Limit (the text of the H94 control unmatched-modal-es): one obligatory modal; no finding in either engine, so the H94 row keeps its expectation."
+    },
+    {
+      "id": "e-limit-en",
+      "construct": "limit",
+      "language": "en",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-015: The service MUST encrypt the data and immediately MUST log the access."
+        ]
+      },
+      "expected": {
+        "E2.1": "missing"
+      },
+      "findings": [
+        "E2.1|specs/001-demo/spec.md|5"
+      ],
+      "note": "English twin: flagged by B152 and H152 alike."
+    },
+    {
+      "id": "e-limit-es",
+      "construct": "limit",
+      "language": "es",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- REQ-015: El servicio DEBE cifrar los datos e inmediatamente DEBE registrar el acceso."
+        ]
+      },
+      "expected": {
+        "E2.1": "supported"
+      },
+      "findings": [],
+      "note": "Recorded limit: the Spanish `e` (before i/hi) is not a conjunction for E2.1, so the line keeps no finding in either engine."
+    }
+  ]
+}

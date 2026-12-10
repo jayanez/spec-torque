@@ -1,4 +1,4 @@
-import { cp, mkdir, writeFile, access, rm, readFile } from 'node:fs/promises';
+import { cp, mkdir, writeFile, access, rm, readFile, readdir } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { generateLicenseNotices } from './license-notices.mjs';
 await Promise.all(['dist/cli.js', 'web-dist/index.html', 'skills/spec-review/SKILL.md', 'docs/assets/brand/icon-256.png'].map(path => access(path)));
@@ -14,9 +14,15 @@ for (const name of ['claude', 'vscode', 'opencode', 'pi']) {
   await rm(runtime, { recursive: true, force: true });
   await mkdir(runtime, { recursive: true });
   await build({ entryPoints: ['src/cli.ts', 'src/mcp.ts', 'src/integration.ts'], bundle: true, platform: 'node', target: 'node22', format: 'esm', outdir: runtime, banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" } });
+  // The Claude pane runs the CLI but renders with the shared presentation text and scope helpers in the user's language
+  // (#166). A Mods hooks module has no Node, so it imports this browser-safe bundle.
+  if (name === 'claude') await build({ entryPoints: ['src/core/host-text.ts'], bundle: true, platform: 'neutral', target: 'es2022', format: 'esm', outfile: runtime + '/presentation.js' });
   await rm(dir + '/web-dist', { recursive: true, force: true });
   await cp('web-dist', dir + '/web-dist', { recursive: true });
-  if (['claude', 'pi'].includes(name)) await cp('skills', dir + '/skills', { recursive: true });
+  if (['claude', 'pi'].includes(name)) {
+    await rm(dir + '/skills', { recursive: true, force: true });
+    await cp('skills', dir + '/skills', { recursive: true });
+  }
   await cp('LICENSE', dir + '/LICENSE');
   await cp('NOTICE', dir + '/NOTICE');
   await cp('THIRD_PARTY_NOTICES', dir + '/THIRD_PARTY_NOTICES');
@@ -41,6 +47,10 @@ for (const dir of ['web-dist', 'skills']) {
   await cp(dir, codexRoot + '/' + dir, { recursive: true });
 }
 // Codex-only skills (they call tools only the Codex server has) live in skill-src and join the shared ones.
+// A Codex-only skill named like a canonical one (compared case-insensitively) would overwrite it.
+const canonicalSkills = new Set((await readdir('skills')).map(name => name.toLowerCase()));
+const shadowing = (await readdir(codexRoot + '/skill-src')).filter(name => canonicalSkills.has(name.toLowerCase()));
+if (shadowing.length) throw new Error(`integrations/codex/skill-src would overwrite canonical skills: ${shadowing.join(', ')}`);
 await cp(codexRoot + '/skill-src', codexRoot + '/skills', { recursive: true });
 for (const filename of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']) {
   await cp(filename, codexRoot + '/' + filename);

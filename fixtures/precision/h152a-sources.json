@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "selectedAt": "2026-12-01",
+  "purpose": "Fresh H152a set (#152: DEBEN, DEBERÁ and DEBERÁN in E2.1 only on lines with two or more obligatory modals). Selected by scripts/precision/h152a-sources.ts as frozen in docs/precision-h152a.md, before the candidate, from repository metadata and code-search hits only: no file content was read.",
+  "queries": [
+    "\"y DEBERÁ\" path:specs",
+    "\"y DEBEN\" path:specs",
+    "\"y DEBERÁN\" path:specs",
+    "\"y deberá\" filename:spec.md"
+  ],
+  "rule": "GitHub REST code search, queries in order, search order, up to 5 repositories per query; public, non-fork, not archived, MIT or Apache-2.0; every repository and owner in an earlier fixtures/precision/*-sources.json file (the H94 and H152 fresh sets included) and the maintainer as owner excluded; one repository per owner across the set; pinned to the default-branch head SHA.",
+  "unfilled": [
+    {
+      "query": "\"y DEBERÁ\" path:specs",
+      "found": 4,
+      "note": "182 code results in total; 4 eligible repositories after the exclusions. Recorded as short and not replaced."
+    },
+    {
+      "query": "\"y DEBERÁN\" path:specs",
+      "found": 0,
+      "note": "26 code results in total; 0 eligible repositories after the exclusions. Recorded as short and not replaced."
+    },
+    {
+      "query": "\"y deberá\" filename:spec.md",
+      "found": 1,
+      "note": "174 code results in total; 1 eligible repositories after the exclusions. Recorded as short and not replaced."
+    }
+  ],
+  "sources": [
+    {
+      "family": "spec",
+      "repository": "github.com/Vargontoc/develop-agentic-environment",
+      "commit": "80d39630d746f4e015fd23d5ef10fd687ac9c084",
+      "license": "MIT",
+      "query": "\"y DEBERÁ\" path:specs",
+      "rank": 10
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/UlisesCm/navori-harness",
+      "commit": "90fe79942dbc0c7fadbc14f1f0977762774e805b",
+      "license": "MIT",
+      "query": "\"y DEBERÁ\" path:specs",
+      "rank": 44
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/XavierLopez25/Demi",
+      "commit": "8c38a5211ddcdd2dc6a48509b59284e24f4dcae1",
+      "license": "Apache-2.0",
+      "query": "\"y DEBERÁ\" path:specs",
+      "rank": 51
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/upc-malvaviscos/findly",
+      "commit": "f18b0feb09035af831e2059d52aba8c4720bc56a",
+      "license": "MIT",
+      "query": "\"y DEBERÁ\" path:specs",
+      "rank": 151
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/aisergio/ViajaCol",
+      "commit": "f1b0e037afb9550761c3efe8f9747d4a8db65d00",
+      "license": "MIT",
+      "query": "\"y DEBEN\" path:specs",
+      "rank": 38
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/almeneses/carvajal",
+      "commit": "f54ecb46773b1e278063bcad2885c4b5fe78d4d3",
+      "license": "MIT",
+      "query": "\"y DEBEN\" path:specs",
+      "rank": 40
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/amano-fiuba/amano",
+      "commit": "6eec3647285f043e1962865a1b23a89ba21fab5d",
+      "license": "MIT",
+      "query": "\"y DEBEN\" path:specs",
+      "rank": 44
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/jrcosio/BOCantabria_v2",
+      "commit": "b08679a4866a73d2ea0a0e1a56e94c25cb03499b",
+      "license": "MIT",
+      "query": "\"y DEBEN\" path:specs",
+      "rank": 60
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/dariopalminio/ejercicio-sdd-inspector-de-texto",
+      "commit": "58d5834119d3d33aa96254e1f8d01ae16e98bde7",
+      "license": "MIT",
+      "query": "\"y DEBEN\" path:specs",
+      "rank": 84
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/LuisCastellanosCampos/fc-carrer-mode-regen-finder",
+      "commit": "00ad7b806c628ad372692f537384bed12e186fd9",
+      "license": "MIT",
+      "query": "\"y deberá\" filename:spec.md",
+      "rank": 93
+    }
+  ]
+}

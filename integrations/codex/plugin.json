@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spectorque",
-  "version": "0.3.2",
-  "description": "Review agent-ready specifications in Codex with a local scoped SpecTorque viewer and workbench.",
+  "version": "0.4.0",
+  "description": "Review specs for spec-driven development (SDD) in Codex Desktop. Use a model turn to open the inline viewer, then inspect source-line evidence and preview proposed changes with local analysis.",
   "author": {
     "name": "jayanez",
     "url": "https://github.com/jayanez"
@@ -13,6 +13,12 @@
   "keywords": [
     "specification",
     "spec-driven-development",
+    "sdd",
+    "spec-review",
+    "requirements-engineering",
+    "acceptance-criteria",
+    "requirements-traceability",
+    "agent-specifications",
     "requirements",
     "review",
     "mcp",
@@ -23,15 +29,34 @@
       "onboardingSkill": "./skills/spec-setup/SKILL.md",
       "interface": {
         "displayName": "SpecTorque",
-        "shortDescription": "Review agent-ready specs",
-        "longDescription": "Scores specifications, plans and tasks against 40 EPIC practices with exact source evidence, then proposes reviewed line refinements. Runs locally; no model call for analysis.",
+        "shortDescription": "Review specs before coding",
+        "longDescription": "Support spec-driven development (SDD) with SpecTorque. Use a model turn to open the SpecTorque viewer in Codex Desktop. Inspect source-line evidence and preview a change. The analysis engine runs locally. The workbench can open independently.",
         "developerName": "jayanez",
         "category": "Developer Tools",
+        "capabilities": [
+          "Review specifications",
+          "Open the inline viewer",
+          "Preview changes"
+        ],
         "websiteURL": "https://github.com/jayanez/spec-torque",
+        "supportURL": "https://github.com/jayanez/spec-torque/issues",
         "privacyPolicyURL": "https://github.com/jayanez/spec-torque/blob/develop/docs/privacy.md",
+        "defaultPrompt": [
+          "Use $spec-setup to configure SpecTorque for this local worktree.",
+          "Use $spec-view to open the SpecTorque viewer on the feature or branch changes I name.",
+          "Use $spec-review to review the specifications in this repository and cite the evidence."
+        ],
         "brandColor": "#173f4f",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png"
+      },
+      "publication": {
+        "translations": {
+          "es-ES": {
+            "subtitle": "Revisa specs antes del código",
+            "description": "Vincula un árbol de trabajo de confianza y usa un turno de modelo para abrir el visor integrado de SpecTorque en Codex Desktop. Consulta los hallazgos del análisis local con la línea de origen y previsualiza cambios en su contexto. El motor se ejecuta en local y el banco de trabajo también puede abrirse por separado."
+          }
+        }
       }
     }
   }

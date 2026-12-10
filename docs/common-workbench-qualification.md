@@ -47,3 +47,31 @@ Installed Chromium/WebKit/Chrome candidate source: `7a55eb65c8c5c88295798c0206ad
 | EN JSON | `19d058f79e8434357bf342554867f4c68884d8f250ebef01746f0f43e850d087` | `9ee2dc507e2fcd2ddf069c997e3a75551b6b28352652512ad1558f19e02c5bb6` |
 | ES JSON | `5b5ad7f5f3099418fac51537f1b554a721be316ffe418a7a3c2b3cd5c41f9180` | `9b423a5e6fd0bf22a08ea712971444cbf77a7171c4aa45b4d357de648a423429` |
 | ES ZIP | Same selected source | `123f31245985799f0d1c7853bc312346c29f68ce516c7c802dddbfd7e98bb178` |
+
+## Demo replay on the 0.4.0 candidate
+
+Reproducible EN/ES demo replayed on macOS 27.2 arm64, Node 22.20.0, npm 10.9.3, Chromium 159.0.8154.6, from the 0.4.0 candidate `d160ca0` using the [release build procedure](releases.md#build-a-candidate). The replay found one script defect: since finding messages are localized, the ES run waited for the English text `Unbounded wording:` and timed out. The fix changes only `scripts/pilot-demo.mjs` (the Spanish label `Expresión sin límite:`), so the installers below are unchanged by it. The demo archive was assembled with the fixed script.
+
+| Step | Result |
+| --- | --- |
+| `npm ci --ignore-scripts`, `npm run build`, `package:integrations`, `pack:hosts` and the Claude, OpenCode, Codex, Codex skills and Pi packages, `package-vscode.mjs` | Pass |
+| `npm run browsers:install -- chromium`, then `npm run pilot:demo -- "$OUT/spectorque-0.4.0.tgz" "$DEMO_OUT"` | Pass for EN and ES: before and after exports match the installed CLI, reject leaves the source unchanged, accept writes the exact revision, stale-source recovery passes |
+| `npm run package:pilot -- "$OUT" "$DEMO_OUT"`, then `shasum -a 256 -c SHA256SUMS` | Pass: six archives verified |
+| Reports | EN and ES, before and after: engine 0.1.37, rubric `epic-heuristic-2`, schema 1.1, reachable maximum 23.1, "No recognized decision markers" in the before report |
+| Walkthrough, captions and recovery | `walkthrough.webm`, `captions.vtt`, `recovery.webm`, `recovery.vtt` present for both languages |
+| Versioned evidence | Demo archive and installer names carry 0.4.0; `manifest.json` records the tarball digest below, Node, OS and Chromium |
+| Links in the zipped guides | Relative links resolve to files in the archive. Absolute GitHub links answer 200 on `main`. The anchors `#decision-markers` and `#human-confirmation-of-practices` exist on the release branch and reach `main` with the release merge. |
+
+| File | SHA-256 |
+| --- | --- |
+| `spectorque-0.4.0.tgz` | `0efdf25304798e7d76847d4e538eaeb97fc89535b525f4638cad2784ff7893f3` |
+| `spectorque-claude-0.4.0.zip` | `36c758c74e1a8d3414d6cf0b13a473faa58da2b8485f2739b04f5df03cdab9ce` |
+| `spectorque-codex-0.4.0.zip` | `18c373c59efcd7bb822da1c7f34fb87634640ac9f21532f7f7bc6c9f5983dc51` |
+| `spectorque-opencode-0.4.0.zip` | `92fbd5a8a986e756fde92ef5dfe08a66910b6f6a0f657611c4840b667363cee9` |
+| `spectorque-pi-0.4.0.zip` | `b1610941c5f9763c5f2ed9bcaa8934a2d4dad976533c895d4f3142b55c2678a6` |
+| `spectorque-0.4.0.vsix` | `fb4a6f951d33133c4e1a91761fba161d7c045176eca8642b867322881cb1f9ba` |
+| `spectorque-demo-0.4.0.zip` | `6c3f10eca8893dc64d92fd6539814d27890d045ef819bb40ce3b61d7e27b9638` |
+| EN `after.json` / `walkthrough.webm` | `d567dfd4…6a18` / `b05dd2fc…e414` |
+| ES `after.json` / `walkthrough.webm` | `ce1ca326…0699` / `c4155b40…1e2f` |
+
+Videos and report creation times vary between recordings, so the demo archive digest is specific to this run. The release build repackages the demo.

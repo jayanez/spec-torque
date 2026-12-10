@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { appendFile, chmod, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -12,6 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { unzipSync } from 'fflate';
 import { analyze, discoverWorkspace, selectFeature } from '../dist/integration.js';
+import { commitScratchRepository, initScratchRepository, scratchGit } from './scratch-git.mjs';
 
 // Opt-in real-client walkthrough of the installed Claude Code ZIP. It drives the
 // native pane through a pseudo-terminal and submits no model prompt.
@@ -27,7 +29,7 @@ const zip = resolve(zipPath);
 const bytes = await readFile(zip);
 const sha256 = createHash('sha256').update(bytes).digest('hex');
 const files = unzipSync(bytes);
-for (const name of ['.claude-plugin/plugin.json', '.mcp.json', 'hooks/hooks.json', 'hooks/register.js', 'hooks/text.js', 'dist/cli.js', 'dist/mcp.js', 'web-dist/index.html', 'skills/spec-review/SKILL.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']) {
+for (const name of ['.claude-plugin/plugin.json', '.mcp.json', 'hooks/hooks.json', 'hooks/register.js', 'dist/presentation.js', 'dist/cli.js', 'dist/mcp.js', 'web-dist/index.html', 'skills/spec-review/SKILL.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']) {
   assert.ok(files[name]?.length, 'Required archive entry: ' + name);
 }
 assert.ok(!Object.keys(files).some(name => name.startsWith('tests/')), 'Tests must not be packaged.');
@@ -46,6 +48,10 @@ const boundary = process.env.SPECTORQUE_CLAUDE_NETWORK ?? (isolated ? 'none enfo
 const systemDirs = process.platform === 'win32'
   ? [join(process.env.SystemRoot ?? 'C:\\Windows', 'System32'), process.env.SystemRoot ?? 'C:\\Windows']
   : ['/usr/bin', '/bin'];
+// verify_changes reads git (#130). On Windows, Git for Windows is outside the system directories, so the controlled
+// PATH also gets the directory of the git that this script resolves from the operator's PATH.
+const gitDir = (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean)
+  .find(dir => (process.platform === 'win32' ? ['git.exe', 'git.cmd'] : ['git']).some(name => existsSync(join(dir, name))));
 const requests = [];
 let trap, configFile;
 // Child sessions must not inherit this process's own Claude Code session markers.
@@ -66,7 +72,7 @@ if (isolated) {
   // A controlled PATH: this Node.js, the client's own directory and system directories only.
   const separator = process.platform === 'win32' ? ';' : ':';
   Object.assign(env, {
-    PATH: [dirname(process.execPath), dirname(await realpath(executable)), ...systemDirs].join(separator),
+    PATH: [dirname(process.execPath), dirname(await realpath(executable)), ...systemDirs, ...(gitDir && !systemDirs.includes(gitDir) ? [gitDir] : [])].join(separator),
     HOME: home, USERPROFILE: home, APPDATA: join(home, 'roaming'), LOCALAPPDATA: join(home, 'local'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'),
     CLAUDE_CONFIG_DIR: config, ANTHROPIC_API_KEY: key, ANTHROPIC_BASE_URL: endpoint,
     HTTP_PROXY: endpoint, HTTPS_PROXY: endpoint, ALL_PROXY: endpoint, NO_PROXY: '127.0.0.1,localhost',
@@ -87,9 +93,11 @@ async function trust(workspace) {
   await writeFile(configFile, JSON.stringify(config));
 }
 const evidence = { zip: relative(process.cwd(), zip), sha256, claude: version, node: process.version, platform: `${process.platform}/${process.arch}`, osRelease: release(), profile: isolated ? 'isolated' : 'operator', modelPrompts: 0, cases: [], trustDialogs: [] };
-const record = (name, details = {}) => { evidence.cases.push({ name, ...details }); console.log('✓ ' + name); };
+const record = (name, details = {}) => { evidence.cases.push({ name, ...details }); console.log((details.skipped ? '- ' : '✓ ') + name); };
 
-const cols = 186, rows = 48;
+// 60 rows: the pane draws one bar per dimension (#172), 10 more rows than the single dimensions line, and the pane's last
+// controls (the workbench address) must stay on screen. The checks are unchanged.
+const cols = 186, rows = 60;
 // The trust dialog also draws a ❯ cursor, so it is recognised by its header as well as its option.
 const trustPrompt = /Accessing workspace|Quick safety check|trust this folder/i, trustYes = /❯\s*(?:\d+\.\s*)?Yes, I trust this folder/;
 // Pane text wraps at narrow widths, so plain markers are compared without whitespace.
@@ -114,6 +122,16 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
       await delay(50);
     }
     throw new Error(`${name}: Claude Code did not show ${marker}\n${text()}`);
+  }
+  // Waits until a marker leaves the pane, such as an error a completed refresh clears.
+  async function gone(marker, timeout = 20_000) {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      if (!matches(pane(), marker)) return;
+      if (exited) break;
+      await delay(50);
+    }
+    throw new Error(`${name}: Claude Code still showed ${marker}\n${text()}`);
   }
   async function absent(marker) {
     await delay(400);
@@ -185,7 +203,7 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
         assert.fail(`${name}: Claude Code asked for workspace trust that the isolated profile pre-accepted.\nPre-accepted: ${JSON.stringify(before)}\nSaved by the client: ${JSON.stringify(saved)}\n${dialog}`);
       }
     }
-    return await exercise({ see, absent, key, press, focus, propose, pane, text, frames });
+    return await exercise({ see, absent, gone, key, press, focus, propose, pane, text, frames });
   } finally {
     frames.push(text());
     if (!exited) { client.write('\x03'); await delay(400); client.write('\x03'); await Promise.race([exit, delay(4000)]); }
@@ -198,20 +216,30 @@ async function openPane(ui) {
   await ui.key('/spectorque', 800);
   await ui.see('/spectorque');
   await ui.key('\r', 1500);
-  await ui.see(/open decisions|Analysis failed/);
+  await ui.see(/recognized decision markers|Analysis failed/);
 }
+/**
+ * Every work-tree file's digest. A repository's `.git` is left out: git creates and removes lock files there on its own
+ * (background maintenance), so its state is compared through `git status --porcelain` instead.
+ */
 async function snapshot(root) {
-  const entries = await readdir(root, { recursive: true, withFileTypes: true });
   const result = {};
-  for (const entry of entries.filter(entry => entry.isFile())) {
-    const path = join(entry.parentPath, entry.name);
-    result[relative(root, path).split(sep).join('/')] = createHash('sha256').update(await readFile(path)).digest('hex');
+  let repository = false;
+  async function walk(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const full = join(directory, entry.name);
+      if (entry.name === '.git' && directory === root) { repository = true; continue; }
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.isFile()) result[relative(root, full).split(sep).join('/')] = createHash('sha256').update(await readFile(full)).digest('hex');
+    }
   }
+  await walk(root);
+  if (repository) result['(git status)'] = (await scratchGit(root, ['status', '--porcelain', '--untracked-files=all'])).stdout;
   return result;
 }
 const expected = async (root, feature) => analyze(selectFeature(await discoverWorkspace(root), feature));
 const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
-const counts = report => plural(report.findings.length, 'finding') + ' · ' + plural(report.decisions.length, 'open decision');
+const counts = report => plural(report.findings.length, 'finding') + ' · ' + plural(report.decisions.length, 'recognized decision marker');
 // Portable listener check: a loopback TCP connection succeeds only while the server listens.
 const listening = port => new Promise(done => {
   const socket = connect({ host: '127.0.0.1', port: Number(port) });
@@ -289,6 +317,9 @@ try {
       record(language + ': stale proposal is rejected and the external edit is preserved');
 
       await ui.press('Refresh analysis');
+      // The external edit leaves the counts as they were, so they cannot show the refresh finished. A completed refresh
+      // clears the apply error; a proposal submitted before that would be dropped by the pane as superseded.
+      await ui.gone('Apply failed');
       const recovered = await expected(workspace, scope);
       await ui.see(counts(recovered));
       const fresh = recovered.findings[0].evidence[0];
@@ -336,6 +367,8 @@ try {
   for (const language of ['en', 'es']) {
     const workspace = join(scratch, 'mcp-' + language);
     await cp(`fixtures/${language}-draft/specs`, join(workspace, 'specs'), { recursive: true });
+    // A committed work tree, so verify_changes has a base revision (#130).
+    await commitScratchRepository(workspace);
     const before = await snapshot(workspace);
     const child = spawn(process.execPath, [join(plugin, 'dist/mcp.js')], { cwd: workspace, env: { ...env, SPECTORQUE_ROOT: workspace }, stdio: ['pipe', 'pipe', 'pipe'] });
     const pending = new Map();
@@ -362,7 +395,7 @@ try {
       assert.equal(init.result.serverInfo.name, 'spectorque');
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
       const tools = (await request('tools/list', {})).result.tools;
-      assert.deepEqual(tools.map(tool => tool.name).sort(), ['analyze_specs', 'create_specs', 'discover_specs', 'export_report', 'propose_refinement', 'refinement_context']);
+      assert.deepEqual(tools.map(tool => tool.name).sort(), ['analyze_specs', 'create_specs', 'discover_specs', 'export_report', 'propose_refinement', 'refinement_context', 'verify_changes']);
       assert.ok(tools.every(tool => tool.annotations.readOnlyHint && !tool.annotations.destructiveHint));
       const engine = await expected(workspace, null);
       const discovered = await call('discover_specs', {});
@@ -380,10 +413,13 @@ try {
       assert.ok(Array.isArray(created) && created.length > 0);
       const report = await call('export_report', {});
       assert.ok(String(report).includes(first.path));
+      const changes = await call('verify_changes', { base: 'HEAD' });
+      assert.equal(changes.base.assessment, analyzed.id, 'an unchanged work tree compares equal to its base');
+      assert.deepEqual([changes.definitions, changes.checks, changes.lines.changed, changes.head.uncommitted], [[], [], 0, false]);
       const escaped = await request('tools/call', { name: 'refinement_context', arguments: { path: '../outside.md', line: 1 } });
       assert.equal(escaped.result.isError, true);
       assert.deepEqual(await snapshot(workspace), before, 'MCP calls must not write files.');
-      record(language + ': all six MCP tools answer from the ZIP runtime without writing files', { revision: analyzed.id, created: created.map(a => a.path) });
+      record(language + ': all seven MCP tools answer from the ZIP runtime without writing files', { revision: analyzed.id, created: created.map(a => a.path) });
     } finally {
       // Close stdio, then wait for exit with a bounded escalation.
       const exited = new Promise(done => child.once('exit', done));
@@ -400,7 +436,7 @@ try {
   await mkdir(empty);
   await session('empty-workspace', empty, ['--plugin-dir', zip], async ui => {
     await openPane(ui);
-    await ui.see('0 findings · 0 open decisions');
+    await ui.see('0 findings · 0 recognized decision markers');
     await ui.see('No rule findings in this scope.');
   });
   record('empty workspace reports no findings');
@@ -416,6 +452,8 @@ try {
       });
     } finally { await chmod(join(unreadable, 'specs/booking/spec.md'), 0o644); }
     record('unreadable source reports the read failure');
+  } else {
+    record('unreadable source reports the read failure', { skipped: true, reason: 'chmod 000 cannot make a file unreadable to its owner on Windows' });
   }
 
   const noNode = join(scratch, 'no-node');
@@ -425,7 +463,7 @@ try {
   for (const dir of [bin, ...systemDirs]) if ((await readdir(dir).catch(() => [])).some(name => /^node(\.exe)?$/i.test(name))) nodeElsewhere.push(dir);
   const pathWithoutNode = [bin, ...systemDirs].join(process.platform === 'win32' ? ';' : ':');
   if (nodeElsewhere.length) {
-    record('missing Node.js on PATH: skipped, a node executable is in a required system directory', { skipped: true, nodeElsewhere });
+    record('missing Node.js on PATH: skipped, a node executable is in a required system directory', { skipped: true, reason: 'a node executable is in a directory the client requires on PATH, so Node.js cannot be hidden', nodeElsewhere });
   } else {
     await session('missing-node', noNode, ['--plugin-dir', zip], async ui => {
       await openPane(ui);
@@ -456,7 +494,7 @@ try {
     await claude(['plugin', 'marketplace', 'remove', 'spectorque-qualification', '--scope', 'project']).catch(() => {});
   };
   // A repository root of its own keeps project-scoped settings inside the scratch project.
-  await run('git', ['init', '-q'], { cwd: project });
+  await initScratchRepository(project);
   await claude(['plugin', 'marketplace', 'add', market, '--scope', 'project']);
   try {
   const declared = JSON.parse(await readFile(join(project, '.claude/settings.json'), 'utf8').catch(() => '{}'));

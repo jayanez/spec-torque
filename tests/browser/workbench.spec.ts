@@ -1,4 +1,4 @@
-import { test as base, expect, type Route } from '@playwright/test';
+import { test as base, expect, type Locator, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -11,6 +11,8 @@ import { startServer, type Preselection } from '../../src/node/server.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
 import { badgeSvg, markdownReport } from '../../src/core/report.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
+import { presentation } from '../../src/core/presentation.js';
+import { t } from '../../src/core/i18n.js';
 
 const test = base.extend<{ workspace: { root: string; url: string } }>({
   workspace: async ({}, use) => {
@@ -109,7 +111,7 @@ for (const es of [false, true]) {
     await expect(scope).toHaveValue('');
     await scope.selectOption('specs/other');
     await expect(editor).toHaveValue(otherSource);
-    const finding = page.getByRole('button').filter({ hasText: 'Unbounded wording:' });
+    const finding = page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' });
     await expect(finding).toContainText('specs/other/spec.md:1');
     const scopedDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Artifacts', exact: true }).click();
@@ -129,7 +131,7 @@ for (const es of [false, true]) {
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     await page.locator('input[type=file]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
-    const trigger = page.getByRole('button').filter({ hasText: /Unbounded wording:.*(?:as needed|cuando sea necesario)/ });
+    const trigger = page.getByRole('button').filter({ hasText: /(?:Unbounded wording|Expresión sin límite):.*(?:as needed|cuando sea necesario)/ });
     await trigger.focus();
     await page.keyboard.press('Enter');
     const editor = page.getByRole('textbox', { name: es ? 'Editor del texto fuente' : 'Source text editor' });
@@ -141,7 +143,7 @@ for (const es of [false, true]) {
     await expect(editor).toHaveValue(source);
     await expect(wording).toHaveValue(source.split('\n')[2]);
 
-    await page.getByRole('button').filter({ hasText: /Unbounded wording:.*(?:fast|rápido)/ }).click();
+    await page.getByRole('button').filter({ hasText: /(?:Unbounded wording|Expresión sin límite):.*(?:fast|rápido)/ }).click();
     const abstention = page.getByRole('heading', { name: es ? 'Sin pregunta de aclaración' : 'No clarification question', exact: true });
     await expect(abstention).toBeVisible();
     await expect(question).toHaveCount(0);
@@ -172,7 +174,7 @@ for (const es of [false, true]) {
     await expect(page.getByRole('button', { name: 'Switch to Spanish', exact: true })).toBeFocused();
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     await page.locator('input[type=file]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
-    const finding = page.getByRole('button').filter({ hasText: 'Unbounded wording:' });
+    const finding = page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' });
     await expect(finding).toHaveCount(1);
     // Enter activates the finding and moves focus to the exact source line.
     await finding.focus();
@@ -198,6 +200,8 @@ for (const es of [false, true]) {
     await expect(editor).toHaveValue(source.replace(source.trim().split('\n').at(-1)!, replacement));
     await expect(page.getByRole('heading', { name: es ? 'Texto fuente' : 'Source text', exact: true })).toBeFocused();
     await expect(finding).toHaveCount(0);
+    // #188: the metric counts recognized markers, singular for one.
+    await expect(page.locator('.metrics-strip')).toContainText(es ? '1 marcador de decisión reconocido' : '1 recognized decision marker');
     await page.getByRole('button', { name: es ? 'Decisiones' : 'Decisions', exact: true }).click();
     await expect(page.getByRole('button').filter({ hasText: 'spec.md:3' })).toHaveCount(1);
     const reportDownload = page.waitForEvent('download');
@@ -224,6 +228,19 @@ for (const es of [false, true]) {
     expect(external).toEqual([]);
   });
 }
+
+// #166: VS Code opens the workbench with ?lang=<editor language>; the toggle still switches it.
+test('the workbench opens in the language a host asks for with ?lang=es, and its toggle switches back', async ({ page, workspace }) => {
+  await mkdir(join(workspace.root, 'specs', 'booking'), { recursive: true });
+  await writeFile(join(workspace.root, 'specs', 'booking', 'spec.md'), 'FR-001: The system MUST be fast.\n');
+  await page.goto(workspace.url + '/?lang=es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('button').filter({ hasText: 'Expresión sin límite: «fast».' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(page.getByRole('button').filter({ hasText: 'Unbounded wording: “fast”.' })).toBeVisible();
+  await page.goto(workspace.url);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
 
 test('reviewed disk writes reject stale sources and undo preserves external changes', async ({ page, workspace }) => {
   const dir = join(workspace.root, 'specs', 'booking');
@@ -266,11 +283,11 @@ test('a rejected proposal explains why next to Review difference', async ({ page
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   const review = page.locator('.review-panel');
-  // Adding an identifier is refused by the preservation guard; the reason must be visible where the reviewer acted.
-  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast.');
+  // Citing an undefined identifier is refused by the preservation guard; the reason must be visible where the reviewer acted.
+  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast (see REQ-002).');
   await review.getByRole('button', { name: 'Review difference', exact: true }).click();
   const reason = review.getByRole('alert');
-  await expect(reason).toContainText('Preserve existing identifiers.');
+  await expect(reason).toContainText('Preserve existing identifiers: REQ-002 was added.');
   await expect(reason).toBeInViewport();
   await expect(page.getByRole('alert')).toHaveCount(1);
   await expect(review.getByRole('heading', { name: 'Proposed change' })).toHaveCount(0);
@@ -288,9 +305,9 @@ test('a model request replaces an earlier refusal instead of stacking alerts', a
   await page.goto(workspace.url);
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   const review = page.locator('.review-panel');
-  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast.');
+  await review.getByRole('textbox', { name: 'Proposed replacement' }).fill('REQ-001: The system MUST be fast (see REQ-002).');
   await review.getByRole('button', { name: 'Review difference', exact: true }).click();
-  await expect(review.getByRole('alert')).toContainText('Preserve existing identifiers.');
+  await expect(review.getByRole('alert')).toContainText('Preserve existing identifiers: REQ-002 was added.');
   await page.getByText('Model assistance', { exact: true }).click();
   await page.getByRole('combobox', { name: /^Model route/ }).selectOption('ollama');
   await page.getByRole('textbox', { name: 'Model', exact: true }).fill('test');
@@ -488,11 +505,7 @@ for (const es of [false, true]) {
 }
 
 test('large local workspaces read nothing on connect and load one feature at a time', async ({ page, workspace }) => {
-  for (let i = 1; i <= 102; i++) {
-    const folder = join(workspace.root, 'specs', `${String(i).padStart(3, '0')}-feature`);
-    await mkdir(folder, { recursive: true });
-    for (const name of ['spec.md', 'plan.md', 'tasks.md', 'research-plan.md', 'design.md']) await writeFile(join(folder, name), `# ${name}\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n`);
-  }
+  await largeTree(workspace.root);
   const reads: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/workspace')) reads.push(request.url()); });
   const indexed = page.waitForResponse('**/api/features');
@@ -517,6 +530,20 @@ async function served(root: string, preselected: string | null | Preselection, r
   try { await run(url); }
   finally { await new Promise<void>((done, reject) => { server.close(e => e ? reject(e) : done()); server.closeAllConnections(); }); }
 }
+// 102 features, 510 documents: more than one read admits.
+async function largeTree(root: string) {
+  await Promise.all(Array.from({ length: 102 }, async (_, i) => {
+    const folder = join(root, 'specs', `${String(i + 1).padStart(3, '0')}-feature`);
+    await mkdir(folder, { recursive: true });
+    await Promise.all(['spec.md', 'plan.md', 'tasks.md', 'research-plan.md', 'design.md'].map(name => writeFile(join(folder, name), `# ${name}\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n`)));
+  }));
+}
+const chooseFeature = {
+  en: 'No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.',
+  es: 'Aún no hay documentos cargados. Este proyecto tiene demasiados documentos para leerlos a la vez: elige una funcionalidad en Documentos para evaluarla.',
+};
+const emptyState = (page: Page, language: 'en' | 'es' = 'en') => page.locator('main.analysis').getByText(chooseFeature[language]);
+const overviewRegion = (page: Page, language: 'en' | 'es' = 'en') => page.getByRole('region', { name: language === 'es' ? 'Resumen de la evaluación' : 'Assessment overview' });
 async function writeFeature(root: string, id: string, text: string) {
   await mkdir(join(root, id), { recursive: true });
   await writeFile(join(root, id, 'spec.md'), text);
@@ -909,7 +936,8 @@ test('Connect agents shows the released install commands for each host in both l
   await expect(card('OpenCode')).toContainText('{"plugins":["opencode-spectorque@' + PRODUCT_VERSION + '"]}');
   await expect(card('OpenCode')).toContainText('~/.config/opencode/cli.json');
   await expect(card('Pi / ThinkRail')).toContainText('pi install npm:pi-spectorque@' + PRODUCT_VERSION);
-  await expect(card('VS Code')).toContainText('code --install-extension jayanez.spectorque --pre-release');
+  await expect(card('VS Code')).toContainText('code --install-extension jayanez.spectorque');
+  await expect(view).not.toContainText(/pre-?release/i);
   await expect(page.getByText('"spectorque@' + PRODUCT_VERSION + '"')).toBeAttached();
   await expect(page.getByText('/absolute/path/to/spectorque/dist/mcp.js', { exact: false })).toBeAttached();
   await expect(view).not.toContainText(/integrations\/(claude|vscode|opencode|pi)/);
@@ -944,8 +972,8 @@ test('the Spanish view translates the header, dimensions, practices, roles and c
   await expect(page.getByText('Plugin + visor integrado', { exact: true })).toBeVisible();
 });
 
-// #98a: interface text the Spanish view must not show. English catalog strings that differ in Spanish
-// and have no placeholders; matched exactly against interface elements, so engine prose and file text are ignored.
+// #98a: interface text the Spanish view must not show. English catalog strings that differ in Spanish, matched exactly
+// against interface elements, so file text is ignored. 98b (#98) adds the engine's finding, reason and suggestion text.
 const englishChrome = async () => {
   const leaves = (tree: object, out: Record<string, string> = {}, prefix = ''): Record<string, string> => {
     for (const [key, value] of Object.entries(tree)) typeof value === 'string' ? out[prefix + key] = value : leaves(value, out, prefix + key + '.');
@@ -954,12 +982,12 @@ const englishChrome = async () => {
   const [en, es] = await Promise.all(['en', 'es'].map(async name => leaves(JSON.parse(await readFile(`src/locales/${name}.json`, 'utf8')))));
   // A message with placeholders matches as a pattern; it is English only if the Spanish pattern does not also match.
   const pattern = (text: string) => new RegExp('^' + text.split(/\{\{\s*\w+\s*\}\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?') + '$');
-  const messages = Object.entries(en).filter(([key, text]) => key.startsWith('ui.') && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
+  const messages = Object.entries(en).filter(([key, text]) => /^(?:ui|finding|reason|fix|presentation|clarify)\./.test(key) && key !== 'reason.not-applicable' && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
   return (text: string) => /\{\{\s*\w+\s*\}\}/.test(text) || messages.some(([english, spanish]) => english.test(text) && !spanish.test(text));
 };
 // Every visible text node and labelling attribute outside document content (file text, evidence, engine findings).
 const chromeTexts = (page: import('@playwright/test').Page) => page.evaluate(() => {
-  const content = '.finding, blockquote, textarea, pre, code, .file-list strong, .finding-meta';
+  const content = '.decision-text, blockquote, textarea, pre, code, .file-list strong, .finding-meta';
   const texts: string[] = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -986,6 +1014,11 @@ test('the Spanish view shows no English interface text on any tab', async ({ pag
   await page.locator('.finding').first().click();
   await page.getByText('Asistencia de un modelo', { exact: true }).click();
   await collect();
+  // 98b: the proposed change repeats the finding's suggestion; it must be Spanish too.
+  await page.getByRole('button', { name: 'Marcar la aclaración', exact: true }).click();
+  await page.getByRole('button', { name: 'Revisar diferencia', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cambio propuesto' })).toBeVisible();
+  await collect();
   for (const view of ['40 prácticas', 'Trazabilidad', 'Decisiones']) { await page.getByRole('button', { name: view, exact: true }).click(); await collect(); }
   await page.getByRole('button', { name: 'Crear una spec', exact: true }).click();
   for (let step = 0; step < 4; step++) { await collect(); if (step < 3) await page.getByRole('button', { name: 'Siguiente', exact: true }).click(); }
@@ -1003,7 +1036,7 @@ for (const es of [false, true]) {
     }
     await writeFeature(workspace.root, 'specs/002-draft', 'FR-001: The system MUST be fast.\n');
     const binding = await bindWorkspace(workspace.root);
-    const complete = (await binding.assess('specs/001-booking')).assessment.summary;
+    const assessed = (await binding.assess('specs/001-booking')).assessment, complete = assessed.summary;
     const draft = (await binding.assess('specs/002-draft')).assessment.summary;
     expect(complete.score).not.toBe(complete.reachable);
     await page.goto(workspace.url);
@@ -1014,6 +1047,11 @@ for (const es of [false, true]) {
     await scope.selectOption('specs/001-booking');
     await expect(overview.getByText(`${complete.score}/${complete.maximum}`, { exact: true })).toBeVisible();
     await expect(reachable).toHaveText(`${es ? 'Máximo alcanzable' : 'Highest reachable'}: ${complete.reachable}`);
+    // #172: each dimension bar names its signal, verified and missing segments, and a legend names the colors.
+    const view = presentation(es ? 'es' : 'en');
+    for (const d of assessed.dimensions) await expect(overview.getByRole('img', { name: view.segmentsText(d.score!), exact: true }).first()).toBeVisible();
+    await expect(overview.locator('.dimension-bars .track')).toHaveCount(assessed.dimensions.length);
+    for (const part of ['signal', 'verified', 'missing'] as const) await expect(overview.locator('.bar-legend').getByText(view.segmentNames[part], { exact: true })).toBeVisible();
     await scope.selectOption('specs/002-draft');
     await expect(overview.getByText(`—/${draft.maximum}`, { exact: true })).toBeVisible();
     await expect(reachable).toHaveCount(0);
@@ -1147,3 +1185,292 @@ test('a failed read of the preselected feature keeps the preselection for Reload
     expect(reads).toBe(3);
   });
 });
+
+// #177: the reviewer acts on a finding without scrolling back to the panel, at every layout width.
+// The editor's selection and scroll. Lines are of similar length, so the selected line's top is about its share of the
+// text times the scroll height.
+const editorView = (editor: Locator) => editor.evaluate((node: HTMLTextAreaElement) => ({
+  text: node.value.slice(node.selectionStart, node.selectionEnd), top: node.selectionStart / node.value.length * node.scrollHeight,
+  scrollTop: node.scrollTop, clientHeight: node.clientHeight, maxScroll: node.scrollHeight - node.clientHeight,
+}));
+function expectLineInView(view: Awaited<ReturnType<typeof editorView>>) {
+  expect(view.top).toBeGreaterThanOrEqual(view.scrollTop);
+  expect(view.top).toBeLessThanOrEqual(view.scrollTop + view.clientHeight);
+}
+
+test('Refine with evidence is in view after selecting the last finding of a long list', async ({ page, workspace }) => {
+  const viewport = page.viewportSize()!; const wide = viewport.width > 1250;
+  const lines = Array.from({ length: 40 }, (_, i) => `- FR-${String(i + 1).padStart(3, '0')}: The system MUST be fast for request ${i + 1}.`);
+  await writeFile(join(workspace.root, 'spec.md'), '# Requests\n\n' + lines.join('\n') + '\n');
+  await page.goto(workspace.url);
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/FR-040/);
+  const findings = page.locator('.findings-list .finding');
+  expect(await findings.count()).toBeGreaterThanOrEqual(30);
+  const last = findings.last();
+  await last.click();
+  await expect(last).toHaveClass(/selected/);
+  const review = page.locator('.review-panel');
+  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  await expect(review.getByRole('heading', { name: 'Refine with evidence', exact: true })).toBeInViewport();
+  const proposal = review.getByRole('textbox', { name: 'Proposed replacement' });
+  await expect(proposal).toBeInViewport();
+  await expect(proposal).toHaveValue(/FR-040/);
+  // The evidence line is the selection in the editor and scrolled into its view, whichever way the panel was revealed.
+  // The selected line lies inside the editor's visible range.
+  const view = await editorView(editor);
+  expect(view.text).toMatch(/^- FR-040:/);
+  expect(view.scrollTop).toBeGreaterThan(0);
+  expectLineInView(view);
+  // A second pick away from the end of the file is placed, not clamped to the bottom; on the wide layout it also brings
+  // the editor back after the panel's own scroll moved down to Refine with evidence.
+  if (wide) await page.locator('.detail-content > .panel-body').evaluate(node => { node.scrollTop = node.scrollHeight; });
+  const middle = findings.nth(19);
+  await middle.click();
+  await expect(editor).toBeFocused();
+  await expect(editor).toBeInViewport();
+  const placed = await editorView(editor);
+  expect(placed.text).toMatch(/^- FR-020:/);
+  expect(placed.scrollTop).toBeGreaterThan(0);
+  expect(placed.scrollTop).toBeLessThan(placed.maxScroll);
+  expectLineInView(placed);
+  if (wide) await expect(middle).toBeInViewport();
+  await last.click();
+  await expect(editor).toBeFocused();
+  await expect(editor).toBeInViewport();
+  if (wide) {
+    // The wide layout keeps the panel beside the list: the selected finding stays where the reviewer left it, and the
+    // panel content ends inside the window, so its own scroll reaches everything in it.
+    await expect(last).toBeInViewport();
+    const box = (await page.locator('.detail-content').boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  } else {
+    // Below the findings, the panel is brought to the top of the window, as far as the page can scroll: near the end
+    // of the page it starts in the upper half.
+    const top = (await page.locator('.detail-panel').boundingBox())!.y;
+    expect(top).toBeGreaterThanOrEqual(-2);
+    expect(top).toBeLessThan(viewport.height / 2);
+  }
+  // The existing focus moves still apply inside the panel.
+  await proposal.fill('- FR-040: The system MUST be [NEEDS CLARIFICATION: define fast] for request 40.');
+  await review.getByRole('button', { name: 'Review difference', exact: true }).click();
+  const difference = review.getByRole('heading', { name: 'Proposed change' });
+  await expect(difference).toBeFocused();
+  await expect(difference).toBeInViewport();
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+});
+
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} a large work tree shows an empty state on connect instead of the sample assessment`, async ({ page, workspace }) => {
+    await largeTree(workspace.root);
+    const indexed = page.waitForResponse('**/api/features');
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    await indexed;
+    const picker = page.getByRole('combobox', { name: es ? 'Funcionalidad del proyecto local' : 'Local workspace feature' });
+    await expect(picker).toBeVisible();
+    const empty = emptyState(page, es ? 'es' : 'en');
+    await expect(empty).toBeVisible();
+    // Nothing of the sample remains: no assessment, no sample files, no sample name in the header.
+    await expect(overviewRegion(page, es ? 'es' : 'en')).toHaveCount(0);
+    await expect(page.locator('.findings-list')).toHaveCount(0);
+    await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
+    await expect(page.locator('.workspace-name strong')).toHaveText(es ? 'Proyecto local' : 'Local work tree');
+    await expect(page.getByRole('status')).toContainText(es ? 'Aún no hay documentos cargados.' : 'No documents loaded yet.');
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+    // Reload reads nothing more: the empty state and the picker stay until a feature is chosen.
+    await page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true }).click();
+    await expect(picker).toBeVisible();
+    await expect(empty).toBeVisible();
+    // Choosing a feature replaces the empty state with its assessment; the sample is not in History.
+    await picker.fill('042');
+    await page.getByRole('option', { name: 'specs/042-feature', exact: true }).click();
+    await expect(overviewRegion(page, es ? 'es' : 'en')).toBeVisible();
+    await expect(empty).toHaveCount(0);
+    await page.getByRole('button', { name: es ? 'Evolución' : 'History', exact: true }).click();
+    await expect(page.locator('.history-row')).toHaveCount(1);
+  });
+}
+
+test('a large work tree without features to choose keeps the sample instead of an empty state that cannot be left', async ({ page, workspace }) => {
+  await mkdir(join(workspace.root, 'notes'), { recursive: true });
+  for (let i = 1; i <= 501; i++) await writeFile(join(workspace.root, 'notes', `note-${i}.md`), `# Note ${i}\n\nThe system MUST record note ${i}.\n`);
+  const indexed = page.waitForResponse('**/api/features');
+  await page.goto(workspace.url);
+  await indexed;
+  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toHaveCount(0);
+  await expect(emptyState(page)).toHaveCount(0);
+  await expect(overviewRegion(page)).toBeVisible();
+});
+
+test('a large work tree opens its preselected feature on connect, not the empty state', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  await served(workspace.root, 'specs/042-feature', async url => {
+    await page.goto(url);
+    await expect(page.getByTitle('specs/042-feature/spec.md')).toBeVisible();
+    await expect(overviewRegion(page)).toBeVisible();
+    await expect(emptyState(page)).toHaveCount(0);
+    await expect(page.locator('.workspace-name strong')).not.toHaveText('Local work tree');
+  });
+});
+
+test('a large work tree whose preselected feature is gone shows the empty state, not the sample', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  await served(workspace.root, 'specs/042-feature', async url => {
+    // 101 features and 505 documents remain: still too many to read at once.
+    await rm(join(workspace.root, 'specs/042-feature'), { recursive: true });
+    await page.goto(url);
+    await expect(page.getByRole('alert')).toContainText('specs/042-feature is no longer in this work tree.');
+    await expect(emptyState(page)).toBeVisible();
+    await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+    // Reload reads the index again: the earlier failure is cleared, and the empty state and the picker stay.
+    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+    await expect(emptyState(page)).toBeVisible();
+  });
+});
+
+test('an edit made before a large work tree is indexed is kept, with no empty state', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  let release!: () => void; const held = new Promise<void>(done => { release = done; });
+  await page.route('**/api/features', async route => { await held; await route.continue(); });
+  await page.goto(workspace.url);
+  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  await expect(editor).toHaveValue(/Room booking/);
+  await editor.press('End');
+  await editor.pressSequentially(' edited');
+  release();
+  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+  await expect(editor).toHaveValue(/ edited/);
+  await expect(emptyState(page)).toHaveCount(0);
+  await expect(overviewRegion(page)).toBeVisible();
+});
+
+test('a large work tree recovers its preselected feature on Reload after a transient read failure', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  await served(workspace.root, 'specs/042-feature', async url => {
+    let reads = 0;
+    await page.route('**/api/workspace?feature=*', route => ++reads === 1 ? route.abort('connectionrefused') : route.continue());
+    await page.goto(url);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(emptyState(page)).toBeVisible();
+    await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await expect(page.getByTitle('specs/042-feature/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await expect(overviewRegion(page)).toBeVisible();
+    await expect(emptyState(page)).toHaveCount(0);
+  });
+});
+
+test('pasted text replaces the large work tree empty state and is analyzed', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  await page.goto(workspace.url);
+  await expect(emptyState(page)).toBeVisible();
+  await expect(page.locator('.detail-panel .panel-header .pill')).toHaveText('Workspace');
+  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Specification text' }).fill('The system MUST be fast.\n');
+  await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
+  await expect(overviewRegion(page)).toBeVisible();
+  await expect(emptyState(page)).toHaveCount(0);
+  await expect(page.locator('.workspace-name strong')).not.toHaveText('Local work tree');
+  await expect(page.locator('.detail-panel .panel-header .pill')).toHaveText('In memory');
+});
+
+// #191: with a local workspace and a feature selected, the builder drafts against it through the local server.
+test('the builder drafts against the selected feature in its convention', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', '- FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', '- FR-002: The second system MUST be fast.\n');
+  await page.goto(workspace.url);
+  const scope = page.getByRole('combobox', { name: 'Artifact set' });
+  await expect(scope).toBeVisible();
+  await scope.selectOption('specs/002-second');
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await page.getByRole('checkbox', { name: /^Draft against specs\/002-second/ }).check();
+  await page.getByRole('textbox', { name: 'Project name' }).fill('Waitlist');
+  await page.getByRole('textbox', { name: 'What problem does it solve?' }).fill('Offer a waitlist.');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('textbox', { name: 'What must it do?' }).fill('The service MUST offer a waitlist.\nThe service MUST extend FR-001.');
+  for (let step = 1; step < 3; step++) await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
+  await expect(page.getByTitle('specs/003-waitlist/spec.md')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/^- FR-003: The service MUST offer a waitlist\.\n- FR-004: The service MUST extend SPEC-001\/FR-001\.$/m);
+});
+
+// #216: a reviewer confirms a practice in the workbench; automatic and confirmed credit are shown apart, and an edit to
+// a cited document makes the confirmation stale. The whole flow is keyboard-operable, named for assistive technology, and in EN/ES.
+const CONFIRM_SPEC = '# A\n\nTemplate: spec-kit\n\n- FR-001: The system MUST confirm a booking within 2 seconds.\n';
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} a reviewer confirms a practice, credit is shown apart, and an edit makes it stale`, async ({ page, workspace }) => {
+    const lang = es ? 'es' : 'en';
+    const view = presentation(lang);
+    const say = (key: Parameters<typeof t>[1], params?: Record<string, string | number>) => t(lang, key, params);
+    const dir = join(workspace.root, 'specs/001-a');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'spec.md'), CONFIRM_SPEC);
+    await writeFile(join(dir, 'plan.md'), '# Plan\n\nImplements FR-001 with a queue.\n');
+    await writeFile(join(dir, 'tasks.md'), '- [ ] T001 Implement FR-001.\n');
+    const before = (await (await bindWorkspace(workspace.root)).assess(null)).assessment!;
+    // I1 has a signal for every practice, and I1.1 is not verified by a check: confirming it lifts I1 only.
+    expect(before.practices.find(p => p.id === 'I1.1')!.status).toBe('partial');
+    const automatic = before.summary.score!;
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    const overview = page.getByRole('region', { name: say('ui.app.overview') });
+    await expect(overview.getByText(`${automatic}/30`, { exact: true })).toBeVisible();
+    await expect(overview.getByText(/\+.* (confirmed|confirmado)/)).toHaveCount(0);
+    await page.getByRole('button', { name: say('ui.app.viewPractices'), exact: true }).click();
+    const practice = page.locator('.checklist details').filter({ has: page.locator('summary strong', { hasText: /^I1\.1$/ }) });
+    await practice.locator('summary').click();
+
+    // The citation picker, the reviewer field and the action are reached and used by keyboard alone.
+    const cited = practice.getByRole('checkbox', { name: /specs\/001-a\/plan\.md:1/ });
+    const submit = practice.getByRole('button', { name: say('ui.confirm.submit', { practice: 'I1.1' }), exact: true });
+    await expect(submit).toBeDisabled();
+    await expect(practice.getByRole('group', { name: say('ui.confirm.evidence', { practice: 'I1.1' }) })).toBeVisible();
+    await cited.focus();
+    await page.keyboard.press('Space');
+    await expect(cited).toBeChecked();
+    const reviewer = practice.getByRole('textbox', { name: say('ui.confirm.reviewer') });
+    await reviewer.focus();
+    await page.keyboard.type('Ana Reviewer');
+    await expect(submit).toBeEnabled();
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+    await page.keyboard.press('Enter');
+    await expect(practice.getByRole('status')).toHaveText(say('ui.confirm.done', { practice: 'I1.1' }));
+
+    // Automatic and confirmed credit apart: 0.4 more in I1 only, and the stored file names the reviewer and the bound hashes.
+    const credited = (before.summary.score! * 10 + 4) / 10;
+    await expect(overview.getByText(`${credited}/30`, { exact: true })).toBeVisible();
+    await expect(overview.getByText(say('ui.app.creditSplit', { automatic: automatic.toFixed(1), confirmed: '0.4' }), { exact: true })).toBeVisible();
+    await expect(overview.locator('.bar-legend').getByText(view.segmentNames.confirmed, { exact: true })).toBeVisible();
+    const i1 = before.dimensions.find(d => d.id === 'I1')!.score!;
+    await expect(overview.getByRole('img', { name: view.segmentsText(i1, 0.4), exact: true })).toBeVisible();
+    await expect(practice.getByText(say('ui.confirm.credited', { reviewer: 'Ana Reviewer', date: new Date().toISOString().slice(0, 10) }))).toBeVisible();
+    const stored = JSON.parse(await readFile(join(workspace.root, '.spectorque/confirmations.json'), 'utf8'));
+    expect(stored.confirmations).toHaveLength(1);
+    expect(stored.confirmations[0]).toMatchObject({ practiceId: 'I1.1', reviewer: 'Ana Reviewer', revision: before.id });
+    expect(stored.confirmations[0].artifacts).toEqual([{ path: 'specs/001-a/plan.md', hash: before.artifacts.find(a => a.path === 'specs/001-a/plan.md')!.hash }]);
+    const report = page.waitForEvent('download');
+    await page.getByRole('button', { name: `↓ ${say('ui.app.report')}`, exact: true }).click();
+    expect(await readFile(await (await report).path(), 'utf8')).toContain('**I1.1** · ' + presentation('en').confirmationState('credited') + ' · Ana Reviewer');
+
+    // An edit to the cited document on disk: after a reload the confirmation is stale and gives no credit.
+    await writeFile(join(dir, 'plan.md'), '# Plan\n\nImplements FR-001 with a queue.\nImplements FR-002 with a log.\n');
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true }).click();
+    const after = (await (await bindWorkspace(workspace.root)).assess(null)).assessment!;
+    await expect(overview.getByText(`${after.summary.score}/30`, { exact: true })).toBeVisible();
+    // The stale confirmation is still named, and gives nothing: the confirmed share is zero.
+    await expect(overview.getByText(say('ui.app.creditSplit', { automatic: after.summary.score!.toFixed(1), confirmed: '0.0' }), { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: say('ui.app.viewPractices'), exact: true }).click();
+    const again = page.locator('.checklist details').filter({ has: page.locator('summary strong', { hasText: /^I1\.1$/ }) });
+    await expect(again.locator('summary small')).toContainText(say('ui.confirm.staleTag'));
+    await again.locator('summary').click();
+    await expect(again.getByText(say('ui.confirm.stale', { reviewer: 'Ana Reviewer', date: new Date().toISOString().slice(0, 10) }))).toBeVisible();
+    await expect(again.getByRole('button', { name: say('ui.confirm.submitAgain', { practice: 'I1.1' }), exact: true })).toBeDisabled();
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+    const small = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    expect(small).toBe(true);
+  });
+}

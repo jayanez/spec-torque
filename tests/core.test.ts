@@ -86,13 +86,13 @@ test('accented normative words cannot disappear during refinement', async () => 
 });
 
 test('feature selection applies the same scope to reports and editable exports', async () => {
-  const { selectFeature } = await import('../src/core/artifacts.js');
+  const { selectFeature } = await import('../src/core/analyze.js');
   const set = { name: 'features', artifacts: [classifyArtifact('specs/a/spec.md', 'A'), classifyArtifact('specs/b/spec.md', 'B'), classifyArtifact('AGENTS.md', 'Shared')] };
   assert.deepEqual(selectFeature(set, 'specs/a').artifacts.map(a => a.path), ['specs/a/spec.md', 'AGENTS.md']);
 });
 
 test('a feature named all does not widen assessment or export scope', async () => {
-  const { selectFeature } = await import('../src/core/artifacts.js');
+  const { selectFeature } = await import('../src/core/analyze.js');
   const set = { name: 'generic', artifacts: [classifyArtifact('all/spec.md', 'one'), classifyArtifact('other/spec.md', 'two')] };
   assert.deepEqual(selectFeature(set, 'all').artifacts.map(a => a.path), ['all/spec.md']);
   assert.equal(selectFeature(set, null).artifacts.length, 2);
@@ -189,20 +189,22 @@ test('H85: a demonstrative that leads a noun phrase is not a pronoun subject (E1
   }
 });
 
-test('the reachable maximum is 20/30 for a full scope and follows non-applicability (#125)', async () => {
-  // Only five practices have a deterministic check that can report supported; every other one stops at partial.
-  assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id), ['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
-  assert.equal(reachableTotal(), 20);
+test('the reachable maximum is 23.1/30 for a full scope and follows non-applicability (#125, #172, #217)', async () => {
+  // Only eleven practices have a deterministic check that can report supported; every other one stops at partial.
+  assert.deepEqual(PRACTICES.filter(p => p.supportable).map(p => p.id), ['E1.2', 'E1.4', 'E2.1', 'I1.1', 'I1.2', 'I2.2', 'C1.1', 'C1.3', 'C2.1', 'C2.2', 'C2.3']);
+  // epic-heuristic-2 (#172): every practice with a signal gives 2.0, and each supportable one adds 1/n: E1 2.4, E2 2.2, I1 2.3, I2 2.3;
+  // H217a (#217) adds C1 2.3 (C1.3 of 3) and C2 2.3 (C2.3 of 4); H217b adds C2.2, so C2 reaches 2.5; H217c adds I1.1, so I1 reaches 2.7; H217d adds C1.1, so C1 reaches 2.7; H217e adds C2.1, so C2 reaches 2.8.
+  assert.equal(reachableTotal(), 23.1);
   const spec = classifyArtifact('spec.md', '# Booking\nFR-001: The system MUST confirm a booking within 2 seconds.');
   const full = await analyze({ name: 'full', artifacts: [spec] });
   assert.equal(full.summary.maximum, 30);
-  assert.equal(full.summary.reachable, 20);
-  // The flags match the engine: this fixture makes exactly the supportable practices supported.
+  assert.equal(full.summary.reachable, 23.1);
+  // The flags match the engine: this specification-only fixture makes the five spec-ratio practices supported (the trace checks need tasks).
   assert.deepEqual(full.practices.filter(p => p.status === 'supported').map(p => p.id), ['E1.2', 'E1.4', 'E2.1', 'I1.2', 'I2.2']);
-  // With the three partial-only E1 practices not applicable, E1 can reach 3, so the total can reach 21.
+  // With the three partial-only E1 practices not applicable, E1 can reach 3.0, so the total can reach 23.7.
   const reason = 'Not relevant to this single-requirement fixture.';
   const scoped = await analyze({ name: 'scoped', artifacts: [spec] }, { notApplicable: { 'E1.1': reason, 'E1.3': reason, 'E1.5': reason } });
-  assert.equal(scoped.summary.reachable, 21);
+  assert.equal(scoped.summary.reachable, 23.7);
   // A dimension with no applicable practice can never be scored, so no total is reachable.
   const c2 = Object.fromEntries(['C2.1', 'C2.2', 'C2.3', 'C2.4'].map(id => [id, reason]));
   assert.equal((await analyze({ name: 'no C2', artifacts: [spec] }, { notApplicable: c2 })).summary.reachable, null);

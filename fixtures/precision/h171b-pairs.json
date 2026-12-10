@@ -1,0 +1,892 @@
+{
+  "version": 1,
+  "description": "H171b synthetic twins (#171): admission of modal-less RF-/RNF- definitions in defining position. Constructed before the H171b candidate from the frozen design; not independent labels. construct: target pairs change under the candidate in Spanish (B171b meets each English case); control pairs keep the Spanish case identical in both engines; limit pairs record a stated behavior or difference. baseline records whether B171b meets the case. expected and findings are the complete H171b expectation (practice|path|line) for the listed practices.",
+  "cases": [
+    {
+      "id": "modal-less-defined-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service saves records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [],
+      "note": "A modal-less line that defines an ID is a requirement line: identified, and without a modal for E1.4."
+    },
+    {
+      "id": "modal-less-defined-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio guarda registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "I2.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [],
+      "note": "A modal-less line that defines an ID is a requirement line: identified, and without a modal for E1.4."
+    },
+    {
+      "id": "modal-less-cited-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service saves records."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implement FR-001."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "The owner's risk: a modal-less RF-001 definition cited by a task resolves; no undefined-reference error, and the line is now a requirement line."
+    },
+    {
+      "id": "modal-less-cited-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio guardará registros."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Implementar RF-001."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "The owner's risk: a modal-less RF-001 definition cited by a task resolves; no undefined-reference error, and the line is now a requirement line."
+    },
+    {
+      "id": "mixed-modal-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records.",
+          "- FR-002: The service exports reports."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "partial"
+      },
+      "findings": [],
+      "note": "The E1.4 drift: a modal-less definition next to a modal one makes E1.4 partial, as for FR-."
+    },
+    {
+      "id": "mixed-modal-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros.",
+          "- RF-002: El servicio exporta informes."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "partial"
+      },
+      "findings": [],
+      "note": "The E1.4 drift: a modal-less definition next to a modal one makes E1.4 partial, as for FR-."
+    },
+    {
+      "id": "bold-numbered-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **FR-001**: The system allows exporting data.",
+          "1. NFR-002 Data is encrypted at rest."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [],
+      "note": "Bold and numbered-list labels are defining positions."
+    },
+    {
+      "id": "bold-numbered-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **RF-001**: El sistema permite exportar datos.",
+          "1. RNF-002 Los datos se cifran en reposo."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [],
+      "note": "Bold and numbered-list labels are defining positions."
+    },
+    {
+      "id": "lowercase-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- fr-001: the system saves records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [],
+      "note": "IDs in any case, as for FR-."
+    },
+    {
+      "id": "lowercase-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- rf-001: el sistema guarda registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [],
+      "note": "IDs in any case, as for FR-."
+    },
+    {
+      "id": "unbounded-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system responds fast."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "An admitted line is read for unbounded wording."
+    },
+    {
+      "id": "unbounded-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El sistema responde rápido."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [
+        "E1.2|specs/001-demo/spec.md|5"
+      ],
+      "note": "An admitted line is read for unbounded wording."
+    },
+    {
+      "id": "pronoun-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: It saves the records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [
+        "E1.3|specs/001-demo/spec.md|5"
+      ],
+      "note": "An admitted line is read for a pronoun subject."
+    },
+    {
+      "id": "pronoun-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: Esto guarda los registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported"
+      },
+      "findings": [
+        "E1.3|specs/001-demo/spec.md|5"
+      ],
+      "note": "An admitted line is read for a pronoun subject."
+    },
+    {
+      "id": "duplicate-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service saves records.",
+          "- FR-001: The service exports reports."
+        ]
+      },
+      "expected": {
+        "I1.2": "partial",
+        "I2.2": "partial"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|6"
+      ],
+      "note": "Two admitted definitions of one ID are a duplicate."
+    },
+    {
+      "id": "duplicate-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio guarda registros.",
+          "- RF-001: El servicio exporta informes."
+        ]
+      },
+      "expected": {
+        "I1.2": "partial",
+        "I2.2": "partial"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|6"
+      ],
+      "note": "Two admitted definitions of one ID are a duplicate."
+    },
+    {
+      "id": "heading-and-line-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "### FR-001: Export",
+          "",
+          "- FR-001: The system exports reports."
+        ]
+      },
+      "expected": {
+        "I1.2": "partial"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|7"
+      ],
+      "note": "A heading and an admitted line that define one ID are a duplicate, as for FR-."
+    },
+    {
+      "id": "heading-and-line-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "### RF-001: Exportar",
+          "",
+          "- RF-001: El sistema exporta informes."
+        ]
+      },
+      "expected": {
+        "I1.2": "partial"
+      },
+      "findings": [
+        "I1.2|specs/001-demo/spec.md|7"
+      ],
+      "note": "A heading and an admitted line that define one ID are a duplicate, as for FR-."
+    },
+    {
+      "id": "namespace-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system syncs with SRS-FR-09."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Map SRS-FR-02."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "A namespace an admitted line joins to an ID is an own namespace (closes the H171a modal-less namespace limit)."
+    },
+    {
+      "id": "namespace-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El sistema sincroniza con SRS-RF-09."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Mapear SRS-RF-02."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C2.3": "partial"
+      },
+      "findings": [
+        "I2.3|specs/001-demo/tasks.md|3"
+      ],
+      "note": "A namespace an admitted line joins to an ID is an own namespace (closes the H171a modal-less namespace limit)."
+    },
+    {
+      "id": "r-family-resolved-en",
+      "construct": "target",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system covers risk R-3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Mitigate R-3."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "An ID of another family named on an admitted line resolves a reference to it."
+    },
+    {
+      "id": "r-family-resolved-es",
+      "construct": "target",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El sistema cubre el riesgo R-3."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] T001 Mitigar R-3."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "An ID of another family named on an admitted line resolves a reference to it."
+    },
+    {
+      "id": "prose-reference-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The service MUST save records.",
+          "See FR-001 for the format."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "partial"
+      },
+      "findings": [],
+      "note": "A prose cross-reference is not in defining position and is not admitted (H2c). English admits it by its FR- mention (a recorded difference)."
+    },
+    {
+      "id": "prose-reference-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El servicio DEBE guardar registros.",
+          "Ver RF-001 para el formato."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "supported"
+      },
+      "findings": [],
+      "note": "A prose cross-reference is not in defining position and is not admitted (H2c). English admits it by its FR- mention (a recorded difference)."
+    },
+    {
+      "id": "id-list-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001, FR-002, FR-003",
+          "- FR-004 → T003, T004",
+          "- FR-005: The system MUST save records."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "partial"
+      },
+      "findings": [],
+      "note": "A list of IDs or a traceability arrow has no word after the ID and is not admitted. English admits both by mention."
+    },
+    {
+      "id": "id-list-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001, RF-002, RF-003",
+          "- RF-004 → T003, T004",
+          "- RF-005: El sistema DEBE guardar registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "supported"
+      },
+      "findings": [],
+      "note": "A list of IDs or a traceability arrow has no word after the ID and is not admitted. English admits both by mention."
+    },
+    {
+      "id": "radio-prose-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The receiver MUST operate at 433 MHz.",
+          "The module uses the RF-433 band to link sensors."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "supported"
+      },
+      "findings": [],
+      "note": "The owner's control: RF as a radio-frequency label in prose is not admitted."
+    },
+    {
+      "id": "radio-prose-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: El receptor DEBE operar a 433 MHz.",
+          "El módulo usa la banda RF-433 para enlazar sensores."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "supported"
+      },
+      "findings": [],
+      "note": "The owner's control: RF as a radio-frequency label in prose is not admitted."
+    },
+    {
+      "id": "radio-label-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The receiver MUST operate at 433 MHz.",
+          "- RF-433: external 2 dBi antenna."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "partial"
+      },
+      "findings": [],
+      "note": "Limit: a radio code in defining position with words after it is admitted as a requirement line."
+    },
+    {
+      "id": "radio-label-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "unmet",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: El receptor DEBE operar a 433 MHz.",
+          "- RF-433: antena externa de 2 dBi."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "partial"
+      },
+      "findings": [],
+      "note": "Limit: a radio code in defining position with words after it is admitted as a requirement line."
+    },
+    {
+      "id": "table-row-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "| ID | Requirement |",
+          "|---|---|",
+          "| FR-01 | The system allows exporting data. |"
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [],
+      "note": "Limit: a table row is not a defining position (H3a); English admits it by mention."
+    },
+    {
+      "id": "table-row-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "| ID | Requisito |",
+          "|---|---|",
+          "| RF-01 | El sistema permite exportar datos. |"
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "E1.4": "unknown"
+      },
+      "findings": [],
+      "note": "Limit: a table row is not a defining position (H3a); English admits it by mention."
+    },
+    {
+      "id": "label-only-en",
+      "construct": "limit",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **FR-001**",
+          "  The system allows exporting data."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "missing"
+      },
+      "findings": [],
+      "note": "Limit: a label with no word after it is not admitted, nor is its modal-less continuation; English admits the label by mention."
+    },
+    {
+      "id": "label-only-es",
+      "construct": "limit",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- **RF-001**",
+          "  El sistema permite exportar datos."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "E1.4": "unknown"
+      },
+      "findings": [],
+      "note": "Limit: a label with no word after it is not admitted, nor is its modal-less continuation; English admits the label by mention."
+    },
+    {
+      "id": "tasks-line-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- FR-001: The system MUST allow signing in."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] FR-001: Implement sign-in."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "supported",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Only spec lines are admitted by the rule; a tasks line that starts with an RF- ID is not."
+    },
+    {
+      "id": "tasks-line-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "- RF-001: El sistema DEBE permitir iniciar sesión."
+        ],
+        "specs/001-demo/tasks.md": [
+          "# Tasks",
+          "",
+          "- [ ] RF-001: Implementar el inicio de sesión."
+        ]
+      },
+      "expected": {
+        "I1.2": "supported",
+        "E1.4": "supported",
+        "C2.3": "partial"
+      },
+      "findings": [],
+      "note": "Only spec lines are admitted by the rule; a tasks line that starts with an RF- ID is not."
+    },
+    {
+      "id": "quote-en",
+      "construct": "control",
+      "language": "en",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "> FR-001: The system saves records."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "E1.4": "unknown"
+      },
+      "findings": [],
+      "note": "A quoted line is not admitted, in either language."
+    },
+    {
+      "id": "quote-es",
+      "construct": "control",
+      "language": "es",
+      "baseline": "met",
+      "files": {
+        "specs/001-demo/spec.md": [
+          "# Demo",
+          "",
+          "## Requirements",
+          "",
+          "> RF-001: El sistema guarda registros."
+        ]
+      },
+      "expected": {
+        "I1.2": "unknown",
+        "E1.4": "unknown"
+      },
+      "findings": [],
+      "note": "A quoted line is not admitted, in either language."
+    }
+  ]
+}

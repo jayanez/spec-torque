@@ -1868,3 +1868,1010 @@ line; 5 change (findings only, no status), 0 items outside the predictions.
 power is one query (4 repositories).
 
 **Decision.** Propose H52c-a (engine 0.1.21) for merge.
+
+### H153: Spec Kit command prompts are not discovered — **holds; proposed for merge after 2026-12-12**
+
+Tracking: [#153](https://github.com/jayanez/spec-torque/issues/153). Found in the 0.3.1 pilot
+rehearsal (#8): a Spec Kit preset's agent command files (`.specify/presets/<name>/commands/speckit.*.md`,
+and a copy kept elsewhere) are admitted, listed and counted towards the 500-document limit. H92a
+already excludes framework templates; command prompts are its recorded known limit.
+- Rule: a file whose name is `speckit.<command>.md` (any further dot segments, so `.prompt.md` and
+  `.agent.md` too; any case, any folder) is framework scaffolding, like an H92a template:
+  `isFrameworkTemplate` is true, so it is not a discovery candidate in either mode and an explicit
+  `--path`, `--feature`, focus or GitHub tree URL naming it fails with a reason. A single selected
+  file is still read. The name, not the folder, decides,
+  because Spec Kit writes the same prompts into each agent's own folder (`.claude/commands/`,
+  `.github/prompts/`, `.github/agents/`, `.windsurf/workflows/`, a `--commands-dir` of the
+  user's choice) and presets and extensions ship them under `commands/`.
+- Counterexamples that stay: specs whose names look like commands without being one
+  (`specs/014-speckit.plan/spec.md`, `docs/speckit-plan.md`, `docs/my-speckit.plan.md`,
+  `speckit.md`, `specs/002-comandos-speckit/especificacion.md`) and other files in command folders
+  (`.claude/commands/plan.md`).
+- Twins, committed with this entry and before the candidate: 15 excluded and 14 kept paths
+  (`fixtures/precision/h153-paths.json`, EN and ES names), and 4 EN/ES scope twins, two with a
+  preset and two counterexamples (`fixtures/precision/h153-scopes.json`).
+- Comparator: engine 0.1.21 (`develop`, `1546266`). Candidate: engine 0.1.22.
+
+**Predictions.**
+1. Path twins: every excluded path is a non-candidate in both modes and every kept path a
+   candidate (0.1.21 meets all 29 as candidates); every H92 path twin and H92a scope twin is unchanged.
+2. Scope twins: the candidate discovers exactly the listed documents; the scope judge of H92a
+   (prediction 5, with command files in the place of templates) reports 0 breaks.
+3. Minimal pairs (`precision:replay synthetic`): 0 rows changed.
+4. 716 historical predictions (`corpus:report`): 0 changed (no corpus file is named `speckit.*.md`).
+5. Pilot repository and one other local Spec Kit repository (development data, counts only,
+   `scripts/precision/discovery.ts`): the paths removed are exactly their tracked `speckit.*.md`
+   files (10 and 4), none added; a feature leaving the list holds only such files; common features
+   are identical; 0 items outside prediction 2's judge in the compared scopes.
+
+Not run, and stated as limits in the decision: the earlier-roots scan (no roots file in this
+environment) and a fresh public set with blind labels (no model calls in this run).
+
+**Result.** Pre-registered at `a83c92f`; candidate `40460d4`, final `70be4ca` after the review
+(trailing-slash reason, docs and tests; every gate below re-run on it with identical results;
+engine 0.1.22, product 0.3.1).
+Comparator 0.1.21 (`develop`, `1546266`).
+
+| Gate | Result |
+|---|---|
+| 1. Path twins, earlier twins | holds: 15 excluded and 14 kept twins in both modes (0.1.21 meets all 29 as candidates); `tests/templates.test.ts` (H92 paths, H92a scopes) and `tests/precision-h92a.test.ts` unchanged and passing |
+| 2. Scope twins | holds: the 4 EN/ES twins discover exactly the listed documents; the scope judge reports 0 breaks |
+| 3. Minimal pairs | holds: 0 rows changed, 0 regressions |
+| 4. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 5. Local Spec Kit repositories | holds in kind, **count misstated**: workspace 693 → 689 and GitHub mode 1441 → 1437 paths, every removed path a `speckit.*.md` file, none added; 2 features leave the list (the two `commands/` folders, no other file in them); 110 common features identical; 2 scopes compared (1 kept, 1 emptied): 0 findings, decisions or edges removed or added, 0 breaks; evidence 0 invalid in either arm. The 4 removals are the 4 files of the second repository (the project #153 was observed on). The prediction also counted 10 files of the pilot repository, but they lie under `.specify/templates/overrides/` and were already excluded by H92a, so nothing changes there. No change falls outside the prediction; the count was a pre-registration error and is not amended |
+
+Tests: `tests/precision-h153.test.ts` failed (4 of 5) on the comparator and passes on the
+candidate. `npm run check` (376 tests) and `npm run package:integrations` are green.
+
+**Known limits.** Not run: the earlier-roots scan (no roots file in this environment) and a fresh
+public set with blind labels (no model calls in this run); both are open for the maintainer. A user
+file literally named `speckit.<word>.md` is excluded wherever it is. Spec Kit skills
+(`.claude/skills/speckit-plan/SKILL.md` and the other `skills/` layouts) and TOML or `.mdc` command
+files are not covered; skills folders can still be discovered in GitHub mode, where the full path
+matches the name rule.
+
+**Branch review.** Code review, simplification, and test and silent-failure review (agent sessions).
+- *Fixed:* a trailing slash on an explicit scope (`--path …/speckit.plan.md/`) skipped the reason;
+  the command check is one predicate shared by discovery and the reason; the GitHub test also checks
+  that command prompts are never fetched. The workbench **Import** button selects files, never a
+  folder (`webkitRelativePath` is empty), so its template filter never runs; files the user selects
+  are explicit input and are read, and the docs say so instead of claiming the import drops them.
+- *Not changed:* the H92 sentence "the workbench folder import drops them too" (architecture) predates
+  this change and describes a filter that cannot run with the current file input; recorded as a
+  follow-up for the maintainer.
+- *Not changed (follow-up):* an explicit folder that holds only command prompts (`--path
+  .claude/commands`, a GitHub tree URL to it) reads an empty set without a reason, as an H92
+  folder holding only templates already does. Naming the cause needs the excluded paths at read
+  time, which the path-only index does not keep; it is left to its own issue.
+
+**Decision.** Propose H153 (engine 0.1.22) for merge after the stable freeze (2026-12-12, #154).
+
+### Engine 0.1.23: fixes from the independent review of 0.4.0 — **bug fixes, not a hypothesis; replay unchanged**
+
+Not pre-registered: these are correctness and safety fixes found by the independent Codex review of
+`1546266..8af242d` (14 confirmed findings, 2 rejected as matching the documented contract), not a
+change of what the engine counts. They change the change report (`src/core/changes.ts`: exact,
+bounded ID ranges with both endpoints checked; a linear defining-position match with the same
+results; fences closed only by a run of the same character at least as long; a line's own
+`SPEC-<n>` still checking the other features with that number; opposite-obligation conflicts matched
+by the earlier obligation's text instead of its line; scope features taken from the documents read)
+and discovery (git paths with a literal backslash and documents whose parent folder resolves outside
+the root are fixed exclusions). Each fix has a test that fails on 0.1.22.
+
+| Gate | Result |
+|---|---|
+| Minimal pairs (`precision:replay synthetic --baseline origin/develop`) | 0 rows changed, 0 regressions |
+| 716 historical predictions (`corpus:report --baseline origin/develop`) | 0 of 36 observations and 0 of 220 metric groups changed |
+
+**Known limits.** `scripts/measure-changes.ts` (the #128 histories) was not re-run: its repositories
+are not in this environment. The analysis-side definition match (`analyze.ts` `definingId`) has the
+same quadratic backtracking; its fix belongs to `release/v0.3.2` and will be forward-ported, after
+which both could share one matcher. The analysis-side fence toggle (`analyze.ts`) does not track
+fence lengths either; it is unchanged here.
+
+### H94: coordinated subjects are one E2.1 obligation — **fails gate 4 (adjudication); reverted and stopped (owner decision)**
+
+Tracking: [#94](https://github.com/jayanez/spec-torque/issues/94). Pre-registered in
+[docs/precision-h94.md](precision-h94.md) (seven rules, owner decisions Q1–Q5 of 2026-11-29).
+- Baseline B94 = `develop` at `5fd7fba` (engine 0.1.23), fixed and revalidated by Amendment H94-2
+  (`ddbc848`), which also froze the 20 fresh sources, the judge (`scripts/precision/e21-judge.ts`)
+  and the packet option (`subject-packet.ts --practice E2.1`), all before the candidate.
+- Candidate `931a94b`, final `8049b8b` (same results, faster; engine 0.1.24): `coordinatedSubject`
+  in `src/core/linear-match.ts`, equal to the frozen reference policy on 618,000 generated lines
+  and linear on 200,000-character subjects. Reverted in `ca6970c` and `26c5be2`: the engine stays at
+  0.1.23.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, earlier twins, tests, minimal pairs | holds: H94 twins 44/44 (B94 meets 30, failing exactly the 14 targets); the H94 test fails on B94 and passes on the candidate; the judge finds the 14 target lines exempt and 0 violations; H3 12/14, H3a 20/20, H5 16/16, H5a 22/22, H6 16/16, H6a 12/12, H7 20/24, H7a 24/24, H8 10/10, H9 14/14, H52b 16/26, H52c 24/24, H52c-a 8/8, H85 13/13, H104 26/26, H104a 41/41, H106 40/40, as on B94, 0 regressions; `npm run check` (467 tests) and `npm run package:integrations` green; minimal pairs 0 rows changed, 0 regressions |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 3. Earlier roots (137, 15 H52c, 16 H52c-a; reconstructed, Amendment H94-3) | holds: 167 of 168 roots (one repository no longer exists), 9024 features, 722 with an exempt line, 954 E2.1 findings removed (E2.1 `partial` → `supported` 60 times, `missing` → `supported` once), **0 items outside the predictions**. One feature over the 500-document limit was not compared (listed). Run after gate 4 had failed and H94 was stopped, to complete the record |
+| 4. Fresh set (20 roots) and adjudication | **fails**: 502 features, 58 with an exempt line, 82 E2.1 findings removed, 0 items outside the predictions, 0 features over the limit. All 82 distinct lines labeled blind by two new Sonnet sessions (seed 42094), both quoting 82/82 lines exactly: 44 agreed `negative`, **38 fail** (35 agreed `positive`, 3 disagreements, 0 `unknown`), threshold 4 (5% of 82) |
+| 5. Evidence | holds: every removed finding and every new E2.1 evidence item cites an exempt line at its path and line (judged per feature) |
+
+**Why it fails (development data for the owner, counts only).** The rule reads one physical line.
+Of the 82 lines, 41 are hard-wrapped first lines whose statement continues on the next line (the
+continuation is excluded by rule 7, the first line is not): 23 of them fail, mostly because the
+rest of the statement adds a second action, a second modal or a second sentence. The other 41
+lines are complete on their line: 15 of them fail, where the labelers read a predicate such as
+"accept one address or a list and take precedence" or two parties that each act ("The API and the
+UI MUST offer …") as several obligations. The closed party list and the one-predicate test (rule 3,
+no `and` after the modal) do not catch these. The 82 removed findings come from 12 of the 20 roots.
+
+**Not run.** Prediction 4 (the pilot repository is not in this environment).
+
+**Branch review.** Code review, simplification, and test and silent-failure review (agent sessions).
+The engine findings no longer apply after the revert.
+- *Fixed after the gates, in the harness only (no gate result depends on it):* the judge's
+  entry check compared a URL with a path, so a run through a symbolic link or a path with spaces
+  printed nothing and exited 0; it now compares real paths. The judge also fails a run that judged
+  no feature or compared one engine with itself. `subject-packet.ts` refuses a practice other than
+  E1.3 without its own proposition and guide, and fails on an empty packet. The judge has unit
+  tests (each allowance and each violation). The scan above was run with the direct path, and the
+  hardened judge reproduces 0 violations between B94 and the candidate on the twins.
+- *Not changed (known limit of the judge, for H94a):* an E2.1 move is checked for direction, not
+  recomputed, so a candidate that reported `supported` where only some lines are exempt would pass
+  the scan; the twins pin the exact status.
+
+**Known limits.** Both labelers are sessions of one model family (Sonnet). The fresh Spanish power is
+one query (4 repositories), which removed 1 finding. One root (`devclinton/putio-sync`) holds 47 of the
+82 removed findings.
+
+**Decision.** H94 stops (stop rule): the candidate is reverted and `ENGINE_VERSION` stays 0.1.23.
+No rule was retuned after the labels. The owner chose to stop rather than pre-register an H94a
+(2026-12-01): even the lines complete on their own line fail 15 of 41, so judging the whole
+hard-wrapped statement would not bring the failures under the threshold. #94 closes with this
+record; a coordinated subject with one modal and one predicate remains reported by E2.1, a known
+limit of the practice. The serial precision lane continues with #152. The judge, the packet option
+and Amendment H94-2 stay for any later attempt.
+
+### H152: Spanish obligatory modals in E2.1 — **fails gate 4 (adjudication); reverted, owner decides**
+
+Tracking: [#152](https://github.com/jayanez/spec-torque/issues/152). Pre-registered in
+[docs/precision-h152.md](precision-h152.md) (draft of PR #157, frozen by Amendment H152-1 on
+2026-12-01, before the candidate): E2.1 also reads `DEBEN`, `DEBERÁ` and `DEBERÁN`, with the Unicode
+boundaries of the engine's `modal`; the conjunction stays `and`/`y` (`e` is a recorded limit).
+- Baseline B152 = `develop` at `7c225bd` (engine 0.1.23), after H94 stopped without a candidate.
+  Amendment H152-1 (`bb77e00`) froze the twins, the reference policy (`h152-policy.ts`), the judge
+  (`h152-judge.ts`), 13 fresh sources, the packet option (`subject-packet.ts --direction added`, seed
+  42152) and two Sonnet labelers; it adds the versioned expectation for the H94 control
+  `unmatched-modal-es` as a new row written against the current E2.1. Amendment H152-2 recorded the
+  reconstructed gate 3 roots before gate 3 was run. Gate 4 was kept as drafted after the owner was
+  asked, before freezing, whether coordinated subjects should change it.
+- Candidate `55b6dc7` (engine 0.1.24): the modal search of `conjoinedObligation` and
+  `compoundObligation` in `src/core/linear-match.ts`, linear, equal to the reference policy on more
+  than a million generated lines. Reverted in `4b7d213`: the engine stays 0.1.23.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, earlier twins, tests, minimal pairs | holds: H152 twins 29/29 (B152 meets 19, failing exactly the 9 Spanish targets and the versioned row); the #152 test fails on B152 (those 10 cases) and passes on the candidate; H3 12/14, H3a 20/20, H5 16/16, H5a 22/22, H6 16/16, H6a 12/12, H7 20/24, H7a 24/24, H8 10/10, H9 14/14, H52 28/38, H52b 16/26, H52c 24/24, H52c-a 8/8, H85 13/13, H104 26/26, H104a 41/41, H106 40/40, as on B152, 0 rows changed; H94 30/44 → 29/44, the only change the H94 control `unmatched-modal-es`, superseded by the versioned row as predicted; the judge on the twins: 10 changed features, 9 findings added, 0 violations; `npm run check` (472 tests) green; minimal pairs 0 rows changed, 0 regressions |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 3. Earlier roots (137, 15 H52c, 16 H52c-a, 20 H94 fresh; reconstructed, Amendment H152-2) | holds: 187 of 188 roots (UMMAYA no longer exists), 9526 features, 178 with a newly failing line, 377 E2.1 findings added (E2.1 `supported` → `partial` 64 times, `supported` → `missing` once), **0 items outside the predictions**. One feature over the 500-document limit was not compared (listed: `raphaelmansuy/edgequake` `specs/001-benchmark`) |
+| 4. Fresh set (13 roots) and adjudication | **fails**: 1372 features, 78 with a newly failing line, 169 E2.1 findings added (E2.1 `supported` → `partial` 30 times, `partial` → `missing` once), 0 items outside the predictions; one feature over the limit listed (`gonzalezpazmonica/savia` `.claude/commands`). 159 distinct added lines; 100 drawn with seed 42152 and labeled blind by two new Sonnet sessions, both quoting 100/100 lines exactly: 64 agreed `positive`, **36 fail** (35 agreed `negative`, 1 disagreement, 0 `unknown`), threshold 5 (5% of 100) |
+| 5. Evidence | holds: every added finding and every E2.1 evidence item that left cites a newly failing line at its path and line (judged per feature) |
+| 6. Spanish power | not low-power: 172 newly flagged fresh lines, 159 distinct added lines (the `"y DEBERÁN"` query was short: 1 repository of 4) |
+
+**Why it fails (development data for the owner, counts only).** 35 of the 36 failing lines carry one
+obligatory modal; of the 33 sampled lines with two or more modals, 32 passed. The failures are of the
+kind E2.1 also reports in English and the owner's H94 Q1 rule reads as one obligation: a
+coordinated subject or a list of things with one modal and one predicate (`Los periodos Hoy, Semana y
+Mes deberán calcularse …`), a `y` inside a clause before the modal, and hard-wrapped lines whose
+statement continues. By a rough context check, 13 of the 36 failures are wrapped or continued lines.
+The 36 come from 8 of the 9 sampled roots; one root (`pluque01/orza`) holds 14. Widening E2.1 to
+Spanish carries the English rule's known imprecision on one-modal lines (H94) into Spanish.
+
+**Not run.** Prediction 4 (the pilot repository is not in this environment).
+
+**Matcher unification, a separate commit.** `194aa4e` makes the analysis `definingId`
+(`line-start.ts`) and the change report `definingId` (`changes.ts`) share one linear
+defining-position matcher. No behaviour change, engine unchanged: both match the former patterns
+verbatim on every sequence of up to four parts and 300,000 random lines; replayed against the
+reverted tip `4b7d213`, the minimal pairs change 0 rows, the 716 historical predictions 0 of 36
+observations and 0 of 220 metric groups, and the H3, H3a, H5a, H52 and H52b definition twins 0 rows.
+
+**Known limits.** Both labelers are sessions of one model family (Sonnet). The gate 3 and 4 roots are
+reconstructions at their pinned commits. The versioned row for `unmatched-modal-es` never applied:
+with the candidate reverted, the H94 test no longer reads `supersedes` rows (that part of H152-1's
+harness change is removed with this record; `verification.ts` keeps the optional field, which it
+needs to parse the H152 twins and never acts on), so an unrelated move to 0.1.24 cannot activate it.
+The judge passes a candidate that changes nothing (it checks that every change is predicted, not that
+the predicted change happens); the twin test pins the change.
+
+
+**Branch review.** Code review, simplification, and test and silent-failure review (agent sessions).
+- *Fixed after the gates, in the harness only:* the judge did not check the E2.1 evidence lines a
+  candidate gains once it loses one; it now allows at most as many gained as lost lines, each an
+  existing spec line that is not newly failing, and kept lines unchanged. The synthetic mode refuses
+  engines that classify the twins differently, and the added-finding count is a multiset. The judge
+  test now uses set scores, so the E2 and total rules are exercised, and asserts each violation
+  message exactly. `h152-policy.ts scan` reads from the repository root, leaves out H152's own files
+  and exits 1 unless it finds exactly the two recorded lines. Re-run with the hardened judge against
+  the candidate `55b6dc7` and recorded in Amendment H152-3 of the pre-registration (both runs): the same totals and 0 violations on the twins, the fresh roots and the gate 3 roots.
+- *Matcher test:* the equivalence test also walks every combination of heading, list marker,
+  checkbox, bold or code mark and ID in grammar order; the older 20,000-line reference loop it
+  supersedes is removed.
+- *Not changed:* `e21-judge.ts` and `h152-judge.ts` share about 60 lines; sharing them would edit
+  H94's frozen judge, so it is left for the next judge.
+
+**Decision.** H152 stops (stop rule): the candidate is reverted and `ENGINE_VERSION` stays 0.1.23. No
+rule was retuned after the labels. **Owner decision (2026-12-01): pre-register a narrowed H152a**, in
+which `DEBEN`, `DEBERÁ` and `DEBERÁN` count only on lines with two or more obligatory modals, with a new
+fresh set and new labelers, run in its own session; #152 stays open. The motivating counts are the
+exploratory ones above (35 of the 36 failing lines carry one modal; 32 of the 33 sampled lines with
+two or more modals pass). They motivated H152a after the labels were seen and cannot be reused as its
+evidence: H152a is measured only on its own fresh set and labels. The Spanish plural and future modals
+remain a known E2.1 recall gap, and #52's block admission (W5) is measured on the E2.1 rule on
+`develop`.
+
+### H152a: Spanish plural and future modals in E2.1, on lines with two or more obligatory modals — **holds; lands in engine 0.1.24**
+
+Tracking: [#152](https://github.com/jayanez/spec-torque/issues/152). Pre-registered in
+[docs/precision-h152a.md](precision-h152a.md) (frozen in `88364ff` before the candidate; Amendment
+H152a-1 in `e10f68e` recorded the fresh set, the power check and the gate 3 roots before the candidate).
+The owner's narrowed retry after H152: E2.1 reads `DEBEN`, `DEBERÁ` and `DEBERÁN` only on lines with two
+or more obligatory modals (`MUST`, `SHALL`, `DEBE`, `DEBEN`, `DEBERÁ`, `DEBERÁN`); `MUST`, `SHALL` and
+`DEBE` keep the B152a rule byte for byte, so no line becomes newly passing.
+- Baseline B152a = `develop` at `6e6cd02` (merge of #169, engine 0.1.23). H152's exploratory counts
+  (35 of 36 one-modal failures, 32 of 33 multi-modal passes) motivated H152a and are not evidence for
+  it; H152's fresh roots are gate 3 roots here.
+- Candidate `3e9c8e9` (engine 0.1.24): `conjoinedObligation` and `compoundObligation` in
+  `src/core/linear-match.ts`, linear (each pattern searched once per line from a fixed start, the modal
+  count stops at two), equal to the frozen reference policy on the generated corpus and the twins.
+  Findings keep the 98b code `E2.1.compound-obligation`. The review commit `49e55f1` changes no behaviour
+  (replay 0 rows and the twins 44/44 against `3e9c8e9`; judge on the twins 0 violations against B152a).
+
+| Gate | Result |
+|---|---|
+| 1. Twins, earlier twins, tests, minimal pairs | holds: H152a twins 44/44 (B152a meets 34, failing exactly the 10 Spanish targets); `tests/precision-h152a.test.ts` red run on B152a fails those 10 and passes on the candidate; H152 twins 19/29 → 27/29, the 8 predicted two-modal Spanish targets and no other (`coordinated-parties-es` and the versioned row stay as on B152a); H94 30/44, H6 16/16, H6a 12/12, H7 20/24, H7a 24/24, H85 13/13, H104 26/26, H104a 41/41, H106 40/40, 0 rows changed; the suites in other layouts (H3, H3a, H5, H5a, H8, H9, H52, H52b, H52c, H52c-a) are covered by the policy scan (0 differing lines in 279 tracked files) and `npm run check` (480 tests: 477 pass, 3 skipped; 0 fail); judge on the twins: 10 changed features, 9 findings added, 0 violations; minimal pairs (`replay.ts synthetic`) 0 rows changed |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 3. Earlier roots (H152's 187 gate 3 roots and 13 fresh roots; reconstructed, Amendment H152a-1) | holds: 200 of 200 roots, 10898 features, 74 changed, 143 E2.1 findings added (E2.1 `supported` → `partial` 21 times), **0 items outside the predictions**. Two features over the 500-document limit listed, not compared (`raphaelmansuy/edgequake` `specs/001-benchmark`, `gonzalezpazmonica/savia` `.claude/commands`), as in H152 |
+| 4. Fresh set (10 new roots) and adjudication | **holds**: 186 features, 12 changed, 30 E2.1 findings added (E2.1 `supported` → `partial` 6 times), 0 items outside the predictions, none over the limit. 30 distinct added lines, all labeled (seed 52152 unused: fewer than 100) blind by two new Sonnet sessions, both quoting 30/30 target lines exactly: **30 agreed `positive`, 0 fail**, threshold 2 |
+| 5. Evidence | holds: every added finding and every E2.1 evidence item that left cites a newly failing line at its path and line (judged per feature) |
+| 6. Power | holds: 30 items (at least 20 required); 30 newly flagged fresh lines. The 30 come from 5 of the 10 roots (9, 8, 8, 3, 2) |
+
+**Fresh set.** Selected by the frozen script from metadata and code-search hits only: `"y DEBERÁ"
+path:specs` 4 (short), `"y DEBEN" path:specs` 5, `"y DEBERÁN" path:specs` 0 (short), `"y deberá"
+filename:spec.md` 1 (short; code search ignores case). The pre-candidate power check counted 30
+distinct newly flagged lines, so no reserve query was used.
+
+**Not run.** Prediction 4 (the pilot repository is not in this environment).
+
+**Branch review.** Code review (no engine defect; an independent fuzz of 2,000,000 generated strings,
+markers included, found 0 divergences from the policy), simplification, and test and silent-failure
+review (agent sessions).
+- *Fixed, no behaviour change (`49e55f1`):* the Spanish forms are declared once in the matcher; the
+  policy-equivalence corpus now reaches the H152a branch more than 10,000 times and compares the line
+  rule after marker stripping, with explicit cases for the owner's examples; timing cases scan whole
+  Spanish runs; the H152 test asserts exactly 8 twins leave its B152 pin; the long-s fold of the modal
+  count is documented.
+- *Recorded, not changed (frozen harness; no gate result depends on them):* the power check counts
+  every document line, not only requirement lines, and ignores the document limit, so it is an upper
+  bound on gate 4's size (gate 6 is decided on the 30 actual items); `h152a-sources.ts` does not read
+  code search's `incomplete_results`, does not write its skip reasons and overwrites its output when
+  re-run, so a short query may reflect a partial search page (no reserve was triggered); the judge
+  scan does not report per-root coverage or files over 1 MB that `snapshot` skips; `h152a-policy.ts
+  scan` prints but does not fail on a newly passing line (none is possible by construction). For the
+  next hypothesis.
+
+**Known limits.** Both labelers are of one model family (Sonnet), and four of the 30 lines were noted
+by a labeler as close calls (clarification answers and wrapped lines). The gate 3 roots are
+reconstructions. One-modal Spanish lines with `DEBEN`, `DEBERÁ` or `DEBERÁN` stay unflagged while their
+English twins keep the finding, and a one-modal `DEBE` line keeps its finding: a recorded EN/ES
+limit, not a silent one (CONSTITUTION §9).
+
+**Decision.** H152a holds every gate and lands: `ENGINE_VERSION` 0.1.24. No rule, threshold, query,
+seed or label was changed after the candidate existed. #152 closes with this record. The serial
+precision lane continues with #63.
+
+### H171: Spanish requirement IDs `RF-` and `RNF-` — **fails gate 4 under the frozen judge; reverted, owner decides**
+
+Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171) (narrowed by the owner on 2026-12-01 to `RF-`/`RNF-`; ranges
+are #173). Pre-registered in [docs/precision-h171.md](precision-h171.md) (frozen in `abf911b` before the candidate;
+Amendment H171-1 in `bf6ef5a` recorded the fresh set, the power check and the gate 3 roots; Amendment H171-2 records the
+judge defect). A `develop`-only change for 0.4.0: there is no 0.3.2 backport.
+- Baseline B171 = `develop` at `269aa7a` (engine 0.1.24). The counts in #171, the H2c numbers and the exploratory
+  development-set measurement motivated the design and are not evidence.
+- Design: `RF-`/`RNF-` are read for identification, definition, references, clarification, range starts and (RNF) P2.3, and
+  an `RF`/`RNF` ID named on any spec line resolves references to it; admission (`analyze.ts:43`) is unchanged, so neither
+  the H2c cross-reference flood nor the H2d exclusions can occur. Plan and tasks references count only in features whose spec
+  uses the family (the H8 gate), so a radio code `RF-433` is no reference.
+- Candidate `48ba47c` (engine 0.1.25), reverted by `a7dd81d`; the engine stays 0.1.24.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, controls, minimal pairs | holds: 40 of 40 twins (B171 meets exactly the 21 recorded); judge on the twins 0 violations; `replay.ts synthetic` 0 rows; spike-58 rows L58-41, L58-43 and L58-47 now meet their expectation, L58-44 unchanged; the earlier 480 tests pass (`npm run check` then failed only on the README engine badge, the version bump of a landing) |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed (they contain no `RF`/`RNF` ID, so this says nothing about the change) |
+| 3. Earlier roots (210) and H2c development roots (17) | **fails under the frozen judge**: 15 violations on the 210 roots (11,084 features, 160 with a token, 152 changed, 2 over the limit listed), 0 on the 17 development roots; every violation is the judge defect below. Hardened judge: 0 violations, same totals |
+| 4. Fresh set (16 roots) and adjudication | **fails under the frozen judge**: 102 features, 42 with a token, 37 changed, 7 violations, all the judge defect; hardened judge 0 violations, same totals. No packet was drawn and no labeler started |
+| 5, 6 | not reached (stop rule) |
+
+**The defect.** The frozen judge tested evidence items for a token in the engine's evidence text, cut at 300 characters; all 22
+violations are lines with the token past that point (Amendment H171-2). The stop rule keeps the frozen result.
+
+**What the measurements say, for the owner's decision (hardened judge, 0 violations everywhere).**
+- Nothing changed in the 11,084 + 102 + 159 features judged without a token (isolation holds, prediction 2). In features with
+  a token the changes are exactly the predicted classes: gate 3 removed 701 `missing-identifier` warnings and added 82
+  `undefined-reference` errors (9,919 references read, 0.8% undefined), no duplicate-identifier error; I1.2/I2.2 moved
+  `missing`→`partial` 80, `missing`→`supported` 15, `unknown`→`supported` 11; I2.3, C1.3 and C2.3 `missing`→`partial` 124
+  each; P2.3 3. The fresh set: 312 warnings removed, 9 undefined references (of 2,391), 28 duplicate-identifier errors,
+  I1.2 `missing`→`partial` 22 and `supported` 4, traceability practices 25 to 26.
+- **The modal-less limit is large.** Of the spec lines with a token outside fences, 92% (6,471 of 7,009) in gate 3, 80% (563 of
+  703) in the fresh set and 73% in the development set have no recognized modal; 4,410, 270 and 442 of them are in defining
+  position. They stay unadmitted, so I1.2 is `partial` rather than `supported` in most features that move. Recognizing `RF`
+  does not make a Spanish `RF-001: El sistema guardará…` specification score like its `FR-` twin; that needs a separate
+  admission hypothesis (defining-position admission for `RF`/`RNF` only, which cannot add the H2c cross-references because
+  they are not in defining position), and it is not part of this one.
+- The 28 duplicate-identifier errors of the fresh set and 24 of the development set come from scopes that keep several
+  documents each numbering `RF-001`, as for `FR-`.
+
+**Branch review** (code review, simplification of the diff, test and silent-failure review; agent sessions). Fixed: the judge
+defect (Amendment H171-2). Recorded for a retry, not changed (the frozen harness and candidate are not edited after the gates):
+the three engine points (P2.3 word boundary, same-family range start, own-namespace collection), the judge's weak 3a check,
+its handling of fewer heading units and of scans with no token feature, the packet's silent short draw, and the sources
+script's handling of incomplete code-search pages (list in Amendment H171-2).
+
+**Decision.** H171 fails gate 4 as frozen and stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.24. #171 stays
+open. The failure is the harness's, and every measurement with the hardened judge holds, so the owner may authorize a
+pre-registered **H171a**: the same rule with the three engine points settled, the judge hardened as listed, a new fresh set and
+new labelers (the fresh set of H171 was scanned, so it is a gate 3 root there). A decision about admission by defining
+position for `RF`/`RNF` is separate.
+
+### H171a: Spanish requirement IDs `RF-` and `RNF-` — **holds; lands in engine 0.1.25**
+
+Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171). Pre-registered in [docs/precision-h171a.md](precision-h171a.md) (frozen in
+`9367a06` before the candidate; Amendment H171a-1 in `d297b40` recorded the fresh set, the power check and the gate 3 roots).
+The owner's retry of [H171](#h171-spanish-requirement-ids-rf--and-rnf---fails-gate-4-under-the-frozen-judge-reverted-owner-decides)
+(2026-12-02): the same rule, plus the three engine points its branch review found (P2.3 word boundary for `RNF`, a Spanish ID ends
+a range only before another Spanish ID, namespaces joined within a family class), the hardened judge frozen for every gate, a new
+fresh set and new labelers. A `develop`-only change for 0.4.0: no 0.3.2 backport.
+- Baseline B171a = `develop` at `0a7f472` (merge of #179, engine 0.1.24). H171's measurements motivated the retry and are not
+  evidence for it; H171's 16 fresh roots are gate 3 roots here. The modal-less limit (73% to 92% of `RF` lines unadmitted) is a
+  recorded limit, not part of the hypothesis.
+- Design: `RF-`/`RNF-` are read for identification, definition, references, clarification, range starts and (RNF) P2.3; an
+  `RF`/`RNF` ID named on any spec line resolves references to it; plan and tasks references count only in features whose spec uses
+  the family; admission (`analyze.ts:43`) is unchanged, so neither the H2c cross-reference flood nor the H2d exclusions can occur.
+- Candidate `bbda9ca` (engine 0.1.25). The review commit `f84478f` changes no behaviour (one definition of the Spanish families;
+  613 features of the fresh and development roots analyze identically, the twins and 499 tests are unchanged).
+
+| Gate | Result |
+|---|---|
+| 1. Twins, controls, minimal pairs | holds: 50 of 50 twins (B171a meets exactly the 29 recorded), judge on the twins 0 violations, `replay.ts synthetic` 0 rows, spike-58 rows L58-41, L58-43 and L58-47 meet their expectation, L58-44 unchanged, L58-48 to L58-50 as on B171a; `npm run check` (499 tests: 494 pass, 5 skipped, 0 fail) and `npm run package:integrations` pass |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed (they contain no `RF`/`RNF` ID, so this says nothing about the change) |
+| 3. Earlier roots (226) and H2c development roots (17) | holds: 226 roots, 17,584 features (every feature with an active document), 234 with a token, 189 changed, **0 violations**; 3 features over the 500-document limit and 6 Markdown files over 1 MB listed, not judged. Development roots: 422 features, 150 with a token, 66 changed, 0 violations |
+| 4. Fresh set (10 new roots) and adjudication | **holds**: 191 features, 116 with a token, 48 changed, **0 violations**; 100 items drawn (50 spec, 50 plan and tasks; seed 71173; 484 and 223 distinct lines), all labeled blind by two new Sonnet sessions: **97 agreed `positive`, 3 agreed `negative`** (a template placeholder `(RF-3)`, a validator's accepted ranges `RNF-01 a RNF-19`, `RNF-13` as a malformed test input), 0 `unknown`, 0 disagreements; threshold 5. Labeler A quoted 100 of 100 target lines exactly, labeler B 99 (one quote cut short); both labeled all 100 lines Spanish |
+| 5. Evidence | holds: every added finding and new evidence item is one the judge accepts, at its path and line (predictions 3a to 3h) |
+| 6. Power | holds: 100 items, all labeled Spanish by both labelers (at least 40 and 30 required) |
+
+**Measured effect (hardened judge, 0 violations everywhere).**
+- Features without a token are identical (prediction 2); in features with a token only the predicted classes change.
+- Gate 3 (226 roots): 1,013 `missing-identifier` warnings removed; 12,310 references read, 91 undefined (0.7%); 28
+  `duplicate-identifier` errors (scopes that keep several documents each numbering `RF-001`, as for `FR-`); I1.2/I2.2 `missing`→`partial`
+  102, `missing`→`supported` 19, `unknown`→`supported` 11; I2.3 150, C1.3 and C2.3 149 each `missing`→`partial`; P2.3 4.
+- Fresh set: 78 warnings removed, 7 undefined references of 452 read, I1.2 `missing`→`partial` 16 and `supported` 5, traceability
+  practices 12 to 14, P2.3 32 (RNF-heavy specifications).
+- **The modal-less limit stays.** Of the spec lines with a token outside fences, 91% (7,034 of 7,712) in gate 3, 89% (484 of 546) in the
+  fresh set and 73% in the development set have no recognized modal (4,680, 197 and 442 in defining position, 296, 200 and 126
+  table rows). They stay unadmitted, so I1.2 is mostly `partial`. A defining-position admission for `RF`/`RNF` is a separate
+  hypothesis; these counts size it.
+
+**Branch review** (code review, simplification, test and silent-failure review; agent sessions). Fixed: the Spanish-family
+literals were declared in four places (`f84478f`, no behaviour change). Recorded, not changed (the frozen harness and candidate are
+not edited after the gates; no gate result depends on them):
+- Engine: own namespaces are collected only from admitted spec lines and headings, so `SRS-RF-01: El servicio guardará…` (no
+  modal) does not make `SRS` an own namespace and a citation `SRS-RF-09` raises no undefined-reference error, while its `FR-` twin does
+  (a recorded EN/ES limit of the modal-less limit; reported by two reviewers, no twin covers it).
+- Judge: the nearest-heading search of prediction 3a ignores fences and does not stop at an unindented `RF-` line, and the
+  chain rule of 3d is within one document, so each can report a false violation (none occurred in any scan); a scan does not
+  fail when it changes nothing; the judge's modal count lacks the calendar-`May` exceptions (prediction 5 counts are slightly
+  low); twins compare finding codes only by practice, line and status.
+- Sources script: reserve mode drops the previous run's skipped and incomplete records, and per-repository calls are not
+  retried (none failed in the run). CI uses a depth-1 checkout, so the judge-against-B171a test is skipped there.
+
+**Known limits.** Both labelers are of one model family (Sonnet), and the lines labeled negative show that the identifier test is
+decided on the line, not on the specification. The gate 3 roots are reconstructions. All limits of the policy hold: modal-less
+`RF` lines, an `RF-433` token on a requirement line, wider resolution for `RF`/`RNF` than for `FR-`, the prefixed and cross-feature
+citations, and `RF-01a`.
+
+**Decision.** H171a holds every gate and lands: `ENGINE_VERSION` 0.1.25, with `docs/architecture.md`, `docs/es.md`, the README and
+`docs/rubric.md` updated. No rule, threshold, query, seed or label was changed after the candidate existed. #171 stays open for the
+owner (ranges are #173; a defining-position admission for `RF`/`RNF` is a separate hypothesis).
+
+### H187: Spec Kit contracts and research are read with the feature — **holds; lands in engine 0.1.26**
+
+Tracking: [#187](https://github.com/jayanez/spec-torque/issues/187). Pre-registered in [docs/precision-h187.md](precision-h187.md) (frozen in
+`d2a682f` before the candidate, with Amendment H187-1: roots, judge and twins). Found in the #8 pilot (sessions F and G, 0.3.1).
+Engine slot 1 of the post-pilot wave (#154), before #176. A `develop`-only change for 0.4.0: no 0.3.2 backport.
+- Baseline B187 = `develop` at `ef275c8` (engine 0.1.25). Candidate `11f9ffb` (engine 0.1.26); review fixes `6dd213b` and `1c8a777`
+  (path scopes, change report, Claude pane; no assessment change), judge fixes `9818c3d` (Amendment H187-2).
+- **Design.** How the roles feed the practices was read from `analyze.ts` and `catalog.ts`: C2.4 reads plan lines only and the E1.2,
+  E1.4, E2.1, I1.2 and I2.2 ratios read spec requirement lines only, so a `context` document (`data-model.md`, `quickstart.md`) never
+  supplies C2.4 or E1.2 evidence. Evidence must cite a document and a line (CONSTITUTION §3), so a contract can supply C2.4 evidence
+  only with a role C2.4 reads. **Contracts are plan documents** by path (Spec Kit writes them in the plan's Phase 1), whatever their
+  file name: they count toward the score through the plan-role practices (C2.4, C2.1, C1.2, I2.4, I3.2 and the reference practices)
+  and never toward the spec ratios; a bound stated only in a contract does not make E1.2 `supported`. **Research is context** with
+  context-only lines (as checklists, H7a): it counts through the all-role practices and is never requirements text, an open decision
+  or a change-report check. Alternatives not taken: `context` for contracts (no C2.4 evidence, the issue's gap stays), `spec` (their
+  modal lines would enter the spec ratios and raise `missing-identifier` warnings), a new role (a schema change for every host).
+- **R4.** A requested path with no indexed document fails with `<path> holds no analyzed document.` (`ScopeError`, reason `path`). The
+  focus folder keeps its implicit reading; the Claude pane now reads its focus implicitly rather than as `--path`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, suites | holds: 16 of 16 EN/ES twins (all 16 fail on B187, at the assertion the policy changes); 9 review tests; `npm run check` (525 tests: 520 pass, 5 skipped, 0 fail), `npm run package:integrations` and `claude plugin test integrations/claude` (15 pass) |
+| 2. History | holds: 716 historical predictions unchanged (0 of 36 observations, 0 of 220 metric groups; the corpus has no `contracts/` or `research.md`, so this says nothing about the change); `replay.ts synthetic` 0 rows changed, 0 regressions |
+| 3. Earlier Spec Kit roots | holds: 30 roots, 1,126 features (1,098 name-free, 28 renamed), 631 changed, **0 violations**, 0 invalid evidence, no feature added or removed, no dimension score or total lowered. Same result with the fixed judge (Amendment H187-2) |
+
+**Measured effect (gate 3).** 1,254 documents newly read (711 contracts, 543 research files) in 19 roots. Name-free features (607 changed):
+C2.4 `missing`→`partial` 54 and `unknown`→`partial` 3 (499 new C2.4 evidence lines, all on contract lines), E2.3 30, E1.1 21, P2.5 21, P1.4 20,
+E2.2 17, I1.3 10, E3.3 9, I2.3 5 `missing`→`partial`; C2.1 11 and C2.4 8 `unknown`→`missing` where contracts bring the first plan document;
+386 findings added on contract lines (line rules on their modal lines, references), 0 removed; 1 decision added; 1,280 traceability edges added,
+none removed. The total rose in 58 features. Renamed features (24 changed, contracts that B187 read by name as spec or tasks): 45 findings
+added and 52 removed, and practices moved both ways (E1.2 and P2.3 `partial`→`missing` once each, E1.4 `partial`→`supported` once, C1.3, C2.2
+and C2.3 `missing`→`unknown` where a `tasks-…` contract was the only task document).
+
+**Branch review** (code review, simplification, test and silent-failure review, and an independent reviewer that had not seen the design;
+agent sessions). Fixed:
+- *Host regression:* a host opened in a folder with no document failed, because hosts pass their focus folder as an explicit path; the
+  focus keeps its reading, and the Claude pane analyzes its focus implicitly (`1c8a777`, mod test updated).
+- `./specs`, `specs//001-x` and `.` were rejected as holding no document; requested paths are read in index form (`scopePath`), in the
+  reason and in `inPathScope`.
+- Research lines were change-report checks; the report now skips context-only documents, as it skipped checklists.
+- A remembered host folder with no document now falls back to the default scope (library hosts; the Claude pane keeps its own copy).
+- The reason is a `ScopeError` (`path`), so the workbench server reports it with a reason.
+- Judge: Amendment H187-2. One `holdsDocuments` and one context-only predicate (simplification).
+
+Recorded, not changed:
+- E1.2 clarification guidance reads contract lines as it reads any plan line (R2), so a contract with another bound can make it decline
+  with `conflicting-evidence`.
+- A contract named like an instruction file (`contracts/AGENTS.md`) is a plan document; a `contracts/README.md` is read too.
+- The GitHub source's folder argument gives no "holds no analyzed document" reason (#176); the reason is English only, like the other scope
+  errors; a requested path equal to the focus is exempt even when typed.
+- The judge keeps its own multiset and evidence helpers (a frozen harness is not refactored); the efficiency pass found no cost that
+  matters at 25,000 entries (`inPathScope` normalizes each prefix per entry).
+
+**Known limits.** `data-model.md` stays context and supplies no C2.4 evidence (a separate hypothesis). The roots are earlier sets chosen for
+H6/H7, not a fresh set; no blind labels were run (no model call was authorized), so the new C2.4 evidence is counted, not adjudicated. A
+feature folder that is not `specs/<NNN-name>/` is not covered (#176).
+
+**Decision.** H187 holds every gate and lands: `ENGINE_VERSION` 0.1.26, with the README and `docs/rubric.md` engine badges,
+`docs/architecture.md`, `docs/es.md` and `CHANGELOG.md` updated. No rule, prediction or gate was changed after the candidate existed.
+
+### H63: exceptional scenarios for E3.3 — **stops before the candidate (Spanish power below the floor)**
+
+Tracking: [#63](https://github.com/jayanez/spec-torque/issues/63). Pre-registered in [docs/precision-h63.md](precision-h63.md)
+(2026-11-29, owner decisions of the same day), revalidated on B63 by Amendment H63-0 (`fd53150`) and stopped by Amendment H63-1.
+- Baseline B63 = `develop` at `ef275c8` (merge of #185, engine 0.1.25), which adds H153, #130, H152a and H171a to the
+  pre-registration's 98b and #94. Revalidation: the 44 twins meet their pinned comparator outcomes, the E3.3 path matches the
+  policy, and the 716 check against `ea001ef` prints `716 0`.
+- Fresh selection (`fixtures/precision/h63-sources.json`, script frozen in `86128a9` before it ran): repository metadata and
+  code-search hits only, eight frozen queries without cue words, caps 300 EN and 600 ES, one repository per owner.
+
+| Step | Result |
+|---|---|
+| H63-0 revalidation | holds: twins unchanged (3 pass, the candidate test skipped), E3.3 path unchanged, `716 0` |
+| Selection, EN | 300 of 300 repositories (two queries; the cap was reached in the second) |
+| Selection, ES | **34 of 600 repositories** (six queries: 7, 19, 2, 0, 0, 6), 34 owners |
+| B-ES lineage floor (100) | **cannot hold**: at most 34 Spanish lineages can have an entering hit |
+
+**Why it stops.** Spanish scenario specifications are scarce among the public, permissively licensed repositories code search serves. The six Spanish queries
+return 8,510 code results, of which code search serves 4,202 (two queries stop at its 1,000-result limit), and the frozen eligibility rule (MIT or Apache-2.0, no fork, not archived, one repository per
+owner, earlier sources excluded) keeps 34 repositories. Each is one lineage at most, so B-ES fails whatever the candidate does,
+and the opening rule stops H63 without widening the selection again (owner decision 2, constitution §9).
+
+**Not run.** No candidate, judge or packet builder; no DEV round; no fresh file fetched; no labeler, adjudicator or owner audit.
+English was not measured, so this record says nothing about the rule's English precision. The Spanish count is bounded by the code-search limit as well as by the data: about half of the Spanish
+code results were never served, a recorded limit.
+
+**Decision.** H63 stops under its stop rule: it changes no engine code or `ENGINE_VERSION`, and E3.3 is unchanged. Proposed: #63 closes with
+this limit. A heading-and-steps exceptional scenario (`WHEN …` / `THEN …` with the cue in the title or the condition) still
+gets no E3.3 signal, and E3.3 stays capped at `partial`, so the gap only ever costs a `missing` where a `partial` was due. Any
+later attempt needs a Spanish source the frozen rule can reach 100 lineages in, for example the owner accepting more licences
+or another document family, and is a new pre-registration. The twins, the intake record and the selection script stay.
+
+### H176: generic Markdown specifications, instruction files and requested paths — **holds; lands in engine 0.1.27**
+
+Tracking: [#176](https://github.com/jayanez/spec-torque/issues/176). Pre-registered in [docs/precision-h176.md](precision-h176.md) (frozen in
+`6d53d54` before the candidate, with its twins and judge; Amendment H176-1 after the gates). Found in the #8 pilot (0.3.1, sessions C to E).
+Engine slot 2 of the post-pilot wave (#154), after #187. A `develop`-only change for 0.4.0: no 0.3.2 backport.
+- Baseline B176 = `develop` at `7b56a66` (engine 0.1.26). Candidate `75e8f6d` (engine 0.1.27). After #190, #175 and #210 landed on
+  `develop`, the branch was rebased and every gate rerun on **B176' = `ffc0bfd`** (candidate `08fce03`, the same source); review fixes
+  `52e414b` and `35b936e` (Amendment H176-2).
+- **R1, generic specification folders.** Discovery stays path-only. Every Markdown file below a `specs/` folder is a candidate; name rules
+  still decide its role first (`plan.md`, `tasks.md`, `research.md`, instruction files), `README.md` and `index.md` there are context, and
+  every other file is a spec. The feature is the first entry below the folder (`docs/specs/platform/auth/login.md` → `docs/specs/platform`;
+  a file directly in the folder is its own feature). `.spectorque.json` may declare other folders in `specs.folders` (at most 50,
+  repository-relative, no `..`, globs or root; the `specs` object rejects other keys, so #188 adds its project decisions to the same
+  object); the longest declared folder wins over a `specs` segment. GitHub mode reads no configuration. Alternatives not taken: every
+  Markdown file in the repository (READMEs, changelogs and guides would become specs), a content probe (discovery must stay path-only and
+  identical in every host).
+- **R2.** The `spec-kit` label needs `.specify/` or `specs/<\d{3,}-name>/`; a lone `specs/<name>/spec.md` is `generic`.
+- **R3, instruction files.** `AGENTS.md` and `CLAUDE.md` keep role `instructions` and their ancestor scope, so the actor and context
+  practices still read them, but their lines are context only (like research, H187): no finding, no open decision, no change-report check.
+  A separate output group was rejected (a schema change for every host).
+- **R4.** `.specify/presets/<name>/commands/` and `.specify/extensions/<name>/commands/` are scaffolding (the #153 follow-up); a project
+  `commands/plan.md` stays a plan.
+- **R5, requested paths.** A path with no analyzed document says why: it does not exist, discovery lists no Markdown there (ignored,
+  excluded, not Markdown), or its Markdown files are not candidates (with the candidate rule). A GitHub folder URL gets the same reason.
+  `analyze <folder>` and `analyze <file>` in a git work tree read from the repository root with the folder or file as the path scope, so
+  paths and feature IDs are repository-relative and the documents are those of `--path`; a file that is not a candidate is still read
+  alone with a stderr notice. A new parity case checks `listFeatures` and `hasFeature` across the CLI, MCP, workbench, Codex and library
+  hosts.
+
+| Gate | Result |
+|---|---|
+| 1. Twins, suites | holds: 13 of 13 EN/ES twins (all 13 fail on B176 and on B176') and the new parity case (fails on both); `npm run check` (539 tests: 534 pass, 5 skipped, 0 fail; 575 with the review tests: 570 pass, 5 skipped), `npm run package:integrations` and `claude plugin test integrations/claude` (15 pass; 20 after the rebase) |
+| 2. History | holds: 716 historical predictions unchanged (0 of 220 metric groups; 1 of 36 observations changes only the framework label of six documents in the `nested-projects` control, `spec-kit`→`generic`, the R2 rule; Amendment H176-1); `replay.ts synthetic` 0 rows changed, 0 regressions. The same on B176' |
+| 3. Earlier Spec Kit roots | holds: 30 roots, 1,126 common features, **0 violations**, 0 invalid evidence, none over the 500-document limit, no feature removed, no dimension score or total lowered. On B176' the totals are identical |
+
+**Measured effect (gate 3).** 595 common features in 5 roots change, all by findings removed from instruction-file lines (1,411 in all); no
+practice, decision, traceability entry or score changes in them (P2.1 and C1.1 were allowed to rise and did not). 4 features added below a
+generic `specs` folder with 9 new R1 documents, 1 feature relabelled `spec-kit`→`generic`, 0 R4 documents removed (the 35 preset and
+extension command files were not in any feature's scope on B176).
+
+**Branch review** (code review, simplification, test and silent-failure review, and an independent reviewer that had not seen the
+design; agent sessions). Fixed (`52e414b`, `35b936e`), each with a test in `tests/h176-review.test.ts`:
+- The workbench re-classified an edited document without `.spectorque.json`, so a declared-folder document became context after an
+  accepted fix; an edit now keeps discovery's classification.
+- A Spec Kitty banner in a generic folder made the read role differ from the indexed one (`Unknown feature` for a listed feature); the
+  folder, role and feature now follow the path, and the banner changes only the label.
+- A folder target ignored the folder with `--path`, `--feature` or `--changed` (reading changes outside it), and `changes <folder>`
+  read the folder as its own root without the repository's configuration; the folder now bounds every scope option.
+- `myspecs/x/specs/feat/a.md` was cut at `myspecs/` (a substring match); features are named from the `specs` segment.
+- `specs: null` and `folders: null` passed validation; a CLI file argument linking outside the work tree was called missing and then
+  read (now refused); `features <missing folder>` listed the repository; the GitHub reason named `.spectorque.json`, which GitHub mode
+  does not read (it now states its own rule); the notice for a file read alone now says it is read as explicit input.
+- Simplification: one path framework and one folder computation per path, one no-document message for both sources.
+
+Recorded, not changed: a git error other than "not a work tree" still falls back to reading the folder as its own root (as discovery
+always has); a stat error other than a missing path reads as "does not exist"; a declared folder that matches nothing is not reported;
+the frozen judge does not fail a run with no common feature nor clean its temporary folder on a throw (neither fired: 1,126 common
+features); GitHub's 100-file limit and the 500-document read limit are reached sooner by repositories with many Markdown files below
+`specs/`; the larger refactors proposed (one bound classifier on the index, a shared `readTarget` for every host) are left for #188.
+
+**Changed existing assertions** (prediction 1 allows those this policy changes): `tests/precision-h153.test.ts` (a preset
+`commands/plan.md` is now excluded, and its folder is "a Spec Kit command folder"); `tests/h187-review.test.ts` and
+`tests/precision-h187.test.ts` (the notice now gives its reason; `specs/x/contracts/record.md` outside a Spec Kit feature is a generic
+spec); `tests/cli-scope.test.ts` (repository-relative feature IDs for `analyze fixtures`); `fixtures/formats/layouts.json` (Spec Kit probes
+moved to `specs/001-booking`) and `fixtures/golden/98b.json` (those probe paths and the `spec-kit`→`generic` labels it implies).
+
+**Known limits.** The roots say little about R1 (few generic folders); the twins carry it, and no blind labels were run (no model call was
+authorized). GitHub mode and the workbench's folder import read no `.spectorque.json`. Companion anchors keep `\d{3}` while the label needs
+`\d{3,}`. Outside a git work tree a file target is read alone. The reasons are English only, like the other scope errors. Behavior change:
+`analyze <subfolder>` reports repository-relative paths and feature IDs; `--path` and `--feature` stay relative to the folder (a
+repository-relative feature ID inside it is accepted too) and `--changed` stays inside it; `changes <folder>` now reads the repository's `.spectorque.json`. `serve --root <subfolder>` and
+`SPECTORQUE_ROOT=<subfolder>` still index the subfolder as its own root, with its own configuration. The change report reads the base revision with the work tree's `specs.folders`;
+supplied text (MCP `set`, the server's `/api/analyze`) is classified without `.spectorque.json`.
+
+**Decision.** H176 holds every gate and lands: `ENGINE_VERSION` 0.1.27, with the README and `docs/rubric.md` engine badges,
+`docs/architecture.md`, `docs/es.md` and `CHANGELOG.md` updated. No rule, prediction or gate was changed after the candidate existed.
+
+### H171b: admission of `RF-`/`RNF-` definitions in defining position — **holds; lands in engine 0.1.28**
+
+Tracking: [#171](https://github.com/jayanez/spec-torque/issues/171). Pre-registered in [docs/precision-h171b.md](precision-h171b.md) (frozen in
+`5c564b6` before the candidate; Amendment H171b-1 in `3e5fc32` recorded the owner's authorization of the two labelers, Amendment H171b-2
+in `99b5ef1` the fresh set, the power check and the gate 3 roots; Amendment H171b-3 records the run). The owner's choice of 2026-12-03 to
+attempt it before #172. A `develop`-only change: no 0.3.2 backport.
+- Baseline B171b = `develop` at `ef275c8` (engine 0.1.25, H171a landed). The modal-less limit H171 and H171a measured motivated it and is
+  not evidence for it.
+- Design (rule A1): a spec line whose defining-position ID is `RF-<n>` or `RNF-<n>`, with a word of three or more letters after its IDs,
+  is a requirement line. It only adds admission: the `FR`/`NFR`/`REQ` mention rule and the modal rule are unchanged, so nothing H2d stopped
+  admitting can be lost; prose mentions (`Ver RF-99`), table rows, lists of IDs, traces and plan or tasks lines are not admitted, so the
+  H2c cross-reference flood cannot occur.
+- Candidate `9bcf989` (engine 0.1.26).
+
+| Gate | Result |
+|---|---|
+| 1. Twins, controls, minimal pairs | holds: 38 of 38 twins (B171b meets exactly the 25 recorded), judge on the twins 0 violations; `replay.ts synthetic` changes exactly the 3 predicted rows (`id-position-es` lines 3 and 8, `spanish-requirement-id-es` line 4, each now admitted as expected), 0 regressions, Spanish admission errors 31 → 28; spike-58 L58-44 reads `supported`, every other row as on B171b; the earlier tests change only as prediction 1c lists; `npm run check` (508 tests: 502 pass, 6 skipped, 0 fail) and `npm run package:integrations` pass |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed |
+| 3. Earlier roots (236) and H2c development roots (17) | holds: 236 roots, 17,775 features, 169 with an A1 line, 168 changed, **0 violations**; 3 features over the 500-document limit and 6 Markdown files over 1 MB listed, not judged. Development roots: 422 features, 39 with an A1 line, 38 changed, 0 violations |
+| 4. Fresh set (14 new roots) and adjudication | **holds**: 193 features, 36 with an A1 line, 36 changed, **0 violations**; 100 items drawn (seed 71174) from 436 distinct admitted lines, labeled blind by two new Sonnet sessions: **99 agreed `positive`, 1 agreed `negative`** (a narrative line that starts with `RF-35 pide auditar…`), 0 `unknown`, 0 disagreements; threshold 5. Both quoted 100 of 100 target lines exactly |
+| 5. Evidence | holds: every added finding and new evidence item is one the judge accepts, at its path and line (predictions 3b to 3i) |
+| 6. Power | holds: 100 items, all labeled Spanish by both labelers (at least 40 and 30 required) |
+
+**Measured effect (0 violations everywhere).**
+- Features without an A1 line are identical (prediction 2).
+- **No new undefined-reference error** in any set (0 added, 0 removed), so the owner's risk (modal-less `RF-001:` lines cited by tasks)
+  does not occur; no traceability entry changed.
+- Gate 3: 4,859 A1 lines; I1.2/I2.2 `missing`→`partial` 34, `unknown`→`supported` 19, `unknown`→`partial` 3, `supported`→`partial` 2; 66
+  `duplicate-identifier` errors added (IDs defined twice in one feature, as for `FR-`); 1 `unbounded-wording` warning. Fresh set: 436 A1 lines,
+  I1.2/I2.2 `missing`→`partial` 11, 11 duplicate-identifier errors, 2 unbounded-wording warnings. Development roots: 441 A1 lines, I1.2 `missing`→`partial`
+  8 and `unknown`→`supported` 2, 10 duplicate-identifier errors.
+- **The E1.4 drift that stopped H2c is here by construction**, and gate 4 says the lines behind it are requirements: E1.4 `supported`→`partial`
+  in 146 features (and `unknown`→`missing` in 22) of the earlier roots, 36 (every changed feature) of the fresh set and 36 (and 2) of the
+  development roots, against H2c's 60 on its fresh set. An A1 line has no modal, so a specification that mixes modal and modal-less
+  requirements reads E1.4 `partial`, as its `FR-` twin does. E1.2 moved `missing`→`partial` 39 times in gate 3 (a few A1 lines carry a
+  bounded quantity); P2.1/C1.1 `missing`→`partial` 18 and `partial`→`missing` 2; C1.2 `missing`→`partial` 21.
+
+**Protocol deviation (recorded, not corrected).** The labeling guide asks each labeler for a one-line reason grounded in the supplied
+text per item. Both labelers returned templated reasons (2 and 5 distinct texts for 100 items), and labeler B filled the `quote` field by
+script from the packet's marker. The labels themselves are per item and complete, both labelers agree on all 100, and a reading of the
+100 target lines by the session that ran the gate (not a gate) finds the same single non-requirement. Under the stop rules no label is
+redrawn and no further model call is authorized; the owner may weigh this.
+
+**Known limits.** Both labelers are of one model family. The fresh set is concentrated: one root holds 383 of the 436 admitted lines and 91
+of the 100 drawn items (recorded before the candidate in Amendment H171b-2). The gate 3 roots are reconstructions. Policy limits: mentions,
+table rows and bare labels stay English-only admissions; `- RF-433: antena …` (a radio code in defining position) is admitted; a narrative
+paragraph that starts with an `RF-` ID is admitted (the one negative of gate 4); a Spanish tasks line is not admitted.
+
+**Rebase before the slot (Amendment H171b-4, 2026-12-07).** #187 (engine 0.1.26) and #176 (engine 0.1.27) merged first, so the
+candidate was rebased on `develop` at `7c5c7fe` (B171b′) and takes engine 0.1.28. Every gate was re-run against B171b′ with the same judge,
+roots and seed, and holds: twins 38/38 (B171b′ meets the same 25), judge on the twins 0 violations; `replay.ts synthetic` the same 3 rows
+(Spanish admission errors 31 → 28, 0 regressions); 716 predictions unchanged (0/36, 0/220); 236 earlier roots (17,770 features, 170 with an
+A1 line, 169 changed; E1.4 `supported`→`partial` 147, `unknown`→`missing` 22; 67 duplicate-identifier errors), 17 development roots and the
+14 fresh roots with **0 violations**. The fresh set is unchanged: 436 admitted lines, the same as the labeled run, and the packet rebuilt from
+the rebased scan is byte-identical to the labeled packet, so the gate 4 labels stand without a new model call. The small gate 3 differences
+(five fewer features, one more with an A1 line) come from #187 and #176's discovery changes in the baseline, not from H171b.
+`npm run check` (601 tests, 0 fail), `npm run package:integrations` and `claude plugin test integrations/claude` (25 pass) pass.
+
+**Decision.** H171b holds every gate and lands: `ENGINE_VERSION` 0.1.28 (0.1.26 before the rebase), with `docs/architecture.md`, `docs/es.md`, `CHANGELOG.md`, the
+README and `docs/rubric.md` updated. No rule, threshold, query, seed or label was changed after the candidate existed (the candidate's
+only edit to a frozen test is a type cast for the version comparison and a baseline reading of E1.4 in one judge check, so they run on
+both engines). The orchestrator rebases it before its slot (after #187 and #176) and the replay is re-run as the page states. With
+H171a and H171b, the notation of a Spanish specification no longer decides its identification and admission credit, which #172 depends
+on; #171 can close with the recorded limits above.
+
+### H173: ID ranges resolve every ID they cover — **fails gate 1; reverted and stopped (owner decision: H173a follows)**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173.md](precision-h173.md),
+frozen in `c116465` on B173 = `develop` at `8c5fc8a` (merge of #199, engine 0.1.28). Candidate `8736859` (engine 0.1.29): the change
+report's range grammar and bounds move into `src/core/references.ts`, the change report calls them unchanged, and the analysis cites
+every ID an expandable range on a plan or tasks line covers, with a 200-ID budget per line (Amendment H173-2). Reverted in `96b8fa9`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | **fails**: twins 34/34 on the candidate, B173 meets exactly the 16 controls and limits, but the judge finds 2 violations on the twins (`other-spec-en/es`, a removed `I2.3.undefined-reference`, Amendment H173-3) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; minimal pairs 0 rows changed |
+| 3. Roots | not run: started and stopped unseen, kept for H173a |
+| 4. Adjudication | not run: no packet, no model call |
+| 5. Power | not run |
+
+**Why it fails.** R4 reads a range's qualifier before its first ID. For `SPEC-002 FR-001-FR-003`, B173 reads `FR-003` as unqualified and
+reports it undefined in the citing feature; the candidate reads it as cited from `SPEC-002` and removes that error. The behaviour is
+the one the policy states (and arguably more correct), but prediction 3c said no finding is removed, so the frozen gate fails.
+
+**Found before any gate (Amendment H173-2).** Expansion bounded only per range exhausted memory on a 1 MB line of 80,000 ranges; the
+candidate bounds a line to 200 expanded IDs in all. The change report has the same exposure on such a line today (its occurrences are
+expanded before matching changed IDs); not changed here.
+
+**Decision.** H173 stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.28. The owner accepted the stop on 2026-12-08 and
+asked for **H173a**: the same policy with the 200-ID budget, prediction 3c amended to allow removing an `I2.3.undefined-reference` for an
+ID inside a range qualified by another `SPEC-<n>`, frozen on the `develop` head after #189, with the same roots and the two authorized
+labelers. The H173 judge, packet, twins and tests stay for it.
+
+### H189: a reference defined outside the analyzed scope says where — **holds; lands in engine 0.1.29**
+
+Tracking: [#189](https://github.com/jayanez/spec-torque/issues/189) (requested by #8 participants, sessions F and G, 0.3.1). Pre-registered in
+[docs/precision-h189.md](precision-h189.md) (frozen in `769d265` before the candidate; Amendment H189-1 records the power check, the run and
+two candidate deviations). A `develop`-only change: no 0.3.2 backport. No model call: every change is a mechanical replacement the judge
+checks against the documents.
+- Baseline B189 = `develop` at `7729904` (engine 0.1.28; #213 changed only workbench strings since H171b). H173 stopped at its gate 1, so this
+  slot came before H173a.
+- Design: where a scope of the work tree reports `I2.3.undefined-reference` for an ID that an active specification outside the scope defines,
+  report `I2.3.defined-outside-scope` instead (a warning; params `id`, `path`, `line`, the first such definition by path then line), on the
+  same line and at the same position. The node layer (`discoverWorkspace`) and `selectFeature` list the definitions of the active
+  specifications a scope leaves out in `ArtifactSet.outside`; the assessment ID covers them. Artifacts, practices, scores, decisions and
+  traceability do not change.
+- Candidate `bc6a0ab`, with the review fixes `b29583b` and `288ca4f` (gates run on `288ca4f`), engine 0.1.29; after the rebase on `develop`
+  `1cd9797` these are `a0aff32`, `71fbf23` and `c0a2c2e`, and the freeze `769d265` is `21b0f8f` (Amendment H189-1).
+
+| Gate | Result |
+|---|---|
+| 1. Twins | holds: 24 of 24 both ways; B189 meets exactly the 16 controls and limits; parity across the CLI, MCP, the bound workspace, `selectFeature` and the workbench; `npm run check`, `npm run package:integrations` and `claude plugin test integrations/claude` pass |
+| 2. 716 historical predictions | holds: 0 of 36 observations and 0 of 220 metric groups changed; `replay.ts synthetic` 0 rows |
+| 3. Roots (250) and development roots (17) | holds: 11,750 features, 196 changed, 870 references replaced, **0 violations**; development roots 10 changed, 15 replaced, 0 violations |
+| 4. Evidence | holds: 0 invalid evidence items |
+
+**Measured effect.** Of the 3,268 undefined references of the 250 roots (273 features), 870 now name where the ID is defined (39 roots).
+The rest keep `I2.3.undefined-reference`: 333 whose only outside line is an `R-` item without a modal (not a definition in a scope either)
+and the IDs no active specification defines.
+
+**Known limits.** A feature that numbers its IDs on its own can share a number with a sibling: the warning then names the sibling's
+requirement, and its suggestion says to correct the reference if that is not the one meant; the finding's severity is `warning`, not
+`error`, so such a typo is less prominent than before. With several features in a scope (`--changed`), an ID that an in-scope sibling defines
+is still reported against the citing feature, and if a document outside defines it too the message names that one. A whole-tree read, a
+supplied set and the change report have no outside definitions. Every scoped read now reads each active specification outside it, one at a
+time under the 1 MB limit (0.53 s → 0.86 s for one feature of a 3,000-feature tree).
+
+**Decision.** H189 holds every gate and lands: `ENGINE_VERSION` 0.1.29, with `docs/architecture.md`, `docs/es.md`, `CHANGELOG.md`, the README
+and `docs/rubric.md` updated. No rule, prediction or gate was changed after the candidate existed. #189 can close.
+
+### H173a: ID ranges resolve every ID they cover, second attempt — **fails gate 1; reverted and stopped (owner decision: H173b follows)**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173a.md](precision-h173a.md),
+frozen in `2ce28e7` on B173a = `develop` at `9c91591` (merge of #220, #189, engine 0.1.29), with Amendment H173a-2 (`e405fa5`, before the
+candidate: H189's `I2.3.defined-outside-scope` warning stands for an `I2.3.undefined-reference` error in R4 and prediction 3c).
+Candidate `f6d0d5f` (engine 0.1.30): H173's policy with the 200-ID budget per line, ranges read at word boundaries in the analysis, and
+prediction 3c allowing the removal of an unresolved-reference finding for an ID inside a range qualified by another `SPEC-<n>`.
+Reverted in `1ec0d7a`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | **fails**: twins 36/36 on the candidate, B173a meets exactly the 18 controls and limits, judge on the twins 0 violations, `package:integrations` and `claude plugin test` green; but `npm run check` fails three earlier tests that encode the limit H173a removes (H9 `REQ-001-REQ-003` in `tests/definitions.test.ts`; `range-end-undefined-en/es` in the H171 and H171a twins), which prediction 1c did not list (Amendment H173a-3) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; minimal pairs 0 rows changed |
+| 3. Roots | not run: started and stopped unseen, kept for H173b |
+| 4. Adjudication | not run: no packet, no model call |
+| 5. Power | not run |
+
+**Why it fails.** The three earlier tests pinned the reading B173a gives a range (its inside not expanded), each noted as waiting on
+#173. Expanding ranges changes them exactly as the policy states, but the frozen prediction 1c said every earlier twin and test stays
+unchanged, with no exception list (H171b's and H176's 1c list theirs). As for H173, the prediction was incomplete, not the harness.
+
+**Decision.** H173a stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.29. The owner chose the strict reading on 2026-12-08
+(option A) over amending prediction 1c after the candidate existed, and asked for **H173b**: H173a's policy, harness and twins, with
+prediction 1c listing exactly those three expectations as changing by design, frozen on the `develop` head that includes this record,
+with the same roots (still unseen) and the two authorized labelers.
+
+
+### H173b: ID ranges resolve every ID they cover, third attempt — **holds every gate; engine 0.1.30**
+
+Tracking: [#173](https://github.com/jayanez/spec-torque/issues/173). Pre-registered in [docs/precision-h173b.md](precision-h173b.md),
+frozen in `1f5e773` on B173b = `develop` at `85d1bdca0e16e98ac424a185f3d2a30b690025c1` (engine 0.1.29, after the H173a stop record),
+before the candidate. Candidate `4e6c191`: H173a's policy (200-ID budget per line, word boundaries in the analysis, prediction 3c
+allowing the removal of an unresolved-reference finding for an ID covered by a range qualified by another `SPEC-<n>`) and prediction 1c
+listing exactly three expectations as changing by design (`tests/definitions.test.ts` H9; `range-end-undefined-en/es` in the H171 and
+H171a twins). The range grammar and bounds move to `src/core/references.ts`, shared with the change report (output unchanged).
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: twins 36/36 on the candidate, B173b meets exactly the 18 controls and limits, judge on the twins 0 violations, `npm run check` 649 pass, `package:integrations` and `claude plugin test integrations/claude` green (25 tests) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Roots | holds: 250 roots, 17,963 features, 2,513 range lines, 719 changed features, 0 violations; 13,561 traceability entries added, 12,844 resolved, 507 unresolved (each an added unresolved-reference finding, in 49 features), 0 findings removed; 0 lines cut by the budget. 3 features over the 500-document limit and 6 Markdown files over 1 MB listed, not dropped. 17 development roots, reported apart: 9 with a range, 68 entries added, all resolved, 0 violations |
+| 4. Adjudication | holds: 100 items (seed 17317, from 2,616 distinct citations); both labelers `positive` on 97; 3 fail (R052 and R081 by both, R085 by one), limit 5. R052 `R-01 – R-04` are research notes, not requirement IDs; R081 `R-1 to R-6` are runtime "seams", unsettled; R085 `FR-001–FR-052` is a mis-stated count the text criticizes |
+| 5. Power | holds: 100 items drawn (minimum 20); power check 75 roots with a range, 2,488 distinct range lines |
+
+**Labelers.** Two new Sonnet sessions, one packet each, no other model call (Amendment H173b-1). They read only the packet.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+**Decision.** H173b lands: engine 0.1.30. A range cited on a plan or tasks line cites every ID it covers (references, traceability, I2.3);
+malformed, reversed, oversized or namespaced ranges are read as before. Limits recorded: the Spanish `a` and English `to` share one grammar;
+a range on a spec line defines only the IDs written; a research-note or label series such as `R-01 – R-04` expands like any other
+(3 of 100 draws, within the threshold).
+
+### H188: project decision markers and headings — **fails gate 4; reverted and stopped (owner decides)**
+
+Tracking: [#188](https://github.com/jayanez/spec-torque/issues/188), part 2 (part 1, the "recognized markers" label on every surface, landed
+as #215 and is unaffected). Pre-registered in [docs/precision-h188.md](precision-h188.md), frozen in `f08f0bd` on B188 = `develop` at
+`a4e68ac` (merge of #231, engine 0.1.30). Candidate (engine 0.1.31): `specs.decisions` in `.spectorque.json` declares markers and
+headings; a matching line, or a line in a section under a listed heading, is listed in `decisions`, is no requirement line (I1.2 and the
+other requirement rules skip it) and is E1.1 and P2.5 evidence. Kept at `claude/188-decision-markers-engine` (`31362f1`); reverted here.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: the twins fail on B188 apart from their controls and pass on the candidate (28/28, plus 8 unit tests); `npm run check`, `package:integrations` and the plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; minimal pairs 0 rows changed |
+| 3. Roots, no configuration | holds: 30 roots, 1,130 features, no difference from B188 apart from `engineVersion` |
+| 4. Roots, synthetic configuration | **fails: 40 violations of prediction 4c**, all in E1.1 and P2.5 evidence (20 features, 2 roots) |
+
+With the synthetic configuration the judge read 284 decision lines in 26 features; the candidate lists exactly those, removes no decision,
+removes 30 findings (all on decision lines), and changes no practice status, traceability entry or dimension score (0 invalid evidence).
+
+**Why it fails.** The frozen judge tests the cap of E1.1/P2.5 evidence (4 items) on the baseline's list, but the engine truncates the
+candidate's list, so decision lines that fill it push baseline items out (a judge defect, all 40). With that corrected in a scratch copy,
+22 remain, and they are a candidate defect: a heading that matches the E1.1/P2.5 pattern (`## Open questions`) stops counting when the lines
+under it are decision lines, which the prediction does not allow. Details and the review findings in Amendment H188-1.
+
+**Decision.** H188 stops: the candidate is reverted and `ENGINE_VERSION` stays 0.1.30. If the owner wants **H188a**: the same policy with
+prediction 4c's cap rule on the candidate's list, a heading hit kept for E1.1 and P2.5 above decision lines, and the limits the reviews
+recorded (Amendment H188-1), frozen on the `develop` head after the engine chain.
+
+
+### H172: rubric `epic-heuristic-2`, levels plus verification — **holds every gate; engine 0.1.31**
+
+Tracking: [#172](https://github.com/jayanez/spec-torque/issues/172), increment 1. Pre-registered in [docs/precision-h172.md](precision-h172.md),
+frozen against B172 = `develop` at `a4e68ac44a6693d8219205a46beeaa03fd4e0db3` (engine 0.1.30, after H173b), before the final run.
+A rubric change, not a detector change: no status, finding, reference or decision moves; only dimension scores, the total, `reachable`,
+`rubricVersion` and `engineVersion` do. A dimension with `n` applicable practices, `s` with a signal and `v` verified scores `2 × s / n`
+while `s < n` and `2 + v / n` once `s = n`; verified is automatic only (`supported`); an unknown practice still means no score and no total.
+
+| Gate | Result |
+|---|---|
+| 1. Formula | holds: boundaries pinned (`s < n`, `s = n` with `v = 0`, `0 < v < n`, `v = n`, unknown, not applicable), engine and judge agree for every combination up to five practices |
+| 2. Scopes | holds: 95 scopes (75 calibration + 20 golden; the issue's 84 was never a defined set), 0 violations; 24 totals changed (8 raised, 16 lowered), 446 dimension scores, maximum 20 → 20.4 |
+| 3. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 4. Hosts | holds: the same segmented bar (signal, verified, missing) in every host, EN and ES |
+| 5. Earlier judges | holds: historical judges recompute under the rubric their assessment names |
+
+**Decision.** H172 lands: engine 0.1.31, rubric `epic-heuristic-2`; the highest reachable total for a full scope is 21.2/30 (was 20).
+Raising presence credit, human confirmation (#216), automatic checks one at a time (#217) and the E3.1 outcome predicate (#218) are later increments.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217a: C2.3 and C1.3 trace directions are supported when every unit holds — **holds every gate; engine 0.1.32**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 1 of 5. Pre-registered in
+[docs/precision-h217a.md](precision-h217a.md), frozen in `49e84a4` against B217a = `develop` at `10e4a6c27524cf134a0bcf753ae300bb4495a90d`
+(merge of #236, engine 0.1.31), before the candidate. Candidate (engine 0.1.32): C2.3 is `supported` when every task (a checkbox list item with its
+wrapped lines, outside fences) has a reference that resolves on one of its lines; C1.3 when every requirement the specification defines is named by a
+resolving reference on a tasks line (ranges count; a plan citation, a heading above a task and a sub-item below it do not; FR, NFR, REQ, R, RF and RNF
+alike). Otherwise the status is what it was. Both become `supportable`; the reachable maximum for a full scope is 21.8/30 (was 21.2). No finding,
+reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 32 twins (16 constructs, EN/ES): 30 fail on B217a (the two no-citation controls pass) and all 32 pass on the candidate (one construct added by the review, Amendment H217a-3); `npm run check` 810 pass, 0 fail; `package:integrations` and the Claude plugin test (28/28) pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: C1.3 `partial` → `supported` in 176 scopes and C2.3 in 91; 184 scopes changed, 110 totals raised, none lowered; distinct totals 126 → 131, maximum
+20.4 → 21.0. No fresh set and no blind labels (no model call is authorized for #217; the check reads positions, and its prediction is exact).
+
+**Decision.** H217a lands: engine 0.1.32. Limits recorded: a task without a checkbox has no unit, so a tasks document of plain list items or table rows cannot make
+C2.3 `supported`; a citation on a phase heading does not cover the tasks under it; every defined requirement is a unit, non-functional and removed ones included; a citation
+shows that a task names a requirement, not that it implements it. Two more, from the reviews: a citation resolves as I2.3 resolves it, so an ID that a specification line only mentions counts for C2.3 (C1.3 still needs a defined requirement); and C1.3 accepts a citation on a tasks heading where C2.3 does not (R4 reads any tasks line), so one phase heading that cites a range reaches it. Next in the series: H217b (C2.2 task organization).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217b: C2.2 task organization is supported when every top-level task item is a checkbox task — **holds every gate; engine 0.1.33**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 2 of 5. Pre-registered in
+[docs/precision-h217b.md](precision-h217b.md), frozen in `bb814e2` against B217b = `develop` at `958f6c4d819c021ed3fa5e38dd7f3380239ec5cb`
+(merge of #238, engine 0.1.32), before the candidate. Candidate (engine 0.1.33): C2.2 is `supported` when B217b reports it `partial` and every
+top-level list item of the feature's tasks documents (the items at the least indentation of their document; wrapped lines, fenced lines, headings,
+prose, tables and nested details are no units) is a checkbox task, with at least one. Otherwise the status is what it was. C2.2 becomes `supportable`;
+the reachable maximum for a full scope is 22.0/30 (was 21.8). No finding, reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 36 twins (18 constructs, EN/ES; one added by the review, Amendment H217b-2): 20 fail on B217b (the ten target constructs) and all 36 pass on the candidate; `npm run check`, `npm run package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: C2.2 `partial` → `supported` in 509 scopes; 40 totals raised, none lowered; distinct totals 131 → 131, maximum 21.0 → 21.2 (a dimension gains from verification only once every practice in it has a signal, so a C2 score moves only in scopes where C2.1 to C2.4 all do).
+No fresh set and no
+blind labels (no model call is authorized for #217; the check reads list markers, indentation and a checkbox, and its prediction is exact).
+
+**Decision.** H217b lands: engine 0.1.33. Limits recorded: a plain bullet at the top level of a tasks document (a "Notes" list) keeps C2.2 `partial`; a `+` or numbered
+task list alone leaves it `missing` (the signal reads `-` and `*`); a checkbox says a task is individually checkable, not that it is small, ordered or well-scoped. Next in the series:
+H217c (I1.1 standardized document structure).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+### H218: outcome-observability predicate for E3.1 — **stopped at gate 6 (blind labels); no engine change**
+
+Tracking: [#218](https://github.com/jayanez/spec-torque/issues/218), increment 4 of #172. Pre-registered in [docs/precision-h218.md](precision-h218.md);
+Phase A (Amendment H218-1) held gates 1 to 5 with no model call (48 twins; 20.1 % of 10,255 outcomes accepted on the earlier roots, 19.9 % of 8,026 on
+the fresh set). Gate 6, run on 2026-12-09 under the owner's authorization (two Sonnet labelers, the pre-registered 100 outcomes, seed 218218, 50
+accepted and 50 rejected; Amendment H218-2):
+
+| Measure | Result | Threshold |
+|---|---|---|
+| Precision | 42/50 = 0.84 | ≥ 0.90: **fails** |
+| Miss rate on rejected outcomes | 32/50 = 0.64 | ≤ 0.15: **fails** |
+| Cohen's κ | 0.83 (94 of 100 items agree) | ≥ 0.6: holds |
+
+**Decision.** The labels are conclusive, so stop rule 4 applies: H218 stops, Phase B (the E3.1 check in `src/core`) does not start, `ENGINE_VERSION` is
+untouched and no word list is adjusted. The predicate's lists reject most outcomes that reviewers see as observable (a tool "returns" or "lists" a
+thing, a state in other wording), and 8 outcomes were in neither English nor Spanish. A successor predicate would be a new hypothesis with its own
+pre-registration and a new fresh draw. Limit: both labelers are Claude-family (same-model-family limit declared by the owner). Raw labels, key and
+`h218-labels.ts` output: `fixtures/precision/h218-labels/`.
+
+
+### H217c: I1.1 is supported when every work document opens with a title and keeps its headings in order — **holds every gate; engine 0.1.34**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 3 of 5. Pre-registered in
+[docs/precision-h217c.md](precision-h217c.md), frozen in `894c6af` against B217c = `develop` at `590282c03dea84b3846ef57e2c62c429c72d587b`
+(merge of #241, engine 0.1.33), before the candidate. Candidate (engine 0.1.34): I1.1 is `supported` when B217c reports it `partial` and every work
+document (specification, plan or tasks, not archived) has a titled level-1 heading as its first non-blank line, at least one level-2 or level-3 heading,
+and no heading more than one level deeper than the one before it (fenced lines are no headings; instructions and context documents are no units). Otherwise
+the status is what it was. I1.1 becomes `supportable`; the reachable maximum for a full scope is 22.4/30 (was 22.0). No finding, reference, decision or
+evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 30 twins (15 constructs, EN/ES; one added by the review, Amendment H217c-2): 12 fail on B217c (the six target constructs) and all 30 pass on the candidate; `npm run check` 888 pass, 0 fail; `package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: I1.1 `partial` → `supported` in 629 scopes; 152 totals raised, none lowered; distinct totals 131 → 132, maximum 21.2 → 21.5. No fresh set and no blind labels
+(no model call is authorized for #217; the check reads the first line, heading markers and their levels, and its prediction is exact).
+
+**Decision.** H217c lands: engine 0.1.34. Limits recorded: front matter or a comment before the title leaves a document without a title; a Setext heading is not a heading;
+an empty work document blocks credit; the wording of a heading is not read, so the check says the shape is regular, not that the sections are the right ones. Next in the series:
+H217d (C1.1 behavioral product specification).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217d: C1.1 is supported when every normative specification line names who acts — **holds every gate; engine 0.1.35**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 4 of 5. Pre-registered in
+[docs/precision-h217d.md](precision-h217d.md), frozen in `91cb138` against B217d = `develop` at `59125aff830a0414d83dd40233a0abd658c99842`
+(merge of #242, engine 0.1.34), before the candidate. Candidate (engine 0.1.35): C1.1 is `supported` when B217d reports it `partial` and every normative
+line of the specification documents (outside fences, not a heading or a quote, carrying a normative modal) names an actor or system from a closed English and
+Spanish word list; at least one such line must exist. Otherwise the status is what it was. C1.1 becomes `supportable`; the reachable maximum for a full scope is
+22.8/30 (was 22.4). No finding, reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 36 twins (18 constructs, EN/ES; two added by the review, Amendment H217d-2): 20 fail on B217d (the ten target constructs) and all 36 pass on the candidate; `npm run check` 900 pass, 0 fail; `package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (36 calibration roots and their features, 20 golden sets, 1,130 features of the 30 earlier roots), 0 violations of P1–P3, 0 invalid evidence |
+
+Power: C1.1 `partial` → `supported` in 35 scopes; 7 totals raised, none lowered; distinct totals 132 → 132, maximum 21.5 → 21.9. No fresh set and no blind labels
+(no model call is authorized for #217; the check reads modal words, fences and a closed word list, and its prediction is exact).
+
+**Decision.** H217d lands: engine 0.1.35. Limits recorded: a unit is one physical line, so a wrapped requirement whose actor is on another line has none; the list is read anywhere in the
+line, not in subject position ("Errors MUST be shown to the user" counts, "Passwords MUST be hashed" does not); a role noun outside the list does not count; the check says every obligation mentions
+an actor, not that the behavior is observable or complete. Next in the series: H217e (C2.1 technical context and foundations).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H217e: C2.1 is supported when every plan document has a technical-context section — **holds every gate; engine 0.1.36**
+
+Tracking: [#217](https://github.com/jayanez/spec-torque/issues/217), increment 3 of #172, check 5 of 5. Pre-registered in
+[docs/precision-h217e.md](precision-h217e.md), frozen against B217e = `develop` at `52fb15915da1ee2bfbc846da77b8cac19e27f4cc`
+(merge of #245, engine 0.1.35), before the candidate. Candidate (engine 0.1.36): C2.1 is `supported` when B217e reports it `partial` and every active plan document
+has a heading (outside fences) containing `technical context`, `architecture`, `tech stack`, `contexto técnico`, `arquitectura` or `tecnologías` as a whole word, followed by content rather
+than another heading. Otherwise the status is what it was. C2.1 becomes `supportable`; the reachable maximum for a full scope is 23.1/30 (was 22.8). No finding, reference, decision or evidence item changes, and no score goes down.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 34 twins (17 constructs, EN/ES): 16 fail on B217e (the eight target constructs) and all 34 pass on the candidate; `npm run check` 906 pass, 0 fail; `package:integrations` and the Claude plugin test pass |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,225 scopes (95 calibration and golden, 1,130 features of the 30 earlier roots), 0 violations of P1–P3 and P5, 0 invalid evidence |
+
+Power: C2.1 `partial` → `supported` in 173 scopes; 27 totals raised, none lowered; distinct totals 132 → 132, maximum 21.9 → 22.2. No fresh set and no blind labels
+(no model call is authorized for #217; the check reads headings and positions, and its prediction is exact).
+
+**Decision.** H217e lands: engine 0.1.36. Limits recorded: the section is found by its heading, so architecture stated only in prose or under another name ("Stack", "Foundations") has none; a heading that merely contains a term counts;
+the check says every plan has a titled section with something under it, not that the content is accurate or states compatibility. This closes the five checks of #217.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H52d: block-level requirement admission — **stopped at gate 5 (power, inconclusive); no engine change**
+
+Tracking: [#52](https://github.com/jayanez/spec-torque/issues/52), Phase B. Pre-registered in [docs/precision-h52d.md](precision-h52d.md), re-pinned on B52d′ = `develop` at
+`b597819` (merge of #247, engine 0.1.36; Amendment H52d-2) and frozen in `cdfadd2` (Amendment H52d-3), before the candidate. Candidate `468cfbe` (engine 0.1.37, branch
+`claude/52-h52d-candidate`): an item or paragraph that the line rule does not admit is a requirement line when its identity is an `FR`, `NFR`, `REQ`, `RF` or `RNF` ID (its own, its
+nearest ancestor item's or its heading's) or it sits under an OpenSpec `Requirement:` heading, read by the requirement-set practices only (it is identified, defines no ID and resolves no
+reference). Not merged: `ENGINE_VERSION` stays 0.1.36 on `develop`.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 42 twins (21 EN/ES pairs) pass on the candidate; B52d′ meets exactly the 22 recorded (the 20 it does not meet are the ten target pairs that add a unit); the judge finds 0 violations and 0 unread units on the twins; `npm run check` 915 pass, 0 fail; `package:integrations` and the Claude plugin test pass. The candidate needed versioned expectations in earlier tests: `label-only-es` (H171b) and the range and removed headings (H52), whose paragraph now inherits the heading's first ID |
+| 2. History | holds as predicted: 0 of 36 observations and 0 of 220 metric groups changed; **12 of 716 units changed**, the six distinct lines of the calibration controls, descriptive paragraphs under an OpenSpec `### Requirement:` heading, each E1.2 and E1.4 `unknown` → `negative` (`The station code is WH-320.`, `El folio de ejemplo contiene 98A.`, `In May, the trial used bay 4.`, `El rótulo 4 señala la salida.`, `A dry-run in May used series 21.`, `Nota de versión 4.8 para el pluviómetro.`), the owner's list to review; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Earlier roots | holds: 250 roots, 17,963 features, 718 with an admitted unit (11,140 units), 369 changed, **0 violations** and 0 unread units; E1.4 `supported` → `partial` 281 and `unknown` → `missing` 38, I1.2/I2.2 `missing` → `partial` 145 each, E1.2 `missing` → `partial` 31, `unknown` → `missing` 27, `unknown` → `partial` 11, E2.1 `unknown` → `supported` 38 and `missing` → `partial` 2, C1.2 `missing` → `partial` 24 (features that had no requirement), P2.1/C1.1 `missing` → `partial` 21 each; findings added E1.2 50 and E1.3 45, none removed; **P2.1/C1.1 `partial` → `missing` in 9 features (0.05% of 17,963, under the 2% budget)**. 3 features over the 500-document limit (`gonzalezpazmonica/savia` `.claude/commands`, `phenobarbital/ai-parrot` `sdd/tasks/completed`, `raphaelmansuy/edgequake` `specs/001-benchmark`) and 6 Markdown files over 1 MB listed, not judged; 250 of 251 roots (UMMAYA no longer exists). Recorded with the run, Amendment H52d-4 Development roots (17): 0 violations, 422 features, 12 with an admitted unit (495 units), 10 changed (E1.4 `supported` → `partial` 9, I1.2/I2.2 `missing` → `partial` 3 each, E1.2 `missing` → `partial` 1), 0 `partial` → `missing` of P2.1/C1.1 |
+| 4. Fresh set and labels | **not run**: the judge finds 0 violations and 0 unread units on T2 and T2b (43 roots, 2,053 features, 79 with an admitted unit, 1,552 units; E1.4 `unknown` → `missing` 25, `supported` → `partial` 45; I1.2/I2.2 `unknown` → `supported` 25 and `missing` → `partial` 45; P2.1/C1.1 `missing` → `partial` 8; findings added: E1.2 4, E1.3 7; 0 `partial` → `missing`), but the precision sample has **76 lineages** (75 after the distinct-text rule) and the acceptance sample 47, under the 100 each bound needs. No label or adjudication is made; no model call |
+| 5. Power | **inconclusive**: 76 lineages with a newly admitted unit in T2 and T2b (fewer than 100); the Spanish count needs labels and is unmeasured |
+| 6. Evidence | holds on what ran: every added finding cites a unit the judge found (0 violations on the twins, the development roots and the fresh set) |
+
+**Decision.** H52d stops without an engine change, as the page fixes for a failed gate ("the candidate is reverted, `ENGINE_VERSION` stays at the comparator's"). T2 and T2b held too few lineages with
+admitted units for gate 4's bounds to be reachable (the precision sample draws only the newly admitted units, and only 16 of the 43 roots have any); the frozen design had no reserve query for a short set (unlike H171b). The owner's one-attempt decision on T2 and T2b is used. Observed, for whoever picks it up (not gated): (a) five repositories hold 1,364 of the 1,552 admitted units; (b) the rule admits
+the paragraph under a heading that names a range or a removed requirement, and the six lines of gate 2 above, which the calibration reviews read as descriptive text; labels would have measured both; (c) the unspent authorization (two blind Sonnet labelers, one Sonnet adjudicator, about 650 units per labeler)
+could still measure precision on the drawn packet (75 lineages) as information, not as a gate result.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H188a: project decision markers and headings, second attempt — **holds every gate; engine 0.1.37**
+
+Tracking: [#188](https://github.com/jayanez/spec-torque/issues/188). Pre-registered in [docs/precision-h188a.md](precision-h188a.md), frozen in `d0ab458` on
+B188a = `develop` at `62881d0` (merge of #248, engine 0.1.36) before the candidate. H188's candidate (`31362f1`) ported onto B188a, with the one change the
+gate-4 diagnosis required: a heading that matches the E1.1 or P2.5 pattern (`## Open questions`) stays a hit above decision lines. The judge (`h188a-judge.ts`)
+tests prediction 4c's cap on the candidate's list. Candidate `5fd2b2d` (engine 0.1.37), with two review fixes in `6103c0c` (a decision line that only starts with `#` is content, not a heading; `markers: null` is a `config` error); the gates were run on `5fd2b2d` and again on `6103c0c`, with the same results. No model call.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 30 EN/ES twins (the 28 of H188's candidate and the 2 heading twins) and 8 matcher and parser tests pass on the candidate; on B188a 28 twins fail and the 2 controls pass; `npm run check`, `npm run package:integrations` and `claude plugin test integrations/claude` pass |
+| 2. History | holds: 0 of 716 units, 0 of 36 observations and 0 of 220 metric groups changed (`corpus:report`); `replay.ts synthetic` 0 regressions, 0 rows changed |
+| 3. Roots without configuration | holds: 30 roots, 1,130 features, 0 differences from B188a apart from `engineVersion` |
+| 4. Roots with the synthetic configuration | holds: **0 violations** of predictions 4 and 5. 284 decision lines in 26 features (4 roots; the same count H188 read), all listed as new decisions, none removed (4a); 30 findings removed, all on decision lines (4b); **no practice, traceability entry or dimension score changed** (4c to 4e); 0 invalid evidence items (5) |
+
+**What changed from H188.** The 40 violations of H188 were 20 features × 2 practices. The judge's cap test moved to the candidate's list (a truncation by decision
+lines is allowed), and the heading hit that the candidate dropped is kept: with both, every E1.1 and P2.5 list is unchanged on the roots.
+
+**Known limits** (recorded, not defects; each is a decision for a later hypothesis): a decision section lists every non-blank line, table rules and bare list markers
+included; an empty ATX heading and setext headings do not end a section; a checklist item (`- [ ] OD-01`) does not start with the marker; a heading preceded by a no-break
+space does not open a section; a requirement heading above decision lines still counts as an identified unit in I1.2 and I2.2; R6's clause on clarification holds
+vacuously (a decision line carries no E1.2 finding to anchor a question on); a hard-wrapped continuation of a marker line is still a requirement line (R2 is per line); a decision line shorter than 4 characters is listed but is no E1.1/P2.5 evidence (the engine's length guard). A supplied set (MCP `set`, `/api/analyze`) carries no configuration.
+
+**Decision.** H188a holds every gate and lands: `ENGINE_VERSION` 0.1.37, with `docs/architecture.md`, `docs/es.md`, `docs/rubric.md`, the README badge and `CHANGELOG.md`
+updated. The count is labelled as recognized markers on every surface since part 1 (#215); the empty states name the configured markers too (R6). No rule, prediction
+or gate was changed after the candidate existed.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

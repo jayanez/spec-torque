@@ -1,21 +1,32 @@
 #!/usr/bin/env node
 import { PRODUCT_VERSION } from './version.js';
 import { parseArgs } from 'node:util';
-import { resolve, dirname, basename, relative } from 'node:path';
+import { resolve, dirname, basename, relative, sep, posix } from 'node:path';
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { analyze, classifyArtifact, buildArtifacts, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
-import { applyWorkspaceProposal, readScope, writeNewArtifacts } from './node/workspace.js';
-import { changedFeatures, hasFeature, indexWorkspace, resolveImplicitRoot } from './node/scope.js';
+import { analyze, classifyArtifact, markdownReport, badgeSvg, createProposal, contentHash, listFeatures, selectFeature, reachableTotal } from './core.js';
+import { applyWorkspaceProposal, draftSpecs, noDocumentReason, readChanges, readScope, writeNewArtifacts } from './node/workspace.js';
+import { changeReportText } from './core/changes.js';
+import { changedFeatures, hasFeature, indexWorkspace, resolveImplicitRoot, resolvesInside, within, workTreeTarget } from './node/scope.js';
 import { importGitHub } from './node/github.js';
 import { startServer } from './node/server.js';
 import { terminalSummary } from './integration.js';
+import { loadCredit } from './node/confirmations.js';
+import { presentation } from './core/presentation.js';
 import { builderSchema, proposalSchema } from './node/schemas.js';
-import { READ_LIMIT } from './core/artifacts.js';
+import { isFrameworkTemplate, notAnalyzedReason, READ_LIMIT } from './core/artifacts.js';
+import type { Language } from './core/types.js';
+/** 98b (#98): only the Markdown report is translated; the JSON assessment stays the canonical English record. */
+function reportLanguage(value: string | undefined, command: string): Language {
+  if (value === undefined) return 'en';
+  if (command === 'report' && (value === 'en' || value === 'es')) return value;
+  throw new Error('--language takes en or es, and only with report.');
+}
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
+  const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--output report.md]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque create --answers answers.json [--root .] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'serve') {
     const port = Number(values.port ?? 4317);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port.');
@@ -33,9 +44,10 @@ async function main() {
   if (command === 'create') {
     if (!values.answers) throw new Error('Provide --answers answers.json, or use the guided dashboard.');
     const answers = builderSchema.parse(JSON.parse(await readFile(resolve(values.answers), 'utf8')));
-    const artifacts = buildArtifacts(answers);
-    if (values.apply) await writeNewArtifacts(resolve(values.root ?? '.'), artifacts);
-    console.log(JSON.stringify({ written: Boolean(values.apply), artifacts }, null, 2)); return;
+    const root = resolve(values.root ?? '.');
+    const { artifacts, convention } = await draftSpecs({ ...answers, feature: values.feature ?? answers.feature }, () => indexWorkspace(root));
+    if (values.apply) await writeNewArtifacts(root, artifacts);
+    console.log(JSON.stringify({ written: Boolean(values.apply), convention, artifacts }, null, 2)); return;
   }
   if (command === 'refine') {
     if (!values.line || !values.replacement) throw new Error('Provide --line and --replacement.');
@@ -46,19 +58,45 @@ async function main() {
     if (values.apply) await applyWorkspaceProposal(proposalRoot, proposal);
     console.log(JSON.stringify({ applied: Boolean(values.apply), proposal }, null, 2)); return;
   }
-  if (!['features', 'discover', 'analyze', 'report', 'badge'].includes(command)) throw new Error(`Unknown command: ${command}`);
+  if (command === 'changes') {
+    if (values.changed) throw new Error('A change report is scoped by --base; --changed does not apply.');
+    if (!values.base) throw new Error('A change report needs --base <revision>.');
+    if (explicitSource !== undefined && !(await stat(resolve(source)).then(info => info.isDirectory(), () => false))) throw new Error('A change report needs a folder in a git work tree.');
+    // H176 (#176): a folder in a work tree is read from its toplevel, bounded by the folder, as `analyze <folder>` is.
+    const local = explicitSource === undefined ? null : await workTreeTarget(resolve(source));
+    const { root, focus } = explicitSource === undefined ? await resolveImplicitRoot(process.cwd()) : local ? { root: local.root, focus: null } : { root: resolve(source), focus: null };
+    const bound = folderBound(local?.path || null, values.feature ?? null, values.path);
+    const report = await readChanges(await indexWorkspace(root, focus), { base: values.base, feature: bound.feature, paths: bound.paths ?? (local?.path && values.feature === undefined ? [local.path] : undefined) });
+    const output = values.json ? JSON.stringify(report, null, 2) : changeReportText(report).join('\n');
+    if (values.output) await writeFile(resolve(values.output), output, { flag: 'wx' }); else console.log(output);
+    return;
+  }
+  if (!['features', 'discover', 'analyze', 'report', 'badge', 'credit'].includes(command)) throw new Error(`Unknown command: ${command}`);
   const scopeFlags = [values.feature !== undefined, values.path !== undefined, Boolean(values.changed)].filter(Boolean).length;
   const isRemote = explicitSource !== undefined && (source.startsWith('https://') || /^[\w-]+\/[\w.-]+$/.test(source) && !(await stat(resolve(source)).then(() => true, () => false)));
   const full = resolve(source);
-  const isFile = !isRemote && explicitSource !== undefined && !(await stat(full)).isDirectory();
+  // H176 (#176): a local folder or file inside a git work tree is read from the work tree's toplevel, so its paths and
+  // classification are the repository's, as with --path.
+  const explicit = explicitSource !== undefined && !isRemote;
+  const local = explicit ? await workTreeTarget(full) : null;
+  const info = explicit ? await stat(full).catch(() => null) : null;
+  // A missing target is an error, except where a requested path explains it (a folder read inside a work tree).
+  if (explicit && !info && (!local || command === 'features')) throw new Error(`${source} does not exist.`);
+  const isFile = Boolean(info && !info.isDirectory());
   if ((isRemote || isFile) && (scopeFlags || command === 'features') && values.feature === undefined) throw new Error('Scope options and features need a local folder.');
-  const feature = values.feature ?? null;
+  let feature = values.feature ?? null;
   let discovered;
+  // The work tree whose confirmations apply (#216): a local read only, never a file, a GitHub import or a supplied set.
+  let treeRoot: string | undefined;
   if (isRemote) discovered = await importGitHub(source);
-  else if (isFile) discovered = { name: basename(full), artifacts: [classifyArtifact(basename(full), await readFile(full, 'utf8'))] };
+  else if (isFile) discovered = await readFileTarget(full, local);
   else {
-    const { root, focus } = explicitSource === undefined ? await resolveImplicitRoot(process.cwd()) : { root: full, focus: null };
-    const index = await indexWorkspace(root, focus);
+    const { root, focus } = explicitSource === undefined ? await resolveImplicitRoot(process.cwd()) : local ? { root: local.root, focus: local.path || null } : { root: full, focus: null };
+    // `features <folder>` focuses the list on the folder, as running in it does; the other commands read it as a requested
+    // path, so a folder with nothing to analyze gets the notice.
+    const target = explicit && focus !== null;
+    const index = await indexWorkspace(root, target && command !== 'features' ? null : focus);
+    treeRoot = index.root;
     const changed = values.changed ? await changedFeatures(index, values.base) : undefined;
     if (command === 'features') {
       const features = changed ? index.features.filter(f => changed.includes(f.id)) : index.features;
@@ -66,14 +104,30 @@ async function main() {
         : [`Workspace: ${index.root} (${index.mode}${index.focus ? `, focus ${index.focus}` : ''})`, ...features.map(f => `${f.id}  ${f.framework} · ${f.artifacts} artifacts`)].join('\n') || 'No features.');
       return;
     }
-    discovered = await readScope(index, { feature, paths: values.path, changed: values.changed, base: values.base });
+    // A folder target bounds every scope option: `--path` and `--feature` are relative to it, `--changed` stays in it.
+    const bound = folderBound(target ? focus : null, feature, values.path);
+    feature = bound.feature;
+    const inFolder = changed?.filter(bound.holds);
+    if (inFolder && target && !inFolder.length) throw new Error(`No feature changed in ${source} on this branch.`);
+    // Discovery lists the scope's documents only, without the definitions outside it (H189).
+    const outside = command !== 'discover';
+    discovered = inFolder && target ? await readScope(index, { paths: inFolder, outside })
+      : await readScope(index, { feature, paths: bound.paths ?? (target && !scopeFlags ? [focus] : undefined), changed: values.changed, base: values.base, outside });
   }
+  // An explicit local target keeps naming the result, as when it was its own root.
+  if (local) discovered = { ...discovered, name: basename(full) };
   // The same rule as every feature list: a feature exists when it has an active specification.
   if (feature !== null && !hasFeature(listFeatures(discovered.artifacts), feature)) throw new Error(`Unknown feature: ${feature}`);
   const set = selectFeature(discovered, feature);
-  if (command === 'discover') { console.log(values.json ? JSON.stringify(set, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
+  // A GitHub set narrowed to a feature gains its outside definitions (H189); discovery prints the documents only.
+  if (command === 'discover') { console.log(values.json ? JSON.stringify({ name: set.name, artifacts: set.artifacts }, null, 2) : set.artifacts.map(a => `${a.role.padEnd(13)} ${a.framework.padEnd(12)} ${a.archived ? '[archive] ' : ''}${a.path}`).join('\n')); return; }
   const result = await analyze(set);
-  const output = command === 'report' ? markdownReport(result) : command === 'badge' ? badgeSvg(result) : values.json ? JSON.stringify(result, null, 2) : terminalSummary(result).join('\n');
+  // `analyze --json` stays the canonical record; confirmations appear in the report, the summary and `credit` (#216).
+  if (command === 'credit' && !treeRoot) throw new Error('Confirmations belong to a local work tree.');
+  const credit = treeRoot ? await loadCredit(treeRoot, result) : undefined;
+  const output = command === 'report' ? markdownReport(result, language, credit) : command === 'badge' ? badgeSvg(result)
+    : command === 'credit' ? values.json ? JSON.stringify(credit, null, 2) : [presentation().summaryLine(result, credit), ...presentation().confirmationLines(credit)].join('\n')
+    : values.json ? JSON.stringify(result, null, 2) : terminalSummary(result, 'en', credit).join('\n');
   if (values.output) await writeFile(resolve(values.output), output, { flag: 'wx' }); else console.log(output);
   if (values.min !== undefined) {
     const minimum = Number(values.min);
@@ -83,5 +137,34 @@ async function main() {
   const incompleteEvidence = values['require-complete'] && result.summary.score === null;
   const unresolvedDecisions = values['fail-on-open'] && result.decisions.length > 0;
   if (incompleteEvidence || unresolvedDecisions) process.exitCode = 2;
+}
+/**
+ * H176 (#176): a folder target (repository-relative `folder`, null for none) bounds the scope options: `--path` values and
+ * `--feature` IDs are relative to it, as when the folder was its own root. A repository-relative feature ID inside the folder,
+ * as every feature list shows it, is accepted as well. The result names features repository-relative.
+ */
+function folderBound(folder: string | null, feature: string | null, paths: string[] | undefined) {
+  if (folder === null) return { holds: (_: string) => true, feature, paths };
+  const holds = (id: string) => id === folder || id.startsWith(folder + '/');
+  const relativeTo = (path: string) => { const p = path.replaceAll('\\', '/'); return posix.isAbsolute(p) || p.split('/').includes('..') ? null : posix.join(folder, p); };
+  if (paths?.some(path => relativeTo(path) === null)) throw new Error('Paths must be relative to the workspace.');
+  return { holds, feature: feature === null || holds(feature) ? feature : relativeTo(feature) ?? feature, paths: paths?.map(path => relativeTo(path)!) };
+}
+/**
+ * H176 (#176): a single file argument. In a git work tree an indexed document is read as `--path` reads it (with its
+ * ancestor instruction files); any other file is still read alone, as explicit input, with the notice on standard error.
+ * Outside git the path is relative to the current folder when the file lies below it.
+ */
+async function readFileTarget(full: string, local: { root: string; path: string } | null) {
+  if (!local) {
+    const root = within(process.cwd(), full) ? process.cwd() : dirname(full);
+    return { name: basename(root), artifacts: [classifyArtifact(relative(root, full).split(sep).join('/'), await readFile(full, 'utf8'))] };
+  }
+  const index = await indexWorkspace(local.root);
+  if (index.entries.some(entry => entry.path === local.path)) return readScope(index, { paths: [local.path] });
+  // A symbolic link out of the work tree is refused, as discovery refuses it.
+  if (!await resolvesInside(local.root, local.path)) throw new Error(`${local.path} resolves outside the work tree.`);
+  console.error(`${isFrameworkTemplate(local.path) ? notAnalyzedReason(local.path) : await noDocumentReason(index, local.path)} It is read alone, as explicit input.`);
+  return { name: index.name, artifacts: [classifyArtifact(local.path, await readFile(full, 'utf8'), index)], ...index.decisions ? { decisions: index.decisions } : {} };
 }
 main().catch(error => { console.error(error instanceof Error ? error.message : 'Operation failed.'); process.exitCode = 1; });

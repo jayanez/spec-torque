@@ -4,8 +4,7 @@ import { t } from '../src/core/i18n.js';
 import { ApiError, api, connectLocal, WorkbenchUnavailableError } from '../src/web/api.js';
 import { ArchiveError, artifactArchive, type ArchiveErrorCode } from '../src/web/archive.js';
 import { errorMessage, errorText, InterfaceError } from '../src/web/errors.js';
-import { missingAnswers } from '../src/web/Builder.js';
-import { buildArtifacts } from '../src/core/builder.js';
+import { buildArtifacts, BuilderError } from '../src/core/builder.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import type { BuilderAnswers } from '../src/core/types.js';
 import { z } from 'zod';
@@ -78,15 +77,17 @@ test('a server error naming an archive code becomes an archive error; other reas
   await assert.rejects(api('workspace'), (error: unknown) => error instanceof ApiError && error.message === 'Inherited name.');
 });
 
-test('the builder requires exactly the answers the engine requires', () => {
+// 98b (#98): the engine names the refusal by code; the workbench shows ui.builder.required in either language.
+test('the builder refuses exactly these answers with a BuilderError', () => {
   const base: BuilderAnswers = { name: 'Bookings', purpose: 'Book a room.', actors: '', behavior: 'Record the booking.', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', language: 'en' };
   const cases: Partial<BuilderAnswers>[] = [{}, { name: ' ' }, { purpose: '\n' }, { behavior: '' }, { behavior: '-' }, { behavior: '- \n* ' },
     { behavior: '\n\n- x' }, { behavior: '-x' }, { behavior: '+ item' }, { behavior: '**' }, { behavior: ' - ' }, { behavior: '\t' }];
   for (const change of cases) {
     const answers = { ...base, ...change };
-    let engineRefuses = false;
-    try { buildArtifacts(answers); } catch { engineRefuses = true; }
-    assert.equal(missingAnswers(answers), engineRefuses, JSON.stringify(change));
+    const missing = ['name', 'purpose'].some(k => !answers[k as 'name'].trim()) || !(answers.behavior as string).split(/\n+/).some(line => line.replace(/^[-*]\s*/, '').trim());
+    if (!missing) { assert.equal(buildArtifacts(answers).length, 3, JSON.stringify(change)); continue; }
+    for (const language of ['en', 'es'] as const) assert.throws(() => buildArtifacts({ ...answers, language }), (e: unknown) => e instanceof BuilderError && e.code === 'missing-answers'
+      && e.message === t(language, 'builder.missingAnswers') && errorText(language, errorMessage(e)) === t(language, 'ui.builder.required'), JSON.stringify(change));
   }
 });
 
@@ -104,4 +105,10 @@ test('the server keeps archive refusals in English and names their code as the r
   // Both causes travel in the same field, so they must never share a code.
   const disjoint: Extract<ScopeError['reason'], ArchiveErrorCode> extends never ? true : false = true;
   assert.equal(disjoint, true);
+});
+
+test('the server names a builder refusal by its code', () => {
+  let error: unknown;
+  try { buildArtifacts({ name: '', purpose: '', actors: '', behavior: '', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', language: 'es' }); } catch (e) { error = e; }
+  assert.deepEqual(errorBody(error), { error: 'Indica nombre, objetivo y al menos un comportamiento.', reason: 'missing-answers' });
 });

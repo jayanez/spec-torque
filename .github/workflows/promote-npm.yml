@@ -1,0 +1,63 @@
+name: Promote npm packages
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact version already published under next
+        required: true
+        type: string
+      mode:
+        description: Choose promote only after the maintainer records Proceed
+        type: choice
+        options: [preview, verify-oidc, promote]
+        default: preview
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: npm-latest-promotion
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the default branch for authenticated operations
+        if: inputs.mode != 'preview' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+        run: |
+          echo 'Run authenticated npm operations from the default branch.' >&2
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Preview the promotion
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/promote-npm.mts preview "$VERSION"
+  authenticated:
+    if: inputs.mode != 'preview'
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      - if: inputs.mode == 'promote'
+        run: npm install --global npm@11.21.3
+      - name: Verify the npm trust or promote the version
+        env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+        run: node scripts/promote-npm.mts "$MODE" "$VERSION"

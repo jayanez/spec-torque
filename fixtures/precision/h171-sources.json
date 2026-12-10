@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "selectedAt": "2026-12-01",
+  "purpose": "Fresh H171 set (#171: the Spanish requirement IDs RF- and RNF-). Selected by scripts/precision/h171-sources.ts as frozen in docs/precision-h171.md, before the candidate, from repository metadata and code-search hits only: no file content was read.",
+  "queries": [
+    "\"RF-001\" \"El sistema\" path:specs",
+    "\"RNF-001\" \"El sistema\" path:specs",
+    "\"RF-01\" \"El sistema\" filename:spec.md",
+    "\"RNF-01\" \"El sistema\" filename:spec.md"
+  ],
+  "rule": "GitHub REST code search, queries in order, search order, up to 5 repositories per query; public, non-fork, not archived, MIT or Apache-2.0; every repository and owner in an earlier fixtures/precision/*-sources.json file (the H94, H152 and H152a fresh sets included) and the maintainer as owner excluded; one repository per owner across the set; pinned to the default-branch head SHA.",
+  "unfilled": [
+    {
+      "query": "\"RNF-001\" \"El sistema\" path:specs",
+      "found": 1,
+      "note": "101 code results in total; 1 eligible repositories after the exclusions. Recorded as short and not replaced."
+    }
+  ],
+  "sources": [
+    {
+      "family": "spec",
+      "repository": "github.com/capacitacionesti2005-beep/ContosoDashboard",
+      "commit": "78f99ab2792e14fa19f2ccadc5d5903df8cc5758",
+      "license": "MIT",
+      "query": "\"RF-001\" \"El sistema\" path:specs",
+      "rank": 11
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/javiladino/rover_mars",
+      "commit": "d714407e235762c51734420571b1c37b1c7da0d4",
+      "license": "MIT",
+      "query": "\"RF-001\" \"El sistema\" path:specs",
+      "rank": 56
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/arifufinoy/calculadora",
+      "commit": "193e400b2d6ba1a6dd220304a10d1913cc589fe5",
+      "license": "MIT",
+      "query": "\"RF-001\" \"El sistema\" path:specs",
+      "rank": 60
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/jorgepaez-ops/IdentityHub",
+      "commit": "e3f553c8d44b020ec1ec55c937fab3dfa2824f6e",
+      "license": "Apache-2.0",
+      "query": "\"RF-001\" \"El sistema\" path:specs",
+      "rank": 132
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/o31942/entrega-m3-inspeccion-industrial",
+      "commit": "7dfbb9c1faabdb9e1d89516de2d320e50a9ea517",
+      "license": "MIT",
+      "query": "\"RF-001\" \"El sistema\" path:specs",
+      "rank": 204
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/difeorqui/Downloader",
+      "commit": "a030cd94184b2512cb3adeea011278a3453b0578",
+      "license": "MIT",
+      "query": "\"RNF-001\" \"El sistema\" path:specs",
+      "rank": 52
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/jlizancandela/chatbox",
+      "commit": "b854473f8eacad66bcaafe22d33b73177e01399a",
+      "license": "MIT",
+      "query": "\"RF-01\" \"El sistema\" filename:spec.md",
+      "rank": 6
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/IES9018/agustinagnz-proyecto-ganadero",
+      "commit": "c358dd37355bfd838b82b7fb0c1305893ef86d9e",
+      "license": "MIT",
+      "query": "\"RF-01\" \"El sistema\" filename:spec.md",
+      "rank": 10
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Ismael09205/Pomodoro_APP",
+      "commit": "19cdf9b4c0d4d1551f67e9071c7dd845c0cb7941",
+      "license": "MIT",
+      "query": "\"RF-01\" \"El sistema\" filename:spec.md",
+      "rank": 35
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Bryan13092005/moviles-tarea3-pomodoro",
+      "commit": "66348dde3149cd8b85398e250b99c3a0be21fb55",
+      "license": "MIT",
+      "query": "\"RF-01\" \"El sistema\" filename:spec.md",
+      "rank": 38
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/devjestrada/disfraces-madi",
+      "commit": "7d60ed4277447b3452c9dabd63a43f472610949f",
+      "license": "MIT",
+      "query": "\"RF-01\" \"El sistema\" filename:spec.md",
+      "rank": 43
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/hektorv/devboard-frontend",
+      "commit": "54cb1c6da3f079bb8d8609813a21cab5e431120f",
+      "license": "MIT",
+      "query": "\"RNF-01\" \"El sistema\" filename:spec.md",
+      "rank": 3
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/yoyoyuu/AM_Project",
+      "commit": "90df57d934ea1fa73437fa2312cefd32e9600605",
+      "license": "MIT",
+      "query": "\"RNF-01\" \"El sistema\" filename:spec.md",
+      "rank": 23
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Vor7ex/parques-distribuido",
+      "commit": "506f3a3d01d2ecb7615cbf282898661e23f287dc",
+      "license": "MIT",
+      "query": "\"RNF-01\" \"El sistema\" filename:spec.md",
+      "rank": 27
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/MartinG94/seminario-integrador",
+      "commit": "38c0e3e1e8a590812d9fd6ad2c41d4f094e80ccf",
+      "license": "Apache-2.0",
+      "query": "\"RNF-01\" \"El sistema\" filename:spec.md",
+      "rank": 55
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/RENASER-LAB/Renaser-90-dias-frontend-",
+      "commit": "ad3ed8ab54bbca2a059790d3c866d85dfca2d999",
+      "license": "MIT",
+      "query": "\"RNF-01\" \"El sistema\" filename:spec.md",
+      "rank": 56
+    }
+  ]
+}

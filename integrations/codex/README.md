@@ -1,6 +1,12 @@
 # SpecTorque in Codex Desktop
 
+![SpecTorque icon](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-256.png)
+
 The package includes the inline viewer, project MCP server, skills and local workbench. Use Node 22.20 or later. The desktop scenario uses a local project or worktree.
+
+**En español:** Vincula un worktree de confianza para abrir el visor integrado de Codex. Consulta la evidencia en la línea de origen y previsualiza cambios en el contexto. El motor local de análisis no necesita un modelo.
+
+![SpecTorque inline viewer in Codex Desktop, from the 0.2.0 qualification capture](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/codex-desktop.jpg)
 
 ## Install and bind a worktree
 
@@ -49,6 +55,10 @@ In the tested Desktop version the action needed a click on the terminal URL, and
 Open **Preview a change**, enter the proposed line and inspect the exact diff. For a proposal from the inline viewer, open the running workbench’s loopback URL with `?review=1` in the integrated browser. Copy the data from **Review in local workbench**. Paste it, verify the review and explicitly approve or reject the displayed change. Refresh the original scope in Codex after approval. A stale or different worktree review is rejected.
 
 Use **Export in local workbench** to select the scope data and paste it into the same loopback URL with `?export=1`. Download JSON or ZIP there. Export checks the worktree and revision. Refresh and copy a new selection if the revision changed.
+
+## If the chat is in another worktree
+
+A binding is written for one worktree. If a `.codex/config.toml` from another checkout reaches a worktree (it was committed, or copied), the server would read that other checkout. When the Codex host reports that the chat works in a different work tree than the bound one, `open_spectorque` still opens the viewer and adds a warning, without paths, to run `$spec-setup` in this worktree and open a new chat. The warning is advisory: the server never takes its root from the host. Why: [Codex root binding](../../docs/codex-binding.md).
 
 ## Update and remove
 

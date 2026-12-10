@@ -80,8 +80,9 @@ test('large workspaces index every feature and read one at a time with identical
     const scoped = await discoverWorkspace(root, { feature: 'specs/007-feature' }, large);
     assert.deepEqual(scoped.artifacts.map(a => a.path), ['AGENTS.md', 'specs/007-feature/plan.md', 'specs/007-feature/spec.md', 'specs/007-feature/tasks.md']);
     const small = await discoverWorkspace(root, {}, index);
-    const { createdAt: _a, ...expected } = await analyze(selectFeature(small, 'specs/007-feature'));
-    const { createdAt: _b, ...actual } = await analyze(scoped);
+    // H189 (#189): the assessment ID also covers the definitions outside the scope, and the large tree has 151 more documents.
+    const { createdAt: _a, id: _c, ...expected } = await analyze(selectFeature(small, 'specs/007-feature'));
+    const { createdAt: _b, id: _d, ...actual } = await analyze(scoped);
     assert.deepEqual(actual, expected);
     const features = JSON.parse((await cli(root, 'features', '--json')).stdout);
     assert.equal(features.mode, 'git');

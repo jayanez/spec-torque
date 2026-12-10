@@ -1,7 +1,8 @@
 import { PRODUCT_VERSION } from '../../src/version.js';
 import { fitsReadLimit, READ_LIMIT } from '../../src/core/artifacts.js';
-import { DISCLAIMER, LABELS, dimensionsLine, findingCard, replacementLabel, summaryLine, titleLine } from '../../src/core/presentation.js';
-import { spanishLine } from './spanish.js';
+import { dimensionBar, languageFor, presentation, titleLine } from '../../src/core/presentation.js';
+import { t } from '../../src/core/i18n.js';
+import type { Credit } from '../../src/core/confirmation.js';
 import type { Assessment, Evidence, Finding, PatchProposal } from '../../src/core/types.js';
 
 interface AssessmentView {
@@ -15,6 +16,8 @@ interface AssessmentView {
   /** The base revision the changed set was read against, when the viewer was opened with one. */
   base?: string;
   assessment: Assessment | null;
+  /** The work tree's confirmations applied to the assessment (#216); null without an assessment. */
+  credit?: Credit | null;
 }
 type LoadedView = AssessmentView & { assessment: Assessment };
 // Without a feature, a changed view assesses every changed feature; previews and packets name that set.
@@ -38,11 +41,14 @@ let nextId = 0;
 let hostOrigin: string | undefined;
 let feature: string | null = null;
 let selectedFinding: string | undefined;
-let isSpanish = navigator.language.toLowerCase().startsWith('es');
+let isSpanish = languageFor(navigator.language) === 'es';
 
 function label(en: string, es: string) { return isSpanish ? es : en; }
 
-const localized = (line: string) => isSpanish ? spanishLine(line) : line;
+// The shared presentation text in the viewer's language (98b, #98).
+const views = { en: presentation('en'), es: presentation('es') } as const;
+const language = () => isSpanish ? 'es' as const : 'en' as const;
+const messages = () => views[language()];
 
 function send(message: Record<string, unknown>) {
   parent.postMessage({ jsonrpc: '2.0', ...message }, hostOrigin && hostOrigin !== 'null' ? hostOrigin : '*');
@@ -92,13 +98,13 @@ function refinement(view: LoadedView, finding: Finding) {
   const section = element('details');
   const caption = element('summary', label('Preview a change', 'Previsualizar un cambio'));
   const first = finding.evidence[0];
-  const field = element('label', label(replacementLabel(first.line), 'Texto de reemplazo para la línea ' + first.line));
+  const field = element('label', messages().replacementLabel(first.line));
   const input = element('textarea');
   input.rows = 2;
   input.maxLength = 20_000;
   input.value = first.text;
   field.append(input);
-  const preview = element('button', label(LABELS.reviewChange, 'Revisar cambio'));
+  const preview = element('button', messages().LABELS.reviewChange);
   preview.type = 'button';
   preview.disabled = true;
   const feedback = element('p');
@@ -131,7 +137,7 @@ function refinement(view: LoadedView, finding: Finding) {
       const proposal = result?._meta?.proposal;
       if (result?.isError || !proposal || proposal.path !== first.path || proposal.line !== first.line ||
         proposal.original !== first.text || proposal.replacement !== input.value) throw new Error('Invalid proposal');
-      const discard = element('button', label(LABELS.rejectProposal, 'Rechazar propuesta'));
+      const discard = element('button', messages().LABELS.rejectProposal);
       discard.type = 'button';
       discard.addEventListener('click', () => { input.value = first.text; reset(); input.focus(); });
       const transfer = element('details');
@@ -204,8 +210,8 @@ function drawScope(view: AssessmentView) {
   const listed = view.features.filter(id => id === feature || shown.has(id));
   const all = fitsReadLimit(view);
   scope.replaceChildren(
-    ...(all ? [new Option(label(LABELS.allDocuments, 'Todos los documentos'), '')] : feature === null && !view.changed ? [new Option(label('Choose a feature…', 'Elige una funcionalidad…'), '')] : []),
-    new Option(label(LABELS.changed, 'Cambiado en esta rama'), CHANGED),
+    ...(all ? [new Option(messages().LABELS.allDocuments, '')] : feature === null && !view.changed ? [new Option(label('Choose a feature…', 'Elige una funcionalidad…'), '')] : []),
+    new Option(messages().LABELS.changed, CHANGED),
     ...listed.map(id => new Option(id, id)));
   scope.value = view.changed && feature === null ? CHANGED : feature ?? '';
   scopeLabel.hidden = view.features.length < 2 && feature === null && view.assessment !== null;
@@ -233,7 +239,14 @@ function draw(view: AssessmentView) {
   const loaded = view as LoadedView;
   const result = loaded.assessment;
   // Summary and dimensions first, then the finding card, as in every host.
-  report.replaceChildren(element('p', localized(summaryLine(result))), element('p', dimensionsLine(result)));
+  const credit = loaded.credit ?? undefined;
+  const bars = element('pre', [...messages().dimensionLines(result, credit), messages().legendFor(credit)].join('\n'));
+  // The glyphs are not words to a screen reader: the same segments, in words, are the accessible name.
+  bars.setAttribute('role', 'img');
+  bars.setAttribute('aria-label', result.dimensions.map(d => d.id + ' ' + (d.score == null ? messages().notAssessed : messages().segmentsText(d.score, messages().dimensionShare(d, credit).confirmed))).join('. '));
+  // Automatic and confirmed credit apart, then each confirmation by name (#216).
+  const confirmations = messages().confirmationLines(credit);
+  report.replaceChildren(element('p', messages().summaryLine(result, credit)), bars, ...(confirmations.length ? [(() => { const list = element('ul'); list.append(...confirmations.slice(1).map(line => element('li', line))); return list; })()] : []));
 
   if (result.findings.length) {
     const picker = element('label');
@@ -245,7 +258,7 @@ function draw(view: AssessmentView) {
     previous.type = next.type = 'button';
     const evidence = element('div');
     choices.replaceChildren(...result.findings.map((finding, index) =>
-      new Option(localized(findingCard(result, index)[0]) + ' · ' + finding.message, finding.id)));
+      new Option(messages().findingCard(result, index)[0] + ' · ' + messages().findingText(finding), finding.id)));
     if (selectedFinding && result.findings.some(finding => finding.id === selectedFinding)) choices.value = selectedFinding;
     function showFinding() {
       const index = result.findings.findIndex(item => item.id === choices.value);
@@ -255,7 +268,7 @@ function draw(view: AssessmentView) {
       next.disabled = index < 0 || index >= result.findings.length - 1;
       evidence.replaceChildren();
       if (!finding) return;
-      const [heading, ...lines] = findingCard(result, index).map(localized);
+      const [heading, ...lines] = messages().findingCard(result, index);
       const card = element('div');
       card.append(element('strong', heading), ...lines.map(line => {
         const node = element(line.startsWith('Evid') ? 'pre' : 'p', line);
@@ -274,7 +287,7 @@ function draw(view: AssessmentView) {
     choices.addEventListener('change', showFinding);
     previous.addEventListener('click', step(-1));
     next.addEventListener('click', step(1));
-    picker.append(element('span', label(LABELS.selectFinding, 'Selecciona un hallazgo')), choices, previous, next);
+    picker.append(element('span', messages().LABELS.selectFinding), choices, previous, next);
     report.append(picker, evidence);
     showFinding();
   } else {
@@ -283,8 +296,8 @@ function draw(view: AssessmentView) {
   }
 
   const decisions = element('details');
-  decisions.append(element('summary', label('Pending decisions', 'Decisiones pendientes') + ' (' + result.decisions.length + ')'));
-  if (!result.decisions.length) decisions.append(element('p', label('No pending decisions.', 'Sin decisiones pendientes.')));
+  decisions.append(element('summary', result.decisions.length + ' ' + t(language(), 'ui.app.decisionMarkers', { count: result.decisions.length })));
+  if (!result.decisions.length) decisions.append(element('p', t(language(), 'ui.app.noDecisions')));
   for (const decision of result.decisions) decisions.append(source(decision));
 
   const overview = element('details');
@@ -292,11 +305,12 @@ function draw(view: AssessmentView) {
   root.className = 'path';
   const dimensions = element('ul');
   for (const dim of result.dimensions) {
-    dimensions.append(element('li', dim.id + ' ' + dim.title + ' · ' + (dim.score === null ? label('Unknown', 'Desconocido') : dim.score + '/3')));
+    const { score, confirmed } = messages().dimensionShare(dim, credit);
+    dimensions.append(element('li', dim.id + ' ' + dim.title + ' · ' + (dim.score == null || score == null ? label('Unknown', 'Desconocido') : dimensionBar(dim.score, confirmed) + ' ' + score + '/3 (' + messages().segmentsText(dim.score, confirmed) + ')')));
   }
   overview.append(element('summary', label('Assessment details', 'Detalles de la evaluación')),
     dimensions, element('p', label('Revision ', 'Revisión ') + result.id), root);
-  report.append(decisions, overview, exportControls(loaded), element('p', label(DISCLAIMER, 'Evidencia heurística, no un certificado de corrección.')));
+  report.append(decisions, overview, exportControls(loaded), element('p', messages().DISCLAIMER));
 }
 
 function observeSize() {
@@ -374,10 +388,10 @@ async function initialize() {
     }) as { protocolVersion?: string; hostContext?: { locale?: string } };
     if (result?.protocolVersion !== '2026-01-26') throw new Error('Unsupported bridge protocol');
     const locale = result.hostContext?.locale;
-    if (typeof locale === 'string') isSpanish = locale.toLowerCase().startsWith('es');
+    if (typeof locale === 'string') isSpanish = languageFor(locale) === 'es';
     document.documentElement.lang = isSpanish ? 'es' : 'en';
     document.querySelector('h1')!.textContent = titleLine(PRODUCT_VERSION);
-    document.querySelector('#scope-caption')!.textContent = label(LABELS.selectScope, 'Selecciona el alcance');
+    document.querySelector('#scope-caption')!.textContent = messages().LABELS.selectScope;
     refresh.textContent = label('Refresh', 'Actualizar');
     send({ method: 'ui/notifications/initialized', params: {} });
     observeSize();

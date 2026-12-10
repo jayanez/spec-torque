@@ -3,10 +3,11 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { resolve } from 'node:path';
-import { analyze, buildArtifacts, createProposal, markdownReport, refinementPrompt } from './core.js';
-import { readScope, readWorkspaceArtifact } from './node/workspace.js';
+import { analyze, createProposal, markdownReport, refinementPrompt } from './core.js';
+import { draftSpecs, readChanges, readScope, readWorkspaceArtifact } from './node/workspace.js';
 import { indexWorkspace, resolveImplicitRoot } from './node/scope.js';
 import { parseSet, builderSchema, scopedSelection } from './node/schemas.js';
+import { loadCredit } from './node/confirmations.js';
 // An explicit SPECTORQUE_ROOT is used as given; otherwise the work tree of the host's project folder.
 const { root, focus } = process.env.SPECTORQUE_ROOT ? { root: resolve(process.env.SPECTORQUE_ROOT), focus: null }
   : await resolveImplicitRoot(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
@@ -23,20 +24,31 @@ const scope = {
   changed: scopedSelection.changed.describe('Only features changed on the current branch, including uncommitted edits.'),
   base: scopedSelection.base.describe('Base revision for changed; defaults to the remote default branch.'),
 };
-type ScopeInput = { feature?: string; paths?: string[]; changed?: boolean; base?: string };
+type ScopeInput = { feature?: string; paths?: string[]; changed?: boolean; base?: string; outside?: boolean };
 const read = async (input: ScopeInput) => readScope(await indexWorkspace(root, focus), input);
 register('discover_specs', 'Find specification artifacts in the current work tree. With index:true, list features and paths without reading content.', z.object({ index: z.boolean().optional(), ...scope }), async ({ index, ...input }) => {
-  if (!index) return read(input);
+  // Discovery lists the scope's documents only, without the definitions outside it (H189).
+  if (!index) return read({ ...input, outside: false });
   const workspace = await indexWorkspace(root, focus);
   return { root: workspace.root, mode: workspace.mode, focus: workspace.focus, features: workspace.features, artifacts: workspace.entries };
 });
 register('analyze_specs', 'Analyze a scope of the current work tree, or supplied artifact text. Returns 40 practices, exact evidence and heuristic scores.', z.object({ set: z.unknown().optional(), ...scope }), async ({ set, ...input }) => analyze(set ? parseSet(set) : await read(input)));
-register('create_specs', 'Create draft spec, plan and tasks from explicit user decisions. Missing decisions remain questions; returns documents without writing.', builderSchema, input => buildArtifacts(builderSchema.parse(input)));
+register('create_specs', 'Create draft spec, plan and tasks from explicit user decisions. Missing decisions remain questions; returns documents without writing. With feature, drafts against that feature of the current work tree in its convention and returns { convention, artifacts }; otherwise the documents.', builderSchema, async input => {
+  const draft = await draftSpecs(builderSchema.parse(input), () => indexWorkspace(root, focus));
+  return draft.convention ? draft : draft.artifacts;
+});
 register('refinement_context', 'Get a source line and an untrusted-data prompt for the host model to propose a rewrite. Does not call another model.', z.object({ path: z.string(), line: z.number().int().positive(), language: z.enum(['en', 'es']).default('en') }), async ({ path, line, language }) => {
   const content = await readWorkspaceArtifact(root, path); const original = content.split(/\r?\n/)[line - 1];
   if (original === undefined) throw new Error('Invalid line.');
   return { original, prompt: refinementPrompt(original, content, language) };
 });
 register('propose_refinement', 'Validate a host/user rewrite and return a stale-write-protected proposal. Does not write.', z.object({ path: z.string(), line: z.number().int().positive(), replacement: z.string(), reason: z.string() }), async ({ path, line, replacement, reason }) => createProposal(path, await readWorkspaceArtifact(root, path), line, replacement, reason, 'host'));
-register('export_report', 'Return a Markdown report for a scope of the current work tree.', z.object(scope), async (input: ScopeInput) => markdownReport(await analyze(await read(input))));
+register('export_report', 'Return a Markdown report for a scope of the current work tree, with the practices a person confirmed (by whom, against which revision, which are stale) and automatic and confirmed credit apart.', z.object(scope), async (input: ScopeInput) => {
+  const assessment = await analyze(await read(input));
+  return markdownReport(assessment, 'en', await loadCredit(root, assessment));
+});
+register('verify_changes', 'Compare a scope of the current work tree with a base revision (resolved to its merge-base with HEAD): changed requirement and task definitions, unchanged lines that cite them as yes/no checks, and findings that appeared or disappeared. Without feature or paths, reads the whole work tree when it fits. Does not judge the changes.', z.object({
+  base: z.string().min(1).max(200).describe('Base revision: a commit, tag or branch. The report compares its merge-base with HEAD against the work tree on disk.'),
+  feature: scope.feature, paths: scope.paths,
+}), async ({ base, feature, paths }) => readChanges(await indexWorkspace(root, focus), { base, feature, paths }));
 await server.connect(new StdioServerTransport());

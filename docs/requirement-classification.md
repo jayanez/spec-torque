@@ -283,3 +283,14 @@ schema. The closed enum is therefore requested in the prompt and validated local
 `3c21071`); any answer outside the enum counts as `unknown`, as above. The enum, sampling,
 pre-filter and model are otherwise unchanged. The change was prompted by that runner error, not by
 any DEV score, and was committed before the first DEV round finished.
+
+## H52d: block-level admission (pointer)
+
+The pre-registration of the block-level spike (#52) is [precision-h52d.md](precision-h52d.md). It changes the unit from a line to a
+block, so it needs label guide v3 and does **not** reuse the line-level labels of T2 and T2b (labeled under guide v2). T2 and T2b
+stay sealed and are opened once, by that candidate, after its freeze amendment; the repurposing is recorded there before use. The
+same-model-family limit applies (#65 has not calibrated a second family).
+
+Recorded 2026-12-10 (Amendment H52d-3, before any packet or candidate): the fresh set T2 and T2b (`r52-t2-sources.json`, `r52-t2b-sources.json`)
+is repurposed for H52d. Its line-level labels under guide v2 are not reused; its repositories are fetched after the freeze commit and opened once,
+by the built candidate. Label guide v3 is `fixtures/precision/h52d-guide-v3.md`.

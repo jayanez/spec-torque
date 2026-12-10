@@ -1,0 +1,55 @@
+name: channels sweep
+# Read-only: reads the public listing of every release channel (npm, MCP Registry, GitHub releases, VS Code
+# Marketplace, Open VSX) and reports drift. It publishes nothing, moves no tag and comments on no issue.
+# A channel it cannot read fails the run, so an outage is never a silent pass. Drift itself is informational.
+# See docs/releases.md#channels-sweep. Costs one ubuntu-latest runner for about a minute; no secrets and no token are used (the two GitHub reads are unauthenticated).
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+    inputs:
+      expected_version:
+        description: 'Version to compare npm latest against (default: the repository version)'
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/channels-sweep.yml'
+      - 'scripts/channels-sweep.mts'
+      - 'tests/channels-sweep.test.ts'
+      - 'tests/fixtures/channels/**'
+permissions:
+  contents: read
+concurrency:
+  group: channels-sweep-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Sweep the channels
+        env:
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p sweep
+          args=(--json sweep/channels-sweep.json --summary sweep/channels-sweep.md)
+          if [[ -n "$EXPECTED_VERSION" ]]; then args+=(--expected-version "$EXPECTED_VERSION"); fi
+          node scripts/channels-sweep.mts "${args[@]}"
+      - name: Job summary
+        if: always()
+        run: |
+          if [[ -f sweep/channels-sweep.md ]]; then cat sweep/channels-sweep.md >> "$GITHUB_STEP_SUMMARY"; else echo 'The sweep wrote no report.' >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: channels-sweep
+          path: sweep/
+          if-no-files-found: error
