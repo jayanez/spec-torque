@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.3.2-173f4f" alt="Product version 0.3.2"></a>
+  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.4.0-173f4f" alt="Product version 0.4.0"></a>
   <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.37-196d83" alt="Engine version 0.1.37"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83" alt="Rubric epic-heuristic-2"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
@@ -33,7 +33,7 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-030) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-040) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
@@ -59,7 +59,7 @@ Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a st
 
 ## Install
 
-SpecTorque 0.3.2 is a **prerelease** on GitHub and the VS Code Marketplace. On npm, both `latest` and `next` point to 0.3.2. The [pilot's stable candidate gate](docs/pilot-operations.md#stable-candidate-gate) tracks readiness for a stable release. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
+SpecTorque 0.4.0 is the current **stable** release on every channel. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
@@ -68,12 +68,12 @@ SpecTorque 0.3.2 is a **prerelease** on GitHub and the VS Code Marketplace. On n
 | **OpenCode** (V2) | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
 | **Pi** | `pi install npm:pi-spectorque` | `/spectorque` |
 | **ThinkRail** (runs Pi) | Install `npm:pi-spectorque` (or a git URL) from **Install package…** in ThinkRail; see the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
-| **VS Code** | Extensions view → search **SpecTorque** → *Switch to Pre-Release*, or `code --install-extension jayanez.spectorque --pre-release` | **SpecTorque: Open Specification Workbench** |
+| **VS Code** | Extensions view → search **SpecTorque** → *Install*, or `code --install-extension jayanez.spectorque` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | The VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*); the Open VSX listing follows once the `jayanez` namespace is approved. Installable, not yet qualified | Same command |
 | **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Seven read-only tools |
 | **Browser workbench / CLI** | `npx -y spectorque@latest serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) (pre-release), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2). ThinkRail's public gallery listing is still being prepared; Open VSX follows once its namespace is approved.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0). ThinkRail's public gallery listing is still being prepared; Open VSX follows once its namespace is approved.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -90,6 +90,13 @@ node dist/cli.js serve --root fixtures/en-draft
 ```
 
 Open the printed loopback URL. Select the finding for `FR-001`, jump to its source line, and review the suggested clarification. To use your own Markdown workspace, replace `fixtures/en-draft` with its path. The [EN/ES pilot walkthrough](docs/pilot.md) ([Spanish](docs/pilot.es.md)) covers review and export step by step.
+
+## What's new in 0.4.0
+
+- **First stable release.** Engine 0.1.37 with rubric `epic-heuristic-2`: dimensions score levels plus verification, so a verified practice raises the total (reachable 23.1/30 for a full scope).
+- **Eleven practices with an automatic check** (H217a–e: traceability both ways, task organization, document structure, behavioral specification, technical context), human confirmation of the rest in the workbench, and project decision markers in `.spectorque.json` (H188a).
+- **Measured and stopped, no engine change:** H218 (E3.1 outcome observability) and H52d (block-level admission). See [precision decisions](docs/precision-decisions.md).
+- See the [changelog](CHANGELOG.md) for the listing, host and Windows qualification work.
 
 ## What's new in 0.3.2
 

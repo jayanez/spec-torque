@@ -1,7 +1,7 @@
 {
   "name": "spectorque",
   "displayName": "SpecTorque",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Review specs, plans and tasks for spec-driven development (SDD) in a local VS Code workbench with source-line evidence and reviewed changes.",
   "publisher": "jayanez",
   "license": "Apache-2.0",
