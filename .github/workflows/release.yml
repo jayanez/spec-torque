@@ -1,7 +1,7 @@
 name: release
 # Builds every distributable from one commit and publishes it.
-# A pushed tag v<version> publishes to the prerelease channel. A manual run defaults
-# to a dry run; publishing to `latest` needs a manual run with channel=latest.
+# A pushed tag v<version> publishes the stable channel (`latest`) in one run. A manual
+# run defaults to a dry run on `next`; publishing `latest` happens only from a tag.
 # See docs/releases.md#versioning-and-releases and docs/publishing.md.
 on:
   push:
@@ -23,10 +23,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 env:
-  CHANNEL: ${{ inputs.channel || 'next' }}
+  CHANNEL: ${{ inputs.channel || 'latest' }}
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
   VSCE: '@vscode/vsce@4.1.1'
-  OVSX: 'ovsx@1.4.0'
+  OVSX: 'ovsx@1.5.0'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,6 +46,9 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Tag $GITHUB_REF_NAME does not match package.json $version" >&2; exit 1
+          fi
+          if [[ "$CHANNEL" == latest && "$GITHUB_REF_TYPE" != tag && "$DRY_RUN" != true ]]; then
+            echo "The latest channel publishes only from a v<version> tag" >&2; exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: npm ci --ignore-scripts
@@ -116,7 +119,7 @@ jobs:
     environment: release
     permissions:
       contents: read
-      id-token: write # VS Code Marketplace trusted publishing
+      id-token: write # VS Code Marketplace and Open VSX trusted publishing
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -132,19 +135,17 @@ jobs:
           vsix="$(ls release/*.vsix)"
           pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
           if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
-          npx --yes "$VSCE" publish --oidc --packagePath "$vsix" "${pre[@]}"
+          npx --yes "$VSCE" publish --oidc --skip-duplicate --packagePath "$vsix" "${pre[@]}"
       - name: Publish to Open VSX
         shell: bash
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
           set -euo pipefail
           vsix="$(ls release/*.vsix)"
           pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
           if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
-          # Open VSX issues tokens only for verified namespaces (docs/publishing.md).
-          if [[ -z "${OVSX_PAT:-}" ]]; then echo "::warning::OVSX_PAT is not set; Open VSX skipped"; exit 0; fi
-          npx --yes "$OVSX" publish "$vsix" "${pre[@]}"
+          # Trusted publishing: the job's OIDC token is exchanged for a short-lived token for the
+          # namespace jayanez (registered publisher: this repository, release.yml, environment release).
+          npx --yes "$OVSX" publish "$vsix" --trusted-publishing --skip-duplicate "${pre[@]}"
 
   mcp-registry:
     needs: [build, npm]
@@ -175,6 +176,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish server.json"; cat server.json; exit 0; fi
+          # The MCP Registry has no channels: only stable releases are listed.
+          if [[ "$CHANNEL" == next ]]; then echo "next candidate: MCP Registry skipped"; exit 0; fi
           ./mcp-publisher login github-oidc
           # The registry checks mcpName against npm, which can lag a fresh publish.
           for attempt in 1 2 3 4; do
