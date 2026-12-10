@@ -169,7 +169,7 @@
     },
     "connect": {
       "title": "One engine, in your environment",
-      "intro": "Integrations share the same analysis and evidence. SpecTorque {{version}} is a prerelease; consult the tested-version matrix before installing.",
+      "intro": "Integrations share the same analysis and evidence. Check SpecTorque {{version}} against the tested-version matrix before installing.",
       "claudeSurface": "Plugin + native Mod",
       "claudeThen": "Run /spectorque",
       "codexSurface": "Plugin + inline viewer",
