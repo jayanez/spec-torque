@@ -69,14 +69,18 @@ function asBefore(a: Assessment, lifted: readonly string[], supportable: Readonl
   return { ...a, practices, dimensions, summary: { ...a.summary, score, reachable, supported: count('supported'), partial: count('partial') } };
 }
 /** #217 (H217a, engine 0.1.32): `a` as engine 0.1.31 read it: the trace checks and every later check are `partial` again. */
-export const asBefore217a = (a: Assessment) => asBefore(a, ['C1.3', 'C2.3', 'C2.2', 'I1.1', 'C1.1'], SUPPORTABLE_0_1_31);
+export const asBefore217a = (a: Assessment) => asBefore(a, ['C1.3', 'C2.3', 'C2.2', 'I1.1', 'C1.1', 'C2.1'], SUPPORTABLE_0_1_31);
 /** #217 (H217b, engine 0.1.33): `a` as engine 0.1.32 read it: C2.2 and every later check are `partial` again. */
-export const asBefore217b = (a: Assessment) => asBefore(a, ['C2.2', 'I1.1', 'C1.1'], SUPPORTABLE_0_1_32);
+export const asBefore217b = (a: Assessment) => asBefore(a, ['C2.2', 'I1.1', 'C1.1', 'C2.1'], SUPPORTABLE_0_1_32);
 /** The practices with a deterministic check up to engine 0.1.33 (#217, H217b): C2.2 joins the earlier seven. */
 export const SUPPORTABLE_0_1_33 = new Set([...SUPPORTABLE_0_1_32, 'C2.2']);
 /** #217 (H217c, engine 0.1.34): `a` as engine 0.1.33 read it: I1.1 and every later check are `partial` again. */
-export const asBefore217c = (a: Assessment) => asBefore(a, ['I1.1', 'C1.1'], SUPPORTABLE_0_1_33);
+export const asBefore217c = (a: Assessment) => asBefore(a, ['I1.1', 'C1.1', 'C2.1'], SUPPORTABLE_0_1_33);
 /** The practices with a deterministic check up to engine 0.1.34 (#217, H217c): I1.1 joins the earlier eight. */
 export const SUPPORTABLE_0_1_34 = new Set([...SUPPORTABLE_0_1_33, 'I1.1']);
 /** #217 (H217d, engine 0.1.35): `a` as engine 0.1.34 read it: C1.1 and every later check are `partial` again. */
-export const asBefore217d = (a: Assessment) => asBefore(a, ['C1.1'], SUPPORTABLE_0_1_34);
+export const asBefore217d = (a: Assessment) => asBefore(a, ['C1.1', 'C2.1'], SUPPORTABLE_0_1_34);
+/** The practices with a deterministic check up to engine 0.1.35 (#217, H217d): C1.1 joins the earlier nine. */
+export const SUPPORTABLE_0_1_35 = new Set([...SUPPORTABLE_0_1_34, 'C1.1']);
+/** #217 (H217e, engine 0.1.36): `a` as engine 0.1.35 read it: C2.1 is `partial` again. */
+export const asBefore217e = (a: Assessment) => asBefore(a, ['C2.1'], SUPPORTABLE_0_1_35);

@@ -5,7 +5,7 @@ import type { Assessment, Status } from '../src/core.js';
 import { PRACTICES } from '../src/core/catalog.js';
 import { judgeScope } from '../scripts/precision/h217.js';
 import { check, namesActor, units } from '../scripts/precision/h217d-judge.js';
-import { asBefore217d } from '../scripts/precision/rubric.js';
+import { asBefore217d, asBefore217e } from '../scripts/precision/rubric.js';
 
 // H217d (#217): C1.1 (behavioral product specification) is `supported` when every normative specification line names who acts
 // (docs/precision-h217d.md). Frozen before the candidate with the B217d pin: on B217d (develop 59125af, engine 0.1.34) the cases a
@@ -102,7 +102,7 @@ test('the judge reads actors as whole words of its list, in both languages', () 
 });
 
 test('the judge accepts the predicted change and rejects every other change', { skip: onBaseline ? 'candidate only' : false }, async () => {
-  const after = await run(cases.find(c => c.id === 'every-line-names-actor-en')!);
+  const after = asBefore217e(await run(cases.find(c => c.id === 'every-line-names-actor-en')!));
   const before = asBefore217d(after);
   assert.equal(before.practices.find(p => p.id === 'C1.1')!.status, 'partial');
   const predicted = { 'C1.1': 'supported' } as const;
