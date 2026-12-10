@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.4.0 is the current **stable** release. npm dist-tag `latest` points to 0.4.0; the GitHub release and the VS Code Marketplace listing are not marked as prereleases. Open VSX remains pending namespace approval. Earlier versions remain available: [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.4.0 is the current **stable** release. npm dist-tag `latest` points to 0.4.0; the GitHub release, the VS Code Marketplace listing and the first Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -13,7 +13,7 @@ SpecTorque 0.4.0 is the current **stable** release. npm dist-tag `latest` points
 | Pi | `pi-spectorque` | `pi install npm:pi-spectorque` |
 | ThinkRail | `pi-spectorque` | Install by npm package name in ThinkRail. See the [ThinkRail guide](integrations.md#thinkrail). |
 | VS Code | `jayanez.spectorque` | Marketplace, *Install*; or `code --install-extension jayanez.spectorque` |
-| Cursor, Windsurf, VSCodium | `spectorque-<version>.vsix` from the GitHub release; `jayanez/spectorque` on Open VSX once the namespace is approved | *Install from VSIX…* (installable, not yet qualified) |
+| Cursor, Windsurf, VSCodium | `jayanez.spectorque` on Open VSX, or `spectorque-<version>.vsix` from the GitHub release | The editor's extension view, or *Install from VSIX…* (installable, not yet qualified) |
 
 The Claude Code and Codex catalogs pin their npm package versions. Update those catalogs to upgrade the plugins.
 

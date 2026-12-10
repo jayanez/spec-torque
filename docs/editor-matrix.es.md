@@ -85,7 +85,7 @@ Cada entrada nombra la página de documentación y la fecha en que se leyó (202
 - Documentación: `cursor.com/docs` redirige ahora a `docs.grok.com`; las páginas siguientes son esas, leídas el 2026-12-08. La superficie se describe como Agents Window (y una Terminal UI), con el editor clásico aún disponible.
 - MCP: `.cursor/mcp.json` (proyecto) y `~/.cursor/mcp.json` (global), `mcpServers` con `command`, `args`, `env`; la tabla de campos da `type: "stdio"` como obligatorio mientras que sus ejemplos lo omiten. Los servidores se ven y se activan en **Customize**; las herramientas MCP piden aprobación por defecto; los registros están en el panel Output, en **MCP Logs** ([MCP](https://docs.grok.com/build/agents-window/mcp)).
 - Skills: `.agents/skills/` y `.cursor/skills/` (proyecto), `~/.agents/skills/` y `~/.cursor/skills/` (usuario), más `.claude/skills/` y `.codex/skills/` por compatibilidad; se listan en **Customize**, **Skills** ([skills](https://docs.grok.com/build/agents-window/skills)).
-- Extensiones: desde Open VSX mediante el proxy del propio editor ([extensiones](https://docs.grok.com/build/agents-window/help/customization/extensions)); la página no cubre **Install from VSIX**. SpecTorque aún no está en Open VSX (reclamación del namespace pendiente, [releases](releases.md)), así que la lista instala el VSIX de la release.
+- Extensiones: desde Open VSX mediante el proxy del propio editor ([extensiones](https://docs.grok.com/build/agents-window/help/customization/extensions)); la página no cubre **Install from VSIX**. SpecTorque está en Open VSX desde 0.4.0 ([releases](releases.md)); la lista instala el VSIX de la release para que la compilación probada sea exacta.
 
 ## Qué se ejecuta y cómo reproducirlo
 
