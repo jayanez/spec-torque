@@ -1,4 +1,4 @@
-import type { Artifact, Framework, Role } from './types.js';
+import type { Artifact, DecisionConfig, Framework, Role } from './types.js';
 
 const kittyMission = /(?:^|\/)kitty-specs\/[^/]+\//i;
 const kittyWorkPackage = /(?:^|\/)kitty-specs\/[^/]+\/tasks\/WP\d+(?:-[^/]+)?\.md$/i;
@@ -44,7 +44,7 @@ const specKitFeature = /(?:^|\/)specs\/\d{3,}-[^/]+\//;
 const specsSegment = /(?:^|\/)specs\//;
 const folderGuide = /^(?:readme|index)\.md$/;
 /** H176 (#176): discovery settings from `.spectorque.json`: folders declared to hold specifications, in index form. */
-export interface DiscoveryOptions { specFolders?: readonly string[] }
+export interface DiscoveryOptions { specFolders?: readonly string[]; /** H188 (#188): decision markers and headings; read by analysis, never by classification. */ decisions?: DecisionConfig }
 /** The longest declared specification folder that holds `path`. */
 const declaredFolder = (path: string, options: DiscoveryOptions) =>
   options.specFolders?.filter(folder => path.startsWith(folder + '/')).sort((a, b) => b.length - a.length)[0];
