@@ -17,7 +17,7 @@ import { indexWorkspace } from '../src/node/scope.js';
 import { readChanges, readScope } from '../src/node/workspace.js';
 import type { Assessment } from '../src/core/types.js';
 
-// H188 stopped at gate 4 (docs/precision-h188.md, Amendment H188-1): the candidate is reverted, so the twins fail on every engine and
+// H188 stopped at gate 4 (its policy is carried by H188a, tests/precision-h188a.test.ts) (docs/precision-h188.md, Amendment H188-1): the candidate is reverted, so the twins fail on every engine and
 // run only with SPECTORQUE_H188_TESTS=1, on the candidate branch `claude/188-decision-markers-engine` (31362f1).
 const skipped = 'H188 stopped at gate 4: its twins fail on every engine; run them with SPECTORQUE_H188_TESTS=1 on claude/188-decision-markers-engine';
 const twin = ((name: string, run: () => Promise<void>) => test(name, { skip: process.env.SPECTORQUE_H188_TESTS === '1' ? false : skipped }, run)) as typeof test;

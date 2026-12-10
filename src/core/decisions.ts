@@ -22,7 +22,7 @@ export function parseDecisionConfig(raw: unknown, problems: string[], path = 'sp
   if (unknown) problems.push(`${path}: ${unknown} unrecognized ${unknown === 1 ? 'key' : 'keys'} (allowed: ${KEYS.join(', ')})`);
   const lists = { markers: [] as string[], headings: [] as string[] };
   for (const key of KEYS) {
-    const list = value[key] ?? [];
+    const list = value[key] === undefined ? [] : value[key];
     if (!Array.isArray(list) || list.length > DECISION_LIMITS.entries) { problems.push(`${path}.${key}: expected at most ${DECISION_LIMITS.entries} strings`); continue; }
     list.forEach((entry, i) => {
       const text = typeof entry === 'string' ? entry.trim() : '';

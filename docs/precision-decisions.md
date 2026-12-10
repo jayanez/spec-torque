@@ -2868,7 +2868,7 @@ lines is allowed), and the heading hit that the candidate dropped is kept: with 
 **Known limits** (recorded, not defects; each is a decision for a later hypothesis): a decision section lists every non-blank line, table rules and bare list markers
 included; an empty ATX heading and setext headings do not end a section; a checklist item (`- [ ] OD-01`) does not start with the marker; a heading preceded by a no-break
 space does not open a section; a requirement heading above decision lines still counts as an identified unit in I1.2 and I2.2; R6's clause on clarification holds
-vacuously (a decision line carries no E1.2 finding to anchor a question on).
+vacuously (a decision line carries no E1.2 finding to anchor a question on); a hard-wrapped continuation of a marker line is still a requirement line (R2 is per line); a decision line shorter than 4 characters is listed but is no E1.1/P2.5 evidence (the engine's length guard). A supplied set (MCP `set`, `/api/analyze`) carries no configuration.
 
 **Decision.** H188a holds every gate and lands: `ENGINE_VERSION` 0.1.37, with `docs/architecture.md`, `docs/es.md`, `docs/rubric.md`, the README badge and `CHANGELOG.md`
 updated. The count is labelled as recognized markers on every surface since part 1 (#215); the empty states name the configured markers too (R6). No rule, prediction

@@ -466,10 +466,12 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
       if (l.decision && !clarification) return false;
       if (!(l.decision || def.pattern?.test(l.text)) || l.text.trim().length < 4) return false;
       if (l.text.includes('[NEEDS CLARIFICATION:') && !clarification) return false;
-      if (/^\s*#/.test(l.text) && !['I1.1', 'I2.4', 'I3.1'].includes(def.id)) {
+      // A decision line that merely starts with `#` (`#42 who owns billing?`) is content, not a heading.
+      const isHeading = (n: Line) => n.decision ? n.heading : /^\s*#/.test(n.text);
+      if (isHeading(l) && !['I1.1', 'I2.4', 'I3.1'].includes(def.id)) {
         const next = relevant.slice(i + 1).find(n => n.path === l.path && n.text.trim());
         // H188a (R4): a heading that matches the E1.1/P2.5 pattern stays a hit above decision lines, which are content for those two.
-        return Boolean(next && !/^\s*#/.test(next.text) && (clarification || !next.decision) && !next.text.includes('[NEEDS CLARIFICATION:'));
+        return Boolean(next && !isHeading(next) && (clarification || !next.decision) && !next.text.includes('[NEEDS CLARIFICATION:'));
       }
       return true;
     });

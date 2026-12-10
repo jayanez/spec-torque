@@ -1,6 +1,6 @@
 /**
- * H188 (#188): the decision matcher and the configuration parser, as units. The twins in tests/precision-h188.test.ts
- * pin the behavior end to end; these pin the rules of docs/precision-h188.md (R1 to R3) on their own.
+ * H188a (#188): the decision matcher and the configuration parser, as units. The twins in tests/precision-h188a.test.ts
+ * pin the behavior end to end; these pin the rules of docs/precision-h188.md (R1 to R3, kept by H188a) on their own.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -72,4 +72,22 @@ test('configuration: an entry written with markup the reader strips is an error,
   const problems: string[] = [];
   parseDecisionConfig({ markers: ['**Decision:**', '- OD-', '1. OD-', '_Open_', 'Plain'], headings: ['## Open questions', 'Open questions:', '**Open**', 'C#', 'Open questions'] }, problems);
   assert.deepEqual(problems.map(p => p.split(':')[0]), ['specs.decisions.markers.0', 'specs.decisions.markers.1', 'specs.decisions.markers.2', 'specs.decisions.markers.3', 'specs.decisions.headings.0', 'specs.decisions.headings.1', 'specs.decisions.headings.2']);
+});
+
+// H188a review fixes: a decision line that only starts with `#` is content, and a null list is a configuration error.
+import { analyze } from '../src/core/analyze.js';
+import { classifyArtifact } from '../src/core/artifacts.js';
+
+test('a decision line that starts with # is E1.1 evidence and keeps the heading above it', async () => {
+  const text = ['# Spec', '', '## Open questions', '', '#42 who owns billing?', '', '#43 which currency?', ''].join('\n');
+  const a = await analyze({ name: 't', artifacts: [classifyArtifact('specs/001-x/spec.md', text)], decisions: { markers: [], headings: ['Open questions'] } });
+  assert.deepEqual(a.decisions.map(d => d.line), [5, 7]);
+  assert.deepEqual(a.practices.find(p => p.id === 'E1.1')!.evidence.map(e => e.line), [3, 5, 7]);
+});
+
+test('markers: null is a configuration error that names the field', () => {
+  const problems: string[] = [];
+  parseDecisionConfig({ markers: null, headings: ['Open questions'] }, problems);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /specs\.decisions\.markers/);
 });

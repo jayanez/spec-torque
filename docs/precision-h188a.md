@@ -33,6 +33,8 @@ point. Three things differ, each from the gate-4 diagnosis:
   section; a requirement heading above decision lines still counts as an identified unit in I1.2 and I2.2; R6's clause on
   clarification holds vacuously (a decision line carries no E1.2 finding to anchor a question on).
 
+Found by the reviews after the run and recorded as limits too (R2 is per line; the length guard is the engine's): a hard-wrapped continuation of a marker line is still a requirement line, and a decision line shorter than 4 characters is listed but is no E1.1/P2.5 evidence. Two defects the reviews found were fixed in the candidate (see Amendment H188a-1).
+
 ## Predictions
 
 As H188, with 4c restated:
