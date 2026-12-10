@@ -31,7 +31,10 @@ const run = async (twin: Twin) => {
 // H217a (#217, engine 0.1.32): C2.3 (every task cites a requirement that resolves) and C1.3 (every requirement is named by a task) read
 // `supported` where the case's tasks cover every unit (docs/precision-h217a.md); every other expectation is unchanged.
 const H217A = { 'modal-less-cited-en': { 'C2.3': 'supported' }, 'modal-less-cited-es': { 'C2.3': 'supported' }, 'r-family-resolved-en': { 'C2.3': 'supported' }, 'r-family-resolved-es': { 'C2.3': 'supported' }, 'tasks-line-en': { 'C2.3': 'supported' }, 'tasks-line-es': { 'C2.3': 'supported' } } as Record<string, Record<string, string>>;
-const meets = async (twin: Twin, expected: Record<string, string> = { ...twin.expected, ...H217A[twin.id] }) => {
+// H52d (#52, engine 0.1.37): a unit whose first line is a bare label and whose wrapped line states the requirement is one identified requirement unit
+// (docs/precision-h52d.md), so `label-only-es` reads supported and without a modal; every other expectation is unchanged.
+const H52D = { 'label-only-es': { 'I1.2': 'supported', 'E1.4': 'missing' } } as Record<string, Record<string, string>>;
+const meets = async (twin: Twin, expected: Record<string, string> = { ...twin.expected, ...H217A[twin.id], ...H52D[twin.id] }) => {
   const { status, findings } = await run(twin);
   return isDeepStrictEqual(status, expected) && isDeepStrictEqual(findings, [...twin.findings].sort());
 };
@@ -163,7 +166,7 @@ test('the judge compares B171b with this checkout on the twins without a violati
   try {
     const before = await archiveEngine(B171B, join(temp, 'b'));
     const violations: string[] = [];
-    for (const twin of cases) {
+    for (const twin of cases.filter(c => !H52D[c.id])) {
       const set = { name: twin.id, artifacts: Object.entries(twin.files).map(([path, lines]) => before.classifyArtifact(path, lines.join('\n') + '\n')) };
       const [was, now] = [await before.analyze(set), asRubric1(asBefore217a(await analyze({ name: twin.id, artifacts: artifactsOf(twin) })))];
       violations.push(...judge(was, now, set.artifacts).map(v => `${twin.id}: ${v}`));

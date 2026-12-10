@@ -5,7 +5,7 @@ import { boundedQuantity, compoundObligation, conjoinedObligation } from './line
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.36';
+export const ENGINE_VERSION = '0.1.37';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -29,8 +29,8 @@ const hasNormativeModal = (text: string) => modal.test(
 );
 /** H5a (#78): a list item or paragraph with its hard-wrapped continuation lines; `defined` when its first line has a defining ID. */
 interface Unit { defined: boolean }
-/** `fenced`: inside a fenced code block or a fence run. `section`: the nearest heading above the line (H104a). */
-interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirement: boolean; heading: boolean; continuation: boolean; unit: Unit; fenced: boolean; section: string }
+/** `block` (H52d, #52): the first line of a unit that only the block rule admits; it is a requirement line for the practices that read the requirement set and nothing else. `fenced`: inside a fenced code block or a fence run. `section`: the nearest heading above the line (H104a). */
+interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirement: boolean; block: boolean; heading: boolean; continuation: boolean; unit: Unit; fenced: boolean; section: string }
 // Lines that start a block (or are a fence run), and lines that cannot be continued.
 const blockStart = /^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/;
 const closedBlock = /^\s*(?:#{1,6}(?:[ \t]|$)|\||>|<|```|~~~)/;
@@ -41,7 +41,7 @@ function linesOf(artifact: Artifact): Line[] {
   let continuable = false;
   let unit: Unit = { defined: false };
   let section = '';
-  return artifact.content.split(/\r?\n/).map((text, index) => {
+  const lines = artifact.content.split(/\r?\n/).map((text, index) => {
     const fenceRun = /^\s*(?:```|~~~)/.test(text);
     if (fenceRun) fenced = !fenced;
     const scenario = /^\s*(?:[-*]\s*)?(?:GIVEN|WHEN|THEN|DADO|CUANDO|ENTONCES)\b/i.test(text);
@@ -58,7 +58,43 @@ function linesOf(artifact: Artifact): Line[] {
     continuable = textLine && !closedBlock.test(text);
     const heading = !fenced && /^\s*#{1,6}[ \t]/.test(text);
     if (heading) section = text;
-    return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, heading, continuation, unit, fenced: fenced || fenceRun, section };
+    return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, block: false, heading, continuation, unit, fenced: fenced || fenceRun, section };
+  });
+  if (artifact.role === 'spec' && scope === 'all') admitBlocks(lines);
+  return lines;
+}
+// H52d (#52): block-level admission. An item or paragraph of a full-scope spec document that the line rule does not admit is a requirement
+// line when its identity is an FR, NFR, REQ, RF or RNF ID, or when it sits under an OpenSpec `Requirement:` heading. Identity is the unit's
+// own defining ID, else the identity of its nearest ancestor item (a paragraph has none), else the ID of the nearest heading above. The unit is
+// its first line and the wrapped lines the engine joins to it; the first line is the evidence. Table rows, headings, quotes, fences, scenario
+// steps (GIVEN, WHEN, THEN, AND, BUT, DADO, CUANDO, ENTONCES, Y), questions, cross-references and units without a word of three letters are left alone.
+const requirementHeadingLine = /^\s*#{1,6}[ \t]+Requirement:/i;
+const blockFamily = /^(?:FR|NFR|REQ|RF|RNF)-/i;
+const blockItem = /^(\s*)(?:[-*+]|\d+[.)])[ \t]+/;
+const stepLead = /^\s*(?:[-*]\s*)?(?:GIVEN|WHEN|THEN|AND|BUT|DADO|CUANDO|ENTONCES|Y)\b/i;
+const crossReference = /^(?:see|ver|refer|cf\.)(?![\p{L}\p{N}])/iu;
+const leadingMarkup = /^\s*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?/;
+function admitBlocks(lines: Line[]): void {
+  let headingId: string | undefined;
+  let underRequirement = false;
+  let ancestors: { indent: number; id?: string }[] = [];
+  lines.forEach((line, i) => {
+    if (line.fenced || line.continuation) return;
+    if (line.heading) { headingId = definedId(line.text); underRequirement = requirementHeadingLine.test(line.text); ancestors = []; return; }
+    if (line.text.trim() === '' || thematicBreak.test(line.text) || /^\s*[>|<]/.test(line.text)) return;
+    const marker = blockItem.exec(line.text);
+    let parentId: string | undefined;
+    if (marker) {
+      while (ancestors.length && ancestors[ancestors.length - 1].indent >= marker[1].length) ancestors.pop();
+      parentId = ancestors[ancestors.length - 1]?.id;
+    } else ancestors = [];
+    const id = definedId(line.text) ?? parentId ?? headingId;
+    if (marker) ancestors.push({ indent: marker[1].length, id });
+    if (line.requirement || stepLead.test(line.text) || !(underRequirement || (id !== undefined && blockFamily.test(id)))) return;
+    let unit = line.text;
+    for (let j = i + 1; lines[j]?.continuation; j++) unit += '\n' + lines[j].text;
+    const body = unit.replace(requirementId, ' ').replace(leadingMarkup, '').replace(/^[\s*_`:—–-]+/u, '');
+    line.block = /\p{L}{3,}/u.test(body) && !/[?¿]/.test(unit) && !crossReference.test(body);
   });
 }
 // H52 (#52, Amendment H52-1): a spec heading that defines one FR, NFR or REQ requirement and has content
@@ -90,7 +126,7 @@ function inheritedLines(lines: Line[]): Set<Line> {
     if (line.path !== path) { path = line.path; current = undefined; }
     if (line.artifact.role !== 'spec') continue;
     if (line.heading) { current = definedId(line.text); continue; }
-    if (line.requirement && current && !identifiedOnLine(line)) inherited.add(line);
+    if (line.block || (line.requirement && current && !identifiedOnLine(line))) inherited.add(line);
   }
   return inherited;
 }
@@ -359,7 +395,7 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   if (id === 'E1.4') return ratio(line => hasNormativeModal(line.text));
   if (id === 'E2.1') return ratio(l => !compoundObligation(l.text));
   if (id === 'P2.1' || id === 'C1.1') {
-    const context = lines.some(l => !l.requirement && !/^\s*#/.test(l.text) && namesActor(l));
+    const context = lines.some(l => !l.requirement && !l.block && !/^\s*#/.test(l.text) && namesActor(l));
     return { status: specRequirements.length && context ? 'partial' : 'missing', hits: specRequirements.length && context ? specRequirements.slice(0, 3) : [] };
   }
   if (id === 'I1.2' || id === 'I2.2') {
@@ -424,7 +460,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   }
   const active = set.artifacts.filter(a => !a.archived);
   const lines = active.flatMap(linesOf);
-  const requirements = lines.filter(l => l.requirement);
+  const requirements = lines.filter(l => l.requirement || l.block);
   const references = referencesOf(lines);
   const definitions = definitionsOf(lines);
   const trace: Trace = { definitions, resolutions: resolveReferences(lines, references, definitions) };

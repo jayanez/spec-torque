@@ -20,11 +20,14 @@ const afterH52c: Record<string, { status: string; line: number }> = Object.fromE
   ...['heading-without-id', 'id-late-in-title', 'non-family-user-story', 'dotted-sub-id'].map(id => [`${id}-${l}`, { status: 'missing', line: 7 }]),
   [`content-under-subheading-${l}`, { status: 'partial', line: 8 }],
 ]));
-test('every H52 twin meets its pinned I1.2/I2.2 status and findings (with the H52c-1 changes)', async () => {
+// H52d (#52, engine 0.1.37): the paragraph under a heading that names a range or a removed requirement inherits the heading's first ID (docs/precision-h52d.md, Unit),
+// so it is an identified unit (the heading itself is still no unit).
+const afterH52d = ['range-heading', 'removed-heading'].flatMap(id => [`${id}-en`, `${id}-es`]);
+test('every H52 twin meets its pinned I1.2/I2.2 status and findings (with the H52c-1 and H52d changes)', async () => {
   for (const twin of cases) {
     const a = await analyze(setOf(twin));
     const changed = afterH52c[twin.id];
-    const status = changed ? { 'I1.2': changed.status, 'I2.2': changed.status } : twin.status;
+    const status = changed ? { 'I1.2': changed.status, 'I2.2': changed.status } : afterH52d.includes(twin.id) ? { 'I1.2': 'supported', 'I2.2': 'supported' } : twin.status;
     const expected = changed ? [...twin.expected, `I1.2|specs/001-demo/spec.md|${changed.line}|Requirement has no stable identifier.`] : twin.expected;
     for (const [id, value] of Object.entries(status)) assert.equal(a.practices.find(p => p.id === id)?.status, value, `${twin.id} ${id}`);
     assert.deepEqual(a.findings.filter(f => ['I1.2', 'I2.3'].includes(f.practiceId)).map(keyOf).sort(), [...expected].sort(), twin.id);
