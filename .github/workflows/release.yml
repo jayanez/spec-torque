@@ -138,7 +138,8 @@ jobs:
           npx --yes "$VSCE" publish --oidc --skip-duplicate --packagePath "$vsix" "${pre[@]}"
 
   # Its own job: the GitHub release does not wait for it, so a refused Open VSX exchange does not
-  # block the other channels. If it fails, upload the release VSIX at https://open-vsx.org/publish.
+  # block the other channels. If it fails, upload the VSIX from the run's release-<version> artifact
+  # at https://open-vsx.org/publish (signed in).
   openvsx:
     needs: build
     runs-on: ubuntu-latest
