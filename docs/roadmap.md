@@ -15,7 +15,6 @@ Target release year: **2026**. Dates are planning checkpoints. Move a checkpoint
 | Nov 26 | 0.3.0 prerelease: native marketplace distribution (Claude Code and Codex catalogs, npm packages for OpenCode and Pi/ThinkRail, VS Code Marketplace and Open VSX), single product version and release workflow. |
 | Dec 1–10 | Pilot feedback, installation fixes, accessibility, original bilingual examples and reproducible demo. |
 | Dec 10 | 0.4.0, the first stable release: engine 0.1.37, rubric `epic-heuristic-2`, eleven practices with an automatic check, human confirmation in the workbench and project decision markers; npm `latest`. |
-| Dec 11 | Pilot evidence review that preceded the stable release; 0.4.0 shipped as stable on Dec 10. |
 
 Three workstreams: engine/formats; visual experience/builder; integrations/distribution. GitHub Issues records owners, dependencies, checks and state; this document does not duplicate their checklists. Reversible choices are resolved during implementation. November 26 is the target for locking pilot scope. Feature work continues on `develop` for the next release. Keep the pilot on an exact version and accept only agreed scope completion and fixes on its release branch. A qualified prerelease may ship before the pilot. A later release may include new features once they have their own verification and any affected pilot routes have been requalified.
 
