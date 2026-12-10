@@ -15,15 +15,15 @@ import type { Assessment, Status } from '../../src/core/types.js';
 import { BASE_SUPPORTABLE } from './h217a-judge.js';
 import { isMain, runCheck, type Check, type Selection } from './h217.js';
 
-const word = String.raw`(?<![\p{L}\p{N}\p{M}_])(?:%)(?![\p{L}\p{N}\p{M}_])`;
-const modal = new RegExp(word.replace('%', 'MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE'), 'iu');
+const word = (alternatives: string) => String.raw`(?<![\p{L}\p{N}\p{M}_])(?:${alternatives})(?![\p{L}\p{N}\p{M}_])`;
+const modal = new RegExp(word('MUST|SHALL|SHOULD|MAY|DEBERÍAN|DEBERÍA|DEBERÁN|DEBERÁ|DEBEN|DEBE|PUEDEN|PUEDE'), 'iu');
 const calendarMay = /(?<![\p{L}\p{N}\p{M}_])(?:May[ \t]+(?:\d{4}|(?:[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?)(?=[,.]|[ \t]+(?:is|was)\b)|(?:[Ii]n|[Dd]uring|[Ss]ince|[Uu]ntil|[Oo]f)[ \t]+May(?![\p{L}\p{N}\p{M}_]))/gu;
 const monthItem = (name: string) => `(?:${name}|\`${name}\`|"${name}"|'${name}'|“${name}”|‘${name}’)`;
 const monthEnumerationMay = new RegExp(
   `(?<![\\p{L}\\p{N}\\p{M}_])(${monthItem('Apr(?:il)?')}[ \\t]*,[ \\t]*)${monthItem('May')}([ \\t]*,[ \\t]*${monthItem('Jun(?:e)?')})(?![\\p{L}\\p{N}\\p{M}_])`,
   'giu',
 );
-const actor = new RegExp(word.replace('%', [
+const actor = new RegExp(word([
   '(?:users?|visitors?|customers?|actors?|admins?|administrators?|operators?|developers?|reviewers?|maintainers?|authors?|owners?|members?|readers?|clients?|systems?|applications?|apps?|services?|servers?|apis?|clis?|tools?|platforms?|engines?|agents?)',
   '(?:usuari[oa]s?|visitantes?|clientes?|actor(?:es)?|administrador(?:a|es|as)?|operador(?:a|es|as)?|desarrollador(?:a|es|as)?|revisor(?:a|es|as)?|mantenedor(?:es)?|autor(?:a|es|as)?|propietari[oa]s?|miembros?|lectores?|lector|sistemas?|aplicaci[oó]n(?:es)?|servicios?|servidor(?:es)?|herramientas?|plataformas?|motor(?:es)?|agentes?)',
 ].join('|')), 'iu');
