@@ -2,6 +2,8 @@
 
 SpecTorque ayuda a crear, revisar y refinar especificaciones antes de entregarlas a un agente. El análisis básico funciona en local, sin GPU ni credenciales de IA.
 
+[Sitio de SpecTorque y ejemplo interactivo](https://jayanez.github.io/spec-torque/es/)
+
 ## Pruébalo con un comando
 
 Desde la raíz de un repositorio git con tus specs (Node.js 22.20 o superior):
