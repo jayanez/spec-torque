@@ -38,7 +38,7 @@ SpecTorque is a local workbench for writing and reviewing software specification
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
-**Development build 0.5.0** · [Explore status, roadmap and change impact across seven formats](docs/planning.md) · [Guía en español](docs/planning.es.md). The installation commands below describe the published 0.4.0 release.
+**Development build 0.5.0** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md). The installation commands below describe the published 0.4.0 release.
 
 ## Try it in one command
 
