@@ -3,7 +3,7 @@ import { analyze } from '../core/analyze.js';
 import { isSpecCandidate } from '../core/artifacts.js';
 import { parse as yaml } from 'yaml';
 import { parse as toml } from 'smol-toml';
-import { addDecisions, inventory, issue, planningReport, references, unit, type Unit, type View } from '../core/planning.js';
+import { addDecisions, inventory, invalid, isPlanningFile, issue, planningReport, references, unit, type Unit, type View } from '../core/planning.js';
 import type { Artifact } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
 import { readChanges, readScope } from './workspace.js';
@@ -23,12 +23,6 @@ function extra(p: string) {
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const parseYaml = (s: string): unknown => yaml(s, { maxAliasCount: 0, logLevel: 'silent', prettyErrors: false });
 type Units = Map<string, Unit>;
-function invalid(map: Units, a: Artifact, code = 'invalid', line = 1) {
-  const s = { path: a.path, line };
-  const u = map.get(a.path) ?? unit(a.path, a.framework, s);
-  issue(u, code, s);
-  map.set(a.path, u);
-}
 function ticketTree(a: Artifact, map: Units, aliases: Map<string, string>) {
   const path = a.path;
   const data = toml(a.content, { maxDepth: 32 });
@@ -117,9 +111,7 @@ function events(a: Artifact, map: Units) {
   }
 }
 export function nativeInventory(files: Artifact[]) {
-  const active = files.filter(
-    (a) => !a.archived && a.role !== 'instructions' && !/(?:^|\/)openspec\/schemas\/[^/]+\/templates\//.test(a.path),
-  );
+  const active = files.filter(isPlanningFile);
   const map = inventory(active.filter((a) => !a.path.match(/\/tickets\/(?:story|bug|spike)-[^/]+\.md$/)));
   const aliases = new Map<string, string>();
   active.sort((a, b) => Number(a.path.endsWith('/status.json')) - Number(b.path.endsWith('/status.json')));
@@ -232,9 +224,7 @@ export async function readPlanning(
     snapshot = (await readScope(index, { paths: ['issues.json'], outside: false })).artifacts[0];
     index.entries = index.entries.filter((e) => e.path !== 'issues.json');
   }
-  index.entries = index.entries.filter(
-    (e) => !e.archived && e.role !== 'instructions' && !/(?:^|\/)openspec\/schemas\/[^/]+\/templates\//.test(e.path),
-  );
+  index.entries = index.entries.filter(isPlanningFile);
   const { artifacts } = await readScope(index, {
     ...options,
     base: options.changed ? options.base : undefined,

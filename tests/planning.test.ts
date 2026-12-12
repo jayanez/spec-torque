@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import { nativeInventory, readPlanning } from '../src/node/planning.js';
-import { planningReport, planningText } from '../src/core/planning.js';
+import { inventory, planningReport, planningText } from '../src/core/planning.js';
 import projects from './fixtures/planning/projects.json' with { type: 'json' };
 
 async function workspace(files: Record<string, string>) {
@@ -202,4 +202,52 @@ test('OpenSpec shared evidence stays present for both rules and prompts review',
   assert.deepEqual(report.units[0].artifacts?.map(a => a.status), ['done', 'done']);
   assert.equal(report.units[0].issues[0].code, 'shared-artifact');
   assert.match(planningText(report,'es'), /un documento satisface varias reglas/);
+});
+
+test('English and Spanish status words carry the same weight in every check', () => {
+  const dependent = (state: string) =>
+    read({ 'a/spec.md': 'Status: ' + state, 'b/spec.md': 'Depends on: a' }).units.find((u) => u.id === 'b')?.review;
+  for (const state of ['planned', 'planificado', 'planificada', 'In progress', 'in_progress', 'en progreso', 'en curso'])
+    assert.equal(dependent(state), 'blocked', state);
+  for (const state of ['blocked', 'bloqueado', 'bloqueada']) assert.equal(dependent(state), 'blocked', state);
+  for (const state of ['done', 'hecho', 'hecha', 'completado', 'Verified '])
+    assert.equal(dependent(state), 'prerequisites-recorded', state);
+  const tracked = (state: string, observed: 'open' | 'closed') => {
+    const units = inventory([classifyArtifact('a/spec.md', 'Status: ' + state + '\nIssues: #7')]);
+    for (const ref of units.get('a')!.trackers!)
+      Object.assign(ref, { state: observed, snapshot: { path: 'issues.json', line: 1 } });
+    return planningReport(units, 'status').units[0].issues.map((i) => i.code);
+  };
+  for (const state of ['done', 'hecho', 'completada']) assert.deepEqual(tracked(state, 'open'), ['issue-open'], state);
+  for (const state of ['planned', 'pending', 'backlog', 'pendiente', 'en curso', 'bloqueada'])
+    assert.deepEqual(tracked(state, 'closed'), ['issue-closed'], state);
+});
+
+test('a status written with padding or another separator is the same state', () => {
+  const r = read({ 'roadmap.md': '### S1 — One [status: done ]\n### S2 — Two [status: planned]\n- Depends on: S1' });
+  assert.deepEqual(
+    r.units.map((u) => u.issues.length),
+    [0, 0],
+  );
+  assert.deepEqual(r.groups, [['roadmap.md#S2']]);
+  assert.deepEqual(read({ 'a/spec.md': 'Status: In progress\nEstado: in_progress' }).units[0].issues, []);
+});
+
+test('technical prose is not planning data: Dependencies is read from front matter only', () => {
+  const r = read({ 'a/plan.md': '# Plan\nDependencies: express, zod\n', 'a/spec.md': '# Spec' });
+  assert.deepEqual(r.units[0].links, []);
+  assert.equal(r.units[0].explicitDependencies, undefined);
+  assert.equal(r.units[0].next, 'review-evidence');
+  const fenced = read({ 'a/spec.md': '```md\nDepends on: x\nStatus: done\n```\n' });
+  assert.deepEqual(fenced.units[0].links, []);
+  assert.deepEqual(fenced.units[0].states, []);
+});
+
+test('Spanish supersession fields mirror the English ones', () => {
+  const r = read({
+    'roadmap.md': '### 1 — Old [estado: verificado]\n- Sustituido por: 2\n### 2 — New [estado: planificado]\n- Sustituye a: 1',
+  });
+  const kinds = (id: string) => r.units.find((u) => u.id === id)!.links.map((l) => l.kind);
+  assert.deepEqual(kinds('roadmap.md#1'), ['replaced-by']);
+  assert.deepEqual(kinds('roadmap.md#2'), ['replaces', 'replaces']);
 });

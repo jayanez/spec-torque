@@ -1,5 +1,6 @@
 import type { Artifact, ChangeReport, Framework } from './types.js';
 import { byCodePoint } from './artifacts.js';
+import { fenceStep } from './changes.js';
 
 export type View = 'status' | 'roadmap' | 'impact';
 export type Source = { path: string; line: number };
@@ -45,6 +46,50 @@ export function unit(id: string, framework: Framework, source: Source): Unit {
 export function issue(u: Unit, code: string, source: Source) {
   u.issues.push({ code, path: source.path, line: source.line });
 }
+/** Records a problem with a whole document on the unit named after its path. */
+export function invalid(units: Map<string, Unit>, a: Pick<Artifact, 'path' | 'framework'>, code = 'invalid', line = 1) {
+  const s = { path: a.path, line };
+  const u = units.get(a.path) ?? unit(a.path, a.framework, s);
+  issue(u, code, s);
+  units.set(a.path, u);
+}
+/** Documents that can carry planning data: active, not agent instructions and not OpenSpec schema templates. */
+export const isPlanningFile = (a: Pick<Artifact, 'path' | 'archived' | 'role'>) =>
+  !a.archived && a.role !== 'instructions' && !/(?:^|\/)openspec\/schemas\/[^/]+\/templates\//.test(a.path);
+
+/**
+ * One status vocabulary for every check, in English and Spanish. Values are compared after trimming, lowercasing and
+ * treating spaces, underscores and hyphens alike, so `In progress`, `in_progress` and `in-progress` are one state.
+ */
+export const normalizeState = (value: string) => value.trim().toLowerCase().replace(/[\s_-]+/g, '-');
+const vocabulary = (...words: string[]) => new Set(words.map(normalizeState));
+export const STATES = {
+  done: vocabulary('done', 'verified', 'completed', 'hecho', 'hecha', 'verificado', 'verificada', 'completado', 'completada'),
+  active: vocabulary('planned', 'in progress', 'pending', 'backlog', 'planificado', 'planificada', 'en curso', 'en progreso', 'pendiente'),
+  stopped: vocabulary('blocked', 'bloqueado', 'bloqueada'),
+  inactive: vocabulary(
+    'dropped', 'cancelled', 'canceled', 'parked', 'deferred', 'superseded', 'undecided', 'needs-info',
+    'cancelado', 'cancelada', 'aplazado', 'aplazada', 'descartado', 'descartada', 'sustituido', 'sustituida',
+  ),
+};
+const inState = (kind: keyof typeof STATES, value: string) => STATES[kind].has(normalizeState(value));
+
+/** Markdown fields, in English and Spanish. `Dependencies:` is read from front matter only, never from prose. */
+const FIELDS: Record<string, 'status' | 'milestone' | 'requires' | 'replaces' | 'replaced-by' | 'upstream' | 'downstream'> = {
+  status: 'status',
+  estado: 'status',
+  'depends on': 'requires',
+  'depende de': 'requires',
+  supersedes: 'replaces',
+  'sustituye a': 'replaces',
+  'superseded-by': 'replaced-by',
+  'sustituido por': 'replaced-by',
+  milestone: 'milestone',
+  hito: 'milestone',
+  upstream: 'upstream',
+  downstream: 'downstream',
+};
+const fieldPattern = new RegExp('^(?:[-*]\\s+)?(' + Object.keys(FIELDS).join('|') + '):\\s*(.+)$', 'i');
 export function references(value: unknown): string[] {
   return (Array.isArray(value) ? value : String(value ?? '').split(/[,;]/))
     .map((v) => String(v).trim())
@@ -66,22 +111,16 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
     }
   } else current = undefined;
   let phase = '',
-    fence = '',
+    fence: string | null = null,
     taskSection = false,
     order = 0;
   const lines = a.content.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
     if (raw.length > 16384) throw Error('Planning line exceeds 16384 characters.');
-    const marker = raw.match(/^(\x60{3,}|~{3,})/)?.[1];
-    if (fence) {
-      if (raw.startsWith(fence) && !raw.slice(fence.length).replaceAll(fence[0], '')) fence = '';
-      continue;
-    }
-    if (marker) {
-      fence = marker;
-      continue;
-    }
+    const step = fenceStep(fence, lines[i]);
+    fence = step.fence;
+    if (step.fenced) continue;
     const s = at(i + 1);
     if (/^\x60.*\x60$/.test(raw)) continue;
     const line = raw.replaceAll('**', '').replaceAll('\x60', '');
@@ -89,11 +128,7 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
       const row = line.match(/^###\s+([\w.-]+)\s+[—–-]\s+(.+?)\s+\[(?:status|estado):\s*([^\]]+)\]$/i);
       current = undefined;
       if (!row) {
-        if (line.startsWith('### ')) {
-          const u = units.get(path) ?? unit(path, framework, s);
-          issue(u, 'unrecognized-roadmap', s);
-          units.set(path, u);
-        }
+        if (line.startsWith('### ')) invalid(units, a, 'unrecognized-roadmap', s.line);
         continue;
       }
       if (order >= 5000) throw Error('Planning scope too large.');
@@ -110,9 +145,7 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
       current.order = ++order;
     }
     if (roadmap && /^\|\s*\d+\s*\|/.test(line)) {
-      const u = units.get(path) ?? unit(path, framework, s);
-      issue(u, 'unrecognized-roadmap', s);
-      units.set(path, u);
+      invalid(units, a, 'unrecognized-roadmap', s.line);
       current = undefined;
     }
     if (!current) continue;
@@ -132,45 +165,31 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
       for (const ref of tracker[1].matchAll(/(?:^|[\s,])#([1-9]\d{0,14})\b/g)) {
         (current.trackers ??= []).push({ ...s, number: Number(ref[1]) });
       }
-    const field = line.match(
-      /^(?:[-*]\s+)?(status|estado|depends on|depende de|dependencies|supersedes|sustituye a|superseded-by|milestone|hito|upstream|downstream):\s*(.+)$/i,
-    );
+    const field = line.match(fieldPattern);
     if (!field) continue;
-    const [, name, value] = field;
-    if (/^(status|estado)$/i.test(name)) {
+    const kind = FIELDS[field[1].toLowerCase()];
+    const value = field[2];
+    if (kind === 'status') {
       if (!wp) current.states.push({ ...s, value });
-    } else if (/^(milestone|hito)$/i.test(name)) current.milestone = value;
+    } else if (kind === 'milestone') current.milestone = value;
     else {
-      const kind = /^(superseded-by|supersedes|sustituye)/i.test(name)
-        ? 'replaces'
-        : /^upstream$/i.test(name)
-          ? 'upstream'
-          : /^downstream$/i.test(name)
-            ? 'downstream'
-            : 'requires';
       if (kind === 'requires') current.explicitDependencies = true;
       for (const ref of references(value.replace(/^\[|\]$/g, ''))) {
         const target =
           roadmap && !ref.includes('/') ? path + '#' + ref : wp && /^WP\d+$/.test(ref) ? featureId + '#' + ref : ref;
-        if (/^superseded-by$/i.test(name)) {
-          current.links.push({ ...s, kind: 'replaced-by', target });
-        } else current.links.push({ ...s, kind, target });
+        current.links.push({ ...s, kind, target });
       }
     }
   }
-  if (roadmap && !units.has(path) && !order && !lines.some((l) => l.trim() === '## Planned Specs')) {
-    const u = unit(path, framework, at(1));
-    issue(u, 'unrecognized-roadmap', at(1));
-    units.set(path, u);
-  }
+  if (roadmap && !units.has(path) && !order && !lines.some((l) => l.trim() === '## Planned Specs'))
+    invalid(units, a, 'unrecognized-roadmap');
 }
 export function inventory(artifacts: Artifact[]) {
   const units = new Map<string, Unit>();
   if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > 16_000_000) throw Error('Planning scope too large.');
   for (const a of artifacts)
     if (
-      !a.archived &&
-      a.role !== 'instructions' &&
+      isPlanningFile(a) &&
       /\.md$/i.test(a.path) &&
       (a.role !== 'context' || /(?:proposal|upstream|downstream|roadmap)\.md$/i.test(a.path))
     )
@@ -225,23 +244,16 @@ export function planningReport(
   const reverse = new Map<string, { id: string; kind: Relation; source: Source }[]>();
   const complete = new Set<string>();
   for (const u of units) {
-    const values = new Set(u.states.map((s) => s.value.trim().toLowerCase()));
+    const values = new Set(u.states.map((s) => normalizeState(s.value)));
+    const some = (...kinds: (keyof typeof STATES)[]) => [...values].some((v) => kinds.some((k) => STATES[k].has(v)));
     for (const tracker of u.trackers ?? [])
       if (tracker.snapshot) {
         if (!tracker.state) issue(u, 'issue-not-observed', tracker);
-        else if (
-          tracker.state === 'open' &&
-          [...values].some((v) => ['done', 'verified', 'completed', 'verificado', 'completado'].includes(v))
-        )
-          issue(u, 'issue-open', tracker);
-        else if (
-          tracker.state === 'closed' &&
-          [...values].some((v) => ['planned', 'in-progress', 'blocked', 'pendiente', 'bloqueado'].includes(v))
-        )
-          issue(u, 'issue-closed', tracker);
+        else if (tracker.state === 'open' && some('done')) issue(u, 'issue-open', tracker);
+        else if (tracker.state === 'closed' && some('active', 'stopped')) issue(u, 'issue-closed', tracker);
       }
     if (values.size > 1) issue(u, 'conflict', u.states[0]);
-    if (values.size === 1 && /^(verified|done|completed|verificado|completado|hecho)$/i.test(u.states[0].value)) {
+    if (values.size === 1 && some('done')) {
       const open = u.tasks.find((t) => !t.checked);
       if (open) issue(u, 'open-tasks', open);
       else if (!u.issues.length) complete.add(u.id);
@@ -312,16 +324,12 @@ export function planningReport(
         target &&
         !complete.has(e.target) &&
         (target.tasks.some((t) => !t.checked) ||
-          target.states.some((s) =>
-            /^(planned|in[-_ ]progress|blocked|pending|pendiente|bloqueado|en curso|backlog)$/i.test(s.value),
-          ))
+          target.states.some((s) => inState('active', s.value) || inState('stopped', s.value)))
       );
     });
     const uncertain = blocked && !confirmedBlock;
-    const stopped = u.states.some((s) => /^(blocked|bloqueado|bloqueada)$/i.test(s.value));
-    const inactive = u.states.some((s) =>
-      /^(dropped|cancelled|canceled|parked|deferred|superseded|undecided|needs-info|cancelado|aplazado)$/i.test(s.value),
-    );
+    const stopped = u.states.some((s) => inState('stopped', s.value));
+    const inactive = u.states.some((s) => inState('inactive', s.value));
     u.review =
       stopped || confirmedBlock
         ? 'blocked'
