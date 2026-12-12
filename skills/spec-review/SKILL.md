@@ -74,3 +74,12 @@ Use this sequence when a model reviews a specification set and its fixes. It is 
    If any answer is no, commit the current text, fix the failing lines, and repeat this step with that commit as the base. Stop when every answer is yes.
 5. Run a full review again only when a fix changes a decision rule, a threshold, the set of open decisions or the task order.
 6. Never use the score as an acceptance signal: under `epic-heuristic-2` the highest automatic total for a full scope is 23.1/30 (`summary.reachable`), so read a total against it; only a reviewer's confirmation in the workbench can add more.
+
+## Planning review
+
+With SpecTorque 0.5 or later, use the read-only MCP tool
+`spectorque_status` or the matching `spectorque roadmap --json` command.
+For impact, pass the requested base revision to the impact view. Quote the
+original status and path and line for each disputed fact. Explain unresolved
+scope before interpreting blockers. Never infer acceptance from checked boxes.
+Only load a local issue snapshot on an explicit request.

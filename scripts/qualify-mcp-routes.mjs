@@ -161,7 +161,7 @@ try {
   const first = await scratch('protocol');
   evidence.protocol = await inventory(first.project);
   assert.equal(evidence.protocol.server.name, SERVER_NAME);
-  assert.deepEqual(evidence.protocol.tools, TOOLS, 'The stdio server must offer the seven tools.');
+  assert.deepEqual(evidence.protocol.tools, TOOLS, 'The stdio server must offer the eight tools.');
   assert.ok(evidence.protocol.readOnly, 'Every tool must declare readOnlyHint true and destructiveHint false.');
 
   if (host === 'claude') {

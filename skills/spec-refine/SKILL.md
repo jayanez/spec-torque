@@ -35,3 +35,11 @@ Batch handling:
 - Skip anything the repository pins or protects: validator-pinned files, closed or historical features, cancelled task lines, required headings and line formats. Say why each was skipped.
 
 After applying, reanalyze the feature. Reject stale proposals and repeat from the fresh analysis. Mechanical preservation is only one check; review meaning separately, and run the repository's own validators when it has them.
+
+## Reconcile a recorded state
+
+In SpecTorque 0.5+, use `spectorque status --json` or `spectorque_status`
+to locate a mismatch. Show each source and ask which statement should change.
+Use the normal hash-guarded proposal for supported Markdown. Leave tracker
+exports, ticket indexes and event logs to their native tools. Re-read after
+a human accepts a change.

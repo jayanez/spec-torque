@@ -77,3 +77,10 @@
 .confirm-state.credited{color:#1e5a49}
 .confirm-state.pending{color:var(--muted)}
 .confirm-state{font-size:12px;margin:0 0 8px}
+
+.planning { margin-block: .6rem; padding: .65rem; border: 1px solid currentColor; border-radius: .5rem; min-width: 0 }
+.planning summary { cursor: pointer; font-weight: 600 }
+.planning-actions { display: flex; flex-wrap: wrap; gap: .4rem }
+.planning pre, .planning button { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100% }
+.planning pre { max-height: 45vh; overflow: auto; font-size: .85rem }
+.planning button[aria-pressed=true] { outline: 2px solid currentColor }

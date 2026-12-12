@@ -54,5 +54,5 @@ test('report --language es writes the Spanish report; other commands and values 
   assert.match(spanish, /^Informe traducido\./m);
   assert.equal((await cli('report', 'fixtures/es-draft', '--language', 'en')).stdout, english);
   for (const args of [['report', 'fixtures/es-draft', '--language', 'fr'], ['analyze', 'fixtures/es-draft', '--language', 'es'], ['analyze', 'fixtures/es-draft', '--json', '--language', 'en']])
-    await assert.rejects(cli(...args), /--language takes en or es, and only with report\./, args.join(' '));
+    await assert.rejects(cli(...args), /--language takes en or es, and only with report, status, roadmap or impact\./, args.join(' '));
 });

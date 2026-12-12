@@ -19,7 +19,7 @@ The Claude Code and Codex catalogs pin their npm package versions. Update those 
 
 ### Install an exact npm version
 
-For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. For example, `npx -y spectorque@0.4.0 mcp` selects 0.4.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. After 0.5.0 is published, `npx -y spectorque@0.5.0 mcp` selects 0.5.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 

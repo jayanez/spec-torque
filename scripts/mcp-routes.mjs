@@ -4,8 +4,8 @@
 
 export const HOSTS = ['claude', 'codex', 'gemini', 'opencode'];
 export const SERVER_NAME = 'spectorque';
-/** The seven read-only tools the stdio server must offer. */
-export const TOOLS = ['analyze_specs', 'create_specs', 'discover_specs', 'export_report', 'propose_refinement', 'refinement_context', 'verify_changes'];
+/** The eight read-only tools the stdio server must offer. */
+export const TOOLS = ['analyze_specs', 'create_specs', 'discover_specs', 'export_report', 'propose_refinement', 'refinement_context', 'spectorque_status', 'verify_changes'];
 
 /**
  * The documented add and list commands of a host for one stdio server.

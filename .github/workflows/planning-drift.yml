@@ -1,0 +1,21 @@
+name: Planning format drift
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '24 7 * * 2'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: node --import tsx scripts/check-planning-upstream.mjs
+      - run: node --import tsx scripts/check-planning-upstream.mjs --current

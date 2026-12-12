@@ -73,7 +73,7 @@ test('the scratch environment stays inside its home and carries no credential', 
   assert.equal(isolatedEnvironment('gemini', '/h').GEMINI_CLI_HOME, '/h');
 });
 
-test('the server contract lists the seven read-only tools', () => {
-  assert.equal(TOOLS.length, 7);
+test('the server contract lists the eight read-only tools', () => {
+  assert.equal(TOOLS.length, 8);
   assert.deepEqual([...TOOLS].sort(), TOOLS);
 });

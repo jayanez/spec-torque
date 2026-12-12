@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 — Unreleased
+
+- Added local status, roadmap and impact reports, the read-only `spectorque_status` MCP tool and a planning section in the shared workbench. See [coverage and limitations](docs/planning.md).
+- Added a local Spec Kit extension package and opt-in comparison with exported issues. Engine and EPIC rubric versions are unchanged.
+
 ## 0.4.0 — 2026-12-10
 
 Product version 0.4.0, engine 0.1.37, rubric `epic-heuristic-2`. First **stable** release: npm dist-tag `latest`, VS Code Marketplace stable channel, first Open VSX listing (`jayanez.spectorque`, for Cursor, Windsurf and VSCodium), GitHub release not marked as a prerelease. It inherits the scope of #8. Highlights: the rubric `epic-heuristic-2` (#172); eleven practices with a deterministic check (H217a–e); human confirmation of practices (#216); project decision markers in `.spectorque.json` (H188a); the change report and message codes; Spec Kit and generic Markdown discovery; Spanish requirement IDs; the listing, host and Windows qualification work. H218 (#218) and H52d (#52) stopped with no engine change. Known limits: owner acceptance (Codex Desktop observation, host rows, EN/ES demo) is recorded in the release pull request; see [compatibility](docs/compatibility.md) and [precision decisions](docs/precision-decisions.md).

@@ -1,6 +1,6 @@
 {
   "name": "spectorque-codex",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "SpecTorque for spec-driven development (SDD) in Codex. Review specs inline with source-line evidence, preview changes and use three skills and a local workbench.",
   "type": "module",
   "author": {

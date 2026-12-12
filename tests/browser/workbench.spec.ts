@@ -1474,3 +1474,13 @@ for (const es of [false, true]) {
     expect(small).toBe(true);
   });
 }
+
+test('planning opens a read-only roadmap from saved tasks', async ({page,workspace})=>{
+  await writeFile(join(workspace.root,'spec.md'),'# Booking');
+  await writeFile(join(workspace.root,'tasks.md'),'- [x] Review\n- [ ] Verify');
+  await page.goto(workspace.url);
+  await expect(page.locator('.planning .fine')).toContainText('Reads saved files');
+  await page.locator('.planning summary').click();
+  await page.locator('.planning button').nth(1).click();
+  await expect(page.locator('.planning pre')).toContainText('Checked 1/2');
+});

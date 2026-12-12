@@ -200,7 +200,7 @@ async function listWithWalk(root: string): Promise<string[]> {
 }
 
 /** Lists Markdown candidates inside the boundary and classifies them by path, without reading content. */
-export async function indexWorkspace(rootInput: string, focus: string | null = null): Promise<WorkspaceIndex> {
+export async function indexWorkspace(rootInput: string, focus: string | null = null, extra?: (path: string) => boolean): Promise<WorkspaceIndex> {
   const root = await realpath(resolve(rootInput));
   const config = await loadScopeConfig(root);
   const tree = await gitWorkTree(root);
@@ -209,7 +209,7 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   const mode: DiscoveryMode = tree && !ignored ? 'git' : 'walk';
   const listed = mode === 'git' ? await listWithGit(root, config) : await listWithWalk(root);
   const options = { specFolders: config.specFolders };
-  const candidates = listed.filter(path => isIndexedPath(path, options)).sort(byCodePoint);
+  const candidates = listed.filter(path => isIndexedPath(path, options) || (extra && !path.includes('\\') && !excludedPath(path) && !isFrameworkTemplate(path) && extra(path))).sort(byCodePoint);
   const skipped = listed.filter(path => /\.md$/i.test(path) && !path.includes('\\') && !excludedPath(path) && !isFrameworkTemplate(path) && !isIndexedPath(path, options));
   if (candidates.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
   const entries: PathClassification[] = [];

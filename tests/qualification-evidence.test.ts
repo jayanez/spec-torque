@@ -76,7 +76,7 @@ test('scenario status follows what each script asserts and the result', () => {
   const codex = buildRecord(input('codex-cli', {
     codex: 'codex-cli 0.170.0', node: 'v22.23.4', platform: 'win32/x64', inferenceRequests: 0,
     results: ['en', 'es'].map(language => ({
-      language, skills: ['spec-author', 'spec-refine', 'spec-review'], tools: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], before: '1', after: '2',
+      language, skills: ['spec-author', 'spec-refine', 'spec-review'], tools: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'spectorque_status'], before: '1', after: '2',
       proposalDoesNotWrite: true, rejectionDoesNotWrite: true, staleSourcePreserved: true, workbenchApply: true, exportedReport: true, jsonZipHandoff: '/x',
     })),
   }, { packageSha256: sha }));

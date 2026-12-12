@@ -44,7 +44,7 @@ try {
       const { thread } = await request('thread/start', { cwd: root, ephemeral: true, modelProvider: 'offline', model: 'offline' });
       const inventory = await request('mcpServerStatus/list', { threadId: thread.id });
       const tools = Object.keys(inventory.data.find(s => s.name === 'spectorque').tools);
-      assert.equal(tools.length, 7);
+      assert.equal(tools.length, 8);
       const call = async (tool, args = {}, expectError = false) => {
         const result = await request('mcpServer/tool/call', { threadId: thread.id, server: 'spectorque', tool, arguments: args });
         assert.equal(Boolean(result.isError), expectError, JSON.stringify(result.content));
@@ -100,6 +100,8 @@ try {
       assert.notEqual(after.id, before.id);
       assert.ok(after.decisions.some(d => d.path === evidence.path && d.line === evidence.line));
       assert.match(await call('export_report'), /SpecTorque/);
+      const status = await call('spectorque_status', { view: 'roadmap' });
+      assert.equal(status.schemaVersion, '1.0');
       const changes = await call('verify_changes', { base: 'HEAD' });
       assert.equal(changes.head.assessment, after.id);
       assert.equal(changes.head.uncommitted, true, 'the applied change is not committed');

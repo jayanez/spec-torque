@@ -1,0 +1,484 @@
+import type { Artifact, ChangeReport, Framework } from './types.js';
+import { byCodePoint } from './artifacts.js';
+
+export type View = 'status' | 'roadmap' | 'impact';
+export type Source = { path: string; line: number };
+type Relation = 'requires' | 'replaced-by' | 'replaces' | 'upstream' | 'downstream' | 'covers' | 'artifact';
+export interface Unit {
+  id: string;
+  framework: Framework;
+  title: string;
+  parent?: string;
+  evidence: Source[];
+  states: (Source & { value: string })[];
+  tasks: (Source & { checked: boolean; phase: string })[];
+  links: (Source & { kind: Relation; target: string })[];
+  feature?: string;
+  milestone?: string;
+  order?: number;
+  explicitDependencies?: boolean;
+  trackers?: (Source & { number: number; state?: 'open' | 'closed'; snapshot?: Source })[];
+  refined?: boolean;
+  human?: boolean;
+  issues: (Source & { code: string })[];
+  next?: 'resolve-dependency' | 'clarify' | 'refine' | 'reconcile' | 'review-evidence';
+  review?: 'blocked' | 'review' | 'unknown' | 'prerequisites-recorded';
+}
+export interface StatusReportV1 {
+  schemaVersion: '1.0';
+  view: View;
+  units: Unit[];
+  groups: string[][];
+  affected: { id: string; via?: string; source: Source }[];
+  scope?: { feature?: string; paths?: string[]; changed?: boolean; base?: string };
+  changes?: ChangeReport;
+}
+export function unit(id: string, framework: Framework, source: Source): Unit {
+  return { id, title: id, framework, evidence: [source], states: [], tasks: [], links: [], issues: [] };
+}
+export function issue(u: Unit, code: string, source: Source) {
+  u.issues.push({ code, path: source.path, line: source.line });
+}
+export function references(value: unknown): string[] {
+  return (Array.isArray(value) ? value : String(value ?? '').split(/[,;]/))
+    .map((v) => String(v).trim())
+    .filter((x) => x && !/^(none|ninguna|ninguno|—|-)$/i.test(x));
+}
+function markdown(a: Artifact, units: Map<string, Unit>) {
+  const { path, framework, featureId } = a;
+  const roadmap = /(^|\/)roadmap\.md$/i.test(path);
+  const wp = framework === 'spec-kitty' && path.match(/\/tasks\/(WP\d+)\b/i)?.[1];
+  const id = wp ? featureId + '#' + wp : featureId;
+  const at = (line: number) => ({ path, line });
+  let current = units.get(id);
+  if (!roadmap) {
+    if (!current) units.set(id, (current = unit(id, framework, at(1))));
+    else current.evidence.push(at(1));
+    if (wp) {
+      if (current.evidence.length > 1) issue(current, 'duplicate', at(1));
+      current.parent = featureId;
+    }
+  } else current = undefined;
+  let phase = '',
+    fence = '',
+    taskSection = false,
+    order = 0;
+  const lines = a.content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].trim();
+    if (raw.length > 16384) throw Error('Planning line exceeds 16384 characters.');
+    const marker = raw.match(/^(\x60{3,}|~{3,})/)?.[1];
+    if (fence) {
+      if (raw.startsWith(fence) && !raw.slice(fence.length).replaceAll(fence[0], '')) fence = '';
+      continue;
+    }
+    if (marker) {
+      fence = marker;
+      continue;
+    }
+    const s = at(i + 1);
+    const line = raw.replaceAll('**', '').replaceAll('\x60', '');
+    if (roadmap && /^#{1,3} /.test(line)) {
+      const row = line.match(/^###\s+([\w.-]+)\s+[—–-]\s+(.+?)\s+\[(?:status|estado):\s*([^\]]+)\]$/i);
+      current = undefined;
+      if (!row) {
+        if (line.startsWith('### ')) {
+          const u = units.get(path) ?? unit(path, framework, s);
+          issue(u, 'unrecognized-roadmap', s);
+          units.set(path, u);
+        }
+        continue;
+      }
+      if (order >= 5000) throw Error('Planning scope too large.');
+      const key = path + '#' + row[1];
+      current = units.get(key);
+      if (current) {
+        issue(current, 'duplicate', s);
+        current = undefined;
+        continue;
+      }
+      units.set(key, (current = unit(key, framework, s)));
+      current.title = row[2];
+      current.states.push({ ...s, value: row[3] });
+      current.order = ++order;
+    }
+    if (roadmap && /^\|\s*\d+\s*\|/.test(line)) {
+      const u = units.get(path) ?? unit(path, framework, s);
+      issue(u, 'unrecognized-roadmap', s);
+      units.set(path, u);
+      current = undefined;
+    }
+    if (!current) continue;
+    if (/^#+ /.test(line)) {
+      phase = line.replace(/^#+ /, '');
+      taskSection = /^(tasks|tareas|implementation tasks|phase|fase)\b/i.test(phase);
+    }
+    const box = raw.match(/^(?:[-*+]|\d+\.)\s+\[([ xX~-])\]\s+/);
+    if (box && (a.role === 'tasks' || taskSection)) current.tasks.push({ ...s, checked: /x/i.test(box[1]), phase });
+    const dir = roadmap && line.match(/^(?:[-*]\s+)?Spec dir:\s*(?:\.\/)?(specs\/[\w.-]+)\/?$/i);
+    if (dir) {
+      current.feature = path.replace(/(?:\.specify\/memory\/)?roadmap\.md$/i, '') + dir[1];
+      current.evidence.push(s);
+    }
+    const tracker = line.match(/^(?:[-*]\s+)?(?:issues?|incidencias?):\s*(.+)$/i);
+    if (tracker)
+      for (const ref of tracker[1].matchAll(/(?:^|[\s,])#([1-9]\d{0,14})\b/g)) {
+        (current.trackers ??= []).push({ ...s, number: Number(ref[1]) });
+      }
+    const field = line.match(
+      /^(?:[-*]\s+)?(status|estado|depends on|depende de|dependencies|supersedes|sustituye a|superseded-by|milestone|hito|upstream|downstream):\s*(.+)$/i,
+    );
+    if (!field) continue;
+    const [, name, value] = field;
+    if (/^(status|estado)$/i.test(name)) {
+      if (!wp) current.states.push({ ...s, value });
+    } else if (/^(milestone|hito)$/i.test(name)) current.milestone = value;
+    else {
+      const kind = /^(superseded-by|supersedes|sustituye)/i.test(name)
+        ? 'replaces'
+        : /^upstream$/i.test(name)
+          ? 'upstream'
+          : /^downstream$/i.test(name)
+            ? 'downstream'
+            : 'requires';
+      if (kind === 'requires') current.explicitDependencies = true;
+      for (const ref of references(value.replace(/^\[|\]$/g, ''))) {
+        const target =
+          roadmap && !ref.includes('/') ? path + '#' + ref : wp && /^WP\d+$/.test(ref) ? featureId + '#' + ref : ref;
+        if (/^superseded-by$/i.test(name)) {
+          current.links.push({ ...s, kind: 'replaced-by', target });
+        } else current.links.push({ ...s, kind, target });
+      }
+    }
+  }
+  if (roadmap && !units.has(path) && !order && !lines.some((l) => l.trim() === '## Planned Specs')) {
+    const u = unit(path, framework, at(1));
+    issue(u, 'unrecognized-roadmap', at(1));
+    units.set(path, u);
+  }
+}
+export function inventory(artifacts: Artifact[]) {
+  const units = new Map<string, Unit>();
+  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > 16_000_000) throw Error('Planning scope too large.');
+  for (const a of artifacts)
+    if (
+      !a.archived &&
+      a.role !== 'instructions' &&
+      /\.md$/i.test(a.path) &&
+      (a.role !== 'context' || /(?:proposal|upstream|downstream|roadmap)\.md$/i.test(a.path))
+    )
+      markdown(a, units);
+  const ids = new Map<string, string>();
+  for (const u of units.values()) {
+    if (!u.feature) continue;
+    const target = units.get(u.feature);
+    if (!target || ids.has(u.feature)) {
+      issue(u, ids.has(u.feature) ? 'duplicate' : 'unresolved', u.evidence[1]);
+      continue;
+    }
+    ids.set(u.feature, u.id);
+    u.tasks = target.tasks;
+    u.evidence.push(...target.evidence);
+    u.states.push(...target.states);
+    u.links.push(...target.links);
+    u.trackers = [...(u.trackers ?? []), ...(target.trackers ?? [])];
+    u.explicitDependencies ||= target.explicitDependencies;
+    u.milestone ??= target.milestone;
+    units.delete(u.feature);
+  }
+  for (const u of units.values()) for (const e of u.links) e.target = ids.get(e.target) ?? e.target;
+  return units;
+}
+
+export function addDecisions(map: Map<string, Unit>, decisions: Source[]) {
+  const owners = new Map([...map.values()].flatMap((u) => u.evidence.map((s) => [s.path, u] as const)));
+  for (const decision of decisions) {
+    const owner = owners.get(decision.path);
+    if (owner) issue(owner, 'decision', decision);
+  }
+}
+
+export function planningReport(
+  map: Map<string, Unit>,
+  view: View,
+  changes?: ChangeReport,
+  changedPaths?: ReadonlySet<string>,
+): StatusReportV1 {
+  map = new Map([...map].map(([id, u]) => [id, { ...u, links: [...u.links], issues: [...u.issues] }]));
+  for (const u of map.values())
+    for (const link of u.links) {
+      if (link.kind !== 'replaced-by') continue;
+      map.get(link.target)?.links.push({ ...link, kind: 'replaces', target: u.id });
+    }
+  const units = [...map.values()].sort(
+    (a, b) => byCodePoint(a.parent ?? '', b.parent ?? '') || (a.order ?? 0) - (b.order ?? 0) || byCodePoint(a.id, b.id),
+  );
+  if (units.length > 5000 || units.reduce((n, u) => n + u.links.length + u.tasks.length, 0) > 30000)
+    throw Error('Planning scope too large.');
+  const reverse = new Map<string, { id: string; kind: Relation; source: Source }[]>();
+  const complete = new Set<string>();
+  for (const u of units) {
+    const values = new Set(u.states.map((s) => s.value.trim().toLowerCase()));
+    for (const tracker of u.trackers ?? [])
+      if (tracker.snapshot) {
+        if (!tracker.state) issue(u, 'issue-not-observed', tracker);
+        else if (
+          tracker.state === 'open' &&
+          [...values].some((v) => ['done', 'verified', 'completed', 'verificado', 'completado'].includes(v))
+        )
+          issue(u, 'issue-open', tracker);
+        else if (
+          tracker.state === 'closed' &&
+          [...values].some((v) => ['planned', 'in-progress', 'blocked', 'pendiente', 'bloqueado'].includes(v))
+        )
+          issue(u, 'issue-closed', tracker);
+      }
+    if (values.size > 1) issue(u, 'conflict', u.states[0]);
+    if (values.size === 1 && /^(verified|done|completed|verificado|completado|hecho)$/i.test(u.states[0].value)) {
+      const open = u.tasks.find((t) => !t.checked);
+      if (open) issue(u, 'open-tasks', open);
+      else if (!u.issues.length) complete.add(u.id);
+    }
+    for (const link of u.links) {
+      if (link.kind === 'covers' || link.kind === 'artifact') continue;
+      if (!map.has(link.target)) {
+        issue(u, 'unresolved', link);
+        // Keep reverse references to deleted definitions in the base report.
+        if (link.kind !== 'requires' && link.kind !== 'upstream') continue;
+      }
+      if (link.kind === 'replaced-by') continue;
+      const [from, to] = link.kind === 'downstream' ? [u.id, link.target] : [link.target, u.id];
+      const list = reverse.get(from) ?? [];
+      list.push({ id: to, kind: link.kind, source: { path: link.path, line: link.line } });
+      reverse.set(from, list);
+    }
+  }
+  for (const u of units) if (u.issues.length || u.links.some((l) => l.kind === 'replaced-by')) complete.delete(u.id);
+  // Iterative graph traversal keeps long chains off the call stack.
+  for (const kind of ['requires', 'replaces'] as const) {
+    const active = new Set<string>(),
+      visited = new Set<string>();
+    for (const root of units) {
+      const stack = [{ u: root, i: 0 }];
+      while (stack.length) {
+        const top = stack[stack.length - 1],
+          u = top.u;
+        if (visited.has(u.id) || top.i === u.links.length) {
+          visited.add(u.id);
+          active.delete(u.id);
+          stack.pop();
+          continue;
+        }
+        active.add(u.id);
+        const edge = u.links[top.i++],
+          next = map.get(edge.target);
+        if (!next || edge.kind !== kind) continue;
+        if (active.has(next.id)) {
+          issue(u, kind + '-cycle', edge);
+          complete.delete(u.id);
+        } else if (!visited.has(next.id)) stack.push({ u: next, i: 0 });
+      }
+    }
+  }
+  const queue = units.filter((u) => !complete.has(u.id)).map((u) => u.id);
+  for (const id of queue)
+    for (const edge of reverse.get(id) ?? []) {
+      const u = map.get(edge.id)!;
+      if (complete.has(u.id) && edge.kind === 'requires') {
+        complete.delete(u.id);
+        queue.push(u.id);
+        issue(u, 'inconsistent-dependency', edge.source);
+      }
+    }
+  const pending = new Map<string, number>(),
+    children = new Map<string, string[]>();
+  const groups: string[][] = [];
+  for (const u of units) {
+    const deps = u.links.filter((e) => e.kind === 'requires');
+    const blocked = deps.find((e) => !complete.has(e.target));
+    if (blocked && deps.some((e) => map.get(e.target)?.links.some((l) => l.kind === 'replaced-by')))
+      issue(u, 'review-replacement', blocked);
+    const stopped = u.states.some((s) => /^(blocked|bloqueado|bloqueada)$/i.test(s.value));
+    const inactive = u.states.some((s) =>
+      /^(dropped|cancelled|canceled|parked|deferred|superseded|undecided|needs-info|cancelado|aplazado)$/i.test(s.value),
+    );
+    u.review =
+      stopped || (blocked && map.has(blocked.target))
+        ? 'blocked'
+        : u.issues.length || u.human || u.refined === false || inactive
+          ? 'review'
+          : u.explicitDependencies
+            ? 'prerequisites-recorded'
+            : 'unknown';
+    u.next = u.issues.some((i) => i.code === 'decision' || i.code === 'question')
+      ? 'clarify'
+      : u.issues.length
+        ? 'reconcile'
+        : u.review === 'blocked'
+          ? 'resolve-dependency'
+          : u.refined === false
+            ? 'refine'
+            : 'review-evidence';
+    if (
+      inactive ||
+      stopped ||
+      u.refined === false ||
+      u.links.some((e) => e.kind === 'replaced-by') ||
+      !u.explicitDependencies ||
+      u.issues.length ||
+      u.human ||
+      complete.has(u.id)
+    )
+      continue;
+    pending.set(u.id, 0);
+    for (const e of deps)
+      if (!complete.has(e.target)) {
+        pending.set(u.id, pending.get(u.id)! + 1);
+        const list = children.get(e.target) ?? [];
+        list.push(u.id);
+        children.set(e.target, list);
+      }
+  }
+  let layer = [...pending].filter(([, n]) => !n).map(([id]) => id);
+  while (layer.length) {
+    groups.push(layer);
+    const next: string[] = [];
+    for (const id of layer)
+      for (const child of children.get(id) ?? []) {
+        const n = pending.get(child)! - 1;
+        pending.set(child, n);
+        if (!n) next.push(child);
+      }
+    layer = next;
+  }
+  const affected: StatusReportV1['affected'] = [];
+  const seen = new Set<string>();
+  const owners = new Map(units.filter((u) => u.feature).map((u) => [u.feature, u.id]));
+  for (const d of changes?.definitions ?? []) {
+    const s = d.head ?? d.base;
+    const id = owners.get(d.feature) ?? d.feature;
+    if (!s || seen.has(id)) continue;
+    seen.add(id);
+    affected.push({ id, source: { path: s.path, line: s.line } });
+  }
+  // A changed file is a potential impact at document granularity, including
+  // native event and ticket files that contain no Markdown definitions.
+  if (changedPaths)
+    for (const u of units) {
+      if (seen.has(u.id)) continue;
+      const source = [...u.evidence, ...u.states, ...u.links].find((s) => changedPaths.has(s.path));
+      if (!source) continue;
+      seen.add(u.id);
+      affected.push({ id: u.id, source: { path: source.path, line: source.line } });
+    }
+  for (const { id } of affected)
+    for (const e of reverse.get(id) ?? [])
+      if (!seen.has(e.id)) {
+        seen.add(e.id);
+        affected.push({ id: e.id, via: id, source: e.source });
+      }
+  return { schemaVersion: '1.0', view, units, groups, affected, changes };
+}
+
+export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en') {
+  const es = language === 'es';
+  const lines = [
+    es
+      ? 'Estado documental · Las casillas no acreditan implementación.'
+      : 'Document status · Checkboxes do not verify implementation.',
+  ];
+  const location = (s: Source) => s.path + ':' + s.line;
+  const labels: Record<string, string> = es
+    ? {
+        'resolve-dependency': 'revisar dependencias',
+        clarify: 'aclarar la decisión',
+        refine: 'refinar la definición',
+        reconcile: 'contrastar las fuentes',
+        'review-evidence': 'revisar evidencias',
+        blocked: 'bloqueado',
+        review: 'revisar',
+        unknown: 'sin determinar',
+        'prerequisites-recorded': 'prerrequisitos registrados',
+        'replaced-by': 'sustituido por',
+        'review-replacement': 'revisar sustitución',
+        decision: 'decisión pendiente',
+        requires: 'depende de',
+        replaces: 'sustituye a',
+        artifact: 'artefacto',
+        covers: 'cubre',
+        upstream: 'entrada',
+        downstream: 'salida',
+        'issue-not-observed': 'incidencia sin observar',
+        'issue-open': 'incidencia abierta',
+        'issue-closed': 'incidencia cerrada',
+        'open-tasks': 'estado final con tareas abiertas',
+        conflict: 'estados contradictorios',
+        duplicate: 'identificador duplicado',
+        'requires-cycle': 'ciclo de dependencias',
+        'replaces-cycle': 'ciclo de sustituciones',
+        unresolved: 'referencia sin resolver en el alcance',
+        'unrecognized-roadmap': 'formato de hoja de ruta desconocido',
+        invalid: 'formato no válido',
+        drift: 'fuentes discrepantes',
+        'snapshot-only': 'sin eventos observados',
+        'missing-definition': 'sin definición',
+        question: 'pregunta pendiente',
+        'custom-schema': 'esquema sin validar',
+        'not-observed': 'artefacto sin observar',
+        'legacy-bmad': 'BMAD anterior, solo Markdown',
+        'inconsistent-dependency': 'prerrequisito pendiente',
+      }
+    : {};
+  const label = (key: string) => labels[key] ?? key.replaceAll('-', ' ');
+  if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed)
+    lines.push(
+      es
+        ? 'Alcance parcial. Pueden faltar referencias externas.'
+        : 'Partial scope. References outside it may be unavailable.',
+    );
+  if (!report.units.length) lines.push(es ? 'Sin elementos en el alcance.' : 'No items in scope.');
+  for (const u of report.units) {
+    const count = u.tasks.length ? u.tasks.filter((t) => t.checked).length + '/' + u.tasks.length : '?';
+    lines.push(
+      '',
+      (u.order ? u.order + ' · ' : '') + u.title + ' [' + u.framework + ']' + (u.milestone ? ' · ' + u.milestone : ''),
+      '  ' + u.id + ' · ' + location(u.evidence[0]),
+      '  ' + (es ? 'Casillas marcadas' : 'Checked') + ' ' + count + ' · ' + label(u.review ?? 'unknown'),
+    );
+    if (u.next && u.next !== 'review-evidence') lines.push('  → ' + label(u.next));
+    if (u.parent) lines.push('  ↳ ' + u.parent);
+    if (u.refined === false) lines.push(es ? '  Pendiente de refinamiento' : '  Needs refinement');
+    if (u.human) lines.push(es ? '  Requiere intervención humana' : '  Human intervention requested');
+    const phases = new Map<string, number[]>();
+    for (const task of u.tasks)
+      if (task.phase) {
+        const counts = phases.get(task.phase) ?? [0, 0];
+        counts[1]++;
+        if (task.checked) counts[0]++;
+        phases.set(task.phase, counts);
+      }
+    for (const [name, n] of phases) lines.push('  ' + name + ' · ' + n.join('/'));
+    for (const ref of u.trackers ?? [])
+      lines.push(
+        '  #' +
+          ref.number +
+          ' · ' +
+          location(ref) +
+          (ref.snapshot ? ' · ' + (ref.state ?? '?') + ' · ' + location(ref.snapshot) : ''),
+      );
+    for (const s of u.states) lines.push('  ' + s.value + ' · ' + location(s));
+    for (const e of u.links) lines.push('  ' + label(e.kind) + ' → ' + e.target + ' · ' + location(e));
+    for (const d of u.issues) lines.push('  ! ' + label(d.code) + ' · ' + location(d));
+  }
+  if (report.view === 'roadmap')
+    report.groups.forEach((g, i) =>
+      lines.push((es ? 'Grupo teórico ' : 'Candidate group ') + (i + 1) + ' · ' + g.join(', ')),
+    );
+  if (report.changes) {
+    lines.push('', (es ? 'Impacto potencial desde ' : 'Potential impact since ') + report.changes.base.commit);
+    for (const a of report.affected) lines.push('  ' + a.id + (a.via ? ' ← ' + a.via : '') + ' · ' + location(a.source));
+    for (const c of report.changes.checks) lines.push('  ' + location(c) + ' · ' + c.cites.map((x) => x.id).join(', '));
+    if (report.changes.limit) lines.push(report.changes.limit);
+  }
+  return lines.join('\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
+}
