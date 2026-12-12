@@ -1,12 +1,12 @@
 import { changeDocument, localSchema, schemaPath } from '../core/open-planning.js';
 import { analyze } from '../core/analyze.js';
-import { isSpecCandidate } from '../core/artifacts.js';
+import { classifyArtifact, isSpecCandidate } from '../core/artifacts.js';
 import { addDecisions, isPlanningFile, planningReport, type View } from '../core/planning.js';
 import { object, parseYaml } from '../core/planning-format.js';
 import { nativeInventory, tickets } from '../core/planning-native.js';
 import type { Artifact } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
-import { readChanges, readScope } from './workspace.js';
+import { readChanges, readScope, readWorkTreeFile } from './workspace.js';
 
 /** Planning files that are not specification documents but are indexed for planning reads. */
 function extra(p: string) {
@@ -21,28 +21,41 @@ function extra(p: string) {
   );
 }
 
-export async function readPlanning(
-  root: string,
-  view: View,
-  options: { issues?: boolean; base?: string; feature?: string; paths?: string[]; changed?: boolean } = {},
-) {
+export interface PlanningOptions {
+  /** Compare with the local `issues.json` export at the workspace root, even when git ignores it. */
+  issues?: boolean;
+  /** The comparison base: required for impact; with `changed`, the revision changes are counted from. */
+  base?: string;
+  feature?: string;
+  paths?: string[];
+  changed?: boolean;
+  /** The folder a host opened, read when no feature, path or changed scope is given. */
+  focus?: string | null;
+}
+
+/**
+ * The status, roadmap or impact report of a work tree. CLI, MCP and the workbench server call this one function, so
+ * every surface accepts the same scopes: impact with `changed` reads the features changed since the base.
+ */
+export async function readPlanning(root: string, view: View, options: PlanningOptions = {}) {
   if (view !== 'impact' && options.base !== undefined && !options.changed) throw Error('A base revision requires changed.');
-  if (view === 'impact' && (!options.base || options.changed))
-    throw Error('impact requires --base <revision> without --changed.');
-  const index = await indexWorkspace(root, null, (p) => extra(p) || Boolean(options.issues && p === 'issues.json'));
+  if (view === 'impact' && !options.base) throw Error('impact requires --base <revision>.');
+  const index = await indexWorkspace(root, null, extra);
   let snapshot: Artifact | undefined;
   if (options.issues) {
-    if (!index.entries.some((e) => e.path === 'issues.json'))
-      throw Error('Expected a local, indexed issues.json at the project root.');
-    snapshot = (await readScope(index, { paths: ['issues.json'], outside: false })).artifacts[0];
-    index.entries = index.entries.filter((e) => e.path !== 'issues.json');
+    // Read by its fixed name, so an export kept out of commits by .gitignore still works.
+    const content = await readWorkTreeFile(index.root, 'issues.json').catch((e: unknown) => {
+      if ((e as { code?: string }).code === 'ENOENT') throw Error('Expected a local issues.json at the project root.');
+      throw e;
+    });
+    snapshot = classifyArtifact('issues.json', content, index);
   }
   index.entries = index.entries.filter(isPlanningFile);
-  const { artifacts } = await readScope(index, {
-    ...options,
-    base: options.changed ? options.base : undefined,
-    outside: false,
-  });
+  const { focus, ...request } = options;
+  const paths = request.feature || request.paths?.length || request.changed || !focus ? request.paths : [focus];
+  // With changed, every view reads the features changed since the base; impact also compares against it.
+  const scope = { feature: request.feature, paths, changed: request.changed, base: request.changed ? request.base : undefined };
+  const { artifacts } = await readScope(index, { ...scope, outside: false });
   // A scoped change may reference its project-local schema outside the change folder.
   const allowed = new Set(index.entries.filter((e) => localSchema.test(e.path)).map((e) => e.path));
   const additional = new Set<string>();
@@ -61,7 +74,9 @@ export async function readPlanning(
     artifacts.push(...(await readScope(index, { paths: [...additional], outside: false })).artifacts);
   }
   const changes =
-    view === 'impact' ? await readChanges(await indexWorkspace(root), { ...options, base: options.base! }) : undefined;
+    view === 'impact'
+      ? await readChanges(await indexWorkspace(root), { feature: request.feature, paths, base: request.base! })
+      : undefined;
   const units = nativeInventory(artifacts);
   if (snapshot) {
     const data: unknown = JSON.parse(snapshot.content);
@@ -95,5 +110,5 @@ export async function readPlanning(
     addDecisions(units, decisions);
   }
   const changedPaths = changes ? new Set(await pathsChangedSince(index.root, changes.base.commit)) : undefined;
-  return { ...planningReport(units, view, changes, changedPaths), scope: options };
+  return { ...planningReport(units, view, changes, changedPaths), scope: { ...scope, base: request.base } };
 }

@@ -72,6 +72,19 @@ async function boundedRead(root: string, path: string): Promise<{ text: string }
   return { text: await readFile(target, 'utf8') };
 }
 
+/**
+ * One work-tree file by its root-relative path, under the same checks as indexed documents (inside the work tree, at most
+ * 1 MB), whether or not git ignores it. A missing file fails with its ENOENT error.
+ */
+export async function readWorkTreeFile(root: string, path: string): Promise<string> {
+  const read = await boundedRead(root, path);
+  if ('reason' in read) {
+    if (read.reason === 'outside') throw new Error(`File resolves outside the workspace: ${basename(path)}`);
+    throw new ScopeError('size', `File exceeds 1 MB: ${basename(path)}`);
+  }
+  return read.text;
+}
+
 /** Reads selected work-tree entries under the read limits: 500 documents, 1 MB each. */
 async function readEntries(workspace: WorkspaceIndex, selected: PathClassification[], narrow = '--path or --changed'): Promise<ArtifactSet> {
   if (selected.length > READ_LIMIT) {

@@ -332,6 +332,77 @@ test('BMAD story front matter is compared with the index as the index resolved i
   assert.deepEqual(codes(r, base + 'story-bad.md'), ['invalid:3']);
 });
 
+test('paths with a slash resolve from the workspace root; a roadmap-relative match is named, not used', () => {
+  const root = read({
+    'docs/roadmap.md': '### 1 — One [status: planned]\n- Spec dir: specs/001-a\n### 2 — Two [status: planned]\n- Spec dir: specs/002-b',
+    'specs/001-a/spec.md': '# A\n' + 'x'.repeat(17000),
+    'docs/specs/002-b/spec.md': '# B',
+    'docs/specs/c/spec.md': 'Depends on: specs/002-b',
+  });
+  const one = root.units.find((u) => u.id === 'docs/roadmap.md#1')!;
+  assert.ok(one.evidence.some((s) => s.path === 'specs/001-a/spec.md'));
+  // A merged definition keeps its own problems.
+  assert.deepEqual(codes(root, 'docs/roadmap.md#1'), ['invalid:2']);
+  assert.deepEqual(codes(root, 'docs/roadmap.md#2'), ['ambiguous-path:4', 'unresolved:4']);
+  assert.deepEqual(codes(root, 'docs/specs/c'), ['ambiguous-path:1', 'unresolved:1']);
+  const memory = read({ '.specify/memory/roadmap.md': '### 1 — One [status: planned]\n- Spec dir: specs/001-a', 'specs/001-a/spec.md': '# A' });
+  assert.deepEqual(
+    memory.units.map((u) => u.id),
+    ['.specify/memory/roadmap.md#1'],
+  );
+});
+
+test('every surface reads the same units: in-memory documents and saved files agree', async (t) => {
+  for (const [family, docs] of Object.entries(projects)) {
+    const root = await workspace(docs);
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const shape = (r: { units: { id: string; states: { value: string }[]; links: { target: string }[]; issues: { code: string }[] }[] }) =>
+      r.units.map((u) => [u.id, u.states.map((s) => s.value), u.links.map((l) => l.target), u.issues.map((i) => i.code)]);
+    assert.deepEqual(shape(read(docs)), shape(await readPlanning(root, 'roadmap')), family);
+  }
+});
+
+test('impact over changed features, ignored issue exports and the host focus use one set of rules', async (t) => {
+  const root = await workspace({
+    'a/spec.md': 'FR-001: The system MUST wait 1 second.\nIssues: #4',
+    'b/spec.md': 'Depends on: a',
+    'c/spec.md': '# C',
+    '.gitignore': 'issues.json\n',
+  });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root });
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'base');
+  await writeFile(join(root, 'a/spec.md'), 'FR-001: The system MUST wait 2 seconds.\nIssues: #4');
+  await writeFile(join(root, 'issues.json'), '[\n  {"number": 3, "state": "open"},\n  {"number": 4, "state": "closed"}\n]');
+  const impact = await readPlanning(root, 'impact', { changed: true, base: 'HEAD', issues: true });
+  assert.deepEqual(
+    impact.units.map((u) => u.id),
+    ['a'],
+  );
+  assert.deepEqual(
+    impact.affected.map((a) => a.id),
+    ['a'],
+  );
+  assert.deepEqual(impact.units[0].trackers?.[0], {
+    path: 'a/spec.md',
+    line: 2,
+    number: 4,
+    state: 'closed',
+    snapshot: { path: 'issues.json', line: 3 },
+  });
+  const focused = await readPlanning(root, 'status', { focus: 'b' });
+  assert.deepEqual(
+    focused.units.map((u) => u.id),
+    ['b'],
+  );
+  assert.deepEqual((await readPlanning(root, 'status', { focus: 'b', feature: 'c' })).units.map((u) => u.id), ['c']);
+  await rm(join(root, 'issues.json'));
+  await assert.rejects(readPlanning(root, 'status', { issues: true }), /Expected a local issues.json/);
+  await assert.rejects(readPlanning(root, 'impact', {}), /requires --base/);
+});
+
 test('OpenSpec evidence cites the schema rule and the metadata line', () => {
   const r = read({
     'openspec/changes/a/.openspec.yaml': '# metadata\nschema: lean',

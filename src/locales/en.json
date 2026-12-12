@@ -21,7 +21,7 @@
     "radar": {
       "label": "EPIC dimensions chart. Unknown dimensions have no score marker."
     },
-    "planning": {"title": "Status and planning", "disk": "Reads saved files. Impact compares against the server base or HEAD.", "memory": "Loaded Markdown only.", "status": "Status", "roadmap": "Roadmap", "impact": "Impact"},
+    "planning": {"title": "Status and planning", "disk": "Reads saved files. Impact compares against the server base or HEAD.", "memory": "Reads the loaded documents with the same rules as the CLI. Impact needs saved files.", "status": "Status", "roadmap": "Roadmap", "impact": "Impact"},
     "app": {
       "title": "Specification workbench",
       "connected": "Local workspace connected",

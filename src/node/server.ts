@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
 import { createProposal, applyProposal } from '../core/refine.js';
-import { changedFeatures, changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
+import { changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
@@ -80,14 +80,9 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
           const feature = url.searchParams.get('feature') ?? undefined;
           const changedOnly = url.searchParams.get('changed') === '1';
           checkScopeRequest({feature, changed: changedOnly});
-          if (changedOnly && view === 'impact') {
-            const paths = await changedFeatures(await indexWorkspace(root), preselected.base);
-            if (!paths.length || paths.includes('(root)')) throw Error('Select one changed feature for impact.');
-            send(200, await readPlanning(root, view, {paths, base:preselected.base ?? 'HEAD'}));
-          } else {
-            const base = view === 'impact' ? preselected.base ?? 'HEAD' : changedOnly ? preselected.base : undefined;
-            send(200, await readPlanning(root, view, { feature, changed: changedOnly, base }));
-          }
+          // Impact compares with the session base, or HEAD; the scope rules are readPlanning's, as in the CLI and MCP.
+          const base = view === 'impact' ? preselected.base ?? 'HEAD' : changedOnly ? preselected.base : undefined;
+          send(200, await readPlanning(root, view, { feature, changed: changedOnly, base }));
           return;
         }
         if (req.method === 'GET' && url.pathname === '/api/features') {

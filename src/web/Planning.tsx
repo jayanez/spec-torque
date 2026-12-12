@@ -1,7 +1,8 @@
 import { t } from '../core/i18n.js';
 import { useState } from 'react';
 import { analyze } from '../core/analyze.js';
-import { addDecisions, inventory, planningReport, planningText, type StatusReportV1, type View } from '../core/planning.js';
+import { addDecisions, planningReport, planningText, type StatusReportV1, type View } from '../core/planning.js';
+import { nativeInventory } from '../core/planning-native.js';
 import type { ArtifactSet, Language } from '../core/types.js';
 import { api } from './api.js';
 
@@ -35,7 +36,7 @@ export function Planning({
       let data: StatusReportV1;
       if (disk) data = await api<StatusReportV1>('planning?' + params);
       else {
-        const units = inventory(set.artifacts);
+        const units = nativeInventory(set.artifacts);
         addDecisions(units, (await analyze(set)).decisions);
         data = planningReport(units, view);
       }

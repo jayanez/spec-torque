@@ -104,7 +104,7 @@ export function references(value: unknown): string[] {
     .map((v) => String(v).trim())
     .filter((x) => x && !/^(none|ninguna|ninguno|—|-)$/i.test(x));
 }
-function markdown(a: Artifact, units: Map<string, Unit>) {
+function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<string, string>) {
   const { path, framework, featureId } = a;
   const roadmap = /(^|\/)roadmap\.md$/i.test(path);
   const wp = framework === 'spec-kitty' && workPackage(path);
@@ -175,7 +175,10 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
     if (box && (a.role === 'tasks' || taskSection)) current.tasks.push({ ...s, checked: /x/i.test(box[1]), phase });
     const dir = roadmap && line.match(/^(?:[-*]\s+)?Spec dir:\s*(?:\.\/)?(specs\/[\w.-]+)\/?$/i);
     if (dir) {
-      current.feature = path.replace(/(?:\.specify\/memory\/)?roadmap\.md$/i, '') + dir[1];
+      // Every path with a slash is relative to the workspace root, as `Depends on:` paths are.
+      current.feature = dir[1];
+      const folder = path.replace(/(?:\.specify\/memory\/)?roadmap\.md$/i, '');
+      if (folder) roadmapRelative.set(current.id, folder + dir[1]);
       current.evidence.push(s);
     }
     const tracker = line.match(/^(?:[-*]\s+)?(?:issues?|incidencias?):\s*(.+)$/i);
@@ -208,6 +211,7 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
 }
 export function inventory(artifacts: Artifact[]) {
   const units = new Map<string, Unit>();
+  const roadmapRelative = new Map<string, string>();
   checkScopeSize(artifacts);
   for (const a of artifacts)
     if (
@@ -215,12 +219,15 @@ export function inventory(artifacts: Artifact[]) {
       /\.md$/i.test(a.path) &&
       (a.role !== 'context' || /(?:proposal|upstream|downstream|roadmap)\.md$/i.test(a.path))
     )
-      markdown(a, units);
+      markdown(a, units, roadmapRelative);
   const ids = new Map<string, string>();
   for (const u of units.values()) {
     if (!u.feature) continue;
     const target = units.get(u.feature);
     if (!target || ids.has(u.feature)) {
+      const alternative = roadmapRelative.get(u.id);
+      // A folder that exists only relative to the roadmap is named, not silently used: the root rule holds.
+      if (!target && alternative && units.has(alternative)) issue(u, 'ambiguous-path', u.evidence[1]);
       issue(u, ids.has(u.feature) ? 'duplicate' : 'unresolved', u.evidence[1]);
       continue;
     }
@@ -229,9 +236,13 @@ export function inventory(artifacts: Artifact[]) {
     u.evidence.push(...target.evidence);
     u.states.push(...target.states);
     u.links.push(...target.links);
+    u.issues.push(...target.issues);
     u.trackers = [...(u.trackers ?? []), ...(target.trackers ?? [])];
     u.explicitDependencies ||= target.explicitDependencies;
     u.milestone ??= target.milestone;
+    u.refined ??= target.refined;
+    u.human ||= target.human;
+    u.artifacts ??= target.artifacts;
     units.delete(u.feature);
   }
   for (const u of units.values()) for (const e of u.links) e.target = ids.get(e.target) ?? e.target;
@@ -297,6 +308,13 @@ export function planningReport(
     for (const link of u.links) {
       if (link.kind === 'covers' || link.kind === 'artifact') continue;
       if (!map.has(link.target)) {
+        // A slash path is root-relative; one that would resolve from a folder of the citing document is named as such.
+        const folders = link.path.split('/').slice(0, -1);
+        if (
+          link.target.includes('/') &&
+          folders.some((_, i) => map.has(folders.slice(0, i + 1).join('/') + '/' + link.target))
+        )
+          issue(u, 'ambiguous-path', link);
         issue(u, 'unresolved', link);
         // Keep reverse references to deleted definitions in the base report.
         if (link.kind !== 'requires' && link.kind !== 'upstream') continue;
@@ -481,6 +499,7 @@ export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en
         'requires-cycle': 'ciclo de dependencias',
         'replaces-cycle': 'ciclo de sustituciones',
         unresolved: 'referencia sin resolver en el alcance',
+        'ambiguous-path': 'ruta ambigua: se lee desde la raíz',
         'unrecognized-roadmap': 'formato de hoja de ruta desconocido',
         invalid: 'formato no válido',
         drift: 'fuentes discrepantes',
