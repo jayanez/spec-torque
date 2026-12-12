@@ -1,0 +1,301 @@
+import { stableFiles, type SiteLanguage } from './config.js';
+
+const trustDocs = {
+  privacy: stableFiles + 'docs/privacy.md',
+  rubric: stableFiles + 'docs/rubric.md',
+  offline: stableFiles + 'docs/releases.md#install-from-release-assets',
+};
+
+const en = {
+  skip: 'Skip to content',
+  navigation: 'Main navigation',
+  languages: 'Language',
+  workflowLink: 'Workflow',
+  integrationsLink: 'Integrations',
+  docsLink: 'Docs',
+  description: 'SpecTorque brings traceable specification review to spec-driven development (SDD) before software teams hand work to coding agents.',
+  category: 'Specification review for AI SDLC',
+  headline: 'See where your coding agent would',
+  headlineAccent: 'have to guess.',
+  intro: 'Create and review specs, plans and tasks with evidence your team can verify before an agent starts building.',
+  demoAction: 'Explore the demo',
+  installAction: 'Install SpecTorque',
+  workbenchLabel: 'Sample review',
+  sourceEvidence: 'Source evidence',
+  finding: 'Finding',
+  sourceLink: 'View source on GitHub',
+  metrics: {
+    practices: { title: 'EPIC practices', detail: 'Findings with a path and line' },
+    dimensions: { title: 'Quality dimensions', detail: 'Keep unknowns visible' },
+    engine: { title: 'Local engine', detail: 'Shared by CLI, MCP and integrations' },
+  },
+  demo: {
+    label: 'Guided review',
+    title: 'From vague wording to an explicit decision.',
+    intro: 'Follow a room booking requirement through a real SpecTorque assessment and a reviewed proposal.',
+    steps: ['Inspect the finding', 'Compare the proposal', 'Export the report'],
+    inspectTitle: 'What does “fast” mean here?',
+    inspectDescription: 'The finding points to the exact line. The team still needs to choose the booking operation, its response time and the conditions for measuring it.',
+    original: 'Original requirement',
+    proposed: 'Proposed wording',
+    compareTitle: 'Review what would change.',
+    compareDescription: 'This example proposal passes the preservation guard and keeps the requirement ID and obligation. It records the missing decision so a reviewer can resolve it.',
+    reportTitle: 'Hand off the evidence.',
+    reportDescription: 'This assessment applies the proposed wording to a copy of the fixture. The report keeps the decision open and records the revision and rules used.',
+    decision: 'Open decision',
+    revision: 'Assessment revision',
+    engine: 'Engine',
+    rubric: 'Rubric',
+    markdown: 'Download Markdown',
+    json: 'Download JSON',
+  },
+  workflow: {
+    label: 'From draft to handoff',
+    title: 'Review specifications before they become implementation.',
+    intro: 'Use a repeatable workflow for spec-driven development (SDD) that aligns product, engineering and coding agents.',
+    items: [
+      {
+        title: 'Create or import',
+        description: 'Draft a spec, plan and tasks from guided questions. Start with Markdown, a local workspace or an explicit import from a public GitHub repository.',
+        detail: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec and generic Markdown.',
+      },
+      {
+        title: 'Assess the scope',
+        description: 'Review a feature, a path or branch changes. Inspect EPIC practices, requirement references, open decisions and the evidence behind each finding.',
+        detail: 'One deterministic engine for English and Spanish specifications.',
+      },
+      {
+        title: 'Review and verify',
+        description: 'Compare wording before approval, confirm practices with evidence and inspect which unchanged lines still cite a requirement or task that changed.',
+        detail: 'The preservation guard checks IDs, quantities and obligations. The workbench checks the source revision before writing and supports undo.',
+      },
+      {
+        title: 'Hand off with evidence',
+        description: 'Reassess the revision, revisit session history and share a scoped Markdown or JSON report, a revision badge or an editable ZIP of the artifacts.',
+        detail: 'The exported assessment identifies its engine and rubric versions.',
+      },
+    ],
+    link: 'Read how the engine works',
+  },
+  hosts: {
+    label: 'Integrations',
+    title: 'Fits the tools your team already uses.',
+    intro: 'Choose a local workbench, a terminal workflow or a review surface inside your coding agent or editor.',
+    setup: 'Setup',
+    compatibility: 'Tested versions and platform limits',
+    skills: 'Portable skills for drafting, review and refinement',
+  },
+  trust: {
+    label: 'For software teams',
+    title: 'Know what runs, what changes and who decides.',
+    items: [
+      {
+        title: 'Local by default',
+        description: 'The engine runs locally without an account or telemetry. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request.',
+        link: 'Privacy and data flows',
+        href: trustDocs.privacy,
+      },
+      {
+        title: 'Evidence behind the score',
+        description: 'EPIC findings cite source text. Scores guide review, and confirmed credit records the reviewer and the revision they checked.',
+        link: 'Rubric and scoring',
+        href: trustDocs.rubric,
+      },
+      {
+        title: 'Repeatable installs',
+        description: 'Pin an exact version for pilots and shared tooling. Release assets include offline packages and checksums for controlled environments.',
+        link: 'Offline release assets',
+        href: trustDocs.offline,
+      },
+    ],
+  },
+  install: {
+    label: 'Quick start',
+    title: 'Open your first review.',
+    description: 'Run this from the root of a repository that contains specifications. Then open the local address printed in the terminal.',
+    requirement: 'Requires Node.js 22.20 or newer.',
+    guides: 'See all installation routes',
+    copy: 'Copy command',
+    copied: 'Command copied',
+    copyError: 'Select the command to copy it.',
+    terminal: 'Terminal',
+  },
+  footer: { releases: 'Releases', license: 'Apache 2.0 license', github: 'GitHub' },
+};
+
+const es: typeof en = {
+  skip: 'Saltar al contenido',
+  navigation: 'Navegación principal',
+  languages: 'Idioma',
+  workflowLink: 'Flujo de trabajo',
+  integrationsLink: 'Integraciones',
+  docsLink: 'Guía',
+  description: 'SpecTorque incorpora la revisión de especificaciones con evidencia trazable al desarrollo guiado por especificaciones (SDD) con agentes de programación.',
+  category: 'Revisión de especificaciones para el SDLC con IA',
+  headline: 'Descubre dónde tu agente',
+  headlineAccent: 'tendría que adivinar.',
+  intro: 'Crea y revisa especificaciones, planes y tareas con evidencia que tu equipo puede verificar antes de que un agente empiece a implementar.',
+  demoAction: 'Ver la demo',
+  installAction: 'Instalar SpecTorque',
+  workbenchLabel: 'Ejemplo de revisión',
+  sourceEvidence: 'Evidencia en el documento',
+  finding: 'Hallazgo',
+  sourceLink: 'Ver el documento en GitHub',
+  metrics: {
+    practices: { title: 'Prácticas EPIC', detail: 'Hallazgos con archivo y línea' },
+    dimensions: { title: 'Dimensiones de calidad', detail: 'Las incógnitas siguen visibles' },
+    engine: { title: 'Motor local', detail: 'Compartido por CLI, MCP e integraciones' },
+  },
+  demo: {
+    label: 'Revisión guiada',
+    title: 'De una frase ambigua a una decisión explícita.',
+    intro: 'Sigue un requisito de reserva de salas a través de una evaluación real de SpecTorque y una propuesta de cambio.',
+    steps: ['Inspeccionar el hallazgo', 'Comparar la propuesta', 'Exportar el informe'],
+    inspectTitle: '¿Qué significa «rápido» en este caso?',
+    inspectDescription: 'El hallazgo señala la línea exacta. El equipo aún tiene que elegir qué operación medir, su tiempo de respuesta y en qué condiciones medirlo.',
+    original: 'Requisito original',
+    proposed: 'Texto propuesto',
+    compareTitle: 'Revisa qué cambiaría.',
+    compareDescription: 'El control de preservación valida esta propuesta de ejemplo y conserva el identificador y la obligación. La decisión queda registrada para que una persona pueda resolverla.',
+    reportTitle: 'Entrega la evidencia.',
+    reportDescription: 'La evaluación aplica el texto propuesto a una copia del ejemplo. El informe conserva la decisión pendiente e identifica la revisión y las reglas aplicadas.',
+    decision: 'Decisión pendiente',
+    revision: 'Revisión de la evaluación',
+    engine: 'Motor',
+    rubric: 'Rúbrica',
+    markdown: 'Descargar Markdown',
+    json: 'Descargar JSON',
+  },
+  workflow: {
+    label: 'Del borrador a la entrega',
+    title: 'Revisa las especificaciones antes de implementar.',
+    intro: 'Aplica un flujo repetible de desarrollo guiado por especificaciones (SDD) para alinear a producto, ingeniería y los agentes de programación.',
+    items: [
+      {
+        title: 'Crea o importa',
+        description: 'Genera un borrador de especificación, plan y tareas con preguntas guiadas. Parte de Markdown, un proyecto local o una importación explícita desde un repositorio público de GitHub.',
+        detail: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec y Markdown genérico.',
+      },
+      {
+        title: 'Evalúa el alcance',
+        description: 'Revisa una funcionalidad, una ruta o los cambios en la rama. Inspecciona las prácticas EPIC, las referencias a requisitos y la evidencia de cada hallazgo.',
+        detail: 'Un motor determinista para especificaciones en inglés y español.',
+      },
+      {
+        title: 'Revisa y verifica',
+        description: 'Compara el texto antes de aprobarlo, confirma prácticas con evidencia y comprueba qué líneas intactas aún citan un requisito o una tarea que ha cambiado.',
+        detail: 'El control de preservación comprueba IDs, cantidades y obligaciones. El banco de trabajo verifica la revisión antes de escribir y permite deshacer cambios.',
+      },
+      {
+        title: 'Entrega con evidencia',
+        description: 'Reevalúa la revisión y consulta el historial de la sesión. Comparte un informe Markdown o JSON, una insignia de revisión o un ZIP editable con los documentos del alcance.',
+        detail: 'La evaluación exportada indica las versiones del motor y de la rúbrica.',
+      },
+    ],
+    link: 'Lee cómo funciona el motor',
+  },
+  hosts: {
+    label: 'Integraciones',
+    title: 'Compatible con las herramientas de tu equipo.',
+    intro: 'Usa el banco de trabajo local, la terminal o una vista de revisión en tu agente de programación o editor.',
+    setup: 'Instalación',
+    compatibility: 'Versiones probadas y límites por plataforma',
+    skills: 'Skills portables para redactar, revisar y refinar',
+  },
+  trust: {
+    label: 'Para equipos de desarrollo',
+    title: 'Control sobre lo que se ejecuta, cambia y aprueba.',
+    items: [
+      {
+        title: 'Local por defecto',
+        description: 'El motor se ejecuta en local sin cuenta ni telemetría. Puedes pedir ayuda al modelo de tu agente, usar Ollama en local o configurar una petición explícita a OpenAI.',
+        link: 'Privacidad y flujos de datos',
+        href: trustDocs.privacy,
+      },
+      {
+        title: 'Evidencia detrás de la puntuación',
+        description: 'Los hallazgos EPIC citan el texto original. La puntuación orienta la revisión y las confirmaciones registran quién revisó la evidencia y en qué revisión.',
+        link: 'Rúbrica y puntuación',
+        href: trustDocs.rubric,
+      },
+      {
+        title: 'Instalaciones reproducibles',
+        description: 'Fija una versión exacta para pilotos y herramientas compartidas. Las releases incluyen paquetes para instalar sin conexión y sumas de verificación.',
+        link: 'Paquetes para instalación sin conexión',
+        href: trustDocs.offline,
+      },
+    ],
+  },
+  install: {
+    label: 'Inicio rápido',
+    title: 'Abre tu primera revisión.',
+    description: 'Ejecuta este comando desde la raíz de un repositorio que contenga especificaciones. Abre la dirección local que aparece en la terminal.',
+    requirement: 'Requiere Node.js 22.20 o posterior.',
+    guides: 'Ver todas las opciones de instalación',
+    copy: 'Copiar comando',
+    copied: 'Comando copiado',
+    copyError: 'Selecciona el comando para copiarlo.',
+    terminal: 'Terminal',
+  },
+  footer: { releases: 'Versiones', license: 'Licencia Apache 2.0', github: 'GitHub' },
+};
+
+export const copy = { en, es };
+type Localized = Record<SiteLanguage, string>;
+type Host = { name: string | Localized; description: Localized; doc: string };
+
+export const hosts: Host[] = [
+  {
+    name: { en: 'Workbench & CLI', es: 'Banco de trabajo y CLI' },
+    description: { en: 'Full local workbench in the browser or scoped analysis and reports from the terminal.', es: 'Banco de trabajo local en el navegador o análisis e informes por alcance desde la terminal.' },
+    doc: 'README.md#try-it-in-one-command',
+  },
+  {
+    name: 'Codex',
+    description: { en: 'Bind the project to Codex through MCP and open the inline viewer in Codex Desktop.', es: 'Vincula el proyecto a Codex mediante MCP y abre el visor integrado en Codex Desktop.' },
+    doc: 'integrations/codex/README.md#install-and-bind-a-worktree',
+  },
+  {
+    name: 'Claude Code',
+    description: { en: 'Open /spectorque to inspect evidence and review a proposed change.', es: 'Abre /spectorque para inspeccionar evidencia y revisar una propuesta.' },
+    doc: 'docs/integrations.md#claude-code',
+  },
+  {
+    name: 'VS Code',
+    description: { en: 'Open the SpecTorque workbench from the Command Palette for the active workspace.', es: 'Abre SpecTorque desde la paleta de comandos para revisar el proyecto activo.' },
+    doc: 'docs/integrations.md#vs-code-workbench',
+  },
+  {
+    name: 'OpenCode',
+    description: { en: 'Inspect findings and review changes inside the terminal UI.', es: 'Inspecciona hallazgos y revisa cambios desde la interfaz de la terminal.' },
+    doc: 'docs/integrations.md#opencode',
+  },
+  {
+    name: 'Pi',
+    description: { en: 'Use the in-session widget to browse evidence and preview edits.', es: 'Consulta evidencia y previsualiza cambios con el panel de la sesión.' },
+    doc: 'docs/integrations.md#pi',
+  },
+  {
+    name: 'ThinkRail',
+    description: { en: 'Install the Pi package for local workspace review in ThinkRail.', es: 'Instala el paquete de Pi para revisar el proyecto local desde ThinkRail.' },
+    doc: 'docs/integrations.md#thinkrail',
+  },
+  {
+    name: { en: 'MCP clients', es: 'Clientes MCP' },
+    description: { en: 'Connect seven read-only tools to compatible clients over stdio.', es: 'Conecta siete herramientas de solo lectura por stdio desde clientes compatibles.' },
+    doc: 'docs/integrations.md#mcp-and-skills',
+  },
+  {
+    name: 'Cursor, Windsurf, VSCodium',
+    description: { en: 'Install through Open VSX or a VSIX. Native qualification is pending.', es: 'Instala desde Open VSX o con un VSIX. La validación en estas plataformas está pendiente.' },
+    doc: 'docs/releases.md#install-from-the-marketplaces',
+  },
+];
+
+export const links = {
+  docs: { en: stableFiles + 'README.md#quickstart', es: stableFiles + 'docs/es.md' },
+  engine: { en: stableFiles + 'README.md#how-the-engine-works', es: stableFiles + 'docs/es.md#cómo-funciona-el-motor' },
+  install: { en: stableFiles + 'README.md#install', es: stableFiles + 'docs/es.md#instalación' },
+  compatibility: stableFiles + 'docs/compatibility.md',
+  skills: { en: stableFiles + 'docs/integrations.md#mcp-and-skills', es: stableFiles + 'docs/es.md#skills-portables' },
+};
