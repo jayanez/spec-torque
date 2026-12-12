@@ -47,7 +47,15 @@ export function Planning({
     }
   }
   const available = new Set(set.artifacts.map((a) => a.path));
-  const sources = new Set(report?.units.flatMap((u) => u.evidence.map((s) => s.path)).filter((p) => available.has(p)));
+  const sources = new Set(
+    report?.units
+      .flatMap((u) =>
+        [...u.evidence, ...u.states, ...u.tasks, ...u.links, ...u.issues, ...(u.trackers ?? []), ...(u.artifacts ?? [])].map(
+          (s) => s.path,
+        ),
+      )
+      .filter((p) => available.has(p)),
+  );
   return (
     <details className="planning">
       <summary>{t(language, 'ui.planning.title')}</summary>

@@ -29,7 +29,7 @@ The last command builds seven temporary workspaces from original examples and re
 
 ## Interfaces
 
-`status` lists units, recorded states, document evidence, checkboxes, contradictions and next review actions. `roadmap` adds candidate groups from explicit prerequisites. A group is a topological layer, never a guarantee of safe parallel execution. No group means insufficient information or no eligible work.
+`status` lists units, recorded states, document evidence, checkboxes, contradictions and next review actions. `roadmap` shows document dependency levels from explicit prerequisites. A group is a topological layer, never a guarantee of safe parallel execution. No group means insufficient information or no eligible work.
 
 `impact --base <revision>` reuses `changes` to seed a traversal from changed requirement and task definitions and changed planning files in scope. The JSON includes the source change report. Follow `affected[].via` back to the first changed unit. Changes to implementation code or external trackers alone do not seed this report.
 
@@ -44,7 +44,7 @@ In the workbench, open **Status and planning**. Saved projects read from disk on
 - Roadmap items use headings such as `### 001 — Booking [status: planned]` with optional `Spec dir: specs/001-booking`. Table layouts are reported as unsupported. No roadmap is required.
 - Spec Kitty uses the latest dated lane event with event ID as the tie-breaker. Annotation deltas do not move a WP. A snapshot is compared with the log. This is a read-only projection of lane events, without all native transition guards.
 - BMAD focuses on ticket trees in 7.2.0 and 7.2.1. The index supplies ordering, IDs and explicit prerequisites. Leaf front matter supplies status and refinement. Sibling dependencies and explicit cross-epic IDs resolve within the initiative. Unsupported cross-epic references remain unresolved. Legacy sprint state is flagged and older Markdown remains readable.
-- OpenSpec checks the standard spec-driven artifact set when the change declares it. Custom schemas require review. Kiro's private IDE state is unavailable. Generic prose never establishes global priorities or dates.
+- OpenSpec checks the standard spec-driven artifact set when the change declares it. Project-local version 1 schemas under `openspec/schemas/<name>/schema.yaml` support explicit Markdown filenames and final `*.md` or `**/*.md` patterns. The reader matches paths in scope and checks `requires` without executing instructions. It may read the selected schema outside a narrowed change folder. Missing, cyclic or unsupported schemas require review. One document can match multiple rules, which triggers a shared-evidence warning. The artifact status means file presence, independent of implementation. Kiro's private IDE state is unavailable. Generic prose never establishes global priorities or dates.
 - The workspace index applies its ordinary exclusion, symlink, depth, scope and size rules. Planning also limits document text to 16 million characters, a Markdown line to 16,384 characters, units to 5,000 and combined tasks and links to 30,000.
 - For optional tracker comparison, place an indexed local `issues.json` in the workspace root with a single project's export, e.g. `[{"number":42,"state":"OPEN"}]`. Use `Issues: #42` in the relevant document. Request `--issues` explicitly. It reports discrepancies without contacting or modifying a tracker. A missing row means unknown coverage. Keep private exports out of commits.
 

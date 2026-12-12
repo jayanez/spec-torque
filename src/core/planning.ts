@@ -17,6 +17,12 @@ export interface Unit {
   milestone?: string;
   order?: number;
   explicitDependencies?: boolean;
+  artifacts?: (Source & {
+    id: string;
+    status: 'done' | 'ready' | 'blocked' | 'skipped';
+    requires: string[];
+    missing: string[];
+  })[];
   trackers?: (Source & { number: number; state?: 'open' | 'closed'; snapshot?: Source })[];
   refined?: boolean;
   human?: boolean;
@@ -77,6 +83,7 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
       continue;
     }
     const s = at(i + 1);
+    if (/^\x60.*\x60$/.test(raw)) continue;
     const line = raw.replaceAll('**', '').replaceAll('\x60', '');
     if (roadmap && /^#{1,3} /.test(line)) {
       const row = line.match(/^###\s+([\w.-]+)\s+[—–-]\s+(.+?)\s+\[(?:status|estado):\s*([^\]]+)\]$/i);
@@ -298,14 +305,27 @@ export function planningReport(
     const blocked = deps.find((e) => !complete.has(e.target));
     if (blocked && deps.some((e) => map.get(e.target)?.links.some((l) => l.kind === 'replaced-by')))
       issue(u, 'review-replacement', blocked);
+    // A reference alone does not establish that the dependency is unfinished.
+    const confirmedBlock = deps.find((e) => {
+      const target = map.get(e.target);
+      return (
+        target &&
+        !complete.has(e.target) &&
+        (target.tasks.some((t) => !t.checked) ||
+          target.states.some((s) =>
+            /^(planned|in[-_ ]progress|blocked|pending|pendiente|bloqueado|en curso|backlog)$/i.test(s.value),
+          ))
+      );
+    });
+    const uncertain = blocked && !confirmedBlock;
     const stopped = u.states.some((s) => /^(blocked|bloqueado|bloqueada)$/i.test(s.value));
     const inactive = u.states.some((s) =>
       /^(dropped|cancelled|canceled|parked|deferred|superseded|undecided|needs-info|cancelado|aplazado)$/i.test(s.value),
     );
     u.review =
-      stopped || (blocked && map.has(blocked.target))
+      stopped || confirmedBlock
         ? 'blocked'
-        : u.issues.length || u.human || u.refined === false || inactive
+        : uncertain || u.issues.length || u.human || u.refined === false || inactive
           ? 'review'
           : u.explicitDependencies
             ? 'prerequisites-recorded'
@@ -423,13 +443,14 @@ export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en
         'snapshot-only': 'sin eventos observados',
         'missing-definition': 'sin definición',
         question: 'pregunta pendiente',
+        'shared-artifact': 'un documento satisface varias reglas',
         'custom-schema': 'esquema sin validar',
         'not-observed': 'artefacto sin observar',
         'legacy-bmad': 'BMAD anterior, solo Markdown',
         'inconsistent-dependency': 'prerrequisito pendiente',
       }
     : {};
-  const label = (key: string) => labels[key] ?? key.replaceAll('-', ' ');
+  const label = (key: string) => labels[key] ?? (key === 'shared-artifact' ? 'one document matches several rules' : key.replaceAll('-', ' '));
   if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed)
     lines.push(
       es
@@ -458,6 +479,12 @@ export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en
         phases.set(task.phase, counts);
       }
     for (const [name, n] of phases) lines.push('  ' + name + ' · ' + n.join('/'));
+    for (const a of u.artifacts ?? []) {
+      const state = es
+        ? { done: 'presente', ready: 'pendiente', blocked: 'bloqueado', skipped: 'omitido' }[a.status]
+        : { done: 'present', ready: 'pending', blocked: 'blocked', skipped: 'skipped' }[a.status];
+      lines.push('  ' + a.id + ' · ' + state + (a.missing.length ? ' ← ' + a.missing.join(', ') : '') + ' · ' + location(a));
+    }
     for (const ref of u.trackers ?? [])
       lines.push(
         '  #' +
@@ -470,9 +497,15 @@ export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en
     for (const e of u.links) lines.push('  ' + label(e.kind) + ' → ' + e.target + ' · ' + location(e));
     for (const d of u.issues) lines.push('  ! ' + label(d.code) + ' · ' + location(d));
   }
+  if (report.view === 'roadmap' && report.groups.length)
+    lines.push(
+      es
+        ? 'El orden refleja relaciones declaradas. El paralelismo requiere revisión humana.'
+        : 'Ordering reflects declared links. Parallel work requires human review.',
+    );
   if (report.view === 'roadmap')
     report.groups.forEach((g, i) =>
-      lines.push((es ? 'Grupo teórico ' : 'Candidate group ') + (i + 1) + ' · ' + g.join(', ')),
+      lines.push((es ? 'Nivel de dependencia documental ' : 'Document dependency level ') + (i + 1) + ' · ' + g.join(', ')),
     );
   if (report.changes) {
     lines.push('', (es ? 'Impacto potencial desde ' : 'Potential impact since ') + report.changes.base.commit);

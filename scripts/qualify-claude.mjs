@@ -354,6 +354,8 @@ try {
   }
   const mcpWorkspace = join(scratch, 'mcp-host');
   await cp('fixtures/en-draft/specs', join(mcpWorkspace, 'specs'), { recursive: true });
+  // The isolated MCP fixture is separate from the terminal walkthrough workspaces.
+  await trust(mcpWorkspace);
   const beforeDiscovery = requests.length;
   const hostMcp = (await run(executable, ['--plugin-dir', zip, 'mcp', 'list'], { cwd: mcpWorkspace, env, timeout: 120_000 })).stdout;
   const afterMcpList = requests.length;
