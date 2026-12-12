@@ -7,7 +7,11 @@ import { execFileSync } from 'node:child_process';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import { readPlanning } from '../src/node/planning.js';
 import { nativeInventory } from '../src/core/planning-native.js';
-import { addDecisions, inventory, planningReport, planningText } from '../src/core/planning.js';
+import { addDecisions, inventory, PLANNING_LABELS, planningReport, planningText } from '../src/core/planning.js';
+import { t as translate, type MessageKey } from '../src/core/i18n.js';
+import { statusReportSchema } from '../src/node/schemas.js';
+import { PLANNING_ISSUES, type StatusReportV1 } from '../src/core/types.js';
+import en from '../src/locales/en.json' with { type: 'json' };
 import projects from './fixtures/planning/projects.json' with { type: 'json' };
 
 async function workspace(files: Record<string, string>) {
@@ -18,13 +22,19 @@ async function workspace(files: Record<string, string>) {
   }
   return root;
 }
+/** Every report a test reads must also satisfy the published contract. */
+const valid = <T extends StatusReportV1>(report: T) => {
+  statusReportSchema.parse(JSON.parse(JSON.stringify(report)));
+  return report;
+};
+const plan = async (...args: Parameters<typeof readPlanning>) => valid(await readPlanning(...args));
 const read = (files: Record<string, string>) =>
-  planningReport(nativeInventory(Object.entries(files).map(([p, c]) => classifyArtifact(p, c))), 'roadmap');
+  valid(planningReport(nativeInventory(Object.entries(files).map(([p, c]) => classifyArtifact(p, c))), 'roadmap'));
 for (const [family, docs] of Object.entries(projects))
   test('planning: ' + family, async (t) => {
     const root = await workspace(docs);
     t.after(() => rm(root, { recursive: true, force: true }));
-    const report = await readPlanning(root, 'roadmap');
+    const report = await plan(root, 'roadmap');
     assert.ok(
       report.units.some((u) => u.framework === family),
       JSON.stringify(report),
@@ -89,7 +99,7 @@ test('impact follows explicit references across features and preserves changes',
   git('add', '.');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'base');
   await writeFile(join(root, 'a/spec.md'), 'FR-001: The system MUST wait 2 seconds.');
-  const report = await readPlanning(root, 'impact', { base: 'HEAD' });
+  const report = await plan(root, 'impact', { base: 'HEAD' });
   assert.equal(report.changes?.definitions[0].id, 'FR-001');
   assert.deepEqual(
     report.affected.map((a) => a.id),
@@ -100,9 +110,9 @@ test('external links and oversized inputs', { skip: process.platform === 'win32'
   const root = await workspace({ 'spec.md': '# A' });
   t.after(() => rm(root, { recursive: true, force: true }));
   await symlink('/etc/hosts', join(root, 'roadmap.md'));
-  assert.equal((await readPlanning(root, 'status')).units.length, 1);
+  assert.equal((await plan(root, 'status')).units.length, 1);
   await writeFile(join(root, 'tasks.md'), 'x'.repeat(1000001));
-  await assert.rejects(readPlanning(root, 'status'), /1 MB/);
+  await assert.rejects(plan(root, 'status'), /1 MB/);
 });
 
 test('issue snapshots are explicit, local and never leak unrelated issue fields', async (t) => {
@@ -111,8 +121,8 @@ test('issue snapshots are explicit, local and never leak unrelated issue fields'
     'issues.json': '[{"number":2,"state":"OPEN","title":"private title"}]',
   });
   t.after(() => rm(root, { recursive: true, force: true }));
-  assert.equal((await readPlanning(root, 'status')).units[0].trackers?.[0].state, undefined);
-  const report = await readPlanning(root, 'status', { issues: true });
+  assert.equal((await plan(root, 'status')).units[0].trackers?.[0].state, undefined);
+  const report = await plan(root, 'status', { issues: true });
   assert.equal(report.units[0].trackers?.[0].state, 'open');
   assert.deepEqual(
     report.units[0].issues.map((i) => i.code),
@@ -164,7 +174,7 @@ test('project-local OpenSpec 1 schemas resolve document prerequisites and ignore
   });
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const scope of [{}, { feature: 'openspec/changes/booking' }]) {
-    const report = await readPlanning(root, 'roadmap', scope);
+    const report = await plan(root, 'roadmap', scope);
     assert.equal(report.units.length, 1);
     assert.deepEqual(
       report.units[0].artifacts?.map((a) => a.status),
@@ -175,7 +185,7 @@ test('project-local OpenSpec 1 schemas resolve document prerequisites and ignore
   }
   await mkdir(join(root, 'openspec/changes/booking/checks'));
   await writeFile(join(root, 'openspec/changes/booking/checks/refund.md'), '# Refund');
-  const r = await readPlanning(root, 'status');
+  const r = await plan(root, 'status');
   assert.deepEqual(
     r.units[0].artifacts?.map((a) => a.status),
     ['done', 'done', 'ready'],
@@ -358,7 +368,7 @@ test('every surface reads the same units: in-memory documents and saved files ag
     t.after(() => rm(root, { recursive: true, force: true }));
     const shape = (r: { units: { id: string; states: { value: string }[]; links: { target: string }[]; issues: { code: string }[] }[] }) =>
       r.units.map((u) => [u.id, u.states.map((s) => s.value), u.links.map((l) => l.target), u.issues.map((i) => i.code)]);
-    assert.deepEqual(shape(read(docs)), shape(await readPlanning(root, 'roadmap')), family);
+    assert.deepEqual(shape(read(docs)), shape(await plan(root, 'roadmap')), family);
   }
 });
 
@@ -376,7 +386,7 @@ test('impact over changed features, ignored issue exports and the host focus use
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'base');
   await writeFile(join(root, 'a/spec.md'), 'FR-001: The system MUST wait 2 seconds.\nIssues: #4');
   await writeFile(join(root, 'issues.json'), '[\n  {"number": 3, "state": "open"},\n  {"number": 4, "state": "closed"}\n]');
-  const impact = await readPlanning(root, 'impact', { changed: true, base: 'HEAD', issues: true });
+  const impact = await plan(root, 'impact', { changed: true, base: 'HEAD', issues: true });
   assert.deepEqual(
     impact.units.map((u) => u.id),
     ['a'],
@@ -392,15 +402,15 @@ test('impact over changed features, ignored issue exports and the host focus use
     state: 'closed',
     snapshot: { path: 'issues.json', line: 3 },
   });
-  const focused = await readPlanning(root, 'status', { focus: 'b' });
+  const focused = await plan(root, 'status', { focus: 'b' });
   assert.deepEqual(
     focused.units.map((u) => u.id),
     ['b'],
   );
-  assert.deepEqual((await readPlanning(root, 'status', { focus: 'b', feature: 'c' })).units.map((u) => u.id), ['c']);
+  assert.deepEqual((await plan(root, 'status', { focus: 'b', feature: 'c' })).units.map((u) => u.id), ['c']);
   await rm(join(root, 'issues.json'));
-  await assert.rejects(readPlanning(root, 'status', { issues: true }), /Expected a local issues.json/);
-  await assert.rejects(readPlanning(root, 'impact', {}), /requires --base/);
+  await assert.rejects(plan(root, 'status', { issues: true }), /Expected a local issues.json/);
+  await assert.rejects(plan(root, 'impact', {}), /requires --base/);
 });
 
 test('OpenSpec evidence cites the schema rule and the metadata line', () => {
@@ -418,4 +428,29 @@ test('OpenSpec evidence cites the schema rule and the metadata line', () => {
   assert.deepEqual(codes(r, 'openspec/changes/b'), ['custom-schema:1']);
   const c = read({ 'openspec/changes/c/.openspec.yaml': 'note: x\nschema: [unclosed' });
   assert.deepEqual(codes(c, 'openspec/changes/c/.openspec.yaml'), ['invalid:2']);
+});
+
+test('every planning code has its own label in English and Spanish, and nothing else is labelled', () => {
+  assert.deepEqual(Object.keys(en.planning.label).sort(), [...PLANNING_LABELS].sort());
+  for (const code of PLANNING_LABELS) {
+    // Under node --test a missing key throws, so each call also proves the key exists.
+    const [english, spanish] = (['en', 'es'] as const).map((l) => translate(l, ('planning.label.' + code) as MessageKey));
+    assert.notEqual(english, spanish, code);
+    // A problem is described in English too, as in Spanish, rather than echoed as its code.
+    if ((PLANNING_ISSUES as readonly string[]).includes(code))
+      assert.notEqual(english, code.replaceAll('-', ' '), 'English echoes ' + code);
+  }
+});
+
+test('English and Spanish reports carry the same lines, and untrusted text cannot reorder them', () => {
+  const r = read({
+    'roadmap.md':
+      '### 1 — Pay ‮yaP [status: planned]\n- Milestone: M1\n- Depends on: 2, absent\n### 2 — Ship​ [status: done]\n- [ ] open',
+    'a/tasks.md': '## Phase 1\n- [x] one\n- [ ] two',
+  });
+  const [english, spanish] = (['en', 'es'] as const).map((l) => planningText(r, l).split('\n'));
+  assert.equal(english.length, spanish.length);
+  assert.ok(!/[​‮]/.test(english.join('\n')));
+  assert.ok(english.includes('  ! reference not resolved in scope · roadmap.md:3'));
+  assert.ok(spanish.includes('  ! referencia sin resolver en el alcance · roadmap.md:3'));
 });

@@ -1,53 +1,40 @@
-import type { Artifact, ChangeReport, Framework } from './types.js';
+import type {
+  Artifact,
+  ChangeReport,
+  Framework,
+  Language,
+  PlanningIssue,
+  PlanningRelation,
+  PlanningSource,
+  PlanningUnit,
+  PlanningView,
+  StatusReportV1,
+} from './types.js';
+import { PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW } from './types.js';
 import { byCodePoint, kittyWorkPackage } from './artifacts.js';
 import { fenceStep } from './changes.js';
+import { t, type MessageKey } from './i18n.js';
 
-export type View = 'status' | 'roadmap' | 'impact';
-export type Source = { path: string; line: number };
-type Relation = 'requires' | 'replaced-by' | 'replaces' | 'upstream' | 'downstream' | 'covers' | 'artifact';
-export interface Unit {
-  id: string;
-  framework: Framework;
-  title: string;
-  parent?: string;
-  evidence: Source[];
-  states: (Source & { value: string })[];
-  tasks: (Source & { checked: boolean; phase: string })[];
-  links: (Source & { kind: Relation; target: string })[];
-  feature?: string;
-  milestone?: string;
-  order?: number;
-  explicitDependencies?: boolean;
-  artifacts?: (Source & {
-    id: string;
-    status: 'done' | 'ready' | 'blocked' | 'skipped';
-    requires: string[];
-    missing: string[];
-  })[];
-  trackers?: (Source & { number: number; state?: 'open' | 'closed'; snapshot?: Source })[];
-  refined?: boolean;
-  human?: boolean;
-  issues: (Source & { code: string })[];
-  next?: 'resolve-dependency' | 'clarify' | 'refine' | 'reconcile' | 'review-evidence';
-  review?: 'blocked' | 'review' | 'unknown' | 'prerequisites-recorded';
-}
-export interface StatusReportV1 {
-  schemaVersion: '1.0';
-  view: View;
-  units: Unit[];
-  groups: string[][];
-  affected: { id: string; via?: string; source: Source }[];
-  scope?: { feature?: string; paths?: string[]; changed?: boolean; base?: string };
-  changes?: ChangeReport;
-}
+// The contract lives in types.ts; these names are the planning module's own vocabulary for it.
+export type { StatusReportV1 };
+export type View = PlanningView;
+export type Source = PlanningSource;
+export type Unit = PlanningUnit;
+type Relation = PlanningRelation;
+
 export function unit(id: string, framework: Framework, source: Source): Unit {
   return { id, title: id, framework, evidence: [source], states: [], tasks: [], links: [], issues: [] };
 }
-export function issue(u: Unit, code: string, source: Source) {
+export function issue(u: Unit, code: PlanningIssue, source: Source) {
   u.issues.push({ code, path: source.path, line: source.line });
 }
 /** Records a problem with a whole document on the unit named after its path. */
-export function invalid(units: Map<string, Unit>, a: Pick<Artifact, 'path' | 'framework'>, code = 'invalid', line = 1) {
+export function invalid(
+  units: Map<string, Unit>,
+  a: Pick<Artifact, 'path' | 'framework'>,
+  code: PlanningIssue = 'invalid',
+  line = 1,
+) {
   const s = { path: a.path, line };
   const u = units.get(a.path) ?? unit(a.path, a.framework, s);
   issue(u, code, s);
@@ -347,7 +334,7 @@ export function planningReport(
           next = map.get(edge.target);
         if (!next || edge.kind !== kind) continue;
         if (active.has(next.id)) {
-          issue(u, kind + '-cycle', edge);
+          issue(u, `${kind}-cycle`, edge);
           complete.delete(u.id);
         } else if (!visited.has(next.id)) stack.push({ u: next, i: 0 });
       }
@@ -462,77 +449,37 @@ export function planningReport(
   return { schemaVersion: '1.0', view, units, groups, affected, changes };
 }
 
-export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en') {
-  const es = language === 'es';
-  const lines = [
-    es
-      ? 'Estado documental · Las casillas no acreditan implementación.'
-      : 'Document status · Checkboxes do not verify implementation.',
-  ];
+/** The relations, review states, next steps and problems a planning report names; each has a label in every locale. */
+export const PLANNING_LABELS: readonly string[] = [
+  ...PLANNING_RELATIONS,
+  ...PLANNING_REVIEW,
+  ...PLANNING_NEXT,
+  ...PLANNING_ISSUES,
+];
+// Untrusted titles and IDs must not reorder or hide text: control, bidirectional and zero-width characters are removed.
+const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+
+/** A planning report as plain text in English or Spanish, with the same content in both. */
+export function planningText(report: StatusReportV1, language: Language = 'en') {
+  const text = (key: string, params?: Record<string, string | number>) =>
+    t(language, ('planning.' + key) as MessageKey, params);
+  const label = (code: string) => text('label.' + code);
   const location = (s: Source) => s.path + ':' + s.line;
-  const labels: Record<string, string> = es
-    ? {
-        'resolve-dependency': 'revisar dependencias',
-        clarify: 'aclarar la decisión',
-        refine: 'refinar la definición',
-        reconcile: 'contrastar las fuentes',
-        'review-evidence': 'revisar evidencias',
-        blocked: 'bloqueado',
-        review: 'revisar',
-        unknown: 'sin determinar',
-        'prerequisites-recorded': 'prerrequisitos registrados',
-        'replaced-by': 'sustituido por',
-        'review-replacement': 'revisar sustitución',
-        decision: 'decisión pendiente',
-        requires: 'depende de',
-        replaces: 'sustituye a',
-        artifact: 'artefacto',
-        covers: 'cubre',
-        upstream: 'entrada',
-        downstream: 'salida',
-        'issue-not-observed': 'incidencia sin observar',
-        'issue-open': 'incidencia abierta',
-        'issue-closed': 'incidencia cerrada',
-        'open-tasks': 'estado final con tareas abiertas',
-        conflict: 'estados contradictorios',
-        duplicate: 'identificador duplicado',
-        'requires-cycle': 'ciclo de dependencias',
-        'replaces-cycle': 'ciclo de sustituciones',
-        unresolved: 'referencia sin resolver en el alcance',
-        'ambiguous-path': 'ruta ambigua: se lee desde la raíz',
-        'unrecognized-roadmap': 'formato de hoja de ruta desconocido',
-        invalid: 'formato no válido',
-        drift: 'fuentes discrepantes',
-        'snapshot-only': 'sin eventos observados',
-        'missing-definition': 'sin definición',
-        question: 'pregunta pendiente',
-        'shared-artifact': 'un documento satisface varias reglas',
-        'custom-schema': 'esquema sin validar',
-        'not-observed': 'artefacto sin observar',
-        'legacy-bmad': 'BMAD anterior, solo Markdown',
-        'inconsistent-dependency': 'prerrequisito pendiente',
-      }
-    : {};
-  const label = (key: string) => labels[key] ?? (key === 'shared-artifact' ? 'one document matches several rules' : key.replaceAll('-', ' '));
-  if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed)
-    lines.push(
-      es
-        ? 'Alcance parcial. Pueden faltar referencias externas.'
-        : 'Partial scope. References outside it may be unavailable.',
-    );
-  if (!report.units.length) lines.push(es ? 'Sin elementos en el alcance.' : 'No items in scope.');
+  const lines = [text('header')];
+  if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed) lines.push(text('partialScope'));
+  if (!report.units.length) lines.push(text('empty'));
   for (const u of report.units) {
-    const count = u.tasks.length ? u.tasks.filter((t) => t.checked).length + '/' + u.tasks.length : '?';
+    const checked = u.tasks.length ? u.tasks.filter((task) => task.checked).length + '/' + u.tasks.length : '?';
     lines.push(
       '',
       (u.order ? u.order + ' · ' : '') + u.title + ' [' + u.framework + ']' + (u.milestone ? ' · ' + u.milestone : ''),
       '  ' + u.id + ' · ' + location(u.evidence[0]),
-      '  ' + (es ? 'Casillas marcadas' : 'Checked') + ' ' + count + ' · ' + label(u.review ?? 'unknown'),
+      '  ' + text('checked', { checked }) + ' · ' + label(u.review ?? 'unknown'),
     );
     if (u.next && u.next !== 'review-evidence') lines.push('  → ' + label(u.next));
     if (u.parent) lines.push('  ↳ ' + u.parent);
-    if (u.refined === false) lines.push(es ? '  Pendiente de refinamiento' : '  Needs refinement');
-    if (u.human) lines.push(es ? '  Requiere intervención humana' : '  Human intervention requested');
+    if (u.refined === false) lines.push('  ' + text('needsRefinement'));
+    if (u.human) lines.push('  ' + text('human'));
     const phases = new Map<string, number[]>();
     for (const task of u.tasks)
       if (task.phase) {
@@ -542,12 +489,16 @@ export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en
         phases.set(task.phase, counts);
       }
     for (const [name, n] of phases) lines.push('  ' + name + ' · ' + n.join('/'));
-    for (const a of u.artifacts ?? []) {
-      const state = es
-        ? { done: 'presente', ready: 'pendiente', blocked: 'bloqueado', skipped: 'omitido' }[a.status]
-        : { done: 'present', ready: 'pending', blocked: 'blocked', skipped: 'skipped' }[a.status];
-      lines.push('  ' + a.id + ' · ' + state + (a.missing.length ? ' ← ' + a.missing.join(', ') : '') + ' · ' + location(a));
-    }
+    for (const a of u.artifacts ?? [])
+      lines.push(
+        '  ' +
+          a.id +
+          ' · ' +
+          text('artifact.' + a.status) +
+          (a.missing.length ? ' ← ' + a.missing.join(', ') : '') +
+          ' · ' +
+          location(a),
+      );
     for (const ref of u.trackers ?? [])
       lines.push(
         '  #' +
@@ -560,21 +511,15 @@ export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en
     for (const e of u.links) lines.push('  ' + label(e.kind) + ' → ' + e.target + ' · ' + location(e));
     for (const d of u.issues) lines.push('  ! ' + label(d.code) + ' · ' + location(d));
   }
-  if (report.view === 'roadmap' && report.groups.length)
-    lines.push(
-      es
-        ? 'El orden refleja relaciones declaradas. El paralelismo requiere revisión humana.'
-        : 'Ordering reflects declared links. Parallel work requires human review.',
-    );
-  if (report.view === 'roadmap')
-    report.groups.forEach((g, i) =>
-      lines.push((es ? 'Nivel de dependencia documental ' : 'Document dependency level ') + (i + 1) + ' · ' + g.join(', ')),
-    );
+  if (report.view === 'roadmap') {
+    if (report.groups.length) lines.push(text('ordering'));
+    report.groups.forEach((g, i) => lines.push(text('level', { level: i + 1, units: g.join(', ') })));
+  }
   if (report.changes) {
-    lines.push('', (es ? 'Impacto potencial desde ' : 'Potential impact since ') + report.changes.base.commit);
+    lines.push('', text('impactSince', { commit: report.changes.base.commit }));
     for (const a of report.affected) lines.push('  ' + a.id + (a.via ? ' ← ' + a.via : '') + ' · ' + location(a.source));
     for (const c of report.changes.checks) lines.push('  ' + location(c) + ' · ' + c.cites.map((x) => x.id).join(', '));
     if (report.changes.limit) lines.push(report.changes.limit);
   }
-  return lines.join('\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
+  return lines.join('\n').replace(UNSAFE, '');
 }
