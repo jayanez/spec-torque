@@ -1,3 +1,4 @@
+import { inspectChange, localSchema, changeDocument } from './open-planning.js';
 import { analyze } from '../core/analyze.js';
 import { isSpecCandidate } from '../core/artifacts.js';
 import { parse as yaml } from 'yaml';
@@ -11,6 +12,8 @@ const tickets = /(?:^|\/)(?:program|initiative|epic)-[^/]+\/tickets\/tickets\.to
 function extra(p: string) {
   return (
     tickets.test(p) ||
+    localSchema.test(p) ||
+    changeDocument.test(p) ||
     /(?:^|\/)(?:roadmap\.md|\.spec\/(?:upstream|downstream)\.md|kitty-specs\/[^/]+\/status\.(?:events\.jsonl|json)|openspec\/changes\/[^/]+\/\.openspec\.yaml|_bmad-output\/implementation-artifacts\/sprint-status\.yaml|\.kiro\/specs\/[^/]+\/(?:bugfix|behavior)\.md)$/i.test(
       p,
     ) ||
@@ -114,7 +117,9 @@ function events(a: Artifact, map: Units) {
   }
 }
 export function nativeInventory(files: Artifact[]) {
-  const active = files.filter((a) => !a.archived && a.role !== 'instructions');
+  const active = files.filter(
+    (a) => !a.archived && a.role !== 'instructions' && !/(?:^|\/)openspec\/schemas\/[^/]+\/templates\//.test(a.path),
+  );
   const map = inventory(active.filter((a) => !a.path.match(/\/tickets\/(?:story|bug|spike)-[^/]+\.md$/)));
   const aliases = new Map<string, string>();
   active.sort((a, b) => Number(a.path.endsWith('/status.json')) - Number(b.path.endsWith('/status.json')));
@@ -152,19 +157,7 @@ export function nativeInventory(files: Artifact[]) {
         const s = { path: a.path, line: 1 },
           u = map.get(a.featureId) ?? unit(a.featureId, 'openspec', s);
         map.set(u.id, u);
-        if (meta.schema !== 'spec-driven') {
-          issue(u, 'custom-schema', s);
-          continue;
-        }
-        const paths = active.filter((f) => f.featureId === u.id).map((f) => f.path.slice(u.id.length + 1));
-        for (const required of ['proposal.md', 'design.md', ...(meta.skip_specs === true ? [] : ['specs/']), 'tasks.md']) {
-          if (
-            !paths.some((p) => (required === 'specs/' ? p.startsWith(required) && p.endsWith('/spec.md') : p === required))
-          ) {
-            u.links.push({ ...s, kind: 'artifact', target: u.id + '/' + required });
-            issue(u, 'not-observed', s);
-          }
-        }
+        inspectChange(u, meta, a, active);
       }
     } catch {
       invalid(map, a);
@@ -239,12 +232,31 @@ export async function readPlanning(
     snapshot = (await readScope(index, { paths: ['issues.json'], outside: false })).artifacts[0];
     index.entries = index.entries.filter((e) => e.path !== 'issues.json');
   }
-  index.entries = index.entries.filter((e) => !e.archived && e.role !== 'instructions');
+  index.entries = index.entries.filter(
+    (e) => !e.archived && e.role !== 'instructions' && !/(?:^|\/)openspec\/schemas\/[^/]+\/templates\//.test(e.path),
+  );
   const { artifacts } = await readScope(index, {
     ...options,
     base: options.changed ? options.base : undefined,
     outside: false,
   });
+  // A scoped change may reference its project-local schema outside the change folder.
+  const allowed = new Set(index.entries.filter((e) => localSchema.test(e.path)).map((e) => e.path));
+  const additional = new Set<string>();
+  for (const a of artifacts.filter((a) => a.path.endsWith('/.openspec.yaml'))) {
+    try {
+      const meta = parseYaml(a.content);
+      if (!object(meta) || typeof meta.schema !== 'string' || !/^[-\w]+$/.test(meta.schema)) continue;
+      const path = a.path.replace(/changes\/[^/]+\/\.openspec\.yaml$/, 'schemas/' + meta.schema + '/schema.yaml');
+      if (allowed.has(path) && !artifacts.some((f) => f.path === path)) additional.add(path);
+    } catch {
+      /* The format reader reports malformed metadata. */
+    }
+  }
+  if (additional.size) {
+    if (additional.size + artifacts.length > 500) throw Error('Planning scope too large.');
+    artifacts.push(...(await readScope(index, { paths: [...additional], outside: false })).artifacts);
+  }
   const changes =
     view === 'impact' ? await readChanges(await indexWorkspace(root), { ...options, base: options.base! }) : undefined;
   if (artifacts.reduce((n, a) => n + a.content.length, 0) > 16_000_000) throw Error('Planning scope too large.');

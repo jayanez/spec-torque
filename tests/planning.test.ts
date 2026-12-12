@@ -145,3 +145,61 @@ test('BMAD cross-epic IDs resolve within the initiative, independently of discov
   });
   assert.equal(r.units.find((u) => u.id.endsWith('epic-second#1'))?.links[0].target, base + 'epic-first#2');
 });
+
+test('a prerequisite without evidence of progress is a question, not a blocking fact', () => {
+  const report = read({ 'one/spec.md': '# A', 'two/spec.md': 'Depends on: one' });
+  assert.equal(report.units.find((u) => u.id === 'two')?.review, 'review');
+  assert.deepEqual(report.groups, []);
+});
+
+test('project-local OpenSpec 1 schemas resolve document prerequisites and ignore templates', async (t) => {
+  const root = await workspace({
+    'openspec/schemas/lean/schema.yaml':
+      'name: lean\nversion: 1\nartifacts:\n  - {id: brief, generates: brief.md, requires: []}\n  - {id: checks, generates: "checks/**/*.md", requires: [brief]}\n  - {id: tasks, generates: tasks.md, requires: [checks]}',
+    'openspec/schemas/lean/templates/tasks.md': '- [x] hidden',
+    'openspec/changes/booking/.openspec.yaml': 'schema: lean',
+    'openspec/changes/booking/brief.md': '# Goal',
+    'openspec/changes/booking/spec.md': '# Booking',
+  });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const scope of [{}, { feature: 'openspec/changes/booking' }]) {
+    const report = await readPlanning(root, 'roadmap', scope);
+    assert.equal(report.units.length, 1);
+    assert.deepEqual(
+      report.units[0].artifacts?.map((a) => a.status),
+      ['done', 'ready', 'blocked'],
+    );
+    assert.deepEqual(report.units[0].artifacts?.[2].missing, ['checks']);
+    assert.equal(report.units[0].tasks.length, 0);
+  }
+  await mkdir(join(root, 'openspec/changes/booking/checks'));
+  await writeFile(join(root, 'openspec/changes/booking/checks/refund.md'), '# Refund');
+  const r = await readPlanning(root, 'status');
+  assert.deepEqual(
+    r.units[0].artifacts?.map((a) => a.status),
+    ['done', 'done', 'ready'],
+  );
+});
+
+test('unsupported and cyclic OpenSpec schemas stay unverified', () => {
+  for (const artifact of ['{id: a, generates: ../outside.md, requires: []}', '{id: a, generates: a.md, requires: [a]}']) {
+    const r = read({
+      'openspec/changes/book/.openspec.yaml': 'schema: lean',
+      'openspec/schemas/lean/schema.yaml': 'name: lean\nversion: 1\nartifacts:\n  - ' + artifact,
+    });
+    assert.equal(r.units[0].issues[0].code, 'custom-schema');
+    assert.equal(r.units[0].artifacts, undefined);
+  }
+});
+
+test('OpenSpec shared evidence stays present for both rules and prompts review', () => {
+  const report = read({
+    'openspec/schemas/lean/schema.yaml':
+      'name: lean\nversion: 1\nartifacts:\n  - {id: brief, generates: brief.md, requires: []}\n  - {id: checks, generates: "**/*.md", requires: [brief]}',
+    'openspec/changes/booking/.openspec.yaml': 'schema: lean',
+    'openspec/changes/booking/brief.md': '# Only document',
+  });
+  assert.deepEqual(report.units[0].artifacts?.map(a => a.status), ['done', 'done']);
+  assert.equal(report.units[0].issues[0].code, 'shared-artifact');
+  assert.match(planningText(report,'es'), /un documento satisface varias reglas/);
+});
