@@ -1,4 +1,4 @@
-import { Planning } from "./Planning.js";
+import { Planning } from './Planning.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { analyze, applyProposal, badgeSvg, clarifyE12, markdownReport, presentation } from '../core.js';
 import { creditFor, type Confirmation, type Credit } from '../core/confirmation.js';

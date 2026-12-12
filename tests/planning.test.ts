@@ -445,12 +445,12 @@ test('every planning code has its own label in English and Spanish, and nothing 
 test('English and Spanish reports carry the same lines, and untrusted text cannot reorder them', () => {
   const r = read({
     'roadmap.md':
-      '### 1 — Pay ‮yaP [status: planned]\n- Milestone: M1\n- Depends on: 2, absent\n### 2 — Ship​ [status: done]\n- [ ] open',
+      '### 1 — Pay \u202eyaP [status: planned]\n- Milestone: M1\n- Depends on: 2, absent\n### 2 — Ship\u200b [status: done]\n- [ ] open',
     'a/tasks.md': '## Phase 1\n- [x] one\n- [ ] two',
   });
   const [english, spanish] = (['en', 'es'] as const).map((l) => planningText(r, l).split('\n'));
   assert.equal(english.length, spanish.length);
-  assert.ok(!/[​‮]/.test(english.join('\n')));
+  assert.ok(!/[\u200b\u202e]/.test(english.join('\n')));
   assert.ok(english.includes('  ! reference not resolved in scope · roadmap.md:3'));
   assert.ok(spanish.includes('  ! referencia sin resolver en el alcance · roadmap.md:3'));
 });

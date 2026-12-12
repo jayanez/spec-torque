@@ -80,6 +80,10 @@
 
 .planning { margin-block: .6rem; padding: .65rem; border: 1px solid currentColor; border-radius: .5rem; min-width: 0 }
 .planning summary { cursor: pointer; font-weight: 600 }
+.planning-title { display: inline; font-size: inherit; margin: 0 }
+.planning-units { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .5rem }
+.planning-units li { border-top: 1px dashed currentColor; padding-top: .4rem; min-width: 0 }
+.planning-source { margin: .2rem .3rem 0 0; font-size: .8rem }
 .planning-actions { display: flex; flex-wrap: wrap; gap: .4rem }
 .planning pre, .planning button { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100% }
 .planning pre { max-height: 45vh; overflow: auto; font-size: .85rem }

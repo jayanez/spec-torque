@@ -457,25 +457,29 @@ export const PLANNING_LABELS: readonly string[] = [
   ...PLANNING_ISSUES,
 ];
 // Untrusted titles and IDs must not reorder or hide text: control, bidirectional and zero-width characters are removed.
-const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
 
-/** A planning report as plain text in English or Spanish, with the same content in both. */
-export function planningText(report: StatusReportV1, language: Language = 'en') {
+/** A planning report's text in English or Spanish, grouped as the workbench lists it: header, one block per unit, footer. */
+export interface PlanningBlocks {
+  header: string[];
+  units: { id: string; lines: string[] }[];
+  footer: string[];
+}
+export function planningBlocks(report: StatusReportV1, language: Language = 'en'): PlanningBlocks {
   const text = (key: string, params?: Record<string, string | number>) =>
     t(language, ('planning.' + key) as MessageKey, params);
   const label = (code: string) => text('label.' + code);
   const location = (s: Source) => s.path + ':' + s.line;
-  const lines = [text('header')];
-  if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed) lines.push(text('partialScope'));
-  if (!report.units.length) lines.push(text('empty'));
-  for (const u of report.units) {
+  const header = [text('header')];
+  if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed) header.push(text('partialScope'));
+  if (!report.units.length) header.push(text('empty'));
+  const units = report.units.map((u) => {
     const checked = u.tasks.length ? u.tasks.filter((task) => task.checked).length + '/' + u.tasks.length : '?';
-    lines.push(
-      '',
+    const lines = [
       (u.order ? u.order + ' · ' : '') + u.title + ' [' + u.framework + ']' + (u.milestone ? ' · ' + u.milestone : ''),
       '  ' + u.id + ' · ' + location(u.evidence[0]),
       '  ' + text('checked', { checked }) + ' · ' + label(u.review ?? 'unknown'),
-    );
+    ];
     if (u.next && u.next !== 'review-evidence') lines.push('  → ' + label(u.next));
     if (u.parent) lines.push('  ↳ ' + u.parent);
     if (u.refined === false) lines.push('  ' + text('needsRefinement'));
@@ -491,35 +495,38 @@ export function planningText(report: StatusReportV1, language: Language = 'en') 
     for (const [name, n] of phases) lines.push('  ' + name + ' · ' + n.join('/'));
     for (const a of u.artifacts ?? [])
       lines.push(
-        '  ' +
-          a.id +
-          ' · ' +
-          text('artifact.' + a.status) +
-          (a.missing.length ? ' ← ' + a.missing.join(', ') : '') +
-          ' · ' +
-          location(a),
+        '  ' + a.id + ' · ' + text('artifact.' + a.status) + (a.missing.length ? ' ← ' + a.missing.join(', ') : '') + ' · ' + location(a),
       );
     for (const ref of u.trackers ?? [])
       lines.push(
-        '  #' +
-          ref.number +
-          ' · ' +
-          location(ref) +
-          (ref.snapshot ? ' · ' + (ref.state ?? '?') + ' · ' + location(ref.snapshot) : ''),
+        '  #' + ref.number + ' · ' + location(ref) + (ref.snapshot ? ' · ' + (ref.state ?? '?') + ' · ' + location(ref.snapshot) : ''),
       );
     for (const s of u.states) lines.push('  ' + s.value + ' · ' + location(s));
     for (const e of u.links) lines.push('  ' + label(e.kind) + ' → ' + e.target + ' · ' + location(e));
     for (const d of u.issues) lines.push('  ! ' + label(d.code) + ' · ' + location(d));
-  }
+    return { id: u.id, lines };
+  });
+  const footer: string[] = [];
   if (report.view === 'roadmap') {
-    if (report.groups.length) lines.push(text('ordering'));
-    report.groups.forEach((g, i) => lines.push(text('level', { level: i + 1, units: g.join(', ') })));
+    if (report.groups.length) footer.push(text('ordering'));
+    report.groups.forEach((g, i) => footer.push(text('level', { level: i + 1, units: g.join(', ') })));
   }
   if (report.changes) {
-    lines.push('', text('impactSince', { commit: report.changes.base.commit }));
-    for (const a of report.affected) lines.push('  ' + a.id + (a.via ? ' ← ' + a.via : '') + ' · ' + location(a.source));
-    for (const c of report.changes.checks) lines.push('  ' + location(c) + ' · ' + c.cites.map((x) => x.id).join(', '));
-    if (report.changes.limit) lines.push(report.changes.limit);
+    footer.push('', text('impactSince', { commit: report.changes.base.commit }));
+    for (const a of report.affected) footer.push('  ' + a.id + (a.via ? ' ← ' + a.via : '') + ' · ' + location(a.source));
+    for (const c of report.changes.checks) footer.push('  ' + location(c) + ' · ' + c.cites.map((x) => x.id).join(', '));
+    if (report.changes.limit) footer.push(report.changes.limit);
   }
-  return lines.join('\n').replace(UNSAFE, '');
+  const clean = (lines: string[]) => lines.map((l) => l.replace(UNSAFE, ''));
+  return {
+    header: clean(header),
+    units: units.map((b) => ({ id: b.id.replace(UNSAFE, ''), lines: clean(b.lines) })),
+    footer: clean(footer),
+  };
+}
+
+/** A planning report as plain text in English or Spanish, with the same content in both. */
+export function planningText(report: StatusReportV1, language: Language = 'en') {
+  const { header, units, footer } = planningBlocks(report, language);
+  return [...header, ...units.flatMap((b) => ['', ...b.lines]), ...footer].join('\n');
 }
