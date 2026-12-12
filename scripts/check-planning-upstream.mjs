@@ -1,7 +1,7 @@
 // Download data only. No upstream scripts, no updates to local pins.
 import assert from 'node:assert/strict';
 import { classifyArtifact } from '../src/core/artifacts.ts';
-import { nativeInventory } from '../src/node/planning.ts';
+import { nativeInventory } from '../src/core/planning-native.ts';
 import { planningReport } from '../src/core/planning.ts';
 
 const current = process.argv.includes('--current');

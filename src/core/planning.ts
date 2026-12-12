@@ -1,5 +1,5 @@
 import type { Artifact, ChangeReport, Framework } from './types.js';
-import { byCodePoint } from './artifacts.js';
+import { byCodePoint, kittyWorkPackage } from './artifacts.js';
 import { fenceStep } from './changes.js';
 
 export type View = 'status' | 'roadmap' | 'impact';
@@ -90,6 +90,15 @@ const FIELDS: Record<string, 'status' | 'milestone' | 'requires' | 'replaces' | 
   downstream: 'downstream',
 };
 const fieldPattern = new RegExp('^(?:[-*]\\s+)?(' + Object.keys(FIELDS).join('|') + '):\\s*(.+)$', 'i');
+/** The work package a Spec Kitty task file defines (`tasks/WP01-name.md`, `tasks/wp01.md`), by the classifier's rule. */
+export const workPackage = (path: string) => kittyWorkPackage.exec(path)?.[1].toUpperCase();
+/** The 1-based line of the first line matching `pattern`, or 1 when none does. */
+export const lineOf = (content: string, pattern: RegExp) => content.split('\n').findIndex((l) => pattern.test(l)) + 1 || 1;
+const MAX_LINE = 16384;
+const MAX_SCOPE = 16_000_000;
+export function checkScopeSize(artifacts: Pick<Artifact, 'content'>[]) {
+  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > MAX_SCOPE) throw Error('Planning scope too large.');
+}
 export function references(value: unknown): string[] {
   return (Array.isArray(value) ? value : String(value ?? '').split(/[,;]/))
     .map((v) => String(v).trim())
@@ -98,7 +107,7 @@ export function references(value: unknown): string[] {
 function markdown(a: Artifact, units: Map<string, Unit>) {
   const { path, framework, featureId } = a;
   const roadmap = /(^|\/)roadmap\.md$/i.test(path);
-  const wp = framework === 'spec-kitty' && path.match(/\/tasks\/(WP\d+)\b/i)?.[1];
+  const wp = framework === 'spec-kitty' && workPackage(path);
   const id = wp ? featureId + '#' + wp : featureId;
   const at = (line: number) => ({ path, line });
   let current = units.get(id);
@@ -115,9 +124,15 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
     taskSection = false,
     order = 0;
   const lines = a.content.split(/\r?\n/);
+  // An unreadable document invalidates its own unit, never the rest of the scope.
+  const long = lines.findIndex((l) => l.length > MAX_LINE);
+  if (long >= 0) {
+    if (current) issue(current, 'invalid', at(long + 1));
+    else invalid(units, a, 'invalid', long + 1);
+    return;
+  }
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
-    if (raw.length > 16384) throw Error('Planning line exceeds 16384 characters.');
     const step = fenceStep(fence, lines[i]);
     fence = step.fence;
     if (step.fenced) continue;
@@ -131,7 +146,10 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
         if (line.startsWith('### ')) invalid(units, a, 'unrecognized-roadmap', s.line);
         continue;
       }
-      if (order >= 5000) throw Error('Planning scope too large.');
+      if (order >= 5000) {
+        invalid(units, a, 'invalid', s.line);
+        break;
+      }
       const key = path + '#' + row[1];
       current = units.get(key);
       if (current) {
@@ -176,7 +194,11 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
       if (kind === 'requires') current.explicitDependencies = true;
       for (const ref of references(value.replace(/^\[|\]$/g, ''))) {
         const target =
-          roadmap && !ref.includes('/') ? path + '#' + ref : wp && /^WP\d+$/.test(ref) ? featureId + '#' + ref : ref;
+          roadmap && !ref.includes('/')
+            ? path + '#' + ref
+            : wp && /^WP\d+$/i.test(ref)
+              ? featureId + '#' + ref.toUpperCase()
+              : ref;
         current.links.push({ ...s, kind, target });
       }
     }
@@ -186,7 +208,7 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
 }
 export function inventory(artifacts: Artifact[]) {
   const units = new Map<string, Unit>();
-  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > 16_000_000) throw Error('Planning scope too large.');
+  checkScopeSize(artifacts);
   for (const a of artifacts)
     if (
       isPlanningFile(a) &&
@@ -216,11 +238,25 @@ export function inventory(artifacts: Artifact[]) {
   return units;
 }
 
+/**
+ * A decision belongs to the unit whose evidence in that document starts closest above it, so a decision under one
+ * roadmap item is never credited to the next. A decision above every item stays visible on the document itself.
+ */
 export function addDecisions(map: Map<string, Unit>, decisions: Source[]) {
-  const owners = new Map([...map.values()].flatMap((u) => u.evidence.map((s) => [s.path, u] as const)));
+  const starts = new Map<string, { line: number; u: Unit }[]>();
+  for (const u of map.values())
+    for (const s of u.evidence) {
+      const list = starts.get(s.path) ?? [];
+      list.push({ line: s.line, u });
+      starts.set(s.path, list);
+    }
   for (const decision of decisions) {
-    const owner = owners.get(decision.path);
-    if (owner) issue(owner, 'decision', decision);
+    const list = starts.get(decision.path);
+    if (!list) continue;
+    let owner: { line: number; u: Unit } | undefined;
+    for (const e of list) if (e.line <= decision.line && (!owner || e.line > owner.line)) owner = e;
+    if (owner) issue(owner.u, 'decision', decision);
+    else invalid(map, { path: decision.path, framework: list[0].u.framework }, 'decision', decision.line);
   }
 }
 

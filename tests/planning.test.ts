@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { classifyArtifact } from '../src/core/artifacts.js';
-import { nativeInventory, readPlanning } from '../src/node/planning.js';
-import { inventory, planningReport, planningText } from '../src/core/planning.js';
+import { readPlanning } from '../src/node/planning.js';
+import { nativeInventory } from '../src/core/planning-native.js';
+import { addDecisions, inventory, planningReport, planningText } from '../src/core/planning.js';
 import projects from './fixtures/planning/projects.json' with { type: 'json' };
 
 async function workspace(files: Record<string, string>) {
@@ -250,4 +251,100 @@ test('Spanish supersession fields mirror the English ones', () => {
   const kinds = (id: string) => r.units.find((u) => u.id === id)!.links.map((l) => l.kind);
   assert.deepEqual(kinds('roadmap.md#1'), ['replaced-by']);
   assert.deepEqual(kinds('roadmap.md#2'), ['replaces', 'replaces']);
+});
+
+const codes = (r: { units: { id: string; issues: { code: string; line: number }[] }[] }, id: string) =>
+  r.units.find((u) => u.id === id)?.issues.map((i) => i.code + ':' + i.line);
+
+test('an unreadable document invalidates its own unit, never the rest of the scope', () => {
+  const r = read({
+    'a/spec.md': 'Status: done',
+    'b/spec.md': '# B\n' + 'x'.repeat(17000),
+    'roadmap.md': '### 1 — One [status: planned]\n' + 'y'.repeat(17000),
+  });
+  assert.deepEqual(codes(r, 'a'), []);
+  assert.deepEqual(codes(r, 'b'), ['invalid:2']);
+  assert.deepEqual(codes(r, 'roadmap.md'), ['invalid:2']);
+  assert.equal(r.units.find((u) => u.id === 'b')?.review, 'review');
+});
+
+test('a decision belongs to the roadmap item it is written under', () => {
+  const units = inventory([
+    classifyArtifact('roadmap.md', 'Intro\n### S1 — One [status: planned]\nTBD\n### S2 — Two [status: planned]\n'),
+  ]);
+  addDecisions(units, [
+    { path: 'roadmap.md', line: 3 },
+    { path: 'roadmap.md', line: 1 },
+  ]);
+  const r = planningReport(units, 'status');
+  assert.deepEqual(codes(r, 'roadmap.md#S1'), ['decision:3']);
+  assert.deepEqual(codes(r, 'roadmap.md#S2'), []);
+  assert.deepEqual(codes(r, 'roadmap.md'), ['decision:1']);
+});
+
+test('format readers accept valid variants and cite the line of each problem', () => {
+  const kitty = 'kitty-specs/f/';
+  const r = read({
+    [kitty + 'spec.md']: '# F',
+    [kitty + 'tasks/WP01-setup.md']: '---\nwork_package_id: WP01\ndependencies: []\n---\n- [ ] a',
+    [kitty + 'tasks/wp02.md']: '---\ntitle: Two\ndependencies: [wp01]\n---\n- [ ] b',
+    [kitty + 'tasks/WP03-broken.md']: '---\ntitle: Three\ndependencies: a: b\n---\n',
+    [kitty + 'tasks/WP04_notes.md']: '---\ntitle: Not a work package file\n---\n',
+    [kitty + 'status.json']: '{\n  "work_packages": {\n    "WP01": {"lane": "done"},\n    "WP09": "planned"\n  }\n}',
+    [kitty + 'status.events.jsonl']:
+      '{"wp_id":"WP01","at":"2026-01-01T00:00:00Z","event_id":"e1","to_lane":"planned"}',
+    'epic-x/tickets/tickets.toml': 'schema = 1\n[[ entry ]]\nid = 1\ntitle = "Spaced header"\n',
+    'epic-y/tickets/tickets.toml': 'schema = 1\n[[entry]]\nid = 1\n[[entry]]\nid = = 2\n',
+  });
+  const feature = kitty.slice(0, -1);
+  assert.deepEqual(
+    r.units.filter((u) => u.id.startsWith(feature)).map((u) => u.id),
+    [feature, kitty + 'status.json', kitty + 'tasks/WP03-broken.md', feature + '#WP01', feature + '#WP02', feature + '#WP03'],
+  );
+  assert.equal(r.units.find((u) => u.id === feature + '#WP02')?.links[0].target, feature + '#WP01');
+  assert.deepEqual(codes(r, kitty + 'tasks/WP03-broken.md'), ['invalid:3']);
+  assert.deepEqual(codes(r, feature + '#WP01'), ['drift:3']);
+  assert.deepEqual(codes(r, kitty + 'status.json'), ['snapshot-only:4']);
+  assert.equal(r.units.find((u) => u.id === 'epic-x#1')?.title, 'Spaced header');
+  assert.deepEqual(codes(r, 'epic-y/tickets/tickets.toml'), ['invalid:5']);
+});
+
+test('BMAD story front matter is compared with the index as the index resolved it', () => {
+  const base = '_bmad-output/initiative-a/tickets/epic-pay/tickets/';
+  const r = read({
+    [base + 'tickets.toml']: '[[entry]]\nid = 1\nhitl = false\nafter = ["epic-ship", "2"]\n[[entry]]\nid = 2\n',
+    [base + 'story-one.md']: '---\nid: 1\nstatus: blocked\nrefined: false\nhitl: true\nafter: [epic-ship, 2]\n---\n# One',
+    [base + 'story-two.md']: '---\nid: 2\nafter: [1]\nunknown: true\n---\n# Two',
+    [base + 'story-ghost.md']: '---\ntitle: Ghost\nid: 9\n---\n',
+    [base + 'story-bad.md']: '---\nid: [\n---\n',
+  });
+  const one = r.units.find((u) => u.id === base.slice(0, -'/tickets/'.length) + '#1')!;
+  assert.equal(one.refined, false);
+  assert.equal(one.human, true);
+  assert.equal(one.states[0].line, 3);
+  // epic-ship is outside the scope, so it stays unresolved; the story and the index agree, so there is no drift.
+  assert.deepEqual(
+    one.issues.map((i) => i.code + ':' + i.line),
+    ['drift:5', 'unresolved:1'],
+  );
+  assert.deepEqual(codes(r, base.slice(0, -'/tickets/'.length) + '#2'), ['question:4', 'drift:3']);
+  assert.deepEqual(codes(r, base + 'story-ghost.md'), ['unresolved:3']);
+  assert.deepEqual(codes(r, base + 'story-bad.md'), ['invalid:3']);
+});
+
+test('OpenSpec evidence cites the schema rule and the metadata line', () => {
+  const r = read({
+    'openspec/changes/a/.openspec.yaml': '# metadata\nschema: lean',
+    'openspec/schemas/lean/schema.yaml':
+      'name: lean\nversion: 1\nartifacts:\n  - id: brief\n    generates: brief.md\n    requires: []\n  - id: plan\n    generates: plan.md\n    requires: [brief]',
+    'openspec/changes/b/.openspec.yaml': 'schema: other',
+  });
+  const a = r.units.find((u) => u.id === 'openspec/changes/a')!;
+  assert.deepEqual(
+    a.artifacts?.map((x) => x.id + ':' + x.line),
+    ['brief:4', 'plan:7'],
+  );
+  assert.deepEqual(codes(r, 'openspec/changes/b'), ['custom-schema:1']);
+  const c = read({ 'openspec/changes/c/.openspec.yaml': 'note: x\nschema: [unclosed' });
+  assert.deepEqual(codes(c, 'openspec/changes/c/.openspec.yaml'), ['invalid:2']);
 });

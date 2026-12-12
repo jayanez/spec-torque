@@ -1,11 +1,13 @@
-import { parse } from 'yaml';
-import type { Artifact } from '../core/types.js';
-import { issue, type Unit } from '../core/planning.js';
+import type { Artifact } from './types.js';
+import { issue, lineOf, type Unit } from './planning.js';
+import { FormatError, object, parseYaml } from './planning-format.js';
 
 export const localSchema = /(?:^|\/)openspec\/schemas\/[\w-]+\/schema\.yaml$/;
 export const changeDocument = /(?:^|\/)openspec\/changes\/[^/]+\/.+\.md$/;
+/** The project-local schema file a change's `.openspec.yaml` names. */
+export const schemaPath = (config: string, schema: string) =>
+  config.replace(/changes\/[^/]+\/\.openspec\.yaml$/, 'schemas/' + schema + '/schema.yaml');
 
-const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const key = (x: unknown): x is string => typeof x === 'string' && /^[\w-]{1,100}$/.test(x);
 type Rule = { id: string; generates: string; requires: string[] };
 const standard: Rule[] = [
@@ -14,23 +16,26 @@ const standard: Rule[] = [
   { id: 'design', generates: 'design.md', requires: ['proposal'] },
   { id: 'tasks', generates: 'tasks.md', requires: ['specs', 'design'] },
 ];
+/** The line that declares a rule's `id` in a schema, so evidence points at the rule itself. */
+const ruleLine = (schema: Artifact, id: string) =>
+  lineOf(schema.content, new RegExp('(?:^|[\\s{,-])id\\s*:\\s*["\']?' + id + '(?=["\'\\s,}]|$)'));
 
 // Only match indexed paths. A schema cannot request arbitrary filesystem reads.
 function rules(schema: Artifact, name: string): Rule[] {
-  const data: unknown = parse(schema.content, { maxAliasCount: 0, logLevel: 'silent', prettyErrors: false });
+  const data = parseYaml(schema.content);
   if (
-    !obj(data) ||
+    !object(data) ||
     data.name !== name ||
     data.version !== 1 ||
     !Array.isArray(data.artifacts) ||
     !data.artifacts.length ||
     data.artifacts.length > 100
   )
-    throw Error();
+    throw new FormatError(1);
   const ids = new Set<string>();
   const entries: Rule[] = data.artifacts.map((r: unknown) => {
     if (
-      !obj(r) ||
+      !object(r) ||
       !key(r.id) ||
       ids.has(r.id) ||
       typeof r.generates !== 'string' ||
@@ -39,14 +44,15 @@ function rules(schema: Artifact, name: string): Rule[] {
       r.requires.length > 100 ||
       !r.requires.every(key)
     )
-      throw Error();
+      throw new FormatError(object(r) && key(r.id) ? ruleLine(schema, r.id) : 1);
     ids.add(r.id);
     return { id: r.id, generates: r.generates, requires: r.requires };
   });
   const validated = new Set<string>();
   for (let i = 0; i < entries.length; i++)
     for (const r of entries) if (r.requires.every((id) => validated.has(id))) validated.add(r.id);
-  if (validated.size !== entries.length) throw Error();
+  const cyclic = entries.find((r) => !validated.has(r.id));
+  if (cyclic) throw new FormatError(ruleLine(schema, cyclic.id));
   return entries;
 }
 function matches(pattern: string, path: string) {
@@ -57,20 +63,20 @@ function matches(pattern: string, path: string) {
   );
 }
 export function inspectChange(u: Unit, meta: Record<string, unknown>, config: Artifact, files: Artifact[]) {
-  const at = { path: config.path, line: 1 };
+  const at = { path: config.path, line: lineOf(config.content, /^schema\s*:/) };
   if (!key(meta.schema)) {
     issue(u, 'custom-schema', at);
     return;
   }
-  const path = config.path.replace(/changes\/[^/]+\/\.openspec\.yaml$/, 'schemas/' + meta.schema + '/schema.yaml');
+  const path = schemaPath(config.path, meta.schema);
   const schema = files.find((a) => a.path === path);
   let entries: Rule[];
   if (schema) {
     u.evidence.push({ path, line: 1 });
     try {
       entries = rules(schema, meta.schema);
-    } catch {
-      issue(u, 'custom-schema', { path, line: 1 });
+    } catch (e) {
+      issue(u, 'custom-schema', { path, line: e instanceof FormatError ? e.line : 1 });
       return;
     }
   } else if (meta.schema === 'spec-driven') entries = standard;
@@ -90,7 +96,8 @@ export function inspectChange(u: Unit, meta: Record<string, unknown>, config: Ar
     const found = present.get(rule.id);
     const missing = rule.requires.filter((id) => !present.has(id) && !skipped(id));
     const status = skipped(rule.id) ? 'skipped' : found ? 'done' : missing.length ? 'blocked' : 'ready';
-    const source = found ? { path: found.path, line: 1 } : schema ? { path, line: 1 } : at;
+    // A present document is cited as a whole; an absent one by the rule that asks for it.
+    const source = found ? { path: found.path, line: 1 } : schema ? { path, line: ruleLine(schema, rule.id) } : at;
     if (found && status === 'done') {
       if (cited.has(found.path)) issue(u, 'shared-artifact', source);
       cited.add(found.path);

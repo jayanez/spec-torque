@@ -1,0 +1,222 @@
+import type { Artifact } from './types.js';
+import {
+  checkScopeSize,
+  inventory,
+  invalid,
+  isPlanningFile,
+  issue,
+  references,
+  unit,
+  workPackage,
+  type Unit,
+} from './planning.js';
+import { inspectChange } from './open-planning.js';
+import { errorLine, FormatError, frontMatter, keyLine, object, parseJson, parseToml, parseYaml } from './planning-format.js';
+
+/** Native planning formats read beside Markdown: BMAD tickets, Spec Kitty events and snapshots, OpenSpec metadata. */
+export const tickets = /(?:^|\/)(?:program|initiative|epic)-[^/]+\/tickets\/tickets\.toml$/;
+const story = /\/tickets\/(?:story|bug|spike)-[^/]+\.md$/;
+type Units = Map<string, Unit>;
+
+/** BMAD `after` values name entries of the same epic, other epics (`epic-x`) or cross-epic tickets (`1.2`). */
+const afterTarget = (parent: string, key: string, ids?: Map<string, string>) =>
+  ids?.get(key) ?? (key.startsWith('epic-') ? parent.replace(/\/epic-[^/]+$/, '') + '/' + key : parent + '#' + key);
+const headerPattern = (kind: string) => new RegExp('^[ \\t]*\\[\\[[ \\t]*' + kind + '[ \\t]*\\]\\]');
+
+function ticketTree(a: Artifact, map: Units, aliases: Map<string, string>) {
+  const path = a.path;
+  const data = parseToml(a.content);
+  const parent = path.slice(0, -'/tickets/tickets.toml'.length);
+  if (data.schema !== undefined && data.schema !== 1) throw new FormatError(keyLine(a.content, 'schema'));
+  const all = a.content.split('\n');
+  if (!all.some((l) => headerPattern('(?:entry|initiative|epic)').test(l))) throw new FormatError(1);
+  const staged: Unit[] = [];
+  for (const kind of ['initiative', 'epic', 'entry']) {
+    const rows = data[kind] ?? [];
+    if (!Array.isArray(rows)) throw new FormatError(1);
+    const header = headerPattern(kind);
+    const lines = all.flatMap((l, i) => (header.test(l) ? [i + 1] : []));
+    if (lines.length !== rows.length) throw new FormatError(lines[rows.length] ?? 1);
+    const ids = new Map<string, string>();
+    for (const [i, row] of rows.entries()) {
+      if (!object(row) || !Number.isSafeInteger(row.id) || ids.has(String(row.id))) throw new FormatError(lines[i]);
+      const slug = String(row.slug);
+      if (kind !== 'entry' && (!slug.startsWith(kind + '-') || slug.includes('/'))) throw new FormatError(lines[i]);
+      ids.set(String(row.id), kind === 'entry' ? parent + '#' + row.id : parent + '/tickets/' + slug);
+    }
+    for (const [i, row] of rows.entries()) {
+      if (!object(row)) throw new FormatError(lines[i]);
+      const s = { path, line: lines[i] };
+      const u = unit(ids.get(String(row.id))!, 'bmad', s);
+      if (kind === 'epic') aliases.set(parent + '#' + row.id, u.id);
+      u.parent = parent;
+      u.order = i + 1;
+      u.title = String(row.title ?? u.id);
+      u.human = row.hitl === true || row.plan_checkpoint === true || row.done_checkpoint === true;
+      if (row.unknown) issue(u, 'question', s);
+      if (typeof row.status === 'string') u.states.push({ ...s, value: row.status });
+      if (row.after !== undefined && !Array.isArray(row.after)) throw new FormatError(lines[i]);
+      u.explicitDependencies = Array.isArray(row.after);
+      for (const ref of row.after ?? [])
+        u.links.push({ ...s, kind: 'requires', target: afterTarget(parent, String(object(ref) ? ref[kind] : ref), ids) });
+      for (const ref of references(row.covers)) u.links.push({ ...s, kind: 'covers', target: ref });
+      staged.push(u);
+    }
+  }
+  for (const u of staged) {
+    if (map.has(u.id)) issue(map.get(u.id)!, 'duplicate', u.evidence[0]);
+    else map.set(u.id, u);
+  }
+}
+
+function events(a: Artifact, map: Units) {
+  const latest = new Map<string, { time: number; event: string; lane: string; line: number }>();
+  const seen = new Set<string>();
+  for (const [i, line] of a.content.split('\n').entries()) {
+    if (!line.trim()) continue;
+    try {
+      const row: unknown = JSON.parse(line);
+      if (object(row) && row.kind === 'annotation' && object(row.delta)) continue;
+      if (
+        !object(row) ||
+        typeof row.wp_id !== 'string' ||
+        !/^WP\d+$/.test(row.wp_id) ||
+        typeof row.at !== 'string' ||
+        typeof row.event_id !== 'string' ||
+        typeof row.to_lane !== 'string' ||
+        !Number.isFinite(Date.parse(row.at)) ||
+        seen.has(row.event_id)
+      )
+        throw Error();
+      seen.add(row.event_id);
+      const time = Date.parse(row.at),
+        previous = latest.get(row.wp_id);
+      if (!previous || time > previous.time || (time === previous.time && row.event_id > previous.event))
+        latest.set(row.wp_id, { time, event: row.event_id, lane: row.to_lane, line: i + 1 });
+    } catch {
+      invalid(map, a, 'invalid', i + 1);
+      return;
+    }
+  }
+  for (const [wp, e] of latest) {
+    const id = a.featureId + '#' + wp;
+    const s = { path: a.path, line: e.line };
+    const u = map.get(id) ?? unit(id, 'spec-kitty', s);
+    if (!map.has(id)) issue(u, 'missing-definition', s);
+    u.parent = a.featureId;
+    u.states.push({ ...s, value: e.lane });
+    map.set(id, u);
+  }
+}
+
+function workPackageFrontMatter(a: Artifact, map: Units, wp: string) {
+  const fm = frontMatter(a.content);
+  const u = map.get(a.featureId + '#' + wp);
+  if (!u || !object(fm)) throw new FormatError(1);
+  if (fm.work_package_id && String(fm.work_package_id).toUpperCase() !== wp)
+    issue(u, 'drift', { path: a.path, line: keyLine(a.content, 'work_package_id') });
+  if (typeof fm.title === 'string') u.title = fm.title;
+  if (Array.isArray(fm.dependencies)) {
+    u.explicitDependencies = true;
+    u.links = u.links.filter((l) => l.kind !== 'requires');
+    const line = keyLine(a.content, 'dependencies');
+    for (const ref of references(fm.dependencies))
+      u.links.push({
+        path: a.path,
+        line,
+        kind: 'requires',
+        target: a.featureId + '#' + (/^WP\d+$/i.test(ref) ? ref.toUpperCase() : ref),
+      });
+  }
+}
+
+function snapshot(a: Artifact, map: Units) {
+  const data = parseJson(a.content);
+  if (!object(data) || !object(data.work_packages)) throw new FormatError(keyLine(a.content, 'work_packages'));
+  for (const [id, value] of Object.entries(data.work_packages)) {
+    const u = map.get(a.featureId + '#' + id);
+    const lane = object(value) ? value.lane : value;
+    const line = keyLine(a.content, id);
+    if (!u?.states.length) invalid(map, a, 'snapshot-only', line);
+    else if (u.states[0].value !== lane) issue(u, 'drift', { path: a.path, line });
+  }
+}
+
+function storyFrontMatter(a: Artifact, map: Units, at: number) {
+  const fm = frontMatter(a.content);
+  if (!object(fm) || fm.id === undefined) throw new FormatError(1);
+  const id = a.path.slice(0, at) + '#' + fm.id;
+  const u = map.get(id);
+  if (!u) {
+    invalid(map, a, 'unresolved', keyLine(a.content, 'id'));
+    return;
+  }
+  const line = (key: string) => ({ path: a.path, line: keyLine(a.content, key) });
+  u.evidence.push({ path: a.path, line: 1 });
+  if (typeof fm.status === 'string') u.states.push({ ...line('status'), value: fm.status });
+  if (typeof fm.hitl === 'boolean' && fm.hitl !== u.human && u.human === false) issue(u, 'drift', line('hitl'));
+  if (typeof fm.refined === 'boolean') u.refined = fm.refined;
+  if (fm.hitl === true) u.human = true;
+  if (fm.unknown) issue(u, 'question', line('unknown'));
+  if (fm.after !== undefined) {
+    // Compare with the index as the index resolved it, so `after: [epic-z]` is no false drift.
+    const expected = references(fm.after)
+      .map((v) => afterTarget(u.parent ?? '', v))
+      .sort();
+    const listed = u.links
+      .filter((e) => e.kind === 'requires')
+      .map((e) => e.target)
+      .sort();
+    if (JSON.stringify(expected) !== JSON.stringify(listed)) issue(u, 'drift', line('after'));
+  }
+}
+
+/** Every planning unit of a scope, from Markdown and the native formats, with the same rules in every host. */
+export function nativeInventory(files: Artifact[]) {
+  checkScopeSize(files);
+  const active = files.filter(isPlanningFile);
+  const map = inventory(active.filter((a) => !story.test(a.path)));
+  const aliases = new Map<string, string>();
+  active.sort((a, b) => Number(a.path.endsWith('/status.json')) - Number(b.path.endsWith('/status.json')));
+  for (const a of active) {
+    try {
+      const wp = a.framework === 'spec-kitty' && workPackage(a.path);
+      if (tickets.test(a.path)) ticketTree(a, map, aliases);
+      else if (wp && a.content.startsWith('---')) workPackageFrontMatter(a, map, wp);
+      else if (a.path.endsWith('/status.events.jsonl')) events(a, map);
+      else if (a.path.endsWith('sprint-status.yaml')) invalid(map, a, 'legacy-bmad');
+      else if (a.path.endsWith('/status.json')) snapshot(a, map);
+      else if (a.path.endsWith('/.openspec.yaml')) {
+        const meta = parseYaml(a.content);
+        if (!object(meta)) throw new FormatError(1);
+        const u = map.get(a.featureId) ?? unit(a.featureId, 'openspec', { path: a.path, line: 1 });
+        map.set(u.id, u);
+        inspectChange(u, meta, a, active);
+      }
+    } catch (e) {
+      invalid(map, a, 'invalid', errorLine(e));
+    }
+  }
+  for (const a of active) {
+    const match = story.exec(a.path);
+    if (!match || !a.content.startsWith('---')) continue;
+    try {
+      storyFrontMatter(a, map, match.index);
+    } catch (e) {
+      invalid(map, a, 'invalid', errorLine(e));
+    }
+  }
+  // Ticket numbers are local to the initiative. Resolve cross-epic references
+  // only after every index has been read, regardless of filesystem ordering.
+  for (const u of map.values())
+    if (u.framework === 'bmad' && u.parent) {
+      for (const e of u.links) {
+        if (e.kind !== 'requires') continue;
+        const match = e.target.match(/^(.*)\/tickets\/epic-[^/]+#(\d+)\.(\d+)$/);
+        if (!match) continue;
+        const sibling = aliases.get(match[1] + '#' + match[2]);
+        if (sibling) e.target = sibling + '#' + match[3];
+      }
+    }
+  return map;
+}

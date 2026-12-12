@@ -1,7 +1,8 @@
 import type { Artifact, DecisionConfig, Framework, Role } from './types.js';
 
 const kittyMission = /(?:^|\/)kitty-specs\/[^/]+\//i;
-const kittyWorkPackage = /(?:^|\/)kitty-specs\/[^/]+\/tasks\/WP\d+(?:-[^/]+)?\.md$/i;
+/** A Spec Kitty work package file; the group is its ID. Planning reads work packages by the same rule. */
+export const kittyWorkPackage = /(?:^|\/)kitty-specs\/[^/]+\/tasks\/(WP\d+)(?:-[^/]+)?\.md$/i;
 const openSpecArchive = /(?:^|\/)openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-[^/]+\//i;
 const openSpecProposal = /(?:^|\/)openspec\/changes\/(?:archive\/)?[^/]+\/proposal\.md$/i;
 const bmadTask = /(?:^|\/)_(?:bmad|bmad-output)\/(?:planning-artifacts\/(?:[^/]+\/)*epics\.md|implementation-artifacts\/\d+-\d+-[^/]+\.md|initiatives\/(?:[^/]+\/)+(?:epics\.md|story-[^/]+\/story\.md))$/i;
