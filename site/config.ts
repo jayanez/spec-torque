@@ -4,8 +4,10 @@ export const origin = 'https://jayanez.github.io';
 export const basePath = '/spec-torque/';
 export const repository = 'https://github.com/jayanez/spec-torque';
 export const stableFiles = repository + '/blob/main/';
-export const outputDirectory = fileURLToPath(new URL('dist/', import.meta.url));
+export const outputDirectory = fileURLToPath(new URL('dist', import.meta.url));
 
 export const languages = ['en', 'es'] as const;
 export type SiteLanguage = typeof languages[number];
 export const languagePath = { en: basePath, es: basePath + 'es/' };
+export const bookingReportPath = (language: SiteLanguage, format: 'md' | 'json') =>
+  'assets/examples/booking-' + language + '.' + format;

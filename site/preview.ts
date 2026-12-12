@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -21,7 +21,14 @@ const mime: Record<string, string> = {
   '.xml': 'application/xml; charset=utf-8',
 };
 
-await readFile(resolve(outputDirectory, 'index.html'));
+const root = await realpath(outputDirectory);
+await stat(resolve(root, 'index.html'));
+
+function isWithinOutput(file: string) {
+  const path = relative(root, file);
+  return !isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep);
+}
+
 const server = createServer(async (request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
@@ -39,10 +46,14 @@ const server = createServer(async (request, response) => {
       return;
     }
     const pathname = decodeURIComponent(url.pathname.slice(basePath.length));
-    const file = resolve(outputDirectory, pathname, url.pathname.endsWith('/') ? 'index.html' : '');
-    const localPath = relative(outputDirectory, file);
+    const candidate = resolve(root, pathname, url.pathname.endsWith('/') ? 'index.html' : '');
+    if (!isWithinOutput(candidate)) {
+      response.writeHead(404).end();
+      return;
+    }
+    const file = await realpath(candidate);
     const type = mime[extname(file)];
-    if (!type || isAbsolute(localPath) || localPath === '..' || localPath.startsWith('..' + sep)) {
+    if (!type || !isWithinOutput(file) || !(await stat(file)).isFile()) {
       response.writeHead(404).end();
       return;
     }

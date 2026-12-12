@@ -21,7 +21,10 @@ for (const workspace of document.querySelectorAll<HTMLElement>('[data-demo]')) {
     panel.tabIndex = 0;
   });
   tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => select(index));
+    tab.addEventListener('click', () => {
+      select(index);
+      tab.focus();
+    });
     tab.addEventListener('keydown', (event) => {
       let next: number;
       switch (event.key) {

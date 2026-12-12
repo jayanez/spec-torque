@@ -1,5 +1,11 @@
 import { stableFiles, type SiteLanguage } from './config.js';
 
+const trustDocs = {
+  privacy: stableFiles + 'docs/privacy.md',
+  rubric: stableFiles + 'docs/rubric.md',
+  offline: stableFiles + 'docs/releases.md#install-from-release-assets',
+};
+
 const en = {
   skip: 'Skip to content',
   navigation: 'Main navigation',
@@ -18,11 +24,11 @@ const en = {
   sourceEvidence: 'Source evidence',
   finding: 'Finding',
   sourceLink: 'View source on GitHub',
-  metrics: [
-    { title: 'EPIC practices', detail: 'Findings with a path and line' },
-    { title: 'Quality dimensions', detail: 'Keep unknowns visible' },
-    { title: 'Local engine', detail: 'Shared by CLI, MCP and integrations' },
-  ],
+  metrics: {
+    practices: { title: 'EPIC practices', detail: 'Findings with a path and line' },
+    dimensions: { title: 'Quality dimensions', detail: 'Keep unknowns visible' },
+    engine: { title: 'Local engine', detail: 'Shared by CLI, MCP and integrations' },
+  },
   demo: {
     label: 'Guided review',
     title: 'From vague wording to an explicit decision.',
@@ -87,16 +93,19 @@ const en = {
         title: 'Local by default',
         description: 'The engine runs locally without an account or telemetry. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request.',
         link: 'Privacy and data flows',
+        href: trustDocs.privacy,
       },
       {
         title: 'Evidence behind the score',
         description: 'EPIC findings cite source text. Scores guide review, and confirmed credit records the reviewer and the revision they checked.',
         link: 'Rubric and scoring',
+        href: trustDocs.rubric,
       },
       {
         title: 'Repeatable installs',
         description: 'Pin an exact version for pilots and shared tooling. Release assets include offline packages and checksums for controlled environments.',
         link: 'Offline release assets',
+        href: trustDocs.offline,
       },
     ],
   },
@@ -132,11 +141,11 @@ const es: typeof en = {
   sourceEvidence: 'Evidencia en el documento',
   finding: 'Hallazgo',
   sourceLink: 'Ver el documento en GitHub',
-  metrics: [
-    { title: 'Prácticas EPIC', detail: 'Hallazgos con archivo y línea' },
-    { title: 'Dimensiones de calidad', detail: 'Las incógnitas siguen visibles' },
-    { title: 'Motor local', detail: 'Compartido por CLI, MCP e integraciones' },
-  ],
+  metrics: {
+    practices: { title: 'Prácticas EPIC', detail: 'Hallazgos con archivo y línea' },
+    dimensions: { title: 'Dimensiones de calidad', detail: 'Las incógnitas siguen visibles' },
+    engine: { title: 'Motor local', detail: 'Compartido por CLI, MCP e integraciones' },
+  },
   demo: {
     label: 'Revisión guiada',
     title: 'De una frase ambigua a una decisión explícita.',
@@ -201,16 +210,19 @@ const es: typeof en = {
         title: 'Local por defecto',
         description: 'El motor se ejecuta en local sin cuenta ni telemetría. Puedes pedir ayuda al modelo de tu agente, usar Ollama en local o configurar una petición explícita a OpenAI.',
         link: 'Privacidad y flujos de datos',
+        href: trustDocs.privacy,
       },
       {
         title: 'Evidencia detrás de la puntuación',
         description: 'Los hallazgos EPIC citan el texto original. La puntuación orienta la revisión y las confirmaciones registran quién revisó la evidencia y en qué revisión.',
         link: 'Rúbrica y puntuación',
+        href: trustDocs.rubric,
       },
       {
         title: 'Instalaciones reproducibles',
         description: 'Fija una versión exacta para pilotos y herramientas compartidas. Las releases incluyen paquetes para instalar sin conexión y sumas de verificación.',
         link: 'Paquetes para instalación sin conexión',
+        href: trustDocs.offline,
       },
     ],
   },
@@ -284,7 +296,6 @@ export const links = {
   docs: { en: stableFiles + 'README.md#quickstart', es: stableFiles + 'docs/es.md' },
   engine: { en: stableFiles + 'README.md#how-the-engine-works', es: stableFiles + 'docs/es.md#cómo-funciona-el-motor' },
   install: { en: stableFiles + 'README.md#install', es: stableFiles + 'docs/es.md#instalación' },
-  trust: ['docs/privacy.md', 'docs/rubric.md', 'docs/releases.md#install-from-release-assets'],
   compatibility: stableFiles + 'docs/compatibility.md',
   skills: { en: stableFiles + 'docs/integrations.md#mcp-and-skills', es: stableFiles + 'docs/es.md#skills-portables' },
 };

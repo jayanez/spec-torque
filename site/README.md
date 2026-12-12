@@ -29,4 +29,4 @@ npm run site:check
 4. Open the deployment link in Actions, verify both locales and add the public site URL to the repository's **About → Website** field.
 5. Forward-port the site changes from `main` to `develop` through a PR. With the workflow on the default branch, **Run workflow** supports a manual build and deployment from `main`.
 
-The Pages workflow publishes the generated site artifact from `main`. To roll back, revert the affected site changes on `main` through a PR and check the new Pages deployment.
+The workflow builds and deploys changes to `main` in sequence. It checks that the build still matches the head of `main` before publishing. To roll back, revert the affected site changes on `main` through a PR and check the new Pages deployment.

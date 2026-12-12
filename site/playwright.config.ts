@@ -17,7 +17,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.SITE_CHROMIUM_PATH },
     permissions: ['clipboard-read', 'clipboard-write'],
   },
-  projects: [375, 768, 1440].map(width => ({
+  projects: [320, 375, 768, 1440].map(width => ({
     name: 'chromium-' + width,
     use: { viewport: { width, height: 900 } },
   })),

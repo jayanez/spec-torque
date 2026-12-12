@@ -1,5 +1,5 @@
 import { PRODUCT_VERSION } from '../src/version.js';
-import { basePath, languagePath, origin, repository, stableFiles, type SiteLanguage } from './config.js';
+import { basePath, bookingReportPath, languagePath, origin, repository, stableFiles, type SiteLanguage } from './config.js';
 import { copy, hosts, links } from './copy.js';
 import type { Demo } from './demo.js';
 
@@ -75,6 +75,13 @@ function EvidenceFrame({ demo, text }: { demo: Demo; text: Copy }) {
   </figure>;
 }
 
+function Metric({ value, title, detail }: { value: number; title: string; detail: string }) {
+  return <li>
+    <strong>{value}</strong>
+    <div><p>{title}</p><small>{detail}</small></div>
+  </li>;
+}
+
 function Hero({ demo, text }: { demo: Demo; text: Copy }) {
   return <>
     <section className="hero" aria-labelledby="headline">
@@ -93,12 +100,9 @@ function Hero({ demo, text }: { demo: Demo; text: Copy }) {
     </section>
     <div className="metric-band">
       <ul className="wrap metrics" role="list">
-        {[demo.assessment.practices.length, demo.assessment.dimensions.length, 1].map((value, index) =>
-          <li key={text.metrics[index].title}>
-            <strong>{value}</strong>
-            <div><p>{text.metrics[index].title}</p><small>{text.metrics[index].detail}</small></div>
-          </li>,
-        )}
+        <Metric value={demo.practiceCount} {...text.metrics.practices} />
+        <Metric value={demo.dimensionCount} {...text.metrics.dimensions} />
+        <Metric value={1} {...text.metrics.engine} />
       </ul>
     </div>
   </>;
@@ -114,7 +118,6 @@ function SectionHeading({ id, label, title, intro }: { id: string; label: string
 
 function GuidedReview({ demo, language, text }: Props & { text: Copy }) {
   const c = text.demo;
-  const examplePath = basePath + 'assets/examples/booking-' + language;
   return <section className="section section-demo" id="demo" aria-labelledby="demo-title">
     <div className="wrap">
       <SectionHeading id="demo-title" label={c.label} title={c.title} intro={c.intro} />
@@ -155,8 +158,8 @@ function GuidedReview({ demo, language, text }: Props & { text: Copy }) {
             <h3 id="review-export">{c.reportTitle}</h3>
             <p>{c.reportDescription}</p>
             <div className="downloads">
-              <a className="button button-primary" href={examplePath + '.md'} download>{c.markdown} <Arrow direction="↓" /></a>
-              <a className="button button-outline" href={examplePath + '.json'} download>{c.json} <Arrow direction="↓" /></a>
+              <a className="button button-primary" href={basePath + bookingReportPath(language, 'md')} download>{c.markdown} <Arrow direction="↓" /></a>
+              <a className="button button-outline" href={basePath + bookingReportPath(language, 'json')} download>{c.json} <Arrow direction="↓" /></a>
             </div>
           </div>
           <div className="report-card">
@@ -217,10 +220,10 @@ function Trust({ text }: { text: Copy }) {
   return <section className="section section-trust" id="trust" aria-labelledby="trust-title">
     <div className="wrap">
       <SectionHeading id="trust-title" label={c.label} title={c.title} />
-      <div className="trust-grid">{c.items.map((item, index) => <div key={item.title}>
+      <div className="trust-grid">{c.items.map(item => <div key={item.title}>
         <h3>{item.title}</h3>
         <p>{item.description}</p>
-        <a className="text-link" href={stableFiles + links.trust[index]}>{item.link} <Arrow direction="↗" /></a>
+        <a className="text-link" href={item.href}>{item.link} <Arrow direction="↗" /></a>
       </div>)}</div>
     </div>
   </section>;

@@ -1,8 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { analyze, applyProposal, classifyArtifact, createProposal, markdownReport, presentation } from '../src/core.js';
-import { stableFiles, type SiteLanguage } from './config.js';
+import { analyze, applyProposal, classifyArtifact, createProposal, markdownReport, presentation, type Evidence } from '../src/core.js';
+import { repository, type SiteLanguage } from './config.js';
 
 const sourcePath = 'specs/booking/spec.md';
+const buildCommit = process.env.GITHUB_SHA ?? '';
+const sourceRef = /^[0-9a-f]{40}$/i.test(buildCommit) ? buildCommit : 'main';
+const bookingRequirement = (evidence: Evidence) =>
+  evidence.path === sourcePath && evidence.text.startsWith('FR-001:');
 const fixture = {
   en: {
     name: 'Room booking',
@@ -25,9 +29,8 @@ export async function buildDemo(language: SiteLanguage) {
     artifacts: [classifyArtifact(sourcePath, content)],
   });
   const finding = assessment.findings.find(item =>
-    item.code === 'E1.2.unbounded-wording' &&
-    item.evidence.some(evidence => evidence.path === sourcePath && /^FR-001:/.test(evidence.text)));
-  const evidence = finding?.evidence.find(item => item.path === sourcePath && /^FR-001:/.test(item.text));
+    item.code === 'E1.2.unbounded-wording' && item.evidence.some(bookingRequirement));
+  const evidence = finding?.evidence.find(bookingRequirement);
   if (!finding || !evidence) throw new Error('Review the Pages demo: the ' + language + ' booking fixture no longer produces the FR-001 finding.');
 
   const proposal = await createProposal(sourcePath, content, evidence.line, example.replacement, example.reason);
@@ -44,12 +47,12 @@ export async function buildDemo(language: SiteLanguage) {
     .map((text, index) => ({ number: firstLine + index, text }));
   const view = presentation(language);
   return {
-    assessment,
+    practiceCount: assessment.practices.length,
+    dimensionCount: assessment.dimensions.length,
     report,
     markdown: markdownReport(report, language),
-    example: example.name,
     sourceLines,
-    sourceUrl: stableFiles + file + '#L' + evidence.line,
+    sourceUrl: repository + '/blob/' + sourceRef + '/' + file + '#L' + evidence.line,
     evidence,
     decision,
     practice: finding.practiceId,

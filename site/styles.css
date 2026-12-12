@@ -67,7 +67,7 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
   gap: 1.5rem;
 }
 .brand { display: inline-flex; align-items: center; gap: .7rem; text-decoration: none; justify-self: start; font-size: 1.16rem; font-weight: 760; letter-spacing: -.045em; }
-.brand img { border-radius: 9px; }
+.brand img { flex: none; border-radius: 9px; }
 .main-nav, .header-actions, .locale-switch { display: flex; align-items: center; }
 .main-nav { gap: clamp(1.15rem, 2.45vw, 2.15rem); }
 .main-nav a, .github-link { text-decoration: none; font-size: .92rem; font-weight: 620; }
@@ -398,4 +398,13 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
   .workflow-list, .host-list { grid-template-columns: minmax(0, 1fr); }
   .report-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .footer-inner { align-items: flex-start; flex-direction: column; }
+}
+
+@media (max-width: 360px) {
+  .header-inner { column-gap: .6rem; }
+  .site-header .brand { gap: .45rem; font-size: 1.04rem; }
+  .site-header .brand img { width: 28px; height: 28px; }
+  .header-actions { gap: .35rem; }
+  .locale-switch a { min-width: 27px; }
+  .github-link { padding-inline: .48rem; font-size: .8rem; }
 }
