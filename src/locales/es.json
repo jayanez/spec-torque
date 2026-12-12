@@ -21,6 +21,7 @@
     "radar": {
       "label": "Gráfico de dimensiones EPIC. Las dimensiones desconocidas no tienen marcador."
     },
+    "planning": {"title": "Estado y planificación", "disk": "Lectura desde disco. El impacto se compara con la base del servidor o HEAD.", "memory": "Solo Markdown cargado.", "status": "Estado", "roadmap": "Hoja de ruta", "impact": "Impacto"},
     "app": {
       "title": "Banco de trabajo de especificaciones",
       "connected": "Proyecto local conectado",

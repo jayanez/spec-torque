@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { readPlanning } from './node/planning.js';
+import { planningText } from './core/planning.js';
 import { PRODUCT_VERSION } from './version.js';
 import { parseArgs } from 'node:util';
 import { resolve, dirname, basename, relative, sep, posix } from 'node:path';
@@ -18,15 +20,16 @@ import type { Language } from './core/types.js';
 /** 98b (#98): only the Markdown report is translated; the JSON assessment stays the canonical English record. */
 function reportLanguage(value: string | undefined, command: string): Language {
   if (value === undefined) return 'en';
-  if (command === 'report' && (value === 'en' || value === 'es')) return value;
-  throw new Error('--language takes en or es, and only with report.');
+  if (['report','status','roadmap','impact'].includes(command) && (value === 'en' || value === 'es')) return value;
+  throw new Error('--language takes en or es, and only with report, status, roadmap or impact.');
 }
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
+  if(values.issues && !['status','roadmap','impact'].includes(command)) throw Error('--issues is only available for planning reports.');
   const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'serve') {
     const port = Number(values.port ?? 4317);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port.');
@@ -57,6 +60,15 @@ async function main() {
     const proposal = await createProposal(relative(proposalRoot, full).replaceAll('\\', '/'), content, Number(values.line), values.replacement, values.reason ?? 'User-authored refinement');
     if (values.apply) await applyWorkspaceProposal(proposalRoot, proposal);
     console.log(JSON.stringify({ applied: Boolean(values.apply), proposal }, null, 2)); return;
+  }
+  if (command === 'status' || command === 'roadmap' || command === 'impact') {
+    process.exitCode = 2;
+    const {root,focus} = explicitSource || values.root ? {root:resolve(values.root ?? source),focus:null} : await resolveImplicitRoot(process.cwd());
+    const paths = values.path ?? (focus && !values.feature && !values.changed ? [focus] : undefined);
+    const report = await readPlanning(root, command, {issues:values.issues,feature:values.feature,paths,changed:values.changed,base:values.base});
+    console.log(values.json ? JSON.stringify(report,null,2) : planningText(report,language));
+    process.exitCode = 0;
+    return;
   }
   if (command === 'changes') {
     if (values.changed) throw new Error('A change report is scoped by --base; --changed does not apply.');
@@ -167,4 +179,4 @@ async function readFileTarget(full: string, local: { root: string; path: string 
   console.error(`${isFrameworkTemplate(local.path) ? notAnalyzedReason(local.path) : await noDocumentReason(index, local.path)} It is read alone, as explicit input.`);
   return { name: index.name, artifacts: [classifyArtifact(local.path, await readFile(full, 'utf8'), index)], ...index.decisions ? { decisions: index.decisions } : {} };
 }
-main().catch(error => { console.error(error instanceof Error ? error.message : 'Operation failed.'); process.exitCode = 1; });
+main().catch(error => { console.error(error instanceof Error ? error.message : 'Operation failed.'); process.exitCode ||= 1; });

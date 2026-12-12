@@ -1,6 +1,6 @@
 {
   "name": "pi-spectorque",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Review specs before coding with SpecTorque for spec-driven development (SDD) in Pi. Run /spectorque to inspect source-line findings and preview changes before applying them. The analysis is local and opens no model turn. ThinkRail offers read-only review.",
   "type": "module",
   "author": {

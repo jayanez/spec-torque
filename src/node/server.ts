@@ -1,3 +1,4 @@
+import { readPlanning } from './planning.js';
 import { PRODUCT_VERSION } from '../version.js';
 import { createServer, type IncomingMessage } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
 import { createProposal, applyProposal } from '../core/refine.js';
-import { changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
+import { changedFeatures, changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
@@ -73,6 +74,22 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       if (url.pathname === '/api/session' && req.method === 'GET') { send(200, { token, version: PRODUCT_VERSION }); return; }
       if (url.pathname.startsWith('/api/')) {
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
+        if (req.method === 'GET' && url.pathname === '/api/planning') {
+          const view = url.searchParams.get('view');
+          if (view !== 'status' && view !== 'roadmap' && view !== 'impact') throw Error('Unknown view.');
+          const feature = url.searchParams.get('feature') ?? undefined;
+          const changedOnly = url.searchParams.get('changed') === '1';
+          checkScopeRequest({feature, changed: changedOnly});
+          if (changedOnly && view === 'impact') {
+            const paths = await changedFeatures(await indexWorkspace(root), preselected.base);
+            if (!paths.length || paths.includes('(root)')) throw Error('Select one changed feature for impact.');
+            send(200, await readPlanning(root, view, {paths, base:preselected.base ?? 'HEAD'}));
+          } else {
+            const base = view === 'impact' ? preselected.base ?? 'HEAD' : changedOnly ? preselected.base : undefined;
+            send(200, await readPlanning(root, view, { feature, changed: changedOnly, base }));
+          }
+          return;
+        }
         if (req.method === 'GET' && url.pathname === '/api/features') {
           const index = await indexWorkspace(root);
           // A preselected feature that has since vanished stays named, so its read fails visibly instead of widening to the whole tree.

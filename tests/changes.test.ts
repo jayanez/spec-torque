@@ -695,7 +695,7 @@ test('the core comparison is pure: it runs on artifact sets without git and give
   });
 });
 
-test('CLI JSON and the MCP verify_changes result are equal, and verify_changes is the seventh read-only tool', async t => {
+test('CLI JSON and the MCP verify_changes result are equal, and verify_changes is a read-only tool', async t => {
   await withRepository('en', async ({ root, base }) => {
     for (const name of ['fr002', 'fix', 'payments']) await edit(root, EDITS[name].en);
     const fromCli = JSON.parse((await cli(root, 'changes', root, '--base', base, '--feature', BOOKING, '--json')).stdout);
@@ -718,7 +718,7 @@ test('CLI JSON and the MCP verify_changes result are equal, and verify_changes i
     await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'spectorque-test', version: '1' } });
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     const tools = (await request('tools/list', {})).result.tools;
-    assert.equal(tools.length, 7);
+    assert.equal(tools.length, 8);
     assert.deepEqual(tools.map((x: any) => x.name).sort(), TOOLS, 'scripts/mcp-routes.mjs lists the tools the server registers');
     const tool = tools.find((x: any) => x.name === 'verify_changes');
     assert.deepEqual(tool?.annotations, { readOnlyHint: true, destructiveHint: false, openWorldHint: false });
