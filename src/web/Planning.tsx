@@ -1,10 +1,11 @@
 import { t, type MessageKey } from '../core/i18n.js';
 import { useState } from 'react';
 import { analyze } from '../core/analyze.js';
-import { isSpecCandidate } from '../core/artifacts.js';
+import { inFeatureScope, isSpecCandidate } from '../core/artifacts.js';
 import { addDecisions, cleanText, planningBlocks, planningReport, type Source, type StatusReportV1, type View } from '../core/planning.js';
 import { nativeInventory } from '../core/planning-native.js';
-import type { ArtifactSet, Language } from '../core/types.js';
+import { localSchema } from '../core/open-planning.js';
+import type { Artifact, ArtifactSet, Language } from '../core/types.js';
 import { api } from './api.js';
 
 const VIEWS: [View, MessageKey][] = [
@@ -15,6 +16,7 @@ const VIEWS: [View, MessageKey][] = [
 
 export function Planning({
   set,
+  extras,
   disk,
   feature,
   changed,
@@ -22,6 +24,7 @@ export function Planning({
   select,
 }: {
   set: ArtifactSet;
+  extras: Artifact[];
   disk: boolean;
   feature: string | null;
   changed: boolean;
@@ -43,7 +46,8 @@ export function Planning({
       let data: StatusReportV1;
       if (disk) data = await api<StatusReportV1>('planning?' + params);
       else {
-        const units = nativeInventory(set.artifacts);
+        const metadata = feature ? extras.filter(a => inFeatureScope(a, feature) || localSchema.test(a.path)) : extras;
+        const units = nativeInventory([...set.artifacts, ...metadata]);
         // Decisions come from specification documents only, as readPlanning reads them on the server.
         const documents = set.artifacts.filter((a) => isSpecCandidate(a.path, true));
         if (documents.length) addDecisions(units, (await analyze({ ...set, artifacts: documents })).decisions);

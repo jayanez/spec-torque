@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { byCodePoint, classifyArtifact, classifyPath, isFrameworkTemplate, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
+import { byCodePoint, classifyArtifact, classifyPath, excludedNames, excludedPath, isFrameworkTemplate, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
 import type { ArtifactSet, DecisionConfig } from '../core/types.js';
 import { parseDecisionConfig } from '../core/decisions.js';
 
-/** Directory names never read as project input, in git and walk mode alike. */
-export const excludedNames = new Set(['.git', 'node_modules', 'dist', 'web-dist', 'coverage', '.venv', 'vendor', '.spec-torque', '.spectorque']);
+export { excludedPath } from '../core/artifacts.js';
+
 const MAX_DEPTH = 12;
 const MAX_VISITED = 25_000;
 const MAX_INDEXED = 25_000;
@@ -155,7 +155,6 @@ export async function loadScopeConfig(root: string): Promise<ScopeConfig> {
   return parseScopeConfig(raw);
 }
 
-export const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
 /**
  * Whether discovery indexes a path: a candidate name outside the fixed exclusions (framework templates are not
  * candidates). Paths are `/`-separated; a literal backslash in a name (possible in git on POSIX, impossible to check out

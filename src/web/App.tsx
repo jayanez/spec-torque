@@ -5,7 +5,7 @@ import { creditFor, type Confirmation, type Credit } from '../core/confirmation.
 import { hasConfirmations, showsCredit } from '../core/presentation.js';
 import { PracticeConfirm } from './Confirm.js';
 import type { Clarification } from '../core.js';
-import type { ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
+import type { Artifact, ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
 import { api, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
 import { inFeatureScope, listFeatures, samePaths } from '../core/artifacts.js';
@@ -42,6 +42,7 @@ export function App() {
   const messages = useMemo(() => presentation(language), [language]);
   const [tab, setTab] = useState<'analyze' | 'build' | 'history' | 'connect'>('analyze');
   const [set, setSet] = useState<ArtifactSet>(() => sampleSet(true));
+  const [planningExtras, setPlanningExtras] = useState<Artifact[]>([]);
   const [selected, setSelected] = useState('specs/booking/spec.md');
   const [result, setResult] = useState<{ input: ArtifactSet; report: Assessment }>();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -157,12 +158,12 @@ export function App() {
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty, awaitingFeature]);
-  function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false, localScope: string | null = null): boolean {
+  function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false, localScope: string | null = null, extras: Artifact[] = []): boolean {
     if (operation.current || currentSet.current !== set || (auto && !untouched())) return false;
     const current = loadState.current;
     if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(t(current.language, 'ui.app.confirmDiscardLoad'))) return false;
     localRead.current = localScope;
-    setUndo([]); replaceSet(next); setSaved(kind === 'draft' ? undefined : next);
+    setUndo([]); replaceSet(next); setPlanningExtras(extras); setSaved(kind === 'draft' ? undefined : next);
     setDisk(kind === 'workspace' || kind === 'index'); setLoaded(kind); setSelected(firstSource(next.artifacts));
     setFinding(undefined); setProposalDirty(false); setReviewContext(context => context + 1);
     setFeature(null); setError(undefined); setStatus(kind === 'index' ? 'ui.app.chooseFeature' : 'ui.app.loaded');
@@ -274,7 +275,7 @@ export function App() {
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 className="panel-title">{t(language, 'ui.app.heading')}</h1><button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button></div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
-      {!awaitingFeature && <Planning language={language} disk={disk} set={scoped} feature={feature ?? (localRead.current === CHANGED ? null : localRead.current)} changed={!feature && localRead.current === CHANGED} select={selectSource}/>}
+      {!awaitingFeature && <Planning language={language} disk={disk} set={scoped} extras={planningExtras} feature={feature ?? (localRead.current === CHANGED ? null : localRead.current)} changed={!feature && localRead.current === CHANGED} select={selectSource}/>}
       {awaitingFeature && <p className="empty">{t(language, 'ui.app.chooseFeature')}</p>}
       {assessment && <><section className="overview" aria-label={t(language, 'ui.app.overview')}><div className="score"><span className="score-label">{t(language, 'ui.app.epicAssessment')}</span><div className="score-value">{assessment.summary.score === null ? '—' : hasConfirmations(credit) && credit.total !== null ? credit.total : assessment.summary.score}<span>/{assessment.summary.maximum}</span></div><span className="pill">{t(language, assessment.summary.score === null ? 'ui.app.partialAssessment' : 'ui.app.heuristicRubric')}</span><p>{t(language, 'ui.app.dimensionsAssessed', { assessed: assessment.summary.assessedDimensions })}</p>{hasConfirmations(credit) && assessment.summary.score !== null && <p>{t(language, 'ui.app.creditSplit', { automatic: assessment.summary.score.toFixed(1), confirmed: credit.confirmed.toFixed(1) })}</p>}{assessment.summary.score !== null && <p>{t(language, 'ui.app.reachable', { value: assessment.summary.reachable ?? '' })}</p>}<small>{t(language, 'ui.app.unknownsVisible')}</small></div><Radar assessment={assessment} language={language}/><div className="dimension-bars">{assessment.dimensions.map(d => { const share = messages.dimensionShare(d, credit); return <div key={d.id}><span><strong>{d.id}</strong> <span>{label(language, 'dimension', d.id)}</span></span><b>{d.score == null ? t(language, 'ui.app.unknown') : <>{share.score}<small>/3</small></>}</b><SegmentedTrack score={d.score} confirmed={share.confirmed} messages={messages}/></div>; })}<p className="bar-legend">{(hasConfirmations(credit) ? ['signal', 'verified', 'confirmed', 'missing'] as const : ['signal', 'verified', 'missing'] as const).map(part => <span key={part}><i className={part}/>{messages.segmentNames[part]}</span>)}</p></div></section>
       <div className="metrics-strip"><span><strong>{assessment.findings.length}</strong> {t(language, 'ui.app.findingsLabel', { count: assessment.findings.length })}</span><span><strong>{assessment.decisions.length}</strong> {t(language, 'ui.app.decisionMarkers', { count: assessment.decisions.length })}</span><span><strong>{assessment.traceability.length}</strong> {t(language, 'ui.app.references')}</span><span><strong>{assessment.summary.unknown}</strong> {t(language, 'ui.app.unassessed')}</span></div>

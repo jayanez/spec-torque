@@ -37,7 +37,7 @@ All three accept a local folder, `--feature`, repeated `--path` or `--changed`, 
 
 The JSON envelope is `StatusReportV1`: `schemaVersion` 1.0, `view`, `units`, `groups`, `affected`, the selected scope and, for impact, the change report. Its types are in `src/core/types.ts` and its runtime schema, `statusReportSchema`, in `src/node/schemas.ts`. Every signal and problem cites a document and a line. The read-only MCP tool `spectorque_status` takes `view`, `feature`, `paths`, `changed`, `base` and `issues` and returns the same report. Use the host export `readPlanning(root, view, options)` for an in-process read. CLI, MCP and the workbench server all call it, so they accept the same scopes.
 
-In the workbench, open **Status and planning**. Saved projects read from disk on demand. Impact defaults to HEAD if the server has no comparison base. Browser-only imports read the loaded documents with the same rules as the CLI, Spec Kitty, BMAD and OpenSpec metadata included, and have no Git comparison. The source buttons open documents already available in the active set.
+In the workbench, open **Status and planning**. Saved projects read from disk on demand. Impact defaults to HEAD if the server has no comparison base. Use **Import project folder** to keep project-relative paths and read recognized planning files, including Spec Kitty, BMAD and OpenSpec metadata. Planning-only files stay out of the EPIC assessment and its exports. **Import files** accepts individual Markdown documents. Imported content has no Git comparison. If the browser omits hidden files such as `.openspec.yaml`, open the project from disk to include them. Source buttons open specification documents in the active set; planning metadata is cited by path and line.
 
 ## Evidence and limits
 

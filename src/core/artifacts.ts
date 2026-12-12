@@ -135,6 +135,10 @@ export const notAnalyzedReason = (path: string) => isFrameworkCommand(path)
   ? `${path} is a Spec Kit command ${inFolder(presetCommands, path) && !/\.md\/*$/i.test(path) ? 'folder' : 'file'}. Spec Kit command files are not analyzed.`
   : `${path} is a template folder. ${TEMPLATES_NOT_ANALYZED}`;
 
+/** Directory names never read as project input, in git and walk mode alike. */
+export const excludedNames = new Set(['.git', 'node_modules', 'dist', 'web-dist', 'coverage', '.venv', 'vendor', '.spec-torque', '.spectorque']);
+export const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
+
 export function isSpecCandidate(path: string, basenameOnly = false, options: DiscoveryOptions = {}): boolean {
   const normalized = path.replaceAll('\\', '/');
   const legacyPath = basenameOnly ? normalized.slice(normalized.lastIndexOf('/') + 1) : normalized;

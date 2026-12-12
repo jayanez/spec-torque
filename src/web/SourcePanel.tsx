@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { classifyArtifact, fitsReadLimit, isFrameworkTemplate, listFeatures, READ_LIMIT } from '../core/artifacts.js';
+import { byCodePoint, classifyArtifact, excludedPath, fitsReadLimit, isFrameworkTemplate, isSpecCandidate, listFeatures, READ_LIMIT } from '../core/artifacts.js';
+import { isPlanningExtraPath } from '../core/planning-native.js';
 import { label, t } from '../core/i18n.js';
 import type { Artifact, ArtifactSet, Language } from '../core/types.js';
 import type { FeatureSummary } from '../core/artifacts.js';
@@ -16,8 +17,8 @@ interface LocalInfo { total: number; features: FeatureSummary[]; preselected: st
 const choosable = (info: LocalInfo) => info.features.length > 1;
 // `index`: an empty set standing in for a work tree too large to read at once, until a feature is chosen.
 export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample' | 'index';
-export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onClearError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void; onClearError: () => void }) {
-  const input = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
+export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onClearError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null, planningExtras?: Artifact[]) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void; onClearError: () => void }) {
+  const input = useRef<HTMLInputElement>(null); const folderInput = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
   const collapsed = panels.layout.left.collapsed;
   const [repo, setRepo] = useState(''); const localRequest = useRef(0); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(false); const [text, setText] = useState('');
   const [localInfo, setLocalInfo] = useState<LocalInfo>();
@@ -44,6 +45,29 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       if (!artifacts.length) throw new InterfaceError('ui.source.onlyTemplates');
       if (new Set(artifacts.map(a => a.path)).size !== artifacts.length) throw new InterfaceError('ui.source.duplicateNames');
       onLoad({ name: selectedFiles[0].name, artifacts });
+    } catch (e) { onError(e); }
+  }
+  async function folder(list: FileList | null) {
+    if (!list?.length) return;
+    try {
+      // webkitRelativePath includes the selected directory name. Planning references are relative to its root.
+      const name = list[0].webkitRelativePath.split('/')[0];
+      const selected = Array.from(list, file => {
+        const path = file.webkitRelativePath.slice(name.length + 1);
+        return { file, path, document: isSpecCandidate(path, true) };
+      }).filter(({ path, document }) => path && !path.includes('\\')
+        && !path.split('/').some(segment => !segment || segment === '.' || segment === '..')
+        && !excludedPath(path) && !isFrameworkTemplate(path) && (document || isPlanningExtraPath(path)));
+      if (!selected.some(({ document }) => document)) throw new InterfaceError('ui.source.noFolderDocuments');
+      if (selected.length > READ_LIMIT) throw new InterfaceError('ui.source.tooManyFiles');
+      if (new Set(selected.map(({ path }) => path)).size !== selected.length) throw new InterfaceError('ui.source.duplicateNames');
+      if (selected.some(({ file }) => file.size > 1_000_000)) throw new InterfaceError('ui.source.folderFileTooLarge');
+      const artifacts: Artifact[] = [];
+      const planningExtras: Artifact[] = [];
+      for (const { file, path, document } of selected.sort((a, b) => byCodePoint(a.path, b.path))) {
+        (document ? artifacts : planningExtras).push(classifyArtifact(path, await file.text()));
+      }
+      onLoad({ name, artifacts }, 'file', false, null, planningExtras);
     } catch (e) { onError(e); }
   }
   // Large workspaces load one feature at a time; the index itself never reads document content.
@@ -93,9 +117,10 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     <div className="panel-header"><h2 className="panel-title">{t(language, 'ui.common.artifacts')}</h2><PanelToggle side="left" panels={panels} language={language} controls="artifacts-panel-body"/></div>
     {/* Only the content is disabled while an operation is pending; the panel can still collapse. */}
     <fieldset disabled={pending} className="panel-body mutation-controls" id="artifacts-panel-body" hidden={collapsed}><p className="muted">{loadedFeatures.length === 1 && loadedFeatures[0].id !== '(root)' ? loadedFeatures[0].id : t(language, 'ui.source.reviewOne')}</p>
-    <div className="source-actions"><button onClick={() => input.current?.click()}><ActionIcon name="import"/>{t(language, 'ui.source.import')}</button><button aria-expanded={paste} onClick={() => setPaste(!paste)}><ActionIcon name="paste"/>{t(language, 'ui.source.paste')}</button>
+    <div className="source-actions"><button onClick={() => input.current?.click()}><ActionIcon name="import"/>{t(language, 'ui.source.import')}</button><button onClick={() => folderInput.current?.click()}><ActionIcon name="import"/>{t(language, 'ui.source.importFolder')}</button><button aria-expanded={paste} onClick={() => setPaste(!paste)}><ActionIcon name="paste"/>{t(language, 'ui.source.paste')}</button>
     {local && <button className="workspace-button" onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reload')}</button>}</div>
     <input ref={input} type="file" accept=".md" multiple hidden onChange={e => { void files(e.target.files); e.target.value = ''; }}/>
+    <input ref={node => { folderInput.current = node; if (node) node.webkitdirectory = true; }} type="file" hidden onChange={e => { void folder(e.target.files); e.target.value = ''; }}/>
     {paste && <div className="paste"><label className="field"><span>{t(language, 'ui.source.specText')}</span><textarea value={text} rows={5} onChange={e => { setText(e.target.value); onPasteDraftChange(Boolean(e.target.value)); }}/></label><button disabled={!text.trim()} onClick={() => { if (onLoad({ name: t(language, 'ui.source.pastedName'), artifacts: [classifyArtifact('spec.md', text)] }, 'draft')) { setText(''); onPasteDraftChange(false); setPaste(false); } }}>{t(language, 'ui.source.analyzeText')}</button></div>}
     {picker && <FeatureCombobox label={t(language, 'ui.source.feature')} placeholder={t(language, 'ui.source.featureSearch')}
       empty={t(language, 'ui.source.featureEmpty')} value={localScope === null ? WHOLE_TREE : localScope ?? ''}
