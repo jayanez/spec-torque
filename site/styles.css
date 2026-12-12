@@ -376,10 +376,15 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 }
 
 @media (max-width: 735px) {
-  .header-inner { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; padding-block: .7rem .58rem; }
-  .main-nav { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; gap: .35rem .75rem; }
+  :root { scroll-padding-top: 1rem; }
+  .site-header { position: static; }
+  .header-inner { display: flex; flex-wrap: wrap; gap: .5rem .6rem; padding-block: .7rem .58rem; }
+  .site-header .brand { flex: none; }
+  .main-nav { flex: 0 0 100%; order: 1; flex-wrap: wrap; gap: .35rem .75rem; }
   .main-nav a { font-size: .82rem; }
-  .header-actions { gap: .6rem; }
+  .header-actions { flex: none; gap: .4rem; margin-inline-start: auto; }
+  .locale-switch a { min-width: 31px; }
+  .github-link { padding-inline: .6rem; }
   .metrics li { align-items: flex-start; gap: .45rem; padding-block: .9rem; flex-direction: column; }
   .metrics p { font-size: .87rem; line-height: 1.22; }
   .metrics small { font-size: .74rem; margin-top: .22rem; }
@@ -401,10 +406,8 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 }
 
 @media (max-width: 360px) {
-  .header-inner { column-gap: .6rem; }
   .site-header .brand { gap: .45rem; font-size: 1.04rem; }
   .site-header .brand img { width: 28px; height: 28px; }
-  .header-actions { gap: .35rem; }
   .locale-switch a { min-width: 27px; }
   .github-link { padding-inline: .48rem; font-size: .8rem; }
 }

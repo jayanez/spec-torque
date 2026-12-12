@@ -34,7 +34,9 @@ for (const language of languages) {
       page.locator('.header-actions').boundingBox(),
     ]);
     if (!brand || !actions) throw new Error('The header controls are hidden.');
-    expect(brand.x + brand.width).toBeLessThan(actions.x);
+    const sideBySide = brand.x + brand.width <= actions.x;
+    const wrapped = brand.y + brand.height <= actions.y;
+    expect(sideBySide || wrapped).toBe(true);
 
     await page.getByRole('link', { name: text.demoAction }).click();
     const initial = page.getByRole('tab', { name: text.demo.steps[0] });
