@@ -4,7 +4,7 @@ import { classifyArtifact, isSpecCandidate } from '../core/artifacts.js';
 import { addDecisions, isPlanningFile, planningReport, type View } from '../core/planning.js';
 import { object, parseYaml } from '../core/planning-format.js';
 import { nativeInventory, tickets } from '../core/planning-native.js';
-import type { Artifact } from '../core/types.js';
+import type { Artifact, StatusReportV1 } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
 import { readChanges, readScope, readWorkTreeFile } from './workspace.js';
 
@@ -110,5 +110,11 @@ export async function readPlanning(root: string, view: View, options: PlanningOp
     addDecisions(units, decisions);
   }
   const changedPaths = changes ? new Set(await pathsChangedSince(index.root, changes.base.commit)) : undefined;
-  return { ...planningReport(units, view, changes, changedPaths), scope: { ...scope, base: request.base } };
+  // The report names only the scope that was chosen, whichever surface asked.
+  const chosen: StatusReportV1['scope'] = {};
+  if (scope.feature) chosen.feature = scope.feature;
+  if (scope.paths?.length) chosen.paths = scope.paths;
+  if (scope.changed) chosen.changed = true;
+  if (request.base) chosen.base = request.base;
+  return { ...planningReport(units, view, changes, changedPaths), scope: chosen };
 }

@@ -110,7 +110,13 @@ test('external links and oversized inputs', { skip: process.platform === 'win32'
   const root = await workspace({ 'spec.md': '# A' });
   t.after(() => rm(root, { recursive: true, force: true }));
   await symlink('/etc/hosts', join(root, 'roadmap.md'));
-  assert.equal((await plan(root, 'status')).units.length, 1);
+  const linked = await plan(root, 'status');
+  assert.equal(linked.units.length, 1);
+  // The link leaves the work tree, so nothing it points at is read or cited.
+  assert.ok(
+    linked.units.every((u) => [...u.evidence, ...u.issues].every((s) => s.path !== 'roadmap.md')),
+    JSON.stringify(linked.units),
+  );
   await writeFile(join(root, 'tasks.md'), 'x'.repeat(1000001));
   await assert.rejects(plan(root, 'status'), /1 MB/);
 });
@@ -290,6 +296,13 @@ test('a decision belongs to the roadmap item it is written under', () => {
   assert.deepEqual(codes(r, 'roadmap.md#S1'), ['decision:3']);
   assert.deepEqual(codes(r, 'roadmap.md#S2'), []);
   assert.deepEqual(codes(r, 'roadmap.md'), ['decision:1']);
+  // addDecisions is public: the owner is chosen by line, not by the order a host built the map in.
+  const reversed = new Map([...units].reverse());
+  addDecisions(reversed, [{ path: 'roadmap.md', line: 5 }]);
+  assert.deepEqual(
+    reversed.get('roadmap.md#S2')!.issues.map((i) => i.code + ':' + i.line),
+    ['decision:5'],
+  );
 });
 
 test('format readers accept valid variants and cite the line of each problem', () => {
@@ -453,4 +466,105 @@ test('English and Spanish reports carry the same lines, and untrusted text canno
   assert.ok(!/[\u200b\u202e]/.test(english.join('\n')));
   assert.ok(english.includes('  ! reference not resolved in scope · roadmap.md:3'));
   assert.ok(spanish.includes('  ! referencia sin resolver en el alcance · roadmap.md:3'));
+});
+
+const unitsOf = (files: Record<string, string>) =>
+  nativeInventory(Object.entries(files).map(([p, c]) => classifyArtifact(p, c)));
+const by = (r: StatusReportV1, id: string) => r.units.find((u) => u.id === id)!;
+
+test('each review state and next step follows from the cited evidence', () => {
+  const base = '_bmad-output/epic-pay/tickets/';
+  const units = unitsOf({
+    'a/spec.md': 'Status: planned',
+    'b/spec.md': 'Depends on: a',
+    'c/spec.md': 'Depends on: none',
+    'd/spec.md': 'Depends on: missing',
+    'e/spec.md': '# E',
+    'f/spec.md': '# F\nDepends on: none\nStatus: blocked',
+    [base + 'tickets.toml']: '[[entry]]\nid = 1\nafter = []\n',
+    [base + 'story-one.md']: '---\nid: 1\nrefined: false\n---\n',
+  });
+  addDecisions(units, [{ path: 'e/spec.md', line: 1 }]);
+  const r = valid(planningReport(units, 'roadmap'));
+  const state = (id: string) => by(r, id).review + ' ' + by(r, id).next;
+  assert.equal(state('a'), 'unknown review-evidence');
+  assert.equal(state('b'), 'blocked resolve-dependency');
+  assert.equal(state('c'), 'prerequisites-recorded review-evidence');
+  assert.equal(state('d'), 'review reconcile');
+  assert.equal(state('e'), 'review clarify');
+  assert.equal(state('f'), 'blocked resolve-dependency');
+  assert.equal(state('_bmad-output/epic-pay#1'), 'review refine');
+  // Only items whose declared prerequisites are complete form a level; stopped and unrefined items wait.
+  assert.deepEqual(r.groups, [['c']]);
+});
+
+test('a finished item that depends on unfinished work, or sits in a cycle, is never complete', () => {
+  const r = read({
+    'a/spec.md': 'Status: planned',
+    'b/spec.md': 'Status: done\nDepends on: a',
+    'c/spec.md': 'Status: done\nDepends on: b',
+    'x/spec.md': 'Status: done\nDepends on: y',
+    'y/spec.md': 'Status: done\nDepends on: x',
+    'z/spec.md': 'Depends on: x',
+  });
+  assert.deepEqual(codes(r, 'b'), ['inconsistent-dependency:2']);
+  assert.deepEqual(codes(r, 'c'), ['inconsistent-dependency:2']);
+  // The search names the item that closes the cycle; its partner then rests on an unfinished prerequisite.
+  assert.deepEqual(codes(r, 'y'), ['requires-cycle:2']);
+  assert.deepEqual(codes(r, 'x'), ['inconsistent-dependency:2']);
+  // x claims done but is in a cycle: z's prerequisite is not established, so z is reviewed, not scheduled.
+  assert.equal(by(r, 'z').review, 'review');
+  assert.deepEqual(r.groups, []);
+});
+
+test('supersession links both ways, flags dependants of a replaced item and detects cycles', () => {
+  const r = read({
+    'roadmap.md':
+      '### 001 — Old [status: implemented]\n- superseded-by: 002\n### 002 — New [status: verified]\n### 003 — Follow [status: planned]\n- Depends on: 001',
+    'p/spec.md': 'Supersedes: q',
+    'q/spec.md': 'Supersedes: p',
+  });
+  assert.deepEqual(
+    by(r, 'roadmap.md#001').links.map((l) => l.kind + '→' + l.target),
+    ['replaced-by→roadmap.md#002'],
+  );
+  assert.deepEqual(
+    by(r, 'roadmap.md#002').links.map((l) => l.kind + '→' + l.target + ':' + l.line),
+    ['replaces→roadmap.md#001:2'],
+  );
+  assert.deepEqual(codes(r, 'roadmap.md#003'), ['review-replacement:5']);
+  assert.deepEqual(codes(r, 'q'), ['replaces-cycle:1']);
+});
+
+test('impact follows requires and upstream back to dependants, and downstream forward, naming the path taken', () => {
+  const units = unitsOf({
+    'a/spec.md': '# A',
+    'b/spec.md': 'Depends on: a',
+    'c/spec.md': 'Upstream: b',
+    'd/spec.md': 'Downstream: e',
+    'e/spec.md': '# E',
+    'f/spec.md': 'Depends on: d',
+  });
+  const impact = (changed: string[]) =>
+    valid(planningReport(units, 'impact', undefined, new Set(changed))).affected.map(
+      (a) => a.id + (a.via ? '<' + a.via : '') + '@' + a.source.path + ':' + a.source.line,
+    );
+  assert.deepEqual(impact(['a/spec.md']), ['a@a/spec.md:1', 'b<a@b/spec.md:1', 'c<b@c/spec.md:1']);
+  assert.deepEqual(impact(['d/spec.md']), ['d@d/spec.md:1', 'e<d@d/spec.md:1', 'f<d@f/spec.md:1']);
+  assert.deepEqual(impact(['e/spec.md']), ['e@e/spec.md:1']);
+});
+
+test('Spec Kitty breaks equal timestamps by event ID, whatever the order of the log', () => {
+  const event = (id: string, lane: string) =>
+    JSON.stringify({ wp_id: 'WP01', at: '2026-01-01T00:00:00Z', event_id: id, to_lane: lane });
+  for (const log of [[event('e2', 'done'), event('e1', 'planned')], [event('e1', 'planned'), event('e2', 'done')]]) {
+    const r = read({
+      'kitty-specs/f/tasks/WP01-a.md': '---\ndependencies: []\n---\n',
+      'kitty-specs/f/status.events.jsonl': log.join('\n'),
+    });
+    assert.deepEqual(
+      by(r, 'kitty-specs/f#WP01').states.map((s) => s.value + ':' + s.line),
+      ['done:' + (log[0].includes('e2') ? 1 : 2)],
+    );
+  }
 });
