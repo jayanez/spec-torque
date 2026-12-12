@@ -1475,12 +1475,44 @@ for (const es of [false, true]) {
   });
 }
 
-test('planning opens a read-only roadmap from saved tasks', async ({page,workspace})=>{
-  await writeFile(join(workspace.root,'spec.md'),'# Booking');
-  await writeFile(join(workspace.root,'tasks.md'),'- [x] Review\n- [ ] Verify');
-  await page.goto(workspace.url);
-  await expect(page.locator('.planning .fine')).toContainText('Reads saved files');
-  await page.locator('.planning summary').click();
-  await page.locator('.planning button').nth(1).click();
-  await expect(page.locator('.planning pre')).toContainText('Checked 1/2');
-});
+// Planning is read-only, operable from the keyboard alone, in EN and ES; each view shows its own content, a source
+// button opens the cited document, and a failed read leaves a visible error that the next read clears.
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} planning reads saved files by keyboard, per view, and recovers from a failed read`, async ({ page, workspace }) => {
+    const lang = es ? 'es' : 'en';
+    const say = (key: Parameters<typeof t>[1], params?: Record<string, string | number>) => t(lang, key, params);
+    const press = async (target: Locator) => { await target.focus(); await page.keyboard.press('Enter'); };
+    await mkdir(join(workspace.root, 'booking'), { recursive: true });
+    await writeFile(join(workspace.root, 'booking/spec.md'), '# Booking\n\nDepends on: none\n');
+    await writeFile(join(workspace.root, 'booking/tasks.md'), '- [x] Review\n- [ ] Verify\n');
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    const section = page.locator('.planning');
+    await press(section.locator('summary'));
+    await expect(section.getByRole('heading', { name: say('ui.planning.title') })).toBeVisible();
+    await expect(section.getByText(say('ui.planning.disk'))).toBeVisible();
+    const report = section.locator('.planning-report');
+    const level = say('planning.level', { level: 1, units: 'booking' });
+    const roadmap = section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true });
+    await press(roadmap);
+    await expect(roadmap).toHaveAttribute('aria-pressed', 'true');
+    await expect(report).toContainText(level);
+    await expect(report.getByRole('listitem')).toHaveCount(1);
+    await expect(report.locator('pre').first()).toContainText(say('planning.checked', { checked: '1/2' }));
+    const status = section.getByRole('button', { name: say('ui.planning.status'), exact: true });
+    await press(status);
+    await expect(status).toHaveAttribute('aria-pressed', 'true');
+    await expect(report).toContainText(say('planning.header'));
+    await expect(report).not.toContainText(level);
+    await press(section.getByRole('button', { name: say('ui.planning.open', { path: 'booking/tasks.md', line: 1 }) }));
+    await expect(page.locator('.editor-panel .fine').first()).toHaveText('booking/tasks.md');
+    // The work tree is not a git repository, so impact fails visibly; the next read clears the error.
+    await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
+    await expect(section.getByRole('alert')).toBeVisible();
+    await expect(report).toHaveAttribute('aria-busy', 'false');
+    await press(status);
+    await expect(section.getByRole('alert')).toHaveCount(0);
+    await expect(report).toContainText(say('planning.header'));
+    expect((await new AxeBuilder({ page }).include('.planning').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+  });
+}

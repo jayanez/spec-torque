@@ -1,59 +1,112 @@
-import type { Artifact, ChangeReport, Framework } from './types.js';
-import { byCodePoint } from './artifacts.js';
+import type {
+  Artifact,
+  ChangeReport,
+  Framework,
+  Language,
+  PlanningIssue,
+  PlanningRelation,
+  PlanningSource,
+  PlanningUnit,
+  PlanningView,
+  StatusReportV1,
+} from './types.js';
+import { PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW } from './types.js';
+import { byCodePoint, kittyWorkPackage } from './artifacts.js';
+import { fenceStep } from './changes.js';
+import { t, type MessageKey } from './i18n.js';
 
-export type View = 'status' | 'roadmap' | 'impact';
-export type Source = { path: string; line: number };
-type Relation = 'requires' | 'replaced-by' | 'replaces' | 'upstream' | 'downstream' | 'covers' | 'artifact';
-export interface Unit {
-  id: string;
-  framework: Framework;
-  title: string;
-  parent?: string;
-  evidence: Source[];
-  states: (Source & { value: string })[];
-  tasks: (Source & { checked: boolean; phase: string })[];
-  links: (Source & { kind: Relation; target: string })[];
-  feature?: string;
-  milestone?: string;
-  order?: number;
-  explicitDependencies?: boolean;
-  artifacts?: (Source & {
-    id: string;
-    status: 'done' | 'ready' | 'blocked' | 'skipped';
-    requires: string[];
-    missing: string[];
-  })[];
-  trackers?: (Source & { number: number; state?: 'open' | 'closed'; snapshot?: Source })[];
-  refined?: boolean;
-  human?: boolean;
-  issues: (Source & { code: string })[];
-  next?: 'resolve-dependency' | 'clarify' | 'refine' | 'reconcile' | 'review-evidence';
-  review?: 'blocked' | 'review' | 'unknown' | 'prerequisites-recorded';
-}
-export interface StatusReportV1 {
-  schemaVersion: '1.0';
-  view: View;
-  units: Unit[];
-  groups: string[][];
-  affected: { id: string; via?: string; source: Source }[];
-  scope?: { feature?: string; paths?: string[]; changed?: boolean; base?: string };
-  changes?: ChangeReport;
-}
+// The contract lives in types.ts; these names are the planning module's own vocabulary for it.
+export type { StatusReportV1 };
+export type View = PlanningView;
+export type Source = PlanningSource;
+export type Unit = PlanningUnit;
+type Relation = PlanningRelation;
+
 export function unit(id: string, framework: Framework, source: Source): Unit {
   return { id, title: id, framework, evidence: [source], states: [], tasks: [], links: [], issues: [] };
 }
-export function issue(u: Unit, code: string, source: Source) {
+export function issue(u: Unit, code: PlanningIssue, source: Source) {
   u.issues.push({ code, path: source.path, line: source.line });
+}
+/** Records a problem with a whole document on the unit named after its path. */
+export function invalid(
+  units: Map<string, Unit>,
+  a: Pick<Artifact, 'path' | 'framework'>,
+  code: PlanningIssue = 'invalid',
+  line = 1,
+) {
+  const s = { path: a.path, line };
+  const u = units.get(a.path) ?? unit(a.path, a.framework, s);
+  issue(u, code, s);
+  units.set(a.path, u);
+}
+/** Documents that can carry planning data: active, not agent instructions and not OpenSpec schema templates. */
+export const isPlanningFile = (a: Pick<Artifact, 'path' | 'archived' | 'role'>) =>
+  !a.archived && a.role !== 'instructions' && !/(?:^|\/)openspec\/schemas\/[^/]+\/templates\//.test(a.path);
+
+/**
+ * One status vocabulary for every check, in English and Spanish. Values are compared after trimming, lowercasing and
+ * treating spaces, underscores and hyphens alike, so `In progress`, `in_progress` and `in-progress` are one state.
+ */
+export const normalizeState = (value: string) => value.trim().toLowerCase().replace(/[\s_-]+/g, '-');
+const vocabulary = (...words: string[]) => new Set(words.map(normalizeState));
+export const STATES = {
+  done: vocabulary('done', 'verified', 'completed', 'hecho', 'hecha', 'verificado', 'verificada', 'completado', 'completada'),
+  // Unfinished work, including the native lanes before done: Spec Kitty (claimed, doing, for_review, in_review,
+  // approved) and BMAD (ready-for-dev, review).
+  active: vocabulary(
+    'planned', 'in progress', 'pending', 'backlog', 'claimed', 'doing', 'for review', 'in review', 'review', 'approved',
+    'ready for dev', 'planificado', 'planificada', 'en curso', 'en progreso', 'pendiente', 'en revisión', 'en revision',
+  ),
+  stopped: vocabulary('blocked', 'bloqueado', 'bloqueada'),
+  inactive: vocabulary(
+    'dropped', 'cancelled', 'canceled', 'parked', 'deferred', 'superseded', 'undecided', 'needs-info',
+    'cancelado', 'cancelada', 'aplazado', 'aplazada', 'descartado', 'descartada', 'sustituido', 'sustituida',
+  ),
+};
+type StateClass = keyof typeof STATES;
+const CLASSES = Object.keys(STATES) as StateClass[];
+/** The class of a recorded state (done, active, stopped, inactive), or its normalized text when no class names it. */
+export const stateClass = (value: string): string => {
+  const v = normalizeState(value);
+  return CLASSES.find((k) => STATES[k].has(v)) ?? v;
+};
+const inState = (kind: StateClass, value: string) => stateClass(value) === kind;
+
+/** Markdown fields, in English and Spanish. `Dependencies:` is read from front matter only, never from prose. */
+const FIELDS: Record<string, 'status' | 'milestone' | 'requires' | 'replaces' | 'replaced-by' | 'upstream' | 'downstream'> = {
+  status: 'status',
+  estado: 'status',
+  'depends on': 'requires',
+  'depende de': 'requires',
+  supersedes: 'replaces',
+  'sustituye a': 'replaces',
+  'superseded-by': 'replaced-by',
+  'sustituido por': 'replaced-by',
+  milestone: 'milestone',
+  hito: 'milestone',
+  upstream: 'upstream',
+  downstream: 'downstream',
+};
+const fieldPattern = new RegExp('^(?:[-*]\\s+)?(' + Object.keys(FIELDS).join('|') + '):\\s*(.+)$', 'i');
+/** The work package a Spec Kitty task file defines (`tasks/WP01-name.md`, `tasks/wp01.md`), by the classifier's rule. */
+export const workPackage = (path: string) => kittyWorkPackage.exec(path)?.[1].toUpperCase();
+/** The 1-based line of the first line matching `pattern`, or 1 when none does. */
+export const lineOf = (content: string, pattern: RegExp) => content.split('\n').findIndex((l) => pattern.test(l)) + 1 || 1;
+const MAX_LINE = 16384;
+const MAX_SCOPE = 16_000_000;
+export function checkScopeSize(artifacts: Pick<Artifact, 'content'>[]) {
+  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > MAX_SCOPE) throw Error('Planning scope too large.');
 }
 export function references(value: unknown): string[] {
   return (Array.isArray(value) ? value : String(value ?? '').split(/[,;]/))
     .map((v) => String(v).trim())
     .filter((x) => x && !/^(none|ninguna|ninguno|—|-)$/i.test(x));
 }
-function markdown(a: Artifact, units: Map<string, Unit>) {
+function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<string, string>) {
   const { path, framework, featureId } = a;
   const roadmap = /(^|\/)roadmap\.md$/i.test(path);
-  const wp = framework === 'spec-kitty' && path.match(/\/tasks\/(WP\d+)\b/i)?.[1];
+  const wp = framework === 'spec-kitty' && workPackage(path);
   const id = wp ? featureId + '#' + wp : featureId;
   const at = (line: number) => ({ path, line });
   let current = units.get(id);
@@ -66,22 +119,23 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
     }
   } else current = undefined;
   let phase = '',
-    fence = '',
+    fence: string | null = null,
     taskSection = false,
     order = 0;
   const lines = a.content.split(/\r?\n/);
+  // An unreadable document invalidates its own unit, never the rest of the scope.
+  const long = lines.findIndex((l) => l.length > MAX_LINE);
+  if (long >= 0) {
+    if (current) issue(current, 'invalid', at(long + 1));
+    else invalid(units, a, 'invalid', long + 1);
+    return;
+  }
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
-    if (raw.length > 16384) throw Error('Planning line exceeds 16384 characters.');
-    const marker = raw.match(/^(\x60{3,}|~{3,})/)?.[1];
-    if (fence) {
-      if (raw.startsWith(fence) && !raw.slice(fence.length).replaceAll(fence[0], '')) fence = '';
-      continue;
-    }
-    if (marker) {
-      fence = marker;
-      continue;
-    }
+    // Fences inside list items are indented beyond CommonMark's three spaces, so indentation is not required.
+    const step = fenceStep(fence, raw);
+    fence = step.fence;
+    if (step.fenced) continue;
     const s = at(i + 1);
     if (/^\x60.*\x60$/.test(raw)) continue;
     const line = raw.replaceAll('**', '').replaceAll('\x60', '');
@@ -89,14 +143,9 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
       const row = line.match(/^###\s+([\w.-]+)\s+[—–-]\s+(.+?)\s+\[(?:status|estado):\s*([^\]]+)\]$/i);
       current = undefined;
       if (!row) {
-        if (line.startsWith('### ')) {
-          const u = units.get(path) ?? unit(path, framework, s);
-          issue(u, 'unrecognized-roadmap', s);
-          units.set(path, u);
-        }
+        if (line.startsWith('### ')) invalid(units, a, 'unrecognized-roadmap', s.line);
         continue;
       }
-      if (order >= 5000) throw Error('Planning scope too large.');
       const key = path + '#' + row[1];
       current = units.get(key);
       if (current) {
@@ -110,9 +159,7 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
       current.order = ++order;
     }
     if (roadmap && /^\|\s*\d+\s*\|/.test(line)) {
-      const u = units.get(path) ?? unit(path, framework, s);
-      issue(u, 'unrecognized-roadmap', s);
-      units.set(path, u);
+      invalid(units, a, 'unrecognized-roadmap', s.line);
       current = undefined;
     }
     if (!current) continue;
@@ -122,9 +169,13 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
     }
     const box = raw.match(/^(?:[-*+]|\d+\.)\s+\[([ xX~-])\]\s+/);
     if (box && (a.role === 'tasks' || taskSection)) current.tasks.push({ ...s, checked: /x/i.test(box[1]), phase });
-    const dir = roadmap && line.match(/^(?:[-*]\s+)?Spec dir:\s*(?:\.\/)?(specs\/[\w.-]+)\/?$/i);
-    if (dir) {
-      current.feature = path.replace(/(?:\.specify\/memory\/)?roadmap\.md$/i, '') + dir[1];
+    const dir = roadmap && line.match(/^(?:[-*]\s+)?Spec dir:\s*(?:\.\/)?((?:[\w.-]+\/)*[\w.-]+)\/?$/i);
+    if (dir && dir[1].split('/').includes('..')) invalid(units, a, 'invalid', s.line);
+    else if (dir) {
+      // Every path with a slash is relative to the workspace root, as `Depends on:` paths are.
+      current.feature = dir[1];
+      const folder = path.replace(/(?:\.specify\/memory\/)?roadmap\.md$/i, '');
+      if (folder) roadmapRelative.set(current.id, folder + dir[1]);
       current.evidence.push(s);
     }
     const tracker = line.match(/^(?:[-*]\s+)?(?:issues?|incidencias?):\s*(.+)$/i);
@@ -132,54 +183,48 @@ function markdown(a: Artifact, units: Map<string, Unit>) {
       for (const ref of tracker[1].matchAll(/(?:^|[\s,])#([1-9]\d{0,14})\b/g)) {
         (current.trackers ??= []).push({ ...s, number: Number(ref[1]) });
       }
-    const field = line.match(
-      /^(?:[-*]\s+)?(status|estado|depends on|depende de|dependencies|supersedes|sustituye a|superseded-by|milestone|hito|upstream|downstream):\s*(.+)$/i,
-    );
+    const field = line.match(fieldPattern);
     if (!field) continue;
-    const [, name, value] = field;
-    if (/^(status|estado)$/i.test(name)) {
+    const kind = FIELDS[field[1].toLowerCase()];
+    const value = field[2];
+    if (kind === 'status') {
       if (!wp) current.states.push({ ...s, value });
-    } else if (/^(milestone|hito)$/i.test(name)) current.milestone = value;
+    } else if (kind === 'milestone') current.milestone = value;
     else {
-      const kind = /^(superseded-by|supersedes|sustituye)/i.test(name)
-        ? 'replaces'
-        : /^upstream$/i.test(name)
-          ? 'upstream'
-          : /^downstream$/i.test(name)
-            ? 'downstream'
-            : 'requires';
       if (kind === 'requires') current.explicitDependencies = true;
       for (const ref of references(value.replace(/^\[|\]$/g, ''))) {
         const target =
-          roadmap && !ref.includes('/') ? path + '#' + ref : wp && /^WP\d+$/.test(ref) ? featureId + '#' + ref : ref;
-        if (/^superseded-by$/i.test(name)) {
-          current.links.push({ ...s, kind: 'replaced-by', target });
-        } else current.links.push({ ...s, kind, target });
+          roadmap && !ref.includes('/')
+            ? path + '#' + ref
+            : wp && /^WP\d+$/i.test(ref)
+              ? featureId + '#' + ref.toUpperCase()
+              : ref;
+        current.links.push({ ...s, kind, target });
       }
     }
   }
-  if (roadmap && !units.has(path) && !order && !lines.some((l) => l.trim() === '## Planned Specs')) {
-    const u = unit(path, framework, at(1));
-    issue(u, 'unrecognized-roadmap', at(1));
-    units.set(path, u);
-  }
+  if (roadmap && !units.has(path) && !order && !lines.some((l) => l.trim() === '## Planned Specs'))
+    invalid(units, a, 'unrecognized-roadmap');
 }
 export function inventory(artifacts: Artifact[]) {
   const units = new Map<string, Unit>();
-  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > 16_000_000) throw Error('Planning scope too large.');
+  const roadmapRelative = new Map<string, string>();
+  checkScopeSize(artifacts);
   for (const a of artifacts)
     if (
-      !a.archived &&
-      a.role !== 'instructions' &&
+      isPlanningFile(a) &&
       /\.md$/i.test(a.path) &&
       (a.role !== 'context' || /(?:proposal|upstream|downstream|roadmap)\.md$/i.test(a.path))
     )
-      markdown(a, units);
+      markdown(a, units, roadmapRelative);
   const ids = new Map<string, string>();
   for (const u of units.values()) {
     if (!u.feature) continue;
     const target = units.get(u.feature);
     if (!target || ids.has(u.feature)) {
+      const alternative = roadmapRelative.get(u.id);
+      // A folder that exists only relative to the roadmap is named, not silently used: the root rule holds.
+      if (!target && alternative && units.has(alternative)) issue(u, 'ambiguous-path', u.evidence[1]);
       issue(u, ids.has(u.feature) ? 'duplicate' : 'unresolved', u.evidence[1]);
       continue;
     }
@@ -188,20 +233,38 @@ export function inventory(artifacts: Artifact[]) {
     u.evidence.push(...target.evidence);
     u.states.push(...target.states);
     u.links.push(...target.links);
+    u.issues.push(...target.issues);
     u.trackers = [...(u.trackers ?? []), ...(target.trackers ?? [])];
     u.explicitDependencies ||= target.explicitDependencies;
     u.milestone ??= target.milestone;
+    u.refined ??= target.refined;
+    u.human ||= target.human;
+    u.artifacts ??= target.artifacts;
     units.delete(u.feature);
   }
   for (const u of units.values()) for (const e of u.links) e.target = ids.get(e.target) ?? e.target;
   return units;
 }
 
+/**
+ * A decision belongs to the unit whose evidence in that document starts closest above it, so a decision under one
+ * roadmap item is never credited to the next. A decision above every item stays visible on the document itself.
+ */
 export function addDecisions(map: Map<string, Unit>, decisions: Source[]) {
-  const owners = new Map([...map.values()].flatMap((u) => u.evidence.map((s) => [s.path, u] as const)));
+  const starts = new Map<string, { line: number; u: Unit }[]>();
+  for (const u of map.values())
+    for (const s of u.evidence) {
+      const list = starts.get(s.path) ?? [];
+      list.push({ line: s.line, u });
+      starts.set(s.path, list);
+    }
   for (const decision of decisions) {
-    const owner = owners.get(decision.path);
-    if (owner) issue(owner, 'decision', decision);
+    const list = starts.get(decision.path);
+    if (!list) continue;
+    let owner: { line: number; u: Unit } | undefined;
+    for (const e of list) if (e.line <= decision.line && (!owner || e.line > owner.line)) owner = e;
+    if (owner) issue(owner.u, 'decision', decision);
+    else invalid(map, { path: decision.path, framework: list[0].u.framework }, 'decision', decision.line);
   }
 }
 
@@ -225,23 +288,17 @@ export function planningReport(
   const reverse = new Map<string, { id: string; kind: Relation; source: Source }[]>();
   const complete = new Set<string>();
   for (const u of units) {
-    const values = new Set(u.states.map((s) => s.value.trim().toLowerCase()));
+    // States conflict by class: `done` in a roadmap and `hecho` in a spec agree; `done` and `planned` do not.
+    const values = new Set(u.states.map((s) => stateClass(s.value)));
     for (const tracker of u.trackers ?? [])
       if (tracker.snapshot) {
         if (!tracker.state) issue(u, 'issue-not-observed', tracker);
-        else if (
-          tracker.state === 'open' &&
-          [...values].some((v) => ['done', 'verified', 'completed', 'verificado', 'completado'].includes(v))
-        )
-          issue(u, 'issue-open', tracker);
-        else if (
-          tracker.state === 'closed' &&
-          [...values].some((v) => ['planned', 'in-progress', 'blocked', 'pendiente', 'bloqueado'].includes(v))
-        )
+        else if (tracker.state === 'open' && values.has('done')) issue(u, 'issue-open', tracker);
+        else if (tracker.state === 'closed' && (values.has('active') || values.has('stopped')))
           issue(u, 'issue-closed', tracker);
       }
     if (values.size > 1) issue(u, 'conflict', u.states[0]);
-    if (values.size === 1 && /^(verified|done|completed|verificado|completado|hecho)$/i.test(u.states[0].value)) {
+    if (values.size === 1 && values.has('done')) {
       const open = u.tasks.find((t) => !t.checked);
       if (open) issue(u, 'open-tasks', open);
       else if (!u.issues.length) complete.add(u.id);
@@ -249,6 +306,13 @@ export function planningReport(
     for (const link of u.links) {
       if (link.kind === 'covers' || link.kind === 'artifact') continue;
       if (!map.has(link.target)) {
+        // A slash path is root-relative; one that would resolve from a folder of the citing document is named as such.
+        const folders = link.path.split('/').slice(0, -1);
+        if (
+          link.target.includes('/') &&
+          folders.some((_, i) => map.has(folders.slice(0, i + 1).join('/') + '/' + link.target))
+        )
+          issue(u, 'ambiguous-path', link);
         issue(u, 'unresolved', link);
         // Keep reverse references to deleted definitions in the base report.
         if (link.kind !== 'requires' && link.kind !== 'upstream') continue;
@@ -281,7 +345,7 @@ export function planningReport(
           next = map.get(edge.target);
         if (!next || edge.kind !== kind) continue;
         if (active.has(next.id)) {
-          issue(u, kind + '-cycle', edge);
+          issue(u, `${kind}-cycle`, edge);
           complete.delete(u.id);
         } else if (!visited.has(next.id)) stack.push({ u: next, i: 0 });
       }
@@ -312,16 +376,12 @@ export function planningReport(
         target &&
         !complete.has(e.target) &&
         (target.tasks.some((t) => !t.checked) ||
-          target.states.some((s) =>
-            /^(planned|in[-_ ]progress|blocked|pending|pendiente|bloqueado|en curso|backlog)$/i.test(s.value),
-          ))
+          target.states.some((s) => inState('active', s.value) || inState('stopped', s.value)))
       );
     });
     const uncertain = blocked && !confirmedBlock;
-    const stopped = u.states.some((s) => /^(blocked|bloqueado|bloqueada)$/i.test(s.value));
-    const inactive = u.states.some((s) =>
-      /^(dropped|cancelled|canceled|parked|deferred|superseded|undecided|needs-info|cancelado|aplazado)$/i.test(s.value),
-    );
+    const stopped = u.states.some((s) => inState('stopped', s.value));
+    const inactive = u.states.some((s) => inState('inactive', s.value));
     u.review =
       stopped || confirmedBlock
         ? 'blocked'
@@ -400,76 +460,46 @@ export function planningReport(
   return { schemaVersion: '1.0', view, units, groups, affected, changes };
 }
 
-export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en') {
-  const es = language === 'es';
-  const lines = [
-    es
-      ? 'Estado documental · Las casillas no acreditan implementación.'
-      : 'Document status · Checkboxes do not verify implementation.',
-  ];
+/** The relations, review states, next steps and problems a planning report names; each has a label in every locale. */
+export const PLANNING_LABELS: readonly string[] = [
+  ...PLANNING_RELATIONS,
+  ...PLANNING_REVIEW,
+  ...PLANNING_NEXT,
+  ...PLANNING_ISSUES,
+];
+/**
+ * Untrusted text kept on one line: line breaks and tabs become spaces, and control and format characters
+ * (bidirectional marks, zero-width characters) are removed, so a title or status cannot add, reorder or hide lines.
+ */
+export const cleanText = (text: string) =>
+  text.replace(/[\t\n\v\f\r\u0085\u2028\u2029]/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '');
+
+/** A planning report's text in English or Spanish, grouped as the workbench lists it: header, one block per unit, footer. */
+export interface PlanningBlocks {
+  header: string[];
+  /** `id` is the unit's own ID, for lookups; show `lines`, which are cleaned. */
+  units: { id: string; lines: string[] }[];
+  footer: string[];
+}
+export function planningBlocks(report: StatusReportV1, language: Language = 'en'): PlanningBlocks {
+  const text = (key: string, params?: Record<string, string | number>) =>
+    t(language, ('planning.' + key) as MessageKey, params);
+  const label = (code: string) => text('label.' + code);
   const location = (s: Source) => s.path + ':' + s.line;
-  const labels: Record<string, string> = es
-    ? {
-        'resolve-dependency': 'revisar dependencias',
-        clarify: 'aclarar la decisión',
-        refine: 'refinar la definición',
-        reconcile: 'contrastar las fuentes',
-        'review-evidence': 'revisar evidencias',
-        blocked: 'bloqueado',
-        review: 'revisar',
-        unknown: 'sin determinar',
-        'prerequisites-recorded': 'prerrequisitos registrados',
-        'replaced-by': 'sustituido por',
-        'review-replacement': 'revisar sustitución',
-        decision: 'decisión pendiente',
-        requires: 'depende de',
-        replaces: 'sustituye a',
-        artifact: 'artefacto',
-        covers: 'cubre',
-        upstream: 'entrada',
-        downstream: 'salida',
-        'issue-not-observed': 'incidencia sin observar',
-        'issue-open': 'incidencia abierta',
-        'issue-closed': 'incidencia cerrada',
-        'open-tasks': 'estado final con tareas abiertas',
-        conflict: 'estados contradictorios',
-        duplicate: 'identificador duplicado',
-        'requires-cycle': 'ciclo de dependencias',
-        'replaces-cycle': 'ciclo de sustituciones',
-        unresolved: 'referencia sin resolver en el alcance',
-        'unrecognized-roadmap': 'formato de hoja de ruta desconocido',
-        invalid: 'formato no válido',
-        drift: 'fuentes discrepantes',
-        'snapshot-only': 'sin eventos observados',
-        'missing-definition': 'sin definición',
-        question: 'pregunta pendiente',
-        'shared-artifact': 'un documento satisface varias reglas',
-        'custom-schema': 'esquema sin validar',
-        'not-observed': 'artefacto sin observar',
-        'legacy-bmad': 'BMAD anterior, solo Markdown',
-        'inconsistent-dependency': 'prerrequisito pendiente',
-      }
-    : {};
-  const label = (key: string) => labels[key] ?? (key === 'shared-artifact' ? 'one document matches several rules' : key.replaceAll('-', ' '));
-  if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed)
-    lines.push(
-      es
-        ? 'Alcance parcial. Pueden faltar referencias externas.'
-        : 'Partial scope. References outside it may be unavailable.',
-    );
-  if (!report.units.length) lines.push(es ? 'Sin elementos en el alcance.' : 'No items in scope.');
-  for (const u of report.units) {
-    const count = u.tasks.length ? u.tasks.filter((t) => t.checked).length + '/' + u.tasks.length : '?';
-    lines.push(
-      '',
+  const header = [text('header')];
+  if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed) header.push(text('partialScope'));
+  if (!report.units.length) header.push(text('empty'));
+  const units = report.units.map((u) => {
+    const checked = u.tasks.length ? u.tasks.filter((task) => task.checked).length + '/' + u.tasks.length : '?';
+    const lines = [
       (u.order ? u.order + ' · ' : '') + u.title + ' [' + u.framework + ']' + (u.milestone ? ' · ' + u.milestone : ''),
       '  ' + u.id + ' · ' + location(u.evidence[0]),
-      '  ' + (es ? 'Casillas marcadas' : 'Checked') + ' ' + count + ' · ' + label(u.review ?? 'unknown'),
-    );
+      '  ' + text('checked', { checked }) + ' · ' + label(u.review ?? 'unknown'),
+    ];
     if (u.next && u.next !== 'review-evidence') lines.push('  → ' + label(u.next));
     if (u.parent) lines.push('  ↳ ' + u.parent);
-    if (u.refined === false) lines.push(es ? '  Pendiente de refinamiento' : '  Needs refinement');
-    if (u.human) lines.push(es ? '  Requiere intervención humana' : '  Human intervention requested');
+    if (u.refined === false) lines.push('  ' + text('needsRefinement'));
+    if (u.human) lines.push('  ' + text('human'));
     const phases = new Map<string, number[]>();
     for (const task of u.tasks)
       if (task.phase) {
@@ -479,39 +509,40 @@ export function planningText(report: StatusReportV1, language: 'en' | 'es' = 'en
         phases.set(task.phase, counts);
       }
     for (const [name, n] of phases) lines.push('  ' + name + ' · ' + n.join('/'));
-    for (const a of u.artifacts ?? []) {
-      const state = es
-        ? { done: 'presente', ready: 'pendiente', blocked: 'bloqueado', skipped: 'omitido' }[a.status]
-        : { done: 'present', ready: 'pending', blocked: 'blocked', skipped: 'skipped' }[a.status];
-      lines.push('  ' + a.id + ' · ' + state + (a.missing.length ? ' ← ' + a.missing.join(', ') : '') + ' · ' + location(a));
-    }
+    for (const a of u.artifacts ?? [])
+      lines.push(
+        '  ' + a.id + ' · ' + text('artifact.' + a.status) + (a.missing.length ? ' ← ' + a.missing.join(', ') : '') + ' · ' + location(a),
+      );
     for (const ref of u.trackers ?? [])
       lines.push(
-        '  #' +
-          ref.number +
-          ' · ' +
-          location(ref) +
-          (ref.snapshot ? ' · ' + (ref.state ?? '?') + ' · ' + location(ref.snapshot) : ''),
+        '  #' + ref.number + ' · ' + location(ref) + (ref.snapshot ? ' · ' + (ref.state ?? '?') + ' · ' + location(ref.snapshot) : ''),
       );
     for (const s of u.states) lines.push('  ' + s.value + ' · ' + location(s));
     for (const e of u.links) lines.push('  ' + label(e.kind) + ' → ' + e.target + ' · ' + location(e));
     for (const d of u.issues) lines.push('  ! ' + label(d.code) + ' · ' + location(d));
+    return { id: u.id, lines };
+  });
+  const footer: string[] = [];
+  if (report.view === 'roadmap') {
+    if (report.groups.length) footer.push(text('ordering'));
+    report.groups.forEach((g, i) => footer.push(text('level', { level: i + 1, units: g.join(', ') })));
   }
-  if (report.view === 'roadmap' && report.groups.length)
-    lines.push(
-      es
-        ? 'El orden refleja relaciones declaradas. El paralelismo requiere revisión humana.'
-        : 'Ordering reflects declared links. Parallel work requires human review.',
-    );
-  if (report.view === 'roadmap')
-    report.groups.forEach((g, i) =>
-      lines.push((es ? 'Nivel de dependencia documental ' : 'Document dependency level ') + (i + 1) + ' · ' + g.join(', ')),
-    );
   if (report.changes) {
-    lines.push('', (es ? 'Impacto potencial desde ' : 'Potential impact since ') + report.changes.base.commit);
-    for (const a of report.affected) lines.push('  ' + a.id + (a.via ? ' ← ' + a.via : '') + ' · ' + location(a.source));
-    for (const c of report.changes.checks) lines.push('  ' + location(c) + ' · ' + c.cites.map((x) => x.id).join(', '));
-    if (report.changes.limit) lines.push(report.changes.limit);
+    footer.push('', text('impactSince', { commit: report.changes.base.commit }));
+    for (const a of report.affected) footer.push('  ' + a.id + (a.via ? ' ← ' + a.via : '') + ' · ' + location(a.source));
+    for (const c of report.changes.checks) footer.push('  ' + location(c) + ' · ' + c.cites.map((x) => x.id).join(', '));
+    if (report.changes.limit) footer.push(report.changes.limit);
   }
-  return lines.join('\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
+  const clean = (lines: string[]) => lines.map(cleanText);
+  return {
+    header: clean(header),
+    units: units.map((b) => ({ id: b.id, lines: clean(b.lines) })),
+    footer: clean(footer),
+  };
+}
+
+/** A planning report as plain text in English or Spanish, with the same content in both. */
+export function planningText(report: StatusReportV1, language: Language = 'en') {
+  const { header, units, footer } = planningBlocks(report, language);
+  return [...header, ...units.flatMap((b) => ['', ...b.lines]), ...footer].join('\n');
 }

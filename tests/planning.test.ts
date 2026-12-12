@@ -5,8 +5,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { classifyArtifact } from '../src/core/artifacts.js';
-import { nativeInventory, readPlanning } from '../src/node/planning.js';
-import { planningReport, planningText } from '../src/core/planning.js';
+import { readPlanning } from '../src/node/planning.js';
+import { nativeInventory } from '../src/core/planning-native.js';
+import { addDecisions, inventory, PLANNING_LABELS, planningReport, planningText } from '../src/core/planning.js';
+import { t as translate, type MessageKey } from '../src/core/i18n.js';
+import { statusReportSchema } from '../src/node/schemas.js';
+import { PLANNING_ISSUES, type StatusReportV1 } from '../src/core/types.js';
+import en from '../src/locales/en.json' with { type: 'json' };
 import projects from './fixtures/planning/projects.json' with { type: 'json' };
 
 async function workspace(files: Record<string, string>) {
@@ -17,13 +22,19 @@ async function workspace(files: Record<string, string>) {
   }
   return root;
 }
+/** Every report a test reads must also satisfy the published contract. */
+const valid = <T extends StatusReportV1>(report: T) => {
+  statusReportSchema.parse(JSON.parse(JSON.stringify(report)));
+  return report;
+};
+const plan = async (...args: Parameters<typeof readPlanning>) => valid(await readPlanning(...args));
 const read = (files: Record<string, string>) =>
-  planningReport(nativeInventory(Object.entries(files).map(([p, c]) => classifyArtifact(p, c))), 'roadmap');
+  valid(planningReport(nativeInventory(Object.entries(files).map(([p, c]) => classifyArtifact(p, c))), 'roadmap'));
 for (const [family, docs] of Object.entries(projects))
   test('planning: ' + family, async (t) => {
     const root = await workspace(docs);
     t.after(() => rm(root, { recursive: true, force: true }));
-    const report = await readPlanning(root, 'roadmap');
+    const report = await plan(root, 'roadmap');
     assert.ok(
       report.units.some((u) => u.framework === family),
       JSON.stringify(report),
@@ -88,7 +99,7 @@ test('impact follows explicit references across features and preserves changes',
   git('add', '.');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'base');
   await writeFile(join(root, 'a/spec.md'), 'FR-001: The system MUST wait 2 seconds.');
-  const report = await readPlanning(root, 'impact', { base: 'HEAD' });
+  const report = await plan(root, 'impact', { base: 'HEAD' });
   assert.equal(report.changes?.definitions[0].id, 'FR-001');
   assert.deepEqual(
     report.affected.map((a) => a.id),
@@ -99,9 +110,15 @@ test('external links and oversized inputs', { skip: process.platform === 'win32'
   const root = await workspace({ 'spec.md': '# A' });
   t.after(() => rm(root, { recursive: true, force: true }));
   await symlink('/etc/hosts', join(root, 'roadmap.md'));
-  assert.equal((await readPlanning(root, 'status')).units.length, 1);
+  const linked = await plan(root, 'status');
+  assert.equal(linked.units.length, 1);
+  // The link leaves the work tree, so nothing it points at is read or cited.
+  assert.ok(
+    linked.units.every((u) => [...u.evidence, ...u.issues].every((s) => s.path !== 'roadmap.md')),
+    JSON.stringify(linked.units),
+  );
   await writeFile(join(root, 'tasks.md'), 'x'.repeat(1000001));
-  await assert.rejects(readPlanning(root, 'status'), /1 MB/);
+  await assert.rejects(plan(root, 'status'), /1 MB/);
 });
 
 test('issue snapshots are explicit, local and never leak unrelated issue fields', async (t) => {
@@ -110,8 +127,8 @@ test('issue snapshots are explicit, local and never leak unrelated issue fields'
     'issues.json': '[{"number":2,"state":"OPEN","title":"private title"}]',
   });
   t.after(() => rm(root, { recursive: true, force: true }));
-  assert.equal((await readPlanning(root, 'status')).units[0].trackers?.[0].state, undefined);
-  const report = await readPlanning(root, 'status', { issues: true });
+  assert.equal((await plan(root, 'status')).units[0].trackers?.[0].state, undefined);
+  const report = await plan(root, 'status', { issues: true });
   assert.equal(report.units[0].trackers?.[0].state, 'open');
   assert.deepEqual(
     report.units[0].issues.map((i) => i.code),
@@ -163,7 +180,7 @@ test('project-local OpenSpec 1 schemas resolve document prerequisites and ignore
   });
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const scope of [{}, { feature: 'openspec/changes/booking' }]) {
-    const report = await readPlanning(root, 'roadmap', scope);
+    const report = await plan(root, 'roadmap', scope);
     assert.equal(report.units.length, 1);
     assert.deepEqual(
       report.units[0].artifacts?.map((a) => a.status),
@@ -174,7 +191,7 @@ test('project-local OpenSpec 1 schemas resolve document prerequisites and ignore
   }
   await mkdir(join(root, 'openspec/changes/booking/checks'));
   await writeFile(join(root, 'openspec/changes/booking/checks/refund.md'), '# Refund');
-  const r = await readPlanning(root, 'status');
+  const r = await plan(root, 'status');
   assert.deepEqual(
     r.units[0].artifacts?.map((a) => a.status),
     ['done', 'done', 'ready'],
@@ -202,4 +219,355 @@ test('OpenSpec shared evidence stays present for both rules and prompts review',
   assert.deepEqual(report.units[0].artifacts?.map(a => a.status), ['done', 'done']);
   assert.equal(report.units[0].issues[0].code, 'shared-artifact');
   assert.match(planningText(report,'es'), /un documento satisface varias reglas/);
+});
+
+test('English and Spanish status words carry the same weight in every check', () => {
+  const dependent = (state: string) =>
+    read({ 'a/spec.md': 'Status: ' + state, 'b/spec.md': 'Depends on: a' }).units.find((u) => u.id === 'b')?.review;
+  for (const state of ['planned', 'planificado', 'planificada', 'In progress', 'in_progress', 'en progreso', 'en curso'])
+    assert.equal(dependent(state), 'blocked', state);
+  for (const state of ['blocked', 'bloqueado', 'bloqueada']) assert.equal(dependent(state), 'blocked', state);
+  for (const state of ['done', 'hecho', 'hecha', 'completado', 'Verified '])
+    assert.equal(dependent(state), 'prerequisites-recorded', state);
+  const tracked = (state: string, observed: 'open' | 'closed') => {
+    const units = inventory([classifyArtifact('a/spec.md', 'Status: ' + state + '\nIssues: #7')]);
+    for (const ref of units.get('a')!.trackers!)
+      Object.assign(ref, { state: observed, snapshot: { path: 'issues.json', line: 1 } });
+    return planningReport(units, 'status').units[0].issues.map((i) => i.code);
+  };
+  for (const state of ['done', 'hecho', 'completada']) assert.deepEqual(tracked(state, 'open'), ['issue-open'], state);
+  for (const state of ['planned', 'pending', 'backlog', 'pendiente', 'en curso', 'bloqueada'])
+    assert.deepEqual(tracked(state, 'closed'), ['issue-closed'], state);
+});
+
+test('a status written with padding or another separator is the same state', () => {
+  const r = read({ 'roadmap.md': '### S1 — One [status: done ]\n### S2 — Two [status: planned]\n- Depends on: S1' });
+  assert.deepEqual(
+    r.units.map((u) => u.issues.length),
+    [0, 0],
+  );
+  assert.deepEqual(r.groups, [['roadmap.md#S2']]);
+  assert.deepEqual(read({ 'a/spec.md': 'Status: In progress\nEstado: in_progress' }).units[0].issues, []);
+});
+
+test('technical prose is not planning data: Dependencies is read from front matter only', () => {
+  const r = read({ 'a/plan.md': '# Plan\nDependencies: express, zod\n', 'a/spec.md': '# Spec' });
+  assert.deepEqual(r.units[0].links, []);
+  assert.equal(r.units[0].explicitDependencies, undefined);
+  assert.equal(r.units[0].next, 'review-evidence');
+  const fenced = read({ 'a/spec.md': '```md\nDepends on: x\nStatus: done\n```\n' });
+  assert.deepEqual(fenced.units[0].links, []);
+  assert.deepEqual(fenced.units[0].states, []);
+});
+
+test('Spanish supersession fields mirror the English ones', () => {
+  const r = read({
+    'roadmap.md': '### 1 — Old [estado: verificado]\n- Sustituido por: 2\n### 2 — New [estado: planificado]\n- Sustituye a: 1',
+  });
+  const kinds = (id: string) => r.units.find((u) => u.id === id)!.links.map((l) => l.kind);
+  assert.deepEqual(kinds('roadmap.md#1'), ['replaced-by']);
+  assert.deepEqual(kinds('roadmap.md#2'), ['replaces', 'replaces']);
+});
+
+const codes = (r: { units: { id: string; issues: { code: string; line: number }[] }[] }, id: string) =>
+  r.units.find((u) => u.id === id)?.issues.map((i) => i.code + ':' + i.line);
+
+test('an unreadable document invalidates its own unit, never the rest of the scope', () => {
+  const r = read({
+    'a/spec.md': 'Status: done',
+    'b/spec.md': '# B\n' + 'x'.repeat(17000),
+    'roadmap.md': '### 1 — One [status: planned]\n' + 'y'.repeat(17000),
+  });
+  assert.deepEqual(codes(r, 'a'), []);
+  assert.deepEqual(codes(r, 'b'), ['invalid:2']);
+  assert.deepEqual(codes(r, 'roadmap.md'), ['invalid:2']);
+  assert.equal(r.units.find((u) => u.id === 'b')?.review, 'review');
+});
+
+test('a decision belongs to the roadmap item it is written under', () => {
+  const units = inventory([
+    classifyArtifact('roadmap.md', 'Intro\n### S1 — One [status: planned]\nTBD\n### S2 — Two [status: planned]\n'),
+  ]);
+  addDecisions(units, [
+    { path: 'roadmap.md', line: 3 },
+    { path: 'roadmap.md', line: 1 },
+  ]);
+  const r = planningReport(units, 'status');
+  assert.deepEqual(codes(r, 'roadmap.md#S1'), ['decision:3']);
+  assert.deepEqual(codes(r, 'roadmap.md#S2'), []);
+  assert.deepEqual(codes(r, 'roadmap.md'), ['decision:1']);
+  // addDecisions is public: the owner is chosen by line, not by the order a host built the map in.
+  const reversed = new Map([...units].reverse());
+  addDecisions(reversed, [{ path: 'roadmap.md', line: 5 }]);
+  assert.deepEqual(
+    reversed.get('roadmap.md#S2')!.issues.map((i) => i.code + ':' + i.line),
+    ['decision:5'],
+  );
+});
+
+test('format readers accept valid variants and cite the line of each problem', () => {
+  const kitty = 'kitty-specs/f/';
+  const r = read({
+    [kitty + 'spec.md']: '# F',
+    [kitty + 'tasks/WP01-setup.md']: '---\nwork_package_id: WP01\ndependencies: []\n---\n- [ ] a',
+    [kitty + 'tasks/wp02.md']: '---\ntitle: Two\ndependencies: [wp01]\n---\n- [ ] b',
+    [kitty + 'tasks/WP03-broken.md']: '---\ntitle: Three\ndependencies: a: b\n---\n',
+    [kitty + 'tasks/WP04_notes.md']: '---\ntitle: Not a work package file\n---\n',
+    [kitty + 'status.json']: '{\n  "work_packages": {\n    "WP01": {"lane": "done"},\n    "WP09": "planned"\n  }\n}',
+    [kitty + 'status.events.jsonl']:
+      '{"wp_id":"WP01","at":"2026-01-01T00:00:00Z","event_id":"e1","to_lane":"planned"}',
+    'epic-x/tickets/tickets.toml': 'schema = 1\n[[ entry ]]\nid = 1\ntitle = "Spaced header"\n',
+    'epic-y/tickets/tickets.toml': 'schema = 1\n[[entry]]\nid = 1\n[[entry]]\nid = = 2\n',
+  });
+  const feature = kitty.slice(0, -1);
+  assert.deepEqual(
+    r.units.filter((u) => u.id.startsWith(feature)).map((u) => u.id),
+    [feature, kitty + 'status.json', feature + '#WP01', feature + '#WP02', feature + '#WP03'],
+  );
+  assert.equal(r.units.find((u) => u.id === feature + '#WP02')?.links[0].target, feature + '#WP01');
+  // An unreadable work package is itself unverified, at the line of the problem: its dependencies are unknown.
+  assert.deepEqual(codes(r, feature + '#WP03'), ['invalid:3']);
+  assert.equal(r.units.find((u) => u.id === feature + '#WP03')?.review, 'review');
+  assert.deepEqual(codes(r, feature + '#WP01'), ['drift:3']);
+  assert.deepEqual(codes(r, kitty + 'status.json'), ['snapshot-only:4']);
+  assert.equal(r.units.find((u) => u.id === 'epic-x#1')?.title, 'Spaced header');
+  assert.deepEqual(codes(r, 'epic-y/tickets/tickets.toml'), ['invalid:5']);
+});
+
+test('BMAD story front matter is compared with the index as the index resolved it', () => {
+  const base = '_bmad-output/initiative-a/tickets/epic-pay/tickets/';
+  const r = read({
+    [base + 'tickets.toml']: '[[entry]]\nid = 1\nhitl = false\nafter = ["epic-ship", "2"]\n[[entry]]\nid = 2\n',
+    [base + 'story-one.md']: '---\nid: 1\nstatus: blocked\nrefined: false\nhitl: true\nafter: [epic-ship, 2]\n---\n# One',
+    [base + 'story-two.md']: '---\nid: 2\nafter: [1]\nunknown: true\n---\n# Two',
+    [base + 'story-ghost.md']: '---\ntitle: Ghost\nid: 9\n---\n',
+    [base + 'story-bad.md']: '---\nid: [\n---\n',
+  });
+  const one = r.units.find((u) => u.id === base.slice(0, -'/tickets/'.length) + '#1')!;
+  assert.equal(one.refined, false);
+  assert.equal(one.human, true);
+  assert.equal(one.states[0].line, 3);
+  // epic-ship is outside the scope, so it stays unresolved; the story and the index agree, so there is no drift.
+  assert.deepEqual(
+    one.issues.map((i) => i.code + ':' + i.line),
+    ['drift:5', 'unresolved:1'],
+  );
+  assert.deepEqual(codes(r, base.slice(0, -'/tickets/'.length) + '#2'), ['question:4', 'drift:3']);
+  assert.deepEqual(codes(r, base + 'story-ghost.md'), ['unresolved:3']);
+  assert.deepEqual(codes(r, base + 'story-bad.md'), ['invalid:2']);
+});
+
+test('paths with a slash resolve from the workspace root; a roadmap-relative match is named, not used', () => {
+  const root = read({
+    'docs/roadmap.md': '### 1 — One [status: planned]\n- Spec dir: specs/001-a\n### 2 — Two [status: planned]\n- Spec dir: specs/002-b',
+    'specs/001-a/spec.md': '# A\n' + 'x'.repeat(17000),
+    'docs/specs/002-b/spec.md': '# B',
+    'docs/specs/c/spec.md': 'Depends on: specs/002-b',
+  });
+  const one = root.units.find((u) => u.id === 'docs/roadmap.md#1')!;
+  assert.ok(one.evidence.some((s) => s.path === 'specs/001-a/spec.md'));
+  // A merged definition keeps its own problems.
+  assert.deepEqual(codes(root, 'docs/roadmap.md#1'), ['invalid:2']);
+  assert.deepEqual(codes(root, 'docs/roadmap.md#2'), ['ambiguous-path:4', 'unresolved:4']);
+  assert.deepEqual(codes(root, 'docs/specs/c'), ['ambiguous-path:1', 'unresolved:1']);
+  const memory = read({ '.specify/memory/roadmap.md': '### 1 — One [status: planned]\n- Spec dir: specs/001-a', 'specs/001-a/spec.md': '# A' });
+  assert.deepEqual(
+    memory.units.map((u) => u.id),
+    ['.specify/memory/roadmap.md#1'],
+  );
+});
+
+test('every surface reads the same units: in-memory documents and saved files agree', async (t) => {
+  for (const [family, docs] of Object.entries(projects)) {
+    const root = await workspace(docs);
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const shape = (r: { units: { id: string; states: { value: string }[]; links: { target: string }[]; issues: { code: string }[] }[] }) =>
+      r.units.map((u) => [u.id, u.states.map((s) => s.value), u.links.map((l) => l.target), u.issues.map((i) => i.code)]);
+    assert.deepEqual(shape(read(docs)), shape(await plan(root, 'roadmap')), family);
+  }
+});
+
+test('impact over changed features, ignored issue exports and the host focus use one set of rules', async (t) => {
+  const root = await workspace({
+    'a/spec.md': 'FR-001: The system MUST wait 1 second.\nIssues: #4',
+    'b/spec.md': 'Depends on: a',
+    'c/spec.md': '# C',
+    '.gitignore': 'issues.json\n',
+  });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root });
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'base');
+  await writeFile(join(root, 'a/spec.md'), 'FR-001: The system MUST wait 2 seconds.\nIssues: #4');
+  await writeFile(join(root, 'issues.json'), '[\n  {"number": 3, "state": "open"},\n  {"number": 4, "state": "closed"}\n]');
+  const impact = await plan(root, 'impact', { changed: true, base: 'HEAD', issues: true });
+  // b is outside the changed feature but depends on it, so it is affected and listed; c is neither.
+  assert.deepEqual(
+    impact.units.map((u) => u.id),
+    ['a', 'b'],
+  );
+  assert.deepEqual(
+    impact.affected.map((a) => a.id + (a.via ? '<' + a.via : '')),
+    ['a', 'b<a'],
+  );
+  assert.deepEqual(impact.units[0].trackers?.[0], {
+    path: 'a/spec.md',
+    line: 2,
+    number: 4,
+    state: 'closed',
+    snapshot: { path: 'issues.json', line: 3 },
+  });
+  const focused = await plan(root, 'status', { focus: 'b' });
+  assert.deepEqual(
+    focused.units.map((u) => u.id),
+    ['b'],
+  );
+  assert.deepEqual((await plan(root, 'status', { focus: 'b', feature: 'c' })).units.map((u) => u.id), ['c']);
+  await rm(join(root, 'issues.json'));
+  await assert.rejects(plan(root, 'status', { issues: true }), /Expected a local issues.json/);
+  await assert.rejects(plan(root, 'impact', {}), /requires --base/);
+});
+
+test('OpenSpec evidence cites the schema rule and the metadata line', () => {
+  const r = read({
+    'openspec/changes/a/.openspec.yaml': '# metadata\nschema: lean',
+    'openspec/schemas/lean/schema.yaml':
+      'name: lean\nversion: 1\nartifacts:\n  - id: brief\n    generates: brief.md\n    requires: []\n  - id: plan\n    generates: plan.md\n    requires: [brief]',
+    'openspec/changes/b/.openspec.yaml': 'schema: other',
+  });
+  const a = r.units.find((u) => u.id === 'openspec/changes/a')!;
+  assert.deepEqual(
+    a.artifacts?.map((x) => x.id + ':' + x.line),
+    ['brief:4', 'plan:7'],
+  );
+  assert.deepEqual(codes(r, 'openspec/changes/b'), ['custom-schema:1']);
+  const c = read({ 'openspec/changes/c/.openspec.yaml': 'note: x\nschema: [unclosed' });
+  assert.deepEqual(codes(c, 'openspec/changes/c/.openspec.yaml'), ['invalid:2']);
+});
+
+test('every planning code has its own label in English and Spanish, and nothing else is labelled', () => {
+  assert.deepEqual(Object.keys(en.planning.label).sort(), [...PLANNING_LABELS].sort());
+  for (const code of PLANNING_LABELS) {
+    // Under node --test a missing key throws, so each call also proves the key exists.
+    const [english, spanish] = (['en', 'es'] as const).map((l) => translate(l, ('planning.label.' + code) as MessageKey));
+    assert.notEqual(english, spanish, code);
+    // A problem is described in English too, as in Spanish, rather than echoed as its code.
+    if ((PLANNING_ISSUES as readonly string[]).includes(code))
+      assert.notEqual(english, code.replaceAll('-', ' '), 'English echoes ' + code);
+  }
+});
+
+test('English and Spanish reports carry the same lines, and untrusted text cannot reorder them', () => {
+  const r = read({
+    'roadmap.md':
+      '### 1 — Pay \u202eyaP [status: planned]\n- Milestone: M1\n- Depends on: 2, absent\n### 2 — Ship\u200b [status: done]\n- [ ] open',
+    'a/tasks.md': '## Phase 1\n- [x] one\n- [ ] two',
+  });
+  const [english, spanish] = (['en', 'es'] as const).map((l) => planningText(r, l).split('\n'));
+  assert.equal(english.length, spanish.length);
+  assert.ok(!/[\u200b\u202e]/.test(english.join('\n')));
+  assert.ok(english.includes('  ! reference not resolved in scope · roadmap.md:3'));
+  assert.ok(spanish.includes('  ! referencia sin resolver en el alcance · roadmap.md:3'));
+});
+
+const unitsOf = (files: Record<string, string>) =>
+  nativeInventory(Object.entries(files).map(([p, c]) => classifyArtifact(p, c)));
+const by = (r: StatusReportV1, id: string) => r.units.find((u) => u.id === id)!;
+
+test('each review state and next step follows from the cited evidence', () => {
+  const base = '_bmad-output/epic-pay/tickets/';
+  const units = unitsOf({
+    'a/spec.md': 'Status: planned',
+    'b/spec.md': 'Depends on: a',
+    'c/spec.md': 'Depends on: none',
+    'd/spec.md': 'Depends on: missing',
+    'e/spec.md': '# E',
+    'f/spec.md': '# F\nDepends on: none\nStatus: blocked',
+    [base + 'tickets.toml']: '[[entry]]\nid = 1\nafter = []\n',
+    [base + 'story-one.md']: '---\nid: 1\nrefined: false\n---\n',
+  });
+  addDecisions(units, [{ path: 'e/spec.md', line: 1 }]);
+  const r = valid(planningReport(units, 'roadmap'));
+  const state = (id: string) => by(r, id).review + ' ' + by(r, id).next;
+  assert.equal(state('a'), 'unknown review-evidence');
+  assert.equal(state('b'), 'blocked resolve-dependency');
+  assert.equal(state('c'), 'prerequisites-recorded review-evidence');
+  assert.equal(state('d'), 'review reconcile');
+  assert.equal(state('e'), 'review clarify');
+  assert.equal(state('f'), 'blocked resolve-dependency');
+  assert.equal(state('_bmad-output/epic-pay#1'), 'review refine');
+  // Only items whose declared prerequisites are complete form a level; stopped and unrefined items wait.
+  assert.deepEqual(r.groups, [['c']]);
+});
+
+test('a finished item that depends on unfinished work, or sits in a cycle, is never complete', () => {
+  const r = read({
+    'a/spec.md': 'Status: planned',
+    'b/spec.md': 'Status: done\nDepends on: a',
+    'c/spec.md': 'Status: done\nDepends on: b',
+    'x/spec.md': 'Status: done\nDepends on: y',
+    'y/spec.md': 'Status: done\nDepends on: x',
+    'z/spec.md': 'Depends on: x',
+  });
+  assert.deepEqual(codes(r, 'b'), ['inconsistent-dependency:2']);
+  assert.deepEqual(codes(r, 'c'), ['inconsistent-dependency:2']);
+  // The search names the item that closes the cycle; its partner then rests on an unfinished prerequisite.
+  assert.deepEqual(codes(r, 'y'), ['requires-cycle:2']);
+  assert.deepEqual(codes(r, 'x'), ['inconsistent-dependency:2']);
+  // x claims done but is in a cycle: z's prerequisite is not established, so z is reviewed, not scheduled.
+  assert.equal(by(r, 'z').review, 'review');
+  assert.deepEqual(r.groups, []);
+});
+
+test('supersession links both ways, flags dependants of a replaced item and detects cycles', () => {
+  const r = read({
+    'roadmap.md':
+      '### 001 — Old [status: implemented]\n- superseded-by: 002\n### 002 — New [status: verified]\n### 003 — Follow [status: planned]\n- Depends on: 001',
+    'p/spec.md': 'Supersedes: q',
+    'q/spec.md': 'Supersedes: p',
+  });
+  assert.deepEqual(
+    by(r, 'roadmap.md#001').links.map((l) => l.kind + '→' + l.target),
+    ['replaced-by→roadmap.md#002'],
+  );
+  assert.deepEqual(
+    by(r, 'roadmap.md#002').links.map((l) => l.kind + '→' + l.target + ':' + l.line),
+    ['replaces→roadmap.md#001:2'],
+  );
+  assert.deepEqual(codes(r, 'roadmap.md#003'), ['review-replacement:5']);
+  assert.deepEqual(codes(r, 'q'), ['replaces-cycle:1']);
+});
+
+test('impact follows requires and upstream back to dependants, and downstream forward, naming the path taken', () => {
+  const units = unitsOf({
+    'a/spec.md': '# A',
+    'b/spec.md': 'Depends on: a',
+    'c/spec.md': 'Upstream: b',
+    'd/spec.md': 'Downstream: e',
+    'e/spec.md': '# E',
+    'f/spec.md': 'Depends on: d',
+  });
+  const impact = (changed: string[]) =>
+    valid(planningReport(units, 'impact', undefined, new Set(changed))).affected.map(
+      (a) => a.id + (a.via ? '<' + a.via : '') + '@' + a.source.path + ':' + a.source.line,
+    );
+  assert.deepEqual(impact(['a/spec.md']), ['a@a/spec.md:1', 'b<a@b/spec.md:1', 'c<b@c/spec.md:1']);
+  assert.deepEqual(impact(['d/spec.md']), ['d@d/spec.md:1', 'e<d@d/spec.md:1', 'f<d@f/spec.md:1']);
+  assert.deepEqual(impact(['e/spec.md']), ['e@e/spec.md:1']);
+});
+
+test('Spec Kitty breaks equal timestamps by event ID, whatever the order of the log', () => {
+  const event = (id: string, lane: string) =>
+    JSON.stringify({ wp_id: 'WP01', at: '2026-01-01T00:00:00Z', event_id: id, to_lane: lane });
+  for (const log of [[event('e2', 'done'), event('e1', 'planned')], [event('e1', 'planned'), event('e2', 'done')]]) {
+    const r = read({
+      'kitty-specs/f/tasks/WP01-a.md': '---\ndependencies: []\n---\n',
+      'kitty-specs/f/status.events.jsonl': log.join('\n'),
+    });
+    assert.deepEqual(
+      by(r, 'kitty-specs/f#WP01').states.map((s) => s.value + ':' + s.line),
+      ['done:' + (log[0].includes('e2') ? 1 : 2)],
+    );
+  }
 });

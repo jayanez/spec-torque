@@ -82,3 +82,60 @@ export interface ChangeContext {
   /** Features that a `paths` scope reads only in part; the limit names them. */
   partial: string[];
 }
+
+// ---- Planning report (StatusReportV1) ----
+/** Which planning report: document status, the declared dependency order, or potential impact since a base. */
+export type PlanningView = 'status' | 'roadmap' | 'impact';
+/** A document and 1-based line, as every planning signal and problem cites it. */
+export interface PlanningSource { path: string; line: number }
+/** A declared relation between planning units, or to a document a schema expects (`artifact`) or a plan covers (`covers`). */
+export const PLANNING_RELATIONS = ['requires', 'replaced-by', 'replaces', 'upstream', 'downstream', 'covers', 'artifact'] as const;
+export type PlanningRelation = (typeof PLANNING_RELATIONS)[number];
+/** Every problem a planning report can name. Codes are a public contract, like finding codes. */
+export const PLANNING_ISSUES = [
+  'invalid', 'unrecognized-roadmap', 'duplicate', 'unresolved', 'ambiguous-path', 'conflict', 'open-tasks',
+  'requires-cycle', 'replaces-cycle', 'inconsistent-dependency', 'review-replacement', 'decision', 'question', 'drift',
+  'snapshot-only', 'missing-definition', 'legacy-bmad', 'custom-schema', 'not-observed', 'shared-artifact',
+  'issue-not-observed', 'issue-open', 'issue-closed',
+] as const;
+export type PlanningIssue = (typeof PLANNING_ISSUES)[number];
+export const PLANNING_NEXT = ['resolve-dependency', 'clarify', 'refine', 'reconcile', 'review-evidence'] as const;
+export type PlanningNext = (typeof PLANNING_NEXT)[number];
+export const PLANNING_REVIEW = ['blocked', 'review', 'unknown', 'prerequisites-recorded'] as const;
+export type PlanningReview = (typeof PLANNING_REVIEW)[number];
+export type PlanningArtifactStatus = 'done' | 'ready' | 'blocked' | 'skipped';
+/** One planned item (feature, work package, ticket, roadmap entry or OpenSpec change) with its cited evidence. */
+export interface PlanningUnit {
+  id: string;
+  framework: Framework;
+  title: string;
+  parent?: string;
+  evidence: PlanningSource[];
+  states: (PlanningSource & { value: string })[];
+  tasks: (PlanningSource & { checked: boolean; phase: string })[];
+  links: (PlanningSource & { kind: PlanningRelation; target: string })[];
+  /** The root-relative `Spec dir` a roadmap item names. */
+  feature?: string;
+  milestone?: string;
+  order?: number;
+  /** Whether a dependency field was written, even an empty one: `none` differs from an absent field. */
+  explicitDependencies?: boolean;
+  artifacts?: (PlanningSource & { id: string; status: PlanningArtifactStatus; requires: string[]; missing: string[] })[];
+  trackers?: (PlanningSource & { number: number; state?: 'open' | 'closed'; snapshot?: PlanningSource })[];
+  refined?: boolean;
+  human?: boolean;
+  issues: (PlanningSource & { code: PlanningIssue })[];
+  next?: PlanningNext;
+  review?: PlanningReview;
+}
+/** The planning report of CLI `--json`, MCP `spectorque_status` and the workbench's `GET /api/planning`. */
+export interface StatusReportV1 {
+  schemaVersion: '1.0';
+  view: PlanningView;
+  units: PlanningUnit[];
+  /** Document dependency levels: units whose declared prerequisites are complete or in an earlier level. */
+  groups: string[][];
+  affected: { id: string; via?: string; source: PlanningSource }[];
+  scope?: { feature?: string; paths?: string[]; changed?: boolean; base?: string };
+  changes?: ChangeReport;
+}
