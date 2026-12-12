@@ -1,4 +1,5 @@
-import { readFile, readdir, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, readFile, readdir, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, directoryOf, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, SIZE_LIMIT, type PathClassification } from '../core/artifacts.js';
@@ -73,16 +74,23 @@ async function boundedRead(root: string, path: string): Promise<{ text: string }
 }
 
 /**
- * One work-tree file by its root-relative path, under the same checks as indexed documents (inside the work tree, at most
- * 1 MB), whether or not git ignores it. A missing file fails with its ENOENT error.
+ * One regular work-tree file by its root-relative path, whether or not git ignores it: never a symbolic link, device,
+ * pipe or folder, and at most 1 MB, checked on the open handle so the file cannot be swapped in between. A missing file
+ * fails with its ENOENT error.
  */
 export async function readWorkTreeFile(root: string, path: string): Promise<string> {
-  const read = await boundedRead(root, path);
-  if ('reason' in read) {
-    if (read.reason === 'outside') throw new Error(`File resolves outside the workspace: ${basename(path)}`);
-    throw new ScopeError('size', `File exceeds 1 MB: ${basename(path)}`);
+  const target = lexicalPath(root, path);
+  if (!(await lstat(target)).isFile()) throw new Error(`Expected a regular file, not a link or special file: ${basename(path)}`);
+  // O_NOFOLLOW and O_NONBLOCK are absent on Windows, where lstat above already refused links.
+  const handle = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw new Error(`Expected a regular file, not a link or special file: ${basename(path)}`);
+    if (opened.size > SIZE_LIMIT) throw new ScopeError('size', `File exceeds 1 MB: ${basename(path)}`);
+    return await handle.readFile('utf8');
+  } finally {
+    await handle.close();
   }
-  return read.text;
 }
 
 /** Reads selected work-tree entries under the read limits: 500 documents, 1 MB each. */

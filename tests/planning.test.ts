@@ -322,10 +322,12 @@ test('format readers accept valid variants and cite the line of each problem', (
   const feature = kitty.slice(0, -1);
   assert.deepEqual(
     r.units.filter((u) => u.id.startsWith(feature)).map((u) => u.id),
-    [feature, kitty + 'status.json', kitty + 'tasks/WP03-broken.md', feature + '#WP01', feature + '#WP02', feature + '#WP03'],
+    [feature, kitty + 'status.json', feature + '#WP01', feature + '#WP02', feature + '#WP03'],
   );
   assert.equal(r.units.find((u) => u.id === feature + '#WP02')?.links[0].target, feature + '#WP01');
-  assert.deepEqual(codes(r, kitty + 'tasks/WP03-broken.md'), ['invalid:3']);
+  // An unreadable work package is itself unverified, at the line of the problem: its dependencies are unknown.
+  assert.deepEqual(codes(r, feature + '#WP03'), ['invalid:3']);
+  assert.equal(r.units.find((u) => u.id === feature + '#WP03')?.review, 'review');
   assert.deepEqual(codes(r, feature + '#WP01'), ['drift:3']);
   assert.deepEqual(codes(r, kitty + 'status.json'), ['snapshot-only:4']);
   assert.equal(r.units.find((u) => u.id === 'epic-x#1')?.title, 'Spaced header');
@@ -352,7 +354,7 @@ test('BMAD story front matter is compared with the index as the index resolved i
   );
   assert.deepEqual(codes(r, base.slice(0, -'/tickets/'.length) + '#2'), ['question:4', 'drift:3']);
   assert.deepEqual(codes(r, base + 'story-ghost.md'), ['unresolved:3']);
-  assert.deepEqual(codes(r, base + 'story-bad.md'), ['invalid:3']);
+  assert.deepEqual(codes(r, base + 'story-bad.md'), ['invalid:2']);
 });
 
 test('paths with a slash resolve from the workspace root; a roadmap-relative match is named, not used', () => {
@@ -400,13 +402,14 @@ test('impact over changed features, ignored issue exports and the host focus use
   await writeFile(join(root, 'a/spec.md'), 'FR-001: The system MUST wait 2 seconds.\nIssues: #4');
   await writeFile(join(root, 'issues.json'), '[\n  {"number": 3, "state": "open"},\n  {"number": 4, "state": "closed"}\n]');
   const impact = await plan(root, 'impact', { changed: true, base: 'HEAD', issues: true });
+  // b is outside the changed feature but depends on it, so it is affected and listed; c is neither.
   assert.deepEqual(
     impact.units.map((u) => u.id),
-    ['a'],
+    ['a', 'b'],
   );
   assert.deepEqual(
-    impact.affected.map((a) => a.id),
-    ['a'],
+    impact.affected.map((a) => a.id + (a.via ? '<' + a.via : '')),
+    ['a', 'b<a'],
   );
   assert.deepEqual(impact.units[0].trackers?.[0], {
     path: 'a/spec.md',

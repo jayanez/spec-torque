@@ -2,7 +2,7 @@ import { changeDocument, localSchema, schemaPath } from '../core/open-planning.j
 import { analyze } from '../core/analyze.js';
 import { classifyArtifact, isSpecCandidate } from '../core/artifacts.js';
 import { addDecisions, isPlanningFile, planningReport, type View } from '../core/planning.js';
-import { object, parseYaml } from '../core/planning-format.js';
+import { jsonLines, object, parseYaml } from '../core/planning-format.js';
 import { nativeInventory, tickets } from '../core/planning-native.js';
 import type { Artifact, StatusReportV1 } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
@@ -35,7 +35,8 @@ export interface PlanningOptions {
 
 /**
  * The status, roadmap or impact report of a work tree. CLI, MCP and the workbench server call this one function, so
- * every surface accepts the same scopes: impact with `changed` reads the features changed since the base.
+ * every surface accepts the same scopes. Impact with `changed` starts from the changes since the base and lists the
+ * changed and affected units, dependants in other features included.
  */
 export async function readPlanning(root: string, view: View, options: PlanningOptions = {}) {
   if (view !== 'impact' && options.base !== undefined && !options.changed) throw Error('A base revision requires changed.');
@@ -53,9 +54,11 @@ export async function readPlanning(root: string, view: View, options: PlanningOp
   index.entries = index.entries.filter(isPlanningFile);
   const { focus, ...request } = options;
   const paths = request.feature || request.paths?.length || request.changed || !focus ? request.paths : [focus];
-  // With changed, every view reads the features changed since the base; impact also compares against it.
+  // With changed, status and roadmap read the features changed since the base. Impact reads the whole tree, so that
+  // dependants outside the changed features are found, and then lists only the changed and affected units.
+  const impactOfChanges = view === 'impact' && Boolean(request.changed);
   const scope = { feature: request.feature, paths, changed: request.changed, base: request.changed ? request.base : undefined };
-  const { artifacts } = await readScope(index, { ...scope, outside: false });
+  const { artifacts } = await readScope(index, { ...(impactOfChanges ? {} : scope), outside: false });
   // A scoped change may reference its project-local schema outside the change folder.
   const allowed = new Set(index.entries.filter((e) => localSchema.test(e.path)).map((e) => e.path));
   const additional = new Set<string>();
@@ -79,10 +82,18 @@ export async function readPlanning(root: string, view: View, options: PlanningOp
       : undefined;
   const units = nativeInventory(artifacts);
   if (snapshot) {
-    const data: unknown = JSON.parse(snapshot.content);
+    let data: unknown;
+    try {
+      data = JSON.parse(snapshot.content);
+    } catch {
+      // The parser's message quotes the file; an export may be private, so it is not repeated.
+      throw Error('Expected a JSON array of issues.');
+    }
     const entries = new Map<number, 'open' | 'closed'>();
+    const rowLines = new Map<number, number>();
+    const lines = jsonLines(snapshot.content);
     if (!Array.isArray(data)) throw Error('Expected a JSON array of issues.');
-    for (const row of data) {
+    for (const [i, row] of data.entries()) {
       if (
         !object(row) ||
         typeof row.number !== 'number' ||
@@ -94,13 +105,12 @@ export async function readPlanning(root: string, view: View, options: PlanningOp
       )
         throw Error('Expected unique issue numbers and open/closed states.');
       entries.set(row.number, row.state.toLowerCase() === 'open' ? 'open' : 'closed');
+      rowLines.set(row.number, lines.get('#' + i) ?? 1);
     }
-    // Cite the exported row when the export has one row per line; a one-line export is cited at line 1.
-    const rows = snapshot.content.split('\n');
-    const rowLine = (n: number) => rows.findIndex((l) => new RegExp('"number"\\s*:\\s*' + n + '(?!\\d)').test(l)) + 1 || 1;
+    // Each tracker cites the line where its exported row starts; an absent row is cited at line 1 as unknown.
     for (const u of units.values())
       for (const ref of u.trackers ?? []) {
-        ref.snapshot = { path: snapshot.path, line: rowLine(ref.number) };
+        ref.snapshot = { path: snapshot.path, line: rowLines.get(ref.number) ?? 1 };
         ref.state = entries.get(ref.number);
       }
   }
@@ -116,5 +126,10 @@ export async function readPlanning(root: string, view: View, options: PlanningOp
   if (scope.paths?.length) chosen.paths = scope.paths;
   if (scope.changed) chosen.changed = true;
   if (request.base) chosen.base = request.base;
-  return { ...planningReport(units, view, changes, changedPaths), scope: chosen };
+  const report = planningReport(units, view, changes, changedPaths);
+  if (impactOfChanges) {
+    const shown = new Set(report.affected.map((a) => a.id));
+    report.units = report.units.filter((u) => shown.has(u.id));
+  }
+  return { ...report, scope: chosen };
 }

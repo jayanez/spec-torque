@@ -52,14 +52,26 @@ export const normalizeState = (value: string) => value.trim().toLowerCase().repl
 const vocabulary = (...words: string[]) => new Set(words.map(normalizeState));
 export const STATES = {
   done: vocabulary('done', 'verified', 'completed', 'hecho', 'hecha', 'verificado', 'verificada', 'completado', 'completada'),
-  active: vocabulary('planned', 'in progress', 'pending', 'backlog', 'planificado', 'planificada', 'en curso', 'en progreso', 'pendiente'),
+  // Unfinished work, including the native lanes before done: Spec Kitty (claimed, doing, for_review, in_review,
+  // approved) and BMAD (ready-for-dev, review).
+  active: vocabulary(
+    'planned', 'in progress', 'pending', 'backlog', 'claimed', 'doing', 'for review', 'in review', 'review', 'approved',
+    'ready for dev', 'planificado', 'planificada', 'en curso', 'en progreso', 'pendiente', 'en revisión', 'en revision',
+  ),
   stopped: vocabulary('blocked', 'bloqueado', 'bloqueada'),
   inactive: vocabulary(
     'dropped', 'cancelled', 'canceled', 'parked', 'deferred', 'superseded', 'undecided', 'needs-info',
     'cancelado', 'cancelada', 'aplazado', 'aplazada', 'descartado', 'descartada', 'sustituido', 'sustituida',
   ),
 };
-const inState = (kind: keyof typeof STATES, value: string) => STATES[kind].has(normalizeState(value));
+type StateClass = keyof typeof STATES;
+const CLASSES = Object.keys(STATES) as StateClass[];
+/** The class of a recorded state (done, active, stopped, inactive), or its normalized text when no class names it. */
+export const stateClass = (value: string): string => {
+  const v = normalizeState(value);
+  return CLASSES.find((k) => STATES[k].has(v)) ?? v;
+};
+const inState = (kind: StateClass, value: string) => stateClass(value) === kind;
 
 /** Markdown fields, in English and Spanish. `Dependencies:` is read from front matter only, never from prose. */
 const FIELDS: Record<string, 'status' | 'milestone' | 'requires' | 'replaces' | 'replaced-by' | 'upstream' | 'downstream'> = {
@@ -120,7 +132,8 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
   }
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
-    const step = fenceStep(fence, lines[i]);
+    // Fences inside list items are indented beyond CommonMark's three spaces, so indentation is not required.
+    const step = fenceStep(fence, raw);
     fence = step.fence;
     if (step.fenced) continue;
     const s = at(i + 1);
@@ -132,10 +145,6 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
       if (!row) {
         if (line.startsWith('### ')) invalid(units, a, 'unrecognized-roadmap', s.line);
         continue;
-      }
-      if (order >= 5000) {
-        invalid(units, a, 'invalid', s.line);
-        break;
       }
       const key = path + '#' + row[1];
       current = units.get(key);
@@ -160,8 +169,9 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
     }
     const box = raw.match(/^(?:[-*+]|\d+\.)\s+\[([ xX~-])\]\s+/);
     if (box && (a.role === 'tasks' || taskSection)) current.tasks.push({ ...s, checked: /x/i.test(box[1]), phase });
-    const dir = roadmap && line.match(/^(?:[-*]\s+)?Spec dir:\s*(?:\.\/)?(specs\/[\w.-]+)\/?$/i);
-    if (dir) {
+    const dir = roadmap && line.match(/^(?:[-*]\s+)?Spec dir:\s*(?:\.\/)?((?:[\w.-]+\/)*[\w.-]+)\/?$/i);
+    if (dir && dir[1].split('/').includes('..')) invalid(units, a, 'invalid', s.line);
+    else if (dir) {
       // Every path with a slash is relative to the workspace root, as `Depends on:` paths are.
       current.feature = dir[1];
       const folder = path.replace(/(?:\.specify\/memory\/)?roadmap\.md$/i, '');
@@ -278,16 +288,17 @@ export function planningReport(
   const reverse = new Map<string, { id: string; kind: Relation; source: Source }[]>();
   const complete = new Set<string>();
   for (const u of units) {
-    const values = new Set(u.states.map((s) => normalizeState(s.value)));
-    const some = (...kinds: (keyof typeof STATES)[]) => [...values].some((v) => kinds.some((k) => STATES[k].has(v)));
+    // States conflict by class: `done` in a roadmap and `hecho` in a spec agree; `done` and `planned` do not.
+    const values = new Set(u.states.map((s) => stateClass(s.value)));
     for (const tracker of u.trackers ?? [])
       if (tracker.snapshot) {
         if (!tracker.state) issue(u, 'issue-not-observed', tracker);
-        else if (tracker.state === 'open' && some('done')) issue(u, 'issue-open', tracker);
-        else if (tracker.state === 'closed' && some('active', 'stopped')) issue(u, 'issue-closed', tracker);
+        else if (tracker.state === 'open' && values.has('done')) issue(u, 'issue-open', tracker);
+        else if (tracker.state === 'closed' && (values.has('active') || values.has('stopped')))
+          issue(u, 'issue-closed', tracker);
       }
     if (values.size > 1) issue(u, 'conflict', u.states[0]);
-    if (values.size === 1 && some('done')) {
+    if (values.size === 1 && values.has('done')) {
       const open = u.tasks.find((t) => !t.checked);
       if (open) issue(u, 'open-tasks', open);
       else if (!u.issues.length) complete.add(u.id);
@@ -456,12 +467,17 @@ export const PLANNING_LABELS: readonly string[] = [
   ...PLANNING_NEXT,
   ...PLANNING_ISSUES,
 ];
-// Untrusted titles and IDs must not reorder or hide text: control, bidirectional and zero-width characters are removed.
-const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+/**
+ * Untrusted text kept on one line: line breaks and tabs become spaces, and control and format characters
+ * (bidirectional marks, zero-width characters) are removed, so a title or status cannot add, reorder or hide lines.
+ */
+export const cleanText = (text: string) =>
+  text.replace(/[\t\n\v\f\r\u0085\u2028\u2029]/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '');
 
 /** A planning report's text in English or Spanish, grouped as the workbench lists it: header, one block per unit, footer. */
 export interface PlanningBlocks {
   header: string[];
+  /** `id` is the unit's own ID, for lookups; show `lines`, which are cleaned. */
   units: { id: string; lines: string[] }[];
   footer: string[];
 }
@@ -517,10 +533,10 @@ export function planningBlocks(report: StatusReportV1, language: Language = 'en'
     for (const c of report.changes.checks) footer.push('  ' + location(c) + ' · ' + c.cites.map((x) => x.id).join(', '));
     if (report.changes.limit) footer.push(report.changes.limit);
   }
-  const clean = (lines: string[]) => lines.map((l) => l.replace(UNSAFE, ''));
+  const clean = (lines: string[]) => lines.map(cleanText);
   return {
     header: clean(header),
-    units: units.map((b) => ({ id: b.id.replace(UNSAFE, ''), lines: clean(b.lines) })),
+    units: units.map((b) => ({ id: b.id, lines: clean(b.lines) })),
     footer: clean(footer),
   };
 }

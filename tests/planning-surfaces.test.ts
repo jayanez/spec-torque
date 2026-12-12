@@ -73,11 +73,11 @@ test('CLI planning without a folder reads the git work tree focused on the curre
   const impact = statusReportSchema.parse(JSON.parse((await cli(root, 'impact', '--changed', '--base', 'HEAD', '--json')).stdout));
   assert.deepEqual(
     impact.units.map((u) => u.id),
-    ['a'],
+    ['a', 'b'],
   );
   assert.deepEqual(
-    impact.affected.map((a) => a.id),
-    ['a'],
+    impact.affected.map((a) => a.id + (a.via ? '<' + a.via : '')),
+    ['a', 'b<a'],
   );
 });
 
@@ -97,13 +97,13 @@ test('the workbench server returns the same report as readPlanning and the same 
   assert.deepEqual(statusReportSchema.parse(status.body), statusReportSchema.parse(JSON.parse(JSON.stringify(await readPlanning(root, 'status')))));
   assert.deepEqual(await get('view=everything'), { status: 400, body: { error: 'Unknown view.' } });
   assert.equal((await get('view=status&feature=a&changed=1')).status, 400);
-  // Impact over the changed scope reads the features changed since the base, as the CLI and MCP do.
+  // Impact over the changed scope starts from the changes since the base and finds dependants, as the CLI and MCP do.
   await writeFile(join(root, 'a/spec.md'), 'FR-001: The system MUST wait 2 seconds.');
   const impact = await get('view=impact&changed=1');
   assert.equal(impact.status, 200, JSON.stringify(impact.body));
   assert.deepEqual(
     statusReportSchema.parse(impact.body).units.map((u) => u.id),
-    ['a'],
+    ['a', 'b'],
   );
   const response = await fetch(`${url}/api/planning?view=status`);
   assert.equal(response.status, 403, 'a request without the session token is refused');

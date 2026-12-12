@@ -5,13 +5,15 @@ import {
   invalid,
   isPlanningFile,
   issue,
+  lineOf,
+  normalizeState,
   references,
   unit,
   workPackage,
   type Unit,
 } from './planning.js';
 import { inspectChange } from './open-planning.js';
-import { errorLine, FormatError, frontMatter, keyLine, object, parseJson, parseToml, parseYaml } from './planning-format.js';
+import { errorLine, FormatError, frontMatter, frontMatterKeys, jsonLines, object, parseJson, parseToml, parseYaml } from './planning-format.js';
 
 /** Native planning formats read beside Markdown: BMAD tickets, Spec Kitty events and snapshots, OpenSpec metadata. */
 export const tickets = /(?:^|\/)(?:program|initiative|epic)-[^/]+\/tickets\/tickets\.toml$/;
@@ -21,21 +23,33 @@ type Units = Map<string, Unit>;
 /** BMAD `after` values name entries of the same epic, other epics (`epic-x`) or cross-epic tickets (`1.2`). */
 const afterTarget = (parent: string, key: string, ids?: Map<string, string>) =>
   ids?.get(key) ?? (key.startsWith('epic-') ? parent.replace(/\/epic-[^/]+$/, '') + '/' + key : parent + '#' + key);
-const headerPattern = (kind: string) => new RegExp('^[ \\t]*\\[\\[[ \\t]*' + kind + '[ \\t]*\\]\\]');
+/**
+ * The lines of each TOML array-of-tables header (`[[entry]]`, `[[ "entry" ]]`), outside multi-line strings, so the
+ * evidence of each row is its own header.
+ */
+function headerLines(content: string) {
+  const found = new Map<string, number[]>();
+  let open: string | null = null;
+  for (const [i, line] of content.split('\n').entries()) {
+    const kind = open ? null : /^[ \t]*\[\[[ \t]*(["']?)(entry|initiative|epic)\1[ \t]*\]\]/.exec(line)?.[2];
+    if (kind) found.set(kind, [...(found.get(kind) ?? []), i + 1]);
+    for (const quote of line.match(/"""|'''/g) ?? []) open = open === null ? quote : open === quote ? null : open;
+  }
+  return found;
+}
 
 function ticketTree(a: Artifact, map: Units, aliases: Map<string, string>) {
   const path = a.path;
   const data = parseToml(a.content);
   const parent = path.slice(0, -'/tickets/tickets.toml'.length);
-  if (data.schema !== undefined && data.schema !== 1) throw new FormatError(keyLine(a.content, 'schema'));
-  const all = a.content.split('\n');
-  if (!all.some((l) => headerPattern('(?:entry|initiative|epic)').test(l))) throw new FormatError(1);
+  if (data.schema !== undefined && data.schema !== 1) throw new FormatError(lineOf(a.content, /^\s*schema\s*=/));
+  const headers = headerLines(a.content);
+  if (!headers.size) throw new FormatError(1);
   const staged: Unit[] = [];
   for (const kind of ['initiative', 'epic', 'entry']) {
     const rows = data[kind] ?? [];
     if (!Array.isArray(rows)) throw new FormatError(1);
-    const header = headerPattern(kind);
-    const lines = all.flatMap((l, i) => (header.test(l) ? [i + 1] : []));
+    const lines = headers.get(kind) ?? [];
     if (lines.length !== rows.length) throw new FormatError(lines[rows.length] ?? 1);
     const ids = new Map<string, string>();
     for (const [i, row] of rows.entries()) {
@@ -113,13 +127,14 @@ function workPackageFrontMatter(a: Artifact, map: Units, wp: string) {
   const fm = frontMatter(a.content);
   const u = map.get(a.featureId + '#' + wp);
   if (!u || !object(fm)) throw new FormatError(1);
+  const keyLine = frontMatterKeys(a.content);
   if (fm.work_package_id && String(fm.work_package_id).toUpperCase() !== wp)
-    issue(u, 'drift', { path: a.path, line: keyLine(a.content, 'work_package_id') });
+    issue(u, 'drift', { path: a.path, line: keyLine('work_package_id') });
   if (typeof fm.title === 'string') u.title = fm.title;
   if (Array.isArray(fm.dependencies)) {
     u.explicitDependencies = true;
     u.links = u.links.filter((l) => l.kind !== 'requires');
-    const line = keyLine(a.content, 'dependencies');
+    const line = keyLine('dependencies');
     for (const ref of references(fm.dependencies))
       u.links.push({
         path: a.path,
@@ -132,13 +147,14 @@ function workPackageFrontMatter(a: Artifact, map: Units, wp: string) {
 
 function snapshot(a: Artifact, map: Units) {
   const data = parseJson(a.content);
-  if (!object(data) || !object(data.work_packages)) throw new FormatError(keyLine(a.content, 'work_packages'));
+  const lines = jsonLines(a.content);
+  if (!object(data) || !object(data.work_packages)) throw new FormatError(lines.get('work_packages') ?? 1);
   for (const [id, value] of Object.entries(data.work_packages)) {
     const u = map.get(a.featureId + '#' + id);
     const lane = object(value) ? value.lane : value;
-    const line = keyLine(a.content, id);
+    const line = lines.get('work_packages/' + id) ?? 1;
     if (!u?.states.length) invalid(map, a, 'snapshot-only', line);
-    else if (u.states[0].value !== lane) issue(u, 'drift', { path: a.path, line });
+    else if (normalizeState(u.states[0].value) !== normalizeState(String(lane))) issue(u, 'drift', { path: a.path, line });
   }
 }
 
@@ -147,11 +163,12 @@ function storyFrontMatter(a: Artifact, map: Units, at: number) {
   if (!object(fm) || fm.id === undefined) throw new FormatError(1);
   const id = a.path.slice(0, at) + '#' + fm.id;
   const u = map.get(id);
+  const keyLine = frontMatterKeys(a.content);
   if (!u) {
-    invalid(map, a, 'unresolved', keyLine(a.content, 'id'));
+    invalid(map, a, 'unresolved', keyLine('id'));
     return;
   }
-  const line = (key: string) => ({ path: a.path, line: keyLine(a.content, key) });
+  const line = (key: string) => ({ path: a.path, line: keyLine(key) });
   u.evidence.push({ path: a.path, line: 1 });
   if (typeof fm.status === 'string') u.states.push({ ...line('status'), value: fm.status });
   if (typeof fm.hitl === 'boolean' && fm.hitl !== u.human && u.human === false) issue(u, 'drift', line('hitl'));
@@ -179,8 +196,8 @@ export function nativeInventory(files: Artifact[]) {
   const aliases = new Map<string, string>();
   active.sort((a, b) => Number(a.path.endsWith('/status.json')) - Number(b.path.endsWith('/status.json')));
   for (const a of active) {
+    const wp = a.framework === 'spec-kitty' && workPackage(a.path);
     try {
-      const wp = a.framework === 'spec-kitty' && workPackage(a.path);
       if (tickets.test(a.path)) ticketTree(a, map, aliases);
       else if (wp && a.content.startsWith('---')) workPackageFrontMatter(a, map, wp);
       else if (a.path.endsWith('/status.events.jsonl')) events(a, map);
@@ -194,7 +211,10 @@ export function nativeInventory(files: Artifact[]) {
         inspectChange(u, meta, a, active);
       }
     } catch (e) {
-      invalid(map, a, 'invalid', errorLine(e));
+      // A definition that cannot be read leaves its own unit unverified: its dependencies are unknown, not absent.
+      const owner = wp ? map.get(a.featureId + '#' + wp) : a.path.endsWith('/.openspec.yaml') ? map.get(a.featureId) : undefined;
+      if (owner) issue(owner, 'invalid', { path: a.path, line: errorLine(e) });
+      else invalid(map, a, 'invalid', errorLine(e));
     }
   }
   for (const a of active) {
