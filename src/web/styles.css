@@ -81,10 +81,19 @@
 .planning { margin-block: .6rem; padding: .65rem; border: 1px solid currentColor; border-radius: .5rem; min-width: 0 }
 .planning summary { cursor: pointer; font-weight: 600 }
 .planning-title { display: inline; font-size: inherit; margin: 0 }
-.planning-units { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .5rem }
-.planning-units li { border-top: 1px dashed currentColor; padding-top: .4rem; min-width: 0 }
-.planning-source { margin: .2rem .3rem 0 0; font-size: .8rem }
-.planning-actions { display: flex; flex-wrap: wrap; gap: .4rem }
+.planning-units { list-style: none; margin: .55rem 0 0; padding: 0; display: grid; gap: .55rem }
+.planning-units > li { border: 1px solid var(--line); background: white; border-radius: .45rem; padding: .6rem; min-width: 0 }
+.planning-units h3, .planning-order h3 { margin: 0 0 .35rem; overflow-wrap: anywhere }
+.planning-actions { display: flex; flex-wrap: wrap; gap: .6rem }
+.planning-view { flex: 1 1 9rem; min-width: 0; display: grid; align-content: start; gap: .3rem }
+.planning-view span { color: var(--muted); font-size: .8rem }
+.planning-view button[aria-disabled=true] { cursor: wait }
+.planning-next, .planning-sources { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .55rem }
+.planning-next, .planning-order { background: #edf4f7; border-radius: .3rem; padding: .55rem; margin-block: .4rem; overflow-wrap: anywhere }
+.planning-next { border-inline-start: 3px solid var(--accent); font-size: .85rem }
+.planning-order p { margin: .25rem 0 0 }
+.planning-source, .planning-citation { font-size: .8rem; overflow-wrap: anywhere }
+.planning-source { text-decoration: underline; text-underline-offset: .15em }
 .planning pre, .planning button { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100% }
 .planning pre { max-height: 45vh; overflow: auto; font-size: .85rem }
 .planning button[aria-pressed=true] { outline: 2px solid currentColor }

@@ -481,7 +481,11 @@ export interface PlanningBlocks {
   units: { id: string; lines: string[] }[];
   footer: string[];
 }
-export function planningBlocks(report: StatusReportV1, language: Language = 'en'): PlanningBlocks {
+export function planningBlocks(
+  report: StatusReportV1,
+  language: Language = 'en',
+  { showNext = true } = {},
+): PlanningBlocks {
   const text = (key: string, params?: Record<string, string | number>) =>
     t(language, ('planning.' + key) as MessageKey, params);
   const label = (code: string) => text('label.' + code);
@@ -496,7 +500,7 @@ export function planningBlocks(report: StatusReportV1, language: Language = 'en'
       '  ' + u.id + ' · ' + location(u.evidence[0]),
       '  ' + text('checked', { checked }) + ' · ' + label(u.review ?? 'unknown'),
     ];
-    if (u.next && u.next !== 'review-evidence') lines.push('  → ' + label(u.next));
+    if (showNext && u.next && u.next !== 'review-evidence') lines.push('  → ' + label(u.next));
     if (u.parent) lines.push('  ↳ ' + u.parent);
     if (u.refined === false) lines.push('  ' + text('needsRefinement'));
     if (u.human) lines.push('  ' + text('human'));

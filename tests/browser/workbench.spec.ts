@@ -1518,12 +1518,52 @@ for (const es of [false, true]) {
 }
 
 for (const es of [false, true]) {
-  test(`${es ? 'ES' : 'EN'} folder import reads planning metadata without including it in EPIC`, async ({ page, workspace, browserName }) => {
-    // Let the workbench connect to the empty workspace before supplying a browser-only input.
+  test(`${es ? 'ES' : 'EN'} planning explains each view and jumps to the exact action evidence`, async ({ page, workspace }) => {
+    const lang = es ? 'es' : 'en';
+    const say = (key: Parameters<typeof t>[1], params?: Record<string, string | number>) => t(lang, key, params);
+    const decision = es ? 'PENDIENTE DE ACLARAR: definir el límite de plazas.' : 'NEEDS CLARIFICATION: define the seat limit.';
+    await mkdir(join(workspace.root, 'booking'), { recursive: true });
+    await writeFile(join(workspace.root, 'booking/spec.md'), `# Booking\n\nFR-001: The service MUST reserve a seat.\n\n${decision}\n`);
+    await writeFile(join(workspace.root, 'booking/tasks.md'), '- [ ] Reserve seat\n');
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+
+    await expect(page.locator('.editor-panel .fine').first()).toHaveText('booking/spec.md');
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    await expect(section.getByText(say('ui.planning.disk'))).toBeVisible();
+    const status = section.getByRole('button', { name: say('ui.planning.status'), exact: true });
+    const roadmap = section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true });
+    await expect(status).toHaveAccessibleDescription(say('ui.planning.statusPurpose'));
+    await expect(roadmap).toHaveAccessibleDescription(say('ui.planning.roadmapPurpose'));
+    await status.focus();
+    await page.keyboard.press('Enter');
+    const report = section.locator('.planning-report');
+    await expect(status).toBeFocused();
+    const action = report.locator('.planning-next');
+    await expect(action).toContainText(say('ui.planning.next', { action: say('planning.label.clarify') }));
+    const citation = action.getByRole('button', { name: say('ui.planning.open', { path: 'booking/spec.md', line: 5 }) });
+    await citation.focus();
+    await page.keyboard.press('Enter');
+    const editor = page.getByRole('textbox', { name: say('ui.app.editor') });
+    await expect(editor).toBeFocused();
+    expect(await editor.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd))).toBe(decision);
+
+    await roadmap.click();
+    await expect(roadmap).toHaveAttribute('aria-pressed', 'true');
+    await expect(report).toContainText(say('ui.planning.noDependencies'));
+    await expect(report.getByRole('heading', { name: say('ui.planning.dependencyOrder') })).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).include('.planning').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+  });
+}
+
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} folder import reads planning metadata without including it in EPIC`, async ({ page, workspace, browserName }, testInfo) => {
+    // Keep the import outside the served workspace so its disk auto-load cannot pick it up.
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     await expect(page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true })).toBeVisible();
-    const dir = join(workspace.root, 'imported');
+    const dir = testInfo.outputPath('imported');
     for (const [path, content] of Object.entries({
       'kitty-specs/release/spec.md': '# Release',
       'kitty-specs/release/tasks/WP01-check.md': '- [x] Check',

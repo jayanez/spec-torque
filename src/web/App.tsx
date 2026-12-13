@@ -173,10 +173,14 @@ export function App() {
   function discardWording(): boolean {
     return !proposalDirty || window.confirm(t(language, 'ui.app.confirmDiscardProposal'));
   }
-  function selectSource(path: string) {
-    if (path === selected || !discardWording()) return;
+  function selectSource(path: string, line?: number) {
+    if (operation.current || (path === selected && line === undefined) || !discardWording()) return;
     setFinding(undefined);
     setSelected(path);
+    if (line !== undefined) {
+      if (panels.layout.right.collapsed) panels.toggle('right');
+      setReveal({ line });
+    }
   }
   function changeFeature(next: string | null) {
     if (!discardWording()) return;
