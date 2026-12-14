@@ -257,13 +257,14 @@ export async function pathsChangedSince(root: string, commit: string): Promise<s
  */
 export async function changedPaths(root: string, base?: string): Promise<string[]> {
   if (!await gitWorkTree(root)) throw new ScopeError('git', '--changed needs a git work tree.');
-  let target = base;
-  if (!target) {
-    const remoteHead = await git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).then(s => s.trim(), () => '');
-    if (!remoteHead) throw new ScopeError('base', 'No default upstream branch found. Name a base branch: --changed --base develop on the CLI, base in MCP tools, or /spectorque --changed develop in host commands.');
-    target = remoteHead;
-  }
-  return pathsChangedSince(root, await mergeBase(root, target));
+  return pathsChangedSince(root, await mergeBase(root, base || await defaultBase(root)));
+}
+
+/** The remote default branch (`origin/HEAD`) that `--changed` compares with when no base is named. */
+export async function defaultBase(root: string): Promise<string> {
+  const remoteHead = await git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).then(s => s.trim(), () => '');
+  if (!remoteHead) throw new ScopeError('base', 'No default upstream branch found. Name a base branch: --changed --base develop on the CLI, base in MCP tools, or /spectorque --changed develop in host commands.');
+  return remoteHead;
 }
 
 // ---- Change report (#130): the base side, read from git objects with the same hardening ----

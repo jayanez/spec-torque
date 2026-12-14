@@ -64,8 +64,8 @@ async function main() {
   if (command === 'status' || command === 'roadmap' || command === 'impact') {
     // Exit code 2 when no report could be produced (scope, base or input error); 0 once it is printed.
     process.exitCode = 2;
-    const { root, focus } = explicitSource || values.root ? { root: resolve(values.root ?? source), focus: null } : await resolveImplicitRoot(process.cwd());
-    const report = await readPlanning(root, command, { issues: values.issues, feature: values.feature, paths: values.path, changed: values.changed, base: values.base, focus });
+    const target = await planningTarget(explicitSource, values.root, values);
+    const report = await readPlanning(target.root, command, { issues: values.issues, changed: values.changed, base: values.base, ...target.scope });
     console.log(values.json ? JSON.stringify(report, null, 2) : planningText(report, language));
     process.exitCode = 0;
     return;
@@ -161,6 +161,28 @@ function folderBound(folder: string | null, feature: string | null, paths: strin
   const relativeTo = (path: string) => { const p = path.replaceAll('\\', '/'); return posix.isAbsolute(p) || p.split('/').includes('..') ? null : posix.join(folder, p); };
   if (paths?.some(path => relativeTo(path) === null)) throw new Error('Paths must be relative to the workspace.');
   return { holds, feature: feature === null || holds(feature) ? feature : relativeTo(feature) ?? feature, paths: paths?.map(path => relativeTo(path)!) };
+}
+/**
+ * H176 (#176): the work tree a planning report reads. A folder inside a git work tree is read from the toplevel and
+ * bounds `--feature` and `--path` as `analyze <folder>` does, so IDs, discovery settings and roadmap paths are the
+ * repository's. `--changed` counts the whole work tree's changes, so it is refused with a subfolder rather than widened.
+ */
+async function planningTarget(explicitSource: string | undefined, rootOption: string | undefined, values: { feature?: string; path?: string[]; changed?: boolean }) {
+  const requested = { feature: values.feature, paths: values.path };
+  if (rootOption) return { root: resolve(rootOption), scope: requested };
+  if (explicitSource === undefined) {
+    const { root, focus } = await resolveImplicitRoot(process.cwd());
+    return { root, scope: { ...requested, focus } };
+  }
+  const full = resolve(explicitSource);
+  const info = await stat(full).catch(() => null);
+  if (!info) throw new Error(`${explicitSource} does not exist.`);
+  if (!info.isDirectory()) throw new Error('status, roadmap and impact read a folder.');
+  const local = await workTreeTarget(full);
+  if (!local?.path) return { root: local?.root ?? full, scope: requested };
+  if (values.changed) throw new Error('--changed reads the whole work tree: run it on the work tree root, without a folder.');
+  const bound = folderBound(local.path, values.feature ?? null, values.path);
+  return { root: local.root, scope: { feature: bound.feature ?? undefined, paths: bound.paths, focus: local.path } };
 }
 /**
  * H176 (#176): a single file argument. In a git work tree an indexed document is read as `--path` reads it (with its

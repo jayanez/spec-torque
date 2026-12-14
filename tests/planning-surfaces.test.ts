@@ -108,3 +108,64 @@ test('the workbench server returns the same report as readPlanning and the same 
   const response = await fetch(`${url}/api/planning?view=status`);
   assert.equal(response.status, 403, 'a request without the session token is refused');
 });
+
+test('CLI planning reads a folder argument from its work tree toplevel, bounded by the folder, as analyze does', async (t) => {
+  const root = await project(
+    {
+      '.spectorque.json': JSON.stringify({ specs: { folders: ['plans'] } }),
+      'specs/001-a/spec.md': 'Status: planned',
+      'specs/002-b/spec.md': 'Depends on: specs/001-a',
+      'plans/c.md': '# C',
+    },
+    true,
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const ids = async (cwd: string, ...args: string[]) =>
+    statusReportSchema.parse(JSON.parse((await cli(cwd, 'status', ...args, '--json')).stdout)).units.map((u) => u.id + ':' + u.review);
+  const inside = await ids(join(root, 'specs/002-b'));
+  assert.deepEqual(await ids(root, 'specs/002-b'), inside);
+  // The dependency lies outside the folder's scope, so it is named but not verified.
+  assert.deepEqual(inside, ['specs/002-b:review']);
+  assert.deepEqual(await ids(root, 'specs', '--feature', 'specs/001-a'), ['specs/001-a:unknown']);
+  assert.deepEqual(await ids(root, 'specs', '--feature', '001-a'), ['specs/001-a:unknown']);
+  assert.deepEqual(await ids(root, 'specs'), ['specs/001-a:unknown', 'specs/002-b:blocked']);
+  assert.deepEqual(await ids(root, '.'), await ids(root));
+  const file = await failure(cli(root, 'status', 'specs/001-a/spec.md'));
+  assert.deepEqual(file, { code: 2, stderr: 'status, roadmap and impact read a folder.\n' });
+  const absent = await failure(cli(root, 'status', 'nowhere'));
+  assert.deepEqual(absent, { code: 2, stderr: 'nowhere does not exist.\n' });
+  const changed = await failure(cli(root, 'status', 'specs', '--changed', '--base', 'HEAD'));
+  assert.equal(changed.code, 2);
+  assert.match(changed.stderr, /--changed reads the whole work tree/);
+});
+
+test('every surface accepts one scope at a time, impact over changes included', async (t) => {
+  const root = await project({ 'a/spec.md': 'FR-001: The system MUST wait 1 second.', 'b/spec.md': 'Depends on: a' }, true);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const extra of [{ feature: 'b' }, { paths: ['b'] }])
+    await assert.rejects(readPlanning(root, 'impact', { changed: true, base: 'HEAD', ...extra }), /Use only one of feature, paths or changed/);
+  await assert.rejects(readPlanning(root, 'status', { feature: 'a', paths: ['b'] }), /Use only one of feature, paths or changed/);
+  await assert.rejects(readPlanning(root, 'status', { base: 'HEAD' }), /A base revision requires changed/);
+  const cliRun = await failure(cli(root, 'impact', '--changed', '--feature', 'b', '--base', 'HEAD', '--json'));
+  assert.equal(cliRun.code, 2);
+  assert.match(cliRun.stderr, /Use only one of feature, paths or changed/);
+});
+
+test('in a serve --changed session without a base, impact counts from the same default base as the other views', async (t) => {
+  const root = await project({ 'a/spec.md': 'FR-001: The system MUST wait 1 second.', 'b/spec.md': 'Depends on: a' }, true);
+  const run = (...args: string[]) => execFileSync('git', args, { cwd: root });
+  run('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  run('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  run('checkout', '-qb', 'work');
+  await writeFile(join(root, 'a/spec.md'), 'FR-001: The system MUST wait 2 seconds.');
+  run('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qam', 'committed branch work');
+  const { server, url, token } = await startServer(root, 0, { changed: true });
+  t.after(async () => {
+    server.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const response = await fetch(`${url}/api/planning?view=impact&changed=1`, { headers: { 'X-SpecTorque-Token': token } });
+  const body = statusReportSchema.parse(await response.json());
+  assert.deepEqual(body.affected.map((a) => a.id + (a.via ? '<' + a.via : '')), ['a', 'b<a']);
+  assert.equal(body.scope?.base, 'origin/main');
+});

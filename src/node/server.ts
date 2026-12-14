@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
 import { createProposal, applyProposal } from '../core/refine.js';
-import { changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
+import { changedPaths, defaultBase, hasFeature, indexWorkspace, ScopeError } from './scope.js';
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { importGitHub } from './github.js';
@@ -81,8 +81,9 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
           const feature = url.searchParams.get('feature') ?? undefined;
           const changedOnly = url.searchParams.get('changed') === '1';
           checkScopeRequest({feature, changed: changedOnly});
-          // Impact compares with the session base, or HEAD; the scope rules are readPlanning's, as in the CLI and MCP.
-          const base = view === 'impact' ? preselected.base ?? 'HEAD' : changedOnly ? preselected.base : undefined;
+          // Impact compares with the session base. A changed session without one uses the base its changed set counts
+          // from, so every view of the session agrees; otherwise HEAD. The scope rules are readPlanning's, as in the CLI and MCP.
+          const base = view === 'impact' ? preselected.base ?? (changed ? await defaultBase(root) : 'HEAD') : changedOnly ? preselected.base : undefined;
           const evidence: PlanningEvidence | undefined = url.searchParams.get('evidence') === '1'
             ? { actionSources: new Map(), artifactHashes: new Map() } : undefined;
           const report = await readPlanning(root, view, { feature, changed: changedOnly, base }, evidence);

@@ -6,7 +6,7 @@ import { jsonLines, object, parseYaml } from '../core/planning-format.js';
 import { isPlanningExtraPath, nativeInventory } from '../core/planning-native.js';
 import type { Artifact, StatusReportV1 } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
-import { readChanges, readScope, readWorkTreeFile } from './workspace.js';
+import { checkScopeRequest, readChanges, readScope, readWorkTreeFile } from './workspace.js';
 
 export interface PlanningOptions {
   /** Compare with the local `issues.json` export at the workspace root, even when git ignores it. */
@@ -26,7 +26,8 @@ export interface PlanningOptions {
  * changed and affected units, dependants in other features included.
  */
 export async function readPlanning(root: string, view: View, options: PlanningOptions = {}, evidence?: PlanningEvidence) {
-  if (view !== 'impact' && options.base !== undefined && !options.changed) throw Error('A base revision requires changed.');
+  // One scope at a time on every surface. Impact always names a base, so only the other views tie it to changed.
+  checkScopeRequest({ ...options, base: view === 'impact' && !options.changed ? undefined : options.base });
   if (view === 'impact' && !options.base) throw Error('impact requires --base <revision>.');
   const index = await indexWorkspace(root, null, isPlanningExtraPath);
   let snapshot: Artifact | undefined;
