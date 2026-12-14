@@ -139,6 +139,10 @@ test('CLI planning reads a folder argument from its work tree toplevel, bounded 
   const changed = await failure(cli(root, 'status', 'specs', '--changed', '--base', 'HEAD'));
   assert.equal(changed.code, 2);
   assert.match(changed.stderr, /--changed reads the whole work tree/);
+  // Without a folder, a subfolder of the work tree is the scope as well, so --changed is refused there too, not widened.
+  const implicit = await failure(cli(join(root, 'specs'), 'status', '--changed', '--base', 'HEAD'));
+  assert.equal(implicit.code, 2);
+  assert.match(implicit.stderr, /--changed reads the whole work tree/);
 });
 
 test('every surface accepts one scope at a time, impact over changes included', async (t) => {

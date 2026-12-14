@@ -172,6 +172,8 @@ async function planningTarget(explicitSource: string | undefined, rootOption: st
   if (rootOption) return { root: resolve(rootOption), scope: requested };
   if (explicitSource === undefined) {
     const { root, focus } = await resolveImplicitRoot(process.cwd());
+    // A subfolder of the work tree is a narrowed scope too, so --changed is refused there rather than widened.
+    if (values.changed && focus) throw new Error('--changed reads the whole work tree: run it on the work tree root, without a folder.');
     return { root, scope: { ...requested, focus } };
   }
   const full = resolve(explicitSource);
