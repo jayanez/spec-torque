@@ -1,5 +1,4 @@
-import type { PlanningEvidence } from '../core/planning.js';
-import { readPlanning } from './planning.js';
+import { readPlanningEvidence } from './planning.js';
 import { PRODUCT_VERSION } from '../version.js';
 import { createServer, type IncomingMessage } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -13,6 +12,7 @@ import { createProposal, applyProposal } from '../core/refine.js';
 import { changedPaths, defaultBase, hasFeature, indexWorkspace, ScopeError } from './scope.js';
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
+import { isPlanningView } from '../core/types.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
 import { bindWorkspace } from './scoped-review.js';
@@ -77,17 +77,15 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
         if (req.method === 'GET' && url.pathname === '/api/planning') {
           const view = url.searchParams.get('view');
-          if (view !== 'status' && view !== 'roadmap' && view !== 'impact') throw Error('Unknown view.');
+          if (!isPlanningView(view)) throw Error('Unknown view.');
           const feature = url.searchParams.get('feature') ?? undefined;
           const changedOnly = url.searchParams.get('changed') === '1';
           checkScopeRequest({feature, changed: changedOnly});
           // Impact compares with the session base. A changed session without one uses the base its changed set counts
           // from, so every view of the session agrees; otherwise HEAD. The scope rules are readPlanning's, as in the CLI and MCP.
           const base = view === 'impact' ? preselected.base ?? (changed ? await defaultBase(root) : 'HEAD') : changedOnly ? preselected.base : undefined;
-          const evidence: PlanningEvidence | undefined = url.searchParams.get('evidence') === '1'
-            ? { actionSources: new Map(), artifactHashes: new Map() } : undefined;
-          const report = await readPlanning(root, view, { feature, changed: changedOnly, base }, evidence);
-          send(200, evidence ? { report, actionSources: [...evidence.actionSources], artifactHashes: [...evidence.artifactHashes] } : report);
+          const { report, actionSources, artifactHashes } = await readPlanningEvidence(root, view, { feature, changed: changedOnly, base });
+          send(200, { report, actionSources: [...actionSources], artifactHashes: [...artifactHashes] });
           return;
         }
         if (req.method === 'GET' && url.pathname === '/api/features') {

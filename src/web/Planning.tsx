@@ -1,18 +1,19 @@
 import { t, type MessageKey } from '../core/i18n.js';
 import { useState } from 'react';
-import { analyze } from '../core/analyze.js';
 import { contentHash, inFeatureScope, isSpecCandidate } from '../core/artifacts.js';
-import { addDecisions, cleanText, planningBlocks, planningReport, type ActionSources } from '../core/planning.js';
-import { nativeInventory } from '../core/planning-native.js';
+import { cleanText, planningBlocks, type ActionSources } from '../core/planning.js';
+import { planningFor } from '../core/planning-native.js';
 import { localSchema } from '../core/planning-openspec.js';
-import type { Artifact, ArtifactSet, Language, PlanningSource as Source, PlanningView as View, StatusReportV1 } from '../core/types.js';
+import { PLANNING_VIEWS, type Artifact, type ArtifactSet, type Language, type PlanningSource as Source, type PlanningView as View, type StatusReportV1 } from '../core/types.js';
 import { api } from './api.js';
 
-const VIEWS: [View, MessageKey, MessageKey][] = [
-  ['status', 'ui.planning.status', 'ui.planning.statusPurpose'],
-  ['roadmap', 'ui.planning.roadmap', 'ui.planning.roadmapPurpose'],
-  ['impact', 'ui.planning.impact', 'ui.planning.impactPurpose'],
-];
+// Literal keys, so the locale check can see them; the record type makes every view name its label and purpose.
+const VIEW_LABELS = {
+  status: ['ui.planning.status', 'ui.planning.statusPurpose'],
+  roadmap: ['ui.planning.roadmap', 'ui.planning.roadmapPurpose'],
+  impact: ['ui.planning.impact', 'ui.planning.impactPurpose'],
+} as const satisfies Record<View, readonly [MessageKey, MessageKey]>;
+const VIEWS = PLANNING_VIEWS.map((view) => [view, ...VIEW_LABELS[view]] as const);
 
 interface DiskPlanning {
   report: StatusReportV1;
@@ -60,7 +61,6 @@ export function Planning({
       let actions: ActionSources;
       const stale = new Set<string>();
       if (disk) {
-        params.set('evidence', '1');
         const loaded = await api<DiskPlanning>('planning?' + params);
         data = loaded.report;
         actions = new Map(loaded.actionSources);
@@ -70,13 +70,13 @@ export function Planning({
           if (!hash || hash !== await contentHash(content)) stale.add(path);
         }
       } else {
-        actions = new Map();
         const metadata = feature ? extras.filter(a => inFeatureScope(a, feature) || localSchema.test(a.path)) : extras;
-        const units = nativeInventory([...set.artifacts, ...metadata]);
-        // Decisions come from specification documents only, as readPlanning reads them on the server.
-        const documents = set.artifacts.filter((a) => isSpecCandidate(a.path, true));
-        if (documents.length) addDecisions(units, (await analyze({ ...set, artifacts: documents })).decisions);
-        data = planningReport(units, view, undefined, undefined, actions);
+        // The same pipeline as readPlanning on the server; decisions come from the loaded specification documents.
+        const documents = new Set(set.artifacts);
+        ({ report: data, actionSources: actions } = await planningFor([...set.artifacts, ...metadata], view, {
+          set: { name: set.name, decisions: set.decisions },
+          isDocument: (a) => documents.has(a) && isSpecCandidate(a.path, true),
+        }));
       }
       setResult({ ...origin, report: data, actions, stale });
     } catch (e) {

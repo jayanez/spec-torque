@@ -14,19 +14,17 @@ import { byCodePoint, kittyWorkPackage } from './artifacts.js';
 import { fenceStep } from './changes.js';
 import { t, type MessageKey } from './i18n.js';
 
-/** The working unit the readers fill; the report publishes it as `PlanningUnit`. */
-export type Unit = PlanningUnit;
+/** The working unit the readers fill; the report publishes it as `PlanningUnit`, without `refinedAt`. */
+export type Unit = PlanningUnit & {
+  /** Where `refined` was recorded, which a `refine` next step cites. */
+  refinedAt?: PlanningSource;
+};
 
-// Workbench presentation data stays outside the versioned report shared by the CLI and MCP.
+/** The sources each unit's next step cites, by unit ID: workbench data kept outside the versioned report. */
 export type ActionSources = Map<string, PlanningSource[]>;
-export interface PlanningEvidence {
-  actionSources: ActionSources;
-  artifactHashes: Map<string, string>;
-}
-const refinementSources = new WeakMap<Unit, PlanningSource>();
 export function recordRefinement(u: Unit, refined: boolean, source: PlanningSource) {
   u.refined = refined;
-  refinementSources.set(u, source);
+  u.refinedAt = source;
 }
 
 export function unit(id: string, framework: Framework, source: PlanningSource): Unit {
@@ -105,9 +103,10 @@ export const workPackage = (path: string) => kittyWorkPackage.exec(path)?.[1].to
 /** The 1-based line of the first line matching `pattern`, or 1 when none does. */
 export const lineOf = (content: string, pattern: RegExp) => content.split('\n').findIndex((l) => pattern.test(l)) + 1 || 1;
 const MAX_LINE = 16384;
-const MAX_SCOPE = 16_000_000;
+/** The most document text one planning read accepts, in characters; the browser folder import applies it to bytes. */
+export const PLANNING_SCOPE_LIMIT = 16_000_000;
 export function checkScopeSize(artifacts: Pick<Artifact, 'content'>[]) {
-  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > MAX_SCOPE) throw Error('Planning scope too large.');
+  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > PLANNING_SCOPE_LIMIT) throw Error('Planning scope too large.');
 }
 export function references(value: unknown): string[] {
   return (Array.isArray(value) ? value : String(value ?? '').split(/[,;]/))
@@ -248,14 +247,12 @@ export function specDir(value: string) {
   return folder.split('/').every((x) => x && x !== '.' && x !== '..' && x === x.trim()) ? folder : undefined;
 }
 
-/** Markdown planning units of a scope, before roadmap items are joined to the features their `Spec dir` names. */
+/** Markdown planning units of active planning files, before roadmap items join the features their `Spec dir` names. Callers filter the files and bound the scope. */
 export function markdownUnits(artifacts: Artifact[]) {
   const units = new Map<string, Unit>();
   const roadmapRelative = new Map<string, string>();
-  checkScopeSize(artifacts);
   for (const a of artifacts)
     if (
-      isPlanningFile(a) &&
       /\.md$/i.test(a.path) &&
       (a.role !== 'context' || /(?:proposal|upstream|downstream|roadmap)\.md$/i.test(a.path))
     )
@@ -265,7 +262,8 @@ export function markdownUnits(artifacts: Artifact[]) {
 
 /** Markdown planning units with roadmap items joined to their features. */
 export function markdownInventory(artifacts: Artifact[]) {
-  const { units, roadmapRelative } = markdownUnits(artifacts);
+  checkScopeSize(artifacts);
+  const { units, roadmapRelative } = markdownUnits(artifacts.filter(isPlanningFile));
   return linkRoadmap(units, roadmapRelative);
 }
 
@@ -296,8 +294,7 @@ export function linkRoadmap(units: Map<string, Unit>, roadmapRelative: ReadonlyM
     u.milestone ??= target.milestone;
     if (u.refined === undefined && target.refined !== undefined) {
       u.refined = target.refined;
-      const source = refinementSources.get(target);
-      if (source) refinementSources.set(u, source);
+      u.refinedAt = target.refinedAt;
     }
     u.human ||= target.human;
     u.artifacts ??= target.artifacts;
@@ -332,15 +329,44 @@ export function addDecisions(map: Map<string, Unit>, decisions: PlanningSource[]
   }
 }
 
-export function planningReport(
-  map: Map<string, Unit>,
+/** The planning report of an inventory: the versioned contract CLI and MCP print. */
+export const planningReport = (map: Map<string, Unit>, view: PlanningView, changes?: ChangeReport, changedPaths?: ReadonlySet<string>) =>
+  planningReportWithActions(map, view, changes, changedPaths).report;
+
+/** Who points at a unit: dependants through `requires`, `upstream` and `replaces`, and the targets of `downstream`. */
+type Reverse = Map<string, { id: string; kind: PlanningRelation; source: PlanningSource }[]>;
+
+/**
+ * The report and the sources each next step cites, which the workbench shows beside it. Each step adds the problems
+ * the next one reads, so the order matters: unit checks, cycles, unfinished dependencies, then the decisions.
+ */
+export function planningReportWithActions(
+  inventory: Map<string, Unit>,
   view: PlanningView,
   changes?: ChangeReport,
   changedPaths?: ReadonlySet<string>,
-  actionSources?: ActionSources,
-): StatusReportV1 {
-  const inventory = map;
-  map = new Map([...map].map(([id, u]) => [id, { ...u, links: [...u.links], issues: [...u.issues] }]));
+): { report: StatusReportV1; actionSources: ActionSources } {
+  const { map, units } = workingCopy(inventory);
+  const { reverse, complete } = checkUnits(map, units);
+  findCycles(map, units, complete);
+  propagateUnfinished(map, units, reverse, complete);
+  const actionSources: ActionSources = new Map();
+  const eligible: { u: Unit; deps: PlanningUnit['links'] }[] = [];
+  for (const u of units) {
+    const decided = decide(u, map, complete);
+    actionSources.set(u.id, decided.sources);
+    if (decided.eligible) eligible.push({ u, deps: decided.deps });
+  }
+  const groups = dependencyLevels(eligible, complete);
+  const affected = affectedUnits(units, reverse, changes, changedPaths);
+  // The refinement source is reader bookkeeping, not part of the published unit.
+  const published = units.map(({ refinedAt: _, ...u }) => u);
+  return { report: { schemaVersion: '1.0', view, units: published, groups, affected, changes }, actionSources };
+}
+
+/** A copy the report can annotate, with each `replaced-by` mirrored as `replaces`, in a stable order and within limits. */
+function workingCopy(inventory: Map<string, Unit>) {
+  const map = new Map([...inventory].map(([id, u]) => [id, { ...u, links: [...u.links], issues: [...u.issues] }]));
   for (const u of map.values())
     for (const link of u.links) {
       if (link.kind !== 'replaced-by') continue;
@@ -351,7 +377,15 @@ export function planningReport(
   );
   if (units.length > 5000 || units.reduce((n, u) => n + u.links.length + u.tasks.length, 0) > 30000)
     throw Error('Planning scope too large.');
-  const reverse = new Map<string, { id: string; kind: PlanningRelation; source: PlanningSource }[]>();
+  return { map, units };
+}
+
+/**
+ * The problems of each unit on its own (tracker drift, conflicting states, open tasks, unresolved references), the
+ * reverse index and the units that are complete: done by every state, every task checked, no problem, not replaced.
+ */
+function checkUnits(map: Map<string, Unit>, units: Unit[]) {
+  const reverse: Reverse = new Map();
   const complete = new Set<string>();
   for (const u of units) {
     // States conflict by class: `done` in a roadmap and `hecho` in a spec agree; `done` and `planned` do not.
@@ -392,6 +426,11 @@ export function planningReport(
     }
   }
   for (const u of units) if (u.issues.length || u.links.some((l) => l.kind === 'replaced-by')) complete.delete(u.id);
+  return { reverse, complete };
+}
+
+/** Names each `requires` and `replaces` cycle on the unit that closes it, which is then not complete. */
+function findCycles(map: Map<string, Unit>, units: Unit[], complete: Set<string>) {
   // Iterative graph traversal keeps long chains off the call stack.
   for (const kind of ['requires', 'replaces'] as const) {
     const active = new Set<string>(),
@@ -418,6 +457,10 @@ export function planningReport(
       }
     }
   }
+}
+
+/** A complete unit that requires an unfinished one is inconsistent, and so in turn is everything that requires it. */
+function propagateUnfinished(map: Map<string, Unit>, units: Unit[], reverse: Reverse, complete: Set<string>) {
   const queue = units.filter((u) => !complete.has(u.id)).map((u) => u.id);
   for (const id of queue)
     for (const edge of reverse.get(id) ?? []) {
@@ -428,65 +471,72 @@ export function planningReport(
         issue(u, 'inconsistent-dependency', edge.source);
       }
     }
+}
+
+/**
+ * A unit's review state and next step, the sources that step cites, and whether it may enter the dependency levels:
+ * only an active, refined, unreplaced unit with recorded prerequisites, no problem and no human checkpoint does.
+ */
+function decide(u: Unit, map: Map<string, Unit>, complete: Set<string>) {
+  const deps = u.links.filter((e) => e.kind === 'requires');
+  const blocked = deps.find((e) => !complete.has(e.target));
+  if (blocked && deps.some((e) => map.get(e.target)?.links.some((l) => l.kind === 'replaced-by')))
+    issue(u, 'review-replacement', blocked);
+  // A reference alone does not establish that the dependency is unfinished.
+  const confirmedBlocks = deps.filter((e) => {
+    const target = map.get(e.target);
+    return (
+      target &&
+      !complete.has(e.target) &&
+      (target.tasks.some((t) => !t.checked) ||
+        target.states.some((s) => inState('active', s.value) || inState('stopped', s.value)))
+    );
+  });
+  const uncertain = blocked && confirmedBlocks.length === 0;
+  const stopped = u.states.find((s) => inState('stopped', s.value));
+  const inactive = u.states.some((s) => inState('inactive', s.value));
+  u.review =
+    stopped || confirmedBlocks.length > 0
+      ? 'blocked'
+      : uncertain || u.issues.length || u.human || u.refined === false || inactive
+        ? 'review'
+        : u.explicitDependencies
+          ? 'prerequisites-recorded'
+          : 'unknown';
+  const decision = u.issues.find((i) => i.code === 'decision' || i.code === 'question');
+  u.next = decision
+    ? 'clarify'
+    : u.issues.length
+      ? 'reconcile'
+      : u.review === 'blocked'
+        ? 'resolve-dependency'
+        : u.refined === false
+          ? 'refine'
+          : 'review-evidence';
+  const first = u.next === 'clarify' ? decision
+    : u.next === 'reconcile' ? u.issues[0]
+    : u.next === 'refine' ? u.refinedAt
+    : u.next === 'review-evidence' ? u.evidence[0]
+    : stopped;
+  const sources = [...(first ? [first] : []), ...(u.next === 'resolve-dependency' ? confirmedBlocks : [])].map(({ path, line }) => ({ path, line }));
+  const eligible = !(
+    inactive ||
+    stopped ||
+    u.refined === false ||
+    u.links.some((e) => e.kind === 'replaced-by') ||
+    !u.explicitDependencies ||
+    u.issues.length ||
+    u.human ||
+    complete.has(u.id)
+  );
+  return { sources, eligible, deps };
+}
+
+/** Topological layers of the eligible units: each layer depends only on complete units and earlier layers. */
+function dependencyLevels(eligible: { u: Unit; deps: PlanningUnit['links'] }[], complete: Set<string>) {
   const pending = new Map<string, number>(),
     children = new Map<string, string[]>();
-  const groups: string[][] = [];
-  for (const u of units) {
-    const deps = u.links.filter((e) => e.kind === 'requires');
-    const blocked = deps.find((e) => !complete.has(e.target));
-    if (blocked && deps.some((e) => map.get(e.target)?.links.some((l) => l.kind === 'replaced-by')))
-      issue(u, 'review-replacement', blocked);
-    // A reference alone does not establish that the dependency is unfinished.
-    const confirmedBlocks = deps.filter((e) => {
-      const target = map.get(e.target);
-      return (
-        target &&
-        !complete.has(e.target) &&
-        (target.tasks.some((t) => !t.checked) ||
-          target.states.some((s) => inState('active', s.value) || inState('stopped', s.value)))
-      );
-    });
-    const uncertain = blocked && confirmedBlocks.length === 0;
-    const stopped = u.states.find((s) => inState('stopped', s.value));
-    const inactive = u.states.some((s) => inState('inactive', s.value));
-    u.review =
-      stopped || confirmedBlocks.length > 0
-        ? 'blocked'
-        : uncertain || u.issues.length || u.human || u.refined === false || inactive
-          ? 'review'
-          : u.explicitDependencies
-            ? 'prerequisites-recorded'
-            : 'unknown';
-    const decision = u.issues.find((i) => i.code === 'decision' || i.code === 'question');
-    u.next = decision
-      ? 'clarify'
-      : u.issues.length
-        ? 'reconcile'
-        : u.review === 'blocked'
-          ? 'resolve-dependency'
-          : u.refined === false
-            ? 'refine'
-            : 'review-evidence';
-    if (actionSources) {
-      const first = u.next === 'clarify' ? decision
-        : u.next === 'reconcile' ? u.issues[0]
-        : u.next === 'refine' ? refinementSources.get(inventory.get(u.id)!)
-        : u.next === 'review-evidence' ? u.evidence[0]
-        : stopped;
-      const sources = [...(first ? [first] : []), ...(u.next === 'resolve-dependency' ? confirmedBlocks : [])];
-      actionSources.set(u.id, sources.map(({ path, line }) => ({ path, line })));
-    }
-    if (
-      inactive ||
-      stopped ||
-      u.refined === false ||
-      u.links.some((e) => e.kind === 'replaced-by') ||
-      !u.explicitDependencies ||
-      u.issues.length ||
-      u.human ||
-      complete.has(u.id)
-    )
-      continue;
+  for (const { u, deps } of eligible) {
     pending.set(u.id, 0);
     for (const e of deps)
       if (!complete.has(e.target)) {
@@ -496,6 +546,7 @@ export function planningReport(
         children.set(e.target, list);
       }
   }
+  const groups: string[][] = [];
   let layer = [...pending].filter(([, n]) => !n).map(([id]) => id);
   while (layer.length) {
     groups.push(layer);
@@ -508,6 +559,14 @@ export function planningReport(
       }
     layer = next;
   }
+  return groups;
+}
+
+/**
+ * The units a change may affect: those whose definitions changed (named by their roadmap item), those citing a changed
+ * file, then everything that reaches them through the reverse index, each with the path it was reached by.
+ */
+function affectedUnits(units: Unit[], reverse: Reverse, changes?: ChangeReport, changedPaths?: ReadonlySet<string>) {
   const affected: StatusReportV1['affected'] = [];
   const seen = new Set<string>();
   const owners = new Map(units.filter((u) => u.feature).map((u) => [u.feature, u.id]));
@@ -536,7 +595,7 @@ export function planningReport(
         seen.add(e.id);
         affected.push({ id: e.id, via: id, source: e.source });
       }
-  return { schemaVersion: '1.0', view, units, groups, affected, changes };
+  return affected;
 }
 
 /**

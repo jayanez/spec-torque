@@ -1,6 +1,7 @@
 export type Role = 'spec' | 'plan' | 'tasks' | 'instructions' | 'context';
 export type Language = 'en' | 'es';
-export type Framework = 'spec-kit' | 'spec-kitty' | 'openspec' | 'kiro' | 'bmad' | 'zeespec' | 'generic';
+export const FRAMEWORKS = ['spec-kit', 'spec-kitty', 'openspec', 'kiro', 'bmad', 'zeespec', 'generic'] as const;
+export type Framework = (typeof FRAMEWORKS)[number];
 export type Status = 'supported' | 'partial' | 'missing' | 'unknown' | 'not_applicable';
 export interface Artifact { path: string; content: string; role: Role; framework: Framework; featureId: string; archived: boolean }
 /** H189 (#189): where an active specification document that a scope does not read defines a requirement ID. */
@@ -85,7 +86,9 @@ export interface ChangeContext {
 
 // ---- Planning report (StatusReportV1) ----
 /** Which planning report: document status, the declared dependency order, or potential impact since a base. */
-export type PlanningView = 'status' | 'roadmap' | 'impact';
+export const PLANNING_VIEWS = ['status', 'roadmap', 'impact'] as const;
+export type PlanningView = (typeof PLANNING_VIEWS)[number];
+export const isPlanningView = (value: unknown): value is PlanningView => (PLANNING_VIEWS as readonly unknown[]).includes(value);
 /** A document and 1-based line, as every planning signal and problem cites it. */
 export interface PlanningSource { path: string; line: number }
 /** A declared relation between planning units, or to a document a schema expects (`artifact`) or a plan covers (`covers`). */
@@ -103,7 +106,8 @@ export const PLANNING_NEXT = ['resolve-dependency', 'clarify', 'refine', 'reconc
 export type PlanningNext = (typeof PLANNING_NEXT)[number];
 export const PLANNING_REVIEW = ['blocked', 'review', 'unknown', 'prerequisites-recorded'] as const;
 export type PlanningReview = (typeof PLANNING_REVIEW)[number];
-export type PlanningArtifactStatus = 'done' | 'ready' | 'blocked' | 'skipped';
+export const PLANNING_ARTIFACT_STATUSES = ['done', 'ready', 'blocked', 'skipped'] as const;
+export type PlanningArtifactStatus = (typeof PLANNING_ARTIFACT_STATUSES)[number];
 /** One planned item (feature, work package, ticket, roadmap entry or OpenSpec change) with its cited evidence. */
 export interface PlanningUnit {
   id: string;
@@ -128,7 +132,7 @@ export interface PlanningUnit {
   next?: PlanningNext;
   review?: PlanningReview;
 }
-/** The planning report of CLI `--json`, MCP `spectorque_status` and the workbench's `GET /api/planning`. */
+/** The planning report of CLI `--json`, MCP `spectorque_status` and the `report` of the workbench's `GET /api/planning`. */
 export interface StatusReportV1 {
   schemaVersion: '1.0';
   view: PlanningView;

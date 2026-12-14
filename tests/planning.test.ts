@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import { readPlanning } from '../src/node/planning.js';
 import { nativeInventory } from '../src/core/planning-native.js';
-import { addDecisions, markdownInventory, planningReport, planningText } from '../src/core/planning.js';
+import { addDecisions, markdownInventory, planningReport, planningReportWithActions, planningText } from '../src/core/planning.js';
 import { t as translate, type MessageKey } from '../src/core/i18n.js';
 import { statusReportSchema } from '../src/node/schemas.js';
 import { PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW, type StatusReportV1 } from '../src/core/types.js';
@@ -490,8 +490,8 @@ test('each review state and next step follows from the cited evidence', () => {
     [base + 'story-one.md']: '---\nid: 1\nrefined: false\n---\n',
   });
   addDecisions(units, [{ path: 'e/spec.md', line: 1 }]);
-  const actions = new Map<string, { path: string; line: number }[]>();
-  const r = valid(planningReport(units, 'roadmap', undefined, undefined, actions));
+  const { report: r, actionSources: actions } = planningReportWithActions(units, 'roadmap');
+  valid(r);
   assert.deepEqual(r, planningReport(units, 'roadmap'));
   const state = (id: string) => by(r, id).review + ' ' + by(r, id).next;
   assert.equal(state('a'), 'unknown review-evidence');

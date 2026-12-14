@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { byCodePoint, classifyArtifact, classifyPath, excludedNames, excludedPath, isFrameworkTemplate, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
+import { byCodePoint, classifyArtifact, classifyPath, excludedNames, excludedPath, isReadablePath, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
 import type { ArtifactSet, DecisionConfig } from '../core/types.js';
 import { parseDecisionConfig } from '../core/decisions.js';
 
@@ -208,8 +208,8 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   const mode: DiscoveryMode = tree && !ignored ? 'git' : 'walk';
   const listed = mode === 'git' ? await listWithGit(root, config) : await listWithWalk(root);
   const options = { specFolders: config.specFolders };
-  const candidates = listed.filter(path => isIndexedPath(path, options) || (extra && !path.includes('\\') && !excludedPath(path) && !isFrameworkTemplate(path) && extra(path))).sort(byCodePoint);
-  const skipped = listed.filter(path => /\.md$/i.test(path) && !path.includes('\\') && !excludedPath(path) && !isFrameworkTemplate(path) && !isIndexedPath(path, options));
+  const candidates = listed.filter(path => isIndexedPath(path, options) || (extra && isReadablePath(path) && extra(path))).sort(byCodePoint);
+  const skipped = listed.filter(path => /\.md$/i.test(path) && isReadablePath(path) && !isIndexedPath(path, options));
   if (candidates.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
   const entries: PathClassification[] = [];
   for (const path of candidates) {

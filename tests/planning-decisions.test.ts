@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import { nativeInventory } from '../src/core/planning-native.js';
-import { planningReport } from '../src/core/planning.js';
+import { planningReport, planningReportWithActions } from '../src/core/planning.js';
 import type { ChangeReport, StatusReportV1 } from '../src/core/types.js';
 import { readPlanning } from '../src/node/planning.js';
 import { selectProjectFolder } from '../src/web/import-selection.js';
@@ -189,4 +189,18 @@ test('folder import skips framework templates among planning files and paths tha
     file('elsewhere/specs/b/spec.md'),
   ]);
   assert.deepEqual(selected.map((s) => s.path), ['specs/a/spec.md']);
+});
+
+test('a roadmap item that takes over an unrefined ticket cites where refinement was recorded', () => {
+  const { report, actionSources } = planningReportWithActions(
+    units({
+      'roadmap.md': '### 1 — Ticket [status: planned]\n- Spec dir: epic-x#1',
+      'epic-x/tickets/tickets.toml': '[[entry]]\nid = 1\nafter = []\n',
+      'epic-x/tickets/story-1.md': '---\nid: 1\nrefined: false\n---\n',
+    }),
+    'roadmap',
+  );
+  assert.equal(by(report, 'roadmap.md#1').next, 'refine');
+  assert.deepEqual(actionSources.get('roadmap.md#1'), [{ path: 'epic-x/tickets/story-1.md', line: 3 }]);
+  assert.ok(report.units.every((u) => !('refinedAt' in u)), 'reader bookkeeping stays out of the report');
 });

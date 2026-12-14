@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { classifyArtifact } from '../core/artifacts.js';
-import { PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW } from '../core/types.js';
+import { FRAMEWORKS, PLANNING_ARTIFACT_STATUSES, PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW, PLANNING_VIEWS } from '../core/types.js';
 export const documentSchema = z.object({ path: z.string().min(1).max(500), content: z.string().max(1_000_000) });
 export const setSchema = z.object({ name: z.string().min(1).max(200), artifacts: z.array(documentSchema).max(500) });
 export const builderSchema = z.object({ name: z.string().min(1).max(120), purpose: z.string().min(1).max(5000), actors: z.string().max(5000), behavior: z.union([z.string().min(1).max(20000), z.array(z.string().max(5000)).min(1).max(200)]).describe('One behavior per line or per array item; each becomes its own requirement.'), success: z.string().max(10000), exclusions: z.string().max(5000), dependencies: z.string().max(5000), failures: z.string().max(5000), privacy: z.string().max(5000), language: z.enum(['en', 'es']),
@@ -47,10 +47,10 @@ const planningSource = z.strictObject({ path: z.string().min(1), line: z.number(
 const cited = <T extends z.ZodRawShape>(shape: T) => z.strictObject({ ...planningSource.shape, ...shape });
 export const statusReportSchema = z.strictObject({
   schemaVersion: z.literal('1.0'),
-  view: z.enum(['status', 'roadmap', 'impact']),
+  view: z.enum(PLANNING_VIEWS),
   units: z.array(z.strictObject({
     id: z.string().min(1),
-    framework: z.enum(['spec-kit', 'spec-kitty', 'openspec', 'kiro', 'bmad', 'zeespec', 'generic']),
+    framework: z.enum(FRAMEWORKS),
     title: z.string(),
     parent: z.string().optional(),
     evidence: z.array(planningSource).min(1),
@@ -61,7 +61,7 @@ export const statusReportSchema = z.strictObject({
     milestone: z.string().optional(),
     order: z.number().int().positive().optional(),
     explicitDependencies: z.boolean().optional(),
-    artifacts: z.array(cited({ id: z.string(), status: z.enum(['done', 'ready', 'blocked', 'skipped']), requires: z.array(z.string()), missing: z.array(z.string()) })).optional(),
+    artifacts: z.array(cited({ id: z.string(), status: z.enum(PLANNING_ARTIFACT_STATUSES), requires: z.array(z.string()), missing: z.array(z.string()) })).optional(),
     trackers: z.array(cited({ number: z.number().int().positive(), state: z.enum(['open', 'closed']).optional(), snapshot: planningSource.optional() })).optional(),
     refined: z.boolean().optional(),
     human: z.boolean().optional(),

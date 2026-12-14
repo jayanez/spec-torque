@@ -1,10 +1,9 @@
-import { byCodePoint, excludedPath, isFrameworkTemplate, isSpecCandidate, READ_LIMIT } from '../core/artifacts.js';
+import { byCodePoint, excludedPath, isFrameworkTemplate, isReadablePath, isSpecCandidate, READ_LIMIT, SIZE_LIMIT } from '../core/artifacts.js';
+import { PLANNING_SCOPE_LIMIT } from '../core/planning.js';
 import { isPlanningExtraPath } from '../core/planning-native.js';
 import { InterfaceError } from './errors.js';
 
-const MAX_FILE_BYTES = 1_000_000;
 const MAX_FOLDER_ENTRIES = 25_000;
-const MAX_FOLDER_BYTES = 16_000_000;
 
 interface SelectedFile { file: File; path: string; document: boolean }
 interface Selection { name: string; selected: SelectedFile[] }
@@ -15,7 +14,7 @@ export function selectMarkdownFiles(files: ArrayLike<File>): Selection {
   const paths = new Set<string>();
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
-    if (file.size > MAX_FILE_BYTES || !file.name.endsWith('.md')) throw new InterfaceError('ui.source.notMarkdown');
+    if (file.size > SIZE_LIMIT || !file.name.endsWith('.md')) throw new InterfaceError('ui.source.notMarkdown');
     // A directly chosen file is explicit input, even when named like a framework command (#153).
     const path = file.webkitRelativePath || file.name;
     if (file.webkitRelativePath && isFrameworkTemplate(path)) continue;
@@ -42,12 +41,13 @@ export function selectProjectFolder(files: ArrayLike<File>): Selection {
     const path = file.webkitRelativePath.slice(prefix.length);
     if (path.includes('\\') || path.split('/').some(part => !part || part === '.' || part === '..') || excludedPath(path)) continue;
     const document = isSpecCandidate(path, true);
-    if (!document && (!isPlanningExtraPath(path) || isFrameworkTemplate(path))) continue;
+    // The same rule as the disk index: a planning file outside framework scaffolding.
+    if (!document && !(isReadablePath(path) && isPlanningExtraPath(path))) continue;
     if (selected.length >= READ_LIMIT) throw new InterfaceError('ui.source.folderTooManyDocuments');
     if (paths.has(path)) throw new InterfaceError('ui.source.duplicateNames');
-    if (file.size > MAX_FILE_BYTES) throw new InterfaceError('ui.source.folderFileTooLarge');
+    if (file.size > SIZE_LIMIT) throw new InterfaceError('ui.source.folderFileTooLarge');
     bytes += file.size;
-    if (bytes > MAX_FOLDER_BYTES) throw new InterfaceError('ui.source.folderTooLarge');
+    if (bytes > PLANNING_SCOPE_LIMIT) throw new InterfaceError('ui.source.folderTooLarge');
     paths.add(path);
     selected.push({ file, path, document });
   }

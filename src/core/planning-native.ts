@@ -1,6 +1,8 @@
-import type { Artifact } from './types.js';
+import type { Artifact, ArtifactSet, ChangeReport, PlanningView, StatusReportV1 } from './types.js';
+import { analyze } from './analyze.js';
 import { byCodePoint } from './artifacts.js';
 import {
+  addDecisions,
   checkScopeSize,
   invalid,
   isPlanningFile,
@@ -9,10 +11,12 @@ import {
   linkRoadmap,
   markdownUnits,
   normalizeState,
+  planningReportWithActions,
   references,
   recordRefinement,
   unit,
   workPackage,
+  type ActionSources,
   type Unit,
 } from './planning.js';
 import { changeDocument, inspectChange, localSchema } from './planning-openspec.js';
@@ -269,4 +273,65 @@ export function nativeInventory(files: Artifact[]) {
     }
   // Roadmap items take over their features last, with everything every reader recorded about them.
   return linkRoadmap(map, roadmapRelative);
+}
+
+/**
+ * Applies a local issue export (`issues.json`, a JSON array of `{ number, state }` rows) to every tracker reference:
+ * each cites the line where its row starts, and an absent row is cited at line 1 with an unknown state. The export may
+ * be private, so no error repeats its text.
+ */
+export function applyIssueSnapshot(units: Map<string, Unit>, snapshot: Pick<Artifact, 'path' | 'content'>) {
+  let data: unknown;
+  try {
+    data = JSON.parse(snapshot.content);
+  } catch {
+    throw Error('Expected a JSON array of issues.');
+  }
+  if (!Array.isArray(data)) throw Error('Expected a JSON array of issues.');
+  const rows = new Map<number, { state: 'open' | 'closed'; line: number }>();
+  const lines = jsonLines(snapshot.content);
+  for (const [i, row] of data.entries()) {
+    if (
+      !object(row) ||
+      typeof row.number !== 'number' ||
+      !Number.isSafeInteger(row.number) ||
+      row.number < 1 ||
+      rows.has(row.number) ||
+      typeof row.state !== 'string' ||
+      !/^(open|closed)$/i.test(row.state)
+    )
+      throw Error('Expected unique issue numbers and open/closed states.');
+    rows.set(row.number, { state: row.state.toLowerCase() === 'open' ? 'open' : 'closed', line: lines.get('#' + i) ?? 1 });
+  }
+  for (const u of units.values())
+    for (const ref of u.trackers ?? []) {
+      const row = rows.get(ref.number);
+      ref.snapshot = { path: snapshot.path, line: row?.line ?? 1 };
+      ref.state = row?.state;
+    }
+}
+
+/** What one planning read needs beyond its files; every surface fills it the same way. */
+export interface PlanningInput {
+  /** The set's name and decision configuration, for the decision lines the analysis finds. */
+  set: Pick<ArtifactSet, 'name' | 'decisions'>;
+  /** The specification documents among the files: decisions are read from these only. */
+  isDocument: (a: Artifact) => boolean;
+  /** A local issue export to compare tracker references with. */
+  snapshot?: Pick<Artifact, 'path' | 'content'>;
+  /** For impact: the change report and the paths changed since its base. */
+  changes?: ChangeReport;
+  changedPaths?: ReadonlySet<string>;
+}
+
+/**
+ * The one planning pipeline the CLI, MCP, the workbench server and the in-browser workbench run: native readers, the
+ * issue export, decision lines, then the report with the sources of each next step.
+ */
+export async function planningFor(files: Artifact[], view: PlanningView, input: PlanningInput): Promise<{ report: StatusReportV1; actionSources: ActionSources }> {
+  const units = nativeInventory(files);
+  if (input.snapshot) applyIssueSnapshot(units, input.snapshot);
+  const documents = files.filter(input.isDocument);
+  if (documents.length) addDecisions(units, (await analyze({ ...input.set, artifacts: documents })).decisions);
+  return planningReportWithActions(units, view, input.changes, input.changedPaths);
 }

@@ -1,6 +1,6 @@
 import type { Artifact } from './types.js';
 import { issue, lineOf, type Unit } from './planning.js';
-import { FormatError, object, parseYaml } from './planning-format.js';
+import { errorLine, FormatError, object, parseYaml } from './planning-format.js';
 
 export const localSchema = /(?:^|\/)openspec\/schemas\/[\w-]+\/schema\.yaml$/;
 export const changeDocument = /(?:^|\/)openspec\/changes\/[^/]+\/.+\.md$/;
@@ -9,6 +9,18 @@ export const schemaPath = (config: string, schema: string) =>
   config.replace(/changes\/[^/]+\/\.openspec\.yaml$/, 'schemas/' + schema + '/schema.yaml');
 
 const key = (x: unknown): x is string => typeof x === 'string' && /^[\w-]{1,100}$/.test(x);
+/**
+ * The project-local schema a change's `.openspec.yaml` names, or undefined when the metadata cannot be read or names
+ * no valid schema key; the reader reports those cases itself.
+ */
+export function changeSchemaPath(config: Pick<Artifact, 'path' | 'content'>) {
+  try {
+    const meta = parseYaml(config.content);
+    return object(meta) && key(meta.schema) ? schemaPath(config.path, meta.schema) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 type Rule = { id: string; generates: string; requires: string[] };
 const standard: Rule[] = [
   { id: 'proposal', generates: 'proposal.md', requires: [] },
@@ -78,7 +90,7 @@ export function inspectChange(u: Unit, meta: Record<string, unknown>, config: Ar
     try {
       entries = rules(schema, meta.schema);
     } catch (e) {
-      issue(u, 'custom-schema', { path, line: e instanceof FormatError ? e.line : 1 });
+      issue(u, 'custom-schema', { path, line: errorLine(e) });
       return;
     }
   } else if (meta.schema === 'spec-driven') entries = standard;

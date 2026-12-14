@@ -1,10 +1,8 @@
-import { localSchema, schemaPath } from '../core/planning-openspec.js';
-import { analyze } from '../core/analyze.js';
-import { classifyArtifact, contentHash, isSpecCandidate } from '../core/artifacts.js';
-import { addDecisions, isPlanningFile, planningReport, type PlanningEvidence } from '../core/planning.js';
-import { jsonLines, object, parseYaml } from '../core/planning-format.js';
-import { isPlanningExtraPath, nativeInventory } from '../core/planning-native.js';
-import type { Artifact, PlanningView as View, StatusReportV1 } from '../core/types.js';
+import { changeSchemaPath, localSchema } from '../core/planning-openspec.js';
+import { contentHash, isSpecCandidate, READ_LIMIT } from '../core/artifacts.js';
+import { isPlanningFile, type ActionSources } from '../core/planning.js';
+import { isPlanningExtraPath, planningFor } from '../core/planning-native.js';
+import type { PlanningView, StatusReportV1 } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
 import { checkScopeRequest, readChanges, readScope, readWorkTreeFile } from './workspace.js';
 
@@ -20,25 +18,46 @@ export interface PlanningOptions {
   focus?: string | null;
 }
 
+/** A report with what the workbench shows beside it: the sources of each next step and the hash of each file read. */
+export interface PlanningEvidence {
+  report: StatusReportV1;
+  actionSources: ActionSources;
+  artifactHashes: Map<string, string>;
+}
+
 /**
  * The status, roadmap or impact report of a work tree. CLI, MCP and the workbench server call this one function, so
  * every surface accepts the same scopes. Impact with `changed` starts from the changes since the base and lists the
  * changed and affected units, dependants in other features included.
  */
-export async function readPlanning(root: string, view: View, options: PlanningOptions = {}, evidence?: PlanningEvidence) {
+export async function readPlanning(root: string, view: PlanningView, options: PlanningOptions = {}): Promise<StatusReportV1> {
+  return (await read(root, view, options)).report;
+}
+
+/** readPlanning with the evidence the workbench needs to open citations only at the revision they were read from. */
+export async function readPlanningEvidence(root: string, view: PlanningView, options: PlanningOptions = {}): Promise<PlanningEvidence> {
+  const { report, actionSources, artifacts } = await read(root, view, options);
+  // Hash the same bytes whose citations were calculated, even if a file changes after the read.
+  const artifactHashes = new Map<string, string>();
+  for (const artifact of artifacts) artifactHashes.set(artifact.path, await contentHash(artifact.content));
+  return { report, actionSources, artifactHashes };
+}
+
+async function read(root: string, view: PlanningView, options: PlanningOptions) {
   // One scope at a time on every surface. Impact always names a base, so only the other views tie it to changed.
   checkScopeRequest({ ...options, base: view === 'impact' && !options.changed ? undefined : options.base });
   if (view === 'impact' && !options.base) throw Error('impact requires --base <revision>.');
   const index = await indexWorkspace(root, null, isPlanningExtraPath);
-  let snapshot: Artifact | undefined;
-  if (options.issues) {
-    // Read by its fixed name, so an export kept out of commits by .gitignore still works.
-    const content = await readWorkTreeFile(index.root, 'issues.json').catch((e: unknown) => {
-      if ((e as { code?: string }).code === 'ENOENT') throw Error('Expected a local issues.json at the project root.');
-      throw e;
-    });
-    snapshot = classifyArtifact('issues.json', content, index);
-  }
+  // Read by its fixed name, so an export kept out of commits by .gitignore still works.
+  const snapshot = options.issues
+    ? {
+        path: 'issues.json',
+        content: await readWorkTreeFile(index.root, 'issues.json').catch((e: unknown) => {
+          if ((e as { code?: string }).code === 'ENOENT') throw Error('Expected a local issues.json at the project root.');
+          throw e;
+        }),
+      }
+    : undefined;
   index.entries = index.entries.filter(isPlanningFile);
   const { focus, ...request } = options;
   const paths = request.feature || request.paths?.length || request.changed || !focus ? request.paths : [focus];
@@ -50,78 +69,35 @@ export async function readPlanning(root: string, view: View, options: PlanningOp
   // A scoped change may reference its project-local schema outside the change folder.
   const allowed = new Set(index.entries.filter((e) => localSchema.test(e.path)).map((e) => e.path));
   const additional = new Set<string>();
-  for (const a of artifacts.filter((a) => a.path.endsWith('/.openspec.yaml'))) {
-    try {
-      const meta = parseYaml(a.content);
-      if (!object(meta) || typeof meta.schema !== 'string' || !/^[-\w]+$/.test(meta.schema)) continue;
-      const path = schemaPath(a.path, meta.schema);
-      if (allowed.has(path) && !artifacts.some((f) => f.path === path)) additional.add(path);
-    } catch {
-      /* The format reader reports malformed metadata. */
-    }
+  for (const config of artifacts.filter((a) => a.path.endsWith('/.openspec.yaml'))) {
+    const path = changeSchemaPath(config);
+    if (path && allowed.has(path) && !artifacts.some((f) => f.path === path)) additional.add(path);
   }
   if (additional.size) {
-    if (additional.size + artifacts.length > 500) throw Error('Planning scope too large.');
+    if (additional.size + artifacts.length > READ_LIMIT) throw Error('Planning scope too large.');
     artifacts.push(...(await readScope(index, { paths: [...additional], outside: false })).artifacts);
   }
   const changes =
     view === 'impact'
       ? await readChanges(await indexWorkspace(root), { feature: request.feature, paths, base: request.base! })
       : undefined;
-  const units = nativeInventory(artifacts);
-  if (snapshot) {
-    let data: unknown;
-    try {
-      data = JSON.parse(snapshot.content);
-    } catch {
-      // The parser's message quotes the file; an export may be private, so it is not repeated.
-      throw Error('Expected a JSON array of issues.');
-    }
-    const entries = new Map<number, 'open' | 'closed'>();
-    const rowLines = new Map<number, number>();
-    const lines = jsonLines(snapshot.content);
-    if (!Array.isArray(data)) throw Error('Expected a JSON array of issues.');
-    for (const [i, row] of data.entries()) {
-      if (
-        !object(row) ||
-        typeof row.number !== 'number' ||
-        !Number.isSafeInteger(row.number) ||
-        row.number < 1 ||
-        entries.has(row.number) ||
-        typeof row.state !== 'string' ||
-        !/^(open|closed)$/i.test(row.state)
-      )
-        throw Error('Expected unique issue numbers and open/closed states.');
-      entries.set(row.number, row.state.toLowerCase() === 'open' ? 'open' : 'closed');
-      rowLines.set(row.number, lines.get('#' + i) ?? 1);
-    }
-    // Each tracker cites the line where its exported row starts; an absent row is cited at line 1 as unknown.
-    for (const u of units.values())
-      for (const ref of u.trackers ?? []) {
-        ref.snapshot = { path: snapshot.path, line: rowLines.get(ref.number) ?? 1 };
-        ref.state = entries.get(ref.number);
-      }
-  }
-  const documents = artifacts.filter((a) => isSpecCandidate(a.path, true, index));
-  if (documents.length) {
-    const { decisions } = await analyze({ name: index.name, artifacts: documents, decisions: index.decisions });
-    addDecisions(units, decisions);
-  }
   const changedPaths = changes ? new Set(await pathsChangedSince(index.root, changes.base.commit)) : undefined;
+  const { report, actionSources } = await planningFor(artifacts, view, {
+    set: { name: index.name, decisions: index.decisions },
+    isDocument: (a) => isSpecCandidate(a.path, true, index),
+    snapshot,
+    changes,
+    changedPaths,
+  });
   // The report names only the scope that was chosen, whichever surface asked.
   const chosen: StatusReportV1['scope'] = {};
   if (scope.feature) chosen.feature = scope.feature;
   if (scope.paths?.length) chosen.paths = scope.paths;
   if (scope.changed) chosen.changed = true;
   if (request.base) chosen.base = request.base;
-  const report = planningReport(units, view, changes, changedPaths, evidence?.actionSources);
-  if (evidence) {
-    // Hash the same bytes whose citations were calculated, even if a file changes after the read.
-    for (const artifact of artifacts) evidence.artifactHashes.set(artifact.path, await contentHash(artifact.content));
-  }
   if (impactOfChanges) {
     const shown = new Set(report.affected.map((a) => a.id));
     report.units = report.units.filter((u) => shown.has(u.id));
   }
-  return { ...report, scope: chosen };
+  return { report: { ...report, scope: chosen }, actionSources, artifacts };
 }

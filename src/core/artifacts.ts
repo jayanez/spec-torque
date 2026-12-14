@@ -138,6 +138,8 @@ export const notAnalyzedReason = (path: string) => isFrameworkCommand(path)
 /** Directory names never read as project input, in git and walk mode alike. */
 export const excludedNames = new Set(['.git', 'node_modules', 'dist', 'web-dist', 'coverage', '.venv', 'vendor', '.spec-torque', '.spectorque']);
 export const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
+/** A listed path that may be read at all: `/`-separated, not excluded and not framework scaffolding. */
+export const isReadablePath = (path: string) => !path.includes('\\') && !excludedPath(path) && !isFrameworkTemplate(path);
 
 export function isSpecCandidate(path: string, basenameOnly = false, options: DiscoveryOptions = {}): boolean {
   const normalized = path.replaceAll('\\', '/');

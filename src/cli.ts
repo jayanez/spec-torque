@@ -16,17 +16,17 @@ import { loadCredit } from './node/confirmations.js';
 import { presentation } from './core/presentation.js';
 import { builderSchema, proposalSchema } from './node/schemas.js';
 import { isFrameworkTemplate, notAnalyzedReason, READ_LIMIT } from './core/artifacts.js';
-import type { Language } from './core/types.js';
+import { isPlanningView, type Language } from './core/types.js';
 /** 98b (#98): only the Markdown report is translated; the JSON assessment stays the canonical English record. */
 function reportLanguage(value: string | undefined, command: string): Language {
   if (value === undefined) return 'en';
-  if (['report','status','roadmap','impact'].includes(command) && (value === 'en' || value === 'es')) return value;
+  if ((command === 'report' || isPlanningView(command)) && (value === 'en' || value === 'es')) return value;
   throw new Error('--language takes en or es, and only with report, status, roadmap or impact.');
 }
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
-  if (values.issues && !['status', 'roadmap', 'impact'].includes(command)) throw Error('--issues is only available for planning reports.');
+  if (values.issues && !isPlanningView(command)) throw Error('--issues is only available for planning reports.');
   const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
   if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
@@ -61,7 +61,7 @@ async function main() {
     if (values.apply) await applyWorkspaceProposal(proposalRoot, proposal);
     console.log(JSON.stringify({ applied: Boolean(values.apply), proposal }, null, 2)); return;
   }
-  if (command === 'status' || command === 'roadmap' || command === 'impact') {
+  if (isPlanningView(command)) {
     // Exit code 2 when no report could be produced (scope, base or input error); 0 once it is printed.
     process.exitCode = 2;
     const target = await planningTarget(explicitSource, values.root, values);

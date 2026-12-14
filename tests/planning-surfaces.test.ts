@@ -90,11 +90,13 @@ test('the workbench server returns the same report as readPlanning and the same 
   });
   const get = async (query: string) => {
     const response = await fetch(`${url}/api/planning?${query}`, { headers: { 'X-SpecTorque-Token': token } });
-    return { status: response.status, body: (await response.json()) as { error?: string } };
+    return { status: response.status, body: (await response.json()) as { error?: string; report?: unknown; actionSources?: unknown; artifactHashes?: unknown } };
   };
   const status = await get('view=status');
   assert.equal(status.status, 200);
-  assert.deepEqual(statusReportSchema.parse(status.body), statusReportSchema.parse(JSON.parse(JSON.stringify(await readPlanning(root, 'status')))));
+  assert.deepEqual(statusReportSchema.parse(status.body.report), statusReportSchema.parse(JSON.parse(JSON.stringify(await readPlanning(root, 'status')))));
+  // The workbench evidence travels beside the report, never inside the versioned contract.
+  assert.deepEqual(Object.keys(status.body).sort(), ['actionSources', 'artifactHashes', 'report']);
   assert.deepEqual(await get('view=everything'), { status: 400, body: { error: 'Unknown view.' } });
   assert.equal((await get('view=status&feature=a&changed=1')).status, 400);
   // Impact over the changed scope starts from the changes since the base and finds dependants, as the CLI and MCP do.
@@ -102,7 +104,7 @@ test('the workbench server returns the same report as readPlanning and the same 
   const impact = await get('view=impact&changed=1');
   assert.equal(impact.status, 200, JSON.stringify(impact.body));
   assert.deepEqual(
-    statusReportSchema.parse(impact.body).units.map((u) => u.id),
+    statusReportSchema.parse(impact.body.report).units.map((u) => u.id),
     ['a', 'b'],
   );
   const response = await fetch(`${url}/api/planning?view=status`);
@@ -165,7 +167,7 @@ test('in a serve --changed session without a base, impact counts from the same d
     await rm(root, { recursive: true, force: true });
   });
   const response = await fetch(`${url}/api/planning?view=impact&changed=1`, { headers: { 'X-SpecTorque-Token': token } });
-  const body = statusReportSchema.parse(await response.json());
+  const body = statusReportSchema.parse(((await response.json()) as { report: unknown }).report);
   assert.deepEqual(body.affected.map((a) => a.id + (a.via ? '<' + a.via : '')), ['a', 'b<a']);
   assert.equal(body.scope?.base, 'origin/main');
 });
