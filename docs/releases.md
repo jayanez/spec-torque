@@ -32,6 +32,7 @@ Each GitHub release carries the same builds for offline or audited installs:
 | `spectorque-opencode-<version>.zip` | Extract into an isolated profile and add its absolute directory to `plugins` in the profile's `opencode/cli.json`. Open a local session and run `/spectorque`. Remove the entry and restart to uninstall. |
 | `spectorque-pi-<version>.zip` | Extract and run `pi install /absolute/extracted/package --local` in the test project. Open Pi offline, trust the scratch project and run `/spectorque`. Remove with `pi remove /absolute/extracted/package --local --approve`. |
 | `spectorque-codex-<version>.zip` | Use the [local marketplace and project setup](../integrations/codex/README.md). Pilot participants use the standalone local workbench. |
+| `spectorque-speckit-<version>.zip` | Extract into an empty directory and run `specify extension add --dev /absolute/extracted/directory` in a Spec Kit 1.2+ project, with the matching `spectorque` CLI on `PATH`. Remove with `specify extension remove spectorque`. See [Spec Kit](../integrations/speckit/README.md). |
 | `spectorque-<version>.vsix` | `code --install-extension spectorque-<version>.vsix`. |
 | `*-<version>.tgz` host packages | The npm packages above, for registries mirrored inside a network. |
 | `spectorque-demo-<version>.zip` | The EN/ES walkthrough and versioned evidence. Follow [English](pilot.md) or [Español](pilot.es.md). |

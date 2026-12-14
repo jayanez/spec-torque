@@ -13,6 +13,7 @@ import { changedPaths, defaultBase, hasFeature, indexWorkspace, ScopeError } fro
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { isPlanningView } from '../core/types.js';
+import { PlanningScopeError } from '../core/planning.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
 import { bindWorkspace } from './scoped-review.js';
@@ -44,7 +45,7 @@ export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
  */
 export function errorBody(error: unknown): { error: string; reason?: string } {
   const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
-  const reason = error instanceof ScopeError ? error.reason : error instanceof ArchiveError || error instanceof BuilderError || error instanceof ConfirmationError ? error.code : undefined;
+  const reason = error instanceof ScopeError || error instanceof PlanningScopeError ? error.reason : error instanceof ArchiveError || error instanceof BuilderError || error instanceof ConfirmationError ? error.code : undefined;
   return { error: message, ...(reason ? { reason } : {}) };
 }
 

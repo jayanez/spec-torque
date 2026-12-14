@@ -105,8 +105,13 @@ export const lineOf = (content: string, pattern: RegExp) => content.split('\n').
 const MAX_LINE = 16384;
 /** The most document text one planning read accepts, in characters; the browser folder import applies it to bytes. */
 export const PLANNING_SCOPE_LIMIT = 16_000_000;
+/** A planning read over one of its limits. `reason` is the scope cause every surface may translate, as a ScopeError's. */
+export class PlanningScopeError extends Error {
+  readonly reason = 'limit' as const;
+  constructor() { super('Planning scope too large.'); }
+}
 export function checkScopeSize(artifacts: Pick<Artifact, 'content'>[]) {
-  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > PLANNING_SCOPE_LIMIT) throw Error('Planning scope too large.');
+  if (artifacts.reduce((sum, a) => sum + a.content.length, 0) > PLANNING_SCOPE_LIMIT) throw new PlanningScopeError();
 }
 export function references(value: unknown): string[] {
   return (Array.isArray(value) ? value : String(value ?? '').split(/[,;]/))
@@ -376,7 +381,7 @@ function workingCopy(inventory: Map<string, Unit>) {
     (a, b) => byCodePoint(a.parent ?? '', b.parent ?? '') || (a.order ?? 0) - (b.order ?? 0) || byCodePoint(a.id, b.id),
   );
   if (units.length > 5000 || units.reduce((n, u) => n + u.links.length + u.tasks.length, 0) > 30000)
-    throw Error('Planning scope too large.');
+    throw new PlanningScopeError();
   return { map, units };
 }
 

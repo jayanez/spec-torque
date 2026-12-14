@@ -148,3 +148,18 @@ test('the Claude bundle validator requires every referenced runtime, skill and a
     await mutated('no-hook-modules', async root => { await writeFile(join(root, 'hooks/hooks.json'), JSON.stringify({ modules: [] })); }, /names no module/u);
   } finally { await rm(scratch, { recursive: true, force: true }); }
 });
+
+// #266 D2: the release attaches the Spec Kit extension; its archive holds exactly the instructions, at the product version.
+test('the Spec Kit extension ZIP holds the command, its manifest at the product version and the notices', async () => {
+  execFileSync(process.execPath, ['scripts/package-speckit.mjs'], { stdio: 'pipe' });
+  const archive = `artifacts/spectorque-speckit-${version}.zip`;
+  const entries = unzipSync(await readFile(archive));
+  assert.deepEqual(Object.keys(entries).sort(), ['LICENSE', 'NOTICE', 'README.md', 'commands/speckit.spectorque.review.md', 'extension.yml']);
+  const { parse } = await import('yaml');
+  const manifest = parse(new TextDecoder().decode(entries['extension.yml']));
+  assert.equal(manifest.extension.version, version);
+  assert.deepEqual(manifest.requires.tools, [{ name: 'spectorque', required: true, version: '>=' + version }]);
+  assert.deepEqual(manifest.provides.commands.map((c: { name: string; file: string }) => [c.name, c.file]), [['speckit.spectorque.review', 'commands/speckit.spectorque.review.md']]);
+  const sidecar = await readFile(archive + '.sha256', 'utf8');
+  assert.equal(sidecar, createHash('sha256').update(await readFile(archive)).digest('hex') + `  spectorque-speckit-${version}.zip\n`);
+});

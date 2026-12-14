@@ -746,6 +746,15 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await expect(alert).toHaveText('Workspace read failed on the server.Dismiss');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(alert).toHaveText('Workspace read failed on the server.Cerrar');
+  // #266 D6: a scope refusal is explained in the interface language, the server text kept as the detail, both ways.
+  await page.unroute('**/api/workspace');
+  const invalid = 'Invalid .spectorque.json: root: expected an object';
+  await page.route('**/api/workspace', route => route.fulfill({ status: 400, json: { error: invalid, reason: 'config' } }));
+  await page.getByRole('button', { name: 'Recargar proyecto local', exact: true }).click();
+  await expect(alert).toHaveText(t('es', 'ui.scope.config', { detail: invalid }) + 'Cerrar');
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(alert).toHaveText(invalid + 'Dismiss');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(alert).toHaveCount(0);
   // A failure without usable server text, even a body that is not JSON, names a generic failure.
@@ -1513,7 +1522,13 @@ for (const es of [false, true]) {
     // The work tree is not a git repository, so impact fails visibly; the next read clears the error.
     await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
     // #266 D6: the refusal is explained in the interface language, with the server's text as the detail.
-    await expect(section.getByRole('alert')).toHaveText(say('ui.scope.git', { detail: 'A change report needs a git work tree.' }));
+    const detail = 'A change report needs a git work tree.';
+    await expect(section.getByRole('alert')).toHaveText(say('ui.scope.git', { detail }));
+    // The alert keeps the refusal, not its text, so it follows a language switch and back.
+    await page.getByRole('button', { name: es ? 'Cambiar a inglés' : 'Switch to Spanish', exact: true }).click();
+    await expect(section.getByRole('alert')).toHaveText(t(es ? 'en' : 'es', 'ui.scope.git', { detail }));
+    await page.getByRole('button', { name: es ? 'Switch to Spanish' : 'Cambiar a inglés', exact: true }).click();
+    await expect(section.getByRole('alert')).toHaveText(say('ui.scope.git', { detail }));
     await expect(report).toHaveAttribute('aria-busy', 'false');
     // The error belongs to the source it was read from: reloading the workspace hides it.
     await page.getByRole('button', { name: say('ui.source.reload'), exact: true }).click();

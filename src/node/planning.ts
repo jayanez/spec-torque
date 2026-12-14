@@ -1,6 +1,6 @@
 import { changeSchemaPath, localSchema } from '../core/planning-openspec.js';
 import { contentHash, isSpecCandidate, READ_LIMIT } from '../core/artifacts.js';
-import { isPlanningFile, type ActionSources } from '../core/planning.js';
+import { isPlanningFile, PlanningScopeError, type ActionSources } from '../core/planning.js';
 import { isPlanningExtraPath, planningFor } from '../core/planning-native.js';
 import type { PlanningView, StatusReportV1 } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
@@ -74,7 +74,7 @@ async function read(root: string, view: PlanningView, options: PlanningOptions) 
     if (path && allowed.has(path) && !artifacts.some((f) => f.path === path)) additional.add(path);
   }
   if (additional.size) {
-    if (additional.size + artifacts.length > READ_LIMIT) throw Error('Planning scope too large.');
+    if (additional.size + artifacts.length > READ_LIMIT) throw new PlanningScopeError();
     artifacts.push(...(await readScope(index, { paths: [...additional], outside: false })).artifacts);
   }
   const changes =

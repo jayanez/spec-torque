@@ -222,7 +222,7 @@
       "tooLarge": "Los documentos superan los 20 MB. Exporta una funcionalidad cada vez."
     },
     "scope": {
-      "git": "Esta operación necesita un work tree de git. Detalle: {{detail}}",
+      "git": "Git no pudo completar esta operación en este proyecto. Detalle: {{detail}}",
       "base": "La revisión base falta o no se puede usar. Detalle: {{detail}}",
       "limit": "Este alcance tiene demasiados documentos para leerlos. Elige un alcance menor. Detalle: {{detail}}",
       "feature": "La funcionalidad seleccionada no está en este proyecto. Detalle: {{detail}}",
