@@ -9,6 +9,7 @@ import { readPlanning } from '../src/node/planning.js';
 import { nativeInventory } from '../src/core/planning-native.js';
 import { addDecisions, markdownInventory, planningReport, planningReportWithActions, planningText } from '../src/core/planning.js';
 import { t as translate, type MessageKey } from '../src/core/i18n.js';
+import type { z } from 'zod';
 import { statusReportSchema } from '../src/node/schemas.js';
 import { PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW, type StatusReportV1 } from '../src/core/types.js';
 import en from '../src/locales/en.json' with { type: 'json' };
@@ -579,3 +580,9 @@ test('Spec Kitty breaks equal timestamps by event ID, whatever the order of the 
     );
   }
 });
+
+// The published type and the runtime schema describe one contract: each must be assignable to the other at compile
+// time (the change report has its own contract and is accepted as any object by the schema).
+type SchemaReport = Omit<z.infer<typeof statusReportSchema>, 'changes'>;
+type TypeReport = Omit<StatusReportV1, 'changes'>;
+export const contractMatches: [(r: TypeReport) => SchemaReport, (r: SchemaReport) => TypeReport] = [(r) => r, (r) => r];
