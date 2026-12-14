@@ -37,7 +37,9 @@ All three accept a local folder, `--feature`, repeated `--path` or `--changed`, 
 
 The JSON envelope is `StatusReportV1`: `schemaVersion` 1.0, `view`, `units`, `groups`, `affected`, the selected scope and, for impact, the change report. Its types are in `src/core/types.ts` and its runtime schema, `statusReportSchema`, in `src/node/schemas.ts`. Every signal and problem cites a document and a line. The read-only MCP tool `spectorque_status` takes `view`, `feature`, `paths`, `changed`, `base` and `issues` and returns the same report. Use the host export `readPlanning(root, view, options)` for an in-process read. CLI, MCP and the workbench server all call it, so they accept the same scopes.
 
-In the workbench, open **Status and planning**. Saved projects read from disk on demand. Impact defaults to HEAD if the server has no comparison base. Browser-only imports read the loaded documents with the same rules as the CLI, Spec Kitty, BMAD and OpenSpec metadata included, and have no Git comparison. The source buttons open documents already available in the active set.
+In the workbench, open **Status and planning**. Saved projects read from disk on demand. Impact defaults to HEAD if the server has no comparison base. Use **Import project folder** to keep project-relative paths and read recognized planning files, including Spec Kitty, BMAD and OpenSpec metadata. A folder with only planning metadata can still show Status and Roadmap. Planning-only files stay out of the EPIC assessment and its exports. **Import files** accepts individual Markdown documents. Source buttons open specification documents in the active set. Planning metadata is cited by path and line.
+
+The browser accepts up to 25,000 files in the folder selection, including ignored files. Up to 500 recognized files can be read, with a limit of 1 MB per file and 16 MB in total. Folder imports use built-in recognition rules. Open the project from disk for Git comparisons, project settings in `.spectorque.json`, and hidden files the browser may omit, such as `.openspec.yaml`.
 
 ## Evidence and limits
 

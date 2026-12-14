@@ -12,12 +12,25 @@ import {
   workPackage,
   type Unit,
 } from './planning.js';
-import { inspectChange } from './open-planning.js';
+import { changeDocument, inspectChange, localSchema } from './open-planning.js';
 import { errorLine, FormatError, frontMatter, frontMatterKeys, jsonLines, object, parseJson, parseToml, parseYaml } from './planning-format.js';
 
 /** Native planning formats read beside Markdown: BMAD tickets, Spec Kitty events and snapshots, OpenSpec metadata. */
-export const tickets = /(?:^|\/)(?:program|initiative|epic)-[^/]+\/tickets\/tickets\.toml$/;
+const tickets = /(?:^|\/)(?:program|initiative|epic)-[^/]+\/tickets\/tickets\.toml$/;
 const story = /\/tickets\/(?:story|bug|spike)-[^/]+\.md$/;
+/** Planning files that are not specification documents but are indexed for planning reads. */
+export function isPlanningExtraPath(p: string) {
+  return (
+    tickets.test(p) ||
+    localSchema.test(p) ||
+    changeDocument.test(p) ||
+    /(?:^|\/)(?:roadmap\.md|\.spec\/(?:upstream|downstream)\.md|kitty-specs\/[^/]+\/status\.(?:events\.jsonl|json)|openspec\/changes\/[^/]+\/\.openspec\.yaml|_bmad-output\/implementation-artifacts\/sprint-status\.yaml|\.kiro\/specs\/[^/]+\/(?:bugfix|behavior)\.md)$/i.test(
+      p,
+    ) ||
+    story.test(p)
+  );
+}
+
 type Units = Map<string, Unit>;
 
 /** BMAD `after` values name entries of the same epic, other epics (`epic-x`) or cross-epic tickets (`1.2`). */

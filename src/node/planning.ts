@@ -1,25 +1,12 @@
-import { changeDocument, localSchema, schemaPath } from '../core/open-planning.js';
+import { localSchema, schemaPath } from '../core/open-planning.js';
 import { analyze } from '../core/analyze.js';
 import { classifyArtifact, isSpecCandidate } from '../core/artifacts.js';
 import { addDecisions, isPlanningFile, planningReport, type View } from '../core/planning.js';
 import { jsonLines, object, parseYaml } from '../core/planning-format.js';
-import { nativeInventory, tickets } from '../core/planning-native.js';
+import { isPlanningExtraPath, nativeInventory } from '../core/planning-native.js';
 import type { Artifact, StatusReportV1 } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
 import { readChanges, readScope, readWorkTreeFile } from './workspace.js';
-
-/** Planning files that are not specification documents but are indexed for planning reads. */
-function extra(p: string) {
-  return (
-    tickets.test(p) ||
-    localSchema.test(p) ||
-    changeDocument.test(p) ||
-    /(?:^|\/)(?:roadmap\.md|\.spec\/(?:upstream|downstream)\.md|kitty-specs\/[^/]+\/status\.(?:events\.jsonl|json)|openspec\/changes\/[^/]+\/\.openspec\.yaml|_bmad-output\/implementation-artifacts\/sprint-status\.yaml|\.kiro\/specs\/[^/]+\/(?:bugfix|behavior)\.md)$/i.test(
-      p,
-    ) ||
-    /\/tickets\/(?:story|spike|bug)-[^/]+\.md$/.test(p)
-  );
-}
 
 export interface PlanningOptions {
   /** Compare with the local `issues.json` export at the workspace root, even when git ignores it. */
@@ -41,7 +28,7 @@ export interface PlanningOptions {
 export async function readPlanning(root: string, view: View, options: PlanningOptions = {}) {
   if (view !== 'impact' && options.base !== undefined && !options.changed) throw Error('A base revision requires changed.');
   if (view === 'impact' && !options.base) throw Error('impact requires --base <revision>.');
-  const index = await indexWorkspace(root, null, extra);
+  const index = await indexWorkspace(root, null, isPlanningExtraPath);
   let snapshot: Artifact | undefined;
   if (options.issues) {
     // Read by its fixed name, so an export kept out of commits by .gitignore still works.

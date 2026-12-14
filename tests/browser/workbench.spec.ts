@@ -130,7 +130,7 @@ for (const es of [false, true]) {
     });
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-    await page.locator('input[type=file]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
+    await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
     const trigger = page.getByRole('button').filter({ hasText: /(?:Unbounded wording|Expresión sin límite):.*(?:as needed|cuando sea necesario)/ });
     await trigger.focus();
     await page.keyboard.press('Enter');
@@ -173,7 +173,7 @@ for (const es of [false, true]) {
     await page.keyboard.press(tabKey);
     await expect(page.getByRole('button', { name: 'Switch to Spanish', exact: true })).toBeFocused();
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-    await page.locator('input[type=file]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
+    await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
     const finding = page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' });
     await expect(finding).toHaveCount(1);
     // Enter activates the finding and moves focus to the exact source line.
@@ -726,7 +726,7 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await page.goto(workspace.url);
   await expect(page.getByText('Local workspace connected')).toBeAttached();
   // An error the interface raises is re-rendered in the new language, both ways.
-  await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
+  await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
   const alert = page.getByRole('alert');
   await expect(alert).toHaveText('Use Markdown files smaller than 1 MB.Dismiss');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
@@ -1514,5 +1514,126 @@ for (const es of [false, true]) {
     await expect(section.getByRole('alert')).toHaveCount(0);
     await expect(report).toContainText(say('planning.header'));
     expect((await new AxeBuilder({ page }).include('.planning').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+  });
+}
+
+for (const language of ['en', 'es'] as const) {
+  const say = (key: Parameters<typeof t>[1]) => t(language, key);
+
+  test(`${language.toUpperCase()} folder import accepts a metadata-only BMAD project`, async ({ page, workspace }, testInfo) => {
+    const dir = testInfo.outputPath('bmad');
+    const { bmad }: { bmad: Record<string, string> } = JSON.parse(
+      await readFile(new URL('../fixtures/planning/projects.json', import.meta.url), 'utf8'),
+    );
+    for (const [path, content] of Object.entries(bmad)) {
+      await mkdir(join(dir, path, '..'), { recursive: true });
+      await writeFile(join(dir, path), content);
+    }
+
+    await page.goto(`${workspace.url}/?lang=${language}`);
+    await expect(page.getByRole('button', { name: say('ui.source.reload'), exact: true })).toBeVisible();
+    await page.locator('input[webkitdirectory]').setInputFiles(dir);
+    await expect(page.locator('.file-heading strong')).toHaveText(t(language, 'ui.source.files', { count: 0 }));
+    await expect(page.getByRole('button', { name: say('ui.app.saveNew'), exact: true })).toHaveCount(0);
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    const report = section.locator('.planning-report');
+    await section.getByRole('button', { name: say('ui.planning.status'), exact: true }).click();
+    await expect(report).toContainText('Booking');
+    await section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true }).click();
+    await expect(report).toContainText('Reserve seat');
+    await expect(report).toContainText('Verify cancellation');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    const exported = page.waitForEvent('download');
+    await page.getByRole('button', { name: '↓ JSON', exact: true }).click();
+    const assessment = JSON.parse(await readFile(await (await exported).path(), 'utf8'));
+    expect(assessment.artifacts).toEqual([]);
+    expect(assessment.summary.score).toBeNull();
+  });
+
+  test(`${language.toUpperCase()} folder import takes priority over a pending startup workspace read`, async ({ page, workspace }, testInfo) => {
+    await writeFeature(workspace.root, 'specs/001-local', '# Local workspace\n');
+    await writeFeature(workspace.root, 'specs/002-other', '# Other local feature\n');
+    const dir = testInfo.outputPath('imported');
+    const imported = '# Selected folder\n';
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'spec.md'), imported);
+
+    let releaseWorkspace!: () => void;
+    const held = new Promise<void>(done => { releaseWorkspace = done; });
+    await page.route('**/api/workspace', async route => { await held; await route.continue(); });
+    await page.addInitScript(() => {
+      const readText = File.prototype.text;
+      File.prototype.text = async function (this: File) {
+        await new Promise<void>(resolve => {
+          window.addEventListener('finish-folder-read', () => resolve(), { once: true });
+          document.documentElement.dataset.importReading = 'true';
+        });
+        return readText.call(this);
+      };
+    });
+
+    try {
+      const startup = page.waitForRequest('**/api/workspace');
+      await page.goto(`${workspace.url}/?lang=${language}`);
+      await startup;
+      await page.locator('input[webkitdirectory]').setInputFiles(dir);
+      await expect(page.locator('html')).toHaveAttribute('data-import-reading', 'true');
+      releaseWorkspace();
+      const picker = page.getByRole('combobox', { name: say('ui.source.feature') });
+      await expect(picker.or(page.getByTitle('specs/001-local/spec.md'))).toBeVisible();
+      await page.evaluate(() => window.dispatchEvent(new Event('finish-folder-read')));
+      await expect(page.getByRole('textbox', { name: say('ui.app.editor') })).toHaveValue(imported);
+      await expect(page.getByTitle('specs/001-local/spec.md')).toHaveCount(0);
+      await expect(picker).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    } finally { releaseWorkspace(); }
+  });
+}
+
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} folder import reads planning metadata without including it in EPIC`, async ({ page, workspace, browserName }, testInfo) => {
+    // Let the workbench connect to the empty workspace before supplying a browser-only input.
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    await expect(page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true })).toBeVisible();
+    const dir = testInfo.outputPath('imported');
+    for (const [path, content] of Object.entries({
+      'kitty-specs/release/spec.md': '# Release',
+      'kitty-specs/release/tasks/WP01-check.md': '- [x] Check',
+      'kitty-specs/release/status.events.jsonl': '{"at":"2026-03-01T10:00:00Z","wp_id":"WP01","to_lane":"done","event_id":"B"}',
+      'openspec/changes/booking/.openspec.yaml': 'schema: local',
+      'openspec/changes/booking/proposal.md': '# Booking',
+      'openspec/schemas/local/schema.yaml': 'name: local\nversion: 1\nartifacts:\n  - id: design\n    generates: design.md',
+      '_bmad-output/epic-booking/tickets/tickets.toml': '[[entry]]\nid = 1\ntitle = "Reserve seat"',
+      'node_modules/_bmad-output/epic-ignored/tickets/tickets.toml': '[[entry]]\nid = 1\ntitle = "Excluded ticket"',
+    })) {
+      await mkdir(join(dir, path, '..'), { recursive: true });
+      await writeFile(join(dir, path), content);
+    }
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importFolder'), exact: true }).click();
+    await (await chooser).setFiles(dir);
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    const say = (key: Parameters<typeof t>[1]) => t(es ? 'es' : 'en', key);
+    await expect(section.getByText(say('ui.planning.memory'))).toBeVisible();
+    await expect(section.getByRole('button', { name: say('ui.planning.impact'), exact: true })).toHaveCount(0);
+    await section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true }).click();
+    const report = section.locator('.planning-report');
+    await expect(report).toContainText('kitty-specs/release/status.events.jsonl:1');
+    await expect(report).toContainText('_bmad-output/epic-booking/tickets/tickets.toml:1');
+    await expect(report).toContainText('Reserve seat');
+    // WebKit's folder selection may omit dotfiles such as .openspec.yaml.
+    if (browserName === 'chromium') await expect(report).toContainText('openspec/schemas/local/schema.yaml:4');
+    await expect(report).not.toContainText('Excluded ticket');
+    await expect(report).not.toContainText('imported/');
+    const exported = page.waitForEvent('download');
+    await page.getByRole('button', { name: '↓ JSON', exact: true }).click();
+    const assessment = JSON.parse(await readFile(await (await exported).path(), 'utf8'));
+    expect(assessment.artifacts.map((a: { path: string }) => a.path).sort()).toEqual([
+      'kitty-specs/release/spec.md', 'kitty-specs/release/tasks/WP01-check.md', 'openspec/changes/booking/proposal.md',
+    ]);
   });
 }
