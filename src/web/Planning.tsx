@@ -1,18 +1,24 @@
 import { t, type MessageKey } from '../core/i18n.js';
 import { useState } from 'react';
 import { analyze } from '../core/analyze.js';
-import { inFeatureScope, isSpecCandidate } from '../core/artifacts.js';
-import { addDecisions, cleanText, planningBlocks, planningReport, type Source, type StatusReportV1, type View } from '../core/planning.js';
+import { contentHash, inFeatureScope, isSpecCandidate } from '../core/artifacts.js';
+import { addDecisions, cleanText, planningBlocks, planningReport, type ActionSources, type Source, type StatusReportV1, type View } from '../core/planning.js';
 import { nativeInventory } from '../core/planning-native.js';
 import { localSchema } from '../core/open-planning.js';
 import type { Artifact, ArtifactSet, Language } from '../core/types.js';
 import { api } from './api.js';
 
-const VIEWS: [View, MessageKey][] = [
-  ['status', 'ui.planning.status'],
-  ['roadmap', 'ui.planning.roadmap'],
-  ['impact', 'ui.planning.impact'],
+const VIEWS: [View, MessageKey, MessageKey][] = [
+  ['status', 'ui.planning.status', 'ui.planning.statusPurpose'],
+  ['roadmap', 'ui.planning.roadmap', 'ui.planning.roadmapPurpose'],
+  ['impact', 'ui.planning.impact', 'ui.planning.impactPurpose'],
 ];
+
+interface DiskPlanning {
+  report: StatusReportV1;
+  actionSources: [string, Source[]][];
+  artifactHashes: [string, string][];
+}
 
 export function Planning({
   set,
@@ -29,13 +35,15 @@ export function Planning({
   feature: string | null;
   changed: boolean;
   language: Language;
-  select: (path: string) => void;
+  select: (path: string, line: number) => void;
 }) {
-  const [result, setResult] = useState<{ input: ArtifactSet; report: StatusReportV1 }>();
+  const [result, setResult] = useState<{ input: ArtifactSet; disk: boolean; report: StatusReportV1; actions: ActionSources; stale: Set<string> }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const report = result?.input === set ? result.report : undefined;
+  const current = result?.input === set && result.disk === disk ? result : undefined;
+  const report = current?.report;
   async function load(view: View) {
+    if (busy) return;
     setError('');
     setBusy(true);
     setResult(undefined);
@@ -44,16 +52,28 @@ export function Planning({
       if (feature) params.set('feature', feature);
       if (changed) params.set('changed', '1');
       let data: StatusReportV1;
-      if (disk) data = await api<StatusReportV1>('planning?' + params);
-      else {
+      let actions: ActionSources;
+      const stale = new Set<string>();
+      if (disk) {
+        params.set('evidence', '1');
+        const loaded = await api<DiskPlanning>('planning?' + params);
+        data = loaded.report;
+        actions = new Map(loaded.actionSources);
+        const hashes = new Map(loaded.artifactHashes);
+        for (const { path, content } of set.artifacts) {
+          const hash = hashes.get(path);
+          if (!hash || hash !== await contentHash(content)) stale.add(path);
+        }
+      } else {
+        actions = new Map();
         const metadata = feature ? extras.filter(a => inFeatureScope(a, feature) || localSchema.test(a.path)) : extras;
         const units = nativeInventory([...set.artifacts, ...metadata]);
         // Decisions come from specification documents only, as readPlanning reads them on the server.
         const documents = set.artifacts.filter((a) => isSpecCandidate(a.path, true));
         if (documents.length) addDecisions(units, (await analyze({ ...set, artifacts: documents })).decisions);
-        data = planningReport(units, view);
+        data = planningReport(units, view, undefined, undefined, actions);
       }
-      setResult({ input: set, report: data });
+      setResult({ input: set, disk, report: data, actions, stale });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -61,16 +81,27 @@ export function Planning({
     }
   }
   const available = new Set(set.artifacts.map((a) => a.path));
-  const blocks = report && planningBlocks(report, language);
-  /** Each document a unit cites once, at its first cited line, when the active set holds it. */
-  const sources = (id: string) => {
-    const u = report?.units.find((x) => x.id === id);
-    if (!u) return [];
-    const cited: Source[] = [...u.evidence, ...u.states, ...u.tasks, ...u.links, ...u.issues, ...(u.trackers ?? []), ...(u.artifacts ?? [])];
-    const first = new Map<string, number>();
-    for (const s of cited) if (available.has(s.path) && !first.has(s.path)) first.set(s.path, s.line);
-    return [...first];
-  };
+  const blocks = report && planningBlocks(report, language, { showNext: false });
+  const units = new Map(report?.units.map(unit => [unit.id, unit]));
+  const hasDependencies = report?.units.some(unit => unit.links.some(link => link.kind === 'requires'));
+  const emptyRoadmap = report?.view === 'roadmap' && report.units.length > 0
+    ? !hasDependencies ? 'ui.planning.noDependencies'
+      : !report.groups.length ? 'ui.planning.noOrder' : undefined
+    : undefined;
+
+  function sourceControl({ path, line }: Source) {
+    const location = cleanText(path) + ':' + line;
+    return available.has(path) && !current?.stale.has(path) ? (
+      <button type="button" className="planning-source"
+        aria-label={t(language, 'ui.planning.open', { path: cleanText(path), line })}
+        onClick={() => select(path, line)}>
+        {location}
+      </button>
+    ) : <span className="planning-citation">
+      {location}{available.has(path) && current?.stale.has(path) && <> · {t(language, 'ui.planning.revisionMismatch')}</>}
+    </span>;
+  }
+
   return (
     <details className="planning">
       <summary>
@@ -79,11 +110,15 @@ export function Planning({
       <p className="fine">{t(language, disk ? 'ui.planning.disk' : 'ui.planning.memory')}</p>
       <div className="planning-actions" role="group" aria-label={t(language, 'ui.planning.views')}>
         {VIEWS.map(
-          ([view, name]) =>
+          ([view, name, purpose]) =>
             (disk || view !== 'impact') && (
-              <button key={view} type="button" disabled={busy} aria-pressed={report?.view === view} onClick={() => load(view)}>
-                {t(language, name)}
-              </button>
+              <div key={view} className="planning-view">
+                <button type="button" aria-disabled={busy} aria-pressed={report?.view === view}
+                  aria-describedby={`planning-purpose-${view}`} onClick={() => load(view)}>
+                  {t(language, name)}
+                </button>
+                <span id={`planning-purpose-${view}`}>{t(language, purpose)}</span>
+              </div>
             ),
         )}
       </div>
@@ -96,25 +131,45 @@ export function Planning({
                 {line}
               </p>
             ))}
+            {emptyRoadmap && <p className="planning-order">{t(language, emptyRoadmap)}</p>}
+            {report?.view === 'roadmap' && blocks.footer.length > 0 && (
+              <div className="planning-order">
+                <h3>{t(language, 'ui.planning.dependencyOrder')}</h3>
+                {blocks.footer.map((line, i) => <p key={i}>{line}</p>)}
+              </div>
+            )}
             <ul className="planning-units">
-              {blocks.units.map((b) => (
-                <li key={b.id}>
-                  <pre>{b.lines.join('\n')}</pre>
-                  {sources(b.id).map(([path, line]) => (
-                    <button
-                      key={path}
-                      type="button"
-                      className="planning-source"
-                      aria-label={t(language, 'ui.planning.open', { path: cleanText(path), line })}
-                      onClick={() => select(path)}
-                    >
-                      {cleanText(path)}:{line}
-                    </button>
-                  ))}
-                </li>
-              ))}
+              {blocks.units.map((block) => {
+                const unit = units.get(block.id)!;
+                const actions = current?.actions.get(unit.id) ?? [];
+                // Multiple prerequisites can be cited at the same line.
+                const actionLines = new Map(actions.map(source => [JSON.stringify([source.path, source.line]), source]));
+                const actionPaths = new Set(actions.map(source => source.path));
+                // The action cites its own line. The remaining buttons open the first citation in each document.
+                const cited = [...unit.evidence, ...unit.states, ...unit.tasks, ...unit.links, ...unit.issues, ...(unit.trackers ?? []), ...(unit.artifacts ?? [])];
+                const sources = new Map<string, Source>();
+                for (const source of cited)
+                  if (available.has(source.path) && !actionPaths.has(source.path) && !sources.has(source.path)) sources.set(source.path, source);
+                return (
+                  <li key={block.id}>
+                    <h3>{block.lines[0]}</h3>
+                    {unit.next && (
+                      <div className="planning-next">
+                        <strong>{t(language, 'ui.planning.next', { action: t(language, `planning.label.${unit.next}`) })}</strong>
+                        {[...actionLines].map(([key, source]) => <span key={key}>{sourceControl(source)}</span>)}
+                      </div>
+                    )}
+                    <pre>{block.lines.slice(1).join('\n')}</pre>
+                    {sources.size > 0 && (
+                      <div className="planning-sources">
+                        {[...sources.values()].map(source => <span key={source.path}>{sourceControl(source)}</span>)}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
-            {blocks.footer.length > 0 && <pre>{blocks.footer.join('\n')}</pre>}
+            {report?.view === 'impact' && blocks.footer.length > 0 && <pre>{blocks.footer.join('\n')}</pre>}
           </>
         )}
       </div>

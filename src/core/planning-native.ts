@@ -8,6 +8,7 @@ import {
   lineOf,
   normalizeState,
   references,
+  recordRefinement,
   unit,
   workPackage,
   type Unit,
@@ -185,7 +186,7 @@ function storyFrontMatter(a: Artifact, map: Units, at: number) {
   u.evidence.push({ path: a.path, line: 1 });
   if (typeof fm.status === 'string') u.states.push({ ...line('status'), value: fm.status });
   if (typeof fm.hitl === 'boolean' && fm.hitl !== u.human && u.human === false) issue(u, 'drift', line('hitl'));
-  if (typeof fm.refined === 'boolean') u.refined = fm.refined;
+  if (typeof fm.refined === 'boolean') recordRefinement(u, fm.refined, line('refined'));
   if (fm.hitl === true) u.human = true;
   if (fm.unknown) issue(u, 'question', line('unknown'));
   if (fm.after !== undefined) {

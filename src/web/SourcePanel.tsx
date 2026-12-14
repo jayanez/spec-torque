@@ -18,6 +18,8 @@ const choosable = (info: LocalInfo) => info.features.length > 1;
 export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample' | 'index';
 export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onClearError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null, planningExtras?: Artifact[]) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void; onClearError: () => void }) {
   const input = useRef<HTMLInputElement>(null); const folderInput = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const collapsed = panels.layout.left.collapsed;
   const [repo, setRepo] = useState(''); const sourceRequest = useRef(0); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(false); const [text, setText] = useState('');
   const [localInfo, setLocalInfo] = useState<LocalInfo>();
@@ -26,6 +28,14 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
   // Set once the server reports its preselected feature gone from disk, so Reload reads what is left instead.
   // Any other failure (no connection, a server error) keeps the preselection for the next Reload.
   const preselectionGone = useRef(false);
+  function closeImport() {
+    setImportOpen(false);
+    importButton.current?.focus();
+  }
+  function chooseImport(picker: HTMLInputElement | null) {
+    closeImport();
+    picker?.click();
+  }
   async function importFiles(list: FileList | null, kind: 'files' | 'folder') {
     if (!list?.length) return;
     const request = ++sourceRequest.current;
@@ -106,11 +116,34 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     <div className="panel-header"><h2 className="panel-title">{t(language, 'ui.common.artifacts')}</h2><PanelToggle side="left" panels={panels} language={language} controls="artifacts-panel-body"/></div>
     {/* Only the content is disabled while an operation is pending; the panel can still collapse. */}
     <fieldset disabled={pending} className="panel-body mutation-controls" id="artifacts-panel-body" hidden={collapsed}><p className="muted">{loadedFeatures.length === 1 && loadedFeatures[0].id !== '(root)' ? loadedFeatures[0].id : t(language, 'ui.source.reviewOne')}</p>
-    <div className="source-actions"><button onClick={() => input.current?.click()}><ActionIcon name="import"/>{t(language, 'ui.source.import')}</button><button onClick={() => folderInput.current?.click()}><ActionIcon name="import"/>{t(language, 'ui.source.importFolder')}</button><button aria-expanded={paste} onClick={() => setPaste(!paste)}><ActionIcon name="paste"/>{t(language, 'ui.source.paste')}</button>
-    {local && <button className="workspace-button" onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reload')}</button>}</div>
+    <div className="source-actions">
+      <div className="source-import" onKeyDown={e => {
+        if (e.key !== 'Escape' || !importOpen) return;
+        e.preventDefault();
+        closeImport();
+      }}>
+        <button ref={importButton} type="button" aria-expanded={importOpen}
+          aria-controls="source-import-options" onClick={() => setImportOpen(open => !open)}>
+          <ActionIcon name="import"/>{t(language, 'ui.source.importMenu')} <span className="source-import-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div id="source-import-options" className="source-import-options" hidden={!importOpen}>
+          <div>
+            <button type="button" aria-describedby="source-import-folder-hint" onClick={() => chooseImport(folderInput.current)}><ActionIcon name="folder"/>{t(language, 'ui.source.importFolder')}</button>
+            <p id="source-import-folder-hint" className="fine">{t(language, 'ui.source.importFolderHint')}</p>
+          </div>
+          <div>
+            <button type="button" aria-describedby="source-import-files-hint" onClick={() => chooseImport(input.current)}><ActionIcon name="file"/>{t(language, 'ui.source.import')}</button>
+            <p id="source-import-files-hint" className="fine">{t(language, 'ui.source.importFilesHint')}</p>
+          </div>
+        </div>
+      </div>
+      <button type="button" aria-expanded={paste} aria-controls="source-draft-panel"
+        onClick={() => setPaste(open => !open)}><ActionIcon name="draft"/>{t(language, 'ui.source.reviewDraft')}</button>
+      {local && <button type="button" onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reload')}</button>}
+    </div>
     <input ref={input} type="file" accept=".md" multiple hidden onChange={e => { void importFiles(e.target.files, 'files'); e.target.value = ''; }}/>
     <input ref={node => { folderInput.current = node; if (node) node.webkitdirectory = true; }} type="file" hidden onChange={e => { void importFiles(e.target.files, 'folder'); e.target.value = ''; }}/>
-    {paste && <div className="paste"><label className="field"><span>{t(language, 'ui.source.specText')}</span><textarea value={text} rows={5} onChange={e => { setText(e.target.value); onPasteDraftChange(Boolean(e.target.value)); }}/></label><button disabled={!text.trim()} onClick={() => { if (onLoad({ name: t(language, 'ui.source.pastedName'), artifacts: [classifyArtifact('spec.md', text)] }, 'draft')) { setText(''); onPasteDraftChange(false); setPaste(false); } }}>{t(language, 'ui.source.analyzeText')}</button></div>}
+    <div id="source-draft-panel" className="paste" hidden={!paste}><label className="field"><span>{t(language, 'ui.source.specText')}</span><textarea value={text} rows={5} onChange={e => { setText(e.target.value); onPasteDraftChange(Boolean(e.target.value)); }}/></label><button disabled={!text.trim()} onClick={() => { if (onLoad({ name: t(language, 'ui.source.pastedName'), artifacts: [classifyArtifact('spec.md', text)] }, 'draft')) { setText(''); onPasteDraftChange(false); setPaste(false); } }}>{t(language, 'ui.source.analyzeText')}</button></div>
     {picker && <FeatureCombobox label={t(language, 'ui.source.feature')} placeholder={t(language, 'ui.source.featureSearch')}
       empty={t(language, 'ui.source.featureEmpty')} value={localScope === null ? WHOLE_TREE : localScope ?? ''}
       options={[...(fits ? [{ value: WHOLE_TREE, label: t(language, 'ui.common.allDocuments') }] : []), ...localInfo.features.map(f => ({ value: f.id, label: f.layout ? f.id : t(language, 'ui.source.otherFeature', { id: f.id }) }))]}
@@ -129,8 +162,9 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
 const ICON_PATHS = {
   // Tray with an arrow coming in: bring files from disk.
   import: 'M8 2v8m0 0L5 7m3 3 3-3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2',
-  // Clipboard: paste text.
-  paste: 'M5.5 2.5h5v2h-5zM5.5 3.5h-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1M6 8h4M6 10.5h3',
+  folder: 'M2 5h4l1-2h3l1 2h3v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z',
+  file: 'M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M6 9h4m-4 2h4',
+  draft: 'M7 3H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3M7 10l.5-2.5L12 3l2 2-4.5 4.5z',
   // Circular arrow: read the local workspace again.
   reload: 'M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3',
 };

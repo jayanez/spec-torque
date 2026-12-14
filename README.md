@@ -273,11 +273,11 @@ Precision changes follow a pre-registered replay against a frozen comparator and
 
 | Step | What you can do |
 | --- | --- |
-| **Create or import** | Generate spec, plan and tasks from guided questions with stable requirement IDs. Start from a sample, paste text, import Markdown files, load a local workspace or explicitly import a public GitHub repository. |
+| **Create or import** | Generate spec, plan and tasks from guided questions with stable requirement IDs. Start from a sample, review pasted draft text, import a project folder or Markdown files, load a local workspace or explicitly import a public GitHub repository. |
 | **Scope the review** | Discover features and document roles across Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec and generic Markdown/PRDs using layout hints. Review all active artifacts or one feature. Archived artifacts stay outside active analysis. |
 | **Inspect the evidence** | Explore a ten-dimension radar, all 40 practices, findings, requirement references and pending decisions. Jump to the cited path and line. Missing evidence remains visible as unknown. |
 | **Decide and revise** | Compare exact before and after wording. Guarded proposals check identifiers, quantities and obligations. Reject or explicitly approve, reanalyze and undo where applicable. Disk writes require a separate opt-in and reject stale source. |
-| **Share the result** | Export editable artifacts as a scoped ZIP with original paths, download Markdown or JSON reports and a revision-bound SVG badge, or revisit a prior assessment in session history. Save or export unsaved drafts before ending the session. |
+| **Share the result** | Export editable artifacts as a scoped ZIP with original paths, download Markdown or JSON reports, or revisit a prior assessment in session history. Save or export unsaved drafts before ending the session. |
 
 The basic workflow runs locally without an account, a model, a GPU or telemetry. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request. See [privacy and data flows](docs/privacy.md).
 

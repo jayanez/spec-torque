@@ -479,7 +479,8 @@ test('each review state and next step follows from the cited evidence', () => {
   const base = '_bmad-output/epic-pay/tickets/';
   const units = unitsOf({
     'a/spec.md': 'Status: planned',
-    'b/spec.md': 'Depends on: a',
+    'b/spec.md': '# B\nDepends on: a\nDepends on: e\nDepends on: h',
+    'h/spec.md': 'Status: blocked',
     'c/spec.md': 'Depends on: none',
     'd/spec.md': 'Depends on: missing',
     'e/spec.md': '# E',
@@ -488,7 +489,9 @@ test('each review state and next step follows from the cited evidence', () => {
     [base + 'story-one.md']: '---\nid: 1\nrefined: false\n---\n',
   });
   addDecisions(units, [{ path: 'e/spec.md', line: 1 }]);
-  const r = valid(planningReport(units, 'roadmap'));
+  const actions = new Map<string, { path: string; line: number }[]>();
+  const r = valid(planningReport(units, 'roadmap', undefined, undefined, actions));
+  assert.deepEqual(r, planningReport(units, 'roadmap'));
   const state = (id: string) => by(r, id).review + ' ' + by(r, id).next;
   assert.equal(state('a'), 'unknown review-evidence');
   assert.equal(state('b'), 'blocked resolve-dependency');
@@ -497,6 +500,10 @@ test('each review state and next step follows from the cited evidence', () => {
   assert.equal(state('e'), 'review clarify');
   assert.equal(state('f'), 'blocked resolve-dependency');
   assert.equal(state('_bmad-output/epic-pay#1'), 'review refine');
+  assert.deepEqual(actions.get('b'), [{ path: 'b/spec.md', line: 2 }, { path: 'b/spec.md', line: 4 }]);
+  assert.deepEqual(actions.get('f'), [{ path: 'f/spec.md', line: 3 }]);
+  assert.deepEqual(actions.get('_bmad-output/epic-pay#1'), [{ path: base + 'story-one.md', line: 3 }]);
+  assert.deepEqual(actions.get('c'), [{ path: 'c/spec.md', line: 1 }]);
   // Only items whose declared prerequisites are complete form a level; stopped and unrefined items wait.
   assert.deepEqual(r.groups, [['c']]);
 });

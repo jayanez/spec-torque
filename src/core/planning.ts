@@ -22,6 +22,18 @@ export type Source = PlanningSource;
 export type Unit = PlanningUnit;
 type Relation = PlanningRelation;
 
+// Workbench presentation data stays outside the versioned report shared by the CLI and MCP.
+export type ActionSources = Map<string, Source[]>;
+export interface PlanningEvidence {
+  actionSources: ActionSources;
+  artifactHashes: Map<string, string>;
+}
+const refinementSources = new WeakMap<Unit, Source>();
+export function recordRefinement(u: Unit, refined: boolean, source: Source) {
+  u.refined = refined;
+  refinementSources.set(u, source);
+}
+
 export function unit(id: string, framework: Framework, source: Source): Unit {
   return { id, title: id, framework, evidence: [source], states: [], tasks: [], links: [], issues: [] };
 }
@@ -237,7 +249,11 @@ export function inventory(artifacts: Artifact[]) {
     u.trackers = [...(u.trackers ?? []), ...(target.trackers ?? [])];
     u.explicitDependencies ||= target.explicitDependencies;
     u.milestone ??= target.milestone;
-    u.refined ??= target.refined;
+    if (u.refined === undefined && target.refined !== undefined) {
+      u.refined = target.refined;
+      const source = refinementSources.get(target);
+      if (source) refinementSources.set(u, source);
+    }
     u.human ||= target.human;
     u.artifacts ??= target.artifacts;
     units.delete(u.feature);
@@ -273,7 +289,9 @@ export function planningReport(
   view: View,
   changes?: ChangeReport,
   changedPaths?: ReadonlySet<string>,
+  actionSources?: ActionSources,
 ): StatusReportV1 {
+  const inventory = map;
   map = new Map([...map].map(([id, u]) => [id, { ...u, links: [...u.links], issues: [...u.issues] }]));
   for (const u of map.values())
     for (const link of u.links) {
@@ -370,7 +388,7 @@ export function planningReport(
     if (blocked && deps.some((e) => map.get(e.target)?.links.some((l) => l.kind === 'replaced-by')))
       issue(u, 'review-replacement', blocked);
     // A reference alone does not establish that the dependency is unfinished.
-    const confirmedBlock = deps.find((e) => {
+    const confirmedBlocks = deps.filter((e) => {
       const target = map.get(e.target);
       return (
         target &&
@@ -379,18 +397,19 @@ export function planningReport(
           target.states.some((s) => inState('active', s.value) || inState('stopped', s.value)))
       );
     });
-    const uncertain = blocked && !confirmedBlock;
-    const stopped = u.states.some((s) => inState('stopped', s.value));
+    const uncertain = blocked && confirmedBlocks.length === 0;
+    const stopped = u.states.find((s) => inState('stopped', s.value));
     const inactive = u.states.some((s) => inState('inactive', s.value));
     u.review =
-      stopped || confirmedBlock
+      stopped || confirmedBlocks.length > 0
         ? 'blocked'
         : uncertain || u.issues.length || u.human || u.refined === false || inactive
           ? 'review'
           : u.explicitDependencies
             ? 'prerequisites-recorded'
             : 'unknown';
-    u.next = u.issues.some((i) => i.code === 'decision' || i.code === 'question')
+    const decision = u.issues.find((i) => i.code === 'decision' || i.code === 'question');
+    u.next = decision
       ? 'clarify'
       : u.issues.length
         ? 'reconcile'
@@ -399,6 +418,15 @@ export function planningReport(
           : u.refined === false
             ? 'refine'
             : 'review-evidence';
+    if (actionSources) {
+      const first = u.next === 'clarify' ? decision
+        : u.next === 'reconcile' ? u.issues[0]
+        : u.next === 'refine' ? refinementSources.get(inventory.get(u.id)!)
+        : u.next === 'review-evidence' ? u.evidence[0]
+        : stopped;
+      const sources = [...(first ? [first] : []), ...(u.next === 'resolve-dependency' ? confirmedBlocks : [])];
+      actionSources.set(u.id, sources.map(({ path, line }) => ({ path, line })));
+    }
     if (
       inactive ||
       stopped ||
@@ -481,7 +509,11 @@ export interface PlanningBlocks {
   units: { id: string; lines: string[] }[];
   footer: string[];
 }
-export function planningBlocks(report: StatusReportV1, language: Language = 'en'): PlanningBlocks {
+export function planningBlocks(
+  report: StatusReportV1,
+  language: Language = 'en',
+  { showNext = true } = {},
+): PlanningBlocks {
   const text = (key: string, params?: Record<string, string | number>) =>
     t(language, ('planning.' + key) as MessageKey, params);
   const label = (code: string) => text('label.' + code);
@@ -496,7 +528,7 @@ export function planningBlocks(report: StatusReportV1, language: Language = 'en'
       '  ' + u.id + ' · ' + location(u.evidence[0]),
       '  ' + text('checked', { checked }) + ' · ' + label(u.review ?? 'unknown'),
     ];
-    if (u.next && u.next !== 'review-evidence') lines.push('  → ' + label(u.next));
+    if (showNext && u.next && u.next !== 'review-evidence') lines.push('  → ' + label(u.next));
     if (u.parent) lines.push('  ↳ ' + u.parent);
     if (u.refined === false) lines.push('  ' + text('needsRefinement'));
     if (u.human) lines.push('  ' + text('human'));
