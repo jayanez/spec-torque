@@ -22,7 +22,7 @@ SpecTorque 0.4.0 es la versión **estable** actual: `latest` en npm, el canal es
 |---|---|---|
 | Claude Code (CLI y pestaña Code de Desktop) | `claude plugin marketplace add jayanez/spec-torque` y `claude plugin install spectorque@spectorque` | `/spectorque` |
 | Codex (CLI y Desktop) | `codex plugin marketplace add jayanez/spec-torque` y `codex plugin add spectorque@spectorque` | [Vincula el worktree con `$spec-setup`](../integrations/codex/README.md#install-and-bind-a-worktree) y abre otro chat local para `$spec-view` (visor integrado: solo Desktop) |
-| OpenCode (solo V2; probado con 2.1.4) | Añade `"opencode-spectorque"` a `plugins` en `~/.config/opencode/cli.json` | `/spectorque` en una sesión |
+| OpenCode | Añade `"opencode-spectorque"` a `plugins` en `~/.config/opencode/cli.json` | `/spectorque` en una sesión |
 | Pi ([página en la galería](https://pi.dev/packages/pi-spectorque)) | `pi install npm:pi-spectorque` | `/spectorque` |
 | ThinkRail (con Pi) | Instala `npm:pi-spectorque` (o una URL git) desde **Install package…** en ThinkRail. Añade `/spectorque-review`, una revisión local de solo lectura con archivo y línea (la galería de ThinkRail lista el paquete npm sin envío previo cuando tiene la palabra clave `thinkrail-extension` y un manifiesto `thinkrail` válido). Consulta la [guía de ThinkRail](integrations.md#thinkrail) | `/spectorque` en un proyecto de confianza |
 | VS Code | Busca **SpecTorque** y elige *Install*, o `code --install-extension jayanez.spectorque` | **SpecTorque: Open Specification Workbench** |

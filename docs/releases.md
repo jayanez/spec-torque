@@ -41,7 +41,9 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 
 ## Versioning and releases
 
-**One product version.** The root `package.json` version is the product version. The CLI, every host package (`spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the Claude and Codex plugin manifests, the VSIX, both marketplace catalogs, the MCP Registry entry `server.json` and `CITATION.cff` carry the same number. `npm run version:sync` copies it from the root (see `scripts/versions.mjs` for the list), and `tests/manifests.test.ts` fails on any drift.
+**One product version.** The root `package.json` version is the product version. The CLI, every host package (`spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the Claude and Codex plugin manifests, the VSIX and the MCP Registry entry `server.json` carry the same number. `npm run version:sync` copies it from the root (see `scripts/versions.mjs` for the list), and `tests/manifests.test.ts` fails on any drift.
+
+**Released version.** Both marketplace catalogs and `CITATION.cff` name the latest *released* version instead: the newest dated section of the [changelog](../CHANGELOG.md) (`## 0.4.0 — 2026-12-10`). `claude plugin marketplace add` and `codex plugin marketplace add` read the catalogs from the default branch, so a pin ahead of publication would name an npm version that does not exist. `npm run version:sync` copies that version, and the release date into `date-released`, and `tests/manifests.test.ts` fails on any drift. The catalog descriptions describe the pinned release, so update them in the same release commit.
 
 **Product numbering (SemVer).** Before 1.0, a minor version marks a new public surface or distribution route (0.3.0 added the marketplaces). A patch version covers fixes, presentation changes and engine rule refinements. Versions bumped on `develop` without a tag are internal; the changelog groups them under the next released version (0.2.1–0.2.9 shipped in 0.3.0). The Marketplace accepts only `major.minor.patch`, so prereleases do not use a `-pre` suffix; the channel marks them instead.
 
@@ -51,7 +53,7 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 
 **Release steps.**
 
-1. Change the root version, run `npm run version:sync`, add a `## <version>` section to the [changelog](../CHANGELOG.md) with the engine and rubric versions, and set `date-released` in `CITATION.cff`.
+1. Change the root version and run `npm run version:sync` when development of the version starts. In the release commit, date its changelog section (`## <version> — <YYYY-MM-DD>`, with the engine and rubric versions), update the catalog descriptions and run `npm run version:sync` again: the catalogs and `CITATION.cff` then name the new version and date.
 2. Merge through review with `npm run check` green.
 3. The maintainer tags `v<version>` on the merged commit. The tag, publication and issue closure each need maintainer authorization.
 4. [`release.yml`](../.github/workflows/release.yml) checks that the tag matches the version, builds every package, archive and the VSIX, writes `SHA256SUMS`, publishes to npm with provenance, publishes the VSIX to both editor registries (Open VSX in a separate job that does not block the GitHub release), publishes `server.json` to the MCP Registry and creates the GitHub release. A manual run is a dry run by default. From 0.4.0 a pushed tag publishes the stable channel (`latest`) in one run; a pilot candidate on `next` is a manual run with `channel` `next` on its release branch, without a tag ([publishing](publishing.md#each-later-release)). Account setup is in [publishing](publishing.md).

@@ -8,6 +8,8 @@
 - The report is the `StatusReportV1` contract (schema 1.0) in `src/core/types.ts`, with the runtime schema `statusReportSchema` and labels for its codes in `src/locales`. Every signal and problem cites a document and a line.
 - Planning reads Spec Kitty events and snapshots, BMAD 7.2 ticket trees and stories, OpenSpec change metadata and project-local OpenSpec 1 schemas, with English and Spanish status words weighted alike. The workbench reads loaded documents with the same readers as the CLI.
 - New runtime dependencies: `yaml` 2.9.1 (ISC) and `smol-toml` 1.9.1 (BSD-3-Clause), with their notices in every package.
+- The workbench no longer offers the SVG badge download; `spectorque badge` still writes it from the CLI.
+- The Claude Code and Codex marketplace catalogs and `CITATION.cff` name the latest released version (the newest dated changelog section) instead of the development version, so `plugin marketplace add` never pins an unpublished npm package. `npm run version:sync` keeps both versions; see [versioning](docs/releases.md#versioning-and-releases).
 
 ## 0.4.0 — 2026-12-10
 

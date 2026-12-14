@@ -32,9 +32,9 @@ list. Remove the entry and restart the terminal to uninstall the adapter.
 
 ## Tested versions
 
-**OpenCode.** OpenCode 2.1.4 is the only version exercised, in the terminal UI with a local, existing session, with the 0.3.2 package as an extracted ZIP added to `plugins` by path. Other releases and surfaces are not qualified.
+**OpenCode 2.x only, not V1.** OpenCode 2.1.4 is the only version exercised, in the terminal UI with a local, existing session, with the 0.3.2 package as an extracted ZIP added to `plugins` by path. Other 2.x releases and surfaces are not qualified.
 
-**Español:** solo OpenCode; la versión probada es la 2.1.4, en el terminal con una sesión local.
+**Español:** solo OpenCode 2.x, no V1; la versión probada es la 2.1.4, en el terminal con una sesión local.
 
 The [compatibility matrix](https://github.com/jayanez/spec-torque/blob/develop/docs/compatibility.md) records versions, dates and limits; a listing or an npm install is not a qualification.
 
