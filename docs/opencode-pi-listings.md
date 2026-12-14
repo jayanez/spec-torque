@@ -2,13 +2,13 @@
 
 Use the [shared listing kit](listing-kit.md) for the name, icon, Spanish copy and discovery terms. This handoff covers [#204](https://github.com/jayanez/spec-torque/issues/204).
 
-## OpenCode V2
+## OpenCode
 
 SpecTorque opens a terminal panel with the `/spectorque` command. Choose a feature, inspect findings at the source line and preview a change before applying it. The panel runs local analysis without a model turn.
 
 The [OpenCode README](../integrations/opencode/README.md) includes the observed terminal panel. The [compatibility record](compatibility.md) identifies OpenCode 2.1.4 and the package version used for that evidence. Repeat qualification with the 0.4.0 package before claiming support for that release.
 
-The official [OpenCode build guide](https://opencode.ai/docs/build/plugins/) describes the V2 npm route: export `./tui` and list a TUI-only package under `plugins` in `cli.json`. `opencode-spectorque` follows that route.
+The official [OpenCode build guide](https://opencode.ai/docs/build/plugins/) describes the npm route: export `./tui` and list a TUI-only package under `plugins` in `cli.json`. `opencode-spectorque` follows that route.
 
 ### Submission states
 
@@ -16,18 +16,18 @@ Preparation, submission, eligibility and acceptance are separate states. Last ch
 
 | Route | Prepared | Submitted | Eligible | Accepted |
 |---|---|---|---|---|
-| Official ecosystem page | Draft below | Not submitted | Unknown: no V2 destination verified | Not started |
+| Official ecosystem page | Draft below | Not submitted | Unknown: no destination verified | Not started |
 | Awesome OpenCode | Draft below | Not submitted | **No** on 8 December 2026: 1 star (25 required); created 16 November 2026, so 22 days (30 required, reached on 16 December) | Not started |
 
 Also observed on 8 December 2026 with the GitHub API and `gh`: commits within 90 days; no SpecTorque file or pull request in Awesome OpenCode's `data/plugins/`, and no near-duplicate name. Re-run the checks on the submission day; the star count is not under this project's control.
 
 ### Official ecosystem entry draft
 
-The [OpenCode ecosystem page](https://opencode.ai/v1/docs/ecosystem/) is the only editorial route found. It is V1 documentation (`services/site/src/docs/v1/content/ecosystem.mdx` in [anomalyco/opencode](https://github.com/anomalyco/opencode)); the unversioned URL redirects to it and asks for a pull request. SpecTorque supports V2 only, so submit after the maintainers confirm a V2 destination. The Plugins table takes a name and a one-line description:
+The [OpenCode ecosystem page](https://opencode.ai/v1/docs/ecosystem/) is the only editorial route found. It is V1 documentation (`services/site/src/docs/v1/content/ecosystem.mdx` in [anomalyco/opencode](https://github.com/anomalyco/opencode)); the unversioned URL redirects to it and asks for a pull request. SpecTorque supports OpenCode, so submit after the maintainers confirm a destination. The Plugins table takes a name and a one-line description:
 
 | Name | Description |
 |---|---|
-| [opencode-spectorque](https://github.com/jayanez/spec-torque) | Review specs in OpenCode V2 with source-line evidence and reviewed changes. Local analysis, no model turn. |
+| [opencode-spectorque](https://github.com/jayanez/spec-torque) | Review specs in OpenCode with source-line evidence and reviewed changes. Local analysis, no model turn. |
 
 ### Awesome OpenCode draft
 
@@ -36,8 +36,8 @@ The [contribution rules](https://github.com/awesome-opencode/awesome-opencode/bl
 ```yaml
 name: SpecTorque
 repo: https://github.com/jayanez/spec-torque
-tagline: Review software specifications in OpenCode V2 with exact source evidence.
-description: OpenCode V2 only. Terminal plugin for local specification review in spec-driven development (SDD). Run /spectorque to choose a scope, see findings at their source lines, and preview proposed changes before applying them. Analysis runs locally and uses no model turn.
+tagline: Review software specifications in OpenCode with exact source evidence.
+description: OpenCode only. Terminal plugin for local specification review in spec-driven development (SDD). Run /spectorque to choose a scope, see findings at their source lines, and preview proposed changes before applying them. Analysis runs locally and uses no model turn.
 ```
 
 ## Pi
@@ -54,7 +54,7 @@ Coordinate the Pi manifest with [#205](https://github.com/jayanez/spec-torque/is
 
 | Route | Observed result |
 |---|---|
-| OpenCode V2 local ZIP | OpenCode 2.1.4 on macOS arm64 with Node 22.20.0 installed the extracted candidate in isolated profiles. The EN and ES walkthroughs passed. The qualifier covered terminal panels, reviewed changes and the workbench handoff. Source commit `4639078`, version 0.3.2, ZIP SHA-256 `6b0bf7196f8de2456317ebf56c540fe7953ff8c425d138270367711e939a4c24`. |
+| OpenCode local ZIP | OpenCode 2.1.4 on macOS arm64 with Node 22.20.0 installed the extracted candidate in isolated profiles. The EN and ES walkthroughs passed. The qualifier covered terminal panels, reviewed changes and the workbench handoff. Source commit `4639078`, version 0.3.2, ZIP SHA-256 `6b0bf7196f8de2456317ebf56c540fe7953ff8c425d138270367711e939a4c24`. |
 | Pi published npm package | Pi 1.6.1 installed `npm:pi-spectorque@0.3.2` in a temporary project. Offline `/spectorque` returned the expected finding at `specs/booking/spec.md:5`. The source matched the original bytes. |
 | Pi local tarball and video | Pi 1.6.1 installed the packed candidate from `4639078` offline and opened the interactive review. The [silent MP4](assets/listing/pi-booking-review.mp4) reproduces four observed terminal screens from that run, cropped to omit startup diagnostics and temporary paths. It shows the finding picker, source evidence, before and after wording, and **Keep unchanged**. A byte comparison after rejection confirmed the original source. Tarball SHA-256 `16027ebf38669cdd2727174cc4c886279ac99d45359ed5cf75f0e6c4f112c195`. |
 | Pi direct listing and media | The public 0.3.2 page returned HTTP 200. Its npm metadata still references `pi.jpg`, which returned 404. The replacement PNG at the pinned revision returned HTTP 200 as `image/png`. A direct HTTP query returned 403. The browser search later returned the package first for `SpecTorque`; the public screenshot dialog loaded no image pixels. See the [dated observation](listing-search-measurements.md#pi-brand-search--prepublication-observation). |
