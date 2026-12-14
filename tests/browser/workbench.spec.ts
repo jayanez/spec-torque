@@ -1619,11 +1619,16 @@ for (const es of [false, true]) {
     const options = panel.locator('#source-import-options');
     const files = options.getByRole('button', { name: say('ui.source.import'), exact: true });
     const folder = options.getByRole('button', { name: say('ui.source.importFolder'), exact: true });
-    await expect(draft).toBeVisible();
+    const reload = panel.getByRole('button', { name: say('ui.source.reload'), exact: true });
+    for (const action of [imports, draft, reload]) {
+      await expect(action).toBeVisible();
+      await expect(action.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    }
     await expect(imports).toHaveAttribute('aria-expanded', 'false');
     await imports.focus();
     await page.keyboard.press('Enter');
     await expect(options.getByRole('button')).toHaveCount(2);
+    await expect(options.locator('button svg[aria-hidden="true"]')).toHaveCount(2);
     await expect(folder).toHaveAccessibleDescription(say('ui.source.importFolderHint'));
     await expect(files).toHaveAccessibleDescription(say('ui.source.importFilesHint'));
     await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');

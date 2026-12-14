@@ -133,24 +133,24 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
         e.preventDefault();
         closeImport();
       }}>
-        <button ref={importButton} type="button" className="source-import-toggle" aria-expanded={importOpen}
+        <button ref={importButton} type="button" aria-expanded={importOpen}
           aria-controls="source-import-options" onClick={() => setImportOpen(open => !open)}>
-          <ActionIcon name="import"/>{t(language, 'ui.source.importMenu')} <span aria-hidden="true">▾</span>
+          <ActionIcon name="import"/>{t(language, 'ui.source.importMenu')} <span className="source-import-chevron" aria-hidden="true">▾</span>
         </button>
         <div id="source-import-options" className="source-import-options" hidden={!importOpen}>
           <div>
-            <button type="button" aria-describedby="source-import-folder-hint" onClick={() => chooseImport(folderInput.current)}>{t(language, 'ui.source.importFolder')}</button>
+            <button type="button" aria-describedby="source-import-folder-hint" onClick={() => chooseImport(folderInput.current)}><ActionIcon name="folder"/>{t(language, 'ui.source.importFolder')}</button>
             <p id="source-import-folder-hint" className="fine">{t(language, 'ui.source.importFolderHint')}</p>
           </div>
           <div>
-            <button type="button" aria-describedby="source-import-files-hint" onClick={() => chooseImport(input.current)}>{t(language, 'ui.source.import')}</button>
+            <button type="button" aria-describedby="source-import-files-hint" onClick={() => chooseImport(input.current)}><ActionIcon name="file"/>{t(language, 'ui.source.import')}</button>
             <p id="source-import-files-hint" className="fine">{t(language, 'ui.source.importFilesHint')}</p>
           </div>
         </div>
       </div>
-      <button type="button" className="source-draft" aria-expanded={paste} aria-controls="source-draft-panel"
-        onClick={() => setPaste(open => !open)}>{t(language, 'ui.source.reviewDraft')}</button>
-      {local && <button className="workspace-button" onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reload')}</button>}
+      <button type="button" aria-expanded={paste} aria-controls="source-draft-panel"
+        onClick={() => setPaste(open => !open)}><ActionIcon name="draft"/>{t(language, 'ui.source.reviewDraft')}</button>
+      {local && <button type="button" onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reload')}</button>}
     </div>
     <input ref={input} type="file" accept=".md" multiple hidden onChange={e => { void files(e.target.files); e.target.value = ''; }}/>
     <input ref={node => { folderInput.current = node; if (node) node.webkitdirectory = true; }} type="file" hidden onChange={e => { void folder(e.target.files); e.target.value = ''; }}/>
@@ -173,6 +173,9 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
 const ICON_PATHS = {
   // Tray with an arrow coming in: bring files from disk.
   import: 'M8 2v8m0 0L5 7m3 3 3-3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2',
+  folder: 'M2 5h4l1-2h3l1 2h3v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z',
+  file: 'M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M6 9h4m-4 2h4',
+  draft: 'M7 3H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3M7 10l.5-2.5L12 3l2 2-4.5 4.5z',
   // Circular arrow: read the local workspace again.
   reload: 'M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3',
 };
