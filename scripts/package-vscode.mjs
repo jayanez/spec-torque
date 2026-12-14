@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { unzipSync, zipSync } from 'fflate';
+import { normalizeVsix } from './vsix-archive.mjs';
 
 export const VSCE = '@vscode/vsce@4.1.1';
 const manifest = JSON.parse(await readFile('integrations/vscode/package.json', 'utf8'));
@@ -21,9 +21,5 @@ execFileSync(npx, ['--yes', VSCE, 'package', '--no-dependencies', ...preRelease,
   stdio: ['ignore', 'ignore', 'inherit'],
   shell: process.platform === 'win32',
 });
-// VSCE's ZIP order and DOS timestamps depend on filesystem operations and wall clock time.
-// Keep its OPC manifests and every file byte, and normalize the ZIP container before hashing or publishing.
-const files = unzipSync(await readFile(output));
-const entries = Object.fromEntries(Object.keys(files).sort().map(path => [path, files[path]]));
-await writeFile(output, zipSync(entries, { mtime: new Date(2000, 0, 1) }));
+await writeFile(output, normalizeVsix(await readFile(output)));
 console.log(output);

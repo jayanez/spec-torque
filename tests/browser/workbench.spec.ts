@@ -1517,13 +1517,88 @@ for (const es of [false, true]) {
   });
 }
 
+for (const language of ['en', 'es'] as const) {
+  const say = (key: Parameters<typeof t>[1]) => t(language, key);
+
+  test(`${language.toUpperCase()} folder import accepts a metadata-only BMAD project`, async ({ page, workspace }, testInfo) => {
+    const dir = testInfo.outputPath('bmad');
+    const { bmad }: { bmad: Record<string, string> } = JSON.parse(
+      await readFile(new URL('../fixtures/planning/projects.json', import.meta.url), 'utf8'),
+    );
+    for (const [path, content] of Object.entries(bmad)) {
+      await mkdir(join(dir, path, '..'), { recursive: true });
+      await writeFile(join(dir, path), content);
+    }
+
+    await page.goto(`${workspace.url}/?lang=${language}`);
+    await expect(page.getByRole('button', { name: say('ui.source.reload'), exact: true })).toBeVisible();
+    await page.locator('input[webkitdirectory]').setInputFiles(dir);
+    await expect(page.locator('.file-heading strong')).toHaveText(t(language, 'ui.source.files', { count: 0 }));
+    await expect(page.getByRole('button', { name: say('ui.app.saveNew'), exact: true })).toHaveCount(0);
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    const report = section.locator('.planning-report');
+    await section.getByRole('button', { name: say('ui.planning.status'), exact: true }).click();
+    await expect(report).toContainText('Booking');
+    await section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true }).click();
+    await expect(report).toContainText('Reserve seat');
+    await expect(report).toContainText('Verify cancellation');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    const exported = page.waitForEvent('download');
+    await page.getByRole('button', { name: '↓ JSON', exact: true }).click();
+    const assessment = JSON.parse(await readFile(await (await exported).path(), 'utf8'));
+    expect(assessment.artifacts).toEqual([]);
+    expect(assessment.summary.score).toBeNull();
+  });
+
+  test(`${language.toUpperCase()} folder import takes priority over a pending startup workspace read`, async ({ page, workspace }, testInfo) => {
+    await writeFeature(workspace.root, 'specs/001-local', '# Local workspace\n');
+    await writeFeature(workspace.root, 'specs/002-other', '# Other local feature\n');
+    const dir = testInfo.outputPath('imported');
+    const imported = '# Selected folder\n';
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'spec.md'), imported);
+
+    let releaseWorkspace!: () => void;
+    const held = new Promise<void>(done => { releaseWorkspace = done; });
+    await page.route('**/api/workspace', async route => { await held; await route.continue(); });
+    await page.addInitScript(() => {
+      const readText = File.prototype.text;
+      File.prototype.text = async function (this: File) {
+        await new Promise<void>(resolve => {
+          window.addEventListener('finish-folder-read', () => resolve(), { once: true });
+          document.documentElement.dataset.importReading = 'true';
+        });
+        return readText.call(this);
+      };
+    });
+
+    try {
+      const startup = page.waitForRequest('**/api/workspace');
+      await page.goto(`${workspace.url}/?lang=${language}`);
+      await startup;
+      await page.locator('input[webkitdirectory]').setInputFiles(dir);
+      await expect(page.locator('html')).toHaveAttribute('data-import-reading', 'true');
+      releaseWorkspace();
+      const picker = page.getByRole('combobox', { name: say('ui.source.feature') });
+      await expect(picker.or(page.getByTitle('specs/001-local/spec.md'))).toBeVisible();
+      await page.evaluate(() => window.dispatchEvent(new Event('finish-folder-read')));
+      await expect(page.getByRole('textbox', { name: say('ui.app.editor') })).toHaveValue(imported);
+      await expect(page.getByTitle('specs/001-local/spec.md')).toHaveCount(0);
+      await expect(picker).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    } finally { releaseWorkspace(); }
+  });
+}
+
 for (const es of [false, true]) {
-  test(`${es ? 'ES' : 'EN'} folder import reads planning metadata without including it in EPIC`, async ({ page, workspace, browserName }) => {
+  test(`${es ? 'ES' : 'EN'} folder import reads planning metadata without including it in EPIC`, async ({ page, workspace, browserName }, testInfo) => {
     // Let the workbench connect to the empty workspace before supplying a browser-only input.
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     await expect(page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true })).toBeVisible();
-    const dir = join(workspace.root, 'imported');
+    const dir = testInfo.outputPath('imported');
     for (const [path, content] of Object.entries({
       'kitty-specs/release/spec.md': '# Release',
       'kitty-specs/release/tasks/WP01-check.md': '- [x] Check',
