@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { byCodePoint, classifyArtifact, excludedPath, fitsReadLimit, isFrameworkTemplate, isSpecCandidate, listFeatures, READ_LIMIT } from '../core/artifacts.js';
-import { isPlanningExtraPath } from '../core/planning-native.js';
+import { classifyArtifact, fitsReadLimit, listFeatures, READ_LIMIT } from '../core/artifacts.js';
 import { label, t } from '../core/i18n.js';
 import type { Artifact, ArtifactSet, Language } from '../core/types.js';
 import type { FeatureSummary } from '../core/artifacts.js';
 import { api, ApiError } from './api.js';
-import { InterfaceError } from './errors.js';
+import { selectMarkdownFiles, selectProjectFolder } from './import-selection.js';
 import { sampleSet } from './samples.js';
 import { FeatureCombobox } from './FeatureCombobox.js';
 import { PanelResizer, PanelToggle, type PanelLayout } from './Panels.js';
@@ -22,7 +21,7 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
   const importButton = useRef<HTMLButtonElement>(null);
   const [importOpen, setImportOpen] = useState(false);
   const collapsed = panels.layout.left.collapsed;
-  const [repo, setRepo] = useState(''); const localRequest = useRef(0); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(false); const [text, setText] = useState('');
+  const [repo, setRepo] = useState(''); const sourceRequest = useRef(0); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(false); const [text, setText] = useState('');
   const [localInfo, setLocalInfo] = useState<LocalInfo>();
   // The loaded local scope: undefined before a load, null for the whole work tree, CHANGED, else a feature ID.
   const [localScope, setLocalScope] = useState<string | null>();
@@ -37,60 +36,33 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     closeImport();
     picker?.click();
   }
-  async function files(list: FileList | null) {
+  async function importFiles(list: FileList | null, kind: 'files' | 'folder') {
     if (!list?.length) return;
-    // FileList is live: the input is reset while File.text() is still pending.
-    const selectedFiles = Array.from(list);
+    const request = ++sourceRequest.current;
     try {
-      if (selectedFiles.length > 500) throw new InterfaceError('ui.source.tooManyFiles');
-      const artifacts: Artifact[] = [];
-      for (const f of selectedFiles) {
-        if (f.size > 1_000_000 || !f.name.endsWith('.md')) throw new InterfaceError('ui.source.notMarkdown');
-        // H92 (#92): an imported folder drops framework templates, as workspace discovery does. H153 (#153): a file the
-        // user selected (no folder path) is explicit input and is read, even when it is named like a Spec Kit command.
-        const path = f.webkitRelativePath || f.name;
-        if (f.webkitRelativePath && isFrameworkTemplate(path)) continue;
-        artifacts.push(classifyArtifact(path, await f.text()));
-      }
-      if (!artifacts.length) throw new InterfaceError('ui.source.onlyTemplates');
-      if (new Set(artifacts.map(a => a.path)).size !== artifacts.length) throw new InterfaceError('ui.source.duplicateNames');
-      onLoad({ name: selectedFiles[0].name, artifacts });
-    } catch (e) { onError(e); }
-  }
-  async function folder(list: FileList | null) {
-    if (!list?.length) return;
-    try {
-      // webkitRelativePath includes the selected directory name. Planning references are relative to its root.
-      const name = list[0].webkitRelativePath.split('/')[0];
-      const selected = Array.from(list, file => {
-        const path = file.webkitRelativePath.slice(name.length + 1);
-        return { file, path, document: isSpecCandidate(path, true) };
-      }).filter(({ path, document }) => path && !path.includes('\\')
-        && !path.split('/').some(segment => !segment || segment === '.' || segment === '..')
-        && !excludedPath(path) && !isFrameworkTemplate(path) && (document || isPlanningExtraPath(path)));
-      if (!selected.some(({ document }) => document)) throw new InterfaceError('ui.source.noFolderDocuments');
-      if (selected.length > READ_LIMIT) throw new InterfaceError('ui.source.tooManyFiles');
-      if (new Set(selected.map(({ path }) => path)).size !== selected.length) throw new InterfaceError('ui.source.duplicateNames');
-      if (selected.some(({ file }) => file.size > 1_000_000)) throw new InterfaceError('ui.source.folderFileTooLarge');
+      // Capture only the selected inputs before awaiting a read. The change handler resets the live FileList.
+      const { name, selected } = kind === 'folder' ? selectProjectFolder(list) : selectMarkdownFiles(list);
       const artifacts: Artifact[] = [];
       const planningExtras: Artifact[] = [];
-      for (const { file, path, document } of selected.sort((a, b) => byCodePoint(a.path, b.path))) {
-        (document ? artifacts : planningExtras).push(classifyArtifact(path, await file.text()));
+      for (const { file, path, document } of selected) {
+        const content = await file.text();
+        if (request !== sourceRequest.current) return;
+        (document ? artifacts : planningExtras).push(classifyArtifact(path, content));
       }
       onLoad({ name, artifacts }, 'file', false, null, planningExtras);
-    } catch (e) { onError(e); }
+    } catch (e) { if (request === sourceRequest.current) onError(e); }
   }
   // Large workspaces load one feature at a time; the index itself never reads document content.
   // Without a choice, this reads what the server was started for: its preselected feature or changed
   // set, or the whole work tree when it fits one read. Above the limit it reads nothing and offers the picker.
   async function loadLocal(choice?: string | null, auto = false) {
-    // Only the latest local load may replace the artifacts; an earlier, slower one is dropped.
-    const request = ++localRequest.current;
+    // Startup always yields to an explicit selection, even if the server connects after the selection.
+    const request = auto ? 0 : ++sourceRequest.current;
     let info: LocalInfo | undefined;
     let target: string | null | undefined;
     try {
       info = await api<LocalInfo>('features');
-      if (request !== localRequest.current) return;
+      if (request !== sourceRequest.current) return;
       // On connect, an empty work tree keeps the sample, and nothing replaces work already started.
       if (auto && (info.total === 0 || !canAutoLoad())) { setLocalInfo(info); return; }
       // The whole tree is read only while it fits; otherwise fall back to the preselection or the picker.
@@ -99,16 +71,22 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
       // Reload read the index: an earlier failed read is no longer the current state.
       if (target === undefined) { setLocalInfo(info); setLocalScope(undefined); if (!auto) onClearError(); standIn(info); return; }
       const loaded = await api<ArtifactSet>(target === CHANGED ? 'workspace?changed=1' : target ? 'workspace?feature=' + encodeURIComponent(target) : 'workspace');
-      if (request !== localRequest.current) return;
+      if (request !== sourceRequest.current) return;
       // The picker updates with the load, so it never flashes while a read is in flight.
       setLocalInfo(info);
       if (onLoad(loaded, 'workspace', auto, target)) setLocalScope(target);
     } catch (e) {
-      if (request !== localRequest.current) return;
+      if (request !== sourceRequest.current) return;
       if (info) setLocalInfo(info);
       if (choice === undefined && info?.preselected && target === info.preselected && e instanceof ApiError && e.reason === 'feature') preselectionGone.current = true;
       if (info) standIn(info);
       onError(e);
+    } finally {
+      // Keep the startup index available for manual use after an import supersedes its workspace read.
+      if (auto && request !== sourceRequest.current && info) {
+        const index = info;
+        setLocalInfo(previous => previous ?? index);
+      }
     }
   }
   // #177: until a feature is chosen, an empty state stands in for a work tree too large to read at once, so the untouched
@@ -122,7 +100,18 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
   // The whole work tree is narrowed in memory with "Artifact set"; otherwise this picker reads another scope.
   const picker = local && localInfo && choosable(localInfo) && localScope !== null;
   const fits = !!localInfo && fitsReadLimit(localInfo);
-  async function remote() { setBusy(true); try { onLoad(await api<ArtifactSet>('github', { source: repo })); } catch (e) { onError(e); } finally { setBusy(false); } }
+  async function remote() {
+    const request = ++sourceRequest.current;
+    setBusy(true);
+    try {
+      const workspace = await api<ArtifactSet>('github', { source: repo });
+      if (request === sourceRequest.current) onLoad(workspace);
+    } catch (e) {
+      if (request === sourceRequest.current) onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
   return <aside ref={aside} className={'source-panel' + (collapsed ? ' collapsed' : '')}>
     <div className="panel-header"><h2 className="panel-title">{t(language, 'ui.common.artifacts')}</h2><PanelToggle side="left" panels={panels} language={language} controls="artifacts-panel-body"/></div>
     {/* Only the content is disabled while an operation is pending; the panel can still collapse. */}
@@ -152,8 +141,8 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
         onClick={() => setPaste(open => !open)}><ActionIcon name="draft"/>{t(language, 'ui.source.reviewDraft')}</button>
       {local && <button type="button" onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reload')}</button>}
     </div>
-    <input ref={input} type="file" accept=".md" multiple hidden onChange={e => { void files(e.target.files); e.target.value = ''; }}/>
-    <input ref={node => { folderInput.current = node; if (node) node.webkitdirectory = true; }} type="file" hidden onChange={e => { void folder(e.target.files); e.target.value = ''; }}/>
+    <input ref={input} type="file" accept=".md" multiple hidden onChange={e => { void importFiles(e.target.files, 'files'); e.target.value = ''; }}/>
+    <input ref={node => { folderInput.current = node; if (node) node.webkitdirectory = true; }} type="file" hidden onChange={e => { void importFiles(e.target.files, 'folder'); e.target.value = ''; }}/>
     <div id="source-draft-panel" className="paste" hidden={!paste}><label className="field"><span>{t(language, 'ui.source.specText')}</span><textarea value={text} rows={5} onChange={e => { setText(e.target.value); onPasteDraftChange(Boolean(e.target.value)); }}/></label><button disabled={!text.trim()} onClick={() => { if (onLoad({ name: t(language, 'ui.source.pastedName'), artifacts: [classifyArtifact('spec.md', text)] }, 'draft')) { setText(''); onPasteDraftChange(false); setPaste(false); } }}>{t(language, 'ui.source.analyzeText')}</button></div>
     {picker && <FeatureCombobox label={t(language, 'ui.source.feature')} placeholder={t(language, 'ui.source.featureSearch')}
       empty={t(language, 'ui.source.featureEmpty')} value={localScope === null ? WHOLE_TREE : localScope ?? ''}
