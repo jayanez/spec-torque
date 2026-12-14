@@ -15,7 +15,7 @@ import {
   workPackage,
   type Unit,
 } from './planning.js';
-import { changeDocument, inspectChange, localSchema } from './open-planning.js';
+import { changeDocument, inspectChange, localSchema } from './planning-openspec.js';
 import { errorLine, FormatError, frontMatter, frontMatterKeys, jsonLines, object, parseJson, parseToml, parseYaml } from './planning-format.js';
 
 /** Native planning formats read beside Markdown: BMAD tickets, Spec Kitty events and snapshots, OpenSpec metadata. */

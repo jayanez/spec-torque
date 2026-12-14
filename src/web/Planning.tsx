@@ -2,10 +2,10 @@ import { t, type MessageKey } from '../core/i18n.js';
 import { useState } from 'react';
 import { analyze } from '../core/analyze.js';
 import { contentHash, inFeatureScope, isSpecCandidate } from '../core/artifacts.js';
-import { addDecisions, cleanText, planningBlocks, planningReport, type ActionSources, type Source, type StatusReportV1, type View } from '../core/planning.js';
+import { addDecisions, cleanText, planningBlocks, planningReport, type ActionSources } from '../core/planning.js';
 import { nativeInventory } from '../core/planning-native.js';
-import { localSchema } from '../core/open-planning.js';
-import type { Artifact, ArtifactSet, Language } from '../core/types.js';
+import { localSchema } from '../core/planning-openspec.js';
+import type { Artifact, ArtifactSet, Language, PlanningSource as Source, PlanningView as View, StatusReportV1 } from '../core/types.js';
 import { api } from './api.js';
 
 const VIEWS: [View, MessageKey, MessageKey][] = [

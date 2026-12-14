@@ -10,34 +10,29 @@ import type {
   PlanningView,
   StatusReportV1,
 } from './types.js';
-import { PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW } from './types.js';
 import { byCodePoint, kittyWorkPackage } from './artifacts.js';
 import { fenceStep } from './changes.js';
 import { t, type MessageKey } from './i18n.js';
 
-// The contract lives in types.ts; these names are the planning module's own vocabulary for it.
-export type { StatusReportV1 };
-export type View = PlanningView;
-export type Source = PlanningSource;
+/** The working unit the readers fill; the report publishes it as `PlanningUnit`. */
 export type Unit = PlanningUnit;
-type Relation = PlanningRelation;
 
 // Workbench presentation data stays outside the versioned report shared by the CLI and MCP.
-export type ActionSources = Map<string, Source[]>;
+export type ActionSources = Map<string, PlanningSource[]>;
 export interface PlanningEvidence {
   actionSources: ActionSources;
   artifactHashes: Map<string, string>;
 }
-const refinementSources = new WeakMap<Unit, Source>();
-export function recordRefinement(u: Unit, refined: boolean, source: Source) {
+const refinementSources = new WeakMap<Unit, PlanningSource>();
+export function recordRefinement(u: Unit, refined: boolean, source: PlanningSource) {
   u.refined = refined;
   refinementSources.set(u, source);
 }
 
-export function unit(id: string, framework: Framework, source: Source): Unit {
+export function unit(id: string, framework: Framework, source: PlanningSource): Unit {
   return { id, title: id, framework, evidence: [source], states: [], tasks: [], links: [], issues: [] };
 }
-export function issue(u: Unit, code: PlanningIssue, source: Source) {
+export function issue(u: Unit, code: PlanningIssue, source: PlanningSource) {
   u.issues.push({ code, path: source.path, line: source.line });
 }
 /** Records a problem with a whole document on the unit named after its path. */
@@ -62,7 +57,7 @@ export const isPlanningFile = (a: Pick<Artifact, 'path' | 'archived' | 'role'>) 
  */
 export const normalizeState = (value: string) => value.trim().toLowerCase().replace(/[\s_-]+/g, '-');
 const vocabulary = (...words: string[]) => new Set(words.map(normalizeState));
-export const STATES = {
+const STATES = {
   done: vocabulary('done', 'verified', 'completed', 'hecho', 'hecha', 'verificado', 'verificada', 'completado', 'completada'),
   // Unfinished work, including the native lanes before done: Spec Kitty (claimed, doing, for_review, in_review,
   // approved) and BMAD (ready-for-dev, review).
@@ -83,7 +78,7 @@ export const STATES = {
 type StateClass = keyof typeof STATES;
 const CLASSES = Object.keys(STATES) as StateClass[];
 /** The class of a recorded state (done, active, stopped, inactive), or its normalized text when no class names it. */
-export const stateClass = (value: string): string => {
+const stateClass = (value: string): string => {
   const v = normalizeState(value);
   return CLASSES.find((k) => STATES[k].has(v)) ?? v;
 };
@@ -269,7 +264,7 @@ export function markdownUnits(artifacts: Artifact[]) {
 }
 
 /** Markdown planning units with roadmap items joined to their features. */
-export function inventory(artifacts: Artifact[]) {
+export function markdownInventory(artifacts: Artifact[]) {
   const { units, roadmapRelative } = markdownUnits(artifacts);
   return linkRoadmap(units, roadmapRelative);
 }
@@ -319,7 +314,7 @@ export function linkRoadmap(units: Map<string, Unit>, roadmapRelative: ReadonlyM
  * A decision belongs to the unit whose evidence in that document starts closest above it, so a decision under one
  * roadmap item is never credited to the next. A decision above every item stays visible on the document itself.
  */
-export function addDecisions(map: Map<string, Unit>, decisions: Source[]) {
+export function addDecisions(map: Map<string, Unit>, decisions: PlanningSource[]) {
   const starts = new Map<string, { line: number; u: Unit }[]>();
   for (const u of map.values())
     for (const s of u.evidence) {
@@ -339,7 +334,7 @@ export function addDecisions(map: Map<string, Unit>, decisions: Source[]) {
 
 export function planningReport(
   map: Map<string, Unit>,
-  view: View,
+  view: PlanningView,
   changes?: ChangeReport,
   changedPaths?: ReadonlySet<string>,
   actionSources?: ActionSources,
@@ -356,7 +351,7 @@ export function planningReport(
   );
   if (units.length > 5000 || units.reduce((n, u) => n + u.links.length + u.tasks.length, 0) > 30000)
     throw Error('Planning scope too large.');
-  const reverse = new Map<string, { id: string; kind: Relation; source: Source }[]>();
+  const reverse = new Map<string, { id: string; kind: PlanningRelation; source: PlanningSource }[]>();
   const complete = new Set<string>();
   for (const u of units) {
     // States conflict by class: `done` in a roadmap and `hecho` in a spec agree; `done` and `planned` do not.
@@ -544,13 +539,6 @@ export function planningReport(
   return { schemaVersion: '1.0', view, units, groups, affected, changes };
 }
 
-/** The relations, review states, next steps and problems a planning report names; each has a label in every locale. */
-export const PLANNING_LABELS: readonly string[] = [
-  ...PLANNING_RELATIONS,
-  ...PLANNING_REVIEW,
-  ...PLANNING_NEXT,
-  ...PLANNING_ISSUES,
-];
 /**
  * Untrusted text kept on one line: line breaks and tabs become spaces, and control and format characters
  * (bidirectional marks, zero-width characters) are removed, so a title or status cannot add, reorder or hide lines.
@@ -559,7 +547,7 @@ export const cleanText = (text: string) =>
   text.replace(/[\t\n\v\f\r\u0085\u2028\u2029]/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '');
 
 /** A planning report's text in English or Spanish, grouped as the workbench lists it: header, one block per unit, footer. */
-export interface PlanningBlocks {
+interface PlanningBlocks {
   header: string[];
   /** `id` is the unit's own ID, for lookups; show `lines`, which are cleaned. */
   units: { id: string; lines: string[] }[];
@@ -573,7 +561,7 @@ export function planningBlocks(
   const text = (key: string, params?: Record<string, string | number>) =>
     t(language, ('planning.' + key) as MessageKey, params);
   const label = (code: string) => text('label.' + code);
-  const location = (s: Source) => s.path + ':' + s.line;
+  const location = (s: PlanningSource) => s.path + ':' + s.line;
   const header = [text('header')];
   if (report.scope?.feature || report.scope?.paths?.length || report.scope?.changed) header.push(text('partialScope'));
   if (!report.units.length) header.push(text('empty'));

@@ -7,10 +7,10 @@ import { execFileSync } from 'node:child_process';
 import { classifyArtifact } from '../src/core/artifacts.js';
 import { readPlanning } from '../src/node/planning.js';
 import { nativeInventory } from '../src/core/planning-native.js';
-import { addDecisions, inventory, PLANNING_LABELS, planningReport, planningText } from '../src/core/planning.js';
+import { addDecisions, markdownInventory, planningReport, planningText } from '../src/core/planning.js';
 import { t as translate, type MessageKey } from '../src/core/i18n.js';
 import { statusReportSchema } from '../src/node/schemas.js';
-import { PLANNING_ISSUES, type StatusReportV1 } from '../src/core/types.js';
+import { PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW, type StatusReportV1 } from '../src/core/types.js';
 import en from '../src/locales/en.json' with { type: 'json' };
 import projects from './fixtures/planning/projects.json' with { type: 'json' };
 
@@ -230,7 +230,7 @@ test('English and Spanish status words carry the same weight in every check', ()
   for (const state of ['done', 'hecho', 'hecha', 'completado', 'Verified '])
     assert.equal(dependent(state), 'prerequisites-recorded', state);
   const tracked = (state: string, observed: 'open' | 'closed') => {
-    const units = inventory([classifyArtifact('a/spec.md', 'Status: ' + state + '\nIssues: #7')]);
+    const units = markdownInventory([classifyArtifact('a/spec.md', 'Status: ' + state + '\nIssues: #7')]);
     for (const ref of units.get('a')!.trackers!)
       Object.assign(ref, { state: observed, snapshot: { path: 'issues.json', line: 1 } });
     return planningReport(units, 'status').units[0].issues.map((i) => i.code);
@@ -285,7 +285,7 @@ test('an unreadable document invalidates its own unit, never the rest of the sco
 });
 
 test('a decision belongs to the roadmap item it is written under', () => {
-  const units = inventory([
+  const units = markdownInventory([
     classifyArtifact('roadmap.md', 'Intro\n### S1 — One [status: planned]\nTBD\n### S2 — Two [status: planned]\n'),
   ]);
   addDecisions(units, [
@@ -447,6 +447,7 @@ test('OpenSpec evidence cites the schema rule and the metadata line', () => {
 });
 
 test('every planning code has its own label in English and Spanish, and nothing else is labelled', () => {
+  const PLANNING_LABELS = [...PLANNING_RELATIONS, ...PLANNING_REVIEW, ...PLANNING_NEXT, ...PLANNING_ISSUES];
   assert.deepEqual(Object.keys(en.planning.label).sort(), [...PLANNING_LABELS].sort());
   for (const code of PLANNING_LABELS) {
     // Under node --test a missing key throws, so each call also proves the key exists.

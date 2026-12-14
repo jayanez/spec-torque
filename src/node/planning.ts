@@ -1,10 +1,10 @@
-import { localSchema, schemaPath } from '../core/open-planning.js';
+import { localSchema, schemaPath } from '../core/planning-openspec.js';
 import { analyze } from '../core/analyze.js';
 import { classifyArtifact, contentHash, isSpecCandidate } from '../core/artifacts.js';
-import { addDecisions, isPlanningFile, planningReport, type PlanningEvidence, type View } from '../core/planning.js';
+import { addDecisions, isPlanningFile, planningReport, type PlanningEvidence } from '../core/planning.js';
 import { jsonLines, object, parseYaml } from '../core/planning-format.js';
 import { isPlanningExtraPath, nativeInventory } from '../core/planning-native.js';
-import type { Artifact, StatusReportV1 } from '../core/types.js';
+import type { Artifact, PlanningView as View, StatusReportV1 } from '../core/types.js';
 import { indexWorkspace, pathsChangedSince } from './scope.js';
 import { checkScopeRequest, readChanges, readScope, readWorkTreeFile } from './workspace.js';
 
