@@ -1,4 +1,5 @@
-import { unzipSync, zipSync } from 'fflate';
+import { unzipSync } from 'fflate';
+import { deterministicZip } from './package-archive.mjs';
 
 /**
  * Normalize the ZIP order and DOS timestamps while keeping every manifest and payload byte VSCE produced.
@@ -6,6 +7,5 @@ import { unzipSync, zipSync } from 'fflate';
  */
 export function normalizeVsix(bytes) {
   const files = unzipSync(bytes);
-  const entries = Object.fromEntries(Object.keys(files).sort().map(path => [path, files[path]]));
-  return zipSync(entries, { mtime: new Date(2000, 0, 1) });
+  return deterministicZip(Object.fromEntries(Object.keys(files).sort().map(path => [path, files[path]])));
 }
