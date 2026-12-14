@@ -981,7 +981,9 @@ const englishChrome = async () => {
   const [en, es] = await Promise.all(['en', 'es'].map(async name => leaves(JSON.parse(await readFile(`src/locales/${name}.json`, 'utf8')))));
   // A message with placeholders matches as a pattern; it is English only if the Spanish pattern does not also match.
   const pattern = (text: string) => new RegExp('^' + text.split(/\{\{\s*\w+\s*\}\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?') + '$');
-  const messages = Object.entries(en).filter(([key, text]) => /^(?:ui|finding|reason|fix|presentation|clarify)\./.test(key) && key !== 'reason.not-applicable' && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
+  // A message that is only placeholders (ui.scope.*: the server's text) has no English words to recognize.
+  const worded = (text: string) => /\p{L}/u.test(text.replace(/\{\{\s*\w+\s*\}\}/g, ''));
+  const messages = Object.entries(en).filter(([key, text]) => /^(?:ui|finding|reason|fix|presentation|clarify)\./.test(key) && key !== 'reason.not-applicable' && es[key] !== text && worded(text)).map(([key, text]) => [pattern(text), pattern(es[key])]);
   return (text: string) => /\{\{\s*\w+\s*\}\}/.test(text) || messages.some(([english, spanish]) => english.test(text) && !spanish.test(text));
 };
 // Every visible text node and labelling attribute outside document content (file text, evidence, engine findings).
@@ -1510,7 +1512,8 @@ for (const es of [false, true]) {
     await expect(page.locator('.editor-panel .fine').first()).toHaveText('booking/tasks.md');
     // The work tree is not a git repository, so impact fails visibly; the next read clears the error.
     await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
-    await expect(section.getByRole('alert')).toBeVisible();
+    // #266 D6: the refusal is explained in the interface language, with the server's text as the detail.
+    await expect(section.getByRole('alert')).toHaveText(say('ui.scope.git', { detail: 'A change report needs a git work tree.' }));
     await expect(report).toHaveAttribute('aria-busy', 'false');
     // The error belongs to the source it was read from: reloading the workspace hides it.
     await page.getByRole('button', { name: say('ui.source.reload'), exact: true }).click();

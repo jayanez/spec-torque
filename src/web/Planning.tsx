@@ -6,6 +6,7 @@ import { planningFor } from '../core/planning-native.js';
 import { localSchema } from '../core/planning-openspec.js';
 import { PLANNING_VIEWS, type Artifact, type ArtifactSet, type Language, type PlanningSource as Source, type PlanningView as View, type StatusReportV1 } from '../core/types.js';
 import { api } from './api.js';
+import { errorMessage, errorText, type ErrorMessage } from './errors.js';
 
 // Literal keys, so the locale check can see them; the record type makes every view name its label and purpose.
 const VIEW_LABELS = {
@@ -43,10 +44,10 @@ export function Planning({
   const origin: Origin = { input: set, disk, feature, changed };
   const sameOrigin = (o?: Origin) => !!o && o.input === set && o.disk === disk && o.feature === feature && o.changed === changed;
   const [result, setResult] = useState<Origin & { report: StatusReportV1; actions: ActionSources; stale: Set<string> }>();
-  const [failure, setFailure] = useState<Origin & { message: string }>();
+  const [failure, setFailure] = useState<Origin & { message: ErrorMessage }>();
   const [busy, setBusy] = useState(false);
   const current = sameOrigin(result) ? result : undefined;
-  const error = sameOrigin(failure) ? failure!.message : '';
+  const error = sameOrigin(failure) ? errorText(language, failure!.message) : '';
   const report = current?.report;
   async function load(view: View) {
     if (busy) return;
@@ -80,7 +81,7 @@ export function Planning({
       }
       setResult({ ...origin, report: data, actions, stale });
     } catch (e) {
-      setFailure({ ...origin, message: e instanceof Error ? e.message : String(e) });
+      setFailure({ ...origin, message: errorMessage(e) });
     } finally {
       setBusy(false);
     }

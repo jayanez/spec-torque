@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { byCodePoint, classifyArtifact, classifyPath, excludedNames, excludedPath, isReadablePath, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
-import type { ArtifactSet, DecisionConfig } from '../core/types.js';
+import type { ArtifactSet, DecisionConfig, ScopeReason } from '../core/types.js';
 import { parseDecisionConfig } from '../core/decisions.js';
 
 export { excludedPath } from '../core/artifacts.js';
@@ -34,7 +34,7 @@ export interface WorkspaceIndex {
  * so hosts may show them.
  */
 export class ScopeError extends Error {
-  constructor(readonly reason: 'git' | 'base' | 'limit' | 'feature' | 'config' | 'depth' | 'size' | 'path', message: string, options?: ErrorOptions) { super(message, options); }
+  constructor(readonly reason: ScopeReason, message: string, options?: ErrorOptions) { super(message, options); }
 }
 
 /** Whether a feature ID names a selectable feature: one with an active (non-archived) specification, as every feature list shows. */

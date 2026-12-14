@@ -35,6 +35,23 @@ test('server and engine text stays verbatim in every language', () => {
   assert.equal(errorText('es', message), 'Source changed: this edit is stale.');
 });
 
+// #266 D6: a scope refusal is explained in the viewer's language by its ScopeError reason; the server's
+// English text stays the detail, so English is unchanged and nothing the server named is lost.
+test('a server scope refusal is explained in the language of each render and keeps the server text', () => {
+  const server = 'A change report needs a git work tree.';
+  const reasons = ['git', 'base', 'limit', 'feature', 'config', 'depth', 'size', 'path'] as const satisfies readonly ScopeError['reason'][];
+  for (const reason of reasons) {
+    const message = errorMessage(new ApiError(server, reason));
+    assert.equal(errorText('en', message), server, reason);
+    const spanish = errorText('es', message);
+    assert.ok(spanish.endsWith(server), reason);
+    assert.notEqual(spanish, server, reason);
+  }
+  assert.match(errorText('es', errorMessage(new ApiError(server, 'git'))), /^Esta operación necesita un work tree de git\./);
+  // A reason the workbench does not know, or an inherited property name, stays verbatim.
+  assert.deepEqual(errorMessage(new ApiError('Inherited name.', 'toString')), { verbatim: 'Inherited name.' });
+});
+
 test('an error without usable text names a generic failure instead of a blank banner', context => {
   const logged = context.mock.method(console, 'error', () => {});
   const values = [new Error(), new Error('  '), undefined, { code: 1 }, ''];

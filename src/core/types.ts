@@ -88,6 +88,9 @@ export interface ChangeContext {
 /** Which planning report: document status, the declared dependency order, or potential impact since a base. */
 export const PLANNING_VIEWS = ['status', 'roadmap', 'impact'] as const;
 export type PlanningView = (typeof PLANNING_VIEWS)[number];
+
+/** Why a scope could not be read: the cause a ScopeError names, which every surface may translate. */
+export type ScopeReason = 'git' | 'base' | 'limit' | 'feature' | 'config' | 'depth' | 'size' | 'path';
 export const isPlanningView = (value: unknown): value is PlanningView => (PLANNING_VIEWS as readonly unknown[]).includes(value);
 /** A document and 1-based line, as every planning signal and problem cites it. */
 export interface PlanningSource { path: string; line: number }

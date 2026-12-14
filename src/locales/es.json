@@ -221,6 +221,16 @@
       "duplicatePath": "Dos documentos tendrían la misma ruta en un sistema de archivos portátil.",
       "tooLarge": "Los documentos superan los 20 MB. Exporta una funcionalidad cada vez."
     },
+    "scope": {
+      "git": "Esta operación necesita un work tree de git. Detalle: {{detail}}",
+      "base": "La revisión base falta o no se puede usar. Detalle: {{detail}}",
+      "limit": "Este alcance tiene demasiados documentos para leerlos. Elige un alcance menor. Detalle: {{detail}}",
+      "feature": "La funcionalidad seleccionada no está en este proyecto. Detalle: {{detail}}",
+      "config": "La configuración de .spectorque.json no es válida. Detalle: {{detail}}",
+      "depth": "El proyecto tiene carpetas anidadas a demasiada profundidad para leerlas. Detalle: {{detail}}",
+      "size": "Este alcance contiene un documento de más de 1 MB, que no se lee. Detalle: {{detail}}",
+      "path": "La ruta pedida no contiene documentos analizados. Detalle: {{detail}}"
+    },
     "source": {
       "tooManyFiles": "Importa como máximo 500 archivos Markdown.",
       "notMarkdown": "Usa archivos Markdown de menos de 1 MB.",

@@ -221,6 +221,16 @@
       "duplicatePath": "Duplicate artifact export path on a portable filesystem.",
       "tooLarge": "Artifact archive exceeds 20 MB. Export one feature at a time."
     },
+    "scope": {
+      "git": "{{detail}}",
+      "base": "{{detail}}",
+      "limit": "{{detail}}",
+      "feature": "{{detail}}",
+      "config": "{{detail}}",
+      "depth": "{{detail}}",
+      "size": "{{detail}}",
+      "path": "{{detail}}"
+    },
     "source": {
       "tooManyFiles": "Import at most 500 Markdown files.",
       "notMarkdown": "Use Markdown files smaller than 1 MB.",
