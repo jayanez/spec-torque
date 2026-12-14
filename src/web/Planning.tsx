@@ -37,14 +37,19 @@ export function Planning({
   language: Language;
   select: (path: string, line: number) => void;
 }) {
-  const [result, setResult] = useState<{ input: ArtifactSet; disk: boolean; report: StatusReportV1; actions: ActionSources; stale: Set<string> }>();
-  const [error, setError] = useState('');
+  // A report and an error both belong to the source they were read from; another import, feature or scope hides them.
+  type Origin = { input: ArtifactSet; disk: boolean; feature: string | null; changed: boolean };
+  const origin: Origin = { input: set, disk, feature, changed };
+  const sameOrigin = (o?: Origin) => !!o && o.input === set && o.disk === disk && o.feature === feature && o.changed === changed;
+  const [result, setResult] = useState<Origin & { report: StatusReportV1; actions: ActionSources; stale: Set<string> }>();
+  const [failure, setFailure] = useState<Origin & { message: string }>();
   const [busy, setBusy] = useState(false);
-  const current = result?.input === set && result.disk === disk ? result : undefined;
+  const current = sameOrigin(result) ? result : undefined;
+  const error = sameOrigin(failure) ? failure!.message : '';
   const report = current?.report;
   async function load(view: View) {
     if (busy) return;
-    setError('');
+    setFailure(undefined);
     setBusy(true);
     setResult(undefined);
     try {
@@ -73,9 +78,9 @@ export function Planning({
         if (documents.length) addDecisions(units, (await analyze({ ...set, artifacts: documents })).decisions);
         data = planningReport(units, view, undefined, undefined, actions);
       }
-      setResult({ input: set, disk, report: data, actions, stale });
+      setResult({ ...origin, report: data, actions, stale });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setFailure({ ...origin, message: e instanceof Error ? e.message : String(e) });
     } finally {
       setBusy(false);
     }
@@ -123,7 +128,13 @@ export function Planning({
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-      <div className="planning-report" aria-live="polite" aria-busy={busy}>
+      {/* A short announcement; the report itself is not a live region, so it is never read out in full. */}
+      <p className="sr-only" aria-live="polite">
+        {busy ? t(language, 'ui.planning.loading')
+          : report ? t(language, 'ui.planning.loaded', { view: t(language, VIEWS.find(([v]) => v === report.view)![1]), count: report.units.length })
+          : ''}
+      </p>
+      <div className="planning-report" aria-busy={busy}>
         {blocks && (
           <>
             {blocks.header.map((line, i) => (

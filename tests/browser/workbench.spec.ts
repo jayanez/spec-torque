@@ -1497,6 +1497,9 @@ for (const es of [false, true]) {
     await expect(roadmap).toHaveAttribute('aria-pressed', 'true');
     await expect(report).toContainText(level);
     await expect(report.getByRole('listitem')).toHaveCount(1);
+    // Only a short summary is announced; the report is not a live region.
+    await expect(section.locator('[aria-live="polite"]')).toHaveText(say('ui.planning.loaded', { view: say('ui.planning.roadmap'), count: 1 }));
+    await expect(report).not.toHaveAttribute('aria-live');
     await expect(report.locator('pre').first()).toContainText(say('planning.checked', { checked: '1/2' }));
     const status = section.getByRole('button', { name: say('ui.planning.status'), exact: true });
     await press(status);
@@ -1509,6 +1512,11 @@ for (const es of [false, true]) {
     await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
     await expect(section.getByRole('alert')).toBeVisible();
     await expect(report).toHaveAttribute('aria-busy', 'false');
+    // The error belongs to the source it was read from: reloading the workspace hides it.
+    await page.getByRole('button', { name: say('ui.source.reload'), exact: true }).click();
+    await expect(section.getByRole('alert')).toHaveCount(0);
+    await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
+    await expect(section.getByRole('alert')).toBeVisible();
     await press(status);
     await expect(section.getByRole('alert')).toHaveCount(0);
     await expect(report).toContainText(say('planning.header'));
