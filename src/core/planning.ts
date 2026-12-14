@@ -159,7 +159,8 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
     fence = step.fence;
     if (step.fenced) continue;
     if (raw.startsWith('<!--')) {
-      comment = !raw.includes('-->', 4);
+      // `<!-->` and `<!--->` are complete (empty) comments, so the closer may overlap the opener.
+      comment = !raw.includes('-->', 2);
       continue;
     }
     const s = at(i + 1);
@@ -237,16 +238,19 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
     invalid(units, a, 'unrecognized-roadmap');
 }
 /**
- * The folder a roadmap `Spec dir:` names, root-relative with `/` separators, or undefined when it is empty, absolute,
- * leaves the root (`..`) or has an empty or unprintable segment. Letters and digits of any script are accepted.
+ * The folder a roadmap `Spec dir:` names, root-relative with `/` separators, or undefined when it is structurally
+ * malformed: empty, absolute (`/x`, `C:`), leaving the root (`..`), with an empty, `.` or space-padded segment, or with
+ * control or format characters. Any folder name is otherwise accepted; one that names no feature is reported unresolved.
  */
 export function specDir(value: string) {
-  const folder = value.trim().replaceAll('\\', '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
-  if (!folder || /^(?:\/|[a-z]:)/i.test(folder)) return undefined;
-  const segments = folder.split('/');
-  return segments.every((x) => x !== '.' && x !== '..' && /^[\p{L}\p{N}\p{M}_.-](?:[\p{L}\p{N}\p{M}_. -]*[\p{L}\p{N}\p{M}_.-])?$/u.test(x))
-    ? folder
-    : undefined;
+  const folder = value
+    .trim()
+    .replace(/^(["'])(.*)\1$/, '$2')
+    .replaceAll('\\', '/')
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/\/+$/, '');
+  if (!folder || /^(?:\/|[a-z]:)/i.test(folder) || /[\p{Cc}\p{Cf}]/u.test(folder)) return undefined;
+  return folder.split('/').every((x) => x && x !== '.' && x !== '..' && x === x.trim()) ? folder : undefined;
 }
 
 /** Markdown planning units of a scope, before roadmap items are joined to the features their `Spec dir` names. */

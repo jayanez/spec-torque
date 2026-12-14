@@ -189,10 +189,17 @@ test('a Spec dir accepts accented names, spaces and backslashes, and reports a m
       '- Spec dir: specs//x',
       '### 6 — Siguiente [estado: planificado]',
       '- Depende de: 1, 2, 3',
+      '### 7 — Versión [estado: hecho]',
+      '- Spec dir: "specs/005-a (v2)"',
+      '### 8 — Relleno [estado: hecho]',
+      '- Spec dir: specs/ 006',
+      '### 9 — Ausente [estado: hecho]',
+      '- Spec dir: specs/007',
     ].join('\n'),
     'specs/002-facturación/spec.md': 'Estado: planificado',
     'specs/003-reservas/spec.md': 'Estado: hecho',
     'specs/004 pagos/spec.md': 'Estado: hecho',
+    'specs/005-a (v2)/spec.md': 'Estado: hecho',
   });
   assert.deepEqual(codes(r, 'roadmap.md#1'), ['conflict:1']);
   assert.ok(by(r, 'roadmap.md#2').evidence.some((s) => s.path === 'specs/003-reservas/spec.md'));
@@ -200,6 +207,10 @@ test('a Spec dir accepts accented names, spaces and backslashes, and reports a m
   assert.deepEqual(codes(r, 'roadmap.md#3'), []);
   assert.deepEqual(codes(r, 'roadmap.md#4'), ['invalid:8']);
   assert.deepEqual(codes(r, 'roadmap.md#5'), ['invalid:10']);
+  assert.deepEqual(codes(r, 'roadmap.md#7'), []);
+  assert.ok(by(r, 'roadmap.md#7').evidence.some((s) => s.path === 'specs/005-a (v2)/spec.md'));
+  assert.deepEqual(codes(r, 'roadmap.md#8'), ['invalid:16']);
+  assert.deepEqual(codes(r, 'roadmap.md#9'), ['unresolved:18']);
   // Item 1 conflicts, so item 6 is not scheduled after it.
   assert.ok(!r.groups.flat().includes('roadmap.md#6'));
 });
@@ -271,10 +282,10 @@ test('two BMAD stories for one ticket are a duplicate, and only the first by pat
 
 test('lines inside an HTML comment are not fields, as fenced lines are not', () => {
   const r = read({
-    'a/spec.md': 'Status: planned\n<!--\nStatus: done\n```\nDepends on: b\n-->\n<!-- Status: done -->\n```md\n<!--\n```\nMilestone: M1',
+    'a/spec.md': 'Status: planned\n<!--\nStatus: done\n```\nDepends on: b\n-->\n<!-- Status: done -->\n```md\n<!--\n```\n<!-->\nMilestone: M1\n<!--->\nUpstream: c',
   });
   assert.deepEqual(r.units[0].states.map((s) => s.value), ['planned']);
-  assert.deepEqual(r.units[0].links, []);
+  assert.deepEqual(r.units[0].links.map((l) => l.kind + ':' + l.target), ['upstream:c']);
   assert.equal(r.units[0].milestone, 'M1');
 });
 
@@ -304,4 +315,15 @@ test('impact counts OpenSpec metadata and snapshot drift as changes to their uni
   const affected = (path: string) => planningReport(units, 'impact', undefined, new Set([path])).affected.map((a) => a.id + '@' + a.source.path);
   assert.deepEqual(affected('openspec/changes/x/.openspec.yaml'), ['openspec/changes/x@openspec/changes/x/.openspec.yaml']);
   assert.deepEqual(affected('kitty-specs/f/status.json'), ['kitty-specs/f#WP01@kitty-specs/f/status.json']);
+});
+
+test('the work packages of a feature a roadmap item takes over name the item as their parent', () => {
+  const r = read({
+    'roadmap.md': '### 1 — F [status: planned]\n- Spec dir: kitty-specs/f',
+    'kitty-specs/f/spec.md': '# F',
+    'kitty-specs/f/tasks/WP01-a.md': '# One',
+  });
+  assert.equal(by(r, 'kitty-specs/f'), undefined);
+  assert.equal(by(r, 'kitty-specs/f#WP01').parent, 'roadmap.md#1');
+  assert.ok(planningText(r).includes('  ↳ roadmap.md#1'));
 });
