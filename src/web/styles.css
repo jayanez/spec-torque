@@ -97,3 +97,12 @@
 .planning pre, .planning button { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100% }
 .planning pre { max-height: 45vh; overflow: auto; font-size: .85rem }
 .planning button[aria-pressed=true] { outline: 2px solid currentColor }
+
+.source-import { flex: 1 1 100%; min-width: 0 }
+.source-import-toggle { width: 100% }
+.source-import-options { margin-top: .35rem; padding: .5rem; border: 1px solid var(--line); border-radius: .4rem; background: white }
+.source-import-options > div + div { margin-top: .45rem }
+.source-import-options button { width: 100%; white-space: normal }
+.source-import-options p { margin: .25rem 0 0 }
+.source-actions .source-draft { flex: 0 1 auto; padding: .3rem .1rem; border-color: transparent; background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: .15em; white-space: normal }
+.source-actions .source-draft:hover { background: white }

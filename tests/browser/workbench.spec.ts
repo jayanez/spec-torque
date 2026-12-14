@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { unzipSync, strFromU8 } from 'fflate';
 import { startServer, type Preselection } from '../../src/node/server.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
-import { badgeSvg, markdownReport } from '../../src/core/report.js';
+import { markdownReport } from '../../src/core/report.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
 import { presentation } from '../../src/core/presentation.js';
 import { t } from '../../src/core/i18n.js';
@@ -210,11 +210,10 @@ for (const es of [false, true]) {
     expect(report.practices).toHaveLength(40);
     expect(report.summary.score).toBeNull();
     expect(report.decisions[0]).toMatchObject({ path: 'spec.md', line: 3 });
-    for (const [name, contents] of [[es ? '↓ Informe' : '↓ Report', markdownReport(report)], [es ? '↓ Insignia' : '↓ Badge', badgeSvg(report)]]) {
-      const download = page.waitForEvent('download');
-      await page.getByRole('button', { name, exact: true }).click();
-      expect(await readFile(await (await download).path(), 'utf8')).toBe(contents);
-    }
+    const markdownDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: es ? '↓ Informe' : '↓ Report', exact: true }).click();
+    expect(await readFile(await (await markdownDownload).path(), 'utf8')).toBe(markdownReport(report));
+    await expect(page.getByRole('button', { name: es ? '↓ Insignia' : '↓ Badge', exact: true })).toHaveCount(0);
     const archiveDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Artifacts', exact: true }).click();
     const archive = unzipSync(await readFile(await (await archiveDownload).path()));
@@ -332,9 +331,9 @@ test('connection failure preserves drafts and empty workspace remains unknown', 
   await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('');
   await expect(page.getByText('0/10 dimensions assessed', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
   const source = 'FR-001: The system MUST be fast.';
-  await page.getByRole('textbox', { name: 'Specification text', exact: true }).fill(source);
+  await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill(source);
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.route('**/api/workspace', route => route.abort('failed'));
   await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
@@ -388,8 +387,8 @@ test('pending application excludes repeated writes and workspace mutations', asy
 
 test('late provider response cannot replace the newly selected document', async ({ page, workspace }) => {
   await page.goto(workspace.url);
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Specification text', exact: true }).fill('FR-001: The system MUST be fast.');
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill('FR-001: The system MUST be fast.');
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   await page.getByText('Model assistance', { exact: true }).click();
@@ -402,9 +401,9 @@ test('late provider response cannot replace the newly selected document', async 
     await route.fulfill({ json: { id: 'late', path: 'spec.md', line: 1, original: 'FR-001: The system MUST be fast.', replacement: 'LATE RESPONSE', baseHash: '0'.repeat(64), reason: 'test', source: 'provider' } });
   });
   await page.getByRole('button', { name: 'Request proposal', exact: true }).click();
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
   const next = 'FR-009: The service MUST be scalable.';
-  await page.getByRole('textbox', { name: 'Specification text', exact: true }).fill(next);
+  await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill(next);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
@@ -632,8 +631,8 @@ test('pasted text written before the workbench connects is not replaced', async 
   const reads: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/workspace')) reads.push(request.url()); });
   await page.goto(workspace.url);
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
-  const draft = page.getByRole('textbox', { name: 'Specification text', exact: true });
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
+  const draft = page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true });
   await draft.fill('FR-901: My pasted draft MUST stay.');
   const indexed = page.waitForResponse('**/api/features');
   release();
@@ -655,7 +654,7 @@ test('side panels collapse, resize from the keyboard and remember their state', 
   await collapse.click();
   const expand = page.getByRole('button', { name: 'Expand Artifacts', exact: true });
   await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('button', { name: 'Import files', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeHidden();
   const left = await page.locator('.source-panel').boundingBox();
   expect(left!.width).toBeLessThan(80);
   const resizer = page.getByRole('separator', { name: 'Resize Source text' });
@@ -689,7 +688,7 @@ test('side panels collapse, resize from the keyboard and remember their state', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Collapse Artifacts', exact: true }).click();
   await page.getByRole('button', { name: 'Expand Artifacts', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Import files', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Collapse Source text', exact: true }).click();
   await expect(editor).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Source text', exact: true })).toBeVisible();
@@ -1368,8 +1367,8 @@ test('pasted text replaces the large work tree empty state and is analyzed', asy
   await page.goto(workspace.url);
   await expect(emptyState(page)).toBeVisible();
   await expect(page.locator('.detail-panel .panel-header .pill')).toHaveText('Workspace');
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Specification text' }).fill('The system MUST be fast.\n');
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Paste the text you want to review' }).fill('The system MUST be fast.\n');
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await expect(overviewRegion(page)).toBeVisible();
   await expect(emptyState(page)).toHaveCount(0);
@@ -1577,6 +1576,7 @@ for (const es of [false, true]) {
       await mkdir(join(dir, path, '..'), { recursive: true });
       await writeFile(join(dir, path), content);
     }
+    await page.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importMenu'), exact: true }).click();
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importFolder'), exact: true }).click();
     await (await chooser).setFiles(dir);
@@ -1600,5 +1600,53 @@ for (const es of [false, true]) {
     expect(assessment.artifacts.map((a: { path: string }) => a.path).sort()).toEqual([
       'kitty-specs/release/spec.md', 'kitty-specs/release/tasks/WP01-check.md', 'openspec/changes/booking/proposal.md',
     ]);
+  });
+}
+
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} source actions group file import and keep draft review separate`, async ({ page, workspace, browserName }, testInfo) => {
+    const lang = es ? 'es' : 'en';
+    const say = (key: Parameters<typeof t>[1]) => t(lang, key);
+    const source = '# Imported review file\n';
+    const file = testInfo.outputPath('imported-review.md');
+    await mkdir(join(file, '..'), { recursive: true });
+    await writeFile(file, source);
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    const panel = page.locator('.source-panel');
+    const imports = panel.getByRole('button', { name: say('ui.source.importMenu'), exact: true });
+    const draft = panel.getByRole('button', { name: say('ui.source.reviewDraft'), exact: true });
+    const options = panel.locator('#source-import-options');
+    const files = options.getByRole('button', { name: say('ui.source.import'), exact: true });
+    const folder = options.getByRole('button', { name: say('ui.source.importFolder'), exact: true });
+    await expect(draft).toBeVisible();
+    await expect(imports).toHaveAttribute('aria-expanded', 'false');
+    await imports.focus();
+    await page.keyboard.press('Enter');
+    await expect(options.getByRole('button')).toHaveCount(2);
+    await expect(folder).toHaveAccessibleDescription(say('ui.source.importFolderHint'));
+    await expect(files).toHaveAccessibleDescription(say('ui.source.importFilesHint'));
+    await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+    await expect(folder).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(imports).toBeFocused();
+    await expect(options).toBeHidden();
+
+    await imports.click();
+    const chooser = page.waitForEvent('filechooser');
+    await files.click();
+    await (await chooser).setFiles(file);
+    await expect(options).toBeHidden();
+    const editor = page.getByRole('textbox', { name: say('ui.app.editor') });
+    await expect(editor).toHaveValue(source);
+
+    await draft.click();
+    await expect(draft).toHaveAttribute('aria-expanded', 'true');
+    const draftText = es ? 'RF-001: El sistema DEBE reservar una plaza.' : 'FR-001: The system MUST reserve a seat.';
+    await panel.getByRole('textbox', { name: say('ui.source.specText') }).fill(draftText);
+    await panel.getByRole('button', { name: say('ui.source.analyzeText') }).click();
+    await expect(editor).toHaveValue(draftText);
+    await expect(draft).toHaveAttribute('aria-expanded', 'false');
+    expect((await new AxeBuilder({ page }).include('.source-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   });
 }
