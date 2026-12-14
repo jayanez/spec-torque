@@ -223,3 +223,85 @@ test('native metadata of a linked feature reaches its roadmap item, readable or 
   });
   assert.deepEqual(codes(unreadable, 'roadmap.md#1'), ['invalid:1']);
 });
+
+test('a byte order mark does not hide front matter, JSON or TOML', () => {
+  const bom = '\uFEFF';
+  const k = 'kitty-specs/f/';
+  const r = read({
+    [k + 'tasks/WP01-a.md']: bom + '---\ndependencies: [WP02]\n---\n',
+    [k + 'tasks/WP02-b.md']: '---\ndependencies: []\n---\n',
+    [k + 'status.events.jsonl']: bom + [event('WP01', 'done', 'a'), event('WP02', 'planned', 'b')].join('\n'),
+    [k + 'status.json']: bom + '{"work_packages": {"WP01": {"lane": "done"}, "WP02": {"lane": "planned"}}}',
+    'epic-x/tickets/tickets.toml': bom + '[[entry]]\nid = 1\nstatus = "done"\n',
+  });
+  assert.deepEqual(codes(r, k + 'tasks/WP01-a.md'), undefined);
+  assert.deepEqual(codes(r, k + 'WP01'), undefined);
+  assert.deepEqual(codes(r, 'kitty-specs/f#WP01'), ['inconsistent-dependency:2']);
+  assert.deepEqual(codes(r, k + 'status.json'), undefined);
+  assert.deepEqual(codes(r, 'epic-x#1'), []);
+  assert.ok(!r.units.some((u) => u.issues.some((i) => i.code === 'invalid')), JSON.stringify(r.units.map((u) => u.issues)));
+});
+
+test('an unreadable event log leaves every work package of its feature with the problem', () => {
+  const k = 'kitty-specs/f/';
+  const r = read({
+    [k + 'tasks/WP01-a.md']: '---\ndependencies: []\n---\n',
+    [k + 'tasks/WP02-b.md']: '---\ndependencies: [WP01]\n---\n',
+    'kitty-specs/g/tasks/WP01-a.md': '---\ndependencies: []\n---\n',
+    [k + 'status.events.jsonl']: [event('WP01', 'done', 'a'), event('WP02', 'in_progress', 'b'), '{"wp_id": "WP0'].join('\n'),
+  });
+  assert.deepEqual(codes(r, 'kitty-specs/f#WP01'), ['invalid:3']);
+  assert.deepEqual(codes(r, 'kitty-specs/f#WP02'), ['invalid:3']);
+  assert.deepEqual(codes(r, 'kitty-specs/g#WP01'), []);
+  assert.deepEqual(r.groups, [['kitty-specs/g#WP01']]);
+});
+
+test('two BMAD stories for one ticket are a duplicate, and only the first by path is applied, in any file order', () => {
+  const files: [string, string][] = [
+    ['epic-x/tickets/tickets.toml', '[[entry]]\nid = 1\nafter = []\n'],
+    ['epic-x/tickets/story-b.md', '---\nid: 1\nrefined: false\n---\n'],
+    ['epic-x/tickets/story-a.md', '---\nid: 1\nrefined: true\n---\n'],
+  ];
+  for (const order of [files, [...files].reverse()]) {
+    const u = by(read(Object.fromEntries(order)), 'epic-x#1');
+    assert.deepEqual(u.issues.map((i) => i.code + ':' + i.path + ':' + i.line), ['duplicate:epic-x/tickets/story-b.md:2']);
+    assert.equal(u.refined, true);
+  }
+});
+
+test('lines inside an HTML comment are not fields, as fenced lines are not', () => {
+  const r = read({
+    'a/spec.md': 'Status: planned\n<!--\nStatus: done\n```\nDepends on: b\n-->\n<!-- Status: done -->\n```md\n<!--\n```\nMilestone: M1',
+  });
+  assert.deepEqual(r.units[0].states.map((s) => s.value), ['planned']);
+  assert.deepEqual(r.units[0].links, []);
+  assert.equal(r.units[0].milestone, 'M1');
+});
+
+test('English and Spanish status words close, keep open and retire alike', () => {
+  const pairs = [
+    ['parked', 'aparcado'], ['undecided', 'sin decidir'], ['needs info', 'necesita información'],
+    ['approved', 'aprobado'], ['for review', 'para revisión'], ['review', 'revisión'], ['claimed', 'asignado'],
+    ['doing', 'haciendo'], ['ready for dev', 'listo para desarrollo'], ['backlog', 'por hacer'],
+  ];
+  const review = (state: string) => by(read({ 'a/spec.md': 'Status: ' + state + '\nDepends on: none' }), 'a').review;
+  for (const [en, es] of pairs) assert.equal(review(es), review(en), en + ' / ' + es);
+});
+
+test('impact counts OpenSpec metadata and snapshot drift as changes to their unit', () => {
+  const units = nativeInventory(
+    Object.entries({
+      'openspec/changes/x/proposal.md': '# Proposal',
+      'openspec/changes/x/specs/a.md': '# A',
+      'openspec/changes/x/design.md': '# D',
+      'openspec/changes/x/tasks.md': '- [ ] T1',
+      'openspec/changes/x/.openspec.yaml': 'schema: spec-driven',
+      'kitty-specs/f/tasks/WP01-a.md': '---\ndependencies: []\n---\n',
+      'kitty-specs/f/status.events.jsonl': event('WP01', 'done', 'a'),
+      'kitty-specs/f/status.json': '{"work_packages": {"WP01": {"lane": "planned"}}}',
+    }).map(([p, c]) => classifyArtifact(p, c)),
+  );
+  const affected = (path: string) => planningReport(units, 'impact', undefined, new Set([path])).affected.map((a) => a.id + '@' + a.source.path);
+  assert.deepEqual(affected('openspec/changes/x/.openspec.yaml'), ['openspec/changes/x@openspec/changes/x/.openspec.yaml']);
+  assert.deepEqual(affected('kitty-specs/f/status.json'), ['kitty-specs/f#WP01@kitty-specs/f/status.json']);
+});

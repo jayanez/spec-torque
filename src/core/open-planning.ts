@@ -64,6 +64,8 @@ function matches(pattern: string, path: string) {
 }
 export function inspectChange(u: Unit, meta: Record<string, unknown>, config: Artifact, files: Artifact[]) {
   const at = { path: config.path, line: lineOf(config.content, /^schema\s*:/) };
+  // The metadata decides readiness, so a change to it is a change to the unit.
+  if (!u.evidence.some((e) => e.path === config.path)) u.evidence.push({ path: config.path, line: 1 });
   if (!key(meta.schema)) {
     issue(u, 'custom-schema', at);
     return;

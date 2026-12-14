@@ -1,4 +1,5 @@
 import type { Artifact } from './types.js';
+import { byCodePoint } from './artifacts.js';
 import {
   checkScopeSize,
   invalid,
@@ -123,7 +124,10 @@ function events(a: Artifact, map: Units) {
       if (!previous || time > previous.time || (time === previous.time && row.event_id > previous.event))
         latest.set(row.wp_id, { time, event: row.event_id, lane: row.to_lane, line: i + 1 });
     } catch {
+      // Without the log no lane is known: every work package of the feature carries the problem, not only the log.
       invalid(map, a, 'invalid', i + 1);
+      for (const u of map.values())
+        if (u.parent === a.featureId && u.id.startsWith(a.featureId + '#')) issue(u, 'invalid', { path: a.path, line: i + 1 });
       return;
     }
   }
@@ -173,7 +177,7 @@ function snapshot(a: Artifact, map: Units) {
   }
 }
 
-function storyFrontMatter(a: Artifact, map: Units, at: number) {
+function storyFrontMatter(a: Artifact, map: Units, at: number, stories: Set<string>) {
   const fm = frontMatter(a.content);
   if (!object(fm) || fm.id === undefined) throw new FormatError(1);
   const id = a.path.slice(0, at) + '#' + fm.id;
@@ -184,6 +188,12 @@ function storyFrontMatter(a: Artifact, map: Units, at: number) {
     return;
   }
   const line = (key: string) => ({ path: a.path, line: keyLine(key) });
+  // One story per ticket: a second file is named, never merged, so the result does not depend on file order.
+  if (stories.has(id)) {
+    issue(u, 'duplicate', line('id'));
+    return;
+  }
+  stories.add(id);
   u.evidence.push({ path: a.path, line: 1 });
   if (typeof fm.status === 'string') u.states.push({ ...line('status'), value: fm.status });
   if (typeof fm.hitl === 'boolean' && fm.hitl !== u.human && u.human === false) issue(u, 'drift', line('hitl'));
@@ -206,7 +216,10 @@ function storyFrontMatter(a: Artifact, map: Units, at: number) {
 /** Every planning unit of a scope, from Markdown and the native formats, with the same rules in every host. */
 export function nativeInventory(files: Artifact[]) {
   checkScopeSize(files);
-  const active = files.filter(isPlanningFile);
+  // A byte order mark is invisible and occupies no line: dropping it keeps every line number.
+  const active = files
+    .filter(isPlanningFile)
+    .map((a) => (a.content.charCodeAt(0) === 0xfeff ? { ...a, content: a.content.slice(1) } : a));
   const { units: map, roadmapRelative } = markdownUnits(active.filter((a) => !story.test(a.path)));
   const aliases = new Map<string, string>();
   active.sort((a, b) => Number(a.path.endsWith('/status.json')) - Number(b.path.endsWith('/status.json')));
@@ -232,11 +245,12 @@ export function nativeInventory(files: Artifact[]) {
       else invalid(map, a, 'invalid', errorLine(e));
     }
   }
-  for (const a of active) {
+  const stories = new Set<string>();
+  for (const a of [...active].sort((x, y) => byCodePoint(x.path, y.path))) {
     const match = story.exec(a.path);
     if (!match || !a.content.startsWith('---')) continue;
     try {
-      storyFrontMatter(a, map, match.index);
+      storyFrontMatter(a, map, match.index, stories);
     } catch (e) {
       invalid(map, a, 'invalid', errorLine(e));
     }

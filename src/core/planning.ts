@@ -66,14 +66,18 @@ export const STATES = {
   done: vocabulary('done', 'verified', 'completed', 'hecho', 'hecha', 'verificado', 'verificada', 'completado', 'completada'),
   // Unfinished work, including the native lanes before done: Spec Kitty (claimed, doing, for_review, in_review,
   // approved) and BMAD (ready-for-dev, review).
+  // Each English word has a Spanish counterpart; accented words are also accepted without the accent.
   active: vocabulary(
     'planned', 'in progress', 'pending', 'backlog', 'claimed', 'doing', 'for review', 'in review', 'review', 'approved',
-    'ready for dev', 'planificado', 'planificada', 'en curso', 'en progreso', 'pendiente', 'en revisión', 'en revision',
+    'ready for dev', 'planificado', 'planificada', 'en curso', 'en progreso', 'pendiente', 'por hacer', 'asignado',
+    'asignada', 'haciendo', 'para revisión', 'para revision', 'en revisión', 'en revision', 'revisión', 'revision',
+    'aprobado', 'aprobada', 'listo para desarrollo', 'lista para desarrollo',
   ),
   stopped: vocabulary('blocked', 'bloqueado', 'bloqueada'),
   inactive: vocabulary(
-    'dropped', 'cancelled', 'canceled', 'parked', 'deferred', 'superseded', 'undecided', 'needs-info',
-    'cancelado', 'cancelada', 'aplazado', 'aplazada', 'descartado', 'descartada', 'sustituido', 'sustituida',
+    'dropped', 'cancelled', 'canceled', 'parked', 'deferred', 'superseded', 'undecided', 'needs info',
+    'cancelado', 'cancelada', 'aparcado', 'aparcada', 'aplazado', 'aplazada', 'descartado', 'descartada', 'sustituido',
+    'sustituida', 'sin decidir', 'necesita información', 'necesita informacion',
   ),
 };
 type StateClass = keyof typeof STATES;
@@ -132,6 +136,7 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
   } else current = undefined;
   let phase = '',
     fence: string | null = null,
+    comment = false,
     taskSection = false,
     order = 0;
   const lines = a.content.split(/\r?\n/);
@@ -144,10 +149,19 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
   }
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
+    // An HTML comment block is hidden text, like a fence: `<!--` opens it and the line holding `-->` closes it.
+    if (comment) {
+      comment = !raw.includes('-->');
+      continue;
+    }
     // Fences inside list items are indented beyond CommonMark's three spaces, so indentation is not required.
     const step = fenceStep(fence, raw);
     fence = step.fence;
     if (step.fenced) continue;
+    if (raw.startsWith('<!--')) {
+      comment = !raw.includes('-->', 4);
+      continue;
+    }
     const s = at(i + 1);
     if (/^\x60.*\x60$/.test(raw)) continue;
     const line = raw.replaceAll('**', '').replaceAll('\x60', '');
@@ -509,7 +523,9 @@ export function planningReport(
   if (changedPaths)
     for (const u of units) {
       if (seen.has(u.id)) continue;
-      const source = [...u.evidence, ...u.states, ...u.links].find((s) => changedPaths.has(s.path));
+      const source = [...u.evidence, ...u.states, ...u.links, ...u.tasks, ...u.issues, ...(u.artifacts ?? [])].find((s) =>
+        changedPaths.has(s.path),
+      );
       if (!source) continue;
       seen.add(u.id);
       affected.push({ id: u.id, source: { path: source.path, line: source.line } });
