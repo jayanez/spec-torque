@@ -19,7 +19,7 @@ import {
   type ActionSources,
   type Unit,
 } from './planning.js';
-import { changeDocument, inspectChange, localSchema } from './planning-openspec.js';
+import { inspectChange, isChangeDocument, localSchema } from './planning-openspec.js';
 import { errorLine, FormatError, frontMatter, frontMatterKeys, jsonLines, object, parseJson, parseToml, parseYaml } from './planning-format.js';
 
 /** Native planning formats read beside Markdown: BMAD tickets, Spec Kitty events and snapshots, OpenSpec metadata. */
@@ -30,7 +30,7 @@ export function isPlanningExtraPath(p: string) {
   return (
     tickets.test(p) ||
     localSchema.test(p) ||
-    changeDocument.test(p) ||
+    isChangeDocument(p) ||
     /(?:^|\/)(?:roadmap\.md|\.spec\/(?:upstream|downstream)\.md|kitty-specs\/[^/]+\/status\.(?:events\.jsonl|json)|openspec\/changes\/[^/]+\/\.openspec\.yaml|_bmad-output\/implementation-artifacts\/sprint-status\.yaml|\.kiro\/specs\/[^/]+\/(?:bugfix|behavior)\.md)$/i.test(
       p,
     ) ||

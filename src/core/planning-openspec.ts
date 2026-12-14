@@ -3,7 +3,15 @@ import { issue, lineOf, type Unit } from './planning.js';
 import { errorLine, FormatError, object, parseYaml } from './planning-format.js';
 
 export const localSchema = /(?:^|\/)openspec\/schemas\/[\w-]+\/schema\.yaml$/;
-export const changeDocument = /(?:^|\/)openspec\/changes\/[^/]+\/.+\.md$/;
+const changeFolder = /(?:^|\/)openspec\/changes\/[^/]+\//;
+/**
+ * A Markdown document inside an OpenSpec change folder. The folder match is bounded by `/`, and the suffix is checked
+ * without a regex, so a hostile path cannot make the test polynomial (CodeQL js/polynomial-redos).
+ */
+export function isChangeDocument(path: string): boolean {
+  const folder = changeFolder.exec(path);
+  return !!folder && path.endsWith('.md') && path.length - (folder.index + folder[0].length) > 3;
+}
 /** The project-local schema file a change's `.openspec.yaml` names. */
 export const schemaPath = (config: string, schema: string) =>
   config.replace(/changes\/[^/]+\/\.openspec\.yaml$/, 'schemas/' + schema + '/schema.yaml');
@@ -98,7 +106,7 @@ export function inspectChange(u: Unit, meta: Record<string, unknown>, config: Ar
     issue(u, 'custom-schema', at);
     return;
   }
-  const docs = files.filter((a) => a.path.startsWith(u.id + '/') && changeDocument.test(a.path));
+  const docs = files.filter((a) => a.path.startsWith(u.id + '/') && isChangeDocument(a.path));
   const present = new Map<string, Artifact>();
   for (const rule of entries) {
     const found = docs.find((a) => matches(rule.generates, a.path.slice(u.id.length + 1)));
