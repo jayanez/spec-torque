@@ -1,11 +1,12 @@
 import type { Artifact } from './types.js';
 import {
   checkScopeSize,
-  inventory,
   invalid,
   isPlanningFile,
   issue,
   lineOf,
+  linkRoadmap,
+  markdownUnits,
   normalizeState,
   references,
   recordRefinement,
@@ -206,7 +207,7 @@ function storyFrontMatter(a: Artifact, map: Units, at: number) {
 export function nativeInventory(files: Artifact[]) {
   checkScopeSize(files);
   const active = files.filter(isPlanningFile);
-  const map = inventory(active.filter((a) => !story.test(a.path)));
+  const { units: map, roadmapRelative } = markdownUnits(active.filter((a) => !story.test(a.path)));
   const aliases = new Map<string, string>();
   active.sort((a, b) => Number(a.path.endsWith('/status.json')) - Number(b.path.endsWith('/status.json')));
   for (const a of active) {
@@ -252,5 +253,6 @@ export function nativeInventory(files: Artifact[]) {
         if (sibling) e.target = sibling + '#' + match[3];
       }
     }
-  return map;
+  // Roadmap items take over their features last, with everything every reader recorded about them.
+  return linkRoadmap(map, roadmapRelative);
 }

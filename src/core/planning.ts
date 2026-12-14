@@ -181,14 +181,18 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
     }
     const box = raw.match(/^(?:[-*+]|\d+\.)\s+\[([ xX~-])\]\s+/);
     if (box && (a.role === 'tasks' || taskSection)) current.tasks.push({ ...s, checked: /x/i.test(box[1]), phase });
-    const dir = roadmap && line.match(/^(?:[-*]\s+)?Spec dir:\s*(?:\.\/)?((?:[\w.-]+\/)*[\w.-]+)\/?$/i);
-    if (dir && dir[1].split('/').includes('..')) invalid(units, a, 'invalid', s.line);
-    else if (dir) {
-      // Every path with a slash is relative to the workspace root, as `Depends on:` paths are.
-      current.feature = dir[1];
-      const folder = path.replace(/(?:\.specify\/memory\/)?roadmap\.md$/i, '');
-      if (folder) roadmapRelative.set(current.id, folder + dir[1]);
-      current.evidence.push(s);
+    const dir = roadmap ? line.match(/^(?:[-*]\s+)?Spec dir:\s*(.*)$/i) : null;
+    if (dir) {
+      const folder = specDir(dir[1]);
+      // A malformed folder leaves its item unverified rather than silently unlinked.
+      if (!folder) issue(current, 'invalid', s);
+      else {
+        // Every path with a slash is relative to the workspace root, as `Depends on:` paths are.
+        current.feature = folder;
+        const base = path.replace(/(?:\.specify\/memory\/)?roadmap\.md$/i, '');
+        if (base) roadmapRelative.set(current.id, base + folder);
+        current.evidence.push(s);
+      }
     }
     const tracker = line.match(/^(?:[-*]\s+)?(?:issues?|incidencias?):\s*(.+)$/i);
     if (tracker)
@@ -218,7 +222,21 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
   if (roadmap && !units.has(path) && !order && !lines.some((l) => l.trim() === '## Planned Specs'))
     invalid(units, a, 'unrecognized-roadmap');
 }
-export function inventory(artifacts: Artifact[]) {
+/**
+ * The folder a roadmap `Spec dir:` names, root-relative with `/` separators, or undefined when it is empty, absolute,
+ * leaves the root (`..`) or has an empty or unprintable segment. Letters and digits of any script are accepted.
+ */
+export function specDir(value: string) {
+  const folder = value.trim().replaceAll('\\', '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
+  if (!folder || /^(?:\/|[a-z]:)/i.test(folder)) return undefined;
+  const segments = folder.split('/');
+  return segments.every((x) => x !== '.' && x !== '..' && /^[\p{L}\p{N}\p{M}_.-](?:[\p{L}\p{N}\p{M}_. -]*[\p{L}\p{N}\p{M}_.-])?$/u.test(x))
+    ? folder
+    : undefined;
+}
+
+/** Markdown planning units of a scope, before roadmap items are joined to the features their `Spec dir` names. */
+export function markdownUnits(artifacts: Artifact[]) {
   const units = new Map<string, Unit>();
   const roadmapRelative = new Map<string, string>();
   checkScopeSize(artifacts);
@@ -229,6 +247,20 @@ export function inventory(artifacts: Artifact[]) {
       (a.role !== 'context' || /(?:proposal|upstream|downstream|roadmap)\.md$/i.test(a.path))
     )
       markdown(a, units, roadmapRelative);
+  return { units, roadmapRelative };
+}
+
+/** Markdown planning units with roadmap items joined to their features. */
+export function inventory(artifacts: Artifact[]) {
+  const { units, roadmapRelative } = markdownUnits(artifacts);
+  return linkRoadmap(units, roadmapRelative);
+}
+
+/**
+ * Joins each roadmap item to the feature its `Spec dir` names, once every reader has filled that feature, so its
+ * tasks, states, problems and native metadata all count for the item. The feature unit is replaced by the item.
+ */
+export function linkRoadmap(units: Map<string, Unit>, roadmapRelative: ReadonlyMap<string, string>) {
   const ids = new Map<string, string>();
   for (const u of units.values()) {
     if (!u.feature) continue;
@@ -241,7 +273,7 @@ export function inventory(artifacts: Artifact[]) {
       continue;
     }
     ids.set(u.feature, u.id);
-    u.tasks = target.tasks;
+    u.tasks = [...u.tasks, ...target.tasks];
     u.evidence.push(...target.evidence);
     u.states.push(...target.states);
     u.links.push(...target.links);
@@ -258,7 +290,10 @@ export function inventory(artifacts: Artifact[]) {
     u.artifacts ??= target.artifacts;
     units.delete(u.feature);
   }
-  for (const u of units.values()) for (const e of u.links) e.target = ids.get(e.target) ?? e.target;
+  for (const u of units.values()) {
+    for (const e of u.links) e.target = ids.get(e.target) ?? e.target;
+    if (u.parent) u.parent = ids.get(u.parent) ?? u.parent;
+  }
   return units;
 }
 

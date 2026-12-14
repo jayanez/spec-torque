@@ -42,7 +42,8 @@ test('a roadmap in a subfolder links its specs by a root-relative Spec dir, and 
   const roadmap = 'app/.specify/memory/roadmap.md';
   assert.ok(by(r, roadmap + '#1').evidence.some((s) => s.path === 'app/specs/001-a/spec.md'));
   assert.deepEqual(codes(r, roadmap + '#2'), ['ambiguous-path:4', 'unresolved:4']);
-  assert.deepEqual(codes(r, roadmap), ['invalid:6']);
+  assert.deepEqual(codes(r, roadmap + '#3'), ['invalid:6']);
+  assert.equal(by(r, roadmap), undefined);
 });
 
 test('fences inside list items are excluded however far they are indented', () => {
@@ -158,4 +159,67 @@ test('TOML headers are read as TOML: quoted names count, and lookalikes inside m
     r.units.map((u) => u.id + ':' + u.evidence[0].line),
     ['epic-x#1:1', 'epic-x#2:6'],
   );
+});
+
+test('a Spec dir adds the spec tasks to the roadmap item, so an open item task keeps it unfinished', () => {
+  const r = read({
+    'roadmap.md': '### 1 — A [status: done]\n- Spec dir: specs/001-a\n#### Tasks\n- [ ] deploy to prod\n### 2 — B [status: planned]\n- Depends on: 1',
+    'specs/001-a/spec.md': 'Status: done',
+    'specs/001-a/tasks.md': '- [x] T001 build',
+  });
+  const item = by(r, 'roadmap.md#1');
+  assert.deepEqual(item.tasks.map((t) => t.path + ':' + t.line + ':' + t.checked), ['roadmap.md:4:false', 'specs/001-a/tasks.md:1:true']);
+  assert.deepEqual(codes(r, 'roadmap.md#1'), ['open-tasks:4']);
+  assert.equal(by(r, 'roadmap.md#2').review, 'blocked');
+  assert.deepEqual(r.groups, []);
+});
+
+test('a Spec dir accepts accented names, spaces and backslashes, and reports a malformed value on its item', () => {
+  const r = read({
+    'roadmap.md': [
+      '### 1 — Facturación [estado: hecho]',
+      '- Spec dir: specs/002-facturación',
+      '### 2 — Reservas [estado: hecho]',
+      '- Spec dir: specs\\003-reservas\\',
+      '### 3 — Pagos [estado: hecho]',
+      '- Spec dir: specs/004 pagos',
+      '### 4 — Fuera [estado: hecho]',
+      '- Spec dir: /etc',
+      '### 5 — Vacío [estado: hecho]',
+      '- Spec dir: specs//x',
+      '### 6 — Siguiente [estado: planificado]',
+      '- Depende de: 1, 2, 3',
+    ].join('\n'),
+    'specs/002-facturación/spec.md': 'Estado: planificado',
+    'specs/003-reservas/spec.md': 'Estado: hecho',
+    'specs/004 pagos/spec.md': 'Estado: hecho',
+  });
+  assert.deepEqual(codes(r, 'roadmap.md#1'), ['conflict:1']);
+  assert.ok(by(r, 'roadmap.md#2').evidence.some((s) => s.path === 'specs/003-reservas/spec.md'));
+  assert.deepEqual(codes(r, 'roadmap.md#2'), []);
+  assert.deepEqual(codes(r, 'roadmap.md#3'), []);
+  assert.deepEqual(codes(r, 'roadmap.md#4'), ['invalid:8']);
+  assert.deepEqual(codes(r, 'roadmap.md#5'), ['invalid:10']);
+  // Item 1 conflicts, so item 6 is not scheduled after it.
+  assert.ok(!r.groups.flat().includes('roadmap.md#6'));
+});
+
+test('native metadata of a linked feature reaches its roadmap item, readable or not', () => {
+  const r = read({
+    'roadmap.md': '### 1 — A [status: done]\n- Spec dir: openspec/changes/x\n### 2 — B [status: planned]\n- Depends on: 1',
+    'openspec/changes/x/proposal.md': '# Proposal',
+    'openspec/changes/x/.openspec.yaml': 'schema: spec-driven',
+  });
+  assert.equal(by(r, 'openspec/changes/x'), undefined, 'no orphan unit for the change');
+  const item = by(r, 'roadmap.md#1');
+  assert.deepEqual(item.artifacts?.map((a) => a.id + ':' + a.status), ['proposal:done', 'specs:ready', 'design:ready', 'tasks:blocked']);
+  assert.ok(item.issues.some((i) => i.code === 'not-observed'));
+  assert.equal(by(r, 'roadmap.md#2').review, 'review');
+  assert.deepEqual(r.groups, []);
+  const unreadable = read({
+    'roadmap.md': '### 1 — A [status: done]\n- Spec dir: openspec/changes/x',
+    'openspec/changes/x/proposal.md': '# Proposal',
+    'openspec/changes/x/.openspec.yaml': 'schema: [',
+  });
+  assert.deepEqual(codes(unreadable, 'roadmap.md#1'), ['invalid:1']);
 });
