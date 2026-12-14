@@ -1,11 +1,11 @@
 import { t, type MessageKey } from '../core/i18n.js';
 import { useState } from 'react';
 import { analyze } from '../core/analyze.js';
-import { inFeatureScope, isSpecCandidate } from '../core/artifacts.js';
-import { addDecisions, cleanText, normalizeState, planningBlocks, planningReport, STATES, type Source, type StatusReportV1, type View } from '../core/planning.js';
+import { contentHash, inFeatureScope, isSpecCandidate } from '../core/artifacts.js';
+import { addDecisions, cleanText, planningBlocks, planningReport, type ActionSources, type Source, type StatusReportV1, type View } from '../core/planning.js';
 import { nativeInventory } from '../core/planning-native.js';
 import { localSchema } from '../core/open-planning.js';
-import type { Artifact, ArtifactSet, Language, PlanningUnit } from '../core/types.js';
+import type { Artifact, ArtifactSet, Language } from '../core/types.js';
 import { api } from './api.js';
 
 const VIEWS: [View, MessageKey, MessageKey][] = [
@@ -14,21 +14,10 @@ const VIEWS: [View, MessageKey, MessageKey][] = [
   ['impact', 'ui.planning.impact', 'ui.planning.impactPurpose'],
 ];
 
-function onlyPrerequisite(unit: PlanningUnit): Source | undefined {
-  const links = unit.links.filter(link => link.kind === 'requires');
-  return links.length === 1 ? links[0] : undefined;
-}
-
-function actionSource(unit: PlanningUnit): Source | undefined {
-  switch (unit.next) {
-    case 'clarify': return unit.issues.find(issue => issue.code === 'decision' || issue.code === 'question');
-    case 'reconcile': return unit.issues[0];
-    case 'resolve-dependency': return unit.states.find(state => STATES.stopped.has(normalizeState(state.value)))
-      ?? onlyPrerequisite(unit)
-      ?? unit.evidence[0];
-    case 'refine': return unit.evidence[0];
-    default: return undefined;
-  }
+interface DiskPlanning {
+  report: StatusReportV1;
+  actionSources: [string, Source[]][];
+  artifactHashes: [string, string][];
 }
 
 export function Planning({
@@ -48,10 +37,11 @@ export function Planning({
   language: Language;
   select: (path: string, line: number) => void;
 }) {
-  const [result, setResult] = useState<{ input: ArtifactSet; report: StatusReportV1 }>();
+  const [result, setResult] = useState<{ input: ArtifactSet; disk: boolean; report: StatusReportV1; actions: ActionSources; stale: Set<string> }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const report = result?.input === set ? result.report : undefined;
+  const current = result?.input === set && result.disk === disk ? result : undefined;
+  const report = current?.report;
   async function load(view: View) {
     if (busy) return;
     setError('');
@@ -62,16 +52,28 @@ export function Planning({
       if (feature) params.set('feature', feature);
       if (changed) params.set('changed', '1');
       let data: StatusReportV1;
-      if (disk) data = await api<StatusReportV1>('planning?' + params);
-      else {
+      let actions: ActionSources;
+      const stale = new Set<string>();
+      if (disk) {
+        params.set('evidence', '1');
+        const loaded = await api<DiskPlanning>('planning?' + params);
+        data = loaded.report;
+        actions = new Map(loaded.actionSources);
+        const hashes = new Map(loaded.artifactHashes);
+        for (const { path, content } of set.artifacts) {
+          const hash = hashes.get(path);
+          if (!hash || hash !== await contentHash(content)) stale.add(path);
+        }
+      } else {
+        actions = new Map();
         const metadata = feature ? extras.filter(a => inFeatureScope(a, feature) || localSchema.test(a.path)) : extras;
         const units = nativeInventory([...set.artifacts, ...metadata]);
         // Decisions come from specification documents only, as readPlanning reads them on the server.
         const documents = set.artifacts.filter((a) => isSpecCandidate(a.path, true));
         if (documents.length) addDecisions(units, (await analyze({ ...set, artifacts: documents })).decisions);
-        data = planningReport(units, view);
+        data = planningReport(units, view, undefined, undefined, actions);
       }
-      setResult({ input: set, report: data });
+      setResult({ input: set, disk, report: data, actions, stale });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -89,13 +91,15 @@ export function Planning({
 
   function sourceControl({ path, line }: Source) {
     const location = cleanText(path) + ':' + line;
-    return available.has(path) ? (
+    return available.has(path) && !current?.stale.has(path) ? (
       <button type="button" className="planning-source"
         aria-label={t(language, 'ui.planning.open', { path: cleanText(path), line })}
         onClick={() => select(path, line)}>
         {location}
       </button>
-    ) : <span className="planning-citation">{location}</span>;
+    ) : <span className="planning-citation">
+      {location}{available.has(path) && current?.stale.has(path) && <> · {t(language, 'ui.planning.revisionMismatch')}</>}
+    </span>;
   }
 
   return (
@@ -137,19 +141,22 @@ export function Planning({
             <ul className="planning-units">
               {blocks.units.map((block) => {
                 const unit = units.get(block.id)!;
-                const action = actionSource(unit);
+                const actions = current?.actions.get(unit.id) ?? [];
+                // Multiple prerequisites can be cited at the same line.
+                const actionLines = new Map(actions.map(source => [JSON.stringify([source.path, source.line]), source]));
+                const actionPaths = new Set(actions.map(source => source.path));
                 // The action cites its own line. The remaining buttons open the first citation in each document.
                 const cited = [...unit.evidence, ...unit.states, ...unit.tasks, ...unit.links, ...unit.issues, ...(unit.trackers ?? []), ...(unit.artifacts ?? [])];
                 const sources = new Map<string, Source>();
                 for (const source of cited)
-                  if (available.has(source.path) && source.path !== action?.path && !sources.has(source.path)) sources.set(source.path, source);
+                  if (available.has(source.path) && !actionPaths.has(source.path) && !sources.has(source.path)) sources.set(source.path, source);
                 return (
                   <li key={block.id}>
                     <h3>{block.lines[0]}</h3>
-                    {action && (
+                    {unit.next && (
                       <div className="planning-next">
-                        <strong>{t(language, 'ui.planning.next', { action: t(language, `planning.label.${unit.next!}`) })}</strong>
-                        {sourceControl(action)}
+                        <strong>{t(language, 'ui.planning.next', { action: t(language, `planning.label.${unit.next}`) })}</strong>
+                        {[...actionLines].map(([key, source]) => <span key={key}>{sourceControl(source)}</span>)}
                       </div>
                     )}
                     <pre>{block.lines.slice(1).join('\n')}</pre>

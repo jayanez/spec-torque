@@ -1,7 +1,7 @@
 import { localSchema, schemaPath } from '../core/open-planning.js';
 import { analyze } from '../core/analyze.js';
-import { classifyArtifact, isSpecCandidate } from '../core/artifacts.js';
-import { addDecisions, isPlanningFile, planningReport, type View } from '../core/planning.js';
+import { classifyArtifact, contentHash, isSpecCandidate } from '../core/artifacts.js';
+import { addDecisions, isPlanningFile, planningReport, type PlanningEvidence, type View } from '../core/planning.js';
 import { jsonLines, object, parseYaml } from '../core/planning-format.js';
 import { isPlanningExtraPath, nativeInventory } from '../core/planning-native.js';
 import type { Artifact, StatusReportV1 } from '../core/types.js';
@@ -25,7 +25,7 @@ export interface PlanningOptions {
  * every surface accepts the same scopes. Impact with `changed` starts from the changes since the base and lists the
  * changed and affected units, dependants in other features included.
  */
-export async function readPlanning(root: string, view: View, options: PlanningOptions = {}) {
+export async function readPlanning(root: string, view: View, options: PlanningOptions = {}, evidence?: PlanningEvidence) {
   if (view !== 'impact' && options.base !== undefined && !options.changed) throw Error('A base revision requires changed.');
   if (view === 'impact' && !options.base) throw Error('impact requires --base <revision>.');
   const index = await indexWorkspace(root, null, isPlanningExtraPath);
@@ -113,7 +113,11 @@ export async function readPlanning(root: string, view: View, options: PlanningOp
   if (scope.paths?.length) chosen.paths = scope.paths;
   if (scope.changed) chosen.changed = true;
   if (request.base) chosen.base = request.base;
-  const report = planningReport(units, view, changes, changedPaths);
+  const report = planningReport(units, view, changes, changedPaths, evidence?.actionSources);
+  if (evidence) {
+    // Hash the same bytes whose citations were calculated, even if a file changes after the read.
+    for (const artifact of artifacts) evidence.artifactHashes.set(artifact.path, await contentHash(artifact.content));
+  }
   if (impactOfChanges) {
     const shown = new Set(report.affected.map((a) => a.id));
     report.units = report.units.filter((u) => shown.has(u.id));

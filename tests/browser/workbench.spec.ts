@@ -1627,7 +1627,47 @@ for (const es of [false, true]) {
     await expect(roadmap).toHaveAttribute('aria-pressed', 'true');
     await expect(report).toContainText(say('ui.planning.noDependencies'));
     await expect(report.getByRole('heading', { name: say('ui.planning.dependencyOrder') })).toHaveCount(0);
+    const edited = '# Inserted local line\n' + await editor.inputValue();
+    await editor.fill(edited);
+    await status.click();
+    await expect(action.getByText('booking/spec.md:5', { exact: false })).toBeVisible();
+    await expect(action.getByText(say('ui.planning.revisionMismatch'), { exact: false })).toBeVisible();
+    await expect(citation).toHaveCount(0);
+    await expect(editor).toHaveValue(edited);
     expect((await new AxeBuilder({ page }).include('.planning').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+  });
+}
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language.toUpperCase()} planning cites the blocking declarations and shows the default next step`, async ({ page, workspace }) => {
+    const say = (key: Parameters<typeof t>[1], params?: Record<string, string | number>) => t(language, key, params);
+    await writeFeature(workspace.root, 'specs/001-booking',
+      '# Booking\nDepends on: specs/002-inventory\nDepends on: specs/003-payment\nDepends on: specs/004-unknown\n');
+    await writeFeature(workspace.root, 'specs/002-inventory', 'Status: planned\n');
+    await writeFeature(workspace.root, 'specs/003-payment', 'Status: blocked\n');
+    await writeFeature(workspace.root, 'specs/004-unknown', '# Unknown status\n');
+    const tickets = '_bmad-output/epic-review/tickets';
+    await mkdir(join(workspace.root, tickets), { recursive: true });
+    await writeFile(join(workspace.root, tickets, 'tickets.toml'), '[[entry]]\nid = 1\ntitle = "Review"\nafter = []\n');
+    await writeFile(join(workspace.root, tickets, 'story-review.md'), '---\nid: 1\nrefined: false\n---\n');
+
+    await page.goto(`${workspace.url}/?lang=${language}`);
+    const path = 'specs/001-booking/spec.md';
+    await expect(page.getByTitle(path)).toBeVisible();
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    await section.getByRole('button', { name: say('ui.planning.status'), exact: true }).click();
+    const action = section.locator('.planning-units li').filter({ has: page.getByRole('heading', { name: /specs\/001-booking/ }) }).locator('.planning-next');
+    await expect(action).toContainText(say('ui.planning.next', { action: say('planning.label.resolve-dependency') }));
+    await expect(action.getByRole('button')).toHaveText([path + ':2', path + ':3']);
+    await action.getByRole('button', { name: say('ui.planning.open', { path, line: 3 }) }).click();
+    const editor = page.getByRole('textbox', { name: say('ui.app.editor') });
+    await expect(editor).toBeFocused();
+    expect(await editor.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd)))
+      .toBe('Depends on: specs/003-payment');
+    const refine = section.locator('.planning-next').filter({ hasText: say('ui.planning.next', { action: say('planning.label.refine') }) });
+    await expect(refine).toContainText(tickets + '/story-review.md:3');
+    await expect(section.locator('.planning-next').filter({ hasText: say('ui.planning.next', { action: say('planning.label.review-evidence') }) }).first()).toBeVisible();
   });
 }
 

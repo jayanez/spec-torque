@@ -1,3 +1,4 @@
+import type { PlanningEvidence } from '../core/planning.js';
 import { readPlanning } from './planning.js';
 import { PRODUCT_VERSION } from '../version.js';
 import { createServer, type IncomingMessage } from 'node:http';
@@ -82,7 +83,10 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
           checkScopeRequest({feature, changed: changedOnly});
           // Impact compares with the session base, or HEAD; the scope rules are readPlanning's, as in the CLI and MCP.
           const base = view === 'impact' ? preselected.base ?? 'HEAD' : changedOnly ? preselected.base : undefined;
-          send(200, await readPlanning(root, view, { feature, changed: changedOnly, base }));
+          const evidence: PlanningEvidence | undefined = url.searchParams.get('evidence') === '1'
+            ? { actionSources: new Map(), artifactHashes: new Map() } : undefined;
+          const report = await readPlanning(root, view, { feature, changed: changedOnly, base }, evidence);
+          send(200, evidence ? { report, actionSources: [...evidence.actionSources], artifactHashes: [...evidence.artifactHashes] } : report);
           return;
         }
         if (req.method === 'GET' && url.pathname === '/api/features') {
