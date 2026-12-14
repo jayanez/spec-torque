@@ -368,7 +368,8 @@ export function planningReport(
     if (values.size === 1 && values.has('done')) {
       const open = u.tasks.find((t) => !t.checked);
       if (open) issue(u, 'open-tasks', open);
-      else if (!u.issues.length) complete.add(u.id);
+      // Provisional: any problem found on the unit, here or below, removes it again.
+      else complete.add(u.id);
     }
     for (const link of u.links) {
       if (link.kind === 'covers' || link.kind === 'artifact') continue;

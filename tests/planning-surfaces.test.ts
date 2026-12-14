@@ -45,7 +45,7 @@ test('CLI planning reports print JSON that meets the contract, or text in Englis
     json.units.map((u) => u.id + ':' + u.review),
     ['a:unknown', 'b:blocked'],
   );
-  assert.match((await cli(root, 'roadmap', root)).stdout, /^Document status · /);
+  assert.match((await cli(root, 'roadmap', root)).stdout, /^Document status · [^]*\n {2}depends on → a · b\/spec\.md:1$/m);
   assert.match((await cli(root, 'roadmap', root, '--language', 'es')).stdout, /^Estado documental · [^]*depende de → a/m);
 });
 
