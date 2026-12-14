@@ -104,6 +104,7 @@ npm run verify:codex-package
 npm run package:codex-skills
 npm run verify:codex-skills
 npm run package:pi
+npm run package:speckit
 node scripts/package-vscode.mjs
 VERSION="$(node -p "require('./package.json').version")"
 mkdir -p "$OUT"

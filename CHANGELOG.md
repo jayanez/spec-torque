@@ -3,7 +3,8 @@
 ## 0.5.0 — Unreleased
 
 - Added local status, roadmap and impact reports, the read-only `spectorque_status` MCP tool and a planning section in the shared workbench. See [coverage and limitations](docs/planning.md).
-- Added a local Spec Kit extension package and opt-in comparison with exported issues. Engine and EPIC rubric versions are unchanged.
+- Added a local Spec Kit extension package, attached to the GitHub release as `spectorque-speckit-<version>.zip`, and opt-in comparison with exported issues. Engine and EPIC rubric versions are unchanged.
+- The workbench explains a scope refusal (no git work tree, an unusable base, an unknown feature, a scope too large) in the interface language, with the server's text as the detail; English shows the server text as before.
 - `status`, `roadmap` and `impact` take one of `--feature`, `--path` or `--changed`, plus `--issues`, `--language en|es` and `--json`; impact also needs `--base` and, with `--changed`, lists the units changed since it and their dependants in any feature. They exit 2 when no report can be produced. CLI, MCP and the workbench server share these scope rules through `readPlanning`.
 - The report is the `StatusReportV1` contract (schema 1.0) in `src/core/types.ts`, with the runtime schema `statusReportSchema` and labels for its codes in `src/locales`. Every signal and problem cites a document and a line.
 - Planning reads Spec Kitty events and snapshots, BMAD 7.2 ticket trees and stories, OpenSpec change metadata and project-local OpenSpec 1 schemas, with English and Spanish status words weighted alike. The workbench reads loaded documents with the same readers as the CLI.
