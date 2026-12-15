@@ -35,6 +35,8 @@ SpecTorque 0.5.0 es la versión **estable** actual: `latest` en npm, el canal es
 
 **Dónde está publicado:** [npm](https://www.npmjs.com/package/spectorque) (los cinco paquetes), [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), el registro MCP, los catálogos de Claude Code y Codex de este repositorio y la [release 0.5.0 de GitHub](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0). Pi ya tiene una [ficha para el paquete](https://pi.dev/packages/pi-spectorque). La ficha de la galería pública de ThinkRail está pendiente.
 
+**Spec Kit:** la release de GitHub incluye `spectorque-speckit-0.5.0.zip`, una extensión local para revisar un proyecto de Spec Kit con tu agente. Instalación y estado en su [guía](../integrations/speckit/README.md#instalación-local).
+
 Los recursos de cada versión para instalaciones sin conexión y la política de versiones están en [releases](releases.md). Desde el código fuente, con Node.js 22.20 o superior, ejecuta `npm ci --ignore-scripts` y `npm run build`, después `node dist/cli.js serve --root /ruta/absoluta/a/tu/proyecto`, y abre la dirección local mostrada.
 
 ## Uso
