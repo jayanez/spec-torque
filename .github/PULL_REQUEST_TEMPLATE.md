@@ -7,7 +7,7 @@ Validation: commands, results, platform and native host version where relevant. 
 - [ ] `npm ci --ignore-scripts` and `npm run check` pass; results summarized above.
 - [ ] Platform, Node version and, for host changes, the exact native client version are stated.
 - [ ] CI, browser, installed-client, manual and participant observations are kept separate.
-- [ ] Release pull requests only: candidate comment, dry run and `SHA256SUMS` linked ([release runbook](https://github.com/jayanez/spec-torque/blob/develop/docs/release-runbook.md)).
+- [ ] Release pull requests only: candidate comment and `SHA256SUMS` linked, and the `release.yml` dry run if one was run ([release runbook](https://github.com/jayanez/spec-torque/blob/develop/docs/release-runbook.md)).
 
 ## Independent review
 
