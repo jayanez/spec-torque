@@ -182,7 +182,7 @@ Sin esa variable usa tu perfil de Claude y acepta los diálogos de confianza, y
 Claude Code puede conservar en `~/.claude.json` (`projects`) entradas de los
 workspaces temporales ya borrados.
 También comprueba que el host conecta el servidor MCP del plugin y lista las tres
-skills, y llama a las siete herramientas MCP en EN/ES sin escribir archivos. El uso
+skills, y llama a las ocho herramientas MCP en EN/ES sin escribir archivos. El uso
 por Claude (skill `spec-review` y herramientas MCP) se comprueba aparte con un
 turno de modelo por idioma; consulta la guía de cualificación.
 En CI, el workflow `qualify-claude.yml` ejecuta `qualify:claude` en macOS (arm64 y

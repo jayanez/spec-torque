@@ -66,7 +66,11 @@ test('README version badges match the product, engine and rubric', () => {
   assert.ok(readme.includes(`badge/engine-${ENGINE_VERSION}-`), 'engine badge');
   assert.ok(readme.includes(`badge/rubric-${RUBRIC_VERSION.replaceAll('-', '--')}-`), 'rubric badge');
   assert.ok(readFileSync('docs/rubric.md', 'utf8').includes(`Rubric \`${RUBRIC_VERSION}\`, used by engine ${ENGINE_VERSION}`), 'rubric reference');
-  assert.match(readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/u).find(l => l.startsWith('## '))!, new RegExp(`^## ${version.replaceAll('.', '\\.')} — \\d{4}-\\d{2}-\\d{2}$`, 'u'), 'the newest changelog section is the product version and is dated');
+  // The newest section names the product version; it stays `Unreleased` on develop until the release
+  // commit dates it (release.yml refuses to publish an undated section).
+  const newest = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/u).find(l => l.startsWith('## '));
+  assert.ok(newest, 'CHANGELOG.md has a ## section');
+  assert.match(newest, new RegExp(`^## ${version.replaceAll('.', '\\.')} — (\\d{4}-\\d{2}-\\d{2}|Unreleased)$`, 'u'), 'the newest changelog section is the product version');
 });
 
 test('documented --min examples can pass: they are at or below the reachable maximum (#125)', () => {
