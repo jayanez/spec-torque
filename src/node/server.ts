@@ -59,6 +59,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
   const token = randomBytes(32).toString('hex');
   const builtWeb = new URL('../web-dist/', import.meta.url);
   const webRoot = resolve(fileURLToPath(existsSync(new URL('index.html', builtWeb)) ? builtWeb : new URL('../../web-dist/', import.meta.url)));
+  const index = resolve(webRoot, 'index.html');
   const undo = new Map<string, { path: string; before: string; afterHash: string }>();
   const server = createServer(async (req, res) => {
     const port = (server.address() as { port: number } | null)?.port ?? requestedPort;
@@ -170,7 +171,10 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       const target = resolve(webRoot, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
       const rel = relative(webRoot, target);
       if (rel.startsWith('..') || isAbsolute(rel)) { send(403, { error: 'Invalid asset path.' }); return; }
-      const content = await readFile(target);
+      const file = await readFile(target);
+      // The page names the language a host asked for (?lang=, #166) before any script runs, as the workbench will; a host
+      // that reads the document language as the frame loads must not see English first.
+      const content = target === index ? file.toString('utf8').replace('<html lang="en">', `<html lang="${url.searchParams.get('lang') === 'es' ? 'es' : 'en'}">`) : file;
       res.writeHead(200, { 'Content-Type': mime[extname(target)] ?? 'application/octet-stream' });
       res.end(req.method === 'HEAD' ? undefined : content);
     } catch (error) {
