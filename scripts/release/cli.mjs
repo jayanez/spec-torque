@@ -32,3 +32,6 @@ export const run = (command, args, options = {}) =>
 export const VERSION_PATTERN = /^\d+\.\d+\.\d+$/u;
 export const REPOSITORY = 'jayanez/spec-torque';
 export const NPM_PACKAGES = ['spectorque', 'spectorque-claude', 'spectorque-codex', 'opencode-spectorque', 'pi-spectorque'];
+
+/** Escapes every regular-expression metacharacter, so a value from the command line or a file matches literally. */
+export const escapeRegExp = text => String(text).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');

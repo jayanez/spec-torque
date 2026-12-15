@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { isMain, NPM_PACKAGES, parseArgs, REPOSITORY, VERSION_PATTERN } from './cli.mjs';
+import { escapeRegExp, isMain, NPM_PACKAGES, parseArgs, REPOSITORY, VERSION_PATTERN } from './cli.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 export const MEASUREMENTS = 'docs/listing-search-measurements.md';
@@ -140,7 +140,7 @@ export function writeRows(markdown, rows, version) {
     const text = `| ${surface} | ${cells.join(' | ')} |`;
     const indexes = lines.map((line, i) => (line.startsWith(`| ${surface} |`) ? i : -1)).filter(i => i >= 0);
     if (!indexes.length) throw new Error(`${MEASUREMENTS} has no "${surface}" row.`);
-    const same = indexes.find(i => new RegExp(`(^|[^\\d.])${version.replaceAll('.', '\\.')}([^\\d.]|$)`, 'u').test(lines[i]));
+    const same = indexes.find(i => new RegExp(`(^|[^\\d.])${escapeRegExp(version)}([^\\d.]|$)`, 'u').test(lines[i]));
     const pending = indexes.find(i => lines[i].split('|')[3]?.trim() === 'Pending');
     if (same !== undefined) lines[same] = text;
     else if (pending !== undefined) lines[pending] = text;

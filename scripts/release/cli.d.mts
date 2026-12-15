@@ -4,3 +4,4 @@ export function run(command: string, args: string[], options?: Record<string, un
 export const VERSION_PATTERN: RegExp;
 export const REPOSITORY: string;
 export const NPM_PACKAGES: string[];
+export function escapeRegExp(text: string): string;

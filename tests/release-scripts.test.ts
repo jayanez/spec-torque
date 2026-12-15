@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync, zipSync } from 'fflate';
 import { readArtifact, readTar } from '../scripts/release/archive.mjs';
-import { parseArgs } from '../scripts/release/cli.mjs';
+import { escapeRegExp, parseArgs } from '../scripts/release/cli.mjs';
 import { artifactKey, delta, isRuntimePath } from '../scripts/release/delta.mjs';
 import { dateChangelog, issueBody } from '../scripts/release/prepare.mjs';
 import { globToRegExp, loadSurfaces, planFor } from '../scripts/release/qualification-plan.mjs';
@@ -53,6 +53,8 @@ test('argument parsing separates flags, valued options and positionals', () => {
   assert.ok(flags.has('json'));
   assert.equal(values.date, '2027-01-02');
   assert.throws(() => parseArgs(['--date'], ['date']), /needs a value/u);
+  assert.ok(new RegExp(`^${escapeRegExp('0.6.0+(x)')}$`, 'u').test('0.6.0+(x)'));
+  assert.ok(!new RegExp(`^${escapeRegExp('0.6.0')}$`, 'u').test('0x6y0'), 'dots match only dots');
 });
 
 test('archives are read without extraction, tar and zip alike', async () => {

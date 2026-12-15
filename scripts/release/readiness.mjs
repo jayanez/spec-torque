@@ -5,7 +5,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { productVersion, readTarget, RELEASED_TARGETS, releasedVersion, VERSION_TARGETS } from '../versions.mjs';
-import { isMain, parseArgs, REPOSITORY, run } from './cli.mjs';
+import { escapeRegExp, isMain, parseArgs, REPOSITORY, run } from './cli.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const PINNED = new RegExp(`https://raw\\.githubusercontent\\.com/${REPOSITORY.replace('/', '\\/')}/([0-9a-f]{40})/([^)\\s"'>]+)`, 'gu');
@@ -48,7 +48,7 @@ export function evaluate({ version, readme, changelog, compatibility, today, rel
     whatsNew ? `README heading is "${whatsNew}"; expected "## What's new in ${version}".` : 'README has no "## What\'s new in" section.');
 
   const heading = lines(changelog).find(line => line.startsWith('## '));
-  const dated = heading && new RegExp(`^## ${version.replaceAll('.', '\\.')} — (\\d{4}-\\d{2}-\\d{2})$`, 'u').exec(heading);
+  const dated = heading && new RegExp(`^## ${escapeRegExp(version)} — (\\d{4}-\\d{2}-\\d{2})$`, 'u').exec(heading);
   add('changelog-dated', 'error', Boolean(dated) && dated[1] <= today,
     dated ? (dated[1] <= today ? `CHANGELOG ${version} is dated ${dated[1]} (freeze date).` : `CHANGELOG date ${dated[1]} is in the future.`)
       : `The newest CHANGELOG section is "${heading ?? 'missing'}"; expected "## ${version} — YYYY-MM-DD".`);

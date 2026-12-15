@@ -6,7 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { changedSince, loadSurfaces, planFor, toMarkdown as planMarkdown } from './qualification-plan.mjs';
 import { evaluate, gather, latestTag } from './readiness.mjs';
-import { isMain, parseArgs, REPOSITORY, run, VERSION_PATTERN } from './cli.mjs';
+import { escapeRegExp, isMain, parseArgs, REPOSITORY, run, VERSION_PATTERN } from './cli.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const git = (...args) => run('git', args, { cwd: root });
@@ -14,7 +14,7 @@ const IDENTITY = { name: 'jayanez', email: '7823750+jayanez@users.noreply.github
 
 /** Dates the version's undated CHANGELOG heading (`## x.y.z — Unreleased` or `## x.y.z`). */
 export function dateChangelog(text, version, date) {
-  const heading = new RegExp(`^## ${version.replaceAll('.', '\\.')}(?: — Unreleased)?(?=\\r?$)`, 'mu');
+  const heading = new RegExp(`^## ${escapeRegExp(version)}(?: — Unreleased)?(?=\\r?$)`, 'mu');
   if (!heading.test(text)) throw new Error(`CHANGELOG.md needs a "## ${version} — Unreleased" section to date.`);
   return text.replace(heading, `## ${version} — ${date}`);
 }
