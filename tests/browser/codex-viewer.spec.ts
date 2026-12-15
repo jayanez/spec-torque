@@ -81,6 +81,14 @@ for (const locale of ['en-US', 'es-ES']) test(`${locale} Codex viewer shows the 
     await expect(viewer.getByText(fix, { exact: true })).toBeVisible();
     await expect(viewer.getByText(message, { exact: true })).toBeVisible();
     if (es) expect(message).not.toBe(expected.findings[0].message);
+    // D3: the finding heading names its severity in the view's language.
+    expect(heading.endsWith(' · ' + expected.findings[0].severity)).toBe(!es);
+    // O2: the dimension names under the assessment details are in the view's language.
+    for (const dim of expected.dimensions) {
+      const name = local.title('dimension', dim.id, dim.title);
+      if (es) expect(name).not.toBe(dim.title);
+      await expect(viewer.locator('details li').filter({ hasText: new RegExp('^' + dim.id + ' ' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' · ') })).toHaveCount(1);
+    }
     // #134: an incomplete assessment states no reachable maximum in either language. The 002-b finding location
     // above proves this is 002-b's report, not the initial all-documents one.
     await expect(viewer.getByText(es ? /^Evaluación incompleta · / : /^Incomplete assessment · /)).toBeVisible();
