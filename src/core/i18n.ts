@@ -96,6 +96,15 @@ export function render(locale: Language, key: string, params: MessageParams = {}
 }
 
 /**
+ * The language a host asked the workbench to open in, `?lang=es` or `?lang=en` (#166); otherwise none. The server writes it
+ * into the page it serves and the workbench opens in it, so both read the query the same way.
+ */
+export function languageParam(search: string): Language | undefined {
+  const value = new URLSearchParams(search).get('lang');
+  return value === 'es' || value === 'en' ? value : undefined;
+}
+
+/**
  * The display language for a host's locale signal (#166): a BCP 47 tag (`es-MX`), a POSIX locale (`es_ES.UTF-8`) or a
  * language name, as Claude Code's free-text `language` setting holds it (`spanish`). Spanish when it names Spanish; anything else,
  * or nothing, is English, the default.

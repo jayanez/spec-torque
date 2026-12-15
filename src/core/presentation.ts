@@ -139,7 +139,7 @@ function build(locale: Language) {
     const finding = a.findings[index];
     if (!finding) return [];
     return [
-      text('findingHeading', { n: index + 1, total: a.findings.length, practice: finding.practiceId, severity: finding.severity }),
+      text('findingHeading', { n: index + 1, total: a.findings.length, practice: finding.practiceId, severity: severityName(finding.severity) }),
       ...(evidence ? [`${evidence.path}:${evidence.line}`] : []),
       findingText(finding),
       ...(evidence ? [text('evidence', { text: evidence.text })] : []),
@@ -162,6 +162,8 @@ function build(locale: Language) {
       return `${d.id.padEnd(3)} ${titles[i].padEnd(width)} ${d.score == null || score == null ? text('notAssessed') : `${dimensionBar(d.score, confirmed)} ${score}/3`}`;
     });
   }
+  /** A severity in this locale (the report's own words for it); one this build does not name keeps its stored value. */
+  const severityName = (value: string) => hasMessage(locale, `report.severity.${value}`) ? render(locale, `report.severity.${value}`) : value;
   const title = (kind: 'dimension' | 'practice', id: string, stored: string) => locale !== 'en' && hasMessage(locale, `${kind}.${id}`) ? label(locale, kind, id) : stored;
 
   return {
@@ -244,7 +246,7 @@ function build(locale: Language) {
       return [
         { value: 'all', label: `${LABELS.allFindings} (${a.findings.length})` },
         ...counts(f => f.practiceId).map(([practice, count]) => ({ value: 'p:' + practice, label: text('byPractice', { practice, count }) })),
-        ...counts(f => f.severity, (x, y) => rank(x) - rank(y)).map(([severity, count]) => ({ value: 's:' + severity, label: text('bySeverity', { severity, count }) })),
+        ...counts(f => f.severity, (x, y) => rank(x) - rank(y)).map(([severity, count]) => ({ value: 's:' + severity, label: text('bySeverity', { severity: severityName(severity), count }) })),
         ...counts(f => f.evidence[0]?.path).map(([path, count]) => ({ value: 'f:' + path, label: text('byFile', { path, count }) })),
       ];
     },
