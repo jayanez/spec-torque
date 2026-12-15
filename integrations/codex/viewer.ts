@@ -306,7 +306,7 @@ function draw(view: AssessmentView) {
   const dimensions = element('ul');
   for (const dim of result.dimensions) {
     const { score, confirmed } = messages().dimensionShare(dim, credit);
-    dimensions.append(element('li', dim.id + ' ' + dim.title + ' · ' + (dim.score == null || score == null ? label('Unknown', 'Desconocido') : dimensionBar(dim.score, confirmed) + ' ' + score + '/3 (' + messages().segmentsText(dim.score, confirmed) + ')')));
+    dimensions.append(element('li', dim.id + ' ' + messages().title('dimension', dim.id, dim.title) + ' · ' + (dim.score == null || score == null ? label('Unknown', 'Desconocido') : dimensionBar(dim.score, confirmed) + ' ' + score + '/3 (' + messages().segmentsText(dim.score, confirmed) + ')')));
   }
   overview.append(element('summary', label('Assessment details', 'Detalles de la evaluación')),
     dimensions, element('p', label('Revision ', 'Revisión ') + result.id), root);

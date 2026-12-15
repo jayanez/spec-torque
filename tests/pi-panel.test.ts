@@ -249,7 +249,7 @@ test('Pi panel: a Spanish system locale renders the engine text in Spanish; Engl
     assert.equal(picker.title, 'SpecTorque · Selecciona el alcance');
     assert.deepEqual(picker.options.slice(0, 2), ['Todos los documentos', 'Cambiado en esta rama']);
     assert.equal(findings.title, 'SpecTorque · Selecciona un hallazgo');
-    assert.match(findings.options[0], /^Hallazgo 1 de \d+ · E1\.2 · warning · specs\/002-feature\/spec\.md:3 · Expresión sin límite: «fast»\.$/);
+    assert.match(findings.options[0], /^Hallazgo 1 de \d+ · E1\.2 · aviso · specs\/002-feature\/spec\.md:3 · Expresión sin límite: «fast»\.$/);
     const widget = pi.widgets.at(-1)!;
     assert.match(widget[2], / hallazgos? · .* motor /);
     // #172: one segmented bar per dimension and the legend, the lines every host shows.

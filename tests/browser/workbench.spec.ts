@@ -232,6 +232,12 @@ for (const es of [false, true]) {
 test('the workbench opens in the language a host asks for with ?lang=es, and its toggle switches back', async ({ page, workspace }) => {
   await mkdir(join(workspace.root, 'specs', 'booking'), { recursive: true });
   await writeFile(join(workspace.root, 'specs', 'booking', 'spec.md'), 'FR-001: The system MUST be fast.\n');
+  // The served page already names the requested language, before any script runs, so a host that reads it
+  // as soon as the frame loads never sees English (O1, 0.5.0 requalification).
+  expect(await (await page.request.get(workspace.url + '/?lang=es')).text()).toContain('<html lang="es">');
+  expect(await (await page.request.get(workspace.url + '/index.html?lang=es')).text()).toContain('<html lang="es">');
+  expect(await (await page.request.get(workspace.url + '/?lang=fr')).text()).toContain('<html lang="en">');
+  expect(await (await page.request.get(workspace.url + '/')).text()).toContain('<html lang="en">');
   await page.goto(workspace.url + '/?lang=es');
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await expect(page.getByRole('button').filter({ hasText: 'Expresión sin límite: «fast».' })).toBeVisible();
