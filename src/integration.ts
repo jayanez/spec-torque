@@ -34,3 +34,6 @@ export { PRODUCT_VERSION } from './version.js';
 export type { ArtifactSet, Assessment, Evidence, Finding, Language } from './core/types.js';
 export type { Credit } from './core/confirmation.js';
 export { changedFeatures, indexWorkspace, resolveImplicitRoot, type WorkspaceIndex } from './node/scope.js';
+export { readPlanning } from './node/planning.js';
+export { planningText } from './core/planning.js';
+export type { StatusReportV1 } from './core/types.js';

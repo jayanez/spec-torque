@@ -1,3 +1,4 @@
+import { readPlanningEvidence } from './planning.js';
 import { PRODUCT_VERSION } from '../version.js';
 import { createServer, type IncomingMessage } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -8,9 +9,11 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { analyze } from '../core/analyze.js';
 import { createProposal, applyProposal } from '../core/refine.js';
-import { changedPaths, hasFeature, indexWorkspace, ScopeError } from './scope.js';
+import { changedPaths, defaultBase, hasFeature, indexWorkspace, ScopeError } from './scope.js';
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
+import { isPlanningView } from '../core/types.js';
+import { PlanningScopeError } from '../core/planning.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
 import { bindWorkspace } from './scoped-review.js';
@@ -42,7 +45,7 @@ export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
  */
 export function errorBody(error: unknown): { error: string; reason?: string } {
   const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
-  const reason = error instanceof ScopeError ? error.reason : error instanceof ArchiveError || error instanceof BuilderError || error instanceof ConfirmationError ? error.code : undefined;
+  const reason = error instanceof ScopeError || error instanceof PlanningScopeError ? error.reason : error instanceof ArchiveError || error instanceof BuilderError || error instanceof ConfirmationError ? error.code : undefined;
   return { error: message, ...(reason ? { reason } : {}) };
 }
 
@@ -73,6 +76,19 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       if (url.pathname === '/api/session' && req.method === 'GET') { send(200, { token, version: PRODUCT_VERSION }); return; }
       if (url.pathname.startsWith('/api/')) {
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
+        if (req.method === 'GET' && url.pathname === '/api/planning') {
+          const view = url.searchParams.get('view');
+          if (!isPlanningView(view)) throw Error('Unknown view.');
+          const feature = url.searchParams.get('feature') ?? undefined;
+          const changedOnly = url.searchParams.get('changed') === '1';
+          checkScopeRequest({feature, changed: changedOnly});
+          // Impact compares with the session base. A changed session without one uses the base its changed set counts
+          // from, so every view of the session agrees; otherwise HEAD. The scope rules are readPlanning's, as in the CLI and MCP.
+          const base = view === 'impact' ? preselected.base ?? (changed ? await defaultBase(root) : 'HEAD') : changedOnly ? preselected.base : undefined;
+          const { report, actionSources, artifactHashes } = await readPlanningEvidence(root, view, { feature, changed: changedOnly, base });
+          send(200, { report, actionSources: [...actionSources], artifactHashes: [...artifactHashes] });
+          return;
+        }
         if (req.method === 'GET' && url.pathname === '/api/features') {
           const index = await indexWorkspace(root);
           // A preselected feature that has since vanished stays named, so its read fails visibly instead of widening to the whole tree.

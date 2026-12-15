@@ -10,6 +10,7 @@ import type { BuilderAnswers } from '../src/core/types.js';
 import { z } from 'zod';
 import { errorBody } from '../src/node/server.js';
 import { ScopeError } from '../src/node/scope.js';
+import { PlanningScopeError } from '../src/core/planning.js';
 
 test('an interface error is kept as its key and rendered in the language of each render', () => {
   const message = errorMessage(new InterfaceError('ui.source.notMarkdown'));
@@ -33,6 +34,31 @@ test('server and engine text stays verbatim in every language', () => {
   const message = errorMessage(new Error('Source changed: this edit is stale.'));
   assert.deepEqual(message, { verbatim: 'Source changed: this edit is stale.' });
   assert.equal(errorText('es', message), 'Source changed: this edit is stale.');
+});
+
+// #266 D6: a scope refusal is explained in the viewer's language by its ScopeError reason; the server's
+// English text stays the detail, so English is unchanged and nothing the server named is lost.
+test('a server scope refusal is explained in the language of each render and keeps the server text', () => {
+  const server = 'A change report needs a git work tree.';
+  const reasons = ['git', 'base', 'limit', 'feature', 'config', 'depth', 'size', 'path'] as const satisfies readonly ScopeError['reason'][];
+  for (const reason of reasons) {
+    const message = errorMessage(new ApiError(server, reason));
+    assert.deepEqual(message, { key: `ui.scope.${reason}`, params: { detail: server } }, reason);
+    assert.equal(errorText('en', message), server, reason);
+    const spanish = errorText('es', message);
+    assert.ok(spanish.endsWith(server), reason);
+    assert.notEqual(spanish, server, reason);
+  }
+  assert.match(errorText('es', errorMessage(new ApiError(server, 'git'))), /^Git no pudo completar esta operación en este proyecto\./);
+  // A planning read over its limits is a 'limit' refusal too: in memory, and through the server's error body.
+  const limit = new PlanningScopeError();
+  assert.match(errorText('es', errorMessage(limit)), /^Este alcance tiene demasiados documentos/);
+  assert.equal(errorText('en', errorMessage(limit)), 'Planning scope too large.');
+  assert.deepEqual(errorBody(limit), { error: 'Planning scope too large.', reason: 'limit' });
+  // A refusal with no usable text names the generic failure instead of an empty detail.
+  assert.deepEqual(errorMessage(new ApiError('  ', 'git')), { key: 'ui.common.operationFailed' });
+  // A reason the workbench does not know, or an inherited property name, stays verbatim.
+  assert.deepEqual(errorMessage(new ApiError('Inherited name.', 'toString')), { verbatim: 'Inherited name.' });
 });
 
 test('an error without usable text names a generic failure instead of a blank banner', context => {

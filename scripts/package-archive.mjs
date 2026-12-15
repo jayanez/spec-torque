@@ -19,9 +19,16 @@ export async function packageArchive({ host, version, files, directories, normal
   return writeArchive(host, version, zip);
 }
 
+/**
+ * The one deterministic ZIP writer of every package: entries in the caller's order (packages choose theirs, and
+ * changing it would change qualified digests) with a fixed 2000-01-01 00:00 local timestamp.
+ * @param {Record<string, Uint8Array>} entries
+ */
+export const deterministicZip = entries => zipSync(entries, { mtime: new Date(2000, 0, 1) });
+
 export async function writeArchive(host, version, entries) {
   const archive = resolve('artifacts/spectorque-' + host + '-' + version + '.zip');
-  const bytes = zipSync(entries, { mtime: new Date(2000, 0, 1) });
+  const bytes = deterministicZip(entries);
   await mkdir(resolve('artifacts'), { recursive: true });
   await writeFile(archive, bytes);
   return { archive, sha256: createHash('sha256').update(bytes).digest('hex') };

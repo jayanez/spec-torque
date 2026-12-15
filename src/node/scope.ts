@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { byCodePoint, classifyArtifact, classifyPath, isFrameworkTemplate, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
-import type { ArtifactSet, DecisionConfig } from '../core/types.js';
+import { byCodePoint, classifyArtifact, classifyPath, excludedNames, excludedPath, isReadablePath, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
+import type { ArtifactSet, DecisionConfig, ScopeReason } from '../core/types.js';
 import { parseDecisionConfig } from '../core/decisions.js';
 
-/** Directory names never read as project input, in git and walk mode alike. */
-export const excludedNames = new Set(['.git', 'node_modules', 'dist', 'web-dist', 'coverage', '.venv', 'vendor', '.spec-torque', '.spectorque']);
+export { excludedPath } from '../core/artifacts.js';
+
 const MAX_DEPTH = 12;
 const MAX_VISITED = 25_000;
 const MAX_INDEXED = 25_000;
@@ -34,7 +34,7 @@ export interface WorkspaceIndex {
  * so hosts may show them.
  */
 export class ScopeError extends Error {
-  constructor(readonly reason: 'git' | 'base' | 'limit' | 'feature' | 'config' | 'depth' | 'size' | 'path', message: string, options?: ErrorOptions) { super(message, options); }
+  constructor(readonly reason: ScopeReason, message: string, options?: ErrorOptions) { super(message, options); }
 }
 
 /** Whether a feature ID names a selectable feature: one with an active (non-archived) specification, as every feature list shows. */
@@ -155,7 +155,6 @@ export async function loadScopeConfig(root: string): Promise<ScopeConfig> {
   return parseScopeConfig(raw);
 }
 
-export const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
 /**
  * Whether discovery indexes a path: a candidate name outside the fixed exclusions (framework templates are not
  * candidates). Paths are `/`-separated; a literal backslash in a name (possible in git on POSIX, impossible to check out
@@ -200,7 +199,7 @@ async function listWithWalk(root: string): Promise<string[]> {
 }
 
 /** Lists Markdown candidates inside the boundary and classifies them by path, without reading content. */
-export async function indexWorkspace(rootInput: string, focus: string | null = null): Promise<WorkspaceIndex> {
+export async function indexWorkspace(rootInput: string, focus: string | null = null, extra?: (path: string) => boolean): Promise<WorkspaceIndex> {
   const root = await realpath(resolve(rootInput));
   const config = await loadScopeConfig(root);
   const tree = await gitWorkTree(root);
@@ -209,8 +208,8 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   const mode: DiscoveryMode = tree && !ignored ? 'git' : 'walk';
   const listed = mode === 'git' ? await listWithGit(root, config) : await listWithWalk(root);
   const options = { specFolders: config.specFolders };
-  const candidates = listed.filter(path => isIndexedPath(path, options)).sort(byCodePoint);
-  const skipped = listed.filter(path => /\.md$/i.test(path) && !path.includes('\\') && !excludedPath(path) && !isFrameworkTemplate(path) && !isIndexedPath(path, options));
+  const candidates = listed.filter(path => isIndexedPath(path, options) || (extra && isReadablePath(path) && extra(path))).sort(byCodePoint);
+  const skipped = listed.filter(path => /\.md$/i.test(path) && isReadablePath(path) && !isIndexedPath(path, options));
   if (candidates.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
   const entries: PathClassification[] = [];
   for (const path of candidates) {
@@ -258,13 +257,14 @@ export async function pathsChangedSince(root: string, commit: string): Promise<s
  */
 export async function changedPaths(root: string, base?: string): Promise<string[]> {
   if (!await gitWorkTree(root)) throw new ScopeError('git', '--changed needs a git work tree.');
-  let target = base;
-  if (!target) {
-    const remoteHead = await git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).then(s => s.trim(), () => '');
-    if (!remoteHead) throw new ScopeError('base', 'No default upstream branch found. Name a base branch: --changed --base develop on the CLI, base in MCP tools, or /spectorque --changed develop in host commands.');
-    target = remoteHead;
-  }
-  return pathsChangedSince(root, await mergeBase(root, target));
+  return pathsChangedSince(root, await mergeBase(root, base || await defaultBase(root)));
+}
+
+/** The remote default branch (`origin/HEAD`) that `--changed` compares with when no base is named. */
+export async function defaultBase(root: string): Promise<string> {
+  const remoteHead = await git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).then(s => s.trim(), () => '');
+  if (!remoteHead) throw new ScopeError('base', 'No default upstream branch found. Name a base branch: --changed --base develop on the CLI, base in MCP tools, or /spectorque --changed develop in host commands.');
+  return remoteHead;
 }
 
 // ---- Change report (#130): the base side, read from git objects with the same hardening ----

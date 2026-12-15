@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { unzipSync, strFromU8 } from 'fflate';
 import { startServer, type Preselection } from '../../src/node/server.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
-import { badgeSvg, markdownReport } from '../../src/core/report.js';
+import { markdownReport } from '../../src/core/report.js';
 import { PRODUCT_VERSION } from '../../src/version.js';
 import { presentation } from '../../src/core/presentation.js';
 import { t } from '../../src/core/i18n.js';
@@ -130,7 +130,7 @@ for (const es of [false, true]) {
     });
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-    await page.locator('input[type=file]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
+    await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
     const trigger = page.getByRole('button').filter({ hasText: /(?:Unbounded wording|Expresión sin límite):.*(?:as needed|cuando sea necesario)/ });
     await trigger.focus();
     await page.keyboard.press('Enter');
@@ -173,7 +173,7 @@ for (const es of [false, true]) {
     await page.keyboard.press(tabKey);
     await expect(page.getByRole('button', { name: 'Switch to Spanish', exact: true })).toBeFocused();
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-    await page.locator('input[type=file]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
+    await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
     const finding = page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' });
     await expect(finding).toHaveCount(1);
     // Enter activates the finding and moves focus to the exact source line.
@@ -210,11 +210,10 @@ for (const es of [false, true]) {
     expect(report.practices).toHaveLength(40);
     expect(report.summary.score).toBeNull();
     expect(report.decisions[0]).toMatchObject({ path: 'spec.md', line: 3 });
-    for (const [name, contents] of [[es ? '↓ Informe' : '↓ Report', markdownReport(report)], [es ? '↓ Insignia' : '↓ Badge', badgeSvg(report)]]) {
-      const download = page.waitForEvent('download');
-      await page.getByRole('button', { name, exact: true }).click();
-      expect(await readFile(await (await download).path(), 'utf8')).toBe(contents);
-    }
+    const markdownDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: es ? '↓ Informe' : '↓ Report', exact: true }).click();
+    expect(await readFile(await (await markdownDownload).path(), 'utf8')).toBe(markdownReport(report));
+    await expect(page.getByRole('button', { name: es ? '↓ Insignia' : '↓ Badge', exact: true })).toHaveCount(0);
     const archiveDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Artifacts', exact: true }).click();
     const archive = unzipSync(await readFile(await (await archiveDownload).path()));
@@ -332,9 +331,9 @@ test('connection failure preserves drafts and empty workspace remains unknown', 
   await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('');
   await expect(page.getByText('0/10 dimensions assessed', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
   const source = 'FR-001: The system MUST be fast.';
-  await page.getByRole('textbox', { name: 'Specification text', exact: true }).fill(source);
+  await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill(source);
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.route('**/api/workspace', route => route.abort('failed'));
   await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
@@ -388,8 +387,8 @@ test('pending application excludes repeated writes and workspace mutations', asy
 
 test('late provider response cannot replace the newly selected document', async ({ page, workspace }) => {
   await page.goto(workspace.url);
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Specification text', exact: true }).fill('FR-001: The system MUST be fast.');
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill('FR-001: The system MUST be fast.');
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   await page.getByText('Model assistance', { exact: true }).click();
@@ -402,9 +401,9 @@ test('late provider response cannot replace the newly selected document', async 
     await route.fulfill({ json: { id: 'late', path: 'spec.md', line: 1, original: 'FR-001: The system MUST be fast.', replacement: 'LATE RESPONSE', baseHash: '0'.repeat(64), reason: 'test', source: 'provider' } });
   });
   await page.getByRole('button', { name: 'Request proposal', exact: true }).click();
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
   const next = 'FR-009: The service MUST be scalable.';
-  await page.getByRole('textbox', { name: 'Specification text', exact: true }).fill(next);
+  await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill(next);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
@@ -632,8 +631,8 @@ test('pasted text written before the workbench connects is not replaced', async 
   const reads: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/workspace')) reads.push(request.url()); });
   await page.goto(workspace.url);
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
-  const draft = page.getByRole('textbox', { name: 'Specification text', exact: true });
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
+  const draft = page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true });
   await draft.fill('FR-901: My pasted draft MUST stay.');
   const indexed = page.waitForResponse('**/api/features');
   release();
@@ -655,7 +654,7 @@ test('side panels collapse, resize from the keyboard and remember their state', 
   await collapse.click();
   const expand = page.getByRole('button', { name: 'Expand Artifacts', exact: true });
   await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('button', { name: 'Import files', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeHidden();
   const left = await page.locator('.source-panel').boundingBox();
   expect(left!.width).toBeLessThan(80);
   const resizer = page.getByRole('separator', { name: 'Resize Source text' });
@@ -689,7 +688,7 @@ test('side panels collapse, resize from the keyboard and remember their state', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Collapse Artifacts', exact: true }).click();
   await page.getByRole('button', { name: 'Expand Artifacts', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Import files', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Collapse Source text', exact: true }).click();
   await expect(editor).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Source text', exact: true })).toBeVisible();
@@ -726,7 +725,7 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await page.goto(workspace.url);
   await expect(page.getByText('Local workspace connected')).toBeAttached();
   // An error the interface raises is re-rendered in the new language, both ways.
-  await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
+  await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
   const alert = page.getByRole('alert');
   await expect(alert).toHaveText('Use Markdown files smaller than 1 MB.Dismiss');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
@@ -747,6 +746,15 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await expect(alert).toHaveText('Workspace read failed on the server.Dismiss');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(alert).toHaveText('Workspace read failed on the server.Cerrar');
+  // #266 D6: a scope refusal is explained in the interface language, the server text kept as the detail, both ways.
+  await page.unroute('**/api/workspace');
+  const invalid = 'Invalid .spectorque.json: root: expected an object';
+  await page.route('**/api/workspace', route => route.fulfill({ status: 400, json: { error: invalid, reason: 'config' } }));
+  await page.getByRole('button', { name: 'Recargar proyecto local', exact: true }).click();
+  await expect(alert).toHaveText(t('es', 'ui.scope.config', { detail: invalid }) + 'Cerrar');
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(alert).toHaveText(invalid + 'Dismiss');
+  await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(alert).toHaveCount(0);
   // A failure without usable server text, even a body that is not JSON, names a generic failure.
@@ -982,7 +990,9 @@ const englishChrome = async () => {
   const [en, es] = await Promise.all(['en', 'es'].map(async name => leaves(JSON.parse(await readFile(`src/locales/${name}.json`, 'utf8')))));
   // A message with placeholders matches as a pattern; it is English only if the Spanish pattern does not also match.
   const pattern = (text: string) => new RegExp('^' + text.split(/\{\{\s*\w+\s*\}\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?') + '$');
-  const messages = Object.entries(en).filter(([key, text]) => /^(?:ui|finding|reason|fix|presentation|clarify)\./.test(key) && key !== 'reason.not-applicable' && es[key] !== text).map(([key, text]) => [pattern(text), pattern(es[key])]);
+  // A message that is only placeholders (ui.scope.*: the server's text) has no English words to recognize.
+  const worded = (text: string) => /\p{L}/u.test(text.replace(/\{\{\s*\w+\s*\}\}/g, ''));
+  const messages = Object.entries(en).filter(([key, text]) => /^(?:ui|finding|reason|fix|presentation|clarify)\./.test(key) && key !== 'reason.not-applicable' && es[key] !== text && worded(text)).map(([key, text]) => [pattern(text), pattern(es[key])]);
   return (text: string) => /\{\{\s*\w+\s*\}\}/.test(text) || messages.some(([english, spanish]) => english.test(text) && !spanish.test(text));
 };
 // Every visible text node and labelling attribute outside document content (file text, evidence, engine findings).
@@ -1368,8 +1378,8 @@ test('pasted text replaces the large work tree empty state and is analyzed', asy
   await page.goto(workspace.url);
   await expect(emptyState(page)).toBeVisible();
   await expect(page.locator('.detail-panel .panel-header .pill')).toHaveText('Workspace');
-  await page.getByRole('button', { name: 'Paste text', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Specification text' }).fill('The system MUST be fast.\n');
+  await page.getByRole('button', { name: 'Review draft', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Paste the text you want to review' }).fill('The system MUST be fast.\n');
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await expect(overviewRegion(page)).toBeVisible();
   await expect(emptyState(page)).toHaveCount(0);
@@ -1472,5 +1482,317 @@ for (const es of [false, true]) {
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
     const small = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
     expect(small).toBe(true);
+  });
+}
+
+// Planning is read-only, operable from the keyboard alone, in EN and ES; each view shows its own content, a source
+// button opens the cited document, and a failed read leaves a visible error that the next read clears.
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} planning reads saved files by keyboard, per view, and recovers from a failed read`, async ({ page, workspace }) => {
+    const lang = es ? 'es' : 'en';
+    const say = (key: Parameters<typeof t>[1], params?: Record<string, string | number>) => t(lang, key, params);
+    const press = async (target: Locator) => { await target.focus(); await page.keyboard.press('Enter'); };
+    await mkdir(join(workspace.root, 'booking'), { recursive: true });
+    await writeFile(join(workspace.root, 'booking/spec.md'), '# Booking\n\nDepends on: none\n');
+    await writeFile(join(workspace.root, 'booking/tasks.md'), '- [x] Review\n- [ ] Verify\n');
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    const section = page.locator('.planning');
+    await press(section.locator('summary'));
+    await expect(section.getByRole('heading', { name: say('ui.planning.title') })).toBeVisible();
+    await expect(section.getByText(say('ui.planning.disk'))).toBeVisible();
+    const report = section.locator('.planning-report');
+    const level = say('planning.level', { level: 1, units: 'booking' });
+    const roadmap = section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true });
+    await press(roadmap);
+    await expect(roadmap).toHaveAttribute('aria-pressed', 'true');
+    await expect(report).toContainText(level);
+    await expect(report.getByRole('listitem')).toHaveCount(1);
+    // Only a short summary is announced; the report is not a live region.
+    await expect(section.locator('[aria-live="polite"]')).toHaveText(say('ui.planning.loaded', { view: say('ui.planning.roadmap'), count: 1 }));
+    await expect(report).not.toHaveAttribute('aria-live');
+    await expect(report.locator('pre').first()).toContainText(say('planning.checked', { checked: '1/2' }));
+    const status = section.getByRole('button', { name: say('ui.planning.status'), exact: true });
+    await press(status);
+    await expect(status).toHaveAttribute('aria-pressed', 'true');
+    await expect(report).toContainText(say('planning.header'));
+    await expect(report).not.toContainText(level);
+    await press(section.getByRole('button', { name: say('ui.planning.open', { path: 'booking/tasks.md', line: 1 }) }));
+    await expect(page.locator('.editor-panel .fine').first()).toHaveText('booking/tasks.md');
+    // The work tree is not a git repository, so impact fails visibly; the next read clears the error.
+    await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
+    // #266 D6: the refusal is explained in the interface language, with the server's text as the detail.
+    const detail = 'A change report needs a git work tree.';
+    await expect(section.getByRole('alert')).toHaveText(say('ui.scope.git', { detail }));
+    // The alert keeps the refusal, not its text, so it follows a language switch and back.
+    await page.getByRole('button', { name: es ? 'Cambiar a inglés' : 'Switch to Spanish', exact: true }).click();
+    await expect(section.getByRole('alert')).toHaveText(t(es ? 'en' : 'es', 'ui.scope.git', { detail }));
+    await page.getByRole('button', { name: es ? 'Switch to Spanish' : 'Cambiar a inglés', exact: true }).click();
+    await expect(section.getByRole('alert')).toHaveText(say('ui.scope.git', { detail }));
+    await expect(report).toHaveAttribute('aria-busy', 'false');
+    // The error belongs to the source it was read from: reloading the workspace hides it.
+    await page.getByRole('button', { name: say('ui.source.reload'), exact: true }).click();
+    await expect(section.getByRole('alert')).toHaveCount(0);
+    await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
+    await expect(section.getByRole('alert')).toBeVisible();
+    await press(status);
+    await expect(section.getByRole('alert')).toHaveCount(0);
+    await expect(report).toContainText(say('planning.header'));
+    expect((await new AxeBuilder({ page }).include('.planning').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+  });
+}
+
+for (const language of ['en', 'es'] as const) {
+  const say = (key: Parameters<typeof t>[1]) => t(language, key);
+
+  test(`${language.toUpperCase()} folder import accepts a metadata-only BMAD project`, async ({ page, workspace }, testInfo) => {
+    const dir = testInfo.outputPath('bmad');
+    const { bmad }: { bmad: Record<string, string> } = JSON.parse(
+      await readFile(new URL('../fixtures/planning/projects.json', import.meta.url), 'utf8'),
+    );
+    for (const [path, content] of Object.entries(bmad)) {
+      await mkdir(join(dir, path, '..'), { recursive: true });
+      await writeFile(join(dir, path), content);
+    }
+
+    await page.goto(`${workspace.url}/?lang=${language}`);
+    await expect(page.getByRole('button', { name: say('ui.source.reload'), exact: true })).toBeVisible();
+    await page.locator('input[webkitdirectory]').setInputFiles(dir);
+    await expect(page.locator('.file-heading strong')).toHaveText(t(language, 'ui.source.files', { count: 0 }));
+    await expect(page.getByRole('button', { name: say('ui.app.saveNew'), exact: true })).toHaveCount(0);
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    const report = section.locator('.planning-report');
+    await section.getByRole('button', { name: say('ui.planning.status'), exact: true }).click();
+    await expect(report).toContainText('Booking');
+    await section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true }).click();
+    await expect(report).toContainText('Reserve seat');
+    await expect(report).toContainText('Verify cancellation');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    const exported = page.waitForEvent('download');
+    await page.getByRole('button', { name: '↓ JSON', exact: true }).click();
+    const assessment = JSON.parse(await readFile(await (await exported).path(), 'utf8'));
+    expect(assessment.artifacts).toEqual([]);
+    expect(assessment.summary.score).toBeNull();
+  });
+
+  test(`${language.toUpperCase()} folder import takes priority over a pending startup workspace read`, async ({ page, workspace }, testInfo) => {
+    await writeFeature(workspace.root, 'specs/001-local', '# Local workspace\n');
+    await writeFeature(workspace.root, 'specs/002-other', '# Other local feature\n');
+    const dir = testInfo.outputPath('imported');
+    const imported = '# Selected folder\n';
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'spec.md'), imported);
+
+    let releaseWorkspace!: () => void;
+    const held = new Promise<void>(done => { releaseWorkspace = done; });
+    await page.route('**/api/workspace', async route => { await held; await route.continue(); });
+    await page.addInitScript(() => {
+      const readText = File.prototype.text;
+      File.prototype.text = async function (this: File) {
+        await new Promise<void>(resolve => {
+          window.addEventListener('finish-folder-read', () => resolve(), { once: true });
+          document.documentElement.dataset.importReading = 'true';
+        });
+        return readText.call(this);
+      };
+    });
+
+    try {
+      const startup = page.waitForRequest('**/api/workspace');
+      await page.goto(`${workspace.url}/?lang=${language}`);
+      await startup;
+      await page.locator('input[webkitdirectory]').setInputFiles(dir);
+      await expect(page.locator('html')).toHaveAttribute('data-import-reading', 'true');
+      releaseWorkspace();
+      const picker = page.getByRole('combobox', { name: say('ui.source.feature') });
+      await expect(picker.or(page.getByTitle('specs/001-local/spec.md'))).toBeVisible();
+      await page.evaluate(() => window.dispatchEvent(new Event('finish-folder-read')));
+      await expect(page.getByRole('textbox', { name: say('ui.app.editor') })).toHaveValue(imported);
+      await expect(page.getByTitle('specs/001-local/spec.md')).toHaveCount(0);
+      await expect(picker).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    } finally { releaseWorkspace(); }
+  });
+}
+
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} planning explains each view and jumps to the exact action evidence`, async ({ page, workspace }) => {
+    const lang = es ? 'es' : 'en';
+    const say = (key: Parameters<typeof t>[1], params?: Record<string, string | number>) => t(lang, key, params);
+    const decision = es ? 'PENDIENTE DE ACLARAR: definir el límite de plazas.' : 'NEEDS CLARIFICATION: define the seat limit.';
+    await mkdir(join(workspace.root, 'booking'), { recursive: true });
+    await writeFile(join(workspace.root, 'booking/spec.md'), `# Booking\n\nFR-001: The service MUST reserve a seat.\n\n${decision}\n`);
+    await writeFile(join(workspace.root, 'booking/tasks.md'), '- [ ] Reserve seat\n');
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+
+    await expect(page.locator('.editor-panel .fine').first()).toHaveText('booking/spec.md');
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    await expect(section.getByText(say('ui.planning.disk'))).toBeVisible();
+    const status = section.getByRole('button', { name: say('ui.planning.status'), exact: true });
+    const roadmap = section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true });
+    await expect(status).toHaveAccessibleDescription(say('ui.planning.statusPurpose'));
+    await expect(roadmap).toHaveAccessibleDescription(say('ui.planning.roadmapPurpose'));
+    await status.focus();
+    await page.keyboard.press('Enter');
+    const report = section.locator('.planning-report');
+    await expect(status).toBeFocused();
+    const action = report.locator('.planning-next');
+    await expect(action).toContainText(say('ui.planning.next', { action: say('planning.label.clarify') }));
+    const citation = action.getByRole('button', { name: say('ui.planning.open', { path: 'booking/spec.md', line: 5 }) });
+    await citation.focus();
+    await page.keyboard.press('Enter');
+    const editor = page.getByRole('textbox', { name: say('ui.app.editor') });
+    await expect(editor).toBeFocused();
+    expect(await editor.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd))).toBe(decision);
+
+    await roadmap.click();
+    await expect(roadmap).toHaveAttribute('aria-pressed', 'true');
+    await expect(report).toContainText(say('ui.planning.noDependencies'));
+    await expect(report.getByRole('heading', { name: say('ui.planning.dependencyOrder') })).toHaveCount(0);
+    const edited = '# Inserted local line\n' + await editor.inputValue();
+    await editor.fill(edited);
+    await status.click();
+    await expect(action.getByText('booking/spec.md:5', { exact: false })).toBeVisible();
+    await expect(action.getByText(say('ui.planning.revisionMismatch'), { exact: false })).toBeVisible();
+    await expect(citation).toHaveCount(0);
+    await expect(editor).toHaveValue(edited);
+    expect((await new AxeBuilder({ page }).include('.planning').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+  });
+}
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language.toUpperCase()} planning cites the blocking declarations and shows the default next step`, async ({ page, workspace }) => {
+    const say = (key: Parameters<typeof t>[1], params?: Record<string, string | number>) => t(language, key, params);
+    await writeFeature(workspace.root, 'specs/001-booking',
+      '# Booking\nDepends on: specs/002-inventory\nDepends on: specs/003-payment\nDepends on: specs/004-unknown\n');
+    await writeFeature(workspace.root, 'specs/002-inventory', 'Status: planned\n');
+    await writeFeature(workspace.root, 'specs/003-payment', 'Status: blocked\n');
+    await writeFeature(workspace.root, 'specs/004-unknown', '# Unknown status\n');
+    const tickets = '_bmad-output/epic-review/tickets';
+    await mkdir(join(workspace.root, tickets), { recursive: true });
+    await writeFile(join(workspace.root, tickets, 'tickets.toml'), '[[entry]]\nid = 1\ntitle = "Review"\nafter = []\n');
+    await writeFile(join(workspace.root, tickets, 'story-review.md'), '---\nid: 1\nrefined: false\n---\n');
+
+    await page.goto(`${workspace.url}/?lang=${language}`);
+    const path = 'specs/001-booking/spec.md';
+    await expect(page.getByTitle(path)).toBeVisible();
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    await section.getByRole('button', { name: say('ui.planning.status'), exact: true }).click();
+    const action = section.locator('.planning-units li').filter({ has: page.getByRole('heading', { name: /specs\/001-booking/ }) }).locator('.planning-next');
+    await expect(action).toContainText(say('ui.planning.next', { action: say('planning.label.resolve-dependency') }));
+    await expect(action.getByRole('button')).toHaveText([path + ':2', path + ':3']);
+    await action.getByRole('button', { name: say('ui.planning.open', { path, line: 3 }) }).click();
+    const editor = page.getByRole('textbox', { name: say('ui.app.editor') });
+    await expect(editor).toBeFocused();
+    expect(await editor.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd)))
+      .toBe('Depends on: specs/003-payment');
+    const refine = section.locator('.planning-next').filter({ hasText: say('ui.planning.next', { action: say('planning.label.refine') }) });
+    await expect(refine).toContainText(tickets + '/story-review.md:3');
+    await expect(section.locator('.planning-next').filter({ hasText: say('ui.planning.next', { action: say('planning.label.review-evidence') }) }).first()).toBeVisible();
+  });
+}
+
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} folder import reads planning metadata without including it in EPIC`, async ({ page, workspace, browserName }, testInfo) => {
+    // Keep the import outside the served workspace so its disk auto-load cannot pick it up.
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    await expect(page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true })).toBeVisible();
+    const dir = testInfo.outputPath('imported');
+    for (const [path, content] of Object.entries({
+      'kitty-specs/release/spec.md': '# Release',
+      'kitty-specs/release/tasks/WP01-check.md': '- [x] Check',
+      'kitty-specs/release/status.events.jsonl': '{"at":"2026-03-01T10:00:00Z","wp_id":"WP01","to_lane":"done","event_id":"B"}',
+      'openspec/changes/booking/.openspec.yaml': 'schema: local',
+      'openspec/changes/booking/proposal.md': '# Booking',
+      'openspec/schemas/local/schema.yaml': 'name: local\nversion: 1\nartifacts:\n  - id: design\n    generates: design.md',
+      '_bmad-output/epic-booking/tickets/tickets.toml': '[[entry]]\nid = 1\ntitle = "Reserve seat"',
+      'node_modules/_bmad-output/epic-ignored/tickets/tickets.toml': '[[entry]]\nid = 1\ntitle = "Excluded ticket"',
+    })) {
+      await mkdir(join(dir, path, '..'), { recursive: true });
+      await writeFile(join(dir, path), content);
+    }
+    await page.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importMenu'), exact: true }).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importFolder'), exact: true }).click();
+    await (await chooser).setFiles(dir);
+    const section = page.locator('.planning');
+    await section.locator('summary').click();
+    const say = (key: Parameters<typeof t>[1]) => t(es ? 'es' : 'en', key);
+    await expect(section.getByText(say('ui.planning.memory'))).toBeVisible();
+    await expect(section.getByRole('button', { name: say('ui.planning.impact'), exact: true })).toHaveCount(0);
+    await section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true }).click();
+    const report = section.locator('.planning-report');
+    await expect(report).toContainText('kitty-specs/release/status.events.jsonl:1');
+    await expect(report).toContainText('_bmad-output/epic-booking/tickets/tickets.toml:1');
+    await expect(report).toContainText('Reserve seat');
+    // WebKit's folder selection may omit dotfiles such as .openspec.yaml.
+    if (browserName === 'chromium') await expect(report).toContainText('openspec/schemas/local/schema.yaml:4');
+    await expect(report).not.toContainText('Excluded ticket');
+    await expect(report).not.toContainText('imported/');
+    const exported = page.waitForEvent('download');
+    await page.getByRole('button', { name: '↓ JSON', exact: true }).click();
+    const assessment = JSON.parse(await readFile(await (await exported).path(), 'utf8'));
+    expect(assessment.artifacts.map((a: { path: string }) => a.path).sort()).toEqual([
+      'kitty-specs/release/spec.md', 'kitty-specs/release/tasks/WP01-check.md', 'openspec/changes/booking/proposal.md',
+    ]);
+  });
+}
+
+for (const es of [false, true]) {
+  test(`${es ? 'ES' : 'EN'} source actions group file import and keep draft review separate`, async ({ page, workspace, browserName }, testInfo) => {
+    const lang = es ? 'es' : 'en';
+    const say = (key: Parameters<typeof t>[1]) => t(lang, key);
+    const source = '# Imported review file\n';
+    const file = testInfo.outputPath('imported-review.md');
+    await mkdir(join(file, '..'), { recursive: true });
+    await writeFile(file, source);
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    const panel = page.locator('.source-panel');
+    const imports = panel.getByRole('button', { name: say('ui.source.importMenu'), exact: true });
+    const draft = panel.getByRole('button', { name: say('ui.source.reviewDraft'), exact: true });
+    const options = panel.locator('#source-import-options');
+    const files = options.getByRole('button', { name: say('ui.source.import'), exact: true });
+    const folder = options.getByRole('button', { name: say('ui.source.importFolder'), exact: true });
+    const reload = panel.getByRole('button', { name: say('ui.source.reload'), exact: true });
+    for (const action of [imports, draft, reload]) {
+      await expect(action).toBeVisible();
+      await expect(action.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    }
+    await expect(imports).toHaveAttribute('aria-expanded', 'false');
+    await imports.focus();
+    await page.keyboard.press('Enter');
+    await expect(options.getByRole('button')).toHaveCount(2);
+    await expect(options.locator('button svg[aria-hidden="true"]')).toHaveCount(2);
+    await expect(folder).toHaveAccessibleDescription(say('ui.source.importFolderHint'));
+    await expect(files).toHaveAccessibleDescription(say('ui.source.importFilesHint'));
+    await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+    await expect(folder).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(imports).toBeFocused();
+    await expect(options).toBeHidden();
+
+    await imports.click();
+    const chooser = page.waitForEvent('filechooser');
+    await files.click();
+    await (await chooser).setFiles(file);
+    await expect(options).toBeHidden();
+    const editor = page.getByRole('textbox', { name: say('ui.app.editor') });
+    await expect(editor).toHaveValue(source);
+
+    await draft.click();
+    await expect(draft).toHaveAttribute('aria-expanded', 'true');
+    const draftText = es ? 'RF-001: El sistema DEBE reservar una plaza.' : 'FR-001: The system MUST reserve a seat.';
+    await panel.getByRole('textbox', { name: say('ui.source.specText') }).fill(draftText);
+    await panel.getByRole('button', { name: say('ui.source.analyzeText') }).click();
+    await expect(editor).toHaveValue(draftText);
+    await expect(draft).toHaveAttribute('aria-expanded', 'false');
+    expect((await new AxeBuilder({ page }).include('.source-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   });
 }

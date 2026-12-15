@@ -1,10 +1,11 @@
+import { Planning } from './Planning.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { analyze, applyProposal, badgeSvg, clarifyE12, markdownReport, presentation } from '../core.js';
+import { analyze, applyProposal, clarifyE12, markdownReport, presentation } from '../core.js';
 import { creditFor, type Confirmation, type Credit } from '../core/confirmation.js';
 import { hasConfirmations, showsCredit } from '../core/presentation.js';
 import { PracticeConfirm } from './Confirm.js';
 import type { Clarification } from '../core.js';
-import type { ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
+import type { Artifact, ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
 import { api, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
 import { inFeatureScope, listFeatures, samePaths } from '../core/artifacts.js';
@@ -41,6 +42,7 @@ export function App() {
   const messages = useMemo(() => presentation(language), [language]);
   const [tab, setTab] = useState<'analyze' | 'build' | 'history' | 'connect'>('analyze');
   const [set, setSet] = useState<ArtifactSet>(() => sampleSet(true));
+  const [planningExtras, setPlanningExtras] = useState<Artifact[]>([]);
   const [selected, setSelected] = useState('specs/booking/spec.md');
   const [result, setResult] = useState<{ input: ArtifactSet; report: Assessment }>();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -156,12 +158,16 @@ export function App() {
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty, awaitingFeature]);
-  function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false, localScope: string | null = null): boolean {
-    if (operation.current || currentSet.current !== set || (auto && !untouched())) return false;
+  function load(next: ArtifactSet, kind: ImportKind = 'file', auto = false, localScope: string | null = null, extras: Artifact[] = []): boolean {
+    if (auto && !untouched()) return false;
+    if (operation.current || currentSet.current !== set) {
+      if (!auto) fail(new InterfaceError('ui.source.loadInterrupted'));
+      return false;
+    }
     const current = loadState.current;
     if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(t(current.language, 'ui.app.confirmDiscardLoad'))) return false;
     localRead.current = localScope;
-    setUndo([]); replaceSet(next); setSaved(kind === 'draft' ? undefined : next);
+    setUndo([]); replaceSet(next); setPlanningExtras(extras); setSaved(kind === 'draft' ? undefined : next);
     setDisk(kind === 'workspace' || kind === 'index'); setLoaded(kind); setSelected(firstSource(next.artifacts));
     setFinding(undefined); setProposalDirty(false); setReviewContext(context => context + 1);
     setFeature(null); setError(undefined); setStatus(kind === 'index' ? 'ui.app.chooseFeature' : 'ui.app.loaded');
@@ -171,10 +177,14 @@ export function App() {
   function discardWording(): boolean {
     return !proposalDirty || window.confirm(t(language, 'ui.app.confirmDiscardProposal'));
   }
-  function selectSource(path: string) {
-    if (path === selected || !discardWording()) return;
+  function selectSource(path: string, line?: number) {
+    if (operation.current || (path === selected && line === undefined) || !discardWording()) return;
     setFinding(undefined);
     setSelected(path);
+    if (line !== undefined) {
+      if (panels.layout.right.collapsed) panels.toggle('right');
+      setReveal({ line });
+    }
   }
   function changeFeature(next: string | null) {
     if (!discardWording()) return;
@@ -273,11 +283,12 @@ export function App() {
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 className="panel-title">{t(language, 'ui.app.heading')}</h1><button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button></div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
+      {!awaitingFeature && <Planning language={language} disk={disk} set={scoped} extras={planningExtras} feature={feature ?? (localRead.current === CHANGED ? null : localRead.current)} changed={!feature && localRead.current === CHANGED} select={selectSource}/>}
       {awaitingFeature && <p className="empty">{t(language, 'ui.app.chooseFeature')}</p>}
       {assessment && <><section className="overview" aria-label={t(language, 'ui.app.overview')}><div className="score"><span className="score-label">{t(language, 'ui.app.epicAssessment')}</span><div className="score-value">{assessment.summary.score === null ? '—' : hasConfirmations(credit) && credit.total !== null ? credit.total : assessment.summary.score}<span>/{assessment.summary.maximum}</span></div><span className="pill">{t(language, assessment.summary.score === null ? 'ui.app.partialAssessment' : 'ui.app.heuristicRubric')}</span><p>{t(language, 'ui.app.dimensionsAssessed', { assessed: assessment.summary.assessedDimensions })}</p>{hasConfirmations(credit) && assessment.summary.score !== null && <p>{t(language, 'ui.app.creditSplit', { automatic: assessment.summary.score.toFixed(1), confirmed: credit.confirmed.toFixed(1) })}</p>}{assessment.summary.score !== null && <p>{t(language, 'ui.app.reachable', { value: assessment.summary.reachable ?? '' })}</p>}<small>{t(language, 'ui.app.unknownsVisible')}</small></div><Radar assessment={assessment} language={language}/><div className="dimension-bars">{assessment.dimensions.map(d => { const share = messages.dimensionShare(d, credit); return <div key={d.id}><span><strong>{d.id}</strong> <span>{label(language, 'dimension', d.id)}</span></span><b>{d.score == null ? t(language, 'ui.app.unknown') : <>{share.score}<small>/3</small></>}</b><SegmentedTrack score={d.score} confirmed={share.confirmed} messages={messages}/></div>; })}<p className="bar-legend">{(hasConfirmations(credit) ? ['signal', 'verified', 'confirmed', 'missing'] as const : ['signal', 'verified', 'missing'] as const).map(part => <span key={part}><i className={part}/>{messages.segmentNames[part]}</span>)}</p></div></section>
       <div className="metrics-strip"><span><strong>{assessment.findings.length}</strong> {t(language, 'ui.app.findingsLabel', { count: assessment.findings.length })}</span><span><strong>{assessment.decisions.length}</strong> {t(language, 'ui.app.decisionMarkers', { count: assessment.decisions.length })}</span><span><strong>{assessment.traceability.length}</strong> {t(language, 'ui.app.references')}</span><span><strong>{assessment.summary.unknown}</strong> {t(language, 'ui.app.unassessed')}</span></div>
       <p className="method-note">{t(language, 'ui.app.methodNote')}</p>
-      <div className="report-actions"><button onClick={() => download('spectorque-report.md', markdownReport(assessment, 'en', credit))}>↓ {t(language, 'ui.app.report')}</button><button onClick={() => download('spectorque-report.json', JSON.stringify(showsCredit(credit) ? { ...assessment, credit } : assessment, null, 2), 'application/json')}>↓ JSON</button><button onClick={() => download('spectorque-badge.svg', badgeSvg(assessment), 'image/svg+xml')}>↓ {t(language, 'ui.app.badge')}</button><button onClick={() => { try { download('spectorque-artifacts.zip', artifactArchive(scoped), 'application/zip'); } catch (e) { fail(e); } }}>↓ {t(language, 'ui.common.artifacts')}</button><button disabled={pending || !undo.length} onClick={() => void undoLast()}>{t(language, 'ui.app.undo')}</button>{local && !disk && !sample && <button disabled={pending} onClick={() => void saveNew()}>{t(language, 'ui.app.saveNew')}</button>}</div>
+      <div className="report-actions"><button onClick={() => download('spectorque-report.md', markdownReport(assessment, 'en', credit))}>↓ {t(language, 'ui.app.report')}</button><button onClick={() => download('spectorque-report.json', JSON.stringify(showsCredit(credit) ? { ...assessment, credit } : assessment, null, 2), 'application/json')}>↓ JSON</button><button onClick={() => { try { download('spectorque-artifacts.zip', artifactArchive(scoped), 'application/zip'); } catch (e) { fail(e); } }}>↓ {t(language, 'ui.common.artifacts')}</button><button disabled={pending || !undo.length} onClick={() => void undoLast()}>{t(language, 'ui.app.undo')}</button>{local && !disk && !sample && set.artifacts.length > 0 && <button disabled={pending} onClick={() => void saveNew()}>{t(language, 'ui.app.saveNew')}</button>}</div>
       <div className="work-tabs">{([['findings', 'ui.app.viewFindings'], ['checklist', 'ui.app.viewPractices'], ['traceability', 'ui.app.viewTraceability'], ['questions', 'ui.app.viewDecisions']] as const).map(([v, key]) => <button key={v} aria-pressed={view === v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{t(language, key)}</button>)}{view === 'findings' && <select aria-label={t(language, 'ui.app.filterFindings')} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">{t(language, 'ui.app.allSeverities')}</option><option value="error">{t(language, 'ui.app.errors')}</option><option value="warning">{t(language, 'ui.app.warnings')}</option></select>}</div>
       {view === 'findings' ? <div className="findings-list">{findings.length ? findings.map(f => <button disabled={pending} className={'finding ' + (finding?.id === f.id ? 'selected' : '')} key={f.id} onClick={() => pickFinding(f)}><span className={'severity ' + f.severity}>{f.severity === 'error' ? '!' : '◐'}</span><div><span className="finding-meta">{f.practiceId} · {f.evidence[0]?.path}:{f.evidence[0]?.line}</span><strong>{messages.findingText(f)}</strong><p>{messages.findingSuggestion(f)}</p></div><span className="open-arrow">↗</span></button>) : <p className="empty">{t(language, 'ui.app.noFindings')}</p>}</div> : view === 'checklist' ? <div className="checklist">{credit && showsCredit(credit) && <section className="confirmations" aria-label={t(language, 'ui.confirm.heading')}><h3>{t(language, 'ui.confirm.list', { count: messages.shownConfirmations(credit).length })}</h3>{credit.problem && <p role="alert" className="refusal">{messages.confirmationProblem(credit)}</p>}<ul>{messages.shownConfirmations(credit).map(c => <li key={c.practiceId + c.confirmedAt + c.reviewer} className={'confirm-state ' + c.state}>{messages.confirmationLine(c)}</li>)}</ul></section>}{assessment.practices.map(p => <details key={p.id}><summary><span className={'status-dot ' + p.status}/><strong>{p.id}</strong> {label(language, 'practice', p.id)}<small>{label(language, 'status', p.status)}{credit?.records.some(r => r.practiceId === p.id && r.state === 'stale') ? ' · ' + t(language, 'ui.confirm.staleTag') : credit?.records.some(r => r.practiceId === p.id && r.state === 'credited') ? ' · ' + t(language, 'ui.confirm.confirmedTag') : ''}</small></summary><p>{messages.reasonText(p)}</p>{p.evidence.map(e => <blockquote key={e.path + e.line}>{e.path}:{e.line}<br/>{e.text}</blockquote>)}<p>{messages.suggestionText(p)}</p>{credit && <PracticeConfirm key={assessment.id + p.id} practice={p} assessment={assessment} records={credit.records} reviewer={reviewer} language={language} disk={disk} dirty={artifactsDirty} onReviewer={setReviewer} onConfirmed={refreshConfirmations}/>}</details>)}</div> : view === 'questions' ? <div className="findings-list">{assessment.decisions.length ? assessment.decisions.map((e, i) => <button disabled={pending} className="finding" key={e.path + e.line} onClick={() => pickFinding(messages.decisionFinding(e, i))}><div><span className="finding-meta">{e.path}:{e.line}</span><strong className="decision-text">{e.text}</strong></div></button>) : <p className="empty">{t(language, 'ui.app.noDecisions')}</p>}</div> : <div className="trace-list">{assessment.traceability.length ? assessment.traceability.map((link, i) => <p key={i}><span className={'pill ' + (link.resolved ? '' : 'warning')}>{t(language, link.resolved ? 'ui.app.linked' : 'ui.app.unresolved')}</span> {link.from}:{link.evidence.line} → <strong>{link.to}</strong></p>) : <p>{t(language, 'ui.app.noReferences')}</p>}<p className="fine">{t(language, 'ui.app.linkNote')}</p></div>}
       {previous && <p className="fine">{t(language, 'ui.app.previous')}: {previous.summary.score === null ? incomplete.toLowerCase() : previous.summary.score + '/' + previous.summary.maximum} · {findingCount(previous.findings.length)} · {previous.id.slice(0, 8)} · {t(language, 'ui.app.rubric', { version: previous.rubricVersion })}</p>}

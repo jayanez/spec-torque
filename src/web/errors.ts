@@ -1,5 +1,5 @@
 import { t, type MessageKey, type Params } from '../core/i18n.js';
-import type { Language } from '../core/types.js';
+import type { Language, ScopeReason } from '../core/types.js';
 import { ArchiveError, type ArchiveErrorCode } from './archive.js';
 import { BuilderError } from '../core/builder.js';
 import type { ConfirmationErrorCode } from '../core/confirmation.js';
@@ -43,6 +43,23 @@ const confirmationCode = (error: unknown): ConfirmationErrorCode | undefined => 
   return typeof reason === 'string' && Object.hasOwn(CONFIRM_KEYS, reason) ? reason as ConfirmationErrorCode : undefined;
 };
 
+// A scope refusal (ScopeError reason) is explained in the viewer's language; the server's English text, which
+// names the feature, revision or file, stays the detail. English shows the server text alone.
+const SCOPE_KEYS: Record<ScopeReason, MessageKey> = {
+  git: 'ui.scope.git',
+  base: 'ui.scope.base',
+  limit: 'ui.scope.limit',
+  feature: 'ui.scope.feature',
+  config: 'ui.scope.config',
+  depth: 'ui.scope.depth',
+  size: 'ui.scope.size',
+  path: 'ui.scope.path',
+};
+const scopeReason = (error: unknown): ScopeReason | undefined => {
+  const reason = error instanceof Error ? (error as { reason?: unknown }).reason : undefined;
+  return typeof reason === 'string' && Object.hasOwn(SCOPE_KEYS, reason) ? reason as ScopeReason : undefined;
+};
+
 /** `fallback` names the failure when the error has no usable text. */
 export function errorMessage(error: unknown, fallback: MessageKey = 'ui.common.operationFailed'): ErrorMessage {
   if (error instanceof InterfaceError) return { key: error.key, params: error.params };
@@ -52,6 +69,8 @@ export function errorMessage(error: unknown, fallback: MessageKey = 'ui.common.o
   const confirmation = confirmationCode(error);
   if (confirmation) return { key: CONFIRM_KEYS[confirmation] };
   const text = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const scope = scopeReason(error);
+  if (scope && text.trim()) return { key: SCOPE_KEYS[scope], params: { detail: text } };
   if (text.trim()) return { verbatim: text };
   // Nothing usable to show: name the failure rather than raise a blank banner, and keep the cause for debugging.
   console.error(error);

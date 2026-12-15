@@ -2,15 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 // @ts-expect-error plain ESM script without declarations
-import { VERSION_TARGETS, productVersion, readTarget } from '../scripts/versions.mjs';
+import { RELEASED_TARGETS, VERSION_TARGETS, productVersion, readTarget, releasedVersion } from '../scripts/versions.mjs';
 
 const json = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
 const REPO = 'https://github.com/jayanez/spec-torque';
 const HOSTS = ['claude', 'codex', 'opencode', 'pi'];
 
-test('every product manifest, catalog pin and CITATION.cff carries the root version', async () => {
+test('every product manifest carries the root version', async () => {
   const version = await productVersion();
   for (const target of VERSION_TARGETS) assert.equal(await readTarget(target), version, target.path + ' (run npm run version:sync)');
+});
+
+test('catalog pins and CITATION.cff name the latest released version, never an unpublished one', async () => {
+  const released = await releasedVersion();
+  for (const target of RELEASED_TARGETS)
+    assert.equal(await readTarget(target), released[target.field as 'version' | 'date'], `${target.path} ${target.field} (run npm run version:sync)`);
+  // The catalogs are read from the default branch: a pin ahead of the latest dated release would name a package npm does not have.
+  const [major, minor, patch] = (await productVersion()).split('.').map(Number);
+  const [rMajor, rMinor, rPatch] = released.version.split('.').map(Number);
+  assert.ok(rMajor < major || (rMajor === major && (rMinor < minor || (rMinor === minor && rPatch <= patch))), 'the released version is not ahead of the product version');
 });
 
 test('marketplace catalogs point at the published host packages under the plugin names', async () => {
@@ -38,7 +48,7 @@ test('host npm packages carry publish metadata', async () => {
     for (const required of ['README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'assets']) assert.ok(pkg.files.includes(required), `${host} files ${required}`);
   }
   const pi = await json('integrations/pi/package.json');
-  assert.match((await json('integrations/opencode/package.json')).description, /OpenCode V2/, 'OpenCode V1 and V2 plugins are not interchangeable');
+  assert.match((await json('integrations/opencode/package.json')).description, /OpenCode 2\.x \(not V1\)/, 'OpenCode V1 and V2 plugins are not interchangeable');
   assert.match(pi.description, /\/spectorque/, 'Pi listing names its command');
   for (const [field, url] of Object.entries({ image: pi.pi.image, video: pi.pi.video })) assert.match(url, /^https:\/\/[^?#]*[0-9a-f]{40}[^?#]*\.(png|mp4)$/, `pi.${field} must be pinned to a commit`);
   assert.ok(pi.keywords.includes('pi-package'), 'Pi gallery uses the pi-package keyword');

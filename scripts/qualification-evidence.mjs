@@ -36,7 +36,7 @@ export async function fixtureDigest(root, names) {
 const passedOrFailed = ok => (ok ? 'passed' : 'failed');
 // What scripts/qualify-codex.mjs records for each language, one case per observation.
 const CODEX_STEPS = [
-  ['three project skills and seven tools discovered by the real app-server', r => r.skills?.length === 3 && r.tools?.length === 7],
+  ['three project skills and eight tools discovered by the real app-server', r => r.skills?.length === 3 && r.tools?.length === 8],
   ['a proposal writes nothing', r => r.proposalDoesNotWrite === true],
   ['browser rejection writes nothing', r => r.rejectionDoesNotWrite === true],
   ['a stale source is rejected and the external edit preserved', r => r.staleSourcePreserved === true],

@@ -354,6 +354,8 @@ try {
   }
   const mcpWorkspace = join(scratch, 'mcp-host');
   await cp('fixtures/en-draft/specs', join(mcpWorkspace, 'specs'), { recursive: true });
+  // The isolated MCP fixture is separate from the terminal walkthrough workspaces.
+  await trust(mcpWorkspace);
   const beforeDiscovery = requests.length;
   const hostMcp = (await run(executable, ['--plugin-dir', zip, 'mcp', 'list'], { cwd: mcpWorkspace, env, timeout: 120_000 })).stdout;
   const afterMcpList = requests.length;
@@ -395,7 +397,7 @@ try {
       assert.equal(init.result.serverInfo.name, 'spectorque');
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
       const tools = (await request('tools/list', {})).result.tools;
-      assert.deepEqual(tools.map(tool => tool.name).sort(), ['analyze_specs', 'create_specs', 'discover_specs', 'export_report', 'propose_refinement', 'refinement_context', 'verify_changes']);
+      assert.deepEqual(tools.map(tool => tool.name).sort(), ['analyze_specs', 'create_specs', 'discover_specs', 'export_report', 'propose_refinement', 'refinement_context', 'spectorque_status', 'verify_changes']);
       assert.ok(tools.every(tool => tool.annotations.readOnlyHint && !tool.annotations.destructiveHint));
       const engine = await expected(workspace, null);
       const discovered = await call('discover_specs', {});
@@ -413,13 +415,15 @@ try {
       assert.ok(Array.isArray(created) && created.length > 0);
       const report = await call('export_report', {});
       assert.ok(String(report).includes(first.path));
+      const status = await call('spectorque_status', { view: 'roadmap' });
+      assert.equal(status.schemaVersion, '1.0');
       const changes = await call('verify_changes', { base: 'HEAD' });
       assert.equal(changes.base.assessment, analyzed.id, 'an unchanged work tree compares equal to its base');
       assert.deepEqual([changes.definitions, changes.checks, changes.lines.changed, changes.head.uncommitted], [[], [], 0, false]);
       const escaped = await request('tools/call', { name: 'refinement_context', arguments: { path: '../outside.md', line: 1 } });
       assert.equal(escaped.result.isError, true);
       assert.deepEqual(await snapshot(workspace), before, 'MCP calls must not write files.');
-      record(language + ': all seven MCP tools answer from the ZIP runtime without writing files', { revision: analyzed.id, created: created.map(a => a.path) });
+      record(language + ': all eight MCP tools answer from the ZIP runtime without writing files', { revision: analyzed.id, created: created.map(a => a.path) });
     } finally {
       // Close stdio, then wait for exit with a bounded escalation.
       const exited = new Promise(done => child.once('exit', done));

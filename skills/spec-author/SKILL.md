@@ -20,3 +20,10 @@ Example (EN, existing feature): “Draft a waitlist against specs/002-rooms; kee
 Example (ES): «Redacta la especificación de reservas a partir de estas notas. Déjame como pregunta abierta el tiempo máximo de respuesta».
 
 Example (ES, existing feature): «Redacta la lista de espera sobre `specs/012-reservas` con sus IDs `REQ-` y la siguiente carpeta `NNN-`».
+
+## Planning context
+
+When an installed SpecTorque 0.5+ workspace is available, consult
+`spectorque roadmap --json` or `spectorque_status` with the roadmap view
+for the selected scope. Preserve native identifiers and milestones. Ask the
+author about missing prerequisites and leave unknown ordering open.

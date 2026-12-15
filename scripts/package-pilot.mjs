@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { zipSync } from 'fflate';
+import { deterministicZip } from './package-archive.mjs';
 
 const [releasePath, demoPath, ...extra] = process.argv.slice(2);
 assert.ok(releasePath && demoPath && !extra.length, 'Usage: npm run package:pilot -- <release-directory> <demo-directory>');
@@ -31,7 +31,7 @@ for (const lang of ['en', 'es']) {
 }
 for (const path of published.sort()) files[path] = await readFile(join(demo, path));
 const archive = `spectorque-demo-${version}.zip`;
-const bytes = zipSync(files, { mtime: new Date(2000, 0, 1) });
+const bytes = deterministicZip(files);
 await writeFile(join(out, archive), bytes);
 const sums = { ...digest, [archive]: sha256(bytes) };
 await writeFile(join(out, 'SHA256SUMS'), Object.entries(sums).map(([name, hash]) => hash + '  ' + name).join('\n') + '\n');

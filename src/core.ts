@@ -7,3 +7,6 @@ export * from './core/builder.js';
 export * from './core/report.js';
 export * from './core/clarify.js';
 export * from './core/presentation.js';
+// Planning: the native readers and the report, as the CLI, MCP and workbench use them; reader internals stay private.
+export { nativeInventory } from './core/planning-native.js';
+export { planningBlocks, planningReport, planningText } from './core/planning.js';

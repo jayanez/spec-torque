@@ -77,9 +77,22 @@ await writeFile(join(run, 'codex-home/config.toml'), 'model_provider = "offline"
 if (language !== 'en') {
   // VS Code writes languagepacks.json, the registry of installed packs, when it first starts, not when the
   // CLI installs a pack; the pack takes effect from the next start. One short launch records it.
-  await writeFile(join(run, 'warm-up.cjs'), "exports.run = () => new Promise(done => setTimeout(done, 4000));");
-  await runTests({ vscodeExecutablePath: executable, extensionDevelopmentPath: harness, extensionTestsPath: join(run, 'warm-up.cjs'), launchArgs: [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), ...extraArgs] });
+  // Each warm-up start records the language the editor reports to extensions.
+  const reported = join(run, 'warm-up-language.txt');
+  await writeFile(join(run, 'warm-up.cjs'), "exports.run = async () => { require('node:fs').writeFileSync(process.env.SPECTORQUE_WARM_UP_REPORT, require('vscode').env.language); await new Promise(done => setTimeout(done, 4000)); };");
+  const warmUp = locale => runTests({ vscodeExecutablePath: executable, extensionDevelopmentPath: harness, extensionTestsPath: join(run, 'warm-up.cjs'), extensionTestsEnv: { SPECTORQUE_WARM_UP_REPORT: reported }, launchArgs: [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), ...(locale ? [`--locale=${language}`] : []), ...extraArgs] });
+  await warmUp(false);
   if (!existsSync(join(run, 'user-data/languagepacks.json'))) throw new Error('VS Code did not register the language pack.');
+  // The first start in the new language prepares its translations, and on a slow runner (macOS x64) the
+  // extensions of that start can still be told `en`. Starts in the language go on until the editor reports
+  // it, so the qualification run never meets that first start.
+  let seen = '';
+  for (let start = 1; start <= 3 && seen !== language; start++) {
+    await warmUp(true);
+    seen = await readFile(reported, 'utf8');
+    console.log(`Warm-up start ${start} in ${language}: the editor reports ${seen}.`);
+  }
+  if (seen !== language) throw new Error(`VS Code still reports ${seen} to extensions after three starts with --locale=${language}.`);
 }
 const extensionTestsEnv = { SPECTORQUE_CDP_PORT: String(port), SPECTORQUE_EVIDENCE_DIR: run, SPECTORQUE_RESTRICTED: restricted ? '1' : '0', SPECTORQUE_LANGUAGE: language, SPECTORQUE_WITH_CODEX: withCodex ? '1' : '0', CODEX_HOME: join(run, 'codex-home') };
 const launchArgs = [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--skip-welcome', '--skip-release-notes', `--locale=${language}`, `--remote-debugging-port=${port}`, ...extraArgs];

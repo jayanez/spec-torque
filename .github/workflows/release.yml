@@ -50,6 +50,11 @@ jobs:
           if [[ "$CHANNEL" == latest && "$GITHUB_REF_TYPE" != tag && "$DRY_RUN" != true ]]; then
             echo "The latest channel publishes only from a v<version> tag" >&2; exit 1
           fi
+          # A release tag dates its changelog section, so the marketplace catalogs already pin this version.
+          released="$(node --input-type=module -e "const m = await import('./scripts/versions.mjs'); console.log((await m.releasedVersion()).version)")"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$released" != "$version" ]]; then
+            echo "CHANGELOG.md has no dated $version section: date it and run npm run version:sync" >&2; exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: npm ci --ignore-scripts
       - run: npm run check
@@ -64,6 +69,7 @@ jobs:
           node scripts/package-codex-skills.mjs
           npm run verify:codex-skills
           npm run verify:claude-package
+          npm run package:speckit
           if [[ "$CHANNEL" == next ]]; then node scripts/package-vscode.mjs --pre-release; else node scripts/package-vscode.mjs; fi
       - name: Collect release assets
         shell: bash
