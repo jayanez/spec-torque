@@ -18,6 +18,7 @@ const mime: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
   '.xml': 'application/xml; charset=utf-8',
 };
 

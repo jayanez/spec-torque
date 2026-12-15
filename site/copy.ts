@@ -10,10 +10,11 @@ const en = {
   skip: 'Skip to content',
   navigation: 'Main navigation',
   languages: 'Language',
+  planningLink: 'Planning',
   workflowLink: 'Workflow',
   integrationsLink: 'Integrations',
   docsLink: 'Docs',
-  description: 'SpecTorque brings traceable specification review to spec-driven development (SDD) before software teams hand work to coding agents.',
+  description: 'Traceable specification review for spec-driven development: findings, status, roadmap and change impact, each with the line that supports it.',
   category: 'Specification review for AI SDLC',
   headline: 'See where your coding agent would',
   headlineAccent: 'have to guess.',
@@ -27,7 +28,7 @@ const en = {
   metrics: {
     practices: { title: 'EPIC practices', detail: 'Findings with a path and line' },
     dimensions: { title: 'Quality dimensions', detail: 'Keep unknowns visible' },
-    engine: { title: 'Local engine', detail: 'Shared by CLI, MCP and integrations' },
+    tools: { title: 'Read-only MCP tools', detail: 'Shared by every agent integration' },
   },
   demo: {
     label: 'Guided review',
@@ -49,6 +50,29 @@ const en = {
     markdown: 'Download Markdown',
     json: 'Download JSON',
   },
+  planning: {
+    label: 'Planning',
+    title: 'Know what is ready, what waits and what a change touches.',
+    intro: 'Read status, dependency order and change impact from the project’s own files. Every signal cites a document and a line.',
+    steps: ['Status', 'Roadmap', 'Impact'],
+    statusTitle: 'Is cancellation really verified?',
+    statusDescription: 'The roadmap marks Cancellation as verified, yet one of its two tasks is still open. SpecTorque cites both sources and asks the team to reconcile them.',
+    roadmapTitle: 'What can start first?',
+    roadmapDescription: 'Booking is complete, so Waitlist can start, and Reminders waits for Waitlist. Cancellation stays out of the order until its sources agree. The order follows declared links only; parallel work still needs a person to decide.',
+    impactTitle: 'What does this change reach?',
+    impactDescription: 'A new requirement in Booking reaches every item that depends on it, directly or through Waitlist. Follow each path back to the first change.',
+    roadmapFile: 'Synthetic Spec Kit project',
+    tasks: 'Tasks checked',
+    level: 'Level',
+    after: 'after',
+    changed: 'Changed',
+    through: 'through',
+    note: 'Status words are declarations. A checked box shows only what the document says.',
+    formats: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec and Markdown, in English and Spanish.',
+    interfaces: 'The same report from the CLI (status, roadmap, impact), the Spec Status MCP tool and the workbench.',
+    json: 'Download JSON',
+    limits: 'Coverage and limits',
+  },
   workflow: {
     label: 'From draft to handoff',
     title: 'Review specifications before they become implementation.',
@@ -56,12 +80,12 @@ const en = {
     items: [
       {
         title: 'Create or import',
-        description: 'Draft a spec, plan and tasks from guided questions. Start with Markdown, a local workspace or an explicit import from a public GitHub repository.',
+        description: 'Draft a spec, plan and tasks from guided questions. Start with Markdown, a local workspace, a project folder or an explicit import from a public GitHub repository.',
         detail: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec and generic Markdown.',
       },
       {
         title: 'Assess the scope',
-        description: 'Review a feature, a path or branch changes. Inspect EPIC practices, requirement references, open decisions and the evidence behind each finding. Report status, roadmap order and change impact from the planning files.',
+        description: 'Review a feature, a path or branch changes. Inspect EPIC practices, requirement references, open decisions and the evidence behind each finding.',
         detail: 'One deterministic engine for English and Spanish specifications and plans.',
       },
       {
@@ -71,7 +95,7 @@ const en = {
       },
       {
         title: 'Hand off with evidence',
-        description: 'Reassess the revision, revisit session history and share a scoped Markdown or JSON report, a revision badge or an editable ZIP of the artifacts.',
+        description: 'Reassess the revision, revisit session history and share a scoped Markdown or JSON report or an editable ZIP of the artifacts.',
         detail: 'The exported assessment identifies its engine and rubric versions.',
       },
     ],
@@ -84,6 +108,24 @@ const en = {
     setup: 'Setup',
     compatibility: 'Tested versions and platform limits',
     skills: 'Portable skills for drafting, review and refinement',
+  },
+  gallery: {
+    label: 'In your tools',
+    title: 'The same review, wherever you work.',
+    intro: 'Analyze, plan and hand off in the workbench, or review without leaving your coding agent.',
+    open: 'Open full size',
+    items: [
+      { tab: 'Analyze', caption: 'Workbench · Analyze', description: 'Score a feature against EPIC and open each finding at its source line.', alt: 'SpecTorque workbench showing a booking specification, its EPIC score and findings with source lines.' },
+      { tab: 'Planning', caption: 'Workbench · Status and planning', description: 'Read declared status, dependency order and change impact from your planning files.', alt: 'Workbench roadmap view with dependency levels and the cited roadmap lines for each item.' },
+      { tab: 'Build', caption: 'Workbench · Build a spec', description: 'Draft a new specification step by step with a guided form.', alt: 'Workbench guided form for drafting a new specification.' },
+      { tab: 'Connect', caption: 'Workbench · Connect agents', description: 'Copy the command that connects your coding agent to the same engine.', alt: 'Workbench page with the commands to connect coding agents.' },
+      { tab: 'Claude Code', caption: 'Claude Code', description: 'Review findings in a pane next to the conversation, without leaving the terminal.', alt: 'SpecTorque review pane inside Claude Code in a terminal.' },
+      { tab: 'Codex', caption: 'Codex', description: 'Open the review in the Codex inline viewer.', alt: 'SpecTorque inline viewer inside Codex.' },
+      { tab: 'OpenCode', caption: 'OpenCode', description: 'See the findings in the OpenCode terminal interface.', alt: 'SpecTorque findings inside the OpenCode terminal UI.' },
+      { tab: 'Pi', caption: 'Pi', description: 'Pick a finding from the scored list in the Pi terminal.', alt: 'SpecTorque EPIC scores and a finding picker inside the Pi terminal.' },
+      { tab: 'ThinkRail', caption: 'ThinkRail', description: 'Run /spectorque in a ThinkRail chat and choose the finding to work on, with the EPIC summary below.', alt: 'SpecTorque finding picker inside a ThinkRail chat.' },
+      { tab: 'VS Code', caption: 'VS Code', description: 'Keep the workbench in an editor panel next to your specifications.', alt: 'SpecTorque workbench open in a VS Code panel.' },
+    ],
   },
   trust: {
     label: 'For software teams',
@@ -127,10 +169,11 @@ const es: typeof en = {
   skip: 'Saltar al contenido',
   navigation: 'Navegación principal',
   languages: 'Idioma',
+  planningLink: 'Planificación',
   workflowLink: 'Flujo de trabajo',
   integrationsLink: 'Integraciones',
   docsLink: 'Guía',
-  description: 'SpecTorque incorpora la revisión de especificaciones con evidencia trazable al desarrollo guiado por especificaciones (SDD) con agentes de programación.',
+  description: 'Revisión trazable de especificaciones para el desarrollo guiado por especificaciones: hallazgos, estado, hoja de ruta e impacto, cada uno con su línea.',
   category: 'Revisión de especificaciones para el SDLC con IA',
   headline: 'Descubre dónde tu agente',
   headlineAccent: 'tendría que adivinar.',
@@ -144,7 +187,7 @@ const es: typeof en = {
   metrics: {
     practices: { title: 'Prácticas EPIC', detail: 'Hallazgos con archivo y línea' },
     dimensions: { title: 'Dimensiones de calidad', detail: 'Las incógnitas siguen visibles' },
-    engine: { title: 'Motor local', detail: 'Compartido por CLI, MCP e integraciones' },
+    tools: { title: 'Herramientas MCP de solo lectura', detail: 'Compartidas por todas las integraciones' },
   },
   demo: {
     label: 'Revisión guiada',
@@ -166,6 +209,29 @@ const es: typeof en = {
     markdown: 'Descargar Markdown',
     json: 'Descargar JSON',
   },
+  planning: {
+    label: 'Planificación',
+    title: 'Qué está listo, qué espera y a qué afecta un cambio.',
+    intro: 'Consulta el estado, el orden de dependencias y el impacto de un cambio a partir de los propios archivos del proyecto. Cada señal cita un documento y una línea.',
+    steps: ['Estado', 'Hoja de ruta', 'Impacto'],
+    statusTitle: '¿Está verificada de verdad la cancelación?',
+    statusDescription: 'La hoja de ruta marca la cancelación como verificada, pero una de sus dos tareas sigue abierta. SpecTorque cita ambas fuentes y pide al equipo que las concilie.',
+    roadmapTitle: '¿Qué puede empezar primero?',
+    roadmapDescription: 'La reserva está completa, así que la lista de espera puede empezar, y los recordatorios esperan a la lista de espera. La cancelación queda fuera del orden hasta que sus fuentes coincidan. El orden solo sigue los vínculos declarados; el trabajo en paralelo lo sigue decidiendo una persona.',
+    impactTitle: '¿Hasta dónde llega este cambio?',
+    impactDescription: 'Un requisito nuevo en la reserva alcanza a cada elemento que depende de ella, directamente o a través de la lista de espera. Sigue cada camino hasta el primer cambio.',
+    roadmapFile: 'Proyecto sintético de Spec Kit',
+    tasks: 'Tareas marcadas',
+    level: 'Nivel',
+    after: 'después de',
+    changed: 'Cambiado',
+    through: 'a través de',
+    note: 'Los estados son declaraciones. Una casilla marcada solo indica lo que dice el documento.',
+    formats: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec y Markdown, en inglés y en español.',
+    interfaces: 'El mismo informe desde la CLI (status, roadmap, impact), la herramienta MCP Spec Status y el banco de trabajo.',
+    json: 'Descargar JSON',
+    limits: 'Cobertura y límites',
+  },
   workflow: {
     label: 'Del borrador a la entrega',
     title: 'Revisa las especificaciones antes de implementar.',
@@ -173,12 +239,12 @@ const es: typeof en = {
     items: [
       {
         title: 'Crea o importa',
-        description: 'Genera un borrador de especificación, plan y tareas con preguntas guiadas. Parte de Markdown, un proyecto local o una importación explícita desde un repositorio público de GitHub.',
+        description: 'Genera un borrador de especificación, plan y tareas con preguntas guiadas. Parte de Markdown, un proyecto local, la carpeta de un proyecto o una importación explícita desde un repositorio público de GitHub.',
         detail: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec y Markdown genérico.',
       },
       {
         title: 'Evalúa el alcance',
-        description: 'Revisa una funcionalidad, una ruta o los cambios en la rama. Inspecciona las prácticas EPIC, las referencias a requisitos y la evidencia de cada hallazgo. Consulta el estado, la hoja de ruta y el impacto de un cambio a partir de los documentos de planificación.',
+        description: 'Revisa una funcionalidad, una ruta o los cambios en la rama. Inspecciona las prácticas EPIC, las referencias a requisitos y la evidencia de cada hallazgo.',
         detail: 'Un motor determinista para especificaciones y planes en inglés y español.',
       },
       {
@@ -188,7 +254,7 @@ const es: typeof en = {
       },
       {
         title: 'Entrega con evidencia',
-        description: 'Reevalúa la revisión y consulta el historial de la sesión. Comparte un informe Markdown o JSON, una insignia de revisión o un ZIP editable con los documentos del alcance.',
+        description: 'Reevalúa la revisión y consulta el historial de la sesión. Comparte un informe Markdown o JSON o un ZIP editable con los documentos del alcance.',
         detail: 'La evaluación exportada indica las versiones del motor y de la rúbrica.',
       },
     ],
@@ -201,6 +267,24 @@ const es: typeof en = {
     setup: 'Instalación',
     compatibility: 'Versiones probadas y límites por plataforma',
     skills: 'Skills portables para redactar, revisar y refinar',
+  },
+  gallery: {
+    label: 'En tus herramientas',
+    title: 'La misma revisión, allí donde trabajes.',
+    intro: 'Analiza, planifica y entrega desde el banco de trabajo, o revisa sin salir de tu agente de programación.',
+    open: 'Abrir a tamaño completo',
+    items: [
+      { tab: 'Análisis', caption: 'Banco de trabajo · Análisis', description: 'Puntúa una feature con EPIC y abre cada hallazgo en su línea de origen.', alt: 'Banco de trabajo de SpecTorque con una especificación de reservas, su puntuación EPIC y los hallazgos con sus líneas. Interfaz en inglés.' },
+      { tab: 'Planificación', caption: 'Banco de trabajo · Estado y planificación', description: 'Lee el estado declarado, el orden de dependencias y el impacto de un cambio en tus archivos de planificación.', alt: 'Vista de hoja de ruta del banco de trabajo con niveles de dependencia y las líneas citadas de cada elemento. Interfaz en inglés.' },
+      { tab: 'Crear', caption: 'Banco de trabajo · Crear una especificación', description: 'Redacta una especificación nueva paso a paso con un formulario guiado.', alt: 'Formulario guiado del banco de trabajo para redactar una especificación nueva. Interfaz en inglés.' },
+      { tab: 'Conectar', caption: 'Banco de trabajo · Conectar agentes', description: 'Copia el comando que conecta tu agente de programación con el mismo motor.', alt: 'Página del banco de trabajo con los comandos para conectar agentes de programación. Interfaz en inglés.' },
+      { tab: 'Claude Code', caption: 'Claude Code', description: 'Revisa los hallazgos en un panel junto a la conversación, sin salir de la terminal.', alt: 'Panel de revisión de SpecTorque dentro de Claude Code en una terminal. Interfaz en inglés.' },
+      { tab: 'Codex', caption: 'Codex', description: 'Abre la revisión en el visor integrado de Codex.', alt: 'Visor integrado de SpecTorque dentro de Codex. Interfaz en inglés.' },
+      { tab: 'OpenCode', caption: 'OpenCode', description: 'Consulta los hallazgos en la interfaz de terminal de OpenCode.', alt: 'Hallazgos de SpecTorque en la interfaz de terminal de OpenCode. Interfaz en inglés.' },
+      { tab: 'Pi', caption: 'Pi', description: 'Elige un hallazgo de la lista puntuada en la terminal de Pi.', alt: 'Puntuaciones EPIC de SpecTorque y un selector de hallazgos en la terminal de Pi. Interfaz en inglés.' },
+      { tab: 'ThinkRail', caption: 'ThinkRail', description: 'Ejecuta /spectorque en un chat de ThinkRail y elige el hallazgo que quieres trabajar, con el resumen EPIC debajo.', alt: 'Selector de hallazgos de SpecTorque en un chat de ThinkRail. Interfaz en inglés.' },
+      { tab: 'VS Code', caption: 'VS Code', description: 'Mantén el banco de trabajo en un panel del editor junto a tus especificaciones.', alt: 'Banco de trabajo de SpecTorque abierto en un panel de VS Code. Interfaz en inglés.' },
+    ],
   },
   trust: {
     label: 'Para equipos de desarrollo',
@@ -242,59 +326,106 @@ const es: typeof en = {
 
 export const copy = { en, es };
 type Localized = Record<SiteLanguage, string>;
-type Host = { name: string | Localized; description: Localized; doc: string };
+/** Product logos, file names in site/logos (spectorque.svg is the brand icon); site/logos/README.md records each source. */
+type Host = { name: string | Localized; description: Localized; doc: string; logos: string[] };
+type HostGroup = { label: Localized; hosts: Host[] };
 
-export const hosts: Host[] = [
+export const hostGroups: HostGroup[] = [
   {
-    name: { en: 'Workbench & CLI', es: 'Banco de trabajo y CLI' },
-    description: { en: 'Full local workbench in the browser, or scoped analysis, status, roadmap, impact and change reports from the terminal.', es: 'Banco de trabajo local en el navegador, o análisis e informes de estado, hoja de ruta, impacto y cambios por alcance desde la terminal.' },
-    doc: 'README.md#try-it-in-one-command',
+    label: { en: 'Local', es: 'Local' },
+    hosts: [
+    {
+      name: { en: 'Workbench & CLI', es: 'Banco de trabajo y CLI' },
+      description: { en: 'Full local workbench in the browser, or scoped analysis, status, roadmap, impact and change reports from the terminal.', es: 'Banco de trabajo local en el navegador, o análisis e informes de estado, hoja de ruta, impacto y cambios por alcance desde la terminal.' },
+      doc: 'README.md#try-it-in-one-command',
+      logos: ['spectorque.svg'],
+    },
+    ],
   },
   {
-    name: 'Codex',
-    description: { en: 'Bind the project to Codex through MCP and open the inline viewer in Codex Desktop.', es: 'Vincula el proyecto a Codex mediante MCP y abre el visor integrado en Codex Desktop.' },
-    doc: 'integrations/codex/README.md#install-and-bind-a-worktree',
+    label: { en: 'Coding agents', es: 'Agentes de programación' },
+    hosts: [
+    {
+      name: 'Claude Code',
+      description: { en: 'Open /spectorque to inspect evidence and review a proposed change.', es: 'Abre /spectorque para inspeccionar evidencia y revisar una propuesta.' },
+      doc: 'docs/integrations.md#claude-code',
+      logos: ['claude.png'],
+    },
+    {
+      name: 'Codex',
+      description: { en: 'Bind the project to Codex through MCP and open the inline viewer in Codex Desktop.', es: 'Vincula el proyecto a Codex mediante MCP y abre el visor integrado en Codex Desktop.' },
+      doc: 'integrations/codex/README.md#install-and-bind-a-worktree',
+      logos: ['codex.png'],
+    },
+    {
+      name: 'OpenCode',
+      description: { en: 'Inspect findings and review changes inside the OpenCode 2.x terminal UI.', es: 'Inspecciona hallazgos y revisa cambios desde la interfaz de terminal de OpenCode 2.x.' },
+      doc: 'docs/integrations.md#opencode',
+      logos: ['opencode.png'],
+    },
+    {
+      name: 'Pi',
+      description: { en: 'Use the in-session widget to browse evidence and preview edits.', es: 'Consulta evidencia y previsualiza cambios con el panel de la sesión.' },
+      doc: 'docs/integrations.md#pi',
+      logos: ['pi.svg'],
+    },
+    {
+      name: 'ThinkRail',
+      description: { en: 'Install the Pi package for /spectorque in a trusted project, or the read-only /spectorque-review extension.', es: 'Instala el paquete de Pi para usar /spectorque en un proyecto de confianza, o la extensión de solo lectura /spectorque-review.' },
+      doc: 'docs/integrations.md#thinkrail',
+      logos: ['thinkrail.png'],
+    },
+    ],
   },
   {
-    name: 'Claude Code',
-    description: { en: 'Open /spectorque to inspect evidence and review a proposed change.', es: 'Abre /spectorque para inspeccionar evidencia y revisar una propuesta.' },
-    doc: 'docs/integrations.md#claude-code',
+    label: { en: 'Editors', es: 'Editores' },
+    hosts: [
+    {
+      name: 'VS Code',
+      description: { en: 'Open the SpecTorque workbench from the Command Palette for the active workspace.', es: 'Abre SpecTorque desde la paleta de comandos para revisar el proyecto activo.' },
+      doc: 'docs/integrations.md#vs-code-workbench',
+      logos: ['vscode.png'],
+    },
+    {
+      name: 'Cursor, Windsurf, VSCodium',
+      description: { en: 'Install through Open VSX or a VSIX. Native qualification is pending.', es: 'Instala desde Open VSX o con un VSIX. La validación en estas plataformas está pendiente.' },
+      doc: 'docs/releases.md#install-from-the-marketplaces',
+      logos: ['cursor.svg', 'windsurf.svg', 'vscodium.svg'],
+    },
+    ],
   },
   {
-    name: 'VS Code',
-    description: { en: 'Open the SpecTorque workbench from the Command Palette for the active workspace.', es: 'Abre SpecTorque desde la paleta de comandos para revisar el proyecto activo.' },
-    doc: 'docs/integrations.md#vs-code-workbench',
+    label: { en: 'Protocols and frameworks', es: 'Protocolos y frameworks' },
+    hosts: [
+    {
+      name: { en: 'MCP clients', es: 'Clientes MCP' },
+      description: { en: 'Connect eight read-only tools to compatible clients over stdio, including Spec Status for planning.', es: 'Conecta ocho herramientas de solo lectura por stdio desde clientes compatibles, entre ellas Spec Status para la planificación.' },
+      doc: 'docs/integrations.md#mcp-and-skills',
+      logos: ['modelcontextprotocol.svg'],
+    },
+    {
+      name: 'Spec Kit',
+      description: { en: 'Add the extension package from the GitHub release to review a Spec Kit project with your coding agent, optionally against exported issues.', es: 'Añade el paquete de extensión de la release de GitHub para revisar un proyecto de Spec Kit con tu agente, y si quieres, compararlo con issues exportadas.' },
+      doc: 'integrations/speckit/README.md',
+      logos: ['github.svg'],
+    },
+    ],
   },
-  {
-    name: 'OpenCode',
-    description: { en: 'Inspect findings and review changes inside the terminal UI.', es: 'Inspecciona hallazgos y revisa cambios desde la interfaz de la terminal.' },
-    doc: 'docs/integrations.md#opencode',
-  },
-  {
-    name: 'Pi',
-    description: { en: 'Use the in-session widget to browse evidence and preview edits.', es: 'Consulta evidencia y previsualiza cambios con el panel de la sesión.' },
-    doc: 'docs/integrations.md#pi',
-  },
-  {
-    name: 'ThinkRail',
-    description: { en: 'Install the Pi package for /spectorque in a trusted project, or the read-only /spectorque-review extension.', es: 'Instala el paquete de Pi para usar /spectorque en un proyecto de confianza, o la extensión de solo lectura /spectorque-review.' },
-    doc: 'docs/integrations.md#thinkrail',
-  },
-  {
-    name: 'Spec Kit',
-    description: { en: 'Add the extension package from the GitHub release to review a Spec Kit project with your coding agent.', es: 'Añade el paquete de extensión de la release de GitHub para revisar un proyecto de Spec Kit con tu agente.' },
-    doc: 'integrations/speckit/README.md',
-  },
-  {
-    name: { en: 'MCP clients', es: 'Clientes MCP' },
-    description: { en: 'Connect eight read-only tools to compatible clients over stdio.', es: 'Conecta ocho herramientas de solo lectura por stdio desde clientes compatibles.' },
-    doc: 'docs/integrations.md#mcp-and-skills',
-  },
-  {
-    name: 'Cursor, Windsurf, VSCodium',
-    description: { en: 'Install through Open VSX or a VSIX. Native qualification is pending.', es: 'Instala desde Open VSX o con un VSIX. La validación en estas plataformas está pendiente.' },
-    doc: 'docs/releases.md#install-from-the-marketplaces',
-  },
+];
+
+/** Gallery screenshots, in the order of the gallery items: the file under docs/assets (the build copies it),
+ * its pixel size and the product logo in site/logos shown on its tab. */
+export const galleryShots = [
+  { image: 'workbench/analyze.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
+  { image: 'workbench/planning.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
+  { image: 'workbench/build.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
+  { image: 'workbench/connect.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
+  { image: 'panels/claude.png', width: 2404, height: 1484, logo: 'claude.png' },
+  { image: 'panels/codex.png', width: 1520, height: 1230, logo: 'codex.png' },
+  { image: 'panels/opencode.png', width: 2404, height: 1484, logo: 'opencode.png' },
+  { image: 'panels/pi.png', width: 2404, height: 1484, logo: 'pi.svg' },
+  { image: 'panels/thinkrail.jpg', width: 2400, height: 1391, logo: 'thinkrail.png' },
+  { image: 'panels/vscode.png', width: 2880, height: 1800, logo: 'vscode.png' },
 ];
 
 export const links = {
@@ -302,5 +433,6 @@ export const links = {
   engine: { en: stableFiles + 'README.md#how-the-engine-works', es: stableFiles + 'docs/es.md#cómo-funciona-el-motor' },
   install: { en: stableFiles + 'README.md#install', es: stableFiles + 'docs/es.md#instalación' },
   compatibility: stableFiles + 'docs/compatibility.md',
+  planning: { en: stableFiles + 'docs/planning.md', es: stableFiles + 'docs/planning.es.md' },
   skills: { en: stableFiles + 'docs/integrations.md#mcp-and-skills', es: stableFiles + 'docs/es.md#skills-portables' },
 };

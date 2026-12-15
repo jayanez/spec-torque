@@ -1,7 +1,7 @@
 // Regenerates the documentation screenshots in docs/assets from the built product and real hosts.
 //
 //   npm run package:integrations && npm run pack:hosts
-//   npm run docs:capture -- [--tools <dir>] [--only workbench,codex,claude,opencode,pi,vscode]
+//   npm run docs:capture -- [--tools <dir>] [--only workbench,planning,codex,claude,opencode,pi,vscode]
 //
 // The workbench and Codex viewer need only Playwright Chromium. Terminal hosts are driven in a
 // pseudo-terminal with isolated profiles and no model calls, and their final screen is replayed into
@@ -21,11 +21,12 @@ import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
 import { startServer } from '../src/node/server.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
+import { writePlanningProject } from '../site/planning-project.js';
 
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const tools = resolve(option('--tools') ?? '.spec-torque/capture-tools');
-const only = new Set((option('--only') ?? 'workbench,codex,claude,opencode,pi,vscode').split(','));
+const only = new Set((option('--only') ?? 'workbench,planning,codex,claude,opencode,pi,vscode').split(','));
 const version = JSON.parse(await readFile('package.json', 'utf8')).version;
 const scratch = await mkdtemp(join(tmpdir(), 'spectorque-capture-'));
 const browser = await chromium.launch();
@@ -59,6 +60,30 @@ async function workbench() {
     await shot('history');
     await page.getByRole('button', { name: 'Connect agents', exact: true }).click();
     await shot('connect');
+  } finally {
+    await page.close();
+    server.closeAllConnections();
+    await new Promise(r => server.close(r));
+  }
+}
+
+// ---------- Web workbench: Status and planning ----------
+// The synthetic Spec Kit project the site also shows, opened on the roadmap with its dependency levels.
+async function planning() {
+  const root = join(scratch, 'planning', 'room-booking');
+  await writePlanningProject(root);
+  const { server, url } = await startServer(await realpath(root), 0);
+  const page = await browser.newPage({ viewport: { width: 1360, height: 930 }, deviceScaleFactor: 1.5 });
+  try {
+    await page.goto(url);
+    await page.locator('details.planning > summary').click();
+    await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
+    await page.getByText('Order from declared dependencies').waitFor();
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.mouse.move(0, 0);
+    await delay(400);
+    await page.screenshot({ path: 'docs/assets/workbench/planning.jpg', type: 'jpeg', quality: 82 });
+    done.push('docs/assets/workbench/planning.jpg');
   } finally {
     await page.close();
     server.closeAllConnections();
@@ -234,17 +259,19 @@ async function pi() {
   } finally { ui.kill(); }
 }
 
-// ---------- VS Code (real extension host; the test saves webview.png) ----------
+// ---------- VS Code (real extension host; the test saves webview-docs.png) ----------
 async function vscode() {
   if (!process.env.VSCODE_EXECUTABLE) throw new Error('Set VSCODE_EXECUTABLE to capture VS Code.');
-  const run = spawnSync(process.execPath, ['scripts/test-vscode.mjs'], { encoding: 'utf8', env: process.env });
+  // At 2× whatever display the editor window opens on, like the other captures.
+  const editorArgs = [process.env.SPECTORQUE_VSCODE_ARGS, '--force-device-scale-factor=2'].filter(Boolean).join(' ');
+  const run = spawnSync(process.execPath, ['scripts/test-vscode.mjs'], { encoding: 'utf8', env: { ...process.env, SPECTORQUE_VSCODE_ARGS: editorArgs } });
   const evidence = /VS Code evidence: (.+)/.exec(run.stdout)?.[1];
   if (run.status !== 0 || !evidence) throw new Error('VS Code run failed\n' + run.stdout.slice(-2000) + run.stderr.slice(-2000));
-  await cp(join(evidence.trim(), 'webview.png'), 'docs/assets/panels/vscode.png');
+  await cp(join(evidence.trim(), 'webview-docs.png'), 'docs/assets/panels/vscode.png');
   done.push('docs/assets/panels/vscode.png');
 }
 
-const steps = { workbench, codex, claude, opencode, pi, vscode };
+const steps = { workbench, planning, codex, claude, opencode, pi, vscode };
 const failures = [];
 try {
   for (const [name, step] of Object.entries(steps)) {

@@ -150,6 +150,15 @@ Inspect findings at their exact source lines and see which dimensions are still 
 </details>
 
 <details>
+<summary><strong>Status and planning</strong></summary>
+
+Open **Status and planning** in the Analyze view to see what needs review, the order from declared dependencies and what a change reaches, each with the line it cites. See [planning reports](docs/planning.md).
+
+[![Status and planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](docs/assets/workbench/planning.jpg)](docs/assets/workbench/planning.jpg)
+
+</details>
+
+<details>
 <summary><strong>Build a spec</strong></summary>
 
 Answer guided questions to turn a project brief into a spec, plan and tasks.
@@ -230,7 +239,7 @@ The widget shows the scope and dimension scores; pick a finding to open its exac
 
 ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `npm:pi-spectorque`, a git URL or a folder. Its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. `/spectorque` runs as a project extension command without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
 
-[![SpecTorque finding picker and summary in ThinkRail running Pi, captured from 0.3.0](docs/assets/panels/thinkrail.jpg)](docs/assets/panels/thinkrail.jpg)
+[![SpecTorque finding picker and summary in ThinkRail running Pi](docs/assets/panels/thinkrail.jpg)](docs/assets/panels/thinkrail.jpg)
 
 </details>
 
@@ -239,7 +248,7 @@ ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `n
 
 The shared workbench opens in an editor tab, with findings that jump to source. The capture is the end of the automated extension-host walkthrough, after a reviewed change was applied. [Install for VS Code](docs/integrations.md#vs-code-workbench)
 
-[![SpecTorque workbench in a VS Code editor tab after a reviewed change](docs/assets/panels/vscode.png)](docs/assets/panels/vscode.png)
+[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](docs/assets/panels/vscode.png)](docs/assets/panels/vscode.png)
 
 </details>
 

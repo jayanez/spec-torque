@@ -27,9 +27,13 @@ for (const workspace of document.querySelectorAll<HTMLElement>('[data-demo]')) {
     });
     tab.addEventListener('keydown', (event) => {
       let next: number;
+      // A vertical tab list also moves with the up and down arrows.
+      const vertical = tabList.getAttribute('aria-orientation') === 'vertical';
       switch (event.key) {
         case 'ArrowLeft': next = (index - 1 + tabs.length) % tabs.length; break;
         case 'ArrowRight': next = (index + 1) % tabs.length; break;
+        case 'ArrowUp': if (!vertical) return; next = (index - 1 + tabs.length) % tabs.length; break;
+        case 'ArrowDown': if (!vertical) return; next = (index + 1) % tabs.length; break;
         case 'Home': next = 0; break;
         case 'End': next = tabs.length - 1; break;
         default: return;
