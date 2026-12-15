@@ -2,12 +2,12 @@
 
 ## 0.5.1 — Unreleased
 
-Product version 0.5.1, engine 0.1.37, rubric `epic-heuristic-2`. Maintenance release: no runtime change from 0.5.0. Highlights: a refreshed project website and a nearly unattended, agent-neutral release process.
+Product version 0.5.1, engine 0.1.37, rubric `epic-heuristic-2`. Maintenance release: the packages behave as in 0.5.0 (no runtime code change). Highlights: a refreshed project website and a nearly unattended, agent-neutral release process.
 
 - The [website](https://jayanez.github.io/spec-torque/) adds a status and planning section, the logos of the supported hosts and a screenshot gallery with keyboard-operable vertical tabs that shows every capture without JavaScript. The README and the planning guides show the Status and planning capture.
 - New [release runbook](docs/release-runbook.md): seven phases (`prepare`, `candidate`, `qualify`, `approve`, `publish`, `verify`, `follow-up`), their stop points and recovery, written for any operator, person or agent. State lives in the tracking issue `release: vX.Y.Z` and in workflow runs.
 - New release scripts: `release:prepare`, `release:readiness`, `release:delta`, `release:qualification-plan`, `release:verify-published` and `release:status`. The qualification plan maps changed files to surfaces in `qualification/surfaces.json` and asks for an interactive row only when a surface's shipped files change.
-- New workflows: `release-candidate.yml` (two independent builds compared byte for byte, delta, readiness and the planned `qualify-*` runs), `release-tag.yml` (tags the merge of `release/v<version>` into `main`), `post-release.yml` (checks every channel and opens the `main` to `develop` pull request), `ci-rerun-cancelled.yml` and `listing-reminders.yml`. A manual `release.yml` run is a dry run that needs no environment approval.
+- New workflows: `release-candidate.yml` (two independent builds compared byte for byte, delta, readiness and the planned `qualify-*` runs), `release-tag.yml` (tags the merge of `release/v<version>` into `main`), `post-release.yml` (checks every channel and opens the `main` to `develop` pull request), `ci-rerun-cancelled.yml` and `listing-reminders.yml`. A manual `release.yml` run defaults to a dry run, which needs no environment approval.
 
 ## 0.5.0 — 2026-12-15
 

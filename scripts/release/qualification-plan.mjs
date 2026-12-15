@@ -9,9 +9,10 @@ import { isMain, parseArgs, run } from './cli.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 
-// Paths that never reach a release artifact or the build that makes one, so they need no qualification.
-// Release, capture, qualification and spike scripts only run in development or CI, never inside an artifact.
-const NOT_SHIPPED = /^(docs|tests|qualification|site|\.github|\.claude|\.spec-torque)\/|^integrations\/[^/]+\/tests\/|^scripts\/(release|precision|spike-58|codex-desktop-probe|codex-binding-spike)\/|^scripts\/(capture|qualify|qualification|spike|corpus|measure|test)-|^[^/]*\.md$|^(CITATION\.cff|\.gitignore|\.gitattributes|LICENSE|NOTICE)$/u;
+// Paths that need no host qualification: they are not executed by any artifact or by the build that makes one.
+// Documentation can still ship (root `files` includes docs and *.md, packages carry their README and notices), but
+// it changes no host behavior. Release, capture, qualification and spike scripts only run in development or CI.
+const NOT_SHIPPED = /^(docs|tests|qualification|site|\.github|\.claude|\.spec-torque)\/|^integrations\/[^/]+\/tests\/|^integrations\/[^/]+\/(README\.md|LICENSE|NOTICE|THIRD_PARTY_NOTICES)$|^scripts\/(release|precision|spike-58|codex-desktop-probe|codex-binding-spike)\/|^scripts\/(capture|qualify|qualification|spike|corpus|measure|test)-|^[^/]*\.md$|^(CITATION\.cff|\.gitignore|\.gitattributes|LICENSE|NOTICE)$/u;
 
 /** A glob (`**` any depth, `*` one segment) as an anchored regular expression. */
 export function globToRegExp(glob) {
@@ -51,9 +52,17 @@ export function planFor(changed, surfaces) {
   };
 }
 
+/** True when a unified diff (`-U0`) changes only JSON `"version"` fields, as `npm run version:sync` does. */
+export function versionOnly(diff) {
+  const changes = diff.split(/\r?\n/u).filter(line => /^[+-]/u.test(line) && !/^(\+\+\+|---) /u.test(line));
+  return changes.length > 0 && changes.every(line => /^[+-]\s*"version"\s*:\s*"[^"]*",?\s*$/u.test(line));
+}
+
 export function changedSince(baseRef, cwd = root) {
   // -z keeps non-ASCII paths unquoted, so they match the globs.
-  return run('git', ['diff', '--name-only', '-z', `${baseRef}...HEAD`], { cwd }).split('\0').filter(Boolean);
+  const files = run('git', ['diff', '--name-only', '-z', `${baseRef}...HEAD`], { cwd }).split('\0').filter(Boolean);
+  // Every release bumps the version in every manifest; that alone changes no surface, so it asks for no qualification.
+  return files.filter(file => !(file.endsWith('.json') && versionOnly(run('git', ['diff', '-U0', `${baseRef}...HEAD`, '--', file], { cwd }))));
 }
 
 export function toMarkdown(plan, base) {

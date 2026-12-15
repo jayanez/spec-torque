@@ -1,6 +1,6 @@
 # Compatibility and observed qualification
 
-The current release is the [0.5.0 stable release](releases.md); earlier releases are [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1) and [0.3.0](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), and earlier previews are [0.2.0](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Each row records observed host behavior for the version it names, primarily from the November 18 to 20 qualification; a marketplace listing is not a qualification. Rows for 0.3.0 are added as the installed packages are observed. Model turns for MCP/skill use and Desktop opening are documented in the host runbooks.
+The current release is the [0.5.1 stable release](releases.md); earlier releases are [0.5.0](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0), [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1) and [0.3.0](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), and earlier previews are [0.2.0](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Each row records observed host behavior for the version it names, primarily from the November 18 to 20 qualification; a marketplace listing is not a qualification. Rows for 0.3.0 are added as the installed packages are observed. Model turns for MCP/skill use and Desktop opening are documented in the host runbooks.
 
 | Surface | Version observed | Observed evidence | Remaining qualification |
 |---|---|---|---|
@@ -77,7 +77,7 @@ These results extend the qualification rows above only for the artifacts named h
 
 ## 0.5.1 maintenance release
 
-0.5.1 changes no runtime code from 0.5.0: the changes are the website, the release scripts and workflows, documentation and tests. The 0.5.0 host rows below still describe its behavior. The `release-candidate.yml` run on the candidate commit compares two independent builds and runs the hosted `qualify-*` workflows its qualification plan selects; its results are linked from the tracking issue `release: v0.5.1`. No interactive row is required.
+0.5.1 changes no runtime code from 0.5.0: the changes are the website, the release scripts and workflows, documentation and tests. The 0.5.0 host rows below still describe its behavior. The `release-candidate.yml` run on the candidate commit compares two independent builds and runs the hosted `qualify-*` workflows its qualification plan selects; its results are linked from the tracking issue `release: v0.5.1`. Its plan lists no interactive row: version-only manifest changes and package documentation need no host qualification.
 
 ## 0.5.0 candidate qualification (local runs on macOS 27.2.1 arm64, Node 22.20.0)
 

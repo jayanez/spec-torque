@@ -10,7 +10,7 @@ import { readArtifact, readTar } from '../scripts/release/archive.mjs';
 import { escapeRegExp, parseArgs } from '../scripts/release/cli.mjs';
 import { artifactKey, delta, isRuntimePath } from '../scripts/release/delta.mjs';
 import { dateChangelog, isDate, issueBody } from '../scripts/release/prepare.mjs';
-import { globToRegExp, loadSurfaces, planFor } from '../scripts/release/qualification-plan.mjs';
+import { globToRegExp, loadSurfaces, planFor, versionOnly } from '../scripts/release/qualification-plan.mjs';
 import { evaluate, type ReadinessInput } from '../scripts/release/readiness.mjs';
 import { isNotFound, openRows, phase } from '../scripts/release/status.mjs';
 import { addDays, formatTime, measurementRows, parseSums, verify, writeRows } from '../scripts/release/verify-published.mjs';
@@ -103,6 +103,14 @@ test('the surface map names real workflows and every pattern matches a tracked f
     for (const workflow of surface.workflows) assert.ok(existsSync(`.github/workflows/${workflow}`), `${surface.id}: ${workflow} exists`);
     for (const pattern of surface.paths) assert.ok(tracked.some(file => globToRegExp(pattern).test(file)), `${surface.id}: ${pattern} matches a tracked file`);
   }
+});
+
+test('a version bump alone is not a change for the qualification plan', () => {
+  const bump = 'diff --git a/x/package.json b/x/package.json\n--- a/x/package.json\n+++ b/x/package.json\n@@ -3 +3 @@\n-  "version": "0.5.0",\n+  "version": "0.5.1",\n';
+  assert.equal(versionOnly(bump), true);
+  assert.equal(versionOnly(bump + '@@ -9 +9 @@\n-    "dep": "^1.0.0"\n+    "dep": "^2.0.0"\n'), false, 'a dependency change is a change');
+  assert.equal(versionOnly(''), false, 'no diff is not a version-only diff');
+  assert.deepEqual(planFor(['integrations/pi/README.md', 'integrations/pi/LICENSE'], [{ id: 'pi', title: 'Pi', paths: ['integrations/pi/**'], workflows: ['qualify-pi.yml'], interactive: [{ id: 'thinkrail', title: 'ThinkRail', record: 'doc' }] }]).interactive, [], 'package documentation asks for no interactive row');
 });
 
 test('the qualification plan asks only for surfaces whose files changed', () => {
