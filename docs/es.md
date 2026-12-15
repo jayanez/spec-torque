@@ -1,5 +1,7 @@
 # Guía rápida
 
+[Sitio de SpecTorque y ejemplo interactivo](https://jayanez.github.io/spec-torque/es/)
+
 [Estado, hoja de ruta e impacto en la versión 0.5.0](planning.es.md)
 
 SpecTorque ayuda a crear, revisar y refinar especificaciones antes de entregarlas a un agente. El análisis básico funciona en local, sin GPU ni credenciales de IA.
