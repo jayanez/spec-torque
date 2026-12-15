@@ -12,7 +12,7 @@ Desde la raíz de un repositorio git con tus specs (Node.js 22.20 o superior):
 npx -y spectorque@latest serve --root .
 ```
 
-Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu máquina, sin cuenta, modelo ni telemetría. Para dar a tu agente las siete herramientas de solo lectura, añade el servidor MCP en una línea: `claude mcp add spectorque -- npx -y spectorque@latest mcp` o `codex mcp add spectorque -- npx -y spectorque@latest mcp`. Otros clientes MCP usan el mismo comando como servidor stdio. Los paneles nativos llegan con el plugin de cada plataforma, en la tabla siguiente.
+Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu máquina, sin cuenta, modelo ni telemetría. Para dar a tu agente las ocho herramientas de solo lectura, añade el servidor MCP en una línea: `claude mcp add spectorque -- npx -y spectorque@latest mcp` o `codex mcp add spectorque -- npx -y spectorque@latest mcp`. Otros clientes MCP usan el mismo comando como servidor stdio. Los paneles nativos llegan con el plugin de cada plataforma, en la tabla siguiente.
 
 ## Instalación
 
