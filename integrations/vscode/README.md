@@ -4,7 +4,7 @@ Find where your coding agent would have to guess. SpecTorque scores specificatio
 
 **Español:** Detecta dónde tendría que adivinar tu agente de programación. SpecTorque revisa especificaciones, planes y tareas, cita la línea de cada hallazgo y solo aplica una mejora después de que revises la diferencia.
 
-![SpecTorque workbench in a VS Code editor tab, from the 0.5.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/panels/vscode.png)
+![SpecTorque workbench in a VS Code editor tab, from the 0.5.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/d4625781358884abd5a3433f79950cfb0236136d/docs/assets/panels/vscode.png)
 
 ## Use
 

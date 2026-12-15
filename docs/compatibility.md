@@ -75,6 +75,10 @@ These results extend the qualification rows above only for the artifacts named h
 | VS Code | 1.149.0 | `spectorque-0.4.0.vsix` (SHA-256 `406ebc57…`), with no pre-release flag. `npm run test:vscode` passes in EN, in isolated user data. `npm run test:vscode -- --restricted` passes: Restricted Mode blocks the command. This VSIX's Connect screen still offers `--pre-release`; the fix is in #256, not in this VSIX. | ES walkthrough. Cursor, Windsurf and VSCodium are not installed. |
 | Common browser workbench | Playwright Chromium and WebKit | `npm run test:browser`: 366 passed on Chromium and WebKit, including the EN/ES human-confirmation flow (credit shown apart, stale after an edit). The 183 Firefox cases fail because Firefox does not start on this Mac. `npm run qualify:handoff` passes with no external requests or page errors. | Firefox, and the manual Safari and VoiceOver checks (owner-run). |
 
+## 0.5.1 maintenance release
+
+0.5.1 changes no runtime code from 0.5.0: the changes are the website, the release scripts and workflows, documentation and tests. The 0.5.0 host rows below still describe its behavior. The `release-candidate.yml` run on the candidate commit compares two independent builds and runs the hosted `qualify-*` workflows its qualification plan selects; its results are linked from the tracking issue `release: v0.5.1`. No interactive row is required.
+
 ## 0.5.0 candidate qualification (local runs on macOS 27.2.1 arm64, Node 22.20.0)
 
 Observed on 2026-12-15 on `f6fd2ac` (`develop` after [#320](https://github.com/jayanez/spec-torque/pull/320)), before publication; recorded in [#266](https://github.com/jayanez/spec-torque/issues/266#issuecomment-7728443049).

@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '../..');
 
 // Paths that never reach a release artifact or the build that makes one, so they need no qualification.
 // Release, capture, qualification and spike scripts only run in development or CI, never inside an artifact.
-const NOT_SHIPPED = /^(docs|tests|qualification|site|\.github|\.claude|\.spec-torque)\/|^scripts\/(release|precision|spike-58|codex-desktop-probe|codex-binding-spike)\/|^scripts\/(capture|qualify|qualification|spike|corpus|measure|test)-|^[^/]*\.md$|^(CITATION\.cff|\.gitignore|\.gitattributes|LICENSE|NOTICE)$/u;
+const NOT_SHIPPED = /^(docs|tests|qualification|site|\.github|\.claude|\.spec-torque)\/|^integrations\/[^/]+\/tests\/|^scripts\/(release|precision|spike-58|codex-desktop-probe|codex-binding-spike)\/|^scripts\/(capture|qualify|qualification|spike|corpus|measure|test)-|^[^/]*\.md$|^(CITATION\.cff|\.gitignore|\.gitattributes|LICENSE|NOTICE)$/u;
 
 /** A glob (`**` any depth, `*` one segment) as an anchored regular expression. */
 export function globToRegExp(glob) {
@@ -38,7 +38,9 @@ export function planFor(changed, surfaces) {
   const covered = new Set(matched.flatMap(({ files }) => files));
   const workflows = [...new Set(matched.flatMap(({ surface }) => surface.workflows))].sort();
   const interactive = [];
-  for (const { surface } of matched) {
+  // A change to a surface's tests still runs its CI workflows, but asks for no interactive row: nothing shipped changed.
+  for (const { surface, files } of matched) {
+    if (files.every(file => NOT_SHIPPED.test(file))) continue;
     for (const row of surface.interactive) if (!interactive.some(r => r.id === row.id)) interactive.push({ ...row, surface: surface.id });
   }
   return {

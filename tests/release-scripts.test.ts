@@ -115,6 +115,10 @@ test('the qualification plan asks only for surfaces whose files changed', () => 
   ];
   assert.deepEqual(planFor(['README.md', 'docs/a.md', 'tests/x.test.ts'], surfaces), { surfaces: [], workflows: [], interactive: [], unmatched: [] });
   assert.deepEqual(planFor(['scripts/build.mjs', 'src/web/x.ts'], surfaces).unmatched, ['scripts/build.mjs'], 'a shipped file no surface covers is reported');
+  const testOnly = planFor(['integrations/pi/tests/host.ts'], surfaces);
+  assert.deepEqual(testOnly.workflows, ['qualify-pi.yml'], 'a test-only change still runs the surface workflows');
+  assert.deepEqual(planFor(['src/web/tests/x.ts', 'integrations/vscode/tests/host.ts'], [{ ...surfaces[0], paths: ['src/web/**', 'integrations/vscode/**'] }]).interactive.map(r => r.id), ['voiceover'], 'src/web is shipped, so its row stays');
+  assert.deepEqual(planFor(['integrations/vscode/tests/host.ts'], [{ ...surfaces[0], paths: ['integrations/vscode/**'] }]).interactive, [], 'a test-only change asks for no interactive row');
   const plan = planFor(['skills/a/SKILL.md'], surfaces);
   assert.deepEqual(plan.workflows, ['qualify-claude.yml', 'qualify-pi.yml']);
   assert.deepEqual(plan.interactive.map(r => r.id), ['desktop']);
