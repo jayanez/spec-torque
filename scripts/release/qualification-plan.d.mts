@@ -4,5 +4,6 @@ export type Plan = { surfaces: { id: string; title: string; files: number }[]; w
 export function globToRegExp(glob: string): RegExp;
 export function loadSurfaces(path?: string): Promise<Surface[]>;
 export function planFor(changed: string[], surfaces: Surface[]): Plan;
+export function versionOnly(diff: string): boolean;
 export function changedSince(baseRef: string, cwd?: string): string[];
 export function toMarkdown(plan: Plan & { changed: number }, base: string): string;

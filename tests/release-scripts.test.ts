@@ -10,7 +10,7 @@ import { readArtifact, readTar } from '../scripts/release/archive.mjs';
 import { escapeRegExp, parseArgs } from '../scripts/release/cli.mjs';
 import { artifactKey, delta, isRuntimePath } from '../scripts/release/delta.mjs';
 import { dateChangelog, isDate, issueBody } from '../scripts/release/prepare.mjs';
-import { globToRegExp, loadSurfaces, planFor } from '../scripts/release/qualification-plan.mjs';
+import { globToRegExp, loadSurfaces, planFor, versionOnly } from '../scripts/release/qualification-plan.mjs';
 import { evaluate, type ReadinessInput } from '../scripts/release/readiness.mjs';
 import { isNotFound, openRows, phase } from '../scripts/release/status.mjs';
 import { addDays, formatTime, measurementRows, parseSums, verify, writeRows } from '../scripts/release/verify-published.mjs';
@@ -105,6 +105,14 @@ test('the surface map names real workflows and every pattern matches a tracked f
   }
 });
 
+test('a version bump alone is not a change for the qualification plan', () => {
+  const bump = 'diff --git a/x/package.json b/x/package.json\n--- a/x/package.json\n+++ b/x/package.json\n@@ -3 +3 @@\n-  "version": "0.5.0",\n+  "version": "0.5.1",\n';
+  assert.equal(versionOnly(bump), true);
+  assert.equal(versionOnly(bump + '@@ -9 +9 @@\n-    "dep": "^1.0.0"\n+    "dep": "^2.0.0"\n'), false, 'a dependency change is a change');
+  assert.equal(versionOnly(''), false, 'no diff is not a version-only diff');
+  assert.deepEqual(planFor(['integrations/pi/README.md', 'integrations/pi/LICENSE'], [{ id: 'pi', title: 'Pi', paths: ['integrations/pi/**'], workflows: ['qualify-pi.yml'], interactive: [{ id: 'thinkrail', title: 'ThinkRail', record: 'doc' }] }]).interactive, [], 'package documentation asks for no interactive row');
+});
+
 test('the qualification plan asks only for surfaces whose files changed', () => {
   assert.ok(globToRegExp('src/web/**').test('src/web/a/b.tsx'));
   assert.ok(!globToRegExp('scripts/package-*.mjs').test('scripts/release/x.mjs'));
@@ -115,6 +123,10 @@ test('the qualification plan asks only for surfaces whose files changed', () => 
   ];
   assert.deepEqual(planFor(['README.md', 'docs/a.md', 'tests/x.test.ts'], surfaces), { surfaces: [], workflows: [], interactive: [], unmatched: [] });
   assert.deepEqual(planFor(['scripts/build.mjs', 'src/web/x.ts'], surfaces).unmatched, ['scripts/build.mjs'], 'a shipped file no surface covers is reported');
+  const testOnly = planFor(['integrations/pi/tests/host.ts'], surfaces);
+  assert.deepEqual(testOnly.workflows, ['qualify-pi.yml'], 'a test-only change still runs the surface workflows');
+  assert.deepEqual(planFor(['src/web/tests/x.ts', 'integrations/vscode/tests/host.ts'], [{ ...surfaces[0], paths: ['src/web/**', 'integrations/vscode/**'] }]).interactive.map(r => r.id), ['voiceover'], 'src/web is shipped, so its row stays');
+  assert.deepEqual(planFor(['integrations/vscode/tests/host.ts'], [{ ...surfaces[0], paths: ['integrations/vscode/**'] }]).interactive, [], 'a test-only change asks for no interactive row');
   const plan = planFor(['skills/a/SKILL.md'], surfaces);
   assert.deepEqual(plan.workflows, ['qualify-claude.yml', 'qualify-pi.yml']);
   assert.deepEqual(plan.interactive.map(r => r.id), ['desktop']);
