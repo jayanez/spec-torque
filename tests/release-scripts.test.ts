@@ -9,10 +9,10 @@ import { gzipSync, zipSync } from 'fflate';
 import { readArtifact, readTar } from '../scripts/release/archive.mjs';
 import { escapeRegExp, parseArgs } from '../scripts/release/cli.mjs';
 import { artifactKey, delta, isRuntimePath } from '../scripts/release/delta.mjs';
-import { dateChangelog, issueBody } from '../scripts/release/prepare.mjs';
+import { dateChangelog, isDate, issueBody } from '../scripts/release/prepare.mjs';
 import { globToRegExp, loadSurfaces, planFor } from '../scripts/release/qualification-plan.mjs';
 import { evaluate, type ReadinessInput } from '../scripts/release/readiness.mjs';
-import { phase } from '../scripts/release/status.mjs';
+import { isNotFound, openRows, phase } from '../scripts/release/status.mjs';
 import { addDays, formatTime, measurementRows, parseSums, verify, writeRows } from '../scripts/release/verify-published.mjs';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -69,6 +69,11 @@ test('archives are read without extraction, tar and zip alike', async () => {
 test('delta pairs artifacts across versions and separates runtime from documentation', async () => {
   assert.equal(artifactKey('spectorque-claude-0.5.0.tgz'), artifactKey('spectorque-claude-0.6.0.tgz'));
   assert.ok(isRuntimePath('package/dist/cli.js') && isRuntimePath('web-dist/index.html') && !isRuntimePath('package/README.md'));
+  // Manifests, hooks, MCP configuration and agent instructions change what runs; only notices, docs and images do not.
+  for (const path of ['package/package.json', 'hooks/hooks.json', '.mcp.json', '.claude-plugin/plugin.json', 'skills/review/SKILL.md', 'speckit.spectorque.review.md', 'package/unknown.bin']) {
+    assert.ok(isRuntimePath(path), `${path} is runtime`);
+  }
+  for (const path of ['LICENSE', 'THIRD_PARTY_NOTICES', 'package/CHANGELOG.md', 'docs/guide.md', 'assets/icon.png']) assert.ok(!isRuntimePath(path), `${path} is documentation`);
   const base = await artifacts({ 'spectorque-0.5.0.tgz': { 'package/dist/cli.js': 'a', 'package/README.md': 'old' }, 'x-0.5.0.zip': { 'runtime/m.mjs': 'm' } });
   const docs = await artifacts({ 'spectorque-0.6.0.tgz': { 'package/dist/cli.js': 'a', 'package/README.md': 'new' }, 'x-0.6.0.zip': { 'runtime/m.mjs': 'm' } });
   const code = await artifacts({ 'spectorque-0.6.0.tgz': { 'package/dist/cli.js': 'b', 'package/README.md': 'old' }, 'x-0.6.0.zip': { 'runtime/m.mjs': 'm' } });
@@ -84,6 +89,10 @@ test('delta pairs artifacts across versions and separates runtime from documenta
       assert.equal(result.runtimeChanged, false, 'a new docs-only artifact is not a runtime change');
       assert.deepEqual(result.artifacts.find(a => a.status === 'added')!.files, [{ path: 'README.md', change: 'added', kind: 'other' }]);
     } finally { await rm(added, { recursive: true }); }
+    const manifest = await artifacts({ 'spectorque-0.6.0.tgz': { 'package/dist/cli.js': 'a', 'package/README.md': 'old', 'package/package.json': '{}' }, 'x-0.6.0.zip': { 'runtime/m.mjs': 'm' } });
+    try { assert.equal((await delta(base, manifest)).runtimeChanged, true, 'a new package.json is a runtime change'); } finally { await rm(manifest, { recursive: true }); }
+    const twice = await artifacts({ 'spectorque-0.9.0.tgz': { 'a.js': 'a' }, 'spectorque-0.10.0.tgz': { 'a.js': 'b' } });
+    try { await assert.rejects(delta(base, twice), /two builds of the same artifact/u); } finally { await rm(twice, { recursive: true }); }
   } finally { for (const dir of [base, docs, code]) await rm(dir, { recursive: true }); }
 });
 
@@ -104,7 +113,8 @@ test('the qualification plan asks only for surfaces whose files changed', () => 
     { id: 'pi', title: 'Pi', paths: ['integrations/pi/**', 'skills/**'], workflows: ['qualify-pi.yml'], interactive: [] },
     { id: 'claude', title: 'Claude', paths: ['skills/**'], workflows: ['qualify-claude.yml', 'qualify-pi.yml'], interactive: [{ id: 'desktop', title: 'Desktop', record: 'log' }] },
   ];
-  assert.deepEqual(planFor(['README.md'], surfaces), { surfaces: [], workflows: [], interactive: [] });
+  assert.deepEqual(planFor(['README.md', 'docs/a.md', 'tests/x.test.ts'], surfaces), { surfaces: [], workflows: [], interactive: [], unmatched: [] });
+  assert.deepEqual(planFor(['scripts/build.mjs', 'src/web/x.ts'], surfaces).unmatched, ['scripts/build.mjs'], 'a shipped file no surface covers is reported');
   const plan = planFor(['skills/a/SKILL.md'], surfaces);
   assert.deepEqual(plan.workflows, ['qualify-claude.yml', 'qualify-pi.yml']);
   assert.deepEqual(plan.interactive.map(r => r.id), ['desktop']);
@@ -135,6 +145,8 @@ test('readiness reproduces each late fix of 0.5.0', () => {
   assert.deepEqual(failing({ ...ready, releasedCopies: [{ path: '.agents/plugins/marketplace.json', field: 'version', value: '0.5.0' }] }), ['error:released-catalogs']);
   assert.deepEqual(failing({ ...ready, versionCopies: [{ path: 'integrations/pi/package.json', value: '0.5.0' }] }), ['error:version-copies']);
   assert.deepEqual(failing({ ...ready, compatibility: '## 0.5.0\n' }), ['warning:compatibility-row']);
+  assert.deepEqual(failing({ ...ready, compatibility: '## 10.6.0\n## 0.6.01\n' }), ['warning:compatibility-row'], 'only the exact version counts');
+  assert.deepEqual(failing({ ...ready, pins: [{ ...ready.pins[0], current: false, removed: true }] }), ['warning:pinned-images-current']);
   assert.deepEqual(failing({ ...ready, pins: [{ ...ready.pins[0], exists: false, current: null }] }), ['error:pinned-images-exist']);
   assert.deepEqual(failing({ ...ready, pins: [{ ...ready.pins[0], current: false }] }), ['warning:pinned-images-current']);
   assert.deepEqual(failing({ ...ready, pins: [{ ...ready.pins[0], file: 'docs/compatibility.md', current: false }] }), [], 'qualification records keep their pins');
@@ -170,6 +182,15 @@ test('publication checks compare every asset and tarball with SHA256SUMS', async
   assert.ok(good.ok, JSON.stringify(good.checks.filter(c => !c.ok)));
   const stale = await verify('0.6.0', { fetch: fake(routes('0.5.0')), token: '' });
   assert.deepEqual(stale.checks.filter(c => !c.ok).map(c => c.id), names.map(n => `npm:${n}`));
+  const failed = async (table: Record<string, unknown>) => (await verify('0.6.0', { fetch: fake(table), token: '' })).checks.filter(c => !c.ok).map(c => `${c.id}: ${c.detail}`);
+  const release = routes('0.6.0')['https://api.github.com/repos/jayanez/spec-torque/releases/tags/v0.6.0'] as { assets: { name: string; browser_download_url: string }[] };
+  assert.match((await failed({ ...routes('0.6.0'), sums: '' })).join(), /github-release: SHA256SUMS lists no assets/u);
+  assert.match((await failed({ ...routes('0.6.0'), 'https://api.github.com/repos/jayanez/spec-torque/releases/tags/v0.6.0': { ...release, assets: [...release.assets, { name: 'extra.zip', browser_download_url: 'tgz' }] } })).join(), /extra\.zip is not in SHA256SUMS/u);
+  assert.match((await failed({ ...routes('0.6.0'), tgz: bytes('tampered') })).join(), /digest differs/u);
+  const paged = { ...routes('0.6.0'),
+    'https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque': { servers: [{ server: { name: 'io.github.jayanez/spectorque', version: '0.5.0' } }], metadata: { nextCursor: 'n 2' } },
+    'https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque&cursor=n%202': (routes('0.6.0') as Record<string, unknown>)['https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque'] };
+  assert.deepEqual(await failed(paged), [], 'the MCP Registry entry on a later page is found');
 
   const rows = measurementRows(good);
   assert.deepEqual(rows.map(r => r.surface), ['npm packages', 'VS Code Marketplace', 'Open VSX', 'MCP Registry', 'Pi package directory']);
@@ -189,8 +210,9 @@ test('measurement rows update this version, fill Pending and keep earlier releas
     { surface: 'npm packages', cells: ['0.6.0', 't', 'Pending', 'x', 'y'] },
     { surface: 'Open VSX', cells: ['0.6.0', 't', 'Pending', 'x', 'y'] },
     { surface: 'MCP Registry', cells: ['`io` 0.6.0', 't', 'Pending', 'x', 'y'] },
-  ], '0.6.0').split('\n');
-  assert.deepEqual(out.slice(2), [
+  ], '0.6.0');
+  assert.ok(!/[^\r]\n/u.test(out), 'CRLF line endings are kept');
+  assert.deepEqual(out.split('\r\n').slice(2), [
     '| npm packages | 0.5.0: old | 2026-12-15 | Done | a | b |',
     '| npm packages | 0.6.0 | t | Pending | x | y |',
     '| Open VSX | 0.6.0 | t | Pending | x | y |',
@@ -205,7 +227,11 @@ test('status names the phase and who acts next', () => {
   assert.equal(at({ branch: false, pr: null }), 'prepare/Any operator');
   assert.equal(at({ candidate: { status: 'in_progress' } }), 'candidate/Automation');
   assert.equal(at({ candidate: { status: 'completed', conclusion: 'failure', url: 'run' } }), 'candidate/Any operator');
-  assert.equal(at({ issue: { ...base.issue, body: '- [ ] Desktop row' } }), 'qualify/Owner');
+  assert.equal(at({ issue: { ...base.issue, body: '## Phases\n- [ ] publish\n\n## Qualification\n- [ ] Desktop row' } }), 'qualify/Owner');
+  assert.equal(at({ issue: { ...base.issue, body: '## Phases\n- [ ] publish\n- [ ] verify' } }), 'approve/Owner', 'phase checkboxes are not qualification rows');
+  assert.equal(openRows('## Qualification\r\n- [ ] a\r\n- [x] b\r\n## Notes\r\n- [ ] c'), 1);
+  assert.ok(isNotFound({ stderr: 'release not found' }) && isNotFound({ message: 'gh: Not Found (HTTP 404)' }));
+  assert.ok(!isNotFound({ stderr: 'HTTP 401: Bad credentials' }) && !isNotFound({ message: 'error connecting to api.github.com' }));
   assert.equal(at({}), 'approve/Owner');
   assert.equal(at({ pr: { state: 'MERGED' } }), 'publish/Automation');
   assert.equal(at({ pr: { state: 'CLOSED', url: 'pr' } }), 'prepare/Any operator');
@@ -219,7 +245,8 @@ test('prepare dates the unreleased section and lists the qualification rows', ()
   assert.equal(dateChangelog('# C\r\n\r\n## 0.6.0 — Unreleased\r\n', '0.6.0', '2027-01-10'), '# C\r\n\r\n## 0.6.0 — 2027-01-10\r\n');
   assert.equal(dateChangelog('## 0.6.0\n', '0.6.0', '2027-01-10'), '## 0.6.0 — 2027-01-10\n');
   assert.throws(() => dateChangelog('## 0.5.0 — 2026-12-15\n', '0.6.0', '2027-01-10'), /needs a "## 0.6.0 — Unreleased"/u);
-  const body = issueBody('0.6.0', { base: 'v0.5.0', changed: 3, surfaces: [], workflows: [], interactive: [{ id: 'desktop', title: 'Desktop', record: 'log', surface: 'claude' }] }, 'v0.5.0');
+  assert.ok(isDate('2027-02-28') && !isDate('2027-02-30') && !isDate('2026-13-45') && !isDate('27-1-1'));
+  const body = issueBody('0.6.0', { base: 'v0.5.0', changed: 3, surfaces: [], workflows: [], unmatched: [], interactive: [{ id: 'desktop', title: 'Desktop', record: 'log', surface: 'claude' }] }, 'v0.5.0');
   assert.match(body, /- \[ \] Desktop \(`desktop`; record in log\)/u);
   assert.match(body, /release:status -- 0\.6\.0/u);
 });

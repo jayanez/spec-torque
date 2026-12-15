@@ -19,7 +19,7 @@ const CAPTURE_PATHS =['docs/assets/workbench', 'docs/assets/panels', 'docs/asset
 const git = (args, cwd) => run('git', args, { cwd });
 
 async function filesUnder(dir, cwd, match) {
-  const entries = await readdir(join(cwd, dir), { recursive: true, withFileTypes: true }).catch(() => []);
+  const entries = await readdir(join(cwd, dir), { recursive: true, withFileTypes: true });
   return entries
     .filter(entry => entry.isFile() && match(entry.name) && !entry.parentPath.includes('node_modules'))
     .map(entry => join(entry.parentPath, entry.name).slice(cwd.length + 1).replaceAll('\\', '/'));
@@ -31,7 +31,7 @@ export async function pinnedUrls(cwd = root) {
   for (const dir of PINNED_SOURCES.slice(1)) files.push(...await filesUnder(dir, cwd, name => /\.(md|json)$/u.test(name)));
   const found = [];
   for (const file of files) {
-    const text = await readFile(join(cwd, file), 'utf8').catch(() => '');
+    const text = await readFile(join(cwd, file), 'utf8');
     for (const [, sha, path] of text.matchAll(PINNED)) found.push({ file, sha, path });
   }
   return found;
@@ -61,8 +61,9 @@ export function evaluate({ version, readme, changelog, compatibility, today, rel
   add('version-copies', 'error', !drift.length, drift.map(copy => `${copy.path} has ${copy.value}`).join('; ') || 'Every manifest carries the product version.');
 
   // Written during qualification, so it cannot block cutting the candidate.
-  add('compatibility-row', 'warning', lines(compatibility).some(line => line.startsWith('## ') && line.includes(version)),
-    `docs/compatibility.md ${lines(compatibility).some(line => line.startsWith('## ') && line.includes(version)) ? 'has' : 'needs'} a "## ${version} …" qualification section.`);
+  const row = new RegExp(`^## (?:.*[^\\d.])?${escapeRegExp(version)}(?:[^\\d.]|$)`, 'u');
+  const hasRow = lines(compatibility).some(line => row.test(line));
+  add('compatibility-row', 'warning', hasRow, `docs/compatibility.md ${hasRow ? 'has' : 'needs'} a "## ${version} …" qualification section.`);
 
   const missing = pins.filter(pin => !pin.exists);
   add('pinned-images-exist', 'error', !missing.length,
@@ -71,7 +72,7 @@ export function evaluate({ version, readme, changelog, compatibility, today, rel
   // Qualification records and dated measurements are evidence for the version they name and keep their pins.
   const outdated = pins.filter(pin => pin.exists && pin.current === false && !HISTORICAL.test(pin.file));
   add('pinned-images-current', 'warning', !outdated.length,
-    outdated.map(pin => `${pin.file} pins an older ${pin.path}`).join('; ') || 'Pinned images match the files in this tree.');
+    outdated.map(pin => `${pin.file} pins ${pin.removed ? 'a file removed from this tree:' : 'an older'} ${pin.path}`).join('; ') || 'Pinned images match the files in this tree.');
 
   add('captures-fresh', 'warning', !captures.stale,
     captures.stale ? `UI sources changed on ${captures.uiDate} after the last capture (${captures.captureDate}); run \`npm run docs:capture\` before cutting the candidate.`
@@ -80,7 +81,10 @@ export function evaluate({ version, readme, changelog, compatibility, today, rel
 }
 
 /** Reads the tree and git history the checks need. */
-export async function gather({ base, today = new Date().toISOString().slice(0, 10) } = {}) {
+/** The latest calendar date on Earth (UTC+14), the same "today" release-tag.yml and release.yml use. */
+export const latestToday = (now = Date.now()) => new Date(now + 14 * 3600e3).toISOString().slice(0, 10);
+
+export async function gather({ base, today = latestToday() } = {}) {
   const cwd = root;
   const read = path => readFile(join(cwd, path), 'utf8').catch(() => '');
   const version = await productVersion();
@@ -89,10 +93,12 @@ export async function gather({ base, today = new Date().toISOString().slice(0, 1
     let exists = true;
     try { git(['cat-file', '-e', `${pin.sha}:${pin.path}`], cwd); } catch { exists = false; }
     let current = null;
+    let removed = false;
     if (exists) {
-      try { current = git(['rev-parse', `${pin.sha}:${pin.path}`], cwd) === git(['rev-parse', `HEAD:${pin.path}`], cwd); } catch { current = null; }
+      try { git(['cat-file', '-e', `HEAD:${pin.path}`], cwd); } catch { removed = true; }
+      current = !removed && git(['rev-parse', `${pin.sha}:${pin.path}`], cwd) === git(['rev-parse', `HEAD:${pin.path}`], cwd);
     }
-    return { ...pin, exists, current };
+    return { ...pin, exists, current, removed };
   });
   const lastDate = paths => {
     try { return git(['log', '-1', '--format=%cI', ...(base ? [`${base}..HEAD`] : []), '--', ...paths], cwd) || null; } catch { return null; }

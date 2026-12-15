@@ -4,14 +4,19 @@
 import { isMain, parseArgs, REPOSITORY, run, VERSION_PATTERN } from './cli.mjs';
 
 const gh = args => JSON.parse(run('gh', [...args]) || 'null');
-const ghOrNull = args => { try { return gh(args); } catch { return null; } };
+// Only "does not exist" means absent. Any other failure (no auth, offline, rate limit) must stop the script, or a
+// release in the middle of publication would be reported as not started.
+export const isNotFound = error => /\bnot found\b|HTTP 404/iu.test(`${error?.stderr ?? ''}\n${error?.message ?? ''}`);
+const ghOrNull = args => {
+  try { return gh(args); } catch (error) { if (isNotFound(error)) return null; throw error; }
+};
 
 /** The state `phase` needs, read with `gh`. */
 export function readState(version) {
   const branch = `release/v${version}`;
   const tag = `v${version}`;
   const prs = ghOrNull(['pr', 'list', '-R', REPOSITORY, '--head', branch, '--base', 'main', '--state', 'all', '--json', 'number,state,url,mergedAt']) ?? [];
-  const runs = workflow => ghOrNull(['run', 'list', '-R', REPOSITORY, '--workflow', workflow, '--branch', workflow === 'release.yml' ? tag : branch, '--limit', '1', '--json', 'databaseId,status,conclusion,url']) ?? [];
+  const runs = workflow => ghOrNull(['run', 'list', '-R', REPOSITORY, '--workflow', workflow, '--branch', workflow === 'release-candidate.yml' ? branch : tag, '--limit', '1', '--json', 'databaseId,status,conclusion,url']) ?? [];
   const issues = ghOrNull(['issue', 'list', '-R', REPOSITORY, '--label', 'release', '--state', 'all', '--search', `"release: v${version}" in:title`, '--json', 'number,state,url,body,labels']) ?? [];
   const tagRef = ghOrNull(['api', `repos/${REPOSITORY}/git/ref/tags/${tag}`]);
   const branchRef = ghOrNull(['api', `repos/${REPOSITORY}/git/ref/heads/${branch}`]);
@@ -26,12 +31,19 @@ export function readState(version) {
     releaseRun: runs('release.yml')[0] ?? null,
     releaseWaiting: Boolean(pending),
     release,
-    postRelease: ghOrNull(['run', 'list', '-R', REPOSITORY, '--workflow', 'post-release.yml', '--limit', '1', '--json', 'status,conclusion,url,displayTitle'])?.[0] ?? null,
+    postRelease: runs('post-release.yml')[0] ?? null,
     issue: issues[0] ?? null,
   };
 }
 
-const openRows = body => (body ?? '').split(/\r?\n/u).filter(line => /^\s*- \[ \]/u.test(line)).length;
+/** Unticked rows of the issue's "## Qualification" section; other checkboxes (a form's phase list) do not count. */
+export const openRows = body => {
+  const lines = (body ?? '').split(/\r?\n/u);
+  const start = lines.findIndex(line => /^##\s+Qualification\b/u.test(line));
+  if (start < 0) return 0;
+  const end = lines.findIndex((line, i) => i > start && /^##\s/u.test(line));
+  return lines.slice(start + 1, end < 0 ? undefined : end).filter(line => /^\s*- \[ \]/u.test(line)).length;
+};
 
 /** The current phase and the next action, from a state read by `readState` (pure, so it can be tested). */
 export function phase(s) {
@@ -64,8 +76,13 @@ if (isMain(import.meta.url)) {
     console.error('Usage: npm run release:status -- <version> [--json]');
     process.exit(2);
   }
-  const state = readState(positional[0]);
-  const result = phase(state);
-  if (flags.has('json')) console.log(JSON.stringify({ ...result, state: { ...state, issue: state.issue && { ...state.issue, body: undefined } } }, null, 2));
-  else console.log(`${positional[0]}: ${result.phase}. Next (${result.who}): ${result.next}`);
+  try {
+    const state = readState(positional[0]);
+    const result = phase(state);
+    if (flags.has('json')) console.log(JSON.stringify({ ...result, state: { ...state, issue: state.issue && { ...state.issue, body: undefined } } }, null, 2));
+    else console.log(`${positional[0]}: ${result.phase}. Next (${result.who}): ${result.next}`);
+  } catch (error) {
+    console.error(`Could not read the release state from GitHub: ${String(error.stderr || error.message).trim()}`);
+    process.exitCode = 1;
+  }
 }

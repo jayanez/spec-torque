@@ -1,5 +1,6 @@
-// Verifies a published release against its own SHA256SUMS: the GitHub release assets, the five npm packages
-// (`latest` dist-tag and tarball integrity), Open VSX, the VS Code Marketplace and the MCP Registry.
+// Verifies a published release: every GitHub release asset against its SHA256SUMS, and the five npm packages
+// (`latest` dist-tag and tarball integrity against the release asset). Open VSX, the VS Code Marketplace and the MCP
+// Registry are checked for the version as a stable listing, not byte for byte.
 // With --write-measurements it records each surface's publication time in docs/listing-search-measurements.md.
 // Usage: node scripts/release/verify-published.mjs <version> [--write-measurements] [--json]
 // Reads public endpoints only; GITHUB_TOKEN, when set, raises the GitHub rate limit.
@@ -19,7 +20,11 @@ export const parseSums = text => new Map(text.split(/\r?\n/u).filter(Boolean).ma
   return [name, digest];
 }));
 
-export async function verify(version, { fetch: get = fetch, token = process.env.GITHUB_TOKEN } = {}) {
+const TIMEOUT_MS = 30_000;
+
+export async function verify(version, { fetch: rawFetch = fetch, token = process.env.GITHUB_TOKEN } = {}) {
+  // A stalled endpoint must fail the check, not hang an unattended job.
+  const get = (url, init = {}) => rawFetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   const checks = [];
   const add = (id, ok, detail, at) => checks.push({ id, ok, detail, ...(at ? { publishedAt: at } : {}) });
   const json = async (url, init) => {
@@ -44,7 +49,10 @@ export async function verify(version, { fetch: get = fetch, token = process.env.
     const sumsAsset = release.assets.find(asset => asset.name === 'SHA256SUMS');
     if (!sumsAsset) throw new Error('The release has no SHA256SUMS asset.');
     const sums = parseSums((await bytes(sumsAsset.browser_download_url)).toString('utf8'));
-    const mismatched = [];
+    if (!sums.size) throw new Error('SHA256SUMS lists no assets.');
+    const mismatched = release.assets
+      .filter(asset => asset.name !== 'SHA256SUMS' && !sums.has(asset.name))
+      .map(asset => `${asset.name} is not in SHA256SUMS`);
     for (const [name, digest] of sums) {
       const asset = release.assets.find(a => a.name === name);
       if (!asset) { mismatched.push(`${name} missing`); continue; }
@@ -135,6 +143,7 @@ export function measurementRows(result) {
  * `Pending` is filled, and otherwise a new row is added after that surface's last row, so earlier releases stay.
  */
 export function writeRows(markdown, rows, version) {
+  const eol = markdown.includes('\r\n') ? '\r\n' : '\n';
   const lines = markdown.split(/\r?\n/u);
   for (const { surface, cells } of rows) {
     const text = `| ${surface} | ${cells.join(' | ')} |`;
@@ -146,7 +155,7 @@ export function writeRows(markdown, rows, version) {
     else if (pending !== undefined) lines[pending] = text;
     else lines.splice(indexes.at(-1) + 1, 0, text);
   }
-  return lines.join('\n');
+  return lines.join(eol);
 }
 
 if (isMain(import.meta.url)) {

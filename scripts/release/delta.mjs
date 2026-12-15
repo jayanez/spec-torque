@@ -1,5 +1,6 @@
-// Compares two sets of release artifacts file by file and sorts every difference into runtime code or documentation
-// and metadata, so a reviewer sees at a glance whether a new candidate changes what runs.
+// Compares two sets of release artifacts file by file and sorts every difference into runtime or documentation, so a
+// reviewer sees at a glance whether a new candidate changes what runs. Only an explicit list of documentation files
+// counts as "other"; manifests, hooks, MCP configuration, skills and anything unknown count as runtime.
 // Usage: node scripts/release/delta.mjs <baseDir> <headDir> [--allow-runtime] [--json]
 // Exit 0 when no runtime file differs (or with --allow-runtime), 1 when one does, 2 on unreadable input.
 import { createHash } from 'node:crypto';
@@ -9,12 +10,13 @@ import { readArtifact } from './archive.mjs';
 import { isMain, parseArgs } from './cli.mjs';
 
 const ARTIFACT = /\.(tgz|zip|vsix)$/u;
-const RUNTIME = /(^|\/)(dist|runtime|web-dist|out|bin)\/|\.(m?js|cjs|wasm|node)$/u;
+// Files that cannot change behaviour: notices, READMEs, changelogs, anything under docs/, and images. Other Markdown
+// (SKILL.md, Spec Kit commands, agent prompts) is instructions an agent runs, so it counts as runtime.
+const DOCUMENTATION = /(^|\/)((LICEN[CS]E|NOTICE|THIRD[-_]PARTY[^/]*|CHANGELOG|README)(\.[^/]*)?|docs\/.*|[^/]*\.(png|jpe?g|gif|svg|webp))$/iu;
 
-/** An artifact name with its product version replaced, so 0.5.0 and 0.6.0 builds pair up. */
 export const artifactKey = name => name.replace(/\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?/u, '<version>');
 
-export const isRuntimePath = path => RUNTIME.test(path);
+export const isRuntimePath = path => !DOCUMENTATION.test(path);
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -32,9 +34,17 @@ export function diffFiles(base, head) {
 }
 
 export async function delta(baseDir, headDir) {
-  const list = async dir => (await readdir(dir)).filter(name => ARTIFACT.test(name)).sort();
-  const base = new Map((await list(baseDir)).map(name => [artifactKey(name), name]));
-  const head = new Map((await list(headDir)).map(name => [artifactKey(name), name]));
+  const list = async dir => {
+    const byKey = new Map();
+    for (const name of (await readdir(dir)).filter(entry => ARTIFACT.test(entry)).sort()) {
+      const key = artifactKey(name);
+      if (byKey.has(key)) throw new Error(`${dir} holds two builds of the same artifact: ${byKey.get(key)} and ${name}.`);
+      byKey.set(key, name);
+    }
+    return byKey;
+  };
+  const base = await list(baseDir);
+  const head = await list(headDir);
   if (!base.size || !head.size) throw new Error(`No release artifacts in ${!base.size ? baseDir : headDir}.`);
   const artifacts = [];
   for (const key of [...new Set([...base.keys(), ...head.keys()])].sort()) {

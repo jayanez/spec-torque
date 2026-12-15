@@ -21,6 +21,8 @@ export function readTar(bytes) {
   while (offset + 512 <= bytes.length) {
     if (bytes.subarray(offset, offset + 512).every(byte => byte === 0)) break;
     const size = Number.parseInt(text(offset + 124, 12).trim() || '0', 8);
+    // Base-256 sizes (files over 8 GiB) and corrupt headers parse as NaN: fail rather than list a truncated archive.
+    if (!Number.isFinite(size)) throw new Error(`Unreadable tar entry size at byte ${offset}.`);
     const type = String.fromCharCode(bytes[offset + 156] || 48);
     // Only ustar headers carry a name prefix; older GNU headers keep other fields there.
     const prefix = text(offset + 257, 5) === 'ustar' ? text(offset + 345, 155) : '';
