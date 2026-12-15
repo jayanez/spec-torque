@@ -1,0 +1,81 @@
+{
+  "$comment": "Maps changed paths to the qualification a release needs. `npm run release:qualification-plan -- <baseRef>` matches every file changed since the base against `paths` (globs: ** any depth, * one segment). A match adds the surface's CI workflows (dispatched by release-candidate.yml) and its interactive rows (done by a person, recorded where `record` says). `checks` (check.yml) always runs and is not listed. See docs/release-runbook.md.",
+  "surfaces": [
+    {
+      "id": "engine",
+      "title": "Shared engine, CLI and MCP server",
+      "paths": ["src/core/**", "src/node/**", "src/locales/**", "src/cli.ts", "src/mcp.ts", "src/core.ts", "src/integration.ts", "src/version.ts", "package.json", "package-lock.json"],
+      "workflows": ["qualify-mcp-routes.yml", "qualify-claude.yml", "qualify-opencode.yml", "qualify-pi.yml", "qualify-vscode.yml", "qualify-windows.yml"],
+      "interactive": []
+    },
+    {
+      "id": "workbench",
+      "title": "Browser workbench",
+      "paths": ["src/web/**", "index.html"],
+      "workflows": ["qualify-vscode.yml"],
+      "interactive": [
+        { "id": "workbench-safari-voiceover", "title": "Workbench in Safari with VoiceOver, English and Spanish", "record": "docs/compatibility.md" },
+        { "id": "docs-captures", "title": "Regenerate documentation captures with `npm run docs:capture` and re-pin README image URLs", "record": "release PR" }
+      ]
+    },
+    {
+      "id": "claude",
+      "title": "Claude Code plugin",
+      "paths": ["integrations/claude/**", "skills/**", ".claude-plugin/**"],
+      "workflows": ["qualify-claude.yml", "qualify-mcp-routes.yml"],
+      "interactive": [
+        { "id": "claude-desktop", "title": "Claude Desktop (Code tab) walkthrough, English and Spanish", "record": "qualification/installed-desktop.jsonl via scripts/qualification-owner.mjs" }
+      ]
+    },
+    {
+      "id": "codex",
+      "title": "Codex plugin, skills and viewer",
+      "paths": ["integrations/codex/**", "integrations/codex-directory/**", "skills/**", ".agents/plugins/**"],
+      "workflows": ["qualify-mcp-routes.yml", "qualify-windows.yml"],
+      "interactive": [
+        { "id": "codex-desktop", "title": "Codex Desktop `$spec-view` walkthrough, English and Spanish", "record": "qualification/installed-desktop.jsonl via scripts/qualification-owner.mjs" }
+      ]
+    },
+    {
+      "id": "opencode",
+      "title": "OpenCode package",
+      "paths": ["integrations/opencode/**"],
+      "workflows": ["qualify-opencode.yml", "qualify-mcp-routes.yml"],
+      "interactive": []
+    },
+    {
+      "id": "pi",
+      "title": "Pi package and ThinkRail",
+      "paths": ["integrations/pi/**", "skills/**"],
+      "workflows": ["qualify-pi.yml"],
+      "interactive": [
+        { "id": "thinkrail", "title": "ThinkRail install by npm name and `/spectorque` panel", "record": "docs/compatibility.md" }
+      ]
+    },
+    {
+      "id": "vscode",
+      "title": "VS Code extension and compatible editors",
+      "paths": ["integrations/vscode/**"],
+      "workflows": ["qualify-vscode.yml", "qualify-windows.yml"],
+      "interactive": [
+        { "id": "editor-matrix", "title": "Cursor, Copilot and Codex IDE rows", "record": "docs/evidence/editor-matrix.jsonl via scripts/editor-evidence.mjs" }
+      ]
+    },
+    {
+      "id": "speckit",
+      "title": "Spec Kit extension",
+      "paths": ["integrations/speckit/**"],
+      "workflows": [],
+      "interactive": [
+        { "id": "speckit-agent-turn", "title": "Spec Kit extension on a disposable public fixture with one coding agent", "record": "docs/compatibility.md" }
+      ]
+    },
+    {
+      "id": "packaging",
+      "title": "Packaging and release tooling",
+      "paths": ["scripts/package-*.mjs", "scripts/pack-hosts.mjs", "scripts/verify-*.mjs", "scripts/vsix-archive.mjs", "scripts/package-archive.mjs", "scripts/versions.mjs", "server.json", "scripts/build.mjs", "scripts/license-notices.mjs", "scripts/sync-versions.mjs", "tsconfig.json", "THIRD_PARTY_NOTICES"],
+      "workflows": ["qualify-mcp-routes.yml", "qualify-claude.yml", "qualify-opencode.yml", "qualify-pi.yml", "qualify-vscode.yml", "qualify-windows.yml"],
+      "interactive": []
+    }
+  ]
+}
