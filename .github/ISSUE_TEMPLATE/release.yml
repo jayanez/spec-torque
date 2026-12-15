@@ -1,0 +1,45 @@
+name: Release tracking
+description: Tracking issue for one release (opened by npm run release:prepare). Title it "release: vX.Y.Z".
+title: 'release: vX.Y.Z'
+labels: [release]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow [docs/release-runbook.md](https://github.com/jayanez/spec-torque/blob/develop/docs/release-runbook.md). This issue and the workflow artifacts are the release state; run `npm run release:status -- <version>` for the current phase and next action. Workflows comment evidence here. Only the owner merges into `main`, approves the `release` environment and runs interactive qualification rows; `post-release.yml` closes this issue once publication is verified and the forward-port pull request has merged, or labels it `release-blocked`.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The product version, without a leading v.
+      placeholder: 0.6.0
+    validations:
+      required: true
+  - type: input
+    id: freeze
+    attributes:
+      label: Freeze date
+      description: The CHANGELOG date set by release:prepare (YYYY-MM-DD). Publication requires only that it is not in the future.
+    validations:
+      required: true
+  - type: input
+    id: base
+    attributes:
+      label: Previous release tag
+      description: The tag the candidate delta and qualification plan compare against.
+      placeholder: v0.5.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: phases
+    attributes:
+      label: Phases
+      description: Tick each phase when its exit condition in the runbook holds, and link its evidence in a comment.
+      options:
+        - label: "prepare — documentation captures, README What's new, site copy, pi.image, listing kit and compatibility rows aligned on develop; release:readiness green; release/v<version> and its pull request into main open"
+        - label: candidate — release-candidate.yml green; two builds identical; delta against the previous tag reviewed
+        - label: qualify — every row of release:qualification-plan has a result for the candidate SHA (interactive rows by the owner)
+        - label: approve — dry run of release.yml green with matching SHA256SUMS; independent review of the head commit in the release pull request
+        - label: publish — owner merged the release pull request; release-tag.yml tagged it; owner approved the release environment; every release.yml job succeeded
+        - label: verify — release:verify-published green on every channel
+        - label: follow-up — main → develop pull request merged; listing measurements scheduled
