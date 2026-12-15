@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { ENGINE_VERSION, RUBRIC_VERSION, reachableTotal } from '../src/core/analyze.js';
+import { TOOLS } from '../scripts/mcp-routes.mjs';
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const markdown = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', ...readdirSync('docs').filter(f => f.endsWith('.md')).map(f => 'docs/' + f), ...readdirSync('docs/design').filter(f => f.endsWith('.md')).map(f => 'docs/design/' + f),
@@ -46,6 +47,17 @@ test('the publication line links the current GitHub release', () => {
     assert.ok(line, `${file}: publication line`);
     assert.deepEqual([...line.matchAll(/releases\/tag\/v(\d+\.\d+\.\d+)/gu)].map(m => m[1]), [version], file);
   }
+});
+
+test('stated MCP tool count and Node minimum match the server and package (#322)', () => {
+  const words: Record<number, [string, string]> = { 7: ['seven', 'siete'], 8: ['eight', 'ocho'], 9: ['nine', 'nueve'], 10: ['ten', 'diez'] };
+  const [en, es] = words[TOOLS.length]!;
+  const site = readFileSync('site/copy.ts', 'utf8');
+  for (const [file, word] of [['README.md', en], ['docs/es.md', es], ['site/copy.ts', en], ['site/copy.ts', es]] as const) {
+    assert.match(readFileSync(file, 'utf8'), new RegExp(`\\b${word} (read-only tools|herramientas de solo lectura)`, 'iu'), `${file} states ${word} tools`);
+  }
+  const node = JSON.parse(readFileSync('package.json', 'utf8')).engines.node.replace(/^>=(\d+\.\d+)\.0$/u, '$1');
+  assert.ok(site.includes(`Node.js ${node} or newer`) && site.includes(`Node.js ${node} o posterior`), `site copy names Node.js ${node}`);
 });
 
 test('README version badges match the product, engine and rubric', () => {

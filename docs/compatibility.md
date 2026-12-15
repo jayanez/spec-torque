@@ -104,7 +104,7 @@ Observed on 2026-12-15 on `release/v0.5.0` at `5da5aeb` ([#324](https://github.c
 |---|---|---|---|
 | Common browser workbench | Installed TGZ (SHA-256 `f66de78a…`); Playwright Chromium and WebKit | `spectorque serve`: raw HTML for `/?lang=es` is `<html lang="es">`, for `/` and `/?lang=en` it is `en` (O1). With `?lang=es` the page title, tabs and findings are Spanish. `npm run test:browser` passes 450 of 450 on Chromium and WebKit. | Firefox does not start on this Mac; CI covers it. |
 | VS Code | 1.149.0 | `spectorque-0.5.0.vsix` (SHA-256 `584da286…`). `npm run test:vscode` passes in EN, and with `--locale es` 4 of 4 consecutive runs pass. | Other operating systems. |
-| Codex Desktop viewer | ChatGPT.app 26.1209.41427 (Codex mode) | `spectorque-codex-0.5.0.zip` (SHA-256 `0171e897…`) from a local marketplace. EN: «Finding 1 of 5 · E1.2 · warning». ES: «Hallazgo 1 de 5 · E1.2 · aviso» (D3) and Spanish dimension names in the assessment details (O2). One model turn per opening. | As in the row above. |
+| Codex Desktop viewer | ChatGPT.app 26.1209.41427 (Codex mode) | `spectorque-codex-0.5.0.zip` (SHA-256 `0171e897…`) from a local marketplace. EN: «Finding 1 of 5 · E1.2 · warning». ES: «Hallazgo 1 de 5 · E1.2 · aviso» (D3) and Spanish dimension names in the assessment details (O2). One model turn per opening. | `?review=1` paste, `?export=1`, Changed on this branch, a clean profile. |
 
 ## Host language (#166)
 
