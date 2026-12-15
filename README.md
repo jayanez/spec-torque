@@ -150,6 +150,15 @@ Inspect findings at their exact source lines and see which dimensions are still 
 </details>
 
 <details>
+<summary><strong>Status and planning</strong></summary>
+
+Open **Status and planning** in the Analyze view to see what needs review, the order from declared dependencies and what a change reaches, each with the line it cites. See [planning reports](docs/planning.md).
+
+[![Status and planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](docs/assets/workbench/planning.jpg)](docs/assets/workbench/planning.jpg)
+
+</details>
+
+<details>
 <summary><strong>Build a spec</strong></summary>
 
 Answer guided questions to turn a project brief into a spec, plan and tasks.
