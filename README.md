@@ -113,9 +113,9 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 
    > **FR-001** The system MUST be [NEEDS CLARIFICATION: define the response-time limit and measurement conditions].
 
-![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-evidence.png)
+![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/listing/booking-evidence.png)
 
-![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-difference.png)
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/listing/booking-difference.png)
 
 Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-review.mp4) for the full local workflow. It uses the public booking fixture; the capture is in English.
 
@@ -185,7 +185,7 @@ Each integration brings the same engine into the host you already use. `npm run 
 
 Read dimension scores and the current finding beside the conversation, step through findings, propose a replacement, refresh the analysis or open the common workbench. The pane calls no model. [Install for Claude Code](docs/integrations.md#claude-code)
 
-[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.3.0](docs/assets/panels/claude.png)](docs/assets/panels/claude.png)
+[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.5.0](docs/assets/panels/claude.png)](docs/assets/panels/claude.png)
 
 </details>
 
@@ -203,7 +203,7 @@ Install the plugin from the marketplace, start a session in the Code tab, then r
 
 Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](docs/assets/panels/codex-desktop.jpg)
 
-[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.3.0](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
+[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.5.0](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
 
 </details>
 
@@ -212,7 +212,7 @@ Use `$spec-setup` to bind a trusted worktree, then open a new local chat and inv
 
 Press **s** for scope, **e** for the exact source line, **r** for reviewed changes and **w** for the local workbench URL. [Install for OpenCode](docs/integrations.md#opencode)
 
-[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.3.0](docs/assets/panels/opencode.png)](docs/assets/panels/opencode.png)
+[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.5.0](docs/assets/panels/opencode.png)](docs/assets/panels/opencode.png)
 
 </details>
 
@@ -221,7 +221,7 @@ Press **s** for scope, **e** for the exact source line, **r** for reviewed chang
 
 The widget shows the scope and dimension scores; pick a finding to open its exact evidence, then review the before and after wording. Headless runs print the same report without a model turn. [Install for Pi](docs/integrations.md#pi)
 
-[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.3.0](docs/assets/panels/pi.png)](docs/assets/panels/pi.png)
+[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.5.0](docs/assets/panels/pi.png)](docs/assets/panels/pi.png)
 
 </details>
 
