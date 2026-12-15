@@ -12,13 +12,14 @@ The terminal and VS Code captures need the tools folder `.spec-torque/capture-to
 
 | Image | Source | Fixture | Version shown |
 |---|---|---|---|
-| `workbench/analyze.jpg`, `build.jpg`, `history.jpg`, `connect.jpg` | `docs:capture` (`workbench`), Chromium 1360×930 at 1.5× | `fixtures/en-complete` | 0.3.0, engine 0.1.16 |
-| `panels/codex.png` | `docs:capture` (`codex`): the Codex viewer in a local MCP Apps host | `fixtures/en-draft` | 0.3.0 |
-| `panels/claude.png` | `docs:capture` (`claude`): Claude Code CLI with `--plugin-dir integrations/claude` | `fixtures/en-draft` | 0.3.0 in Claude Code 2.1.311 |
-| `panels/opencode.png` | `docs:capture` (`opencode`): the packed `opencode-spectorque` tarball in an active session | `fixtures/en-draft` | 0.3.0 in OpenCode 2.1.4 |
-| `panels/pi.png` | `docs:capture` (`pi`): the packed `pi-spectorque` tarball, Pi offline | `fixtures/en-draft` | 0.3.0 in Pi 1.6.1 |
-| `panels/vscode.png` | `docs:capture` (`vscode`): end of the `test:vscode` extension-host walkthrough | `fixtures/en-draft` | 0.3.0 in VS Code 1.147.0 |
-| `listing/booking-evidence.png`, `booking-difference.png`, `booking-review.mp4` | Local workbench captured in Chromium at 1440 × 900. Workflow and transcript in the [listing kit](../listing-kit.md#media). | `fixtures/en-draft` | 0.3.2, engine 0.1.26 (develop `c3c4ea58`) |
+| `workbench/analyze.jpg`, `build.jpg`, `history.jpg`, `connect.jpg` | `docs:capture` (`workbench`), Chromium 1360×930 at 1.5× | `fixtures/en-complete` | 0.5.0, engine 0.1.37 |
+| `panels/codex.png` | `docs:capture` (`codex`): the Codex viewer in a local MCP Apps host | `fixtures/en-draft` | 0.5.0 |
+| `panels/claude.png` | `docs:capture` (`claude`): Claude Code CLI with `--plugin-dir integrations/claude` | `fixtures/en-draft` | 0.5.0 in Claude Code 2.1.311 |
+| `panels/opencode.png` | `docs:capture` (`opencode`): the packed `opencode-spectorque` tarball in an active session | `fixtures/en-draft` | 0.5.0 in OpenCode 2.1.4 |
+| `panels/pi.png` | `docs:capture` (`pi`): the packed `pi-spectorque` tarball, Pi offline | `fixtures/en-draft` | 0.5.0 in Pi 1.10.0 |
+| `panels/vscode.png` | `docs:capture` (`vscode`): end of the `test:vscode` extension-host walkthrough | `fixtures/en-draft` | 0.5.0 in VS Code 1.150.0 |
+| `listing/booking-evidence.png`, `booking-difference.png` | Local workbench captured in Chromium at 1440 × 900 with requests outside the loopback workbench blocked, following the [listing kit](../listing-kit.md#media) workflow up to **Review difference** | `fixtures/en-draft` | 0.5.0, engine 0.1.37 |
+| `listing/booking-review.mp4` | Local workbench recorded in Chromium at 1440 × 900. Workflow and transcript in the [listing kit](../listing-kit.md#media). | `fixtures/en-draft` | 0.3.2, engine 0.1.26 (develop `c3c4ea58`) |
 | `listing/pi-booking-review.mp4` | Four screens rendered from a real offline Pi terminal session using the packed npm candidate. Includes the source finding, proposal and **Keep unchanged**. The [listing handoff](../opencode-pi-listings.md#candidate-checks-on-5-december-2026) records versions and transcripts. | `fixtures/en-draft` | 0.3.2 in Pi 1.6.1 |
 | `panels/claude-desktop.png` | Manual capture, Claude Desktop Code tab | `fixtures/en-draft` | 0.2.0 qualification |
 | `panels/codex-desktop.jpg` | Manual capture, Codex Desktop conversation | Disposable public fixture | 0.2.0 qualification |
