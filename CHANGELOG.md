@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.5.0 — Unreleased
+## 0.5.0 — 2026-12-15
+
+Product version 0.5.0, engine 0.1.37, rubric `epic-heuristic-2`. Stable release on every channel (npm `latest`, VS Code Marketplace, Open VSX, MCP Registry, GitHub release). Highlights: status, roadmap and impact planning reports (CLI, `spectorque_status` over MCP and the workbench) and the local Spec Kit extension package. The engine, its findings and the rubric are unchanged from 0.4.0.
 
 - Added local status, roadmap and impact reports, the read-only `spectorque_status` MCP tool and a planning section in the shared workbench. See [coverage and limitations](docs/planning.md).
 - Added a local Spec Kit extension package, attached to the GitHub release as `spectorque-speckit-<version>.zip`, and opt-in comparison with exported issues. Engine and EPIC rubric versions are unchanged.
