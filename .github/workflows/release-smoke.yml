@@ -1,0 +1,150 @@
+name: release smoke
+# Installs a published version from the public channels, each in a disposable profile on ubuntu, with the
+# host clients pinned by qualify-mcp-routes.yml (Claude Code, Codex CLI, OpenCode) and qualify-vscode.yml
+# (VS Code). Called by post-release.yml before and after the forward-port to develop. Read-only: no secret.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      clients:
+        description: 'JSON array drawn from npm, claude, codex, opencode, vscode'
+        type: string
+        default: '["npm","claude","codex","opencode","vscode"]'
+      marketplace_ref:
+        description: 'Git ref of the Claude/Codex marketplace; empty means the default branch (the documented install)'
+        type: string
+        default: ''
+permissions:
+  contents: read
+env:
+  CLAUDE_VERSION: 2.1.311
+  OPENCODE_VERSION: 2.1.4
+  CODEX_VERSION: 0.170.0
+  VSCODE_VERSION: 1.149.0
+jobs:
+  install:
+    name: ${{ matrix.client }} ${{ inputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        client: ${{ fromJSON(inputs.clients) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+      MARKETPLACE_REF: ${{ inputs.marketplace_ref }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: matrix.client == 'vscode'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: npm CLI and MCP stdio server lists eight tools
+        if: matrix.client == 'npm'
+        shell: bash
+        run: |
+          set -euo pipefail
+          profile="$(mktemp -d)"
+          export npm_config_cache="$profile/npm-cache" WORK="$profile/work"
+          git init -q "$WORK"
+          npx -y "spectorque@$VERSION" --help > /dev/null
+          node - <<'EOF'
+          const { spawn } = require('node:child_process');
+          const child = spawn('npx', ['-y', `spectorque@${process.env.VERSION}`, 'mcp'], { cwd: process.env.WORK, stdio: ['pipe', 'pipe', 'inherit'] });
+          const pending = new Map();
+          let buffer = '';
+          child.stdout.on('data', data => {
+            buffer += data;
+            for (let end; (end = buffer.indexOf('\n')) >= 0; buffer = buffer.slice(end + 1)) {
+              const line = buffer.slice(0, end).trim();
+              if (!line) continue;
+              const message = JSON.parse(line);
+              pending.get(message.id)?.(message);
+            }
+          });
+          const send = message => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
+          const call = (id, method, params) => new Promise(done => { pending.set(id, done); send({ id, method, params }); });
+          const timer = setTimeout(() => { console.error('The MCP server did not answer within 120 s'); process.exit(1); }, 120_000);
+          (async () => {
+            const init = await call(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'post-release-smoke', version: '1' } });
+            send({ method: 'notifications/initialized' });
+            const list = await call(2, 'tools/list', {});
+            clearTimeout(timer);
+            child.kill();
+            const names = (list.result?.tools ?? []).map(tool => tool.name);
+            console.log(JSON.stringify({ server: init.result?.serverInfo, tools: names }));
+            if (names.length !== 8) { console.error(`Expected 8 tools, got ${names.length}`); process.exit(1); }
+          })();
+          EOF
+      - name: Claude Code marketplace install
+        if: matrix.client == 'claude'
+        shell: bash
+        run: |
+          set -euo pipefail
+          profile="$(mktemp -d)"
+          npm pack --quiet --ignore-scripts --pack-destination "$profile" "@anthropic-ai/claude-code-linux-x64@$CLAUDE_VERSION" > /dev/null
+          tar -xzf "$profile"/*.tgz -C "$profile"
+          claude="$profile/package/claude"
+          export CLAUDE_CONFIG_DIR="$profile/config" DISABLE_AUTOUPDATER=1
+          source=jayanez/spec-torque
+          if [[ -n "$MARKETPLACE_REF" ]]; then source="https://github.com/jayanez/spec-torque.git#$MARKETPLACE_REF"; fi
+          cd "$profile"
+          "$claude" plugin marketplace add "$source"
+          "$claude" plugin install spectorque@spectorque
+          installed="$("$claude" plugin list --json | jq -r '.[] | select(.id == "spectorque@spectorque") | .version')"
+          echo "Claude Code $CLAUDE_VERSION installed spectorque@spectorque $installed from $source"
+          [[ "$installed" == "$VERSION" ]] || { echo "Expected $VERSION" >&2; exit 1; }
+      - name: Codex marketplace install
+        if: matrix.client == 'codex'
+        shell: bash
+        run: |
+          set -euo pipefail
+          profile="$(mktemp -d)"
+          npm install --prefix "$profile/bin" --no-audit --no-fund "@openai/codex@$CODEX_VERSION" > /dev/null
+          codex="$profile/bin/node_modules/.bin/codex"
+          export CODEX_HOME="$profile/codex"
+          mkdir -p "$CODEX_HOME"
+          source=jayanez/spec-torque
+          if [[ -n "$MARKETPLACE_REF" ]]; then source="jayanez/spec-torque@$MARKETPLACE_REF"; fi
+          cd "$profile"
+          "$codex" plugin marketplace add "$source"
+          installed="$("$codex" plugin add spectorque@spectorque --json | jq -r '.version')"
+          echo "Codex $CODEX_VERSION installed spectorque@spectorque $installed from $source"
+          [[ "$installed" == "$VERSION" ]] || { echo "Expected $VERSION" >&2; exit 1; }
+      - name: OpenCode plugin install with isolated XDG directories
+        if: matrix.client == 'opencode'
+        shell: bash
+        run: |
+          set -euo pipefail
+          profile="$(mktemp -d)"
+          npm pack --quiet --ignore-scripts --pack-destination "$profile" "@opencode/cli-linux-x64@$OPENCODE_VERSION" > /dev/null
+          tar -xzf "$profile"/*.tgz -C "$profile"
+          opencode="$profile/package/bin/opencode"
+          export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" \
+            XDG_CACHE_HOME="$profile/cache" XDG_STATE_HOME="$profile/state" OPENCODE_DISABLE_AUTOUPDATE=1
+          mkdir -p "$HOME"
+          cd "$profile"
+          "$opencode" plugin add "opencode-spectorque@$VERSION"
+          jq -e --arg spec "opencode-spectorque@$VERSION" '.plugins | index($spec)' "$XDG_CONFIG_HOME/opencode/cli.json" > /dev/null
+          manifest="$(find "$XDG_CACHE_HOME/opencode" -path '*/node_modules/opencode-spectorque/package.json' | head -1)"
+          installed="$(jq -r '.version' "${manifest:?OpenCode did not install opencode-spectorque}")"
+          echo "OpenCode $OPENCODE_VERSION installed opencode-spectorque $installed"
+          [[ "$installed" == "$VERSION" ]] || { echo "Expected $VERSION" >&2; exit 1; }
+      - name: VS Code Marketplace install
+        if: matrix.client == 'vscode'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          node scripts/download-vscode.mjs "$VSCODE_VERSION"
+          code="$(dirname "$VSCODE_EXECUTABLE")/bin/code"
+          profile="$(mktemp -d)"
+          dirs=(--user-data-dir "$profile/user-data" --extensions-dir "$profile/extensions")
+          "$code" "${dirs[@]}" --install-extension "jayanez.spectorque@$VERSION"
+          installed="$("$code" "${dirs[@]}" --list-extensions --show-versions | sed -n 's/^jayanez\.spectorque@//p')"
+          echo "VS Code $VSCODE_VERSION installed jayanez.spectorque $installed"
+          [[ "$installed" == "$VERSION" ]] || { echo "Expected $VERSION" >&2; exit 1; }
