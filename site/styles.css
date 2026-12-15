@@ -222,6 +222,7 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 .metric-band { background: #eaf1f3; border-bottom: 1px solid var(--line); }
 .metrics { display: grid; list-style: none; padding: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .metrics li { display: flex; align-items: center; gap: .9rem; min-width: 0; padding-block: 1.35rem; }
+.metrics li > div { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 .metrics li + li { border-inline-start: 1px solid #cddce0; padding-inline-start: clamp(1rem, 3vw, 2.5rem); }
 .metrics strong { font: 650 clamp(1.55rem, 3vw, 2.3rem)/1 var(--mono); color: var(--teal); }
 .metrics p { font-size: .97rem; font-weight: 730; letter-spacing: -.02em; }
@@ -420,6 +421,11 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 }
 
 @media (max-width: 940px) {
+  /* The navigation takes its own row once the header cannot hold every link beside the brand. */
+  .header-inner { display: flex; flex-wrap: wrap; gap: .5rem .6rem; padding-block: .7rem .58rem; }
+  .main-nav { flex: 0 0 100%; order: 1; flex-wrap: wrap; gap: .35rem .75rem; }
+  .header-actions { flex: none; gap: .4rem; margin-inline-start: auto; }
+  .site-header .brand { flex: none; }
   .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 2.45rem; }
   .hero-copy { max-width: 44rem; }
   .hero h1 { max-width: 15ch; font-size: clamp(2.8rem, 7vw, 4.55rem); text-wrap: initial; }
@@ -435,11 +441,7 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
   .gallery-viewer:has(> .gallery-tabs[hidden]) { grid-template-columns: minmax(0, 1fr); }
   :root { scroll-padding-top: 1rem; }
   .site-header { position: static; }
-  .header-inner { display: flex; flex-wrap: wrap; gap: .5rem .6rem; padding-block: .7rem .58rem; }
-  .site-header .brand { flex: none; }
-  .main-nav { flex: 0 0 100%; order: 1; flex-wrap: wrap; gap: .35rem .75rem; }
   .main-nav a { font-size: .82rem; }
-  .header-actions { flex: none; gap: .4rem; margin-inline-start: auto; }
   .locale-switch a { min-width: 31px; }
   .github-link { padding-inline: .6rem; }
   .metrics li { align-items: flex-start; gap: .45rem; padding-block: .9rem; flex-direction: column; }
