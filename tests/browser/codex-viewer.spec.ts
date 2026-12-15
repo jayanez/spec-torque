@@ -82,7 +82,8 @@ for (const locale of ['en-US', 'es-ES']) test(`${locale} Codex viewer shows the 
     await expect(viewer.getByText(message, { exact: true })).toBeVisible();
     if (es) expect(message).not.toBe(expected.findings[0].message);
     // D3: the finding heading names its severity in the view's language.
-    expect(heading.endsWith(' · ' + expected.findings[0].severity)).toBe(!es);
+    expect(heading.endsWith(' · ' + t(es ? 'es' : 'en', `report.severity.${expected.findings[0].severity}`))).toBe(true);
+    if (es && expected.findings[0].severity !== 'error') expect(heading.endsWith(' · ' + expected.findings[0].severity)).toBe(false);
     // O2: the dimension names under the assessment details are in the view's language.
     for (const dim of expected.dimensions) {
       const name = local.title('dimension', dim.id, dim.title);

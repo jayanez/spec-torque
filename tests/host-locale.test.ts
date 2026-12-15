@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { analyze, classifyArtifact } from '../src/core.js';
 import { languageFor, presentation } from '../src/core/presentation.js';
 import { scopeChoices, scopeLabel, systemLanguage, terminalSummary } from '../src/integration.js';
-import { languageParam } from '../src/web/LanguageToggle.js';
+import { languageParam } from '../src/core/i18n.js';
 import { scopeItems } from '../integrations/vscode/src/scope-items.js';
 
 // #166: each host picks the user's language; English stays the default and the canonical JSON.

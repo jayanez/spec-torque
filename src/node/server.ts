@@ -13,6 +13,7 @@ import { changedPaths, defaultBase, hasFeature, indexWorkspace, ScopeError } fro
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
 import { contentHash } from '../core/artifacts.js';
 import { isPlanningView } from '../core/types.js';
+import { languageParam } from '../core/i18n.js';
 import { PlanningScopeError } from '../core/planning.js';
 import { importGitHub } from './github.js';
 import { requestRewrite } from './provider.js';
@@ -174,7 +175,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       const file = await readFile(target);
       // The page names the language a host asked for (?lang=, #166) before any script runs, as the workbench will; a host
       // that reads the document language as the frame loads must not see English first.
-      const content = target === index ? file.toString('utf8').replace('<html lang="en">', `<html lang="${url.searchParams.get('lang') === 'es' ? 'es' : 'en'}">`) : file;
+      const content = target === index ? file.toString('utf8').replace(/(<html\b[^>]*\blang=")[^"]*"/, `$1${languageParam(url.search) ?? 'en'}"`) : file;
       res.writeHead(200, { 'Content-Type': mime[extname(target)] ?? 'application/octet-stream' });
       res.end(req.method === 'HEAD' ? undefined : content);
     } catch (error) {
