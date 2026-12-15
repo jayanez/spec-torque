@@ -2,13 +2,13 @@
 
 Use the [shared listing kit](listing-kit.md) for the name, icon, Spanish copy and discovery terms. This handoff covers [#204](https://github.com/jayanez/spec-torque/issues/204).
 
-## OpenCode V2
+## OpenCode 2.x
 
 SpecTorque opens a terminal panel with the `/spectorque` command. Choose a feature, inspect findings at the source line and preview a change before applying it. The panel runs local analysis without a model turn.
 
 The [OpenCode README](../integrations/opencode/README.md) includes the observed terminal panel. The [compatibility record](compatibility.md) identifies OpenCode 2.1.4 and the package version used for that evidence. Repeat qualification with the 0.4.0 package before claiming support for that release.
 
-The official [OpenCode build guide](https://opencode.ai/docs/build/plugins/) describes the V2 npm route: export `./tui` and list a TUI-only package under `plugins` in `cli.json`. `opencode-spectorque` follows that route.
+The official [OpenCode build guide](https://opencode.ai/docs/build/plugins/) describes the 2.x npm route: export `./tui` and list a TUI-only package under `plugins` in `cli.json`. `opencode-spectorque` follows that route.
 
 ### Submission states
 
@@ -16,18 +16,18 @@ Preparation, submission, eligibility and acceptance are separate states. Last ch
 
 | Route | Prepared | Submitted | Eligible | Accepted |
 |---|---|---|---|---|
-| Official ecosystem page | Draft below | Not submitted | Unknown: no V2 destination verified | Not started |
+| Official ecosystem page | Draft below | Not submitted | Unknown: no 2.x destination verified | Not started |
 | Awesome OpenCode | Draft below | Not submitted | **No** on 8 December 2026: 1 star (25 required); created 16 November 2026, so 22 days (30 required, reached on 16 December) | Not started |
 
 Also observed on 8 December 2026 with the GitHub API and `gh`: commits within 90 days; no SpecTorque file or pull request in Awesome OpenCode's `data/plugins/`, and no near-duplicate name. Re-run the checks on the submission day; the star count is not under this project's control.
 
 ### Official ecosystem entry draft
 
-The [OpenCode ecosystem page](https://opencode.ai/v1/docs/ecosystem/) is the only editorial route found. It is V1 documentation (`services/site/src/docs/v1/content/ecosystem.mdx` in [anomalyco/opencode](https://github.com/anomalyco/opencode)); the unversioned URL redirects to it and asks for a pull request. SpecTorque supports V2 only, so submit after the maintainers confirm a V2 destination. The Plugins table takes a name and a one-line description:
+The [OpenCode ecosystem page](https://opencode.ai/v1/docs/ecosystem/) is the only editorial route found. It is V1 documentation (`services/site/src/docs/v1/content/ecosystem.mdx` in [anomalyco/opencode](https://github.com/anomalyco/opencode)); the unversioned URL redirects to it and asks for a pull request. SpecTorque supports OpenCode 2.x only, so submit after the maintainers confirm a 2.x destination. The Plugins table takes a name and a one-line description:
 
 | Name | Description |
 |---|---|
-| [opencode-spectorque](https://github.com/jayanez/spec-torque) | Review specs in OpenCode V2 with source-line evidence and reviewed changes. Local analysis, no model turn. |
+| [opencode-spectorque](https://github.com/jayanez/spec-torque) | Review specs in OpenCode 2.x with source-line evidence and reviewed changes. Local analysis, no model turn. |
 
 ### Awesome OpenCode draft
 
@@ -36,8 +36,8 @@ The [contribution rules](https://github.com/awesome-opencode/awesome-opencode/bl
 ```yaml
 name: SpecTorque
 repo: https://github.com/jayanez/spec-torque
-tagline: Review software specifications in OpenCode V2 with exact source evidence.
-description: OpenCode V2 only. Terminal plugin for local specification review in spec-driven development (SDD). Run /spectorque to choose a scope, see findings at their source lines, and preview proposed changes before applying them. Analysis runs locally and uses no model turn.
+tagline: Review software specifications in OpenCode 2.x with exact source evidence.
+description: OpenCode 2.x only, not V1. Terminal plugin for local specification review in spec-driven development (SDD). Run /spectorque to choose a scope, see findings at their source lines, and preview proposed changes before applying them. Analysis runs locally and uses no model turn.
 ```
 
 ## Pi

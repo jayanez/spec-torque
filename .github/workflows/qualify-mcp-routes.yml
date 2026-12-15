@@ -95,7 +95,7 @@ jobs:
             gemini) pinned="$GEMINI_VERSION" ;;
           esac
           node scripts/qualify-mcp-routes.mjs "$HOST" "$HOST_EXECUTABLE" --cli "$SPECTORQUE_CLI" --expect-version "$pinned"
-      - name: Qualify Codex through its app-server (connect, skills, seven tools, browser handoff)
+      - name: Qualify Codex through its app-server (connect, skills, eight tools, browser handoff)
         if: matrix.host == 'codex'
         run: |
           set -euo pipefail

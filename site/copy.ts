@@ -61,8 +61,8 @@ const en = {
       },
       {
         title: 'Assess the scope',
-        description: 'Review a feature, a path or branch changes. Inspect EPIC practices, requirement references, open decisions and the evidence behind each finding.',
-        detail: 'One deterministic engine for English and Spanish specifications.',
+        description: 'Review a feature, a path or branch changes. Inspect EPIC practices, requirement references, open decisions and the evidence behind each finding. Report status, roadmap order and change impact from the planning files.',
+        detail: 'One deterministic engine for English and Spanish specifications and plans.',
       },
       {
         title: 'Review and verify',
@@ -178,8 +178,8 @@ const es: typeof en = {
       },
       {
         title: 'Evalúa el alcance',
-        description: 'Revisa una funcionalidad, una ruta o los cambios en la rama. Inspecciona las prácticas EPIC, las referencias a requisitos y la evidencia de cada hallazgo.',
-        detail: 'Un motor determinista para especificaciones en inglés y español.',
+        description: 'Revisa una funcionalidad, una ruta o los cambios en la rama. Inspecciona las prácticas EPIC, las referencias a requisitos y la evidencia de cada hallazgo. Consulta el estado, la hoja de ruta y el impacto de un cambio a partir de los documentos de planificación.',
+        detail: 'Un motor determinista para especificaciones y planes en inglés y español.',
       },
       {
         title: 'Revisa y verifica',
@@ -247,7 +247,7 @@ type Host = { name: string | Localized; description: Localized; doc: string };
 export const hosts: Host[] = [
   {
     name: { en: 'Workbench & CLI', es: 'Banco de trabajo y CLI' },
-    description: { en: 'Full local workbench in the browser or scoped analysis and reports from the terminal.', es: 'Banco de trabajo local en el navegador o análisis e informes por alcance desde la terminal.' },
+    description: { en: 'Full local workbench in the browser, or scoped analysis, status, roadmap, impact and change reports from the terminal.', es: 'Banco de trabajo local en el navegador, o análisis e informes de estado, hoja de ruta, impacto y cambios por alcance desde la terminal.' },
     doc: 'README.md#try-it-in-one-command',
   },
   {
@@ -277,12 +277,17 @@ export const hosts: Host[] = [
   },
   {
     name: 'ThinkRail',
-    description: { en: 'Install the Pi package for local workspace review in ThinkRail.', es: 'Instala el paquete de Pi para revisar el proyecto local desde ThinkRail.' },
+    description: { en: 'Install the Pi package for /spectorque in a trusted project, or the read-only /spectorque-review extension.', es: 'Instala el paquete de Pi para usar /spectorque en un proyecto de confianza, o la extensión de solo lectura /spectorque-review.' },
     doc: 'docs/integrations.md#thinkrail',
   },
   {
+    name: 'Spec Kit',
+    description: { en: 'Add the extension package from the GitHub release to review a Spec Kit project with your coding agent.', es: 'Añade el paquete de extensión de la release de GitHub para revisar un proyecto de Spec Kit con tu agente.' },
+    doc: 'integrations/speckit/README.md',
+  },
+  {
     name: { en: 'MCP clients', es: 'Clientes MCP' },
-    description: { en: 'Connect seven read-only tools to compatible clients over stdio.', es: 'Conecta siete herramientas de solo lectura por stdio desde clientes compatibles.' },
+    description: { en: 'Connect eight read-only tools to compatible clients over stdio.', es: 'Conecta ocho herramientas de solo lectura por stdio desde clientes compatibles.' },
     doc: 'docs/integrations.md#mcp-and-skills',
   },
   {

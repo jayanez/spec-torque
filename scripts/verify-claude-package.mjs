@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
-import { productVersion } from './versions.mjs';
+import { productVersion, releasedVersion } from './versions.mjs';
 import { PUBLIC_SKILLS, assertCanonicalSkill, assertSquareIcon, checkoutPath, readBundle, text } from './read-bundle.mjs';
 
 // Validates what Anthropic would receive: the ZIP from package:claude or the extracted folder of a public tag.
@@ -68,7 +68,8 @@ for (const module of hooks.modules) {
 const catalog = JSON.parse(await readFile(checkoutPath('.claude-plugin/marketplace.json'), 'utf8')).plugins[0];
 assert.equal(catalog.name, manifest.name);
 assert.equal(catalog.displayName, manifest.displayName);
-assert.equal(catalog.source.version, version);
+// The catalog pins the latest released package (docs/releases.md#versioning-and-releases); at a release tag that is this version.
+assert.equal(catalog.source.version, (await releasedVersion()).version);
 for (const tag of catalog.tags) assert.ok(manifest.keywords.includes(tag), `catalog tag ${tag} is not a plugin keyword.`);
 console.log(`Claude bundle valid: ${Object.keys(entries).length} files, version ${version}.`);
 

@@ -1,4 +1,5 @@
-import { readFile, readdir, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, readFile, readdir, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { byCodePoint, classifyArtifact, classifyPath, contentHash, directoryOf, fitsReadLimit, inFeatureScope, inPathScope, isFrameworkTemplate, holdsDocuments, listFeatures, notAnalyzedReason, READ_LIMIT, scopePath, SIZE_LIMIT, type PathClassification } from '../core/artifacts.js';
@@ -70,6 +71,26 @@ async function boundedRead(root: string, path: string): Promise<{ text: string }
   if (!within(root, target)) return { reason: 'outside' };
   if ((await stat(target)).size > SIZE_LIMIT) return { reason: 'size' };
   return { text: await readFile(target, 'utf8') };
+}
+
+/**
+ * One regular work-tree file by its root-relative path, whether or not git ignores it: never a symbolic link, device,
+ * pipe or folder, and at most 1 MB, checked on the open handle so the file cannot be swapped in between. A missing file
+ * fails with its ENOENT error.
+ */
+export async function readWorkTreeFile(root: string, path: string): Promise<string> {
+  const target = lexicalPath(root, path);
+  if (!(await lstat(target)).isFile()) throw new Error(`Expected a regular file, not a link or special file: ${basename(path)}`);
+  // O_NOFOLLOW and O_NONBLOCK are absent on Windows, where lstat above already refused links.
+  const handle = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw new Error(`Expected a regular file, not a link or special file: ${basename(path)}`);
+    if (opened.size > SIZE_LIMIT) throw new ScopeError('size', `File exceeds 1 MB: ${basename(path)}`);
+    return await handle.readFile('utf8');
+  } finally {
+    await handle.close();
+  }
 }
 
 /** Reads selected work-tree entries under the read limits: 500 documents, 1 MB each. */

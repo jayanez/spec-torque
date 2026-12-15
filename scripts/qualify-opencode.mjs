@@ -377,5 +377,6 @@ try {
   console.log('OpenCode evidence:', output);
   proxy.closeAllConnections();
   await new Promise(done => proxy.close(done));
-  await rm(scratch, { recursive: true, force: true });
+  // Windows may hold the scratch folder briefly after OpenCode exits (EBUSY); Node retries those removals.
+  await rm(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
 }

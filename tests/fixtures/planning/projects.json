@@ -1,0 +1,37 @@
+{
+  "spec-kit": {
+    ".specify/memory/roadmap.md": "## Planned Specs\n### 001 — Booking [status: verified]\n- **Depends on:** none\n- **Spec dir:** specs/001-booking/\n### 002 — Billing [status: planned]\n- **Depends on:** 001",
+    "specs/001-booking/spec.md": "# Booking\nFR-001: The service MUST reserve a seat.",
+    "specs/001-booking/tasks.md": "## Validation\n- [x] Reserve seat\n- [ ] Verify cancellation"
+  },
+  "spec-kitty": {
+    "kitty-specs/booking/spec.md": "# Booking",
+    "kitty-specs/booking/tasks/WP01-seat.md": "---\ndependencies: []\n---\n- [x] Reserve seat",
+    "kitty-specs/booking/tasks/WP02-cancel.md": "---\ndependencies: [WP01]\n---\n- [ ] Verify cancellation",
+    "kitty-specs/booking/status.events.jsonl": "{\"at\":\"2026-03-01T10:00:00Z\",\"wp_id\":\"WP01\",\"to_lane\":\"done\",\"event_id\":\"B\"}\n{\"at\":\"2026-03-01T09:00:00Z\",\"wp_id\":\"WP01\",\"to_lane\":\"planned\",\"event_id\":\"A\"}"
+  },
+  "openspec": {
+    "openspec/changes/booking/.openspec.yaml": "schema: spec-driven",
+    "openspec/changes/booking/proposal.md": "# Booking",
+    "openspec/changes/booking/specs/rooms/spec.md": "# Rooms",
+    "openspec/changes/booking/tasks.md": "- [x] Reserve seat\n- [ ] Verify cancellation"
+  },
+  "kiro": {
+    ".kiro/specs/booking/requirements.md": "# Booking",
+    ".kiro/specs/booking/design.md": "# Design",
+    ".kiro/specs/booking/tasks.md": "- [x] Reserve seat\n- [ ] Verify cancellation"
+  },
+  "bmad": {
+    "_bmad-output/initiative-store/tickets/tickets.toml": "[[epic]]\nid = 1\nslug = \"epic-booking\"\ntitle = \"Booking\"",
+    "_bmad-output/initiative-store/tickets/epic-booking/tickets/tickets.toml": "[[entry]]\nid = 1\ntitle = \"Reserve seat\"\nafter = []\n[[entry]]\nid = 2\ntitle = \"Verify cancellation\"\nafter = [1]\nhitl = true"
+  },
+  "zeespec": {
+    ".spec/what.md": "# Booking\n## Tasks\n- [x] Reserve seat\n- [ ] Verify cancellation",
+    ".spec/upstream.md": "Upstream: inventory"
+  },
+  "generic": {
+    "booking/prd.md": "# Reservas\nEstado: pendiente\nHito: lanzamiento\nDepende de: none",
+    "booking/tasks.md": "## Fase 1\n- [x] Reservar plaza\n- [ ] Verificar cancelación\n~~~md\n- [x] Ejemplo\n~~~",
+    "billing/prd.md": "# Pagos\nDepende de: booking"
+  }
+}

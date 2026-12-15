@@ -43,7 +43,9 @@ test("presentation('es') reproduces the Codex Spanish fixed text and translates 
   for (let i = 0; i < a.findings.length; i++) {
     const [heading, location, , evidence, fix] = es.findingCard(a, i);
     const english = findingCard(a, i).map(spanishLine);
-    assert.deepEqual([heading, location, evidence], [english[0], english[1], english[3]]);
+    // The severity is the one part of the heading the Codex text left in English (D3); it reads as the report names it.
+    const severity = ({ error: 'error', warning: 'aviso', info: 'información' } as const)[a.findings[i].severity];
+    assert.deepEqual([heading, location, evidence], [english[0].replace(/ · \w+$/, ' · ' + severity), english[1], english[3]]);
     assert.ok(fix.startsWith('Corrección: ') && fix !== english[4], fix);
     assert.notEqual(es.findingText(a.findings[i]), a.findings[i].message);
   }
@@ -173,7 +175,11 @@ test("presentation('es') names the panel filter, navigation and apply-or-keep co
   assert.equal(en.applyTo('specs/a/spec.md:5'), 'Apply this change to specs/a/spec.md:5?');
   assert.equal(en.allUnavailable(640, 500), 'All documents is unavailable: this work tree has 640 documents, more than 500 analyzed at once.');
   const one = { findings: [{ practiceId: 'E2.1', severity: 'warning' as const, evidence: [{ path: 'specs/a/spec.md', line: 3, text: 'x' }] }] } as never;
-  assert.deepEqual(es.findingFilters(one).map((o: { label: string }) => o.label), ['Todos los hallazgos (1)', 'Práctica E2.1 (1)', 'Severidad warning (1)', 'Archivo specs/a/spec.md (1)']);
+  assert.deepEqual(es.findingFilters(one).map((o: { label: string }) => o.label), ['Todos los hallazgos (1)', 'Práctica E2.1 (1)', 'Severidad aviso (1)', 'Archivo specs/a/spec.md (1)']);
+  assert.deepEqual(en.findingFilters(one).map((o: { label: string }) => o.label), ['All findings (1)', 'Practice E2.1 (1)', 'Severity warning (1)', 'File specs/a/spec.md (1)']);
+  // A severity this build does not name keeps its stored value rather than a missing-key placeholder.
+  const later = { findings: [{ practiceId: 'E2.1', severity: 'critical', evidence: [{ path: 'specs/a/spec.md', line: 3, text: 'x' }] }] } as never;
+  assert.equal(es.findingFilters(later)[2].label, 'Severidad critical (1)');
 });
 
 // #188: a zero is a count of recognized markers, not a statement that no decision is open. Every surface labels it so,

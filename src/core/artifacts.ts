@@ -1,7 +1,8 @@
 import type { Artifact, DecisionConfig, Framework, Role } from './types.js';
 
 const kittyMission = /(?:^|\/)kitty-specs\/[^/]+\//i;
-const kittyWorkPackage = /(?:^|\/)kitty-specs\/[^/]+\/tasks\/WP\d+(?:-[^/]+)?\.md$/i;
+/** A Spec Kitty work package file; the group is its ID. Planning reads work packages by the same rule. */
+export const kittyWorkPackage = /(?:^|\/)kitty-specs\/[^/]+\/tasks\/(WP\d+)(?:-[^/]+)?\.md$/i;
 const openSpecArchive = /(?:^|\/)openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-[^/]+\//i;
 const openSpecProposal = /(?:^|\/)openspec\/changes\/(?:archive\/)?[^/]+\/proposal\.md$/i;
 const bmadTask = /(?:^|\/)_(?:bmad|bmad-output)\/(?:planning-artifacts\/(?:[^/]+\/)*epics\.md|implementation-artifacts\/\d+-\d+-[^/]+\.md|initiatives\/(?:[^/]+\/)+(?:epics\.md|story-[^/]+\/story\.md))$/i;
@@ -133,6 +134,12 @@ export const TEMPLATES_NOT_ANALYZED = 'Spec Kit and Spec Kitty templates are not
 export const notAnalyzedReason = (path: string) => isFrameworkCommand(path)
   ? `${path} is a Spec Kit command ${inFolder(presetCommands, path) && !/\.md\/*$/i.test(path) ? 'folder' : 'file'}. Spec Kit command files are not analyzed.`
   : `${path} is a template folder. ${TEMPLATES_NOT_ANALYZED}`;
+
+/** Directory names never read as project input, in git and walk mode alike. */
+export const excludedNames = new Set(['.git', 'node_modules', 'dist', 'web-dist', 'coverage', '.venv', 'vendor', '.spec-torque', '.spectorque']);
+export const excludedPath = (path: string) => path.split('/').some(segment => excludedNames.has(segment) || segment.startsWith('.env'));
+/** A listed path that may be read at all: `/`-separated, not excluded and not framework scaffolding. */
+export const isReadablePath = (path: string) => !path.includes('\\') && !excludedPath(path) && !isFrameworkTemplate(path);
 
 export function isSpecCandidate(path: string, basenameOnly = false, options: DiscoveryOptions = {}): boolean {
   const normalized = path.replaceAll('\\', '/');

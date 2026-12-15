@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-12-15
+
+Product version 0.5.0, engine 0.1.37, rubric `epic-heuristic-2`. Stable release on every channel (npm `latest`, VS Code Marketplace, Open VSX, MCP Registry, GitHub release). Highlights: status, roadmap and impact planning reports (CLI, `spectorque_status` over MCP and the workbench) and the local Spec Kit extension package. The engine, its findings and the rubric are unchanged from 0.4.0.
+
+- Added local status, roadmap and impact reports, the read-only `spectorque_status` MCP tool and a planning section in the shared workbench. See [coverage and limitations](docs/planning.md).
+- Added a local Spec Kit extension package, attached to the GitHub release as `spectorque-speckit-<version>.zip`, and opt-in comparison with exported issues. Engine and EPIC rubric versions are unchanged.
+- The workbench explains a scope refusal (no git work tree, an unusable base, an unknown feature, a scope too large) in the interface language, with the server's text as the detail; English shows the server text as before.
+- `status`, `roadmap` and `impact` take one of `--feature`, `--path` or `--changed`, plus `--issues`, `--language en|es` and `--json`; impact also needs `--base` and, with `--changed`, lists the units changed since it and their dependants in any feature. They exit 2 when no report can be produced. CLI, MCP and the workbench server share these scope rules through `readPlanning`.
+- The report is the `StatusReportV1` contract (schema 1.0) in `src/core/types.ts`, with the runtime schema `statusReportSchema` and labels for its codes in `src/locales`. Every signal and problem cites a document and a line.
+- Planning reads Spec Kitty events and snapshots, BMAD 7.2 ticket trees and stories, OpenSpec change metadata and project-local OpenSpec 1 schemas, with English and Spanish status words weighted alike. The workbench reads loaded documents with the same readers as the CLI.
+- New runtime dependencies: `yaml` 2.9.1 (ISC) and `smol-toml` 1.9.1 (BSD-3-Clause), with their notices in every package.
+- The workbench no longer offers the SVG badge download; `spectorque badge` still writes it from the CLI.
+- The Claude Code and Codex marketplace catalogs and `CITATION.cff` name the latest released version (the newest dated changelog section) instead of the development version, so `plugin marketplace add` never pins an unpublished npm package. `npm run version:sync` keeps both versions; see [versioning](docs/releases.md#versioning-and-releases).
+
 ## 0.4.0 — 2026-12-10
 
 Product version 0.4.0, engine 0.1.37, rubric `epic-heuristic-2`. First **stable** release: npm dist-tag `latest`, VS Code Marketplace stable channel, first Open VSX listing (`jayanez.spectorque`, for Cursor, Windsurf and VSCodium), GitHub release not marked as a prerelease. It inherits the scope of #8. Highlights: the rubric `epic-heuristic-2` (#172); eleven practices with a deterministic check (H217a–e); human confirmation of practices (#216); project decision markers in `.spectorque.json` (H188a); the change report and message codes; Spec Kit and generic Markdown discovery; Spanish requirement IDs; the listing, host and Windows qualification work. H218 (#218) and H52d (#52) stopped with no engine change. Known limits: owner acceptance (Codex Desktop observation, host rows, EN/ES demo) is recorded in the release pull request; see [compatibility](docs/compatibility.md) and [precision decisions](docs/precision-decisions.md).

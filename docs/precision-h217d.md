@@ -142,3 +142,15 @@ Six mutants of `behaviorSpecified` were run against the twins (drop the at-least
 `some` unit instead of `every`). Two stayed green with the first fifteen constructs: the guard (a scope whose only requirement is an identifier line without a modal has B217d's `partial` signal but no unit, so it
 would be vacuously `supported`) and the normalization (a Spanish actor word spelled with a combining accent). The constructs `identifier-only` (EN/ES, expected `partial`, a control on B217d) and `decomposed-accent`
 (EN/ES, expected `supported`, a target on B217d) pin them: all six mutants now fail a twin.
+
+### Amendment H217d-3 (2026-12-10): same-behavior judge edit for CodeQL, made before the merge and recorded after it
+
+**Status: recorded after the merge, from the reviews of commit `c45009d`.** It changes no rule, prediction, gate or result, and no engine code.
+
+CodeQL flagged `scripts/precision/h217d-judge.ts` (incomplete string escaping): the whole-word template held one `%` and was filled with
+`word.replace('%', …)`, which replaces only the first occurrence. Commit `c45009d` (on PR #245, after the final run of Amendment H217d-1)
+builds the same pattern with a function, `word(alternatives)`, at its two call sites (the modal and the actor lists).
+
+The judge's behavior is unchanged. Built both ways with `npx tsx`, the modal and actor patterns have identical `.source` (126 and 630 characters)
+and identical flags (`iu`); neither list contains `$`, so the old `replace` interpreted no replacement pattern. This is not a harness defect in
+the sense of the [stop rules](#stop-rules): the patterns are byte-identical, so the gate results of Amendment H217d-1 stand without a second run.

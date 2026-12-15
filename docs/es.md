@@ -1,8 +1,10 @@
 # Guía rápida
 
-SpecTorque ayuda a crear, revisar y refinar especificaciones antes de entregarlas a un agente. El análisis básico funciona en local, sin GPU ni credenciales de IA.
-
 [Sitio de SpecTorque y ejemplo interactivo](https://jayanez.github.io/spec-torque/es/)
+
+[Estado, hoja de ruta e impacto en la versión 0.5.0](planning.es.md)
+
+SpecTorque ayuda a crear, revisar y refinar especificaciones antes de entregarlas a un agente. El análisis básico funciona en local, sin GPU ni credenciales de IA.
 
 ## Pruébalo con un comando
 
@@ -12,17 +14,17 @@ Desde la raíz de un repositorio git con tus specs (Node.js 22.20 o superior):
 npx -y spectorque@latest serve --root .
 ```
 
-Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu máquina, sin cuenta, modelo ni telemetría. Para dar a tu agente las siete herramientas de solo lectura, añade el servidor MCP en una línea: `claude mcp add spectorque -- npx -y spectorque@latest mcp` o `codex mcp add spectorque -- npx -y spectorque@latest mcp`. Otros clientes MCP usan el mismo comando como servidor stdio. Los paneles nativos llegan con el plugin de cada plataforma, en la tabla siguiente.
+Abre el workbench en una dirección local y analiza ese árbol de trabajo en tu máquina, sin cuenta, modelo ni telemetría. Para dar a tu agente las ocho herramientas de solo lectura, añade el servidor MCP en una línea: `claude mcp add spectorque -- npx -y spectorque@latest mcp` o `codex mcp add spectorque -- npx -y spectorque@latest mcp`. Otros clientes MCP usan el mismo comando como servidor stdio. Los paneles nativos llegan con el plugin de cada plataforma, en la tabla siguiente.
 
 ## Instalación
 
-SpecTorque 0.4.0 es la versión **estable** actual: `latest` en npm, el canal estable de VS Code Marketplace, la primera ficha de Open VSX y una release de GitHub que no es preliminar. Todas las rutas usan el mismo motor local y necesitan Node.js 22.20 o superior en el `PATH`. Para reproducir una instalación, consulta [cómo instalar una versión exacta de npm](releases.md#install-an-exact-npm-version).
+SpecTorque 0.5.0 es la versión **estable** actual: `latest` en npm, el canal estable de VS Code Marketplace, la ficha de Open VSX y una release de GitHub que no es preliminar. Todas las rutas usan el mismo motor local y necesitan Node.js 22.20 o superior en el `PATH`. Para reproducir una instalación, consulta [cómo instalar una versión exacta de npm](releases.md#install-an-exact-npm-version).
 
 | Plataforma | Instalación | Después |
 |---|---|---|
 | Claude Code (CLI y pestaña Code de Desktop) | `claude plugin marketplace add jayanez/spec-torque` y `claude plugin install spectorque@spectorque` | `/spectorque` |
 | Codex (CLI y Desktop) | `codex plugin marketplace add jayanez/spec-torque` y `codex plugin add spectorque@spectorque` | [Vincula el worktree con `$spec-setup`](../integrations/codex/README.md#install-and-bind-a-worktree) y abre otro chat local para `$spec-view` (visor integrado: solo Desktop) |
-| OpenCode (solo V2; probado con 2.1.4) | Añade `"opencode-spectorque"` a `plugins` en `~/.config/opencode/cli.json` | `/spectorque` en una sesión |
+| OpenCode | Añade `"opencode-spectorque"` a `plugins` en `~/.config/opencode/cli.json` | `/spectorque` en una sesión |
 | Pi ([página en la galería](https://pi.dev/packages/pi-spectorque)) | `pi install npm:pi-spectorque` | `/spectorque` |
 | ThinkRail (con Pi) | Instala `npm:pi-spectorque` (o una URL git) desde **Install package…** en ThinkRail. Añade `/spectorque-review`, una revisión local de solo lectura con archivo y línea (la galería de ThinkRail lista el paquete npm sin envío previo cuando tiene la palabra clave `thinkrail-extension` y un manifiesto `thinkrail` válido). Consulta la [guía de ThinkRail](integrations.md#thinkrail) | `/spectorque` en un proyecto de confianza |
 | VS Code | Busca **SpecTorque** y elige *Install*, o `code --install-extension jayanez.spectorque` | **SpecTorque: Open Specification Workbench** |
@@ -31,7 +33,9 @@ SpecTorque 0.4.0 es la versión **estable** actual: `latest` en npm, el canal es
 
 **Changed on this branch** lee todas las funcionalidades cambiadas en la rama a la vez, los mismos documentos que `--changed`, en todos los hosts. En VS Code abre el workbench con ese conjunto; **Changed on this branch, against another base…** pide la rama o revisión base, como `--changed <base>` en los comandos de los otros hosts, y también se recuerda. En Codex el visor lo evalúa entero y lista solo esas funcionalidades para acotar a una (si el conjunto supera una lectura, las lista y espera que elijas); la vista previa y los datos de revisión y exportación que copias al workbench nombran ese conjunto y su base. Al abrir el workbench desde el panel de Claude Code o desde OpenCode con ese alcance, se abre en el mismo conjunto; una carpeta o **All documents** abre el work tree entero. Desde el CLI, `serve --changed [--base rev]` hace lo mismo. Sin rama remota por defecto (`origin/HEAD`), `changed` necesita una base: `--changed --base develop` en el CLI, `base` en las herramientas MCP y `--changed develop` en los comandos de host como `/spectorque`. Una funcionalidad existe solo si tiene una especificación activa, la misma regla que todas las listas de funcionalidades: `--feature`, `serve --feature`, `feature` en MCP, los comandos de host y Codex aceptan solo esos IDs, y una carpeta sin especificación se lee con `--path` (o `paths` en MCP). Es un cambio de comportamiento (#146): antes `--feature` aceptaba una carpeta con solo un plan, tareas o especificaciones archivadas; ahora responde `Unknown feature`. `serve --feature <id>` con un ID que no existe se detiene al arrancar e indica `spectorque features` para listar los IDs. En Codex, `open_spectorque` comprueba el alcance antes de abrir el visor y devuelve la causa como error de la herramienta. Si el visor de Codex no puede evaluar un alcance o previsualizar un cambio, nombra la causa: sin work tree de git, sin rama base utilizable, más documentos de los que cabe leer a la vez, una funcionalidad que no está en el worktree, un `.spectorque.json` no válido, carpetas anidadas a demasiada profundidad o un documento de más de 1 MB. El análisis del workbench compara una evaluación solo con otra anterior de los mismos documentos, y cada fila de **Evolución** nombra el alcance que leyó.
 
-**Dónde está publicado:** [npm](https://www.npmjs.com/package/spectorque) (los cinco paquetes), [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), el registro MCP, los catálogos de Claude Code y Codex de este repositorio y la [release de GitHub](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0). Pi ya tiene una [ficha para el paquete](https://pi.dev/packages/pi-spectorque). La ficha de la galería pública de ThinkRail está pendiente.
+**Dónde está publicado:** [npm](https://www.npmjs.com/package/spectorque) (los cinco paquetes), [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), el registro MCP, los catálogos de Claude Code y Codex de este repositorio y la [release 0.5.0 de GitHub](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0). Pi ya tiene una [ficha para el paquete](https://pi.dev/packages/pi-spectorque). La ficha de la galería pública de ThinkRail está pendiente.
+
+**Spec Kit:** la release de GitHub incluye `spectorque-speckit-0.5.0.zip`, una extensión local para revisar un proyecto de Spec Kit con tu agente. Instalación y estado en su [guía](../integrations/speckit/README.md#instalación-local).
 
 Los recursos de cada versión para instalaciones sin conexión y la política de versiones están en [releases](releases.md). Desde el código fuente, con Node.js 22.20 o superior, ejecuta `npm ci --ignore-scripts` y `npm run build`, después `node dist/cli.js serve --root /ruta/absoluta/a/tu/proyecto`, y abre la dirección local mostrada.
 
@@ -178,7 +182,7 @@ Sin esa variable usa tu perfil de Claude y acepta los diálogos de confianza, y
 Claude Code puede conservar en `~/.claude.json` (`projects`) entradas de los
 workspaces temporales ya borrados.
 También comprueba que el host conecta el servidor MCP del plugin y lista las tres
-skills, y llama a las siete herramientas MCP en EN/ES sin escribir archivos. El uso
+skills, y llama a las ocho herramientas MCP en EN/ES sin escribir archivos. El uso
 por Claude (skill `spec-review` y herramientas MCP) se comprueba aparte con un
 turno de modelo por idioma; consulta la guía de cualificación.
 En CI, el workflow `qualify-claude.yml` ejecuta `qualify:claude` en macOS (arm64 y

@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.4.0 is the current **stable** release. npm dist-tag `latest` points to 0.4.0; the GitHub release, the VS Code Marketplace listing and the first Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.5.0 is the current **stable** release. npm dist-tag `latest` points to 0.5.0; the GitHub release, the VS Code Marketplace listing and the Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -19,7 +19,7 @@ The Claude Code and Codex catalogs pin their npm package versions. Update those 
 
 ### Install an exact npm version
 
-For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. For example, `npx -y spectorque@0.4.0 mcp` selects 0.4.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. `npx -y spectorque@0.5.0 mcp` selects 0.5.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 
@@ -32,6 +32,7 @@ Each GitHub release carries the same builds for offline or audited installs:
 | `spectorque-opencode-<version>.zip` | Extract into an isolated profile and add its absolute directory to `plugins` in the profile's `opencode/cli.json`. Open a local session and run `/spectorque`. Remove the entry and restart to uninstall. |
 | `spectorque-pi-<version>.zip` | Extract and run `pi install /absolute/extracted/package --local` in the test project. Open Pi offline, trust the scratch project and run `/spectorque`. Remove with `pi remove /absolute/extracted/package --local --approve`. |
 | `spectorque-codex-<version>.zip` | Use the [local marketplace and project setup](../integrations/codex/README.md). Pilot participants use the standalone local workbench. |
+| `spectorque-speckit-<version>.zip` | Extract into an empty directory and run `specify extension add --dev /absolute/extracted/directory` in a Spec Kit 1.2+ project, with the matching `spectorque` CLI on `PATH`. Remove with `specify extension remove spectorque`. See [Spec Kit](../integrations/speckit/README.md). |
 | `spectorque-<version>.vsix` | `code --install-extension spectorque-<version>.vsix`. |
 | `*-<version>.tgz` host packages | The npm packages above, for registries mirrored inside a network. |
 | `spectorque-demo-<version>.zip` | The EN/ES walkthrough and versioned evidence. Follow [English](pilot.md) or [Español](pilot.es.md). |
@@ -41,7 +42,9 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 
 ## Versioning and releases
 
-**One product version.** The root `package.json` version is the product version. The CLI, every host package (`spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the Claude and Codex plugin manifests, the VSIX, both marketplace catalogs, the MCP Registry entry `server.json` and `CITATION.cff` carry the same number. `npm run version:sync` copies it from the root (see `scripts/versions.mjs` for the list), and `tests/manifests.test.ts` fails on any drift.
+**One product version.** The root `package.json` version is the product version. The CLI, every host package (`spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the Claude and Codex plugin manifests, the VSIX and the MCP Registry entry `server.json` carry the same number. `npm run version:sync` copies it from the root (see `scripts/versions.mjs` for the list), and `tests/manifests.test.ts` fails on any drift.
+
+**Released version.** Both marketplace catalogs and `CITATION.cff` name the latest *released* version instead: the newest dated section of the [changelog](../CHANGELOG.md) (`## 0.5.0 — 2026-12-15`). `claude plugin marketplace add` and `codex plugin marketplace add` read the catalogs from the default branch, so a pin ahead of publication would name an npm version that does not exist. `npm run version:sync` copies that version, and the release date into `date-released`, and `tests/manifests.test.ts` fails on any drift. The catalog descriptions describe the pinned release, so update them in the same release commit.
 
 **Product numbering (SemVer).** Before 1.0, a minor version marks a new public surface or distribution route (0.3.0 added the marketplaces). A patch version covers fixes, presentation changes and engine rule refinements. Versions bumped on `develop` without a tag are internal; the changelog groups them under the next released version (0.2.1–0.2.9 shipped in 0.3.0). The Marketplace accepts only `major.minor.patch`, so prereleases do not use a `-pre` suffix; the channel marks them instead.
 
@@ -51,7 +54,7 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 
 **Release steps.**
 
-1. Change the root version, run `npm run version:sync`, add a `## <version>` section to the [changelog](../CHANGELOG.md) with the engine and rubric versions, and set `date-released` in `CITATION.cff`.
+1. Change the root version and run `npm run version:sync` when development of the version starts. In the release commit, date its changelog section (`## <version> — <YYYY-MM-DD>`, with the engine and rubric versions), update the catalog descriptions and run `npm run version:sync` again: the catalogs and `CITATION.cff` then name the new version and date.
 2. Merge through review with `npm run check` green.
 3. The maintainer tags `v<version>` on the merged commit. The tag, publication and issue closure each need maintainer authorization.
 4. [`release.yml`](../.github/workflows/release.yml) checks that the tag matches the version, builds every package, archive and the VSIX, writes `SHA256SUMS`, publishes to npm with provenance, publishes the VSIX to both editor registries (Open VSX in a separate job that does not block the GitHub release), publishes `server.json` to the MCP Registry and creates the GitHub release. A manual run is a dry run by default. From 0.4.0 a pushed tag publishes the stable channel (`latest`) in one run; a pilot candidate on `next` is a manual run with `channel` `next` on its release branch, without a tag ([publishing](publishing.md#each-later-release)). Account setup is in [publishing](publishing.md).
@@ -102,13 +105,14 @@ npm run verify:codex-package
 npm run package:codex-skills
 npm run verify:codex-skills
 npm run package:pi
+npm run package:speckit
 node scripts/package-vscode.mjs
 VERSION="$(node -p "require('./package.json').version")"
 mkdir -p "$OUT"
 cp artifacts/npm/*.tgz artifacts/spectorque-*-"$VERSION".zip artifacts/spectorque-"$VERSION".vsix "$OUT/"
 ```
 
-Compare the installer digests between builds. Inspect archive contents, licenses, notices and version metadata. Compare installed dependencies against the recorded test environment. With Chromium provisioned and a new absolute `DEMO_OUT` directory, assemble the demonstration:
+Compare the installer digests between builds. The VSIX packaging script preserves the manifests and contents generated by VSCE and writes them to a ZIP with sorted entries and fixed timestamps. Inspect archive contents, licenses, notices and version metadata. Compare installed dependencies against the recorded test environment. With Chromium provisioned and a new absolute `DEMO_OUT` directory, assemble the demonstration:
 
 ```sh
 npm run browsers:install -- chromium
