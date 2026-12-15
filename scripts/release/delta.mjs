@@ -38,12 +38,12 @@ export async function delta(baseDir, headDir) {
   if (!base.size || !head.size) throw new Error(`No release artifacts in ${!base.size ? baseDir : headDir}.`);
   const artifacts = [];
   for (const key of [...new Set([...base.keys(), ...head.keys()])].sort()) {
-    if (!head.has(key)) { artifacts.push({ artifact: base.get(key), status: 'removed', files: [] }); continue; }
-    if (!base.has(key)) { artifacts.push({ artifact: head.get(key), status: 'added', files: [] }); continue; }
+    if (!head.has(key)) { artifacts.push({ artifact: base.get(key), status: 'removed', files: diffFiles(await readArtifact(join(baseDir, base.get(key))), new Map()) }); continue; }
+    if (!base.has(key)) { artifacts.push({ artifact: head.get(key), status: 'added', files: diffFiles(new Map(), await readArtifact(join(headDir, head.get(key)))) }); continue; }
     const files = diffFiles(await readArtifact(join(baseDir, base.get(key))), await readArtifact(join(headDir, head.get(key))));
     artifacts.push({ artifact: head.get(key), status: files.length ? 'changed' : 'identical', files });
   }
-  const runtimeChanged = artifacts.some(a => a.status !== 'identical' && (a.status !== 'changed' || a.files.some(f => f.kind === 'runtime')));
+  const runtimeChanged = artifacts.some(a => a.files.some(f => f.kind === 'runtime'));
   return { artifacts, runtimeChanged };
 }
 

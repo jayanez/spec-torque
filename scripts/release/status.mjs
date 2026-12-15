@@ -48,6 +48,7 @@ export function phase(s) {
     return { phase: 'publish', who: 'Automation', next: `release.yml is publishing${s.releaseRun ? ` (${s.releaseRun.url})` : ''}.` };
   }
   if (s.pr?.state === 'MERGED') return { phase: 'publish', who: 'Automation', next: 'release-tag.yml creates the tag on the merge commit; if it refused, its log says which condition failed.' };
+  if (s.pr?.state === 'CLOSED') return { phase: 'prepare', who: anyone, next: `The release PR ${s.pr.url} was closed without merging; reopen it or open a new PR from release/v${s.version} to main.` };
   if (!s.branch) return { phase: 'prepare', who: anyone, next: `Run \`npm run release:prepare -- ${s.version}\` from an up-to-date develop.` };
   if (!s.pr) return { phase: 'prepare', who: anyone, next: `Open the PR ${`release/v${s.version}`} → main (release:prepare does this).` };
   if (!s.candidate || s.candidate.status !== 'completed') return { phase: 'candidate', who: 'Automation', next: `release-candidate.yml is building the candidate${s.candidate ? ` (${s.candidate.url})` : ''}.` };

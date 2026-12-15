@@ -88,8 +88,16 @@ export async function verify(version, { fetch: get = fetch, token = process.env.
   });
 
   await attempt('mcp-registry', async () => {
-    const result = await json('https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque');
-    const entry = result.servers?.find(s => s.server?.name === 'io.github.jayanez/spectorque' && s.server?.version === version);
+    // Follow the cursor: once there are many versions, this one may not be on the first page.
+    let entry;
+    let cursor;
+    for (let page = 0; page < 20 && !entry; page++) {
+      const query = `search=io.github.jayanez/spectorque${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+      const result = await json(`https://registry.modelcontextprotocol.io/v0/servers?${query}`);
+      entry = result.servers?.find(s => s.server?.name === 'io.github.jayanez/spectorque' && s.server?.version === version);
+      cursor = result.metadata?.nextCursor;
+      if (!cursor) break;
+    }
     const meta = entry?._meta?.['io.modelcontextprotocol.registry/official'];
     add('mcp-registry', Boolean(entry), entry ? `MCP Registry lists ${version}.` : `MCP Registry does not list ${version}.`, meta?.publishedAt);
   });

@@ -80,7 +80,8 @@ export function evaluate({ version, readme, changelog, compatibility, today, rel
 }
 
 /** Reads the tree and git history the checks need. */
-export async function gather({ cwd = root, base, today = new Date().toISOString().slice(0, 10) } = {}) {
+export async function gather({ base, today = new Date().toISOString().slice(0, 10) } = {}) {
+  const cwd = root;
   const read = path => readFile(join(cwd, path), 'utf8').catch(() => '');
   const version = await productVersion();
   const released = await releasedVersion().then(r => r.version, () => null);
@@ -94,10 +95,10 @@ export async function gather({ cwd = root, base, today = new Date().toISOString(
     return { ...pin, exists, current };
   });
   const lastDate = paths => {
-    try { return git(['log', '-1', '--format=%cs', ...(base ? [`${base}..HEAD`] : []), '--', ...paths], cwd) || null; } catch { return null; }
+    try { return git(['log', '-1', '--format=%cI', ...(base ? [`${base}..HEAD`] : []), '--', ...paths], cwd) || null; } catch { return null; }
   };
   const uiDate = lastDate(UI_PATHS);
-  const captureDate = git(['log', '-1', '--format=%cs', '--', ...CAPTURE_PATHS], cwd) || null;
+  const captureDate = git(['log', '-1', '--format=%cI', '--', ...CAPTURE_PATHS], cwd) || null;
   return {
     version, released, today,
     readme: await read('README.md'),
@@ -106,7 +107,8 @@ export async function gather({ cwd = root, base, today = new Date().toISOString(
     versionCopies: await Promise.all(VERSION_TARGETS.map(async t => ({ path: t.path, value: await readTarget(t) }))),
     releasedCopies: await Promise.all(RELEASED_TARGETS.map(async t => ({ path: t.path, field: t.field, value: await readTarget(t) }))),
     pins,
-    captures: { uiDate, captureDate, stale: Boolean(uiDate && captureDate && uiDate > captureDate) },
+    // Committer times, not days: a UI change later on the same day as the captures still makes them stale.
+    captures: { uiDate, captureDate, stale: Boolean(uiDate && captureDate && Date.parse(uiDate) > Date.parse(captureDate)) },
   };
 }
 

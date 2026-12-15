@@ -22,8 +22,9 @@ export function readTar(bytes) {
     if (bytes.subarray(offset, offset + 512).every(byte => byte === 0)) break;
     const size = Number.parseInt(text(offset + 124, 12).trim() || '0', 8);
     const type = String.fromCharCode(bytes[offset + 156] || 48);
-    const prefix = text(offset + 345, 155);
-    let name = longName ?? (prefix ? `${prefix}/${text(offset, 100)}` : text(offset, 100));
+    // Only ustar headers carry a name prefix; older GNU headers keep other fields there.
+    const prefix = text(offset + 257, 5) === 'ustar' ? text(offset + 345, 155) : '';
+    const name = longName ?? (prefix ? `${prefix}/${text(offset, 100)}` : text(offset, 100));
     longName = undefined;
     const body = bytes.subarray(offset + 512, offset + 512 + size);
     if (type === 'x') {

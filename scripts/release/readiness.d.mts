@@ -9,5 +9,5 @@ export type ReadinessInput = {
 };
 export function pinnedUrls(cwd?: string): Promise<{ file: string; sha: string; path: string }[]>;
 export function evaluate(input: ReadinessInput): Check[];
-export function gather(options?: { cwd?: string; base?: string; today?: string }): Promise<ReadinessInput>;
+export function gather(options?: { base?: string; today?: string }): Promise<ReadinessInput>;
 export function latestTag(cwd?: string): string | undefined;

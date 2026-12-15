@@ -76,6 +76,12 @@ test('delta pairs artifacts across versions and separates runtime from documenta
     assert.deepEqual(onlyDocs.artifacts.find(a => a.artifact === 'spectorque-0.6.0.tgz')!.files, [{ path: 'package/README.md', change: 'changed', kind: 'other' }]);
     assert.equal(onlyDocs.artifacts.find(a => a.artifact === 'x-0.6.0.zip')!.status, 'identical');
     assert.equal((await delta(base, code)).runtimeChanged, true);
+    const added = await artifacts({ 'spectorque-0.6.0.tgz': { 'package/dist/cli.js': 'a', 'package/README.md': 'old' }, 'x-0.6.0.zip': { 'runtime/m.mjs': 'm' }, 'speckit-0.6.0.zip': { 'README.md': 'docs only' } });
+    try {
+      const result = await delta(base, added);
+      assert.equal(result.runtimeChanged, false, 'a new docs-only artifact is not a runtime change');
+      assert.deepEqual(result.artifacts.find(a => a.status === 'added')!.files, [{ path: 'README.md', change: 'added', kind: 'other' }]);
+    } finally { await rm(added, { recursive: true }); }
   } finally { for (const dir of [base, docs, code]) await rm(dir, { recursive: true }); }
 });
 
@@ -200,6 +206,7 @@ test('status names the phase and who acts next', () => {
   assert.equal(at({ issue: { ...base.issue, body: '- [ ] Desktop row' } }), 'qualify/Owner');
   assert.equal(at({}), 'approve/Owner');
   assert.equal(at({ pr: { state: 'MERGED' } }), 'publish/Automation');
+  assert.equal(at({ pr: { state: 'CLOSED', url: 'pr' } }), 'prepare/Any operator');
   assert.equal(at({ tag: true, releaseWaiting: true, releaseRun: { url: 'r', status: 'waiting' } }), 'publish/Owner');
   assert.equal(at({ tag: true, release: { url: 'x' } }), 'verify/Automation');
   assert.equal(at({ tag: true, release: { url: 'x' }, issue: { ...base.issue, labels: [{ name: 'release-blocked' }] } }), 'verify/Any operator');

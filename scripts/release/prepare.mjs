@@ -44,6 +44,8 @@ async function prepare(version, { date, push }) {
   if (git('status', '--porcelain')) throw new Error('The working tree has changes; commit or set them aside first.');
   git('fetch', '--quiet', 'origin', 'develop', '--tags');
   if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/develop')) throw new Error('Check out an up-to-date develop (HEAD must equal origin/develop).');
+  const base = latestTag(root);
+  if (!base) throw new Error('No v* release tag is reachable from develop; fetch the tags (`git fetch --tags`) and run again.');
   const branch = `release/v${version}`;
   git('switch', '--quiet', '-c', branch);
 
@@ -53,8 +55,8 @@ async function prepare(version, { date, push }) {
   await writeFile(changelog, dateChangelog(await readFile(changelog, 'utf8'), version, date));
   run(process.execPath, ['scripts/sync-versions.mjs'], { cwd: root });
 
-  const base = latestTag(root);
-  const checks = evaluate(await gather({ base, today: date }));
+  // Readiness judges the freeze date against the real date, so a future --date is refused.
+  const checks = evaluate(await gather({ base }));
   for (const c of checks) console.log(`${c.ok ? 'ok  ' : c.level === 'error' ? 'FAIL' : 'warn'} ${c.id}: ${c.detail}`);
   if (checks.some(c => !c.ok && c.level === 'error')) {
     // The tree was clean before, so every change here is ours: undo them and leave the operator on develop.
