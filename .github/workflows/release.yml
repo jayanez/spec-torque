@@ -1,7 +1,9 @@
 name: release
 # Builds every distributable from one commit and publishes it.
-# A pushed tag v<version> publishes the stable channel (`latest`) in one run. A manual
-# run defaults to a dry run on `next`; publishing `latest` happens only from a tag.
+# A pushed tag v<version> (created by release-tag.yml when the release PR merges into main) publishes the
+# stable channel (`latest`) in one run: one approval of the `release` environment releases every channel.
+# A manual run defaults to a dry run on `next`; a dry run builds and validates without any job that uses the
+# `release` environment, so it needs no approval. Publishing `latest` happens only from a tag.
 # See docs/releases.md#versioning-and-releases and docs/publishing.md.
 on:
   push:
@@ -26,18 +28,17 @@ env:
   CHANNEL: ${{ inputs.channel || 'latest' }}
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
   VSCE: '@vscode/vsce@4.1.1'
-  OVSX: 'ovsx@1.5.0'
+  MCP_PUBLISHER_VERSION: v1.8.16
 jobs:
-  build:
+  preflight:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          cache: npm
+          persist-credentials: false
       - id: version
         name: Check that the tag matches the product version
         shell: bash
@@ -50,139 +51,83 @@ jobs:
           if [[ "$CHANNEL" == latest && "$GITHUB_REF_TYPE" != tag && "$DRY_RUN" != true ]]; then
             echo "The latest channel publishes only from a v<version> tag" >&2; exit 1
           fi
-          # A release tag dates its changelog section, so the marketplace catalogs already pin this version.
-          released="$(node --input-type=module -e "const m = await import('./scripts/versions.mjs'); console.log((await m.releasedVersion()).version)")"
-          if [[ "$GITHUB_REF_TYPE" == tag && "$released" != "$version" ]]; then
-            echo "CHANGELOG.md has no dated $version section: date it and run npm run version:sync" >&2; exit 1
-          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - run: npm ci --ignore-scripts
-      - run: npm run check
-      - run: npm run package:integrations
-      - run: npm run pack:hosts
-      - name: Host archives and VSIX
-        shell: bash
+      # The section is dated with the candidate freeze date, so any date up to today is accepted; a date in
+      # the future is refused. "Today" is the latest calendar date on Earth (UTC+14), so a freeze dated in the
+      # owner's time zone never fails on UTC runners. Same script as release-tag.yml.
+      - name: Check the dated CHANGELOG section
+        if: github.ref_type == 'tag'
+        shell: node {0}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          set -euo pipefail
-          for host in claude codex opencode pi; do node "scripts/package-$host.mjs"; done
-          npm run verify:codex-package
-          node scripts/package-codex-skills.mjs
-          npm run verify:codex-skills
-          npm run verify:claude-package
-          npm run package:speckit
-          if [[ "$CHANNEL" == next ]]; then node scripts/package-vscode.mjs --pre-release; else node scripts/package-vscode.mjs; fi
-      - name: Collect release assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p release
-          cp artifacts/npm/*.tgz artifacts/*.zip artifacts/*.vsix release/
-          (cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ steps.version.outputs.version }}
-          path: release/
-          if-no-files-found: error
+          const { readFileSync } = require('node:fs');
+          const version = process.env.VERSION;
+          const today = process.env.TODAY || new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
+          const changelog = readFileSync(process.env.CHANGELOG || 'CHANGELOG.md', 'utf8');
+          const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')} — (\\d{4}-\\d{2}-\\d{2})\\r?$`, 'mu').exec(changelog);
+          if (!heading) {
+            console.error(`CHANGELOG.md has no dated ${version} section: date it with the freeze date and run npm run version:sync`);
+            process.exit(1);
+          }
+          if (heading[1] > today) {
+            console.error(`CHANGELOG.md dates ${version} ${heading[1]}, which is after today (${today})`);
+            process.exit(1);
+          }
+          console.log(`CHANGELOG.md dates ${version} ${heading[1]}`);
 
-  npm:
-    needs: build
+  build:
+    needs: preflight
+    uses: ./.github/workflows/release-build.yml
+    with:
+      channel: ${{ inputs.channel || 'latest' }}
+      artifact: release-${{ needs.preflight.outputs.version }}
+
+  # No environment: dry runs stop here. Validates every asset the publishing jobs will upload.
+  validate:
+    needs: [preflight, build]
     runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-      id-token: write # npm trusted publishing and provenance
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.20.0'
           registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@11.21.3 # trusted publishing needs npm 11.5 or later
+      - run: npm install -g npm@11.21.3 # the npm that publishes
       - uses: actions/download-artifact@v4
         with:
-          name: release-${{ needs.build.outputs.version }}
+          name: release-${{ needs.preflight.outputs.version }}
           path: release
-      - name: Publish the CLI and host packages
+      - name: npm publish --dry-run of every package
         shell: bash
-        env:
-          # Only for the first publish, before the packages exist and a trusted publisher
-          # can be attached (docs/publishing.md). Leave the secret unset afterwards:
-          # npm then authenticates through OIDC.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
-          flags=(--access public --provenance --tag "$CHANNEL")
-          [[ "$DRY_RUN" == true ]] && flags+=(--dry-run)
           for tgz in ./release/*.tgz; do # ./ keeps npm from reading release/x.tgz as a GitHub repo
             spec="$(tar -xOzf "$tgz" package/package.json | node -p 'const p = JSON.parse(require("fs").readFileSync(0, "utf8")); p.name + "@" + p.version')"
-            # A re-run after a partial failure skips what is already published.
+            # A re-run after a partial publish: the npm job skips what is published, so validation does too.
             if npm view "$spec" version >/dev/null 2>&1; then echo "$spec is already published"; continue; fi
-            npm publish "$tgz" "${flags[@]}"
+            npm publish "$tgz" --dry-run --access public --tag "$CHANNEL"
           done
-
-  editors:
-    needs: build
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-      id-token: write # VS Code Marketplace trusted publishing
-    steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.20.0'
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-${{ needs.build.outputs.version }}
-          path: release
-      - name: Publish to the VS Code Marketplace
+      # Both editor registries take this same VSIX; ovsx 1.5.0 has no offline validation command, so the
+      # archive is validated once with vsce and its manifest is checked against the release.
+      - name: Validate the VSIX
         shell: bash
         run: |
           set -euo pipefail
           vsix="$(ls release/*.vsix)"
-          pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
-          if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
-          npx --yes "$VSCE" publish --oidc --skip-duplicate --packagePath "$vsix" "${pre[@]}"
-
-  # Its own job: the GitHub release does not wait for it, so a refused Open VSX exchange does not
-  # block the other channels. If it fails, upload the VSIX from the run's release-<version> artifact
-  # at https://open-vsx.org/publish (signed in).
-  openvsx:
-    needs: build
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-      id-token: write # Open VSX trusted publishing
-    steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.20.0'
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-${{ needs.build.outputs.version }}
-          path: release
-      - name: Publish to Open VSX
-        shell: bash
-        run: |
-          set -euo pipefail
-          vsix="$(ls release/*.vsix)"
-          pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
-          if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish $vsix ${pre[*]}"; exit 0; fi
-          # Trusted publishing: the job's OIDC token is exchanged for a short-lived token for the
-          # namespace jayanez (registered publisher: this repository, release.yml, environment release).
-          npx --yes "$OVSX" publish "$vsix" --trusted-publishing --skip-duplicate "${pre[@]}"
-
-  mcp-registry:
-    needs: [build, npm]
-    runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-      id-token: write # MCP Registry login for the io.github.jayanez namespace
-    env:
-      MCP_PUBLISHER_VERSION: v1.8.16
-    steps:
-      - uses: actions/checkout@v4
+          npx --yes "$VSCE" generate-manifest --packagePath "$vsix" --out "$RUNNER_TEMP/vsix.manifest"
+          # shellcheck disable=SC2016 # the single quotes hold JavaScript template literals
+          unzip -p "$vsix" extension/package.json | node -e '
+            const m = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const want = { publisher: "jayanez", name: "spectorque", version: process.env.VERSION };
+            const wrong = Object.entries(want).filter(([k, v]) => m[k] !== v);
+            if (wrong.length) { console.error("VSIX manifest mismatch:", wrong.map(([k, v]) => `${k}=${m[k]} (want ${v})`).join(", ")); process.exit(1); }
+            console.log(`VSIX ${m.publisher}.${m.name}@${m.version} for VS Code ${m.engines?.vscode}`);'
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
       - name: Download and verify mcp-publisher
         shell: bash
@@ -196,13 +141,146 @@ jobs:
             --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$archive"
           tar xzf "$archive" mcp-publisher
-      - name: Publish server.json to the MCP Registry
+      - name: Validate server.json
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$DRY_RUN" == true ]]; then echo "Dry run: would publish server.json"; cat server.json; exit 0; fi
-          # The MCP Registry has no channels: only stable releases are listed.
-          if [[ "$CHANNEL" == next ]]; then echo "next candidate: MCP Registry skipped"; exit 0; fi
+          ./mcp-publisher validate server.json
+          # shellcheck disable=SC2016 # the single quotes hold JavaScript template literals
+          node -e '
+            const s = JSON.parse(require("fs").readFileSync("server.json", "utf8"));
+            const bad = [s.version, s.packages[0].version].filter(v => v !== process.env.VERSION);
+            if (bad.length) { console.error(`server.json pins ${bad.join(", ")}, not ${process.env.VERSION}`); process.exit(1); }'
+
+  npm:
+    needs: [preflight, validate]
+    if: github.event_name == 'push' || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@11.21.3 # trusted publishing needs npm 11.5 or later
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.preflight.outputs.version }}
+          path: release
+      - name: Publish the CLI and host packages
+        shell: bash
+        env:
+          # Only for the first publish, before the packages exist and a trusted publisher
+          # can be attached (docs/publishing.md). Leave the secret unset afterwards:
+          # npm then authenticates through OIDC.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          for tgz in ./release/*.tgz; do # ./ keeps npm from reading release/x.tgz as a GitHub repo
+            spec="$(tar -xOzf "$tgz" package/package.json | node -p 'const p = JSON.parse(require("fs").readFileSync(0, "utf8")); p.name + "@" + p.version')"
+            # A re-run after a partial failure skips what is already published.
+            if npm view "$spec" version >/dev/null 2>&1; then echo "$spec is already published"; continue; fi
+            npm publish "$tgz" --access public --provenance --tag "$CHANNEL"
+          done
+
+  editors:
+    needs: [preflight, validate]
+    if: github.event_name == 'push' || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # VS Code Marketplace trusted publishing
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.preflight.outputs.version }}
+          path: release
+      - name: Publish to the VS Code Marketplace
+        shell: bash
+        run: |
+          set -euo pipefail
+          vsix="$(ls release/*.vsix)"
+          pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
+          npx --yes "$VSCE" publish --oidc --skip-duplicate --packagePath "$vsix" "${pre[@]}"
+
+  # Its own job: the GitHub release does not wait for it, so a refused Open VSX exchange does not
+  # block the other channels. If it fails, upload the VSIX from the run's release-<version> artifact
+  # at https://open-vsx.org/publish (signed in).
+  openvsx:
+    needs: [preflight, validate]
+    if: github.event_name == 'push' || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # Open VSX trusted publishing
+    env:
+      OVSX: 'ovsx@1.5.0'
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.preflight.outputs.version }}
+          path: release
+      - name: Publish to Open VSX
+        shell: bash
+        run: |
+          set -euo pipefail
+          vsix="$(ls release/*.vsix)"
+          pre=(); [[ "$CHANNEL" == next ]] && pre=(--pre-release)
+          # Trusted publishing: the job's OIDC token is exchanged for a short-lived token for the
+          # namespace jayanez (registered publisher: this repository, release.yml, environment release).
+          npx --yes "$OVSX" publish "$vsix" --trusted-publishing --skip-duplicate "${pre[@]}"
+
+  mcp-registry:
+    needs: [preflight, npm]
+    if: github.event_name == 'push' || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # MCP Registry login for the io.github.jayanez namespace
+    steps:
+      - name: Skip the next channel
+        if: env.CHANNEL == 'next'
+        run: echo 'next candidate - the MCP Registry has no channels and lists only stable releases'
+      - uses: actions/checkout@v4
+        if: env.CHANNEL != 'next'
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        if: env.CHANNEL != 'next'
+      - name: Download and verify mcp-publisher
+        if: env.CHANNEL != 'next'
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION"
+          curl --fail --location --silent --show-error --output "$archive" "$base/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Publish server.json to the MCP Registry
+        if: env.CHANNEL != 'next'
+        shell: bash
+        run: |
+          set -euo pipefail
           ./mcp-publisher login github-oidc
           # The registry checks mcpName against npm, which can lag a fresh publish.
           for attempt in 1 2 3 4; do
@@ -212,22 +290,52 @@ jobs:
           exit 1
 
   github:
-    needs: [build, npm, editors, mcp-registry]
+    needs: [preflight, npm, editors, mcp-registry]
+    if: github.event_name == 'push' || inputs.dry_run == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Skip untagged runs
+        if: github.ref_type != 'tag'
+        run: echo 'Untagged run - no GitHub release.'
+      - uses: actions/checkout@v4
+        if: github.ref_type == 'tag'
         with:
-          name: release-${{ needs.build.outputs.version }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: release-${{ needs.preflight.outputs.version }}
           path: release
+      # The notes are the CHANGELOG section of the version: from `## <version> — <date>` to the next `## `.
+      - name: Extract the release notes from CHANGELOG.md
+        if: github.ref_type == 'tag'
+        shell: node {0}
+        env:
+          NOTES: ${{ runner.temp }}/release-notes.md
+        run: |
+          const { readFileSync, writeFileSync } = require('node:fs');
+          const version = process.env.VERSION;
+          const lines = readFileSync(process.env.CHANGELOG || 'CHANGELOG.md', 'utf8').split(/\r?\n/u);
+          const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')} — \\d{4}-\\d{2}-\\d{2}$`, 'u');
+          const start = lines.findIndex(line => heading.test(line));
+          if (start < 0) { console.error(`CHANGELOG.md has no dated ${version} section`); process.exit(1); }
+          const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+          const notes = lines.slice(start + 1, end < 0 ? undefined : end).join('\n').trim();
+          if (!notes) { console.error(`The CHANGELOG.md section of ${version} is empty`); process.exit(1); }
+          writeFileSync(process.env.NOTES, notes + '\n');
+          console.log(notes);
       - name: Create the GitHub release
+        if: github.ref_type == 'tag'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          if [[ "$DRY_RUN" == true || "$GITHUB_REF_TYPE" != tag ]]; then ls -l release; echo "Dry run or untagged: no GitHub release."; exit 0; fi
           pre=(); [[ "$CHANNEL" == next ]] && pre=(--prerelease)
-          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --title "SpecTorque $VERSION" --notes "See CHANGELOG.md for $VERSION. Install instructions: README.md#install." --verify-tag "${pre[@]}"
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --title "SpecTorque $VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag "${pre[@]}"

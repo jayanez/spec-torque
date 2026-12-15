@@ -1,0 +1,67 @@
+name: listing reminders
+# Daily: reads the schedule table of docs/listing-search-measurements.md (the one with the `+7 days` and
+# `+30 days` columns) and, for each measurement due today or in the previous six days (Europe/Madrid, the
+# time zone the dates are recorded in; the window covers scheduled runs GitHub skips), opens the issue
+# `listing measurements +7d|+30d v<version>` unless an issue with that title exists, open or closed.
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Find the measurements due today
+        shell: node {0}
+        env:
+          DOC: docs/listing-search-measurements.md
+          DUE: ${{ runner.temp }}/due.json
+        run: |
+          const { readFileSync, writeFileSync } = require('node:fs');
+          const today = process.env.TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+          const since = new Date(Date.parse(`${today}T00:00:00Z`) - 6 * 86400e3).toISOString().slice(0, 10);
+          const lines = readFileSync(process.env.DOC, 'utf8').split(/\r?\n/u);
+          const cells = line => line.trim().replace(/^\|/u, '').replace(/\|$/u, '').split('|').map(cell => cell.trim());
+          const start = lines.findIndex(line => line.startsWith('|') && cells(line).includes('+7 days') && cells(line).includes('+30 days'));
+          if (start < 0) { console.error(`${process.env.DOC} has no table with +7 days and +30 days columns`); process.exit(1); }
+          const header = cells(lines[start]);
+          const column = { surface: header.indexOf('Surface'), listing: header.findIndex(name => name.startsWith('Listing')) };
+          const due = new Map();
+          for (const line of lines.slice(start + 2)) {
+            if (!line.startsWith('|')) break;
+            const row = cells(line);
+            for (const [kind, name] of [['+7d', '+7 days'], ['+30d', '+30 days']]) {
+              const date = /^\d{4}-\d{2}-\d{2}/u.exec(row[header.indexOf(name)] ?? '')?.[0];
+              if (!date || date < since || date > today) continue;
+              const version = /\b\d+\.\d+\.\d+\b/u.exec(row[column.listing] ?? '')?.[0];
+              if (!version) { console.log(`::warning::${row[column.surface]} is due ${kind} today but names no version`); continue; }
+              const title = `listing measurements ${kind} v${version}`;
+              if (!due.has(title)) due.set(title, { title, kind, version, surfaces: [] });
+              due.get(title).surfaces.push(row[column.surface]);
+            }
+          }
+          writeFileSync(process.env.DUE, JSON.stringify([...due.values()], null, 2));
+          console.log(`${since}..${today}: ${due.size ? [...due.keys()].join('; ') : 'no measurement due'}`);
+      - name: Open the reminder issues
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOC_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.repository.default_branch }}/docs/listing-search-measurements.md
+        run: |
+          set -euo pipefail
+          known="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --search 'listing measurements in:title' --limit 500 --json title --jq '.[].title')"
+          jq -c '.[]' "$RUNNER_TEMP/due.json" | while read -r item; do
+            title="$(jq -r .title <<< "$item")"
+            if grep -qxF -- "$title" <<< "$known"; then echo "Already exists: $title"; continue; fi
+            body="$(jq -r --arg url "$DOC_URL" '"The \(.kind) listing measurements of \(.version) are due (scheduled within the last week) for: \(.surfaces | join(", ")).\n\nRepeat the baseline searches with the same queries, locale, sorting and filters and record the results in [docs/listing-search-measurements.md](\($url))."' <<< "$item")"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          done

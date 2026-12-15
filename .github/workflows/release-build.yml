@@ -1,0 +1,66 @@
+name: release build
+# The one build of every release asset, shared by release.yml (the tag run and dry runs) and
+# release-candidate.yml (two independent builds of a candidate whose SHA256SUMS must match).
+# It publishes nothing and uses no environment or secret.
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: 'next builds the VS Code pre-release VSIX; latest the stable one'
+        type: string
+        default: latest
+      artifact:
+        description: 'Name of the uploaded artifact holding release/ (the assets and SHA256SUMS)'
+        type: string
+        required: true
+    outputs:
+      version:
+        description: 'package.json version of the built commit'
+        value: ${{ jobs.build.outputs.version }}
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run package:integrations
+      - run: npm run pack:hosts
+      - name: Host archives and VSIX
+        shell: bash
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          for host in claude codex opencode pi; do node "scripts/package-$host.mjs"; done
+          npm run verify:codex-package
+          node scripts/package-codex-skills.mjs
+          npm run verify:codex-skills
+          npm run verify:claude-package
+          npm run package:speckit
+          if [[ "$CHANNEL" == next ]]; then node scripts/package-vscode.mjs --pre-release; else node scripts/package-vscode.mjs; fi
+      - name: Collect release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp artifacts/npm/*.tgz artifacts/*.zip artifacts/*.vsix release/
+          (cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: release/
+          if-no-files-found: error

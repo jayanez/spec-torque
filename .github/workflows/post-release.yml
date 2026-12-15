@@ -1,0 +1,220 @@
+name: post-release
+# Runs after a successful tag run of release.yml (or manually for a version):
+#   1. waits until the channels sweep shows no version drift for the version (up to 60 min), then runs
+#      release:verify-published, which also records the publication measurements;
+#   2. installs the version from the public channels in disposable profiles (release-smoke.yml), with the
+#      Claude Code and Codex catalogs read from main, where the release merge already pins the version;
+#   3. unless verify_only, opens chore/forward-port-<version> from main to develop (with the measurement
+#      commit) with the release App token, enables auto-merge and waits up to 60 min for the merge;
+#   4. repeats the documented Claude Code and Codex installs, which read the default branch (develop);
+#   5. comments the evidence on the tracking issue `release: v<version>` and closes it when everything
+#      passed, or labels it release-blocked.
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published version (x.y.z)'
+        required: true
+        type: string
+      verify_only:
+        description: 'Verify and smoke-test only: no forward-port PR and no issue change beyond a comment'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: post-release
+  cancel-in-progress: false
+jobs:
+  resolve:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      verify_only: ${{ steps.version.outputs.verify_only }}
+    steps:
+      - id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          VERIFY_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-${HEAD_BRANCH#v}}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Not a release version: '$version'" >&2; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "verify_only=$VERIFY_ONLY" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Registries index a fresh publish minutes apart, so the sweep is repeated until no channel lags.
+      # Truncated lists and an unverified Open VSX namespace are not version drift.
+      - name: Wait until the channels sweep shows no version drift (60 min at most)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          mkdir -p sweep
+          deadline=$((SECONDS + 3600))
+          while :; do
+            status=0
+            node scripts/channels-sweep.mts --expected-version "$VERSION" --json sweep/channels-sweep.json --summary sweep/channels-sweep.md || status=$?
+            drift="$(jq '[.findings[] | select(.code | test("-truncated$|^openvsx-namespace-unverified$") | not)] | length' sweep/channels-sweep.json 2>/dev/null || echo unknown)"
+            if [[ "$status" == 0 && "$drift" == 0 ]]; then echo "No version drift for $VERSION."; break; fi
+            echo "Sweep exit $status, drift findings: $drift"
+            if (( SECONDS + 300 > deadline )); then echo "Channels still drift from $VERSION after 60 min" >&2; cat sweep/channels-sweep.md >&2; exit 1; fi
+            sleep 300
+          done
+          cat sweep/channels-sweep.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the published version and record the measurements
+        run: npm run release:verify-published -- "$VERSION" --write-measurements
+      - name: Keep the measurement change for the forward-port
+        if: always()
+        run: git diff --binary > sweep/measurements.patch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: post-release-verify
+          path: sweep/
+          if-no-files-found: error
+
+  smoke:
+    needs: [resolve, verify]
+    uses: ./.github/workflows/release-smoke.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+      clients: '["npm","claude","codex","opencode","vscode"]'
+      marketplace_ref: main
+
+  forward-port:
+    needs: [resolve, verify, smoke]
+    if: needs.resolve.outputs.verify_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      VERSION: ${{ needs.resolve.outputs.version }}
+      BRANCH: chore/forward-port-${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: post-release-verify
+          path: ${{ runner.temp }}/verify
+      - name: Commit the measurements on the forward-port branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git switch -c "$BRANCH"
+          if [[ -s "$RUNNER_TEMP/verify/measurements.patch" ]]; then
+            git apply "$RUNNER_TEMP/verify/measurements.patch"
+            git add -A
+            git -c user.name=jayanez -c user.email=7823750+jayanez@users.noreply.github.com \
+              commit -m "Record the $VERSION publication measurements of each listing surface"
+          fi
+      - name: Open the forward-port PR with auto-merge and wait for the merge (60 min at most)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-list --count origin/develop..HEAD)" == 0 ]]; then echo "develop already contains main; nothing to forward-port."; exit 0; fi
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          if [[ -z "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base develop --state open --json number --jq '.[].number')" ]]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base develop --head "$BRANCH" --title "Forward-port $VERSION to develop" \
+              --body "Merges main (release $VERSION) back into develop, the default branch, so the Claude Code and Codex catalogs read by default installs pin $VERSION. Includes the publication measurements recorded by post-release.yml."
+          fi
+          gh pr merge "$BRANCH" --repo "$GITHUB_REPOSITORY" --auto --merge
+          deadline=$((SECONDS + 3600))
+          while :; do
+            state="$(gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" --json state --jq .state)"
+            case "$state" in
+              MERGED) echo "Forward-port merged."; break ;;
+              CLOSED) echo "The forward-port PR was closed without merging" >&2; exit 1 ;;
+            esac
+            if (( SECONDS + 60 > deadline )); then echo "The forward-port PR did not merge within 60 min" >&2; exit 1; fi
+            sleep 60
+          done
+
+  default-installs:
+    needs: [resolve, forward-port]
+    uses: ./.github/workflows/release-smoke.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+      clients: '["claude","codex"]'
+
+  report:
+    needs: [resolve, verify, smoke, forward-port, default-installs]
+    if: always() && needs.resolve.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+      VERIFY_ONLY: ${{ needs.resolve.outputs.verify_only }}
+      VERIFY: ${{ needs.verify.result }}
+      SMOKE: ${{ needs.smoke.result }}
+      FORWARD_PORT: ${{ needs.forward-port.result }}
+      DEFAULT_INSTALLS: ${{ needs.default-installs.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Comment the evidence and close or block the tracking issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          passed=true
+          for result in "$VERIFY" "$SMOKE"; do [[ "$result" == success ]] || passed=false; done
+          if [[ "$VERIFY_ONLY" != true ]]; then
+            for result in "$FORWARD_PORT" "$DEFAULT_INSTALLS"; do [[ "$result" == success ]] || passed=false; done
+          fi
+          body="$(printf '%s\n' \
+            "### Post-release $VERSION: $([[ $passed == true ]] && echo passed || echo blocked)" '' \
+            "Run: $RUN_URL" '' \
+            '| Step | Result |' '|---|---|' \
+            "| Channels sweep without drift, then release:verify-published --write-measurements | $VERIFY |" \
+            "| Public installs: npm + MCP (8 tools), Claude Code and Codex (catalog on main), OpenCode, VS Code | $SMOKE |" \
+            "| Forward-port main → develop with auto-merge | $FORWARD_PORT |" \
+            "| Default Claude Code and Codex installs give $VERSION | $DEFAULT_INSTALLS |")"
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title \
+            --jq ".[] | select(.title == \"release: v$VERSION\") | .number" | head -1)"
+          if [[ -z "$issue" ]]; then echo "::warning::No open issue 'release: v$VERSION' with label release"; [[ $passed == true ]]; exit; fi
+          gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
+          if [[ $passed != true ]]; then
+            gh label create release-blocked --repo "$GITHUB_REPOSITORY" --color B60205 --description 'A release step failed after publication' --force
+            gh issue edit "$issue" --repo "$GITHUB_REPOSITORY" --add-label release-blocked
+            exit 1
+          fi
+          if [[ "$VERIFY_ONLY" != true ]]; then gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed; fi
