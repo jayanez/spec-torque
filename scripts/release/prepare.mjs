@@ -57,7 +57,11 @@ async function prepare(version, { date, push }) {
   const checks = evaluate(await gather({ base, today: date }));
   for (const c of checks) console.log(`${c.ok ? 'ok  ' : c.level === 'error' ? 'FAIL' : 'warn'} ${c.id}: ${c.detail}`);
   if (checks.some(c => !c.ok && c.level === 'error')) {
-    throw new Error(`Readiness failed. Nothing is committed: fix the documentation on develop, then \`git switch develop && git branch -D ${branch}\` and run again.`);
+    // The tree was clean before, so every change here is ours: undo them and leave the operator on develop.
+    git('reset', '--quiet', '--hard');
+    git('switch', '--quiet', 'develop');
+    git('branch', '--quiet', '-D', branch);
+    throw new Error('Readiness failed, so nothing was committed and develop is checked out again. Fix the errors above on develop, then run this again.');
   }
 
   const env = { ...process.env, GIT_AUTHOR_NAME: IDENTITY.name, GIT_AUTHOR_EMAIL: IDENTITY.email, GIT_COMMITTER_NAME: IDENTITY.name, GIT_COMMITTER_EMAIL: IDENTITY.email };
