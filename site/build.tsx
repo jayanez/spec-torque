@@ -1,11 +1,13 @@
-import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { basePath, bookingReportPath, languagePath, languages, origin, outputDirectory } from './config.js';
+import { basePath, bookingReportPath, languagePath, languages, origin, outputDirectory, planningReportPath } from './config.js';
 import { buildDemo } from './demo.js';
+import { galleryShots } from './copy.js';
 import { Page } from './page.js';
+import { buildPlanning } from './planning.js';
 
 async function writeSite(directory: string) {
   const assets = join(directory, 'assets');
@@ -25,16 +27,24 @@ async function writeSite(directory: string) {
     outdir: assets,
   });
   await copyFile(new URL('../docs/assets/brand/icon-128.png', import.meta.url), join(assets, 'icon.png'));
+  await cp(fileURLToPath(new URL('logos', import.meta.url)), join(assets, 'logos'), { recursive: true, filter: source => !source.endsWith('.md') });
+  await copyFile(new URL('../docs/assets/brand/icon.svg', import.meta.url), join(assets, 'logos', 'spectorque.svg'));
+  for (const { image } of galleryShots) {
+    await mkdir(join(assets, 'gallery', image, '..'), { recursive: true });
+    await copyFile(new URL('../docs/assets/' + image, import.meta.url), join(assets, 'gallery', image));
+  }
 
   for (const language of languages) {
     const cover = 'social-' + language + '.jpg';
     const demo = await buildDemo(language);
-    const page = renderToStaticMarkup(<Page language={language} demo={demo} />);
+    const planning = await buildPlanning(language);
+    const page = renderToStaticMarkup(<Page language={language} demo={demo} planning={planning} />);
     const document = language === 'en' ? 'index.html' : 'es/index.html';
     await copyFile(new URL(cover, import.meta.url), join(assets, cover));
     await writeFile(join(directory, document), '<!doctype html>\n' + page + '\n');
     await writeFile(join(directory, bookingReportPath(language, 'md')), demo.markdown);
     await writeFile(join(directory, bookingReportPath(language, 'json')), JSON.stringify(demo.report, null, 2) + '\n');
+    await writeFile(join(directory, planningReportPath(language)), JSON.stringify(planning.report, null, 2) + '\n');
   }
 
   const sitemap = [

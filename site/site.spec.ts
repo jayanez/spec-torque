@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { basePath, bookingReportPath, languagePath, languages, origin } from './config.js';
-import { copy } from './copy.js';
+import { statusReportSchema } from '../src/node/schemas.js';
+import { basePath, bookingReportPath, languagePath, languages, origin, planningReportPath } from './config.js';
+import { copy, galleryShots } from './copy.js';
 import { buildDemo } from './demo.js';
 
 async function checkAccessibility(page: Page, selector?: string) {
@@ -53,7 +54,7 @@ for (const language of languages) {
     await checkAccessibility(page, '#review-1');
     await compare.press('End');
     await expect(report).toBeFocused();
-    await expect(page.getByRole('tabpanel')).toHaveCount(1);
+    await expect(page.locator('#demo').getByRole('tabpanel')).toHaveCount(1);
     await expect(page.locator('#review-2 > .report-card > p')).toHaveText(sample.decision.text);
 
     const [download] = await Promise.all([
@@ -67,6 +68,40 @@ for (const language of languages) {
     expect(await json.json()).toMatchObject({
       id: sample.report.id, engineVersion: sample.report.engineVersion, decisions: sample.report.decisions,
     });
+
+    const planning = page.locator('#planning');
+    const status = planning.getByRole('tab', { name: text.planning.steps[0] });
+    const roadmap = planning.getByRole('tab', { name: text.planning.steps[1] });
+    await status.press('ArrowRight');
+    await expect(roadmap).toBeFocused();
+    await expect(roadmap).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#planning-1 .planning-level').first()).toBeVisible();
+    await checkAccessibility(page, '#planning-1');
+    await roadmap.press('End');
+    await expect(planning.getByRole('tabpanel')).toHaveCount(1);
+    await expect(page.locator('#planning-2 h3')).toHaveText(text.planning.impactTitle);
+    const statusReport = await request.get(basePath + planningReportPath(language));
+    expect(statusReport.ok()).toBe(true);
+    const parsed = statusReportSchema.parse(await statusReport.json());
+    expect(parsed.groups.length).toBeGreaterThan(1);
+
+    const gallery = page.locator('#gallery');
+    await expect(gallery.getByRole('tab')).toHaveCount(galleryShots.length);
+    await gallery.getByRole('tab').first().press('ArrowRight');
+    await expect(gallery.getByRole('tab').nth(1)).toBeFocused();
+    for (const [index, item] of text.gallery.items.entries()) {
+      await gallery.getByRole('tab', { name: item.tab, exact: true }).click();
+      await expect(gallery.getByRole('tabpanel')).toHaveCount(1);
+      const image = page.locator('#gallery-' + index + ' img');
+      await expect(image).toHaveAttribute('alt', item.alt);
+      await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBe(galleryShots[index].width);
+    }
+    await checkAccessibility(page, '#gallery');
+    const logos = page.locator('.host-logos img, .gallery-tab img');
+    for (const logo of await logos.all()) {
+      await expect.poll(() => logo.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+    }
+    await expect(page.locator('main')).not.toContainText(/\bbadge\b|distintivo|insignia/i);
 
     await page.getByRole('button', { name: text.install.copy }).click();
     await expect(page.getByRole('status')).toHaveText(text.install.copied);
@@ -85,7 +120,10 @@ test('locale navigation and Pages assets work without client JavaScript', async 
     await page.getByRole('link', { name: 'ES Español', exact: true }).click();
     await expect(page).toHaveURL(languagePath.es);
     await expect(page.getByRole('heading', { name: copy.es.demo.compareTitle })).toBeVisible();
-    await expect(page.getByRole('link', { name: copy.es.demo.json })).toBeVisible();
+    await expect(page.locator('#demo').getByRole('link', { name: copy.es.demo.json })).toBeVisible();
+    await expect(page.getByRole('heading', { name: copy.es.planning.impactTitle })).toBeVisible();
+    await expect(page.locator('.gallery-panel')).toHaveCount(galleryShots.length);
+    await expect(page.locator('.gallery-panel').last()).toBeVisible();
     await page.getByRole('link', { name: 'EN English', exact: true }).click();
     await expect(page).toHaveURL(languagePath.en);
     const sitemap = await request.get(basePath + 'sitemap.xml');
