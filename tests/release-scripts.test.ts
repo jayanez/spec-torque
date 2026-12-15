@@ -11,7 +11,7 @@ import { parseArgs } from '../scripts/release/cli.mjs';
 import { artifactKey, delta, isRuntimePath } from '../scripts/release/delta.mjs';
 import { dateChangelog, issueBody } from '../scripts/release/prepare.mjs';
 import { globToRegExp, loadSurfaces, planFor } from '../scripts/release/qualification-plan.mjs';
-import { evaluate } from '../scripts/release/readiness.mjs';
+import { evaluate, type ReadinessInput } from '../scripts/release/readiness.mjs';
 import { phase } from '../scripts/release/status.mjs';
 import { addDays, formatTime, measurementRows, parseSums, verify, writeRows } from '../scripts/release/verify-published.mjs';
 
@@ -102,7 +102,7 @@ test('the qualification plan asks only for surfaces whose files changed', () => 
   assert.deepEqual(plan.interactive.map(r => r.id), ['desktop']);
 });
 
-const ready = {
+const ready: ReadinessInput = {
   version: '0.6.0',
   readme: "# X\r\n## What's new in 0.6.0\r\n",
   changelog: '# Changelog\r\n\r\n## 0.6.0 — 2027-01-10\r\n',
@@ -111,10 +111,10 @@ const ready = {
   released: '0.6.0',
   versionCopies: [{ path: 'server.json', value: '0.6.0' }],
   releasedCopies: [{ path: 'CITATION.cff', field: 'version', value: '0.6.0' }, { path: 'CITATION.cff', field: 'date', value: '2027-01-10' }],
-  pins: [{ file: 'README.md', sha: 'a'.repeat(40), path: 'docs/assets/x.png', exists: true, current: true }],
+  pins: [{ file: 'README.md', sha: 'a'.repeat(40), path: 'docs/assets/x.png', exists: true, current: true as boolean | null }],
   captures: { stale: false, uiDate: '2027-01-01', captureDate: '2027-01-05' },
 };
-const failing = (input: typeof ready) => evaluate(input).filter(c => !c.ok).map(c => `${c.level}:${c.id}`);
+const failing = (input: ReadinessInput) => evaluate(input).filter(c => !c.ok).map(c => `${c.level}:${c.id}`);
 
 test('readiness passes a coherent tree, CRLF checkouts included', () => {
   assert.deepEqual(failing(ready), []);
@@ -156,7 +156,7 @@ test('publication checks compare every asset and tarball with SHA256SUMS', async
   const fake = (table: Record<string, unknown>) => (async (url: string) => {
     const body = table[url];
     if (body === undefined) return new Response('missing', { status: 404 });
-    return new Response(body instanceof Uint8Array || typeof body === 'string' ? body : JSON.stringify(body));
+    return new Response(body instanceof Uint8Array ? Buffer.from(body) : typeof body === 'string' ? body : JSON.stringify(body));
   }) as typeof fetch;
   const good = await verify('0.6.0', { fetch: fake(routes('0.6.0')), token: '' });
   assert.ok(good.ok, JSON.stringify(good.checks.filter(c => !c.ok)));
