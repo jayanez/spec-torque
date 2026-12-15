@@ -3,6 +3,10 @@ name: listing reminders
 # `+30 days` columns) and, for each measurement due today or in the previous six days (Europe/Madrid, the
 # time zone the dates are recorded in; the window covers scheduled runs GitHub skips), opens the issue
 # `listing measurements +7d|+30d v<version>` unless an issue with that title exists, open or closed.
+# The version is taken only from a listing cell about a release, in the forms release:verify-published writes:
+# the cell starts with it (`0.5.0: ...`, `0.5.0 (...)`), it is followed by a colon, or it follows the
+# package name in backticks (`` `jayanez.spectorque` 0.5.0 ``). A row like "software release remains 0.3.2"
+# is reported and skipped.
 on:
   schedule:
     - cron: '17 6 * * *'
@@ -17,7 +21,7 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Find the measurements due today
@@ -42,8 +46,9 @@ jobs:
             for (const [kind, name] of [['+7d', '+7 days'], ['+30d', '+30 days']]) {
               const date = /^\d{4}-\d{2}-\d{2}/u.exec(row[header.indexOf(name)] ?? '')?.[0];
               if (!date || date < since || date > today) continue;
-              const version = /\b\d+\.\d+\.\d+\b/u.exec(row[column.listing] ?? '')?.[0];
-              if (!version) { console.log(`::warning::${row[column.surface]} is due ${kind} today but names no version`); continue; }
+              const listing = row[column.listing] ?? '';
+              const version = /^(\d+\.\d+\.\d+)(?![\d.])|(?<![\d.])(\d+\.\d+\.\d+):|^`[^`]+` (\d+\.\d+\.\d+)(?![\d.])/u.exec(listing)?.slice(1).find(Boolean);
+              if (!version) { console.log(`::warning::${row[column.surface]} is due ${kind} but its listing cell names no release version: ${listing}`); continue; }
               const title = `listing measurements ${kind} v${version}`;
               if (!due.has(title)) due.set(title, { title, kind, version, surfaces: [] });
               due.get(title).surfaces.push(row[column.surface]);

@@ -4,6 +4,8 @@ name: release
 # stable channel (`latest`) in one run: one approval of the `release` environment releases every channel.
 # A manual run defaults to a dry run on `next`; a dry run builds and validates without any job that uses the
 # `release` environment, so it needs no approval. Publishing `latest` happens only from a tag.
+# A tag run refuses a tag whose commit is not on main; a manual publishing run (dry_run false) refuses any
+# ref other than a release/** branch or a v* tag.
 # See docs/releases.md#versioning-and-releases and docs/publishing.md.
 on:
   push:
@@ -36,8 +38,9 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0 # origin/main, which a released tag must be on
           persist-credentials: false
       - id: version
         name: Check that the tag matches the product version
@@ -47,6 +50,12 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Tag $GITHUB_REF_NAME does not match package.json $version" >&2; exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]] && ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "Tag $GITHUB_REF_NAME points at $(git rev-parse HEAD), which is not on main" >&2; exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DRY_RUN" != true && "$GITHUB_REF_TYPE" != tag && "$GITHUB_REF_NAME" != release/* ]]; then
+            echo "A publishing run starts from a release/** branch or a v* tag, not $GITHUB_REF_NAME" >&2; exit 1
           fi
           if [[ "$CHANNEL" == latest && "$GITHUB_REF_TYPE" != tag && "$DRY_RUN" != true ]]; then
             echo "The latest channel publishes only from a v<version> tag" >&2; exit 1
@@ -65,7 +74,8 @@ jobs:
           const version = process.env.VERSION;
           const today = process.env.TODAY || new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
           const changelog = readFileSync(process.env.CHANGELOG || 'CHANGELOG.md', 'utf8');
-          const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')} — (\\d{4}-\\d{2}-\\d{2})\\r?$`, 'mu').exec(changelog);
+          const escaped = version.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+          const heading = new RegExp(`^## ${escaped} — (\\d{4}-\\d{2}-\\d{2})\\r?$`, 'mu').exec(changelog);
           if (!heading) {
             console.error(`CHANGELOG.md has no dated ${version} section: date it with the freeze date and run npm run version:sync`);
             process.exit(1);
@@ -91,15 +101,15 @@ jobs:
     env:
       VERSION: ${{ needs.preflight.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.20.0'
           registry-url: https://registry.npmjs.org
       - run: npm install -g npm@11.21.3 # the npm that publishes
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-${{ needs.preflight.outputs.version }}
           path: release
@@ -162,12 +172,12 @@ jobs:
       contents: read
       id-token: write # npm trusted publishing and provenance
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.20.0'
           registry-url: https://registry.npmjs.org
       - run: npm install -g npm@11.21.3 # trusted publishing needs npm 11.5 or later
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-${{ needs.preflight.outputs.version }}
           path: release
@@ -197,10 +207,10 @@ jobs:
       contents: read
       id-token: write # VS Code Marketplace trusted publishing
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.20.0'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-${{ needs.preflight.outputs.version }}
           path: release
@@ -227,10 +237,10 @@ jobs:
     env:
       OVSX: 'ovsx@1.5.0'
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.20.0'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-${{ needs.preflight.outputs.version }}
           path: release
@@ -257,7 +267,7 @@ jobs:
       - name: Skip the next channel
         if: env.CHANNEL == 'next'
         run: echo 'next candidate - the MCP Registry has no channels and lists only stable releases'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: env.CHANNEL != 'next'
         with:
           persist-credentials: false
@@ -302,11 +312,11 @@ jobs:
       - name: Skip untagged runs
         if: github.ref_type != 'tag'
         run: echo 'Untagged run - no GitHub release.'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: github.ref_type == 'tag'
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: github.ref_type == 'tag'
         with:
           name: release-${{ needs.preflight.outputs.version }}
@@ -321,7 +331,8 @@ jobs:
           const { readFileSync, writeFileSync } = require('node:fs');
           const version = process.env.VERSION;
           const lines = readFileSync(process.env.CHANGELOG || 'CHANGELOG.md', 'utf8').split(/\r?\n/u);
-          const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')} — \\d{4}-\\d{2}-\\d{2}$`, 'u');
+          const escaped = version.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+          const heading = new RegExp(`^## ${escaped} — \\d{4}-\\d{2}-\\d{2}$`, 'u');
           const start = lines.findIndex(line => heading.test(line));
           if (start < 0) { console.error(`CHANGELOG.md has no dated ${version} section`); process.exit(1); }
           const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));

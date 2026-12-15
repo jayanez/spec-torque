@@ -3,8 +3,11 @@ name: release candidate
 # produce identical SHA256SUMS; the build is compared with the assets of the latest v* GitHub release;
 # readiness and the qualification plan are computed against that tag; the planned qualify-* workflows are
 # dispatched on the branch; and a summary is commented on the open tracking issue `release: v<version>`.
-# No environment and no publishing: release-tag.yml later requires a successful run of this workflow on a
-# commit with the same tree as the merge into main.
+# The first job refuses any branch other than release/v<package.json version> before the builds start; a
+# failure of any job is reported on the tracking issue by its own job. The qualification plan is uploaded as the
+# artifact `qualification-plan`, which release-tag.yml reads to require each dispatched qualify-* workflow.
+# No environment and no publishing: release-tag.yml later requires the newest run of this workflow to have
+# succeeded on a commit with the same tree as the merge into main.
 on:
   push:
     branches: ['release/**']
@@ -15,17 +18,40 @@ concurrency:
   group: release-candidate-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  branch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Require the branch release/v<package.json version>
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" != branch || "$GITHUB_REF_NAME" != "release/v$version" ]]; then
+            echo "release-candidate.yml qualifies release/v$version (the package.json version), not $GITHUB_REF_NAME" >&2; exit 1
+          fi
+          echo "Qualifying $GITHUB_REF_NAME"
+
   build-a:
+    needs: branch
     uses: ./.github/workflows/release-build.yml
     with:
       artifact: candidate-a
   build-b:
+    needs: branch
     uses: ./.github/workflows/release-build.yml
     with:
       artifact: candidate-b
 
   compare:
-    needs: [build-a, build-b]
+    needs: [branch, build-a, build-b]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -34,27 +60,22 @@ jobs:
       issues: write # comment on the tracking issue
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ needs.build-a.outputs.version }}
+      VERSION: ${{ needs.branch.outputs.version }}
     steps:
-      - name: Require a release branch
-        if: ${{ !startsWith(github.ref_name, 'release/') }}
-        run: |
-          echo "Run release-candidate.yml on a release/** branch, not $GITHUB_REF_NAME" >&2
-          exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # tags and history for the qualification plan
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: candidate-a
           path: candidate-a
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: candidate-b
           path: candidate-b
@@ -88,13 +109,19 @@ jobs:
           BASE: ${{ steps.base.outputs.tag }}
         run: |
           set -euo pipefail
-          npm run --silent release:qualification-plan -- "$BASE" --json > "$RUNNER_TEMP/plan.json"
-          cat "$RUNNER_TEMP/plan.json"
+          mkdir -p "$RUNNER_TEMP/qualification-plan"
+          npm run --silent release:qualification-plan -- "$BASE" --json > "$RUNNER_TEMP/qualification-plan/plan.json"
+          cat "$RUNNER_TEMP/qualification-plan/plan.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qualification-plan # read by release-tag.yml
+          path: ${{ runner.temp }}/qualification-plan/plan.json
+          if-no-files-found: error
       - name: Dispatch the planned qualify-* workflows on the branch
         shell: bash
         run: |
           set -euo pipefail
-          for workflow in $(jq -r '.workflows[]' "$RUNNER_TEMP/plan.json"); do
+          for workflow in $(jq -r '.workflows[]' "$RUNNER_TEMP/qualification-plan/plan.json"); do
             if [[ ! "$workflow" =~ ^qualify-[a-z0-9-]+\.yml$ || ! -f ".github/workflows/$workflow" ]]; then
               echo "The plan names an unknown workflow: $workflow" >&2; exit 1
             fi
@@ -110,7 +137,7 @@ jobs:
         run: |
           const { readFileSync, writeFileSync, appendFileSync } = require('node:fs');
           const temp = process.env.RUNNER_TEMP, env = process.env;
-          const plan = JSON.parse(readFileSync(`${temp}/plan.json`, 'utf8'));
+          const plan = JSON.parse(readFileSync(`${temp}/qualification-plan/plan.json`, 'utf8'));
           const fence = text => '```\n' + text.trim() + '\n```';
           const body = [
             `### Candidate ${env.VERSION} at \`${env.GITHUB_SHA}\` (${env.GITHUB_REF_NAME})`,
@@ -122,6 +149,7 @@ jobs:
             `#### Qualification plan against ${env.BASE}`, '',
             plan.workflows.length ? `Dispatched on \`${env.GITHUB_REF_NAME}\`: ${plan.workflows.map(w => `\`${w}\``).join(', ')}.` : 'No qualify-* workflow is affected.', '',
             ...(plan.interactive.length ? ['Interactive qualification:', '', ...plan.interactive.map(row => `- [ ] ${row.id} — ${row.title}`)] : ['No interactive qualification is affected.']),
+            ...(plan.unmatched?.length ? ['', `Changed files no surface covers (qualify them by hand or map them in qualification/surfaces.json): ${plan.unmatched.map(f => `\`${f}\``).join(', ')}`] : []),
           ].join('\n');
           writeFileSync(`${temp}/summary.md`, body + '\n');
           appendFileSync(env.GITHUB_STEP_SUMMARY, body + '\n');
@@ -129,8 +157,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title \
-            --jq ".[] | select(.title == \"release: v$VERSION\") | .number" | head -1)"
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title |
+            jq -r --arg title "release: v$VERSION" '.[] | select(.title == $title) | .number' | head -1)"
           if [[ -z "$issue" ]]; then echo "::warning::No open issue 'release: v$VERSION' with label release"; exit 0; fi
           gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/summary.md"
       - name: Fail when the candidate is not ready
@@ -138,14 +166,26 @@ jobs:
         run: |
           echo "release:readiness exited ${{ steps.readiness.outputs.status }}" >&2
           exit 1
+
+  report-failure:
+    needs: [branch, build-a, build-b, compare]
+    if: failure() && startsWith(github.ref_name, 'release/') && needs.branch.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.branch.outputs.version }}
+      RESULTS: 'branch ${{ needs.branch.result }}, build-a ${{ needs.build-a.result }}, build-b ${{ needs.build-b.result }}, compare ${{ needs.compare.result }}'
+    steps:
       - name: Report a failed candidate on the tracking issue
-        if: failure()
         shell: bash
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title \
-            --jq ".[] | select(.title == \"release: v$VERSION\") | .number" | head -1)"
-          if [[ -z "$issue" ]]; then exit 0; fi
-          gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "Candidate \`$GITHUB_SHA\` failed its checks: $RUN_URL"
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title |
+            jq -r --arg title "release: v$VERSION" '.[] | select(.title == $title) | .number' | head -1)"
+          if [[ -z "$issue" ]]; then echo "::warning::No open issue 'release: v$VERSION' with label release"; exit 0; fi
+          gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "Candidate \`$GITHUB_SHA\` on \`$GITHUB_REF_NAME\` failed its checks ($RESULTS): $RUN_URL"

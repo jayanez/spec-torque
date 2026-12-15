@@ -1,12 +1,20 @@
 name: release tag
 # Tags a release when its PR merges into main, so release.yml starts without a manual tag.
-# The annotated tag v<package.json version> is created on the pushed commit only when all hold:
-#   1. the commit is the merge of a PR whose head is release/v<version>;
+# The annotated tag v<package.json version> is created on the merge commit only when all hold:
+#   1. the commit is on main and is the merge of a PR from this repository whose head is release/v<version>;
 #   2. the tag does not exist yet;
 #   3. CHANGELOG.md has a dated section for the version, dated no later than today (the freeze date);
-#   4. the latest successful release-candidate.yml run on release/v<version> built a commit with the same tree.
-# Any other push to main is a no-op. The tag is pushed with a GitHub App token: a tag pushed with
-# GITHUB_TOKEN would not start release.yml. A manual run is a dry run by default and prints the decision.
+#   4. the newest completed release-candidate.yml run on release/v<version> succeeded on a commit with the
+#      same tree (a run still in progress is awaited; the wait expiring refuses the tag);
+#   5. every qualify-* workflow in that candidate's qualification plan (its qualification-plan artifact) has
+#      its newest completed run on release/v<version> concluded success for the candidate's commit.
+# Any other push to main is a no-op. The outcome (tagged, or refused with the reason) is commented on the
+# open tracking issue `release: v<version>` (label release).
+# The tag is pushed with a GitHub App token: a tag pushed with GITHUB_TOKEN would not start release.yml.
+# Only the `tag` job mints that token, inside the environment `release-automation` (no reviewers; its
+# deployment branches are restricted to main and develop), with contents: write only.
+# A manual run is a dry run by default; `sha` selects the merge commit to evaluate (default: the run's commit),
+# for a dry run or for a retry after a refusal was fixed (for example a late qualify-* run).
 on:
   push:
     branches: [main]
@@ -16,55 +24,81 @@ on:
         description: 'Print what would be tagged without creating the tag'
         type: boolean
         default: true
+      sha:
+        description: 'Merge commit on main to evaluate (full SHA; empty means the commit of the run)'
+        type: string
+        default: ''
 permissions:
   contents: read
-  pull-requests: read
-  actions: read
 concurrency:
   group: release-tag
   cancel-in-progress: false
 env:
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-  GH_TOKEN: ${{ github.token }}
+  SHA: ${{ inputs.sha || github.sha }}
 jobs:
-  tag:
+  decide:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read # release-candidate.yml and qualify-* runs, and the qualification-plan artifact
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      create: ${{ steps.merge.outputs.create }}
+      version: ${{ steps.merge.outputs.version }}
+      refusal: ${{ steps.verdict.outputs.refusal }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0
+          ref: ${{ env.SHA }}
+          fetch-depth: 0 # origin/main and the candidate commit
           persist-credentials: false
       - name: Is this the merge of the release PR?
-        id: decide
+        id: merge
         shell: bash
         run: |
           set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          heads="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-            --jq ".[] | select(.merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\" and .base.ref == \"main\") | .head.ref")"
-          if ! grep -qx "release/v$version" <<< "$heads"; then
-            echo "$GITHUB_SHA is not the merge of a release/v$version PR (merged heads: ${heads:-none}); nothing to tag."
+          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then echo "Not a full commit SHA: '$SHA'" >&2; exit 1; fi
+          version="$(git show "$SHA:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "package.json version '$version' is not a release version; nothing to tag."
             echo "create=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if [[ -n "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq ".[] | select(.ref == \"refs/tags/v$version\") | .ref")" ]]; then
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "$SHA is not on main; nothing to tag."
+            echo "create=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Only a merged PR from this repository counts: a fork could name its branch release/v<version>.
+          heads="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+            --jq '.[] | select(.merged_at != null and .merge_commit_sha == env.SHA and .base.ref == "main" and .head.repo.full_name == env.GITHUB_REPOSITORY) | .head.ref')"
+          if ! grep -qxF -- "release/v$version" <<< "$heads"; then
+            echo "$SHA is not the merge of a release/v$version PR of $GITHUB_REPOSITORY (merged heads: ${heads:-none}); nothing to tag."
+            echo "create=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          export TAG="refs/tags/v$version"
+          if [[ -n "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq '.[] | select(.ref == env.TAG) | .ref')" ]]; then
             echo "Tag v$version already exists; nothing to do."
             echo "create=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "create=true" >> "$GITHUB_OUTPUT"
       # Same script as release.yml: the freeze date may be any day up to today (UTC+14), never later.
       - name: Check the dated CHANGELOG section
-        if: steps.decide.outputs.create == 'true'
+        id: changelog
+        if: steps.merge.outputs.create == 'true'
         shell: node {0}
         env:
-          VERSION: ${{ steps.decide.outputs.version }}
+          VERSION: ${{ steps.merge.outputs.version }}
         run: |
           const { readFileSync } = require('node:fs');
           const version = process.env.VERSION;
           const today = process.env.TODAY || new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
           const changelog = readFileSync(process.env.CHANGELOG || 'CHANGELOG.md', 'utf8');
-          const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')} — (\\d{4}-\\d{2}-\\d{2})\\r?$`, 'mu').exec(changelog);
+          const escaped = version.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+          const heading = new RegExp(`^## ${escaped} — (\\d{4}-\\d{2}-\\d{2})\\r?$`, 'mu').exec(changelog);
           if (!heading) {
             console.error(`CHANGELOG.md has no dated ${version} section: date it with the freeze date and run npm run version:sync`);
             process.exit(1);
@@ -75,50 +109,136 @@ jobs:
           }
           console.log(`CHANGELOG.md dates ${version} ${heading[1]}`);
       - name: Require a qualified candidate with the same tree
-        if: steps.decide.outputs.create == 'true'
+        id: gate
+        if: steps.merge.outputs.create == 'true'
         shell: bash
         env:
-          VERSION: ${{ steps.decide.outputs.version }}
+          VERSION: ${{ steps.merge.outputs.version }}
         run: |
           set -euo pipefail
+          refuse() { echo "reason=$*" >> "$GITHUB_OUTPUT"; echo "$*" >&2; exit 1; }
           branch="release/v$VERSION"
-          # A candidate still running for the final commit (the PR merged right after its push) is awaited.
-          for _ in $(seq 1 45); do
-            pending="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release-candidate.yml --branch "$branch" \
-              --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')"
-            [[ "$pending" == 0 ]] && break
-            echo "Waiting for $pending release-candidate run(s) on $branch"; sleep 60
+          attempts="${WAIT_ATTEMPTS:-50}" pause="${WAIT_SECONDS:-60}"
+          # The newest run decides: a candidate still running for the final commit (the PR merged right after
+          # its push) is awaited, and a newer failed run is not hidden by an older successful one.
+          for ((i = 1; ; i++)); do
+            run="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release-candidate.yml --branch "$branch" \
+              --limit 1 --json databaseId,headSha,status,conclusion)"
+            status="$(jq -r '.[0].status // "none"' <<< "$run")"
+            if [[ "$status" == none ]]; then refuse "release-candidate.yml has no run on $branch"; fi
+            if [[ "$status" == completed ]]; then break; fi
+            if (( i >= attempts )); then
+              refuse "The newest release-candidate.yml run on $branch is still $status after $((attempts * pause / 60)) min"
+            fi
+            echo "Waiting for the newest release-candidate.yml run on $branch ($status)"; sleep "$pause"
           done
-          candidate="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release-candidate.yml --branch "$branch" \
-            --status success --limit 1 --json headSha --jq '.[0].headSha // ""')"
-          if [[ -z "$candidate" ]]; then echo "No successful release-candidate.yml run on $branch" >&2; exit 1; fi
+          candidate="$(jq -r '.[0].headSha' <<< "$run")"
+          run_id="$(jq -r '.[0].databaseId' <<< "$run")"
+          conclusion="$(jq -r '.[0].conclusion' <<< "$run")"
+          if [[ "$conclusion" != success ]]; then
+            refuse "The newest release-candidate.yml run on $branch ($run_id, $candidate) concluded $conclusion"
+          fi
           git cat-file -e "$candidate^{commit}" 2>/dev/null || git fetch --quiet origin "$candidate"
-          merged_tree="$(git rev-parse "$GITHUB_SHA^{tree}")"
+          merged_tree="$(git rev-parse "$SHA^{tree}")"
           candidate_tree="$(git rev-parse "$candidate^{tree}")"
           if [[ "$merged_tree" != "$candidate_tree" ]]; then
-            echo "Merge tree $merged_tree differs from the tree $candidate_tree of the qualified candidate $candidate" >&2; exit 1
+            refuse "Merge tree $merged_tree differs from the tree $candidate_tree of the qualified candidate $candidate"
           fi
           echo "Candidate $candidate on $branch has the merge's tree $merged_tree."
-      - name: Print the decision (dry run)
-        if: steps.decide.outputs.create == 'true' && env.DRY_RUN == 'true'
+          plan_dir="$RUNNER_TEMP/qualification-plan"
+          rm -rf "$plan_dir"
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name qualification-plan --dir "$plan_dir" ||
+            refuse "release-candidate.yml run $run_id has no qualification-plan artifact"
+          for workflow in $(jq -r '.workflows[]' "$plan_dir/plan.json"); do
+            if [[ ! "$workflow" =~ ^qualify-[a-z0-9-]+\.yml$ ]]; then refuse "The qualification plan names an unknown workflow: $workflow"; fi
+            qualified="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --branch "$branch" \
+              --status completed --limit 1 --json headSha,conclusion,url)"
+            head="$(jq -r '.[0].headSha // ""' <<< "$qualified")"
+            result="$(jq -r '.[0].conclusion // ""' <<< "$qualified")"
+            if [[ -z "$head" ]]; then refuse "$workflow has no completed run on $branch"; fi
+            if [[ "$head" != "$candidate" ]]; then
+              refuse "The newest completed $workflow run on $branch qualified $head, not the candidate $candidate"
+            fi
+            if [[ "$result" != success ]]; then
+              refuse "The newest completed $workflow run on $branch concluded $result: $(jq -r '.[0].url' <<< "$qualified")"
+            fi
+            echo "$workflow qualified $candidate."
+          done
+      - name: Record the verdict
+        id: verdict
+        if: always() && steps.merge.outputs.create == 'true'
+        shell: bash
         env:
-          VERSION: ${{ steps.decide.outputs.version }}
-        run: echo "Dry run - would create annotated tag v$VERSION on $GITHUB_SHA as jayanez and push it with the release App token."
-      - uses: actions/create-github-app-token@v2
+          VERSION: ${{ steps.merge.outputs.version }}
+          CHANGELOG_OUTCOME: ${{ steps.changelog.outcome }}
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
+          GATE_REASON: ${{ steps.gate.outputs.reason }}
+        run: |
+          set -euo pipefail
+          reason=''
+          if [[ "$CHANGELOG_OUTCOME" != success ]]; then reason="CHANGELOG.md has no $VERSION section dated today or earlier"
+          elif [[ "$GATE_OUTCOME" != success ]]; then reason="${GATE_REASON:-the candidate check did not complete}"
+          fi
+          echo "refusal=$reason" >> "$GITHUB_OUTPUT"
+          if [[ -n "$reason" ]]; then echo "Refused: $reason" >&2; exit 1; fi
+          if [[ "$DRY_RUN" == true ]]; then
+            echo "Dry run - would create annotated tag v$VERSION on $SHA as jayanez and push it with the release App token."
+          fi
+
+  tag:
+    needs: decide
+    if: needs.decide.outputs.create == 'true' && (github.event_name == 'push' || !inputs.dry_run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-automation
+    steps:
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         id: app
-        if: steps.decide.outputs.create == 'true' && env.DRY_RUN != 'true'
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_KEY }}
+          permission-contents: write
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
       - name: Create and push the tag
-        if: steps.decide.outputs.create == 'true' && env.DRY_RUN != 'true'
         shell: bash
         env:
-          VERSION: ${{ steps.decide.outputs.version }}
+          VERSION: ${{ needs.decide.outputs.version }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           set -euo pipefail
           git -c user.name=jayanez -c user.email=7823750+jayanez@users.noreply.github.com \
-            tag -a "v$VERSION" "$GITHUB_SHA" -m "SpecTorque $VERSION"
+            tag -a "v$VERSION" "$SHA" -m "SpecTorque $VERSION"
           git push "https://x-access-token:$APP_TOKEN@github.com/$GITHUB_REPOSITORY.git" "refs/tags/v$VERSION"
-          echo "Pushed v$VERSION at $GITHUB_SHA; release.yml starts from the tag."
+          echo "Pushed v$VERSION at $SHA; release.yml starts from the tag."
+
+  report:
+    needs: [decide, tag]
+    if: always() && needs.decide.outputs.create == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.decide.outputs.version }}
+      DECIDE: ${{ needs.decide.result }}
+      REFUSAL: ${{ needs.decide.outputs.refusal }}
+      TAG: ${{ needs.tag.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Comment the outcome on the tracking issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$TAG" == success ]]; then body="Tagged \`v$VERSION\` at \`$SHA\`; release.yml starts from the tag. Run: $RUN_URL"
+          elif [[ "$DECIDE" == success && "$DRY_RUN" == true ]]; then body="Dry run: \`v$VERSION\` would be tagged at \`$SHA\`. Run: $RUN_URL"
+          else body="Refused to tag \`v$VERSION\` at \`$SHA\`: ${REFUSAL:-the decide job ended $DECIDE and the tag job $TAG}. Run: $RUN_URL"
+          fi
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title |
+            jq -r --arg title "release: v$VERSION" '.[] | select(.title == $title) | .number' | head -1)"
+          if [[ -z "$issue" ]]; then echo "::warning::No open issue 'release: v$VERSION' with label release: $body"; exit 0; fi
+          gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"

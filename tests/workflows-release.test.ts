@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -45,6 +45,58 @@ function fixture(name: string, content: string) {
   return file;
 }
 
+// A `gh` stand-in for the bash steps: it logs every call and answers from JSON files named after the call
+// (`pulls`, `tags`, `runs-<workflow>`, `run-view`, `issues`), applying the step's own --jq filter with jq.
+const GH_STUB = `#!/bin/bash
+printf '%s\\n' "$*" >> "$GH_FIXTURES/calls.log"
+expr=''; workflow=''; dir=''; prev=''
+for arg in "$@"; do
+  case "$prev" in --jq) expr="$arg" ;; --workflow) workflow="$arg" ;; --dir) dir="$arg" ;; esac
+  prev="$arg"
+done
+case "$1 $2" in
+  'run download') [ -f "$GH_FIXTURES/plan.json" ] || exit 1; mkdir -p "$dir"; cp "$GH_FIXTURES/plan.json" "$dir/"; exit 0 ;;
+  'run list') key="runs-$workflow" ;;
+  'run view') key=run-view ;;
+  'issue list') key=issues ;;
+  'issue comment'*|'issue edit'*|'issue close'*|'label create') exit 0 ;;
+  'api '*/pulls) key=pulls ;;
+  'api '*/matching-refs/*) key=tags ;;
+  *) echo "unexpected gh $*" >&2; exit 64 ;;
+esac
+file="$GH_FIXTURES/$key.json"
+[ -f "$file" ] || file="$GH_FIXTURES/empty.json"
+if [ -n "$expr" ]; then jq -r "$expr" "$file"; else cat "$file"; fi
+`;
+type Bash = { status: number | null; stdout: string; stderr: string; output: Record<string, string>; calls: string };
+/** Runs a `shell: bash` step as GitHub does (bash --noprofile --norc -eo pipefail) with `gh` stubbed by fixtures. */
+function runBash(script: Step, env: Record<string, string>, fixtures: Record<string, unknown>, cwd?: string): Bash {
+  assert.equal(script.shell, 'bash');
+  const dir = mkdtempSync(join(tmpdir(), 'workflow-bash-'));
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'gh'), GH_STUB, { mode: 0o755 });
+  const data = join(dir, 'fixtures');
+  mkdirSync(data);
+  writeFileSync(join(data, 'empty.json'), '[]');
+  writeFileSync(join(data, 'calls.log'), '');
+  for (const [name, value] of Object.entries(fixtures)) writeFileSync(join(data, `${name}.json`), JSON.stringify(value));
+  writeFileSync(join(dir, 'step.sh'), script.run!);
+  const output = join(dir, 'output');
+  writeFileSync(output, '');
+  const result = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', join(dir, 'step.sh')], {
+    cwd: cwd ?? dir, encoding: 'utf8',
+    env: { PATH: `${bin}:${process.env.PATH}`, HOME: dir, GH_FIXTURES: data, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(dir, 'summary'), GITHUB_REPOSITORY: 'jayanez/spec-torque', ...env },
+  });
+  const pairs = readFileSync(output, 'utf8').split('\n').filter(Boolean).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]);
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr, output: Object.fromEntries(pairs), calls: readFileSync(join(data, 'calls.log'), 'utf8') };
+}
+const git = (cwd: string, ...args: string[]) => {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim();
+};
+
 test('every job of the release pipeline has a timeout, except calls of reusable workflows', () => {
   for (const file of pipeline) {
     for (const [id, job] of Object.entries(load(file).jobs)) {
@@ -76,7 +128,7 @@ test('a release dry run starts no job of the release environment and validates e
 });
 
 test('the changelog date check accepts a freeze date up to today and nothing later', () => {
-  const scripts = [step(release, 'preflight', 'Check the dated CHANGELOG section'), step(tag, 'tag', 'Check the dated CHANGELOG section')];
+  const scripts = [step(release, 'preflight', 'Check the dated CHANGELOG section'), step(tag, 'decide', 'Check the dated CHANGELOG section')];
   assert.equal(scripts[0].run, scripts[1].run, 'release.yml and release-tag.yml share one script');
   const changelog = fixture('CHANGELOG.md', '# Changelog\n\n## 0.6.0 — 2026-12-20\n\n- New.\n\n## 0.5.0 — 2026-12-15\n\n- Old.\n\n## 0.7.0\n\n- Undated.\n');
   const check = (version: string, today: string) => runNode(scripts[0], { VERSION: version, TODAY: today, CHANGELOG: changelog });
@@ -86,6 +138,8 @@ test('the changelog date check accepts a freeze date up to today and nothing lat
   assert.match(check('0.6.0', '2026-12-19').stderr, /after today/u);
   assert.match(check('0.7.0', '2026-12-24').stderr, /no dated 0\.7\.0 section/u);
   assert.match(check('0.6.1', '2026-12-24').stderr, /no dated 0\.6\.1 section/u);
+  const dots = fixture('CHANGELOG.md', '# Changelog\n\n## 0x6y0 — 2026-12-20\n');
+  assert.match(runNode(scripts[0], { VERSION: '0.6.0', TODAY: '2026-12-24', CHANGELOG: dots }).stderr, /no dated 0\.6\.0 section/u, 'a dot in the version matches only a dot');
 });
 
 test('the GitHub release notes are the CHANGELOG section of the version', () => {
@@ -102,69 +156,186 @@ test('the GitHub release notes are the CHANGELOG section of the version', () => 
   assert.match(runNode(extract, { VERSION: '0.4.0', CHANGELOG: changelog, NOTES: notes }).stderr, /no dated 0\.4\.0 section/u);
 });
 
-test('a release candidate builds twice, compares, plans and dispatches qualification without an environment', () => {
+test('a release candidate checks its branch first, builds twice, compares, plans and dispatches qualification without an environment', () => {
   assert.deepEqual(candidate.on.push.branches, ['release/**']);
   assert.ok('workflow_dispatch' in candidate.on);
   for (const [id, job] of Object.entries(candidate.jobs)) assert.equal(job.environment, undefined, id);
   const builds = [candidate.jobs['build-a'], candidate.jobs['build-b']];
-  for (const build of builds) assert.equal(build.uses, './.github/workflows/release-build.yml');
+  for (const build of builds) {
+    assert.equal(build.uses, './.github/workflows/release-build.yml');
+    assert.deepEqual(needs(build), ['branch'], 'the 45-minute builds wait for the branch check');
+  }
   assert.notEqual(builds[0].with!.artifact, builds[1].with!.artifact);
   const compare = candidate.jobs.compare;
-  assert.deepEqual(needs(compare).sort(), ['build-a', 'build-b']);
+  assert.deepEqual(needs(compare).sort(), ['branch', 'build-a', 'build-b']);
   assert.equal(compare.permissions?.actions, 'write');
   assert.equal(compare.permissions?.issues, 'write');
   const commands = text(compare);
   for (const pattern of [
     /diff -u candidate-a\/SHA256SUMS candidate-b\/SHA256SUMS/u,
     /gh release download "\$tag"/u,
-    /npm run --silent release:delta -- base candidate-a/u,
+    /npm run --silent release:delta -- base candidate-a --allow-runtime/u,
     /npm run --silent release:readiness -- --json/u,
     /npm run --silent release:qualification-plan -- "\$BASE" --json/u,
     /gh workflow run "\$workflow" --repo "\$GITHUB_REPOSITORY" --ref "\$GITHUB_REF_NAME"/u,
     /gh issue comment "\$issue"/u,
     /- \[ \] \$\{row\.id\} — \$\{row\.title\}/u,
+    /plan\.unmatched/u,
   ]) assert.match(commands, pattern);
+  const upload = compare.steps!.find(s => s.uses?.startsWith('actions/upload-artifact@'))!;
+  assert.equal(upload.with!.name, 'qualification-plan', 'release-tag.yml reads the plan from this artifact');
+  // A failed build is reported too: the report is its own job after every other one.
+  const report = candidate.jobs['report-failure'];
+  assert.deepEqual(needs(report).sort(), ['branch', 'build-a', 'build-b', 'compare']);
+  assert.match(report.if!, /^failure\(\) && /u);
+  assert.match(text(report), /gh issue comment "\$issue"/u);
 });
 
-test('the release tag is created only for a qualified release merge, with the App token', () => {
+test('a release candidate refuses any branch but release/v<package.json version>', { skip: process.platform === 'win32' }, () => {
+  const check = step(candidate, 'branch', 'Require the branch release/v<package.json version>');
+  const cwd = mkdtempSync(join(tmpdir(), 'candidate-branch-'));
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ version: '0.6.0' }));
+  const run = (type: string, name: string) => runBash(check, { GITHUB_REF_TYPE: type, GITHUB_REF_NAME: name }, {}, cwd);
+  const ok = run('branch', 'release/v0.6.0');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(ok.output.version, '0.6.0');
+  assert.match(run('branch', 'release/v0.5.9').stderr, /qualifies release\/v0\.6\.0/u);
+  assert.equal(run('branch', 'develop').status, 1);
+  assert.equal(run('tag', 'release/v0.6.0').status, 1);
+});
+
+test('the release tag is created only for a qualified release merge, with a scoped App token behind an environment', () => {
   assert.deepEqual(tag.on.push.branches, ['main']);
   assert.equal(tag.on.workflow_dispatch.inputs.dry_run.default, true);
+  assert.equal(tag.on.workflow_dispatch.inputs.sha.default, '');
+  assert.equal(tag.env!.SHA, '${{ inputs.sha || github.sha }}');
+  const decide = tag.jobs.decide;
+  assert.equal(decide.environment, undefined, 'deciding needs no secret');
+  const commands = text(decide);
+  assert.match(commands, /repos\/\$GITHUB_REPOSITORY\/commits\/\$SHA\/pulls/u);
+  assert.match(commands, /\.head\.repo\.full_name == env\.GITHUB_REPOSITORY/u);
+  assert.match(commands, /--workflow release-candidate\.yml --branch "\$branch" \\\s+--limit 1 --json databaseId,headSha,status,conclusion/u);
+  assert.doesNotMatch(commands, /--status success/u, 'the newest run decides, not the newest successful one');
+  assert.match(commands, /--name qualification-plan/u);
   const job = tag.jobs.tag;
-  const commands = text(job);
-  assert.match(commands, /repos\/\$GITHUB_REPOSITORY\/commits\/\$GITHUB_SHA\/pulls/u);
-  assert.match(commands, /release\/v\$version/u);
-  assert.match(commands, /--workflow release-candidate\.yml --branch "\$branch"\s+\\\s+--status success/u);
-  assert.match(commands, /\^\{tree\}/u);
-  const app = job.steps!.find(s => s.uses?.startsWith('actions/create-github-app-token@'))!;
-  assert.deepEqual(app.with, { 'app-id': '${{ secrets.RELEASE_APP_ID }}', 'private-key': '${{ secrets.RELEASE_APP_KEY }}' });
+  assert.deepEqual(needs(job), ['decide']);
+  assert.equal(job.environment, 'release-automation');
   const push = step(tag, 'tag', 'Create and push the tag');
-  assert.match(push.if!, /env\.DRY_RUN != 'true'/u);
   assert.match(push.run!, /user\.name=jayanez -c user\.email=7823750\+jayanez@users\.noreply\.github\.com/u);
-  assert.match(push.run!, /tag -a "v\$VERSION" "\$GITHUB_SHA"/u);
+  assert.match(push.run!, /tag -a "v\$VERSION" "\$SHA"/u);
   assert.match(push.run!, /x-access-token:\$APP_TOKEN@github\.com/u);
+  assert.match(job.if!, /!inputs\.dry_run/u);
+  const report = tag.jobs.report;
+  assert.match(report.if!, /^always\(\) && /u);
+  assert.match(text(report), /Refused to tag/u);
+  assert.match(text(report), /gh issue comment "\$issue"/u);
 });
 
-test('post-release follows a successful tag run of release, forward-ports and confirms default installs', () => {
+test('the release tag decision runs on the real step scripts', { skip: process.platform === 'win32' }, () => {
+  const repo = mkdtempSync(join(tmpdir(), 'release-tag-repo-'));
+  git(repo, 'init', '-q');
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ version: '0.6.0' }));
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'release');
+  const merge = git(repo, 'rev-parse', 'HEAD');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', merge);
+  const sameTree = git(repo, 'commit-tree', `${merge}^{tree}`, '-p', merge, '-m', 'candidate');
+  writeFileSync(join(repo, 'extra'), 'x');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'other');
+  const otherTree = git(repo, 'rev-parse', 'HEAD');
+  const pr = (owner: string) => [{ merged_at: '2026-12-20T00:00:00Z', merge_commit_sha: merge, base: { ref: 'main' }, head: { ref: 'release/v0.6.0', repo: { full_name: `${owner}/spec-torque` } } }];
+
+  const mergeStep = step(tag, 'decide', 'Is this the merge of the release PR?');
+  const decide = (owner: string, tags: unknown[] = []) => runBash(mergeStep, { SHA: merge }, { pulls: pr(owner), tags }, repo);
+  const yes = decide('jayanez');
+  assert.equal(yes.status, 0, yes.stderr);
+  assert.deepEqual([yes.output.create, yes.output.version], ['true', '0.6.0']);
+  const fork = decide('someone');
+  assert.equal(fork.status, 0, fork.stderr);
+  assert.equal(fork.output.create, 'false', 'a fork branch named release/v0.6.0 is not a release merge');
+  assert.equal(decide('jayanez', [{ ref: 'refs/tags/v0.6.0' }]).output.create, 'false', 'an existing tag is not recreated');
+
+  const gate = step(tag, 'decide', 'Require a qualified candidate with the same tree');
+  const run = (candidate: Record<string, unknown>, qualify: Record<string, unknown> = { headSha: candidate.headSha, conclusion: 'success', url: 'u' }) =>
+    runBash(gate, { SHA: merge, VERSION: '0.6.0', WAIT_ATTEMPTS: '1', WAIT_SECONDS: '0' }, {
+      'runs-release-candidate.yml': [{ databaseId: 7, status: 'completed', ...candidate }],
+      plan: { workflows: ['qualify-pi.yml'] },
+      'runs-qualify-pi.yml': [qualify],
+    }, repo);
+  const ok = run({ headSha: sameTree, conclusion: 'success' });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.calls, /run list --repo jayanez\/spec-torque --workflow qualify-pi\.yml --branch release\/v0\.6\.0 --status completed/u);
+  const refusals: Array<[Bash, RegExp]> = [
+    [run({ headSha: sameTree, conclusion: 'failure' }), /newest release-candidate\.yml run on release\/v0\.6\.0 \(7, [0-9a-f]+\) concluded failure/u],
+    [run({ headSha: otherTree, conclusion: 'success' }), /^Merge tree [0-9a-f]+ differs/u],
+    [run({ headSha: sameTree, conclusion: 'success' }, { headSha: sameTree, conclusion: 'failure', url: 'u' }), /newest completed qualify-pi\.yml run on release\/v0\.6\.0 concluded failure/u],
+    [run({ headSha: sameTree, conclusion: 'success' }, { headSha: otherTree, conclusion: 'success', url: 'u' }), /qualify-pi\.yml run on release\/v0\.6\.0 qualified [0-9a-f]+, not the candidate/u],
+    [run({ headSha: sameTree, status: 'in_progress', conclusion: '' }), /still in_progress after 0 min/u],
+  ];
+  for (const [result, reason] of refusals) {
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.output.reason, reason);
+  }
+});
+
+test('post-release follows every tag run of release, forward-ports idempotently and confirms default installs', () => {
   assert.deepEqual(post.on.workflow_run, { workflows: ['release'], types: ['completed'] });
+  assert.deepEqual(post.on.pull_request, { types: ['closed'], branches: ['develop'] });
   assert.deepEqual(Object.keys(post.on.workflow_dispatch.inputs).sort(), ['verify_only', 'version']);
   const gate = post.jobs.resolve.if!;
-  assert.match(gate, /github\.event\.workflow_run\.conclusion == 'success'/u);
+  assert.match(gate, /github\.event\.workflow_run\.conclusion == 'success' \|\| github\.event\.workflow_run\.conclusion == 'failure'/u);
+  assert.match(gate, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/u);
   assert.match(gate, /startsWith\(github\.event\.workflow_run\.head_branch, 'v'\)/u);
+  assert.match(gate, /github\.event\.pull_request\.merged/u);
   assert.match(text(post.jobs.verify), /npm run release:verify-published -- "\$VERSION" --write-measurements/u);
   assert.match(text(post.jobs.verify), /channels-sweep\.mts --expected-version "\$VERSION"/u);
   assert.equal(post.jobs.smoke.uses, './.github/workflows/release-smoke.yml');
   const forward = post.jobs['forward-port'];
-  assert.equal(forward.if, "needs.resolve.outputs.verify_only != 'true'");
-  assert.match(text(forward), /actions\/create-github-app-token@/u);
-  assert.match(text(forward), /gh pr merge "\$BRANCH" --repo "\$GITHUB_REPOSITORY" --auto --merge/u);
+  assert.equal(forward.if, "needs.resolve.outputs.mode == 'release' && needs.resolve.outputs.verify_only != 'true'", 'no forward-port after a failed release');
+  assert.equal(forward.environment, 'release-automation');
+  assert.equal(forward.env!.MAIN_SHA, '${{ needs.verify.outputs.main_sha }}');
+  assert.equal(forward.steps!.find(s => s.uses?.startsWith('actions/checkout@'))!.with!.ref, '${{ needs.verify.outputs.main_sha }}');
+  assert.match(text(forward), /git merge-base --is-ancestor "\$MAIN_SHA" origin\/develop/u);
+  assert.match(text(forward), /gh pr merge "\$pr" --repo "\$GITHUB_REPOSITORY" --auto --merge --match-head-commit "\$head"/u);
+  assert.match(text(forward), /gh pr list --repo "\$GITHUB_REPOSITORY" --head "\$BRANCH" --base develop --state open/u);
   assert.match(String(forward.env?.BRANCH), /^chore\/forward-port-/u);
   const defaults = post.jobs['default-installs'];
   assert.deepEqual(needs(defaults), ['resolve', 'forward-port']);
+  assert.match(defaults.if!, /needs\.forward-port\.outputs\.merged == 'true' \|\| needs\.resolve\.outputs\.mode == 'forward-port-merged'/u);
   assert.deepEqual(JSON.parse(String(defaults.with!.clients)), ['claude', 'codex']);
   assert.equal(defaults.with!.marketplace_ref, undefined, 'the default installs read the default branch');
-  const report = text(post.jobs.report);
-  assert.match(report, /--add-label release-blocked/u);
-  assert.match(report, /gh issue close "\$issue"/u);
+});
+
+test('post-release resolves its mode and reports a failed release, a waiting forward-port and its merge', { skip: process.platform === 'win32' }, () => {
+  const resolveStep = step(post, 'resolve', 'Resolve the version and the mode');
+  const resolve = (env: Record<string, string>) => runBash(resolveStep, { VERIFY_ONLY: 'false', ...env }, {});
+  assert.equal(resolve({ EVENT: 'workflow_run', HEAD_BRANCH: 'v0.6.0', RELEASE_CONCLUSION: 'failure' }).output.mode, 'release-failed');
+  assert.equal(resolve({ EVENT: 'workflow_run', HEAD_BRANCH: 'v0.6.0', RELEASE_CONCLUSION: 'success' }).output.mode, 'release');
+  const merged = resolve({ EVENT: 'pull_request', PR_HEAD: 'chore/forward-port-0.6.0' });
+  assert.deepEqual([merged.output.mode, merged.output.version], ['forward-port-merged', '0.6.0']);
+  assert.equal(resolve({ EVENT: 'pull_request', PR_HEAD: 'chore/forward-port-x' }).status, 1);
+
+  const reportStep = step(post, 'report', 'Comment the evidence and close or block the tracking issue');
+  assert.match(post.jobs.report.if!, /^always\(\) && /u);
+  const report = (env: Record<string, string>) => runBash(reportStep, { VERSION: '0.6.0', VERIFY_ONLY: 'false', RUN_URL: 'run', ...env }, {
+    issues: [{ number: 12, title: 'release: v0.6.0' }],
+    'run-view': { jobs: [{ name: 'openvsx', conclusion: 'failure' }, { name: 'npm', conclusion: 'success' }] },
+  });
+  const failed = report({ MODE: 'release-failed', RELEASE_RUN_ID: '5', RELEASE_RUN_URL: 'release-run', VERIFY: 'failure', SMOKE: 'skipped', FORWARD_PORT: 'skipped', DEFAULT_INSTALLS: 'skipped' });
+  assert.equal(failed.status, 1);
+  assert.match(failed.calls, /issue comment 12 .*failed: openvsx \(failure\)/su);
+  assert.match(failed.calls, /issue edit 12 --repo jayanez\/spec-torque --add-label release-blocked/u);
+  assert.doesNotMatch(failed.calls, /issue close/u);
+  const waiting = report({ MODE: 'release', VERIFY: 'success', SMOKE: 'success', FORWARD_PORT: 'success', MERGED: 'false', PR: 'https://pr/9', DEFAULT_INSTALLS: 'skipped' });
+  assert.equal(waiting.status, 0, waiting.stderr);
+  assert.match(waiting.calls, /waiting for review\/merge of https:\/\/pr\/9/u);
+  assert.doesNotMatch(waiting.calls, /issue close|release-blocked/u);
+  const done = report({ MODE: 'forward-port-merged', DEFAULT_INSTALLS: 'success' });
+  assert.equal(done.status, 0, done.stderr);
+  assert.match(done.calls, /issue close 12/u);
+  const passed = report({ MODE: 'release', VERIFY: 'success', SMOKE: 'success', FORWARD_PORT: 'success', MERGED: 'true', DEFAULT_INSTALLS: 'success' });
+  assert.match(passed.calls, /issue close 12/u);
 });
 
 test('the public install smoke uses the clients pinned by the qualification workflows', () => {
@@ -187,18 +358,57 @@ test('cancelled release-path runs of checks and every qualify-* workflow are rer
   const qualify = readdirSync(directory).filter(file => /^qualify-.+\.yml$/u.test(file)).map(file => load(file).name);
   assert.deepEqual([...rerun.on.workflow_run.workflows].sort(), ['checks', ...qualify].sort());
   assert.equal(load('check.yml').name, 'checks');
-  const job = rerun.jobs.rerun;
-  for (const pattern of [/conclusion == 'cancelled'/u, /'release\/'/u, /head_branch == 'main'/u, /'chore\/forward-port-'/u]) assert.match(job.if!, pattern);
-  const [app, again, exhausted] = job.steps!;
+  const { rerun: again, exhausted } = rerun.jobs;
+  for (const job of [again, exhausted]) {
+    for (const pattern of [
+      /conclusion == 'cancelled'/u, /'release\/'/u, /head_branch == 'main'/u, /'chore\/forward-port-'/u,
+      /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/u,
+      /github\.event\.workflow_run\.event != 'pull_request'/u,
+    ]) assert.match(job.if!, pattern);
+  }
+  assert.match(again.if!, /run_attempt < 3$/u);
+  assert.match(exhausted.if!, /run_attempt >= 3$/u);
+  assert.equal(again.environment, 'release-automation');
+  assert.equal(exhausted.environment, undefined);
+  const [app, rerunStep] = again.steps!;
   assert.match(app.uses!, /^actions\/create-github-app-token@/u);
-  assert.equal(again.if, 'github.event.workflow_run.run_attempt < 3');
-  assert.equal(again.env?.GH_TOKEN, '${{ steps.app.outputs.token }}', 'a GITHUB_TOKEN rerun might not emit workflow_run');
-  assert.match(again.run!, /gh run rerun "\$RUN_ID" --repo "\$GITHUB_REPOSITORY" --failed/u);
-  assert.equal(exhausted.if, 'github.event.workflow_run.run_attempt >= 3');
-  assert.match(exhausted.run!, /gh issue comment "\$issue"/u);
+  assert.equal(rerunStep.env?.GH_TOKEN, '${{ steps.app.outputs.token }}', 'a GITHUB_TOKEN rerun might not emit workflow_run');
+  assert.match(rerunStep.run!, /gh run rerun "\$RUN_ID" --repo "\$GITHUB_REPOSITORY" --failed/u);
+  const report = text(exhausted);
+  assert.match(report, /\^\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+\$/u);
+  assert.match(report, /jq -r --arg title "release: v\$version"/u);
+  assert.match(report, /gh issue comment "\$issue"/u);
 });
 
-test('listing reminders find the +7 and +30 day measurements due today', () => {
+test('every job that mints the release App token runs in release-automation with explicit permissions', () => {
+  const expected: Record<string, string[]> = {
+    'release-tag.yml/tag': ['permission-contents'],
+    'post-release.yml/forward-port': ['permission-contents', 'permission-pull-requests', 'permission-workflows'],
+    'ci-rerun-cancelled.yml/rerun': ['permission-actions', 'permission-issues'],
+  };
+  const found: Record<string, string[]> = {};
+  for (const file of pipeline) {
+    for (const [id, job] of Object.entries(load(file).jobs)) {
+      const app = job.steps?.find(s => s.uses?.startsWith('actions/create-github-app-token@'));
+      if (!app) continue;
+      assert.equal(job.environment, 'release-automation', `${file}: ${id}`);
+      for (const [key, value] of Object.entries(app.with!)) if (key.startsWith('permission-')) assert.equal(value, 'write', `${file}: ${id} ${key}`);
+      found[`${file}/${id}`] = Object.keys(app.with!).filter(key => key.startsWith('permission-')).sort();
+    }
+  }
+  assert.deepEqual(found, expected);
+});
+
+test('every action of the release pipeline and the checks is pinned to a commit with its version', () => {
+  for (const file of [...pipeline, 'check.yml']) {
+    for (const [, action] of readFileSync(join(directory, file), 'utf8').matchAll(/^\s*(?:-\s+)?uses:\s*(.+)$/gmu)) {
+      if (action.startsWith('./.github/workflows/')) continue;
+      assert.match(action, /^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+(\.\d+){0,2}$/u, `${file}: ${action}`);
+    }
+  }
+});
+
+test('listing reminders find the +7 and +30 day measurements due, only for listings that name a release', () => {
   assert.ok(reminders.on.schedule[0].cron);
   const find = step(reminders, 'remind', 'Find the measurements due today');
   const doc = fixture('listing.md', [
@@ -206,6 +416,7 @@ test('listing reminders find the +7 and +30 day measurements due today', () => {
     '|---|---|---|---|---|---|',
     '| GitHub About | Topics; software release remains 0.3.2 | 2026-12-05 | Captured | 2026-12-12 00:02:22 CET | 2027-01-04 00:02:22 CET |',
     '| npm packages | 0.5.0: `spectorque` | 2026-12-15 | Pending | 2026-12-22 | 2027-01-14 |',
+    '| Codex repository catalog | 0.5.0 (`main` at `b7442c3`) | 2026-12-15 | Pending | 2026-12-22 | 2027-01-14 |',
     '| Open VSX | `jayanez/spectorque` 0.5.0 | 2026-12-15 | Pending | 2026-12-22 | 2027-01-14 |',
     '| ThinkRail gallery | Pending | Pending | Pending | Pending | Pending |', '', '| Query | Position |', '|---|---|', '| `SpecTorque` | 2026-12-22 |',
   ].join('\n'));
@@ -213,14 +424,16 @@ test('listing reminders find the +7 and +30 day measurements due today', () => {
     const out = join(mkdtempSync(join(tmpdir(), 'due-')), 'due.json');
     const result = runNode(find, { DOC: doc, DUE: out, TODAY: today });
     assert.equal(result.status, 0, result.stderr);
-    return JSON.parse(readFileSync(out, 'utf8'));
+    return { due: JSON.parse(readFileSync(out, 'utf8')), stdout: result.stdout };
   };
-  assert.deepEqual(due('2026-12-22'), [{ title: 'listing measurements +7d v0.5.0', kind: '+7d', version: '0.5.0', surfaces: ['npm packages', 'Open VSX'] }]);
-  assert.deepEqual(due('2027-01-04'), [{ title: 'listing measurements +30d v0.3.2', kind: '+30d', version: '0.3.2', surfaces: ['GitHub About'] }]);
-  const week = [{ title: 'listing measurements +7d v0.5.0', kind: '+7d', version: '0.5.0', surfaces: ['npm packages', 'Open VSX'] }];
-  assert.deepEqual(due('2026-12-28'), week, 'a skipped scheduled run is caught up within the week');
-  assert.deepEqual(due('2026-12-29'), []);
-  assert.deepEqual(due('2026-12-21'), [], 'never before the date');
+  const week = [{ title: 'listing measurements +7d v0.5.0', kind: '+7d', version: '0.5.0', surfaces: ['npm packages', 'Codex repository catalog', 'Open VSX'] }];
+  assert.deepEqual(due('2026-12-22').due, week);
+  const about = due('2027-01-04');
+  assert.deepEqual(about.due, [], 'a listing cell that is not about a release names no version');
+  assert.match(about.stdout, /::warning::GitHub About is due \+30d but its listing cell names no release version/u);
+  assert.deepEqual(due('2026-12-28').due, week, 'a skipped scheduled run is caught up within the week');
+  assert.deepEqual(due('2026-12-29').due, []);
+  assert.deepEqual(due('2026-12-21').due, [], 'never before the date');
   const open = step(reminders, 'remind', 'Open the reminder issues').run!;
   assert.match(open, /--state all/u);
   assert.match(open, /grep -qxF -- "\$title"/u);

@@ -5,7 +5,10 @@ name: rerun cancelled release checks
 # `release: v<version>` gets a comment. The rerun uses the release App token: the completion of a rerun
 # started with GITHUB_TOKEN might not emit workflow_run, which would stop the count. The list below names
 # every qualify-* workflow by its `name:`, which tests/workflows-release.test.ts keeps in step with
-# .github/workflows/.
+# .github/workflows/. Only runs of this repository's own branches count (no fork, no pull_request event).
+# The App token is minted only in the `rerun` job, inside the environment `release-automation` (no reviewers;
+# deployment branches restricted to main and develop; workflow_run jobs run on the default branch), with
+# actions: write and issues: write only.
 on:
   workflow_run:
     workflows:
@@ -23,9 +26,47 @@ jobs:
   rerun:
     if: >-
       github.event.workflow_run.conclusion == 'cancelled' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event != 'pull_request' &&
       (startsWith(github.event.workflow_run.head_branch, 'release/') ||
        github.event.workflow_run.head_branch == 'main' ||
-       startsWith(github.event.workflow_run.head_branch, 'chore/forward-port-'))
+       startsWith(github.event.workflow_run.head_branch, 'chore/forward-port-')) &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-automation
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      WORKFLOW: ${{ github.event.workflow_run.name }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+    steps:
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        id: app
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+          permission-actions: write
+          permission-issues: write
+      - name: Rerun the cancelled jobs
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed
+          echo "Rerunning the failed and cancelled jobs of $WORKFLOW on $BRANCH (attempt $((ATTEMPT + 1)) of 3): $RUN_URL"
+
+  exhausted:
+    if: >-
+      github.event.workflow_run.conclusion == 'cancelled' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event != 'pull_request' &&
+      (startsWith(github.event.workflow_run.head_branch, 'release/') ||
+       github.event.workflow_run.head_branch == 'main' ||
+       startsWith(github.event.workflow_run.head_branch, 'chore/forward-port-')) &&
+      github.event.workflow_run.run_attempt >= 3
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -40,27 +81,13 @@ jobs:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       RUN_URL: ${{ github.event.workflow_run.html_url }}
     steps:
-      - uses: actions/create-github-app-token@v2
-        id: app
-        if: github.event.workflow_run.run_attempt < 3
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_KEY }}
-      - name: Rerun the cancelled jobs
-        if: github.event.workflow_run.run_attempt < 3
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-        run: |
-          set -euo pipefail
-          gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed
-          echo "Rerunning the failed and cancelled jobs of $WORKFLOW on $BRANCH (attempt $((ATTEMPT + 1)) of 3): $RUN_URL"
       - name: Report the exhausted attempts on the tracking issue
-        if: github.event.workflow_run.run_attempt >= 3
         run: |
           set -euo pipefail
           version="$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$HEAD_SHA" -H 'Accept: application/vnd.github.raw' | jq -r .version)"
-          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title \
-            --jq ".[] | select(.title == \"release: v$version\") | .number" | head -1)"
           message="$WORKFLOW on \`$BRANCH\` (\`$HEAD_SHA\`) was cancelled on all $ATTEMPT attempts, so it is not rerun again: $RUN_URL"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::warning::package.json at $HEAD_SHA has no release version: $message"; exit 0; fi
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title |
+            jq -r --arg title "release: v$version" '.[] | select(.title == $title) | .number' | head -1)"
           if [[ -z "$issue" ]]; then echo "::warning::No open issue 'release: v$version': $message"; exit 0; fi
           gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$message"
