@@ -75,6 +75,10 @@ for (const language of languages) {
     await status.press('ArrowRight');
     await expect(roadmap).toBeFocused();
     await expect(roadmap).toHaveAttribute('aria-selected', 'true');
+    // A horizontal tab list ignores the up and down arrows.
+    await roadmap.press('ArrowDown');
+    await expect(roadmap).toBeFocused();
+    await expect(roadmap).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#planning-1 .planning-level').first()).toBeVisible();
     await checkAccessibility(page, '#planning-1');
     await roadmap.press('End');
@@ -89,12 +93,22 @@ for (const language of languages) {
     await expect(gallery.getByRole('tab')).toHaveCount(galleryShots.length);
     await gallery.getByRole('tab').first().press('ArrowRight');
     await expect(gallery.getByRole('tab').nth(1)).toBeFocused();
+    await expect(gallery.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
+    await gallery.getByRole('tab').nth(1).press('ArrowDown');
+    await expect(gallery.getByRole('tab').nth(2)).toBeFocused();
+    await expect(gallery.getByRole('tab').nth(2)).toHaveAttribute('aria-selected', 'true');
+    await gallery.getByRole('tab').nth(2).press('ArrowUp');
+    await expect(gallery.getByRole('tab').nth(1)).toBeFocused();
+    await expect(gallery.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+    // The tabs come before the panels, so keyboard focus reaches them first.
+    expect(await gallery.locator('.gallery-viewer > *').first().getAttribute('role')).toBe('tablist');
     for (const [index, item] of text.gallery.items.entries()) {
       await gallery.getByRole('tab', { name: item.tab, exact: true }).click();
       await expect(gallery.getByRole('tabpanel')).toHaveCount(1);
       const image = page.locator('#gallery-' + index + ' img');
       await expect(image).toHaveAttribute('alt', item.alt);
       await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBe(galleryShots[index].width);
+      expect(await image.evaluate((element: HTMLImageElement) => element.naturalHeight)).toBe(galleryShots[index].height);
     }
     await checkAccessibility(page, '#gallery');
     const logos = page.locator('.host-logos img, .gallery-tab img');

@@ -435,8 +435,8 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 }
 
 @media (max-width: 735px) {
-  .gallery-viewer { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "tabs"; }
-  .gallery-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-inline-end: 0; border-block-start: 1px solid var(--line); padding: 0; }
+  .gallery-viewer { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tabs" "stage"; }
+  .gallery-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-inline-end: 0; border-block-end: 1px solid var(--line); padding: 0; }
   .gallery-tab:nth-child(5) { margin-block-start: 0; box-shadow: none; }
   .gallery-viewer:has(> .gallery-tabs[hidden]) { grid-template-columns: minmax(0, 1fr); }
   :root { scroll-padding-top: 1rem; }

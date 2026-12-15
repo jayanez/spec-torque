@@ -295,6 +295,14 @@ function Gallery({ text }: { text: Copy }) {
     <div className="wrap">
       <SectionHeading id="gallery-title" label={c.label} title={c.title} intro={c.intro} />
       <div className="gallery-viewer" data-demo="">
+        <div className="gallery-tabs" role="tablist" aria-label={c.label} aria-orientation="vertical" hidden>
+          {c.items.map((item, index) =>
+            <button type="button" className="gallery-tab" role="tab" id={'gallery-tab-' + index} key={item.tab}
+              aria-controls={'gallery-' + index} aria-selected={index === 0} tabIndex={index === 0 ? 0 : -1}>
+              <img src={basePath + 'assets/logos/' + galleryShots[index].logo} width="20" height="20" alt="" />{item.tab}
+            </button>,
+          )}
+        </div>
         {c.items.map((item, index) => {
           const shot = galleryShots[index];
           const src = basePath + 'assets/gallery/' + shot.image;
@@ -305,14 +313,6 @@ function Gallery({ text }: { text: Copy }) {
             <figcaption><strong>{item.caption}</strong> {item.description}</figcaption>
           </figure>;
         })}
-        <div className="gallery-tabs" role="tablist" aria-label={c.label} aria-orientation="vertical" hidden>
-          {c.items.map((item, index) =>
-            <button type="button" className="gallery-tab" role="tab" id={'gallery-tab-' + index} key={item.tab}
-              aria-controls={'gallery-' + index} aria-selected={index === 0} tabIndex={index === 0 ? 0 : -1}>
-              <img src={basePath + 'assets/logos/' + galleryShots[index].logo} width="20" height="20" alt="" />{item.tab}
-            </button>,
-          )}
-        </div>
       </div>
     </div>
   </section>;
