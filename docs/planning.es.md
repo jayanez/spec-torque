@@ -1,6 +1,6 @@
 # Estado, hoja de ruta e impacto en SpecTorque 0.5
 
-La versión de desarrollo lee los documentos del propio proyecto. No requiere conversión, conexión, modelo ni base de datos de planificación. La versión publicada 0.4 aún carece de estos comandos.
+SpecTorque 0.5 lee los documentos del propio proyecto. No requiere conversión, conexión, modelo ni base de datos de planificación. La versión 0.4 no tiene estos comandos.
 
 ## Prueba un proyecto
 

@@ -1,6 +1,6 @@
 # SpecTorque for Spec Kit
 
-Local preview for Spec Kit 1.2+ and the matching planning build of SpecTorque on PATH.
+Local preview for Spec Kit 1.2+ and SpecTorque 0.5 or later on PATH.
 Run `npm run package:speckit` at the repository root, or download
 `spectorque-speckit-<version>.zip` from the GitHub release and check it against
 `SHA256SUMS`. Inspect the archive before using it. The review command needs no roadmap extension.
