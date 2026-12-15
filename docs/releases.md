@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.4.0 is the current **stable** release. npm dist-tag `latest` points to 0.4.0; the GitHub release, the VS Code Marketplace listing and the first Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.5.0 is the current **stable** release. npm dist-tag `latest` points to 0.5.0; the GitHub release, the VS Code Marketplace listing and the Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -19,7 +19,7 @@ The Claude Code and Codex catalogs pin their npm package versions. Update those 
 
 ### Install an exact npm version
 
-For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. After 0.5.0 is published, `npx -y spectorque@0.5.0 mcp` selects 0.5.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. `npx -y spectorque@0.5.0 mcp` selects 0.5.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 
@@ -44,7 +44,7 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 
 **One product version.** The root `package.json` version is the product version. The CLI, every host package (`spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the Claude and Codex plugin manifests, the VSIX and the MCP Registry entry `server.json` carry the same number. `npm run version:sync` copies it from the root (see `scripts/versions.mjs` for the list), and `tests/manifests.test.ts` fails on any drift.
 
-**Released version.** Both marketplace catalogs and `CITATION.cff` name the latest *released* version instead: the newest dated section of the [changelog](../CHANGELOG.md) (`## 0.4.0 — 2026-12-10`). `claude plugin marketplace add` and `codex plugin marketplace add` read the catalogs from the default branch, so a pin ahead of publication would name an npm version that does not exist. `npm run version:sync` copies that version, and the release date into `date-released`, and `tests/manifests.test.ts` fails on any drift. The catalog descriptions describe the pinned release, so update them in the same release commit.
+**Released version.** Both marketplace catalogs and `CITATION.cff` name the latest *released* version instead: the newest dated section of the [changelog](../CHANGELOG.md) (`## 0.5.0 — 2026-12-15`). `claude plugin marketplace add` and `codex plugin marketplace add` read the catalogs from the default branch, so a pin ahead of publication would name an npm version that does not exist. `npm run version:sync` copies that version, and the release date into `date-released`, and `tests/manifests.test.ts` fails on any drift. The catalog descriptions describe the pinned release, so update them in the same release commit.
 
 **Product numbering (SemVer).** Before 1.0, a minor version marks a new public surface or distribution route (0.3.0 added the marketplaces). A patch version covers fixes, presentation changes and engine rule refinements. Versions bumped on `develop` without a tag are internal; the changelog groups them under the next released version (0.2.1–0.2.9 shipped in 0.3.0). The Marketplace accepts only `major.minor.patch`, so prereleases do not use a `-pre` suffix; the channel marks them instead.
 

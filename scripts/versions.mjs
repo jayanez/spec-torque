@@ -6,7 +6,7 @@
 // The marketplace catalogs and CITATION.cff name the latest *released* version instead: the
 // catalogs are read from the default branch by `claude/codex plugin marketplace add`, so they must
 // never pin an npm version that is not published yet. That version is the newest dated changelog
-// section (`## 0.4.0 — 2026-12-10`); dating a section in the release commit moves them.
+// section (`## 0.5.0 — 2026-12-15`); dating a section in the release commit moves them.
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 

@@ -1,6 +1,6 @@
 # Planning reports in SpecTorque 0.5
 
-The development build reads the project's own files. No conversion, network access, model or persistent planning database is required. The published 0.4 CLI predates these commands.
+SpecTorque 0.5 reads the project's own files. No conversion, network access, model or persistent planning database is required. The 0.4 CLI predates these commands.
 
 ## Try a project
 

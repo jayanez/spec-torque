@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.5.0-173f4f" alt="Development version 0.5.0"></a>
+  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.5.0-173f4f" alt="Stable version 0.5.0"></a>
   <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.37-196d83" alt="Engine version 0.1.37"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83" alt="Rubric epic-heuristic-2"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
@@ -34,11 +34,11 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-040) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-050) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
-**Development build 0.5.0** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md). The installation commands below describe the published 0.4.0 release.
+**0.5.0 stable** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md).
 
 ## Try it in one command
 
@@ -48,7 +48,7 @@ From the root of a git repository that holds your specs (Node.js 22.20+):
 npx -y spectorque@latest serve --root .
 ```
 
-It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the seven read-only tools instead, add the MCP server in one line:
+It opens the workbench on a loopback address and analyzes that work tree locally: no account, model or telemetry. To give your coding agent the eight read-only tools instead, add the MCP server in one line:
 
 ```bash
 claude mcp add spectorque -- npx -y spectorque@latest mcp
@@ -62,7 +62,7 @@ Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a st
 
 ## Install
 
-SpecTorque 0.4.0 is the current **stable** release on every channel. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
+SpecTorque 0.5.0 is the current **stable** release on every channel. Every route runs the same local engine and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
@@ -73,10 +73,10 @@ SpecTorque 0.4.0 is the current **stable** release on every channel. Every route
 | **ThinkRail** (runs Pi) | Install `npm:pi-spectorque` (or a git URL) from **Install package…** in ThinkRail; see the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
 | **VS Code** | Extensions view → search **SpecTorque** → *Install*, or `code --install-extension jayanez.spectorque` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | [Open VSX](https://open-vsx.org/extension/jayanez/spectorque) (`jayanez.spectorque`), or the VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*). Installable, not yet qualified | Same command |
-| **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Seven read-only tools |
+| **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Eight read-only tools |
 | **Browser workbench / CLI** | `npx -y spectorque@latest serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [latest stable GitHub release](https://github.com/jayanez/spec-torque/releases/latest). The development build is unpublished. Its planned release path is `https://github.com/jayanez/spec-torque/releases/tag/v0.5.0`. ThinkRail's public gallery listing is still being prepared.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [0.5.0 GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0). ThinkRail's public gallery listing is still being prepared.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -94,12 +94,12 @@ node dist/cli.js serve --root fixtures/en-draft
 
 Open the printed loopback URL. Select the finding for `FR-001`, jump to its source line, and review the suggested clarification. To use your own Markdown workspace, replace `fixtures/en-draft` with its path. The [EN/ES pilot walkthrough](docs/pilot.md) ([Spanish](docs/pilot.es.md)) covers review and export step by step.
 
-## What's new in 0.4.0
+## What's new in 0.5.0
 
-- **First stable release.** Engine 0.1.37 with rubric `epic-heuristic-2`: dimensions score levels plus verification, so a verified practice raises the total (reachable 23.1/30 for a full scope).
-- **Eleven practices with an automatic check** (H217a–e: traceability both ways, task organization, document structure, behavioral specification, technical context), human confirmation of the rest in the workbench, and project decision markers in `.spectorque.json` (H188a).
-- **Measured and stopped, no engine change:** H218 (E3.1 outcome observability) and H52d (block-level admission). See [precision decisions](docs/precision-decisions.md).
-- See the [changelog](CHANGELOG.md) for the listing, host and Windows qualification work.
+- **Planning reports.** `spectorque status`, `roadmap` and `impact` (and the read-only `spectorque_status` MCP tool and a planning section in the workbench) report progress, order and change impact for Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects, in English and Spanish. See [coverage and limitations](docs/planning.md).
+- **Spec Kit extension.** A local extension package is attached to the GitHub release as `spectorque-speckit-0.5.0.zip`.
+- **Workbench.** Scope refusals are explained in the interface language. The SVG badge download left the workbench; `spectorque badge` still writes it.
+- **No engine change:** engine 0.1.37 and rubric `epic-heuristic-2`, as in 0.4.0. See the [changelog](CHANGELOG.md).
 
 ## See the difference
 
@@ -113,9 +113,9 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 
    > **FR-001** The system MUST be [NEEDS CLARIFICATION: define the response-time limit and measurement conditions].
 
-![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-evidence.png)
+![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/listing/booking-evidence.png)
 
-![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-difference.png)
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/listing/booking-difference.png)
 
 Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/14c97baf1b1f13ada5f6c6ddc1bd2123e929623c/docs/assets/listing/booking-review.mp4) for the full local workflow. It uses the public booking fixture; the capture is in English.
 
@@ -185,7 +185,7 @@ Each integration brings the same engine into the host you already use. `npm run 
 
 Read dimension scores and the current finding beside the conversation, step through findings, propose a replacement, refresh the analysis or open the common workbench. The pane calls no model. [Install for Claude Code](docs/integrations.md#claude-code)
 
-[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.3.0](docs/assets/panels/claude.png)](docs/assets/panels/claude.png)
+[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.5.0](docs/assets/panels/claude.png)](docs/assets/panels/claude.png)
 
 </details>
 
@@ -203,7 +203,7 @@ Install the plugin from the marketplace, start a session in the Code tab, then r
 
 Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](docs/assets/panels/codex-desktop.jpg)
 
-[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.3.0](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
+[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.5.0](docs/assets/panels/codex.png)](docs/assets/panels/codex.png)
 
 </details>
 
@@ -212,7 +212,7 @@ Use `$spec-setup` to bind a trusted worktree, then open a new local chat and inv
 
 Press **s** for scope, **e** for the exact source line, **r** for reviewed changes and **w** for the local workbench URL. [Install for OpenCode](docs/integrations.md#opencode)
 
-[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.3.0](docs/assets/panels/opencode.png)](docs/assets/panels/opencode.png)
+[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.5.0](docs/assets/panels/opencode.png)](docs/assets/panels/opencode.png)
 
 </details>
 
@@ -221,7 +221,7 @@ Press **s** for scope, **e** for the exact source line, **r** for reviewed chang
 
 The widget shows the scope and dimension scores; pick a finding to open its exact evidence, then review the before and after wording. Headless runs print the same report without a model turn. [Install for Pi](docs/integrations.md#pi)
 
-[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.3.0](docs/assets/panels/pi.png)](docs/assets/panels/pi.png)
+[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.5.0](docs/assets/panels/pi.png)](docs/assets/panels/pi.png)
 
 </details>
 
@@ -283,7 +283,7 @@ The basic workflow runs locally without an account, a model, a GPU or telemetry.
 
 ## Browser, CLI and coding agents
 
-The workbench, CLI and eight read-only MCP tools in the development build share the same analysis engine. Integrations and portable skills cover Claude Code, Codex, OpenCode, Pi and ThinkRail, and the VS Code extension installs in Cursor, Windsurf and VSCodium from Open VSX or its VSIX; they are not yet qualified. See the [native panels](#native-panels) and check the tested routes and versions before installing. [Integration guides](docs/integrations.md) · [Compatibility matrix](docs/compatibility.md)
+The workbench, CLI and eight read-only MCP tools share the same analysis engine. Integrations and portable skills cover Claude Code, Codex, OpenCode, Pi and ThinkRail, and the VS Code extension installs in Cursor, Windsurf and VSCodium from Open VSX or its VSIX; they are not yet qualified. See the [native panels](#native-panels) and check the tested routes and versions before installing. [Integration guides](docs/integrations.md) · [Compatibility matrix](docs/compatibility.md)
 
 ```sh
 node dist/cli.js analyze fixtures/en-complete --json
