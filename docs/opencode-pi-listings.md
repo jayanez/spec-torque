@@ -12,14 +12,15 @@ The official [OpenCode build guide](https://opencode.ai/docs/build/plugins/) des
 
 ### Submission states
 
-Preparation, submission, eligibility and acceptance are separate states. Last checked 8 December 2026.
+Preparation, submission, eligibility and acceptance are separate states. Last checked 16 December 2026 (first read 8 December 2026). The cross-directory record is the [directory observations](directory-candidates.md#directory-observations) table, tracked in [#343](https://github.com/jayanez/spec-torque/issues/343).
 
 | Route | Prepared | Submitted | Eligible | Accepted |
 |---|---|---|---|---|
-| Official ecosystem page | Draft below | Not submitted | Unknown: no 2.x destination verified | Not started |
-| Awesome OpenCode | Draft below | Not submitted | **No** on 8 December 2026: 1 star (25 required); created 16 November 2026, so 22 days (30 required, reached on 16 December) | Not started |
+| Official ecosystem page | Draft below | Not submitted | Unknown: the page is V1-only (`services/site/src/docs/v1/content/ecosystem.mdx`, `dev` branch of `anomalyco/opencode`); no 2.x destination verified | Not started |
+| Awesome OpenCode | Draft below | Not submitted | **No** on 16 December 2026: 2 stars (25 required); created 16 November 2026, so the 30 days are reached. On 8 December 2026: 1 star | Not started |
+| opencode.cafe | Not prepared | Not submitted | Unknown: a reviewed submission form ([guidelines](https://www.opencode.cafe/guidelines)) | Not started |
 
-Also observed on 8 December 2026 with the GitHub API and `gh`: commits within 90 days; no SpecTorque file or pull request in Awesome OpenCode's `data/plugins/`, and no near-duplicate name. Re-run the checks on the submission day; the star count is not under this project's control.
+The channels sweep reports the star count as `directory-awesome-opencode-ineligible` until it reaches 25 ([releases](releases.md#directories)). Also observed on 8 December 2026 with the GitHub API and `gh`: commits within 90 days; no SpecTorque file or pull request in Awesome OpenCode's `data/plugins/`, and no near-duplicate name. Re-run the checks on the submission day; the star count is not under this project's control.
 
 ### Official ecosystem entry draft
 
@@ -46,7 +47,7 @@ The [Pi package page](https://pi.dev/packages/pi-spectorque) belongs to the exis
 
 The candidate `pi.video` points to the [silent MP4](https://cdn.jsdelivr.net/gh/jayanez/spec-torque@af6cacfaa449742f91ad7c595f382fab96a77715/docs/assets/listing/pi-booking-review.mp4) at the immutable GitHub commit that added it. The CDN returned HTTP 200 as `video/mp4`, supported a 64-byte range request with HTTP 206 and served bytes matching the committed file. The in-app browser played the MP4 directly and reported 22.96 seconds, 1440 × 810 and no media error. The published Pi card still needs a playback check after the package is indexed.
 
-Observed on 8 December 2026: the [direct page](https://pi.dev/packages/pi-spectorque), the pinned `pi.image` (`image/png`) and the pinned `pi.video` (`video/mp4`) each returned HTTP 200. Card and detail-page rendering of the new media stays unobserved until a version carrying this manifest is published and indexed.
+Observed on 16 December 2026: the direct page showed `pi-spectorque` 0.5.1, and the ThinkRail catalog listed the same version. Observed on 8 December 2026: the [direct page](https://pi.dev/packages/pi-spectorque), the pinned `pi.image` (`image/png`) and the pinned `pi.video` (`video/mp4`) each returned HTTP 200. Card and detail-page rendering of the new media stays unobserved until a version carrying this manifest is published and indexed.
 
 Coordinate the Pi manifest with [#205](https://github.com/jayanez/spec-torque/issues/205). Record installation, direct page and search visibility separately in the [measurement log](listing-search-measurements.md).
 

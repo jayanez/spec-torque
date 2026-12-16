@@ -6,7 +6,7 @@ import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import {
   BLOCK_BYTES, BRANCH, HELD_BYTES, MAX_ENTRIES, buildDistribution, checkAnthropicLayout, checkAssetDigests, committedFiles, compareTrees,
-  decide, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, type Result,
+  OBSERVATION_COLUMNS, decide, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, type Result,
 } from '../scripts/release/directory-artifacts.mjs';
 
 const bytes = (text: string, size = 0) => new TextEncoder().encode(size ? text.repeat(Math.ceil(size / text.length)).slice(0, size) : text);
@@ -239,4 +239,17 @@ test('observation rows record artifact, ref, Prepared and Verified, and the writ
   const crlf = writeObservationRows(TABLE.replaceAll('\n', '\r\n'), rows);
   assert.ok(crlf.includes('\r\n') && !/[^\r]\n/u.test(crlf));
   assert.throws(() => writeObservationRows('# no table', rows), /no "Directory observations" section/u);
+});
+
+test('the real observations table has the documented columns and takes the automatic rows', async () => {
+  const markdown = await readFile('docs/directory-candidates.md', 'utf8');
+  const section = markdown.slice(markdown.indexOf('## Directory observations'));
+  const header = section.split('\n').find(line => line.startsWith('|'))!;
+  assert.deepEqual(header.replace(/^\||\|$/gu, '').split('|').map(cell => cell.trim()), OBSERVATION_COLUMNS);
+  for (const directory of ['Anthropic plugin directory', 'OpenAI plugin directory', 'OpenCode ecosystem', 'Awesome OpenCode', 'opencode.cafe', 'mcp.so', 'skills.sh']) {
+    assert.ok(section.includes(`| ${directory} | 0.5.1 |`), directory);
+  }
+  const written = writeObservationRows(markdown, observationRows(result(), '2026-12-16'));
+  assert.equal(written.split('\n').length, markdown.split('\n').length, 'the 0.5.1 rows are updated in place');
+  assert.match(written, /\| Anthropic plugin directory \| 0\.5\.1 \| `spectorque-claude-0\.5\.1\.zip`/u);
 });
