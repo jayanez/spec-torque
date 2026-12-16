@@ -12,7 +12,7 @@ Review local software specifications with `/spectorque`. Inspect file and line e
 
 `/spectorque [feature | folder | --changed [base]]` shows scores and a widget, lets you pick a scope (filter long feature lists; the picker says why **All documents** is missing when the work tree is over one read), pick a finding and its exact evidence, and applies a refinement only after you choose **Apply to file** for the shown path, line, before and after wording (**Keep unchanged** writes nothing). **Back to findings** returns to the list for the same scope. In headless contexts the command returns a report without triggering a model turn. Three author/review/refine skills are included. No model or credentials are needed for the baseline. The widget, pickers and reports show the engine's text in Spanish when `LC_ALL`, `LC_MESSAGES` or `LANG` names Spanish (Pi gives extensions no locale of its own); `SPECTORQUE_LANGUAGE=es` or `en` overrides them.
 
-[Pi package gallery](https://pi.dev/packages/pi-spectorque) · [Silent Pi demo](https://cdn.jsdelivr.net/gh/jayanez/spec-torque@af6cacfaa449742f91ad7c595f382fab96a77715/docs/assets/listing/pi-booking-review.mp4) (Pi 1.6.1 and SpecTorque 0.3.2).
+[Pi package gallery](https://pi.dev/packages/pi-spectorque) · [Silent Pi demo](https://cdn.jsdelivr.net/gh/jayanez/spec-torque@f67b1291edc6d09e4ef75e14034743eba1735420/docs/assets/listing/pi-booking-review.mp4) (Pi 1.10.0 and SpecTorque 0.5.1).
 
 ## Install
 
