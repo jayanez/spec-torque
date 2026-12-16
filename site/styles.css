@@ -114,14 +114,15 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 }
 .eyebrow {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: .65rem;
   color: var(--gold-ink);
-  font: 740 .75rem/1.45 var(--mono);
+  font: 740 .92rem/1.45 var(--mono);
   letter-spacing: .095em;
   text-transform: uppercase;
 }
-.eyebrow > span { flex: 0 0 auto; width: 15px; height: 2px; background: currentColor; }
+/* The dash sits beside the first line (half of the 1.45 line height), so it stays put when a label wraps. */
+.eyebrow > span { flex: 0 0 auto; width: 15px; height: 2px; margin-top: calc(.725em - 1px); background: currentColor; }
 .hero .eyebrow, .section-trust .eyebrow { color: var(--gold); }
 .hero h1 {
   margin-block: 1.15rem 1.25rem;
@@ -231,7 +232,7 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 .section { padding-block: clamp(2.5rem, 4.2vw, 3.6rem); }
 .section-heading { max-width: 47rem; margin-bottom: clamp(1.5rem, 3.1vw, 2.4rem); }
 .section-heading h2 { margin-top: .72rem; }
-.section-intro { margin-top: 1rem; font-size: clamp(1rem, 1.45vw, 1.12rem); color: var(--muted); max-width: 64ch; }
+.section-intro { margin-top: 1rem; font-size: clamp(1rem, 1.45vw, 1.12rem); color: var(--muted); max-width: 64ch; text-wrap: balance; }
 .text-link { color: var(--teal); text-decoration: underline; text-decoration-color: #83a8b3; text-underline-offset: .22em; font-size: .94rem; font-weight: 710; }
 .text-link:hover { text-decoration-color: currentColor; }
 .text-link .arrow { margin-inline-start: .2rem; }
