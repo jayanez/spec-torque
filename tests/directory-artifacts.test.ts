@@ -7,6 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { zipSync } from 'fflate';
 import { existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import {
   BLOCK_BYTES, BRANCH, HELD_BYTES, MAX_ENTRIES, buildDistribution, checkAnthropicLayout, checkAssetDigests, committedFiles, compareTrees,
@@ -317,15 +318,15 @@ test('the push decision comes from the remote: a built-but-unpushed work repo is
     const remoteDir = await mkdtemp(join(tmpdir(), 'directory-remote-'));
     try {
       git(remoteDir, ['init', '--bare', '-q', remoteDir]);
-      const url = `file://${remoteDir}`;
+      const url = pathToFileURL(remoteDir).href;
       const first = buildDistribution(repo, sample('6.0.0'));
       // A previous run built it locally without pushing: the remote has nothing, so the next run pushes.
-      assert.deepEqual(publishDistribution(repo, first, { push: false, statusUrl: url }), { remote: 'not-pushed', published: false });
+      assert.deepEqual(publishDistribution(repo, first, { push: false, pushUrl: url }), { remote: 'not-pushed', published: false });
       assert.deepEqual(publishDistribution(repo, first, { push: true, pushUrl: url, allowFileUrl: true }), { remote: 'pushed', published: true });
       assert.equal(git(remoteDir, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), first.commit);
       assert.equal(git(remoteDir, ['cat-file', '-t', 'refs/tags/claude-plugin/v6.0.0']).toString().trim(), 'tag');
       assert.deepEqual(publishDistribution(repo, first, { push: true, pushUrl: url, allowFileUrl: true }), { remote: 'unchanged', published: true });
-      assert.deepEqual(publishDistribution(repo, first, { push: false, statusUrl: url }), { remote: 'not-pushed', published: true });
+      assert.deepEqual(publishDistribution(repo, first, { push: false, pushUrl: url }), { remote: 'not-pushed', published: true });
       assert.equal(remoteStatus(repo, url, first).branch, first.commit);
 
       // The remote branch is behind: the next version pushes branch and tag together.
@@ -350,7 +351,7 @@ test('a dry run never updates a --work repository, and a work repository is brou
   const base = await mkdtemp(join(tmpdir(), 'directory-work-'));
   try {
     git(remoteDir, ['init', '--bare', '-q', remoteDir]);
-    const url = `file://${remoteDir}`;
+    const url = pathToFileURL(remoteDir).href;
     // The remote is at 7.0.1; the caller's work repository only knows 7.0.0 (stale).
     const maker = prepareRepo(join(base, 'maker.git'));
     buildDistribution(maker, sample('7.0.0'));
@@ -386,7 +387,7 @@ test('a build that was never pushed does not survive the next run: the work repo
   try {
     const remoteDir = join(base, 'remote.git');
     git(base, ['init', '--bare', '-q', remoteDir]);
-    const url = `file://${remoteDir}`;
+    const url = pathToFileURL(remoteDir).href;
     const work = join(base, 'work.git');
     const push = (repo: string, built: { commit: string; tag: string }) => publishDistribution(repo, built, { push: true, pushUrl: url, allowFileUrl: true });
     const remoteTip = () => git(remoteDir, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim();
@@ -394,7 +395,7 @@ test('a build that was never pushed does not survive the next run: the work repo
 
     // Run 1: 1.0.0 is built in --work and not pushed.
     const first = buildDistribution(prepareRepo(work, url), sample('1.0.0'));
-    assert.deepEqual(publishDistribution(work, first, { push: false, statusUrl: url }), { remote: 'not-pushed', published: false });
+    assert.deepEqual(publishDistribution(work, first, { push: false, pushUrl: url }), { remote: 'not-pushed', published: false });
     assert.equal(git(work, ['for-each-ref', 'refs/heads', 'refs/tags']).toString().includes(first.commit), true);
 
     // Run 2: 1.0.1 with push. The unpushed 1.0.0 is gone first, so it is not the parent and never reaches the remote.
@@ -454,8 +455,17 @@ async function fakeRelease() {
   for (const [path, content] of Object.entries(files)) zipInput[path] = new Uint8Array(Buffer.from(content));
   const claude = Buffer.from(zipSync(zipInput));
   await rm(folder, { recursive: true, force: true });
-  execFileSync(process.execPath, ['scripts/package-codex-skills.mjs'], { stdio: 'pipe' });
-  const codex = await readFile(`artifacts/spectorque-codex-skills-${productVersion}.zip`);
+  // The same entries as package-codex-skills.mjs, built in memory: nothing is written to artifacts/.
+  const manifest = JSON.parse(await readFile('integrations/codex-directory/.codex-plugin/plugin.json', 'utf8'));
+  const normalized = async (path: string) => new Uint8Array(Buffer.from((await readFile(path, 'utf8')).replaceAll('\r\n', '\n')));
+  const codex = Buffer.from(zipSync({
+    '.codex-plugin/plugin.json': new Uint8Array(Buffer.from(JSON.stringify({ ...manifest, version: productVersion }, null, 2) + '\n')),
+    LICENSE: await normalized('LICENSE'), NOTICE: await normalized('NOTICE'),
+    'assets/icon.png': new Uint8Array(await readFile('docs/assets/brand/icon-256.png')),
+    'skills/spec-author/SKILL.md': await normalized('skills/spec-author/SKILL.md'),
+    'skills/spec-refine/SKILL.md': await normalized('skills/spec-refine/SKILL.md'),
+    'skills/spec-review/SKILL.md': await normalized('skills/spec-review/SKILL.md'),
+  }));
   const assets = new Map<string, Buffer>([[`spectorque-claude-${productVersion}.zip`, claude], [`spectorque-codex-skills-${productVersion}.zip`, codex]]);
   const sums = [...assets].map(([name, data]) => `${createHash('sha256').update(data).digest('hex')}  ${name}`).join('\n');
   assets.set('SHA256SUMS', Buffer.from(sums));
@@ -468,14 +478,15 @@ test('prepareDirectories wires push and dry run: a dry run pushes nothing and le
     const release = await fakeRelease();
     const remoteDir = join(base, 'remote.git');
     git(base, ['init', '--bare', '-q', remoteDir]);
-    const url = `file://${remoteDir}`;
+    const url = pathToFileURL(remoteDir).href;
     // No `claude` on PATH for the verifiers, whatever the machine has.
     const noClaudeDir = join(base, 'bin');
     await mkdir(noClaudeDir);
-    const verifierEnv = { ...process.env, PATH: noClaudeDir };
+    // Every case-variant of PATH is dropped (it is `Path` on Windows), then the empty directory is the only PATH.
+    const verifierEnv = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'path')), PATH: noClaudeDir };
     const work = join(base, 'work.git');
     // The fetch URL is deliberately wrong: with a push, the push URL is used for the fetch too.
-    const common = { release, noClaude: true, verifierEnv, work, pushUrl: url, fetchUrl: `file://${join(base, 'missing.git')}`, allowFileUrl: true, date: '2026-12-16' };
+    const common = { release, noClaude: true, verifierEnv, work, pushUrl: url, fetchUrl: pathToFileURL(join(base, 'missing.git')).href, allowFileUrl: true, date: '2026-12-16' };
     const remoteRefs = () => git(remoteDir, ['for-each-ref', '--format=%(refname)']).toString().trim();
 
     // Dry run with push requested: nothing is pushed and the work repository is untouched.
@@ -508,5 +519,47 @@ test('prepareDirectories wires push and dry run: a dry run pushes nothing and le
     assert.equal(again.result.claude.remote, 'unchanged');
     assert.equal(again.result.claude.state, 'unchanged');
     assert.equal(git(remoteDir, ['rev-list', '--count', `refs/heads/${BRANCH}`]).toString().trim(), '1');
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+test('--work must be an empty directory or a bare repository', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'directory-work-check-'));
+  try {
+    const fresh = join(base, 'new');
+    assert.equal(prepareRepo(fresh), fresh);
+    assert.equal(git(fresh, ['rev-parse', '--is-bare-repository']).toString().trim(), 'true');
+    const empty = join(base, 'empty');
+    await mkdir(empty);
+    prepareRepo(empty);
+    assert.equal(git(empty, ['rev-parse', '--is-bare-repository']).toString().trim(), 'true');
+    assert.equal(prepareRepo(fresh), fresh, 'an existing bare repository is reused');
+    const normal = join(base, 'normal');
+    execFileSync('git', ['init', '-q', normal]);
+    assert.throws(() => prepareRepo(normal), /not a bare git repository/u);
+    const stray = join(base, 'stray');
+    await mkdir(stray);
+    await writeFile(join(stray, 'notes.txt'), 'x');
+    assert.throws(() => prepareRepo(stray), /not a bare git repository/u);
+    assert.equal(await readFile(join(stray, 'notes.txt'), 'utf8'), 'x', 'nothing is written into a refused directory');
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+test('a dry run reads DIRECTORY_PUSH_URL too, so the preview builds on the tip the push would extend', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'directory-preview-'));
+  try {
+    const release = await fakeRelease();
+    const remoteDir = join(base, 'remote.git');
+    git(base, ['init', '--bare', '-q', remoteDir]);
+    const url = pathToFileURL(remoteDir).href;
+    const noClaudeDir = join(base, 'bin');
+    await mkdir(noClaudeDir);
+    const verifierEnv = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'path')), PATH: noClaudeDir };
+    // A previous release is on the remote; the fetch URL is unusable, so only the push URL can supply the tip.
+    const seed = prepareRepo(join(base, 'seed.git'));
+    const old = buildDistribution(seed, { ...sample('0.0.1'), publishedAt: '2026-01-01T00:00:00Z' });
+    git(seed, ['push', '--atomic', url, `${old.commit}:refs/heads/${BRANCH}`, `refs/tags/${old.tag}`]);
+    const preview = await prepareDirectories(productVersion, { release, noClaude: true, verifierEnv, dryRun: true, pushUrl: url, allowFileUrl: true, fetchUrl: pathToFileURL(join(base, 'missing.git')).href, date: '2026-12-16' });
+    assert.equal(preview.result.claude.branchParent, old.commit, 'built on the remote tip');
+    assert.equal(git(remoteDir, ['rev-list', '--count', `refs/heads/${BRANCH}`]).toString().trim(), '1', 'a dry run pushed nothing');
   } finally { await rm(base, { recursive: true, force: true }); }
 });

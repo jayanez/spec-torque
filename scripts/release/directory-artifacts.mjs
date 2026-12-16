@@ -8,14 +8,15 @@
 // canonical skills and version, so any other checkout is refused up front.
 // Refs are decided against the remote, not the local repository: the branch and tag are fetched (forced) before
 // building, and a push happens only when the push target lacks the tag. Versions must increase on the branch.
-// Nothing is pushed unless --push is given and DIRECTORY_PUSH_URL (https://) names the remote. --dry-run works
-// in a scratch repository and never updates refs, not even in a --work repository.
+// Nothing is pushed unless --push is given and DIRECTORY_PUSH_URL (https://) names the remote; when that variable is
+// set, a dry run reads it too. --dry-run works in a scratch repository and never updates refs, not even in a --work
+// repository. --work is an empty directory or a bare repository dedicated to this script, used by one run at a time.
 // Usage: node scripts/release/directory-artifacts.mjs <version> [--dry-run] [--push] [--json] [--no-claude]
 //        [--write-observations] [--work <dir>]
 // Reads the public GitHub API and release assets; GITHUB_TOKEN, when set, raises the rate limit.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -157,7 +158,10 @@ const optional = (repo, args) => gitText(repo, args, { allowFail: true }) || und
  */
 export function prepareRepo(dir, fetchUrl) {
   mkdirSync(dir, { recursive: true });
-  if (!existsSync(join(dir, 'HEAD'))) execFileSync('git', ['init', '--bare', '-q', dir], { env: baseEnv() });
+  if (readdirSync(dir).length === 0) execFileSync('git', ['init', '--bare', '-q', dir], { env: baseEnv() });
+  else if (gitText(dir, ['rev-parse', '--is-bare-repository'], { allowFail: true }) !== 'true') {
+    throw new Error(`${dir} is not a bare git repository. --work must be an empty directory or a bare repository dedicated to this script.`);
+  }
   if (!fetchUrl) return dir;
   // Mirror the remote for this namespace: a branch or tag built here but never pushed must not survive, or it could
   // become the parent of the next commit and reach the remote without its own tag.
@@ -250,11 +254,11 @@ export function remoteStatus(repo, url, built) {
 
 /**
  * Decides against the remote, not the local refs: with `push` it pushes unless the target already has the identical
- * tag (`unchanged`); otherwise it only reports whether `statusUrl` already has it. One atomic push, no force.
+ * tag (`unchanged`); otherwise it only reports whether `pushUrl` already has it. One atomic push, no force.
  */
-export function publishDistribution(repo, built, { push = false, pushUrl, statusUrl, allowFileUrl = false } = {}) {
+export function publishDistribution(repo, built, { push = false, pushUrl, allowFileUrl = false } = {}) {
   if (push) checkRemoteUrl(pushUrl, { allowFileUrl });
-  const status = remoteStatus(repo, push ? pushUrl : statusUrl, built);
+  const status = remoteStatus(repo, pushUrl, built);
   if (!push) return { remote: 'not-pushed', published: status.published };
   if (status.published) return { remote: 'unchanged', published: true };
   git(repo, ['push', '--atomic', pushUrl, `${built.commit}:refs/heads/${BRANCH}`, `refs/tags/${built.tag}`]);
@@ -395,8 +399,9 @@ export async function prepareDirectories(version, options = {}) {
     checkRemoteUrl(pushUrl, { allowFileUrl });
   }
   // The verifiers compare the bundle with this checkout's canonical skills and version.
-  // Build and push use the same repository: with a push, fetch from the push URL.
-  const remoteUrl = push && !dryRun ? pushUrl : fetchUrl;
+  // Build and push use the same repository: whenever DIRECTORY_PUSH_URL is set, even in a dry run, fetch from it, so
+  // the preview builds on the tip the real push would extend.
+  const remoteUrl = pushUrl || fetchUrl;
   const checkout = await productVersion();
   if (checkout !== version) throw new Error(`This checkout is version ${checkout}, not ${version}. Run it from a checkout of the release tag v${version}.`);
   const claudeZip = `spectorque-claude-${version}.zip`;
@@ -429,7 +434,7 @@ export async function prepareDirectories(version, options = {}) {
     await writeFile(codexPath, assets.get(codexZip));
     const codexCheck = verifier('verify-codex-skills-package.mjs', [codexPath, '--sha256', digests[codexZip], '--version', version], verifierEnv);
 
-    const publication = publishDistribution(repo, built, { push: push && !dryRun, pushUrl, statusUrl: fetchUrl, allowFileUrl });
+    const publication = publishDistribution(repo, built, { push: push && !dryRun, pushUrl: remoteUrl, allowFileUrl });
     const result = {
       version,
       claude: {

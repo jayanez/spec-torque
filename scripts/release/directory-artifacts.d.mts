@@ -26,7 +26,7 @@ export const redact: (text: string) => string;
 export function openRepo(input: { work?: string; dryRun?: boolean; scratchDir: string; fetchUrl?: string }): string;
 export function checkRemoteUrl(url: string | undefined, options?: { allowFileUrl?: boolean }): string;
 export function remoteStatus(repo: string, url: string, built: { tag: string; commit: string }): { branch?: string; tagCommit?: string; published: boolean };
-export function publishDistribution(repo: string, built: { tag: string; commit: string }, options?: { push?: boolean; pushUrl?: string; statusUrl?: string; allowFileUrl?: boolean }): { remote: 'pushed' | 'unchanged' | 'not-pushed'; published: boolean };
+export function publishDistribution(repo: string, built: { tag: string; commit: string }, options?: { push?: boolean; pushUrl?: string; allowFileUrl?: boolean }): { remote: 'pushed' | 'unchanged' | 'not-pushed'; published: boolean };
 export function decide(input: { tag?: string; tagTree?: string; tipTree?: string; tree: string; version?: string; tipVersion?: string }): 'created' | 'unchanged' | 'tagged-tip';
 export function git(repo: string, args: string[], options?: { input?: Buffer; env?: Record<string, string>; allowFail?: boolean }): Buffer;
 export function prepareRepo(dir: string, fetchUrl?: string): string;
