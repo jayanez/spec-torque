@@ -139,6 +139,10 @@ test('the Claude bundle validator requires every referenced runtime, skill and a
     await mutated('unused-runtime', async root => { await writeFile(join(root, 'dist/integration.js'), ''); }, /dist\/integration\.js/u);
     await mutated('no-disclosure', async root => { await writeFile(join(root, 'README.md'), '# SpecTorque\n'); }, /What this plugin runs/u);
     await mutated('hidden-disclosure', async root => { const text = await readFile(join(root, 'README.md'), 'utf8'); await writeFile(join(root, 'README.md'), text.replace(/^## What this plugin runs.*$/mu, m => '<!--\n' + m + '\n-->')); }, /What this plugin runs/u);
+    await mutated('unclosed-comment-disclosure', async root => { const text = await readFile(join(root, 'README.md'), 'utf8'); await writeFile(join(root, 'README.md'), text.replace(/^## What this plugin runs.*$/mu, m => '<!--\n' + m)); }, /What this plugin runs/u);
+    await mutated('nested-comment-disclosure', async root => { const text = await readFile(join(root, 'README.md'), 'utf8'); await writeFile(join(root, 'README.md'), text.replace(/^## What this plugin runs.*$/mu, m => '<!<!-- -->-- ' + m + ' -->')); }, /What this plugin runs/u);
+    await mutated('sends-telemetry', async root => { const text = await readFile(join(root, 'README.md'), 'utf8'); await writeFile(join(root, 'README.md'), text.replaceAll('no telemetry', 'sends telemetry')); }, /no telemetry/u);
+    await mutated('get-builtin-network', async root => { await writeFile(join(root, 'dist/mcp.js'), "process.getBuiltinModule('node:https');"); }, /network code/u);
     await mutated('version', editManifest(m => { m.version = '0.0.0'; }), /0\.0\.0/u);
     await mutated('http-support', editManifest(m => { m.supportUrl = 'http://example.com'; }), /https/u);
     await mutated('flat-icon', async root => { const icon = Buffer.from(await readFile('docs/assets/brand/icon-256.png')); icon.writeUInt32BE(100, 20); await writeFile(join(root, 'assets/icon.png'), icon); }, /square PNG/u);
@@ -166,4 +170,16 @@ test('the Spec Kit extension ZIP holds the command, its manifest at the product 
   assert.deepEqual(manifest.provides.commands.map((c: { name: string; file: string }) => [c.name, c.file]), [['speckit.spectorque.review', 'commands/speckit.spectorque.review.md']]);
   const sidecar = await readFile(archive + '.sha256', 'utf8');
   assert.equal(sidecar, createHash('sha256').update(await readFile(archive)).digest('hex') + `  spectorque-speckit-${version}.zip\n`);
+});
+
+test('HTML comment stripping leaves no comment opener behind', async () => {
+  const { stripHtmlComments } = await import('../scripts/strip-html-comments.mjs');
+  for (const [input, expected] of [
+    ['a<!-- x -->b', 'ab'], ['a<!-- x', 'a'], ['a<!-- x --> b <!-- y -->c', 'a b c'],
+    ['<!<!-- x -->-- y -->z', 'z'], ['<<!-- x -->!-- y --> z', ' z'], ['<!-- a <!-- b --> c -->d', ' c -->d'], ['plain', 'plain'],
+  ] as const) {
+    const out = stripHtmlComments(input);
+    assert.equal(out, expected, input);
+    assert.ok(!out.includes('<!--'), input);
+  }
 });
