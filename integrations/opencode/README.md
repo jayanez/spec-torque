@@ -4,7 +4,7 @@
 
 Review local software specifications in OpenCode. The `/spectorque` TUI shows findings with file and line evidence; inspect a proposed refinement before choosing whether to apply it. Analysis runs locally and requires no model turn. The local workbench it starts (**w**) adds status, roadmap and impact reports.
 
-**Español:** Revisa especificaciones de software locales en OpenCode. El panel TUI `/spectorque` muestra hallazgos con archivo y línea; consulta la mejora propuesta antes de decidir si la aplicas. El análisis se ejecuta en local y no necesita un turno de modelo. El banco de trabajo que abre el panel en el navegador añade informes de estado, hoja de ruta e impacto.
+**Español:** Revisa especificaciones de software locales en OpenCode. El panel TUI `/spectorque` muestra hallazgos con archivo y línea; consulta la mejora propuesta antes de decidir si la aplicas. El análisis se ejecuta en local y no necesita un turno de modelo. El banco de trabajo local que inicia el panel (**w**) añade informes de estado, hoja de ruta e impacto.
 
 ![SpecTorque panel in OpenCode's terminal UI, showing the summary and findings, captured from the 0.5.0 package in OpenCode 2.1.4](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/panels/opencode.png)
 

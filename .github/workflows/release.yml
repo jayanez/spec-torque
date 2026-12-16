@@ -336,9 +336,10 @@ jobs:
           const start = lines.findIndex(line => heading.test(line));
           if (start < 0) { console.error(`CHANGELOG.md has no dated ${version} section`); process.exit(1); }
           const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
-          // Relative links (docs/planning.md) would resolve against the release page: point them at the tag.
+          // Relative links (docs/planning.md) would resolve against the release page: point them at the tag (images at raw/).
           const notes = lines.slice(start + 1, end < 0 ? undefined : end).join('\n').trim()
-            .replace(/\]\((?![a-z][a-z0-9+.-]*:|#)([^)\s]+)\)/giu, `](https://github.com/${process.env.GITHUB_REPOSITORY}/blob/v${version}/$1)`);
+            .replace(/(!\[[^\]]*\])\((?![a-z][a-z0-9+.-]*:|#|\/)([^)\s]+)\)/giu, `$1(https://github.com/${process.env.GITHUB_REPOSITORY}/raw/v${version}/$2)`)
+            .replace(/\]\((?![a-z][a-z0-9+.-]*:|#|\/)([^)\s]+)\)/giu, `](https://github.com/${process.env.GITHUB_REPOSITORY}/blob/v${version}/$1)`);
           if (!notes) { console.error(`The CHANGELOG.md section of ${version} is empty`); process.exit(1); }
           writeFileSync(process.env.NOTES, notes + '\n');
           console.log(notes);
