@@ -25,10 +25,11 @@ const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
 assert.equal(manifest.version, version);
 for (const file of ['README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'web-dist/index.html']) read(file);
 // The README is the directory listing: it must disclose what the plugin runs, sends and stores, in at least 40 words of prose.
-const readme = read('README.md');
-assert.match(readme, /^## What this plugin runs, sends and stores$/mu, 'README.md lacks the "What this plugin runs, sends and stores" section.');
-const prose = readme.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gmu, '');
-assert.ok(prose.split(/\s+/u).filter(Boolean).length >= 40, 'README.md needs at least 40 words outside fenced code blocks.');
+const prose = read('README.md').replace(/\r\n?/gu, '\n').replace(/^ {0,3}(```|~~~)[^\n]*\n[\s\S]*?^ {0,3}\1[^\n]*$/gmu, '');
+const section = /^## What this plugin runs, sends and stores$/mu.exec(prose);
+assert.ok(section, 'README.md lacks the "What this plugin runs, sends and stores" section.');
+const body = prose.slice(section.index + section[0].length).split(/^## /mu)[0];
+assert.ok(body.split(/\s+/u).filter(Boolean).length >= 40, 'The README section needs at least 40 words outside fenced code blocks.');
 assert.ok(!Object.keys(entries).some(path => /(^|\/)(tests|node_modules|\.git)(\/|$)/u.test(path)), 'Tests and dependencies stay out of the bundle.');
 // Only the plugin's own folders and files; the skills folders hold SKILL.md alone.
 const TOP = new Set(['.claude-plugin', '.mcp.json', 'hooks', 'dist', 'web-dist', 'skills', 'assets', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']);
