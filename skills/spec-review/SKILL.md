@@ -77,8 +77,9 @@ Use this sequence when a model reviews a specification set and its fixes. It is 
 
 ## Planning review
 
-With SpecTorque 0.5 or later, use the read-only MCP tool
-`spectorque_status` or the matching `spectorque roadmap --json` command.
+With SpecTorque 0.5 or later, use the read-only MCP tool `spectorque_status`
+where the full SpecTorque MCP server is connected, or the matching
+`spectorque roadmap --json` command from the `spectorque` CLI.
 For impact, pass the requested base revision to the impact view. Quote the
 original status and path and line for each disputed fact. Explain unresolved
 scope before interpreting blockers. Never infer acceptance from checked boxes.

@@ -2,9 +2,9 @@
 
 ![SpecTorque icon](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-256.png)
 
-A native pane, three author/review/refine skills and eight read-only MCP tools, all backed by the shared SpecTorque engine.
+A native pane, three author/review/refine skills and eight read-only MCP tools, all backed by the shared SpecTorque engine. The `spectorque_status` tool and the workbench's **Status and planning** section add status, roadmap and impact reports, each citing its source line.
 
-**Español:** Revisa especificaciones con un panel nativo, evidencia en las líneas de origen y cambios que puedes revisar antes de aplicarlos. Incluye tres skills y ocho herramientas MCP de solo lectura. El análisis se ejecuta en local; el asistente del host puede ofrecer ayuda opcional con modelos.
+**Español:** Revisa especificaciones con un panel nativo, evidencia en las líneas de origen y cambios que puedes revisar antes de aplicarlos. Incluye tres skills y ocho herramientas MCP de solo lectura, entre ellas `spectorque_status` para los informes de estado, hoja de ruta e impacto. El análisis se ejecuta en local; el asistente del host puede ofrecer ayuda opcional con modelos.
 
 ![SpecTorque review pane in Claude Code CLI, showing findings beside the conversation, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/panels/claude.png)
 
