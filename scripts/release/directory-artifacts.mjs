@@ -162,11 +162,18 @@ const optional = (repo, args) => gitText(repo, args, { allowFail: true }) || und
  * forced. The local branch and tags of this namespace are deleted first, so the repository mirrors the remote and a
  * build that was never pushed is rebuilt (deterministically) instead of being inherited.
  */
+// Long and short (8.3) names, slash style and drive-letter case all name one folder on Windows.
+const canonical = path => {
+  const real = realpathSync.native(path);
+  return process.platform === 'win32' ? real.toLowerCase() : real;
+};
+const samePath = (a, b) => canonical(a) === canonical(b);
+
 export function prepareRepo(dir, fetchUrl) {
   mkdirSync(dir, { recursive: true });
   if (readdirSync(dir).length === 0) execFileSync('git', ['init', '--bare', '-q', dir], { env: baseEnv() });
   else if (gitText(dir, ['rev-parse', '--is-bare-repository'], { allowFail: true }) !== 'true'
-    || realpathSync(gitText(dir, ['rev-parse', '--absolute-git-dir'])) !== realpathSync(dir)) {
+    || !samePath(gitText(dir, ['rev-parse', '--absolute-git-dir']), dir)) {
     // The second test refuses a subdirectory of a bare repository: the directory must be the repository itself.
     throw new Error(`${dir} is not a bare git repository. --work must be an empty directory or a bare repository dedicated to this script.`);
   }

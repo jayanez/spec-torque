@@ -261,13 +261,13 @@ test('observation rows record artifact, ref, Prepared and Verified, and the writ
 test('the real observations table has the documented columns and takes the automatic rows', async () => {
   const markdown = await readFile('docs/directory-candidates.md', 'utf8');
   const section = markdown.slice(markdown.indexOf('## Directory observations'));
-  const header = section.split('\n').find(line => line.startsWith('|'))!;
+  const header = section.split(/\r?\n/u).find(line => line.startsWith('|'))!;
   assert.deepEqual(header.replace(/^\||\|$/gu, '').split('|').map(cell => cell.trim()), OBSERVATION_COLUMNS);
   for (const directory of ['Anthropic plugin directory', 'OpenAI plugin directory', 'OpenCode ecosystem', 'Awesome OpenCode', 'opencode.cafe', 'mcp.so', 'skills.sh']) {
     assert.ok(section.includes(`| ${directory} | 0.5.1 |`), directory);
   }
   const written = writeObservationRows(markdown, observationRows(result(), '2026-12-16'));
-  assert.equal(written.split('\n').length, markdown.split('\n').length, 'the 0.5.1 rows are updated in place');
+  assert.equal(written.split(/\r?\n/u).length, markdown.split(/\r?\n/u).length, 'the 0.5.1 rows are updated in place');
   assert.match(written, /\| Anthropic plugin directory \| 0\.5\.1 \| `spectorque-claude-0\.5\.1\.zip`/u);
 });
 
