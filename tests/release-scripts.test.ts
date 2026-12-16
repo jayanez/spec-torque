@@ -12,7 +12,7 @@ import { artifactKey, delta, isRuntimePath } from '../scripts/release/delta.mjs'
 import { dateChangelog, isDate, issueBody } from '../scripts/release/prepare.mjs';
 import { globToRegExp, loadSurfaces, planFor, versionOnly } from '../scripts/release/qualification-plan.mjs';
 import { evaluate, type ReadinessInput } from '../scripts/release/readiness.mjs';
-import { isNotFound, openRows, phase } from '../scripts/release/status.mjs';
+import { directoryRows, isNotFound, openRows, phase } from '../scripts/release/status.mjs';
 import { addDays, formatTime, measurementRows, parseSums, verify, writeRows } from '../scripts/release/verify-published.mjs';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -251,6 +251,22 @@ test('status names the phase and who acts next', () => {
   assert.equal(at({ tag: true, release: { url: 'x' } }), 'verify/Automation');
   assert.equal(at({ tag: true, release: { url: 'x' }, issue: { ...base.issue, labels: [{ name: 'release-blocked' }] } }), 'verify/Any operator');
   assert.equal(at({ tag: true, release: { url: 'x' }, issue: { ...base.issue, state: 'CLOSED' } }), 'follow-up/Automation');
+});
+
+test('status reads the per-release directories issue in the follow-up phase', () => {
+  const released = { version: '0.6.0', branch: true, pr: { state: 'MERGED', url: 'pr' }, candidate: null, tag: true, releaseRun: null, releaseWaiting: false, release: { url: 'x' }, postRelease: null, issue: { state: 'CLOSED', url: 'issue', body: '', labels: [] } };
+  const withDirectories = (body: string | null | undefined) => phase({ ...released, directories: { number: 9, state: 'OPEN', url: 'https://example.test/9', title: 'directories: v0.6.0', body } });
+  assert.deepEqual(withDirectories('- [ ] Anthropic scan\n- [x] OpenAI upload\n  - [ ] Submit'), { phase: 'follow-up', who: 'Owner', next: '2 directory step(s) open in https://example.test/9.' });
+  assert.deepEqual(withDirectories('- [x] Anthropic scan\n- [x] OpenAI upload'), { phase: 'follow-up', who: 'Automation', next: 'Released; directory steps done.' });
+  assert.equal(withDirectories('- [x] a').phase, 'follow-up');
+  assert.match(withDirectories(null).next, /^Released; directory steps done\.$/u, 'an issue with no boxes has no open step');
+  // No issue (older releases, or post-release.yml has not opened it yet): the existing text stays.
+  assert.match(phase({ ...released, directories: null }).next, /^Released\. listing-reminders\.yml opens the \+7 and \+30 day measurement issues\.$/u);
+  assert.match(phase(released).next, /^Released\. listing-reminders/u);
+  assert.equal(directoryRows(null), null);
+  assert.equal(directoryRows({ body: '- [ ] a\r\n- [ ] b\r\n- [x] c' }), 2);
+  // While the release is still verifying, the directories issue does not change the phase.
+  assert.equal(phase({ ...released, issue: { ...released.issue, state: 'OPEN' }, directories: { url: 'u', body: '- [ ] a' } }).phase, 'verify');
 });
 
 test('prepare dates the unreleased section and lists the qualification rows', () => {
