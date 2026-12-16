@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 — Unreleased
+## 0.5.1 — 2026-12-15
 
 Product version 0.5.1, engine 0.1.37, rubric `epic-heuristic-2`. Maintenance release: the packages behave as in 0.5.0 (no runtime code change). Highlights: a refreshed project website and a nearly unattended, agent-neutral release process.
 
