@@ -267,11 +267,14 @@ async function workbenchVideo() {
   const parts = join(scratch, 'workbench-video');
   const record = async (root, act) => {
     const { server, url } = await startServer(root, 0);
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: parts, size: { width: 1440, height: 900 } } });
-    const page = await context.newPage();
-    try { await page.goto(url); await act(page); }
-    finally {
-      await context.close();
+    let context, page;
+    try {
+      context = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: parts, size: { width: 1440, height: 900 } } });
+      page = await context.newPage();
+      await page.goto(url);
+      await act(page);
+    } finally {
+      await context?.close();
       server.closeAllConnections();
       await new Promise(r => server.close(r));
     }
@@ -305,15 +308,15 @@ async function workbenchVideo() {
     await delay(1500);
     await summary.click();
     await summary.scrollIntoViewIfNeeded();
-    await delay(4000);
+    await delay(2000);
+    await page.getByRole('button', { name: 'Status', exact: true }).click();
+    await delay(5000);
     await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
     await page.getByText('Order from declared dependencies').waitFor();
     await delay(5000);
   });
   // Each part starts on a blank page while the workbench loads: skip that second.
-  const path = 'docs/assets/listing/booking-review.mp4';
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '1', '-i', review, '-ss', '1', '-i', plan, '-filter_complex', '[0:v]fps=30,setsar=1[a];[1:v]fps=30,setsar=1[b];[a][b]concat=n=2:v=1:a=0,format=yuv420p[out]', '-map', '[out]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-movflags', '+faststart', '-map_metadata', '-1', path]);
-  done.push(path);
+  await encode(['-ss', '1', '-i', review, '-ss', '1', '-i', plan, '-filter_complex', '[0:v]fps=30,setsar=1[a];[1:v]fps=30,setsar=1[b];[a][b]concat=n=2:v=1:a=0,format=yuv420p[out]'], 'docs/assets/listing/booking-review.mp4');
 }
 
 // ---------- Pi listing video: the same review, frame by frame ----------
@@ -342,7 +345,7 @@ async function piVideo() {
     await ui.see('recognized decision markers');
     await frame(1);
     await ui.type('\r', 1500);
-    await ui.see('fast');
+    await ui.see('Proposed replacement for line 5');
     await ui.type('\x1b[F', 300);
     for (let i = 0; i < 'fast.'.length; i++) await ui.type('\x7f', 60);
     await ui.type('[NEEDS CLARIFICATION: define the response-time limit and measurement conditions].', 800);
@@ -365,7 +368,14 @@ async function video(frames, count, path, crop = 1) {
   const inputs = Array.from({ length: count }, (_, i) => ['-loop', '1', '-t', i === count - 1 ? '7' : '5.5', '-i', join(frames, `${i + 1}.png`)]).flat();
   const scale = Array.from({ length: count }, (_, i) => `[${i}:v]crop=iw:trunc(ih*${crop}/2)*2:0:0,scale=1440:810:force_original_aspect_ratio=decrease,pad=1440:810:(ow-iw)/2:(oh-ih)/2:color=#1e1e1e,setsar=1,fps=30[v${i}]`).join(';');
   const concat = Array.from({ length: count }, (_, i) => `[v${i}]`).join('') + `concat=n=${count}:v=1:a=0,format=yuv420p[out]`;
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', scale + ';' + concat, '-map', '[out]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-movflags', '+faststart', '-map_metadata', '-1', path]);
+  await encode([...inputs, '-filter_complex', scale + ';' + concat], path);
+}
+
+// H.264, yuv420p, moov first, no metadata. Encodes in the scratch folder so a failed run never truncates the asset.
+async function encode(input, path) {
+  const temp = join(scratch, 'encode-' + randomBytes(4).toString('hex') + '.mp4');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, '-map', '[out]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-movflags', '+faststart', '-map_metadata', '-1', temp]);
+  await cp(temp, path);
   done.push(path);
 }
 
