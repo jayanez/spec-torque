@@ -1,9 +1,11 @@
 import { PRODUCT_VERSION } from '../src/version.js';
-import { basePath, bookingReportPath, languagePath, origin, repository, stableFiles, type SiteLanguage } from './config.js';
-import { copy, hosts, links } from './copy.js';
+import { TOOLS } from '../scripts/mcp-routes.mjs';
+import { basePath, bookingReportPath, languagePath, origin, planningReportPath, repository, stableFiles, type SiteLanguage } from './config.js';
+import { copy, galleryShots, hostGroups, links } from './copy.js';
 import type { Demo } from './demo.js';
+import type { Planning as PlanningExample } from './planning.js';
 
-type Props = { language: SiteLanguage; demo: Demo };
+type Props = { language: SiteLanguage; demo: Demo; planning: PlanningExample };
 type Copy = typeof copy.en;
 const command = 'npx -y spectorque@latest serve --root .';
 const icon = basePath + 'assets/icon.png';
@@ -25,6 +27,7 @@ function Header({ language, text }: { language: SiteLanguage; text: Copy }) {
     <div className="wrap header-inner">
       <Brand language={language} />
       <nav className="main-nav" aria-label={text.navigation}>
+        <a href="#planning">{text.planningLink}</a>
         <a href="#workflow">{text.workflowLink}</a>
         <a href="#integrations">{text.integrationsLink}</a>
         <a href={links.docs[language]}>{text.docsLink} <Arrow direction="↗" /></a>
@@ -102,11 +105,12 @@ function Hero({ demo, text }: { demo: Demo; text: Copy }) {
       <ul className="wrap metrics" role="list">
         <Metric value={demo.practiceCount} {...text.metrics.practices} />
         <Metric value={demo.dimensionCount} {...text.metrics.dimensions} />
-        <Metric value={1} {...text.metrics.engine} />
+        <Metric value={TOOLS.length} {...text.metrics.tools} />
       </ul>
     </div>
   </>;
 }
+
 
 function SectionHeading({ id, label, title, intro }: { id: string; label: string; title: string; intro?: string }) {
   return <div className="section-heading">
@@ -177,6 +181,71 @@ function GuidedReview({ demo, language, text }: Props & { text: Copy }) {
   </section>;
 }
 
+function Location({ at }: { at: string }) {
+  return <code className="file-location">{at}</code>;
+}
+
+function PlanningReview({ language, planning, text }: { language: SiteLanguage; planning: PlanningExample; text: Copy }) {
+  const c = text.planning;
+  const panels = [
+    { title: c.statusTitle, description: c.statusDescription, body: <ul className="planning-list" role="list">{planning.units.map(unit =>
+      <li key={unit.title}>
+        <strong>{unit.title}</strong>
+        {unit.state && <span className="planning-meta"><code>{unit.state.value}</code> · <Location at={unit.state.at} /></span>}
+        <span className="planning-meta">{c.tasks} <code>{unit.tasks ?? '?'}</code> · {unit.review}</span>
+        {unit.issues.map(issue => <span key={issue.at} className="planning-issue"><span className="finding-icon" aria-hidden="true">!</span>{issue.text} · <Location at={issue.at} /></span>)}
+        {unit.next && <span className="planning-meta">→ {unit.next}</span>}
+      </li>)}</ul> },
+    { title: c.roadmapTitle, description: c.roadmapDescription, body: <ol className="planning-list" role="list">{planning.levels.map((level, index) =>
+      <li key={index}>
+        <span className="planning-level">{c.level} {index + 1}</span>
+        {level.map(unit => <div key={unit.title}>
+          <strong>{unit.title}</strong>
+          {unit.after.map(link => <span key={link.at} className="planning-meta">{c.after} {link.title} · <Location at={link.at} /></span>)}
+        </div>)}
+      </li>)}</ol> },
+    { title: c.impactTitle, description: c.impactDescription, body: <ul className="planning-list" role="list">{planning.affected.map(unit =>
+      <li key={unit.title}>
+        <strong>{unit.title}</strong>
+        <span className="planning-meta">{unit.via ? <>← {c.through} {unit.via}</> : c.changed} · <Location at={unit.at} /></span>
+      </li>)}</ul> },
+  ];
+  return <section className="section section-planning" id="planning" aria-labelledby="planning-title">
+    <div className="wrap">
+      <SectionHeading id="planning-title" label={c.label} title={c.title} intro={c.intro} />
+      <div className="demo-workspace" data-demo="">
+        <div className="demo-tabs" role="tablist" aria-label={c.label} hidden>
+          {c.steps.map((label, index) =>
+            <button type="button" className="demo-tab" role="tab" id={'planning-step-' + index}
+              key={label} aria-controls={'planning-' + index} aria-selected={index === 0} tabIndex={index === 0 ? 0 : -1}>
+              <span className="step-number" aria-hidden="true">{'0' + (index + 1)}</span><span>{label}</span>
+            </button>,
+          )}
+        </div>
+        {panels.map((panel, index) => <div className="demo-panel" id={'planning-' + index} key={panel.title}>
+          <div className="panel-copy">
+            <h3>{panel.title}</h3>
+            <p>{panel.description}</p>
+          </div>
+          <div className="demo-evidence">
+            <div className="panel-bar"><span>{c.roadmapFile}</span></div>
+            {panel.body}
+          </div>
+        </div>)}
+      </div>
+      <div className="planning-notes">
+        <p>{c.note}</p>
+        <p>{c.formats}</p>
+        <p>{c.interfaces}</p>
+      </div>
+      <div className="resource-links section-link">
+        <a className="text-link" href={basePath + planningReportPath(language)} download>{c.json} <Arrow direction="↓" /></a>
+        <a className="text-link" href={links.planning[language]}>{c.limits} <Arrow direction="↗" /></a>
+      </div>
+    </div>
+  </section>;
+}
+
 function Workflow({ language, text }: { language: SiteLanguage; text: Copy }) {
   const c = text.workflow;
   return <section className="section section-workflow" id="workflow" aria-labelledby="workflow-title">
@@ -193,23 +262,57 @@ function Workflow({ language, text }: { language: SiteLanguage; text: Copy }) {
   </section>;
 }
 
+
 function Integrations({ text, language }: { text: Copy; language: SiteLanguage }) {
   const c = text.hosts;
   return <section className="section section-integrations" id="integrations" aria-labelledby="host-title">
     <div className="wrap">
       <SectionHeading id="host-title" label={c.label} title={c.title} intro={c.intro} />
-      <ul className="host-list" role="list">{hosts.map(host => {
-        const name = typeof host.name === 'string' ? host.name : host.name[language];
-        return <li key={name}>
-          <div><h3>{name}</h3><p>{host.description[language]}</p></div>
-          <a className="text-link host-link" href={stableFiles + host.doc} aria-label={c.setup + ' · ' + name}>
-            {c.setup} <Arrow direction="↗" />
-          </a>
-        </li>;
-      })}</ul>
+      <div className="host-groups">{hostGroups.map(group => <div className="host-group" key={group.label.en}>
+        <h3 className="host-group-label"><span aria-hidden="true" />{group.label[language]}</h3>
+        <ul className="host-list" role="list">{group.hosts.map(host => {
+          const name = typeof host.name === 'string' ? host.name : host.name[language];
+          return <li key={name}>
+            <div><h4><span className="host-logos" aria-hidden="true">{host.logos.map(logo =>
+              <img key={logo} src={basePath + 'assets/logos/' + logo} width="24" height="24" alt="" />)}</span>{name}</h4><p>{host.description[language]}</p></div>
+            <a className="text-link host-link" href={stableFiles + host.doc} aria-label={c.setup + ' · ' + name}>
+              {c.setup} <Arrow direction="↗" />
+            </a>
+          </li>;
+        })}</ul>
+      </div>)}</div>
       <div className="resource-links section-link">
         <a className="text-link" href={links.compatibility}>{c.compatibility} <Arrow direction="↗" /></a>
         <a className="text-link" href={links.skills[language]}>{c.skills} <Arrow direction="↗" /></a>
+      </div>
+    </div>
+  </section>;
+}
+
+function Gallery({ text }: { text: Copy }) {
+  const c = text.gallery;
+  return <section className="section section-gallery" id="gallery" aria-labelledby="gallery-title">
+    <div className="wrap">
+      <SectionHeading id="gallery-title" label={c.label} title={c.title} intro={c.intro} />
+      <div className="gallery-viewer" data-demo="">
+        <div className="gallery-tabs" role="tablist" aria-label={c.label} aria-orientation="vertical" hidden>
+          {c.items.map((item, index) =>
+            <button type="button" className="gallery-tab" role="tab" id={'gallery-tab-' + index} key={item.tab}
+              aria-controls={'gallery-' + index} aria-selected={index === 0} tabIndex={index === 0 ? 0 : -1}>
+              <img src={basePath + 'assets/logos/' + galleryShots[index].logo} width="20" height="20" alt="" />{item.tab}
+            </button>,
+          )}
+        </div>
+        {c.items.map((item, index) => {
+          const shot = galleryShots[index];
+          const src = basePath + 'assets/gallery/' + shot.image;
+          return <figure className="gallery-panel" id={'gallery-' + index} key={item.caption}>
+            <a className="gallery-shot" href={src} aria-label={c.open + ' · ' + item.caption}>
+              <img src={src} alt={item.alt} loading={index === 0 ? undefined : 'lazy'} decoding="async" width={shot.width} height={shot.height} />
+            </a>
+            <figcaption><strong>{item.caption}</strong> {item.description}</figcaption>
+          </figure>;
+        })}
       </div>
     </div>
   </section>;
@@ -249,7 +352,7 @@ function Install({ language, text }: { language: SiteLanguage; text: Copy }) {
   </section>;
 }
 
-export function Page({ language, demo }: Props) {
+export function Page({ language, demo, planning }: Props) {
   const text = copy[language];
   const title = language === 'en' ? 'SpecTorque — Specification review for AI SDLC' : 'SpecTorque — Revisión de especificaciones para el SDLC con IA';
   const canonical = origin + languagePath[language];
@@ -285,9 +388,11 @@ export function Page({ language, demo }: Props) {
       <Header language={language} text={text} />
       <main id="content" tabIndex={-1}>
         <Hero demo={demo} text={text} />
-        <GuidedReview language={language} demo={demo} text={text} />
+        <GuidedReview language={language} demo={demo} planning={planning} text={text} />
+        <PlanningReview language={language} planning={planning} text={text} />
         <Workflow language={language} text={text} />
         <Integrations language={language} text={text} />
+        <Gallery text={text} />
         <Trust text={text} />
         <Install language={language} text={text} />
       </main>

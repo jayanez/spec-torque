@@ -38,8 +38,8 @@ After applying, reanalyze the feature. Reject stale proposals and repeat from th
 
 ## Reconcile a recorded state
 
-In SpecTorque 0.5+, use `spectorque status --json` or `spectorque_status`
-to locate a mismatch. Show each source and ask which statement should change.
+In SpecTorque 0.5+, use `spectorque status --json`, or `spectorque_status`
+where the full SpecTorque MCP server is connected, to locate a mismatch. Show each source and ask which statement should change.
 Use the normal hash-guarded proposal for supported Markdown. Leave tracker
 exports, ticket indexes and event logs to their native tools. Re-read after
 a human accepts a change.

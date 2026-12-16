@@ -1,6 +1,6 @@
 {
   "name": "spectorque",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Create, inspect and refine agent-ready specifications for spec-driven development (SDD) with traceable evidence.",
   "mcpName": "io.github.jayanez/spectorque",
   "type": "module",
@@ -91,6 +91,12 @@
     "pilot:demo": "node scripts/pilot-demo.mjs",
     "package:pilot": "node scripts/package-pilot.mjs",
     "version:sync": "node scripts/sync-versions.mjs",
+    "release:prepare": "node scripts/release/prepare.mjs",
+    "release:readiness": "node scripts/release/readiness.mjs",
+    "release:delta": "node scripts/release/delta.mjs",
+    "release:qualification-plan": "node scripts/release/qualification-plan.mjs",
+    "release:verify-published": "node scripts/release/verify-published.mjs",
+    "release:status": "node scripts/release/status.mjs",
     "pack:hosts": "node scripts/pack-hosts.mjs",
     "docs:capture": "node --import tsx scripts/capture-docs.mjs",
     "package:speckit": "node scripts/package-speckit.mjs"

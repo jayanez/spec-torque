@@ -39,6 +39,8 @@ The JSON envelope is `StatusReportV1`: `schemaVersion` 1.0, `view`, `units`, `gr
 
 In the workbench, open **Status and planning**. **Status** shows what needs review. **Roadmap** shows the order from declared dependencies. Next steps cite their evidence. Source buttons open a cited line when the editor has the same document revision. Saved projects read from disk on demand. Impact uses the server's comparison base: the `--base` it started with, the remote default branch in a `serve --changed` session without one, and otherwise HEAD. Under **Import**, use **Import project folder** to keep project-relative paths and read recognized planning files, including Spec Kitty, BMAD and OpenSpec metadata. A folder with only planning metadata can still show Status and Roadmap. Planning-only files stay out of the EPIC assessment and its exports. **Import files** accepts individual Markdown documents. Planning metadata is cited by path and line.
 
+[![Status and planning on the Roadmap view of a synthetic Spec Kit project, with dependency levels and the cited roadmap lines of each item](assets/workbench/planning.jpg)](assets/workbench/planning.jpg)
+
 The browser accepts up to 25,000 files in the folder selection, including ignored files. Up to 500 recognized files can be read, with a limit of 1 MB per file and 16 MB in total. Folder imports use built-in recognition rules. Open the project from disk for Git comparisons, project settings in `.spectorque.json`, and hidden files the browser may omit, such as `.openspec.yaml`.
 
 ## Evidence and limits

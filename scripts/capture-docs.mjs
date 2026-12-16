@@ -1,7 +1,8 @@
 // Regenerates the documentation screenshots in docs/assets from the built product and real hosts.
 //
 //   npm run package:integrations && npm run pack:hosts
-//   npm run docs:capture -- [--tools <dir>] [--only workbench,codex,claude,opencode,pi,vscode]
+//   npm run docs:capture -- [--tools <dir>] [--only workbench,planning,codex,claude,opencode,pi,vscode]
+//   npm run docs:capture -- --only workbench-video,pi-video   (listing videos; they also need ffmpeg)
 //
 // The workbench and Codex viewer need only Playwright Chromium. Terminal hosts are driven in a
 // pseudo-terminal with isolated profiles and no model calls, and their final screen is replayed into
@@ -21,11 +22,12 @@ import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
 import { startServer } from '../src/node/server.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
+import { writePlanningProject } from '../site/planning-project.js';
 
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const tools = resolve(option('--tools') ?? '.spec-torque/capture-tools');
-const only = new Set((option('--only') ?? 'workbench,codex,claude,opencode,pi,vscode').split(','));
+const only = new Set((option('--only') ?? 'workbench,planning,codex,claude,opencode,pi,vscode').split(','));
 const version = JSON.parse(await readFile('package.json', 'utf8')).version;
 const scratch = await mkdtemp(join(tmpdir(), 'spectorque-capture-'));
 const browser = await chromium.launch();
@@ -59,6 +61,30 @@ async function workbench() {
     await shot('history');
     await page.getByRole('button', { name: 'Connect agents', exact: true }).click();
     await shot('connect');
+  } finally {
+    await page.close();
+    server.closeAllConnections();
+    await new Promise(r => server.close(r));
+  }
+}
+
+// ---------- Web workbench: Status and planning ----------
+// The synthetic Spec Kit project the site also shows, opened on the roadmap with its dependency levels.
+async function planning() {
+  const root = join(scratch, 'planning', 'room-booking');
+  await writePlanningProject(root);
+  const { server, url } = await startServer(await realpath(root), 0);
+  const page = await browser.newPage({ viewport: { width: 1360, height: 930 }, deviceScaleFactor: 1.5 });
+  try {
+    await page.goto(url);
+    await page.locator('details.planning > summary').click();
+    await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
+    await page.getByText('Order from declared dependencies').waitFor();
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.mouse.move(0, 0);
+    await delay(400);
+    await page.screenshot({ path: 'docs/assets/workbench/planning.jpg', type: 'jpeg', quality: 82 });
+    done.push('docs/assets/workbench/planning.jpg');
   } finally {
     await page.close();
     server.closeAllConnections();
@@ -100,7 +126,7 @@ async function codex() {
 // ---------- Terminal hosts ----------
 const requireTool = createRequire(join(tools, 'package.json'));
 const COLS = 150, ROWS = 42;
-async function terminalImage(log, path) {
+async function terminalImage(log, path, record = true) {
   const xtermJs = await readFile(requireTool.resolve('@xterm/xterm/lib/xterm.js'), 'utf8');
   const xtermCss = await readFile(requireTool.resolve('@xterm/xterm/css/xterm.css'), 'utf8');
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });
@@ -114,7 +140,7 @@ async function terminalImage(log, path) {
     }, { log, cols: COLS, rows: ROWS });
     await delay(300);
     await page.locator('#t').screenshot({ path });
-    done.push(path);
+    if (record) done.push(path);
   } finally { await page.close(); }
 }
 
@@ -234,17 +260,138 @@ async function pi() {
   } finally { ui.kill(); }
 }
 
-// ---------- VS Code (real extension host; the test saves webview.png) ----------
+// ---------- Workbench listing video: review a finding, reject the change, then the planning reports ----------
+// Recorded in Chromium at 1440 × 900 with real pauses. Part one follows the listing kit transcript on the
+// booking draft; part two opens the synthetic Spec Kit project on its status and roadmap.
+async function workbenchVideo() {
+  const parts = join(scratch, 'workbench-video');
+  const record = async (root, act) => {
+    const { server, url } = await startServer(root, 0);
+    let context, page;
+    try {
+      context = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: parts, size: { width: 1440, height: 900 } } });
+      page = await context.newPage();
+      await page.goto(url);
+      await act(page);
+    } finally {
+      await context?.close();
+      server.closeAllConnections();
+      await new Promise(r => server.close(r));
+    }
+    return page.video().path();
+  };
+  const booking = await fixture('workbench-video');
+  const before = await readFile(join(booking, 'specs/booking/spec.md'));
+  const review = await record(booking, async page => {
+    await page.getByText('Unbounded wording: “fast”.').first().waitFor();
+    await delay(2500);
+    await page.getByText('Unbounded wording: “fast”.').first().click();
+    const proposed = page.getByRole('textbox', { name: /^Proposed replacement/ });
+    await proposed.scrollIntoViewIfNeeded();
+    await delay(2500);
+    await proposed.fill('FR-001: The system MUST be ');
+    await proposed.pressSequentially('[NEEDS CLARIFICATION: define the response-time limit and measurement conditions].', { delay: 35 });
+    await delay(1500);
+    await page.getByRole('button', { name: 'Review difference', exact: true }).click();
+    const reject = page.getByRole('button', { name: 'Reject', exact: true });
+    await reject.scrollIntoViewIfNeeded();
+    await delay(4000);
+    await reject.click();
+    await delay(2500);
+  });
+  if (!before.equals(await readFile(join(booking, 'specs/booking/spec.md')))) throw new Error('Reject changed the source');
+  const project = join(scratch, 'planning-video', 'room-booking');
+  await writePlanningProject(project);
+  const plan = await record(await realpath(project), async page => {
+    const summary = page.locator('details.planning > summary');
+    await summary.waitFor();
+    await delay(1500);
+    await summary.click();
+    await summary.scrollIntoViewIfNeeded();
+    await delay(2000);
+    await page.getByRole('button', { name: 'Status', exact: true }).click();
+    await delay(5000);
+    await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
+    await page.getByText('Order from declared dependencies').waitFor();
+    await delay(5000);
+  });
+  // Each part starts on a blank page while the workbench loads: skip that second.
+  await encode(['-ss', '1', '-i', review, '-ss', '1', '-i', plan, '-filter_complex', '[0:v]fps=30,setsar=1[a];[1:v]fps=30,setsar=1[b];[a][b]concat=n=2:v=1:a=0,format=yuv420p[out]'], 'docs/assets/listing/booking-review.mp4');
+}
+
+// ---------- Pi listing video: the same review, frame by frame ----------
+// Four observed screens of one offline session, each held for a few seconds: findings, the editor
+// with the proposed line, Before and After, and the source left unchanged after Keep unchanged.
+async function piVideo() {
+  const workspace = await fixture('pi-video');
+  const agent = join(scratch, 'pi-video-agent');
+  await mkdir(agent, { recursive: true });
+  const cli = join(tools, 'node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js');
+  const pkg = await extractPackage(`pi-spectorque-${version}.tgz`, 'pi-video-package');
+  execFileSync('npm', ['install', '--omit=dev', '--omit=peer', '--no-audit', '--no-fund', '--ignore-scripts'], { cwd: pkg, stdio: 'ignore' });
+  await writeFile(join(agent, 'settings.json'), JSON.stringify({ quietStartup: 'header' }));
+  const env = { ...baseEnv(agent), PI_CODING_AGENT_DIR: agent, PI_OFFLINE: '1', PI_TELEMETRY: '0', ANTHROPIC_API_KEY: 'sk-ant-api03-spectorque-capture-0000', ANTHROPIC_BASE_URL: endpoint, HTTPS_PROXY: endpoint, HTTP_PROXY: endpoint, NO_PROXY: '127.0.0.1,localhost' };
+  const install = spawnSync(process.execPath, [cli, 'install', pkg, '--local', '--approve'], { cwd: workspace, env, encoding: 'utf8' });
+  if (install.status !== 0) throw new Error('pi install failed\n' + install.stderr + install.stdout);
+  const before = await readFile(join(workspace, 'specs/booking/spec.md'));
+  const frames = join(scratch, 'pi-frames');
+  await mkdir(frames, { recursive: true });
+  const ui = drive(process.execPath, [cli, '--offline', '--no-session', '--no-context-files', '--no-mcp', '--approve'], { cwd: workspace, env });
+  const frame = async n => { await delay(1200); await terminalImage(ui.log(), join(frames, `${n}.png`), false); };
+  try {
+    await delay(3000);
+    await ui.type('/spectorque', 800);
+    await ui.type('\r', 3000);
+    await ui.see('recognized decision markers');
+    await frame(1);
+    await ui.type('\r', 1500);
+    await ui.see('Proposed replacement for line 5');
+    await ui.type('\x1b[F', 300);
+    for (let i = 0; i < 'fast.'.length; i++) await ui.type('\x7f', 60);
+    await ui.type('[NEEDS CLARIFICATION: define the response-time limit and measurement conditions].', 800);
+    await frame(2);
+    await ui.type('\r', 1500);
+    await ui.see('Keep unchanged');
+    await frame(3);
+    await ui.type('\x1b[B', 400);
+    await ui.type('\r', 2000);
+    await ui.see('Back to findings');
+    await frame(4);
+  } finally { ui.kill(); }
+  if (!before.equals(await readFile(join(workspace, 'specs/booking/spec.md')))) throw new Error('Keep unchanged changed the source');
+  await video(frames, 4, 'docs/assets/listing/pi-booking-review.mp4', (ROWS - 4) / ROWS);
+}
+
+// Holds each PNG frame for a few seconds on the terminal background, 1440 × 810, H.264 for web players.
+// `crop` keeps the top share of each frame: Pi's footer shows the temporary workspace path.
+async function video(frames, count, path, crop = 1) {
+  const inputs = Array.from({ length: count }, (_, i) => ['-loop', '1', '-t', i === count - 1 ? '7' : '5.5', '-i', join(frames, `${i + 1}.png`)]).flat();
+  const scale = Array.from({ length: count }, (_, i) => `[${i}:v]crop=iw:trunc(ih*${crop}/2)*2:0:0,scale=1440:810:force_original_aspect_ratio=decrease,pad=1440:810:(ow-iw)/2:(oh-ih)/2:color=#1e1e1e,setsar=1,fps=30[v${i}]`).join(';');
+  const concat = Array.from({ length: count }, (_, i) => `[v${i}]`).join('') + `concat=n=${count}:v=1:a=0,format=yuv420p[out]`;
+  await encode([...inputs, '-filter_complex', scale + ';' + concat], path);
+}
+
+// H.264, yuv420p, moov first, no metadata. Encodes in the scratch folder so a failed run never truncates the asset.
+async function encode(input, path) {
+  const temp = join(scratch, 'encode-' + randomBytes(4).toString('hex') + '.mp4');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, '-map', '[out]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-movflags', '+faststart', '-map_metadata', '-1', temp]);
+  await cp(temp, path);
+  done.push(path);
+}
+
+// ---------- VS Code (real extension host; the test saves webview-docs.png) ----------
 async function vscode() {
   if (!process.env.VSCODE_EXECUTABLE) throw new Error('Set VSCODE_EXECUTABLE to capture VS Code.');
-  const run = spawnSync(process.execPath, ['scripts/test-vscode.mjs'], { encoding: 'utf8', env: process.env });
+  // At 2× whatever display the editor window opens on, like the other captures.
+  const editorArgs = [process.env.SPECTORQUE_VSCODE_ARGS, '--force-device-scale-factor=2'].filter(Boolean).join(' ');
+  const run = spawnSync(process.execPath, ['scripts/test-vscode.mjs'], { encoding: 'utf8', env: { ...process.env, SPECTORQUE_VSCODE_ARGS: editorArgs } });
   const evidence = /VS Code evidence: (.+)/.exec(run.stdout)?.[1];
   if (run.status !== 0 || !evidence) throw new Error('VS Code run failed\n' + run.stdout.slice(-2000) + run.stderr.slice(-2000));
-  await cp(join(evidence.trim(), 'webview.png'), 'docs/assets/panels/vscode.png');
+  await cp(join(evidence.trim(), 'webview-docs.png'), 'docs/assets/panels/vscode.png');
   done.push('docs/assets/panels/vscode.png');
 }
 
-const steps = { workbench, codex, claude, opencode, pi, vscode };
+const steps = { workbench, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo };
 const failures = [];
 try {
   for (const [name, step] of Object.entries(steps)) {

@@ -77,6 +77,9 @@ export async function run() {
   for (const context of browser.contexts()) for (const page of context.pages()) page.setDefaultTimeout(15_000);
   let url = '';
   try {
+    // The documentation image (docs/assets/panels/vscode.png) shows the panel at full editor width.
+    await vscode.commands.executeCommand('workbench.action.closeSidebar');
+    await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');
     await vscode.commands.executeCommand('spectorque.review');
     const frame = await workbenchFrame(browser);
     await writeFile(join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'frames.json'), JSON.stringify(browser.contexts().flatMap(c => c.pages().flatMap(p => p.frames().map(f => f.url()))), null, 2));
@@ -87,6 +90,9 @@ export async function run() {
     assert.equal(await frame.locator('html').getAttribute('lang'), language);
     const finding = frame.getByRole('button').filter({ hasText: words.finding });
     await finding.click();
+    await vscode.commands.executeCommand('notifications.clearAll');
+    await new Promise(done => setTimeout(done, 500));
+    await frame.page().screenshot({ path: join(process.env.SPECTORQUE_EVIDENCE_DIR!, 'webview-docs.png') });
     const editor = frame.getByRole('textbox', { name: words.editor });
     const original = await editor.inputValue();
     const replacement = words.replacementText;

@@ -5,7 +5,7 @@ Every image in the README and guides, with its source. Regenerate the scripted o
 ```sh
 npm run package:integrations
 npm run pack:hosts
-npm run docs:capture -- --only workbench,codex,claude,opencode,pi,vscode
+npm run docs:capture -- --only workbench,planning,codex,claude,opencode,pi,vscode
 ```
 
 The terminal and VS Code captures need the tools folder `.spec-torque/capture-tools` (`npm install --prefix .spec-torque/capture-tools node-pty @xterm/xterm @earendil-works/pi-coding-agent`, then make `node-pty`'s `spawn-helper` executable on macOS), `claude` and `opencode` on `PATH`, and `VSCODE_EXECUTABLE`. Hosts run with isolated profiles; model requests go to a local endpoint that refuses them, so no capture calls a model. Terminal output is replayed into xterm.js for the image.
@@ -13,17 +13,18 @@ The terminal and VS Code captures need the tools folder `.spec-torque/capture-to
 | Image | Source | Fixture | Version shown |
 |---|---|---|---|
 | `workbench/analyze.jpg`, `build.jpg`, `history.jpg`, `connect.jpg` | `docs:capture` (`workbench`), Chromium 1360×930 at 1.5× | `fixtures/en-complete` | 0.5.0, engine 0.1.37 |
+| `workbench/planning.jpg` | `docs:capture` (`planning`), Chromium 1360×930 at 1.5×, **Status and planning** open on **Roadmap** | Synthetic Spec Kit project in `site/planning-project.ts` | 0.5.0, engine 0.1.37 |
 | `panels/codex.png` | `docs:capture` (`codex`): the Codex viewer in a local MCP Apps host | `fixtures/en-draft` | 0.5.0 |
 | `panels/claude.png` | `docs:capture` (`claude`): Claude Code CLI with `--plugin-dir integrations/claude` | `fixtures/en-draft` | 0.5.0 in Claude Code 2.1.311 |
 | `panels/opencode.png` | `docs:capture` (`opencode`): the packed `opencode-spectorque` tarball in an active session | `fixtures/en-draft` | 0.5.0 in OpenCode 2.1.4 |
 | `panels/pi.png` | `docs:capture` (`pi`): the packed `pi-spectorque` tarball, Pi offline | `fixtures/en-draft` | 0.5.0 in Pi 1.10.0 |
-| `panels/vscode.png` | `docs:capture` (`vscode`): end of the `test:vscode` extension-host walkthrough | `fixtures/en-draft` | 0.5.0 in VS Code 1.150.0 |
+| `panels/vscode.png` | `docs:capture` (`vscode`): the `test:vscode` extension host with its first finding open, side bars and notifications closed, at 2× | `fixtures/en-draft` | 0.5.0 in VS Code 1.150.0 |
 | `listing/booking-evidence.png`, `booking-difference.png` | Local workbench captured in Chromium at 1440 × 900 with requests outside the loopback workbench blocked, following the [listing kit](../listing-kit.md#media) workflow up to **Review difference** | `fixtures/en-draft` | 0.5.0, engine 0.1.37 |
-| `listing/booking-review.mp4` | Local workbench recorded in Chromium at 1440 × 900. Workflow and transcript in the [listing kit](../listing-kit.md#media). | `fixtures/en-draft` | 0.3.2, engine 0.1.26 (develop `c3c4ea58`) |
-| `listing/pi-booking-review.mp4` | Four screens rendered from a real offline Pi terminal session using the packed npm candidate. Includes the source finding, proposal and **Keep unchanged**. The [listing handoff](../opencode-pi-listings.md#candidate-checks-on-5-december-2026) records versions and transcripts. | `fixtures/en-draft` | 0.3.2 in Pi 1.6.1 |
+| `listing/booking-review.mp4` | Local workbench recorded in Chromium at 1440 × 900 by `npm run docs:capture -- --only workbench-video`. Workflow and transcript in the [listing kit](../listing-kit.md#media). | `fixtures/en-draft`, then the synthetic Spec Kit planning project | 0.5.1, engine 0.1.37 |
+| `listing/pi-booking-review.mp4` | Four screens rendered from a real offline Pi terminal session with the packed npm candidate by `npm run docs:capture -- --only pi-video`: findings, the proposed line, Before and After, and the review after **Keep unchanged** (the script checks the source is unchanged). The footer with the temporary path is cropped. | `fixtures/en-draft` | 0.5.1 in Pi 1.10.0 |
 | `panels/claude-desktop.png` | Manual capture, Claude Desktop Code tab | `fixtures/en-draft` | 0.2.0 qualification |
 | `panels/codex-desktop.jpg` | Manual capture, Codex Desktop conversation | Disposable public fixture | 0.2.0 qualification |
-| `panels/thinkrail.jpg` | Desktop capture driven by Claude on 2026-11-26: the packed `pi-spectorque` tarball installed with `--local` in a disposable trusted project, `/spectorque` run as an extension command, project closed and deleted afterwards | `fixtures/en-draft` | 0.3.0 in ThinkRail |
+| `panels/thinkrail.jpg` | Desktop capture on 2026-12-15: the packed `pi-spectorque` tarball listed in a disposable trusted project's `.pi/settings.json`, `/spectorque` run as an extension command with no model turn, window captured with `screencapture -l` and resized to 2400 px wide | `fixtures/en-draft` | 0.5.0 in ThinkRail |
 | `workbench/workflow.png` | Rendered from `workbench/workflow.archify.json` | — | Unversioned diagram |
 | `brand/icon.svg`, `icon-128.png`, `icon-256.png` | `node scripts/render-icon.mjs` renders the SVG; the PNG ships in every host package | — | — |
 

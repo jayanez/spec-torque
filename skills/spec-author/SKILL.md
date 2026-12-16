@@ -24,6 +24,6 @@ Example (ES, existing feature): «Redacta la lista de espera sobre `specs/012-re
 ## Planning context
 
 When an installed SpecTorque 0.5+ workspace is available, consult
-`spectorque roadmap --json` or `spectorque_status` with the roadmap view
-for the selected scope. Preserve native identifiers and milestones. Ask the
+`spectorque roadmap --json`, or `spectorque_status` with the roadmap view
+where the full SpecTorque MCP server is connected, for the selected scope. Preserve native identifiers and milestones. Ask the
 author about missing prerequisites and leave unknown ordering open.

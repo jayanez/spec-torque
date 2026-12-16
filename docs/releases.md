@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.5.0 is the current **stable** release. npm dist-tag `latest` points to 0.5.0; the GitHub release, the VS Code Marketplace listing and the Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.5.1 is the current **stable** release. npm dist-tag `latest` points to 0.5.1; the GitHub release, the VS Code Marketplace listing and the Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.5.0](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0), [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -19,7 +19,7 @@ The Claude Code and Codex catalogs pin their npm package versions. Update those 
 
 ### Install an exact npm version
 
-For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. `npx -y spectorque@0.5.0 mcp` selects 0.5.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. `npx -y spectorque@0.5.1 mcp` selects 0.5.1 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 
@@ -52,12 +52,7 @@ The basic workbench runs with Node.js 22.20+ and npm dependencies. Acquire the f
 
 **Channels.** npm can publish a candidate under `next` and promote that same package version to `latest` without republishing. Follow the [pilot gates](pilot-operations.md#stable-candidate-gate) and the [npm promotion workflow](../.github/workflows/promote-npm.yml). Moving an npm tag does not change the GitHub or editor marketplace listings; the VS Code Marketplace needs a new version number for a stable listing of the same code.
 
-**Release steps.**
-
-1. Change the root version and run `npm run version:sync` when development of the version starts. In the release commit, date its changelog section (`## <version> — <YYYY-MM-DD>`, with the engine and rubric versions), update the catalog descriptions and run `npm run version:sync` again: the catalogs and `CITATION.cff` then name the new version and date.
-2. Merge through review with `npm run check` green.
-3. The maintainer tags `v<version>` on the merged commit. The tag, publication and issue closure each need maintainer authorization.
-4. [`release.yml`](../.github/workflows/release.yml) checks that the tag matches the version, builds every package, archive and the VSIX, writes `SHA256SUMS`, publishes to npm with provenance, publishes the VSIX to both editor registries (Open VSX in a separate job that does not block the GitHub release), publishes `server.json` to the MCP Registry and creates the GitHub release. A manual run is a dry run by default. From 0.4.0 a pushed tag publishes the stable channel (`latest`) in one run; a pilot candidate on `next` is a manual run with `channel` `next` on its release branch, without a tag ([publishing](publishing.md#each-later-release)). Account setup is in [publishing](publishing.md).
+**Releasing.** The [release runbook](release-runbook.md) is the procedure: phases, commands, owner touchpoints and recovery. In short, a reviewed pull request into `develop` first sets the root version, runs `npm run version:sync`, opens the changelog section `## <version> — Unreleased` (with the engine and rubric versions) and renames the README "What's new" section to the new version. Then `npm run release:prepare -- <version>` opens `release/v<version>`, dates that section with the candidate freeze date and opens the tracking issue. The owner merges the release pull request into `main`, and `release-tag.yml` tags the merge commit. A pushed `v*` tag makes [`release.yml`](../.github/workflows/release.yml) publish the stable channel after one approval of the `release` environment. A manual run of `release.yml` is a dry run by default and needs no approval. A pilot candidate on `next` is a manual run with `channel` `next` on its release branch, without a tag. Account setup is in [publishing](publishing.md).
 
 For Codex upgrades, regenerate the project MCP block and workbench environment action so they use the new installed path. [Codex update and removal](../integrations/codex/README.md#update-and-remove)
 
@@ -85,11 +80,11 @@ Drift is informational and never fails the run. The sweep lists these codes in t
 - `vscode-no-stable-listing`, `vscode-stable-differs-from-npm`, `vscode-extension-absent` and `vscode-versions-truncated`: every Marketplace version is a pre-release, the stable one lags npm, the extension is not listed, or the gallery truncated the version list.
 - `openvsx-extension-absent`, `openvsx-newest-is-prerelease`, `openvsx-latest-differs-from-npm` and `openvsx-namespace-unverified`. Open VSX answers with the newest version, pre-releases included, so a pre-release newest version means a stable listing is not confirmed, not that none exists.
 
-Other channels are compared with the npm `latest` of `spectorque`. A scheduled workflow stops after 60 days without repository activity; start it again from the Actions tab if that happens. Run the sweep after each release to confirm it landed on every channel. The sweep sees only public listings: it cannot tell whether a trusted publisher is registered or whether an environment approval is pending.
+Other channels are compared with the npm `latest` of `spectorque`. A scheduled workflow stops after 60 days without repository activity; start it again from the Actions tab if that happens. `post-release.yml` checks publication after each release with `npm run release:verify-published`; the sweep keeps watching afterwards. The sweep sees only public listings: it cannot tell whether a trusted publisher is registered or whether an environment approval is pending.
 
 ## Build a candidate
 
-Use two independently checked out copies of the exact commit, with LF source checkout (`core.autocrlf=false`), Node 22.20.0, npm 10.9.3 and the committed lockfile. Use a fresh absolute output directory outside both repositories.
+`release-candidate.yml` builds every candidate twice and compares the digests ([runbook](release-runbook.md#2-candidate)). To reproduce a build locally, use two independently checked out copies of the exact commit, with LF source checkout (`core.autocrlf=false`), Node 22.20.0, npm 10.9.3 and the committed lockfile. Use a fresh absolute output directory outside both repositories.
 
 ```sh
 npm ci --ignore-scripts
@@ -123,4 +118,4 @@ npm run package:pilot -- "$OUT" "$DEMO_OUT"
 
 The assembly command checks the recorded TGZ digest, adds the installer digests to the demo manifest, packages the reviewed demo file list and computes `SHA256SUMS`. Video and report creation times may vary between recordings. The manifest records the source SHA and the reproducible report and source checks.
 
-Run the installed workbench browser suite, host-specific terminal qualifiers and the Desktop walkthrough as described in [qualification](qualification.md) and [integrations](integrations.md). Record the commit, artifact digest, exact client, OS and architecture, Node, fixture, result and evidence location for each advertised route. Keep CI, browser, installed client, manual accessibility and participant observations separate. A release requires approval of the exact candidate and its public assets.
+Run the installed workbench browser suite, host-specific terminal qualifiers and the Desktop walkthrough as described in [qualification](qualification.md) and [integrations](integrations.md). Record the commit, artifact digest, exact client, OS and architecture, Node, fixture, result and evidence location for each advertised route. Keep CI, browser, installed client, manual accessibility and participant observations separate. A release requires approval of the exact candidate and its public assets ([runbook](release-runbook.md#4-approve)).

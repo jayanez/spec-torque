@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1 — 2026-12-15
+
+Product version 0.5.1, engine 0.1.37, rubric `epic-heuristic-2`. Maintenance release: the packages behave as in 0.5.0 (no runtime code change). Highlights: a refreshed project website and a nearly unattended, agent-neutral release process.
+
+- The [website](https://jayanez.github.io/spec-torque/) adds a status and planning section, the logos of the supported hosts and a screenshot gallery with keyboard-operable vertical tabs that shows every capture without JavaScript. The README and the planning guides show the Status and planning capture.
+- New [release runbook](docs/release-runbook.md): seven phases (`prepare`, `candidate`, `qualify`, `approve`, `publish`, `verify`, `follow-up`), their stop points and recovery, written for any operator, person or agent. State lives in the tracking issue `release: vX.Y.Z` and in workflow runs.
+- New release scripts: `release:prepare`, `release:readiness`, `release:delta`, `release:qualification-plan`, `release:verify-published` and `release:status`. The qualification plan maps changed files to surfaces in `qualification/surfaces.json` and asks for an interactive row only when a surface's shipped files change.
+- New workflows: `release-candidate.yml` (two independent builds compared byte for byte, delta, readiness and the planned `qualify-*` runs), `release-tag.yml` (tags the merge of `release/v<version>` into `main`), `post-release.yml` (checks every channel and opens the `main` to `develop` pull request), `ci-rerun-cancelled.yml` and `listing-reminders.yml`. A manual `release.yml` run defaults to a dry run, which needs no environment approval.
+- Listings match what 0.5.0 offers: the Claude Code descriptions, the MCP Registry entry (`server.json`), the Codex manifest and the Codex, VS Code and OpenCode READMEs name the status, roadmap and impact reports and where each host shows them. The skills say that `spectorque_status` needs the full SpecTorque MCP server and offer the `spectorque` CLI otherwise. GitHub release notes now link to files at the tag.
+- New 0.5.1 listing videos, recorded by `npm run docs:capture -- --only workbench-video,pi-video`: the workbench review followed by the status and roadmap reports, and the Pi review in Pi 1.10.0 (`pi.video`). They replace the 0.3.2 recordings.
+
 ## 0.5.0 — 2026-12-15
 
 Product version 0.5.0, engine 0.1.37, rubric `epic-heuristic-2`. Stable release on every channel (npm `latest`, VS Code Marketplace, Open VSX, MCP Registry, GitHub release). Highlights: status, roadmap and impact planning reports (CLI, `spectorque_status` over MCP and the workbench) and the local Spec Kit extension package. The engine, its findings and the rubric are unchanged from 0.4.0.

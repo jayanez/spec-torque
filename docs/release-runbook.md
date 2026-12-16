@@ -1,0 +1,180 @@
+# Release runbook
+
+This runbook is the single procedure for releasing SpecTorque. Any operator can follow it, whether a person or an automated agent. It uses only `git`, `gh`, `npm run` and GitHub. It depends on no particular assistant, chat session or local note. Versioning rules are in [releases](releases.md#versioning-and-releases), and account and registry setup is in [publishing](publishing.md#one-time-setup).
+
+**Resumen en español.** Una versión avanza por siete fases: `prepare`, `candidate`, `qualify`, `approve`, `publish`, `verify` y `follow-up`. El estado vive en la incidencia de seguimiento `release: vX.Y.Z` (etiqueta `release`), que abre `release:prepare`, y en los workflows y sus artefactos, nunca en la sesión de un agente; `npm run release:status -- <versión>` indica la fase actual y la siguiente acción. Antes de cortar, una PR a `develop` sube la versión, ejecuta `npm run version:sync`, abre la sección `## <versión> — Unreleased` del CHANGELOG y renombra «What's new» del README. El responsable interviene solo en cuatro puntos: ejecutar o pedir `release:prepare`, las filas de cualificación interactiva (quien las realiza las marca en el cuerpo de la incidencia), fusionar la PR `release/v<versión>` en `main` y aprobar una vez el entorno `release` en la ejecución de la etiqueta. Los workflows `qualify-*` los lanza `release-candidate.yml`, no los operadores. La etiqueta, la verificación de la publicación, la PR de `main` a `develop` y el cierre de la incidencia (cuando esa PR se fusiona) son automáticos desde el 15 de diciembre de 2026. Ningún operador fusiona en `main`, aprueba entornos ni cierra incidencias fuera de lo que este documento automatiza.
+
+## Owner decisions
+
+The owner recorded these decisions on 2026-12-15, after the 0.5.0 release:
+
+- **Automatic tag.** `release-tag.yml` creates and pushes `v<version>` on the merge commit when the `release/v<version>` pull request merges into `main`. Nobody tags by hand.
+- **Automatic follow-up and closure.** `post-release.yml` runs after the tag run of `release.yml`, whether it succeeded or failed. After a successful run it verifies every channel, opens the `main` → `develop` pull request with auto-merge enabled, and the tracking issue is closed when that pull request merges. After a failed run, or when a check fails, it labels the issue `release-blocked` and leaves it open.
+- **Freeze date.** The CHANGELOG date of a release is the candidate freeze date, set by `release:prepare`. Publication requires only that the date is not in the future, so a release merged a few days after the freeze is not re-dated.
+- **Cancelled jobs.** `ci-rerun-cancelled.yml` re-runs the failed jobs of a run that GitHub cancelled, for example a macOS job with no hosted runner, at most twice.
+
+## Operator contract
+
+- **State.** Release state lives in the tracking issue `release: vX.Y.Z` (label `release`), which `release:prepare` opens, and in workflow runs and their artifacts. It never lives in an agent session, a scratch directory or a private note. An operator who stops mid-release leaves nothing that the next operator needs to recover.
+- **Where am I.** `npm run release:status -- <version>` reads the branch, pull requests, tag, workflow runs and tracking issue. It prints the current phase and the next action. Run it before acting and after every step. It exits with an error when `gh` fails for any reason other than a missing object, so a network or authentication failure is never reported as "not started".
+- **Never without the owner.** Operators never merge into `main`, approve a GitHub environment, close an issue, move an npm dist-tag or push a `v*` tag. The only exceptions are the steps that this runbook assigns to a workflow.
+- **Identity.** Commits and pull requests follow [`AGENTS.md`](../AGENTS.md): the owner's identity, `jayanez <7823750+jayanez@users.noreply.github.com>`, and no assistant attribution.
+- **Independent review.** Every pull request into `develop`, `main` or a release branch needs an [independent review](#independent-review) of its exact head commit before it merges.
+
+### Owner touchpoints
+
+The owner acts at exactly four points:
+
+1. Run `release:prepare`, or ask an operator to run it.
+2. Perform the interactive qualification rows that the tracking issue lists, and tick each one in the issue body.
+3. Merge the `release/v<version>` pull request into `main`.
+4. Approve the `release` environment once, on the tag run of `release.yml`.
+
+Everything else is either automated or an operator step.
+
+## Commands
+
+The scripts live in `scripts/release/` and print a human-readable report. A non-zero exit code means the step is not satisfied. The scripts that accept `--json` print one machine-readable object instead; the usage line of each command below shows whether it does.
+
+| Command | Purpose |
+|---|---|
+| `npm run release:prepare -- <version> [--date YYYY-MM-DD] [--no-push] [--resume]` | Run on an up-to-date `develop`. Creates `release/v<version>`, sets the root version if needed, dates the `## <version> — Unreleased` CHANGELOG section with the freeze date (today unless `--date` is given), runs the version sync and `release:readiness`, and commits. It then pushes the branch and opens the pull request into `main` and the tracking issue `release: v<version>` (label `release`), whose `## Qualification` section lists the interactive rows as `- [ ]` items. Any failure before the commit removes the branch and returns to `develop`. A failure while pushing or opening the issue or pull request is resumed with `--resume` on the release branch. `--no-push` stops after the commit. |
+| `npm run release:readiness -- [--json] [--base <ref>]` | Checks the checked-out tree. Errors: README "What's new in `<version>`", CHANGELOG section dated with a freeze date not later than today (in UTC+14), released catalogs, version copies and pinned images that exist. Warnings: a compatibility row for the version, pinned images that are current (including pins to removed files) and fresh documentation captures. It does not check `site/`. On `develop` before the cut, `changelog-dated` and `released-catalogs` fail by design; `release:prepare` runs readiness itself on the release branch. |
+| `npm run release:delta -- <baseDir> <headDir> [--allow-runtime] [--json]` | Compares two directories of packed release artifacts (`.tgz`, `.zip`, `.vsix`) file by file. Only notices, READMEs, CHANGELOGs, files under `docs/` and images count as non-runtime; every other changed file, including manifests and skill Markdown, is runtime. A runtime change fails unless `--allow-runtime` is passed. A directory that holds two builds of the same artifact is refused. |
+| `npm run release:qualification-plan -- <baseRef> [--json]` | Reads `qualification/surfaces.json` and lists the qualification that the changes since `<baseRef>` require: the automated `qualify-*` workflows, the interactive rows, and any changed files that no surface covers ("unmatched"). |
+| `npm run release:verify-published -- <version> [--write-measurements] [--json]` | Checks every GitHub release asset against `SHA256SUMS` (an empty `SHA256SUMS` or an unlisted asset fails) and the `latest` dist-tag and tarball integrity of the five npm packages. Open VSX, the VS Code Marketplace and the MCP Registry are checked for a stable listing of the version, not byte for byte. It does not read the Claude or Codex catalogs. `--write-measurements` records each surface's publication time in the [listing measurements](listing-search-measurements.md). |
+| `npm run release:status -- <version> [--json]` | Prints the current phase (`prepare`, `candidate`, `qualify`, `approve`, `publish`, `verify` or `follow-up`) and the next action. |
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `release-candidate.yml` | Push to `release/**` | Checks that the branch is `release/v<package.json version>`. Builds twice and compares both `SHA256SUMS`, compares the build with the last tag (informational, with `--allow-runtime`), runs readiness and the qualification plan, and dispatches the planned `qualify-*` workflows itself. Comments the results, including failures, on the tracking issue. Uses no environment. |
+| [`release.yml`](../.github/workflows/release.yml) | Manual run (dry run) or `v*` tag | A dry run builds and validates without publishing, without the `release` environment and without comparing digests. A tag run requires the tagged commit to be on `main` and publishes every channel after one approval of the `release` environment. |
+| `release-tag.yml` | Push to `main`, or manual run with `dry_run` and `sha` | Creates and pushes `v<version>` on the merge commit when all hold: it merges a same-repository pull request from `release/v<version>`, the tag does not exist, the CHANGELOG section is dated, the newest completed `release-candidate.yml` run succeeded on a commit with the same tree, and every planned `qualify-*` run succeeded. Comments the outcome on the tracking issue. |
+| `post-release.yml` | Tag run of `release.yml` completed, whether it succeeded or failed; or manual run with `version` | After a failed run, labels the issue `release-blocked` with the failed jobs and opens no forward-port. Otherwise it verifies publication, sweeps the channels, installs from them, opens or reuses the `main` → `develop` pull request and enables auto-merge. It comments a table of job results with its run URL on the tracking issue. |
+| `ci-rerun-cancelled.yml` | Cancelled run on `release/**`, `main` or `chore/forward-port-*` | Re-runs the failed jobs of a cancelled same-repository run that is not a pull request run, at most twice, then comments on the tracking issue. |
+| `listing-reminders.yml` | Schedule | Opens the separate issues `listing measurements +7d v<version>` and `listing measurements +30d v<version>` when those measurements fall due. |
+
+`release-tag.yml`, `post-release.yml` and `ci-rerun-cancelled.yml` use the release GitHub App, whose credentials exist only in jobs that use the `release-automation` environment ([publishing](publishing.md#one-time-setup)).
+
+## Phases
+
+The phases run in order. `release:status` names the current one.
+
+```text
+prepare → candidate → qualify → approve → publish → verify → follow-up
+```
+
+### 1. prepare
+
+- **Trigger.** The owner decides to release `develop` as `<version>`.
+- **Prerequisites.** Finish every documentation change before cutting the candidate. In 0.5.0, each late documentation change forced a new candidate. On `develop`, through one reviewed pull request with `npm run check` green:
+  - Set the root version to `<version>` and run `npm run version:sync`.
+  - Open the CHANGELOG section `## <version> — Unreleased` at the top. `release:prepare` dates it later.
+  - Rename and rewrite the README section to `## What's new in <version>` (plain text, no backticks) and update the README navigation link to its anchor. Keep only the latest section. `tests/docs.test.ts` requires exactly one "What's new" heading, naming the product version, and the newest CHANGELOG section to name the product version, so these three changes belong in the same pull request.
+  - Regenerate the documentation captures with `npm run docs:capture`. Pin the README and host README image URLs to a commit that contains them.
+  - Align the `site/` copy, `pi.image` in `integrations/pi/package.json`, the [listing kit](listing-kit.md) and the [compatibility](compatibility.md) rows for the new version.
+- **Commands.**
+
+  ```sh
+  git fetch origin --tags
+  git switch develop
+  git merge --ff-only origin/develop
+  npm ci --ignore-scripts
+  npm run release:prepare -- <version>
+  npm run release:status -- <version>
+  ```
+
+  Do not run `release:readiness` on `develop` as a gate: before the cut its `changelog-dated` and `released-catalogs` errors are expected. `release:prepare` runs it on the release branch and stops before committing if any error remains.
+- **Automated.** `release:prepare` creates the branch, version, CHANGELOG date, tracking issue and pull request into `main`.
+- **Evidence.** The tracking issue body, with its `## Qualification` rows.
+- **Exit.** `release/v<version>` exists, its pull request into `main` is open and the tracking issue is open with label `release`.
+- **Stop point.** Only the owner starts a release. Operators do not run `release:prepare` without the owner's request. If it fails after the commit, fix the cause and run `npm run release:prepare -- <version> --resume` on the release branch.
+
+### 2. candidate
+
+- **Trigger.** Any push to `release/v<version>`.
+- **Commands.** None. Watch the run: `gh run list --workflow release-candidate.yml --branch release/v<version>`.
+- **Automated.** `release-candidate.yml` checks the branch name against the version, builds the candidate twice and compares both `SHA256SUMS`. It compares the build with the last `v*` tag using `release:delta --allow-runtime`, which is informational, and runs `release:readiness` and `release:qualification-plan`. It dispatches the planned `qualify-*` workflows on the branch and comments the results on the tracking issue, including any failure.
+- **Evidence.** The candidate comment on the tracking issue and the run artifacts (`SHA256SUMS`, delta report, qualification plan).
+- **Exit.** Both builds are identical, readiness passes and the delta contains only expected changes. A runtime change must come from a pull request that was reviewed for it.
+- **Stop point.** Operators fix a failing candidate only through pull requests into the release branch. They never force-push it.
+
+### 3. qualify
+
+- **Trigger.** A green candidate comment.
+- **Commands.** None for the automated rows: `release-candidate.yml` already dispatched the planned `qualify-*` workflows. Do not dispatch them again by hand. To see the plan locally:
+
+  ```sh
+  npm run release:qualification-plan -- v<previous>
+  ```
+
+- **Automated.** The `qualify-*` workflows that the candidate run dispatched. `release-tag.yml` later requires every planned run to have succeeded. Rows that need a real installed client with a person present are listed as interactive rows in the `## Qualification` section of the tracking issue.
+- **Evidence.** For each interactive row, a comment on the tracking issue with the candidate SHA, artifact digest, client version, operating system, architecture, result and evidence link, recorded as described in [qualification](qualification.md) and [compatibility](compatibility.md). Whoever performed the row then edits the issue body and ticks its `- [ ]` box. `release:status` stays in `qualify` while any box in that section is unticked; checkboxes elsewhere in the issue do not count.
+- **Exit.** Every planned `qualify-*` run succeeded and every interactive row is ticked for the exact candidate SHA.
+- **Stop point.** Interactive rows belong to the owner. Operators never tick a row they did not perform, nor from an automated or mocked run.
+
+### 4. approve
+
+- **Trigger.** Qualification complete.
+- **Commands.** Optionally, run a dry run of `release.yml` on the candidate with the stable channel. The `channel` input defaults to `next`, which builds a pre-release VSIX whose digest differs from the stable build, so pass `channel=latest`. No environment approval is needed:
+
+  ```sh
+  gh workflow run release.yml --ref release/v<version> -f channel=latest -f dry_run=true
+  ```
+
+  The dry run does not compare digests. Comparing its `SHA256SUMS` with the candidate comment is a manual check, if wanted.
+
+  Request an [independent review](#independent-review) of the head commit of the release pull request, and put the report in the pull request.
+- **Automated.** None beyond the checks of the release pull request.
+- **Evidence.** The review report in the release pull request, and the dry run link if one was run.
+- **Exit.** The release pull request has green checks and an independent review of its head commit.
+- **Stop point.** The owner merges the release pull request into `main`. Operators never merge it.
+
+### 5. publish
+
+- **Trigger.** The owner merges `release/v<version>` into `main`.
+- **Commands.** None. Watch the runs: `gh run list --workflow release-tag.yml` and `gh run list --workflow release.yml`. If `release-tag.yml` refused to tag, its comment on the tracking issue names the condition; `gh workflow run release-tag.yml -f dry_run=true -f sha=<merge-sha>` repeats the decision without tagging.
+- **Automated.** `release-tag.yml` tags the merge commit `v<version>` and comments on the tracking issue. The tag starts `release.yml`, which waits for one approval of the `release` environment. It then publishes npm `latest`, the VS Code Marketplace, Open VSX, the MCP Registry and the GitHub release.
+- **Evidence.** The tag comment on the tracking issue and the `release.yml` run.
+- **Exit.** Every `release.yml` job succeeded.
+- **Stop point.** The owner approves the `release` environment. If a job fails, `release:status` reports the failed run, and `post-release.yml` labels the tracking issue `release-blocked` with the failed jobs and opens no forward-port. Follow [recovery](#recovery) before re-running anything.
+
+### 6. verify
+
+- **Trigger.** The tag run of `release.yml` completed successfully.
+- **Commands.** None while automation is green. To repeat the check by hand:
+
+  ```sh
+  npm run release:verify-published -- <version>
+  ```
+
+- **Automated.** `post-release.yml` runs `release:verify-published -- <version> --write-measurements`, sweeps the channels and installs the version from them. It then opens, or reuses, the `main` → `develop` forward-port pull request and enables auto-merge with the head commit pinned. The forward-port contains `main` plus one extra commit with the publication measurements; reviewers should expect that commit, and every other commit was reviewed in the release pull request. The tracking issue is closed when the forward-port merges. `post-release.yml` comments a table of job results with its run URL on the tracking issue.
+- **Evidence.** That comment, the forward-port pull request and the closed tracking issue.
+- **Exit.** Every channel serves `<version>`, the forward-port has merged and the tracking issue is closed. Otherwise the issue is labelled `release-blocked`.
+- **Stop point.** Operators do not edit registry listings or dist-tags by hand, close the tracking issue or disable auto-merge to finish faster. Each fix follows [recovery](#recovery).
+
+### 7. follow-up
+
+- **Trigger.** The tracking issue is closed and the GitHub release exists. `release:status` reports `follow-up`, the last phase.
+- **Commands.** None.
+- **Automated.** `listing-reminders.yml` opens the separate issues `listing measurements +7d v<version>` and `listing measurements +30d v<version>` when each measurement falls due.
+- **Evidence.** Those issues, closed with their measurements.
+- **Exit.** Both listing measurements are recorded.
+- **Stop point.** None.
+
+## Independent review
+
+A review is independent when the reviewer is not the author: another person, or a different model or agent from the one that wrote the change. It covers the exact head commit of the pull request and checks correctness, security, integration contracts and scientific claims, as [contributing](../CONTRIBUTING.md) requires. The report goes into the pull request, either in the body or as a review. It names the reviewer, the commit reviewed, the findings and how each finding was resolved. A new commit needs a new review of the change it adds. No specific reviewer, model or tool is required.
+
+## Recovery
+
+| Situation | Action |
+|---|---|
+| A job was cancelled | `ci-rerun-cancelled.yml` re-runs the failed jobs at most twice and comments on the tracking issue when the reruns are exhausted. Then ask the owner before re-running it again with `gh run rerun <run-id> --failed`. A cancellation is not a test failure. Never merge with a cancelled required check. |
+| `release.yml` failed | `post-release.yml` has labelled the tracking issue `release-blocked` with the failed jobs. Re-run only the failed jobs (`gh run rerun <run-id> --failed`). Never re-run a successful `mcp-registry` job: the registry rejects a second publication of the same version. npm and the editor registries skip versions that are already published. |
+| The `openvsx` job failed | The other channels still publish, because the GitHub release does not wait for Open VSX. Download `spectorque-<version>.vsix` from the GitHub release and have the owner upload it at [open-vsx.org/publish](https://open-vsx.org/publish). See [publishing](publishing.md#directories-and-galleries). Record the manual upload on the tracking issue. |
+| A candidate breaks during qualification | Fix the defect on `develop` with a regression test and review. Merge it into `release/v<version>` through a pull request. `release-candidate.yml` then builds a new candidate and dispatches the qualification that the new plan requires. Keep the CHANGELOG freeze date unless the owner moves it. |
+| The forward-port waits for a required review | If the `develop` ruleset requires an approving review, someone other than the release App approves the forward-port after confirming that it contains only the release pull request's commits and the measurements commit. It then merges on its own when checks pass. If the tracking issue is still open after it merges, re-run post-release: `gh workflow run post-release.yml -f version=<version>`. |
+| npm `latest` must go back to the previous version | Ask the owner. [Promote npm packages](../.github/workflows/promote-npm.yml) cannot roll back: it moves `latest` only to the version under `next` and refuses a version older than the current `latest`. The owner either publishes a fixed patch release through this runbook, or moves `latest` back by hand on all five packages (`npm dist-tag add <package>@<previous> latest`) and records it on the tracking issue. Editor marketplaces need a new version number in either case. |
+| Claude or Codex installs give the old version | The Claude and Codex catalogs are read from the default branch, `develop`. They pin the new version only after the `main` → `develop` forward-port merges. Check the forward-port pull request from `post-release.yml`. If its checks failed, fix them through review. Do not edit `develop` directly. |
+| Any other failed check | `post-release.yml` labels the tracking issue `release-blocked`. Record the cause on the issue and ask the owner before acting. |

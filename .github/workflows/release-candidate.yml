@@ -1,0 +1,191 @@
+name: release candidate
+# Qualifies every push to a release/** branch without any approval: two independent clean builds must
+# produce identical SHA256SUMS; the build is compared with the assets of the latest v* GitHub release;
+# readiness and the qualification plan are computed against that tag; the planned qualify-* workflows are
+# dispatched on the branch; and a summary is commented on the open tracking issue `release: v<version>`.
+# The first job refuses any branch other than release/v<package.json version> before the builds start; a
+# failure of any job is reported on the tracking issue by its own job. The qualification plan is uploaded as the
+# artifact `qualification-plan`, which release-tag.yml reads to require each dispatched qualify-* workflow.
+# No environment and no publishing: release-tag.yml later requires the newest run of this workflow to have
+# succeeded on a commit with the same tree as the merge into main.
+on:
+  push:
+    branches: ['release/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  branch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Require the branch release/v<package.json version>
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" != branch || "$GITHUB_REF_NAME" != "release/v$version" ]]; then
+            echo "release-candidate.yml qualifies release/v$version (the package.json version), not $GITHUB_REF_NAME" >&2; exit 1
+          fi
+          echo "Qualifying $GITHUB_REF_NAME"
+
+  build-a:
+    needs: branch
+    uses: ./.github/workflows/release-build.yml
+    with:
+      artifact: candidate-a
+  build-b:
+    needs: branch
+    uses: ./.github/workflows/release-build.yml
+    with:
+      artifact: candidate-b
+
+  compare:
+    needs: [branch, build-a, build-b]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write # dispatch the planned qualify-* workflows
+      issues: write # comment on the tracking issue
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.branch.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # tags and history for the qualification plan
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: candidate-a
+          path: candidate-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: candidate-b
+          path: candidate-b
+      - name: Require identical SHA256SUMS from both builds
+        run: diff -u candidate-a/SHA256SUMS candidate-b/SHA256SUMS
+      - name: Download the assets of the latest release
+        id: base
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(git tag --list 'v*' --sort=-version:refname | { grep -Ev -- '-|^v'"${VERSION//./\\.}"'$' || true; } | head -1)"
+          if [[ -z "$tag" ]]; then echo 'No earlier v* tag to compare with' >&2; exit 1; fi
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir base
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # Runtime changes against the previous release are expected in a release, so they are reported in the
+      # delta table rather than failing the candidate; a failure of the script itself still fails the job.
+      - name: Delta against the latest release
+        shell: bash # pipefail: a failing delta must not be hidden by tee
+        run: npm run --silent release:delta -- base candidate-a --allow-runtime | tee "$RUNNER_TEMP/delta.md"
+      - name: Release readiness
+        id: readiness
+        shell: bash
+        run: |
+          set -uo pipefail
+          status=0
+          npm run --silent release:readiness -- --json > "$RUNNER_TEMP/readiness.json" || status=$?
+          cat "$RUNNER_TEMP/readiness.json"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Qualification plan
+        env:
+          BASE: ${{ steps.base.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qualification-plan"
+          npm run --silent release:qualification-plan -- "$BASE" --json > "$RUNNER_TEMP/qualification-plan/plan.json"
+          cat "$RUNNER_TEMP/qualification-plan/plan.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qualification-plan # read by release-tag.yml
+          path: ${{ runner.temp }}/qualification-plan/plan.json
+          if-no-files-found: error
+      - name: Dispatch the planned qualify-* workflows on the branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in $(jq -r '.workflows[]' "$RUNNER_TEMP/qualification-plan/plan.json"); do
+            if [[ ! "$workflow" =~ ^qualify-[a-z0-9-]+\.yml$ || ! -f ".github/workflows/$workflow" ]]; then
+              echo "The plan names an unknown workflow: $workflow" >&2; exit 1
+            fi
+            gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+            echo "Dispatched $workflow on $GITHUB_REF_NAME"
+          done
+      - name: Write the candidate summary
+        shell: node {0}
+        env:
+          BASE: ${{ steps.base.outputs.tag }}
+          READINESS_STATUS: ${{ steps.readiness.outputs.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          const { readFileSync, writeFileSync, appendFileSync } = require('node:fs');
+          const temp = process.env.RUNNER_TEMP, env = process.env;
+          const plan = JSON.parse(readFileSync(`${temp}/qualification-plan/plan.json`, 'utf8'));
+          const fence = text => '```\n' + text.trim() + '\n```';
+          const body = [
+            `### Candidate ${env.VERSION} at \`${env.GITHUB_SHA}\` (${env.GITHUB_REF_NAME})`,
+            '', `Run: ${env.RUN_URL}. Two independent builds produced identical SHA256SUMS:`, '',
+            fence(readFileSync('candidate-a/SHA256SUMS', 'utf8')), '',
+            `#### Delta against ${env.BASE}`, '', readFileSync(`${temp}/delta.md`, 'utf8').trim() || 'No differences.', '',
+            `#### Readiness: ${env.READINESS_STATUS === '0' ? 'ready' : `not ready (exit ${env.READINESS_STATUS})`}`, '',
+            '```json', readFileSync(`${temp}/readiness.json`, 'utf8').trim(), '```', '',
+            `#### Qualification plan against ${env.BASE}`, '',
+            plan.workflows.length ? `Dispatched on \`${env.GITHUB_REF_NAME}\`: ${plan.workflows.map(w => `\`${w}\``).join(', ')}.` : 'No qualify-* workflow is affected.', '',
+            ...(plan.interactive.length ? ['Interactive qualification:', '', ...plan.interactive.map(row => `- [ ] ${row.id} — ${row.title}`)] : ['No interactive qualification is affected.']),
+            ...(plan.unmatched?.length ? ['', `Changed files no surface covers (qualify them by hand or map them in qualification/surfaces.json): ${plan.unmatched.map(f => `\`${f}\``).join(', ')}`] : []),
+          ].join('\n');
+          writeFileSync(`${temp}/summary.md`, body + '\n');
+          appendFileSync(env.GITHUB_STEP_SUMMARY, body + '\n');
+      - name: Comment on the tracking issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title |
+            jq -r --arg title "release: v$VERSION" '.[] | select(.title == $title) | .number' | head -1)"
+          if [[ -z "$issue" ]]; then echo "::warning::No open issue 'release: v$VERSION' with label release"; exit 0; fi
+          gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/summary.md"
+      - name: Fail when the candidate is not ready
+        if: steps.readiness.outputs.status != '0'
+        run: |
+          echo "release:readiness exited ${{ steps.readiness.outputs.status }}" >&2
+          exit 1
+
+  report-failure:
+    needs: [branch, build-a, build-b, compare]
+    if: failure() && startsWith(github.ref_name, 'release/') && needs.branch.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.branch.outputs.version }}
+      RESULTS: 'branch ${{ needs.branch.result }}, build-a ${{ needs.build-a.result }}, build-b ${{ needs.build-b.result }}, compare ${{ needs.compare.result }}'
+    steps:
+      - name: Report a failed candidate on the tracking issue
+        shell: bash
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label release --state open --limit 100 --json number,title |
+            jq -r --arg title "release: v$VERSION" '.[] | select(.title == $title) | .number' | head -1)"
+          if [[ -z "$issue" ]]; then echo "::warning::No open issue 'release: v$VERSION' with label release"; exit 0; fi
+          gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "Candidate \`$GITHUB_SHA\` on \`$GITHUB_REF_NAME\` failed its checks ($RESULTS): $RUN_URL"

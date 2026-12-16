@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spectorque",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Review specs for spec-driven development (SDD) in Codex Desktop. Use a model turn to open the inline viewer, then inspect source-line evidence and preview proposed changes with local analysis.",
   "author": {
     "name": "jayanez",
@@ -30,13 +30,14 @@
       "interface": {
         "displayName": "SpecTorque",
         "shortDescription": "Review specs before coding",
-        "longDescription": "Support spec-driven development (SDD) with SpecTorque. Use a model turn to open the SpecTorque viewer in Codex Desktop. Inspect source-line evidence and preview a change. The analysis engine runs locally. The workbench can open independently.",
+        "longDescription": "Support spec-driven development (SDD) with SpecTorque. Use a model turn to open the SpecTorque viewer in Codex Desktop. Inspect source-line evidence and preview a change. The analysis engine runs locally. The workbench can open independently and shows status, roadmap and impact reports.",
         "developerName": "jayanez",
         "category": "Developer Tools",
         "capabilities": [
           "Review specifications",
           "Open the inline viewer",
-          "Preview changes"
+          "Preview changes",
+          "Open status, roadmap and impact reports in the workbench"
         ],
         "websiteURL": "https://github.com/jayanez/spec-torque",
         "supportURL": "https://github.com/jayanez/spec-torque/issues",
@@ -54,7 +55,7 @@
         "translations": {
           "es-ES": {
             "subtitle": "Revisa specs antes del código",
-            "description": "Vincula un árbol de trabajo de confianza y usa un turno de modelo para abrir el visor integrado de SpecTorque en Codex Desktop. Consulta los hallazgos del análisis local con la línea de origen y previsualiza cambios en su contexto. El motor se ejecuta en local y el banco de trabajo también puede abrirse por separado."
+            "description": "Vincula un árbol de trabajo de confianza y usa un turno de modelo para abrir el visor integrado de SpecTorque en Codex Desktop. Consulta los hallazgos del análisis local con la línea de origen y previsualiza cambios en su contexto. El motor se ejecuta en local y el banco de trabajo también puede abrirse por separado, con informes de estado, hoja de ruta e impacto."
           }
         }
       }

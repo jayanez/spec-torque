@@ -10,4 +10,4 @@ Canonical documentation is English; Spanish guides and original EN/ES examples a
 
 Product, engine and rubric versions follow the [versioning policy](docs/releases.md#versioning-and-releases): change the root version and run `npm run version:sync`; bump `ENGINE_VERSION` for any rule change that can alter findings. `npm run docs:capture` regenerates documentation screenshots.
 
-Before merging, obtain an independent review of correctness, security, integration contracts and scientific claims. Release evidence must identify platform and client version.
+Before merging, obtain an independent review of the exact head commit: a reviewer other than the author (another person, or a different model or agent from the one that wrote the change) checks correctness, security, integration contracts and scientific claims, and the report goes into the pull request. Release evidence must identify platform and client version. Releases follow the [release runbook](docs/release-runbook.md).

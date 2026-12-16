@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { ENGINE_VERSION, RUBRIC_VERSION, reachableTotal } from '../src/core/analyze.js';
@@ -13,7 +14,7 @@ const CURRENT = ['README.md', 'docs/releases.md', 'docs/integrations.md', 'docs/
 
 // GitHub heading anchors: lower case, punctuation dropped, spaces to hyphens.
 const slug = (heading: string) => heading.trim().toLowerCase().replace(/[`*_]/gu, '').replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /gu, '-');
-const anchors = (path: string) => new Set(readFileSync(path, 'utf8').split('\n').filter(l => /^#{1,6} /u.test(l)).map(l => slug(l.replace(/^#+ /u, ''))));
+const anchors = (path: string) => new Set(readFileSync(path, 'utf8').split(/\r?\n/u).filter(l => /^#{1,6} /u.test(l)).map(l => slug(l.replace(/^#+ /u, ''))));
 const withoutCode = (text: string) => text.replace(/```[\s\S]*?```/gu, '').replace(/`[^`\n]*`/gu, '');
 
 test('relative links and images in the documentation resolve', () => {
@@ -43,7 +44,7 @@ test('current install documentation names only the current product version', () 
 
 test('the publication line links the current GitHub release', () => {
   for (const [file, label] of [['README.md', 'Where it is published'], ['docs/es.md', 'Dónde está publicado']]) {
-    const line = readFileSync(file, 'utf8').split('\n').find(l => l.startsWith(`**${label}:**`));
+    const line = readFileSync(file, 'utf8').split(/\r?\n/u).find(l => l.startsWith(`**${label}:**`));
     assert.ok(line, `${file}: publication line`);
     assert.deepEqual([...line.matchAll(/releases\/tag\/v(\d+\.\d+\.\d+)/gu)].map(m => m[1]), [version], file);
   }
@@ -79,4 +80,34 @@ test('documented --min examples can pass: they are at or below the reachable max
     assert.ok(values.length, file);
     for (const value of values) assert.ok(value <= reachableTotal()!, `${file}: --min ${value}`);
   }
+});
+
+test("the README 'What's new' section names the product version", () => {
+  const headings = readFileSync('README.md', 'utf8').split(/\r?\n/u).filter(l => /^#{1,6} What's new in /u.test(l));
+  assert.deepEqual(headings.map(l => l.replace(/^#+ What's new in /u, '').trim()), [version], 'one What\'s new section, for the current product version');
+});
+
+// Listings and READMEs pin images to a commit; the URL breaks if that commit or path is not on GitHub.
+test('pinned raw.githubusercontent.com URLs name a local commit that contains the path', t => {
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  let shallow: string;
+  try { shallow = git('rev-parse', '--is-shallow-repository'); } catch { return t.skip('not a git checkout'); }
+  if (shallow === 'true') return t.skip('shallow clone: pinned commits are not available locally');
+  const files = [...markdown, ...['claude', 'codex', 'opencode', 'pi', 'vscode'].map(h => `integrations/${h}/package.json`).filter(f => existsSync(f))];
+  const missing: string[] = [];
+  let seen = 0;
+  for (const file of files) {
+    for (const line of readFileSync(file, 'utf8').split(/\r?\n/u)) {
+      for (const m of line.matchAll(/https:\/\/raw\.githubusercontent\.com\/jayanez\/spec-torque\/([^/\s]+)\/([^\s)"'<>?#]+)/gu)) {
+        seen++;
+        const [, ref, raw] = m;
+        const path = raw.replace(/[.,;:]+$/u, '');
+        if (!/^[0-9a-f]{40}$/u.test(ref)) { missing.push(`${file}: ${ref} is not a full commit SHA`); continue; }
+        try { git('cat-file', '-e', `${ref}^{commit}`); } catch { missing.push(`${file}: commit ${ref} not found`); continue; }
+        try { git('cat-file', '-e', `${ref}:${decodeURIComponent(path)}`); } catch { missing.push(`${file}: ${path} not in ${ref}`); }
+      }
+    }
+  }
+  assert.ok(seen > 0, 'expected pinned image URLs in the documentation');
+  assert.deepEqual(missing, []);
 });
