@@ -256,10 +256,14 @@ test('status names the phase and who acts next', () => {
 test('status reads the per-release directories issue in the follow-up phase', () => {
   const released = { version: '0.6.0', branch: true, pr: { state: 'MERGED', url: 'pr' }, candidate: null, tag: true, releaseRun: null, releaseWaiting: false, release: { url: 'x' }, postRelease: null, issue: { state: 'CLOSED', url: 'issue', body: '', labels: [] } };
   const withDirectories = (body: string | null | undefined) => phase({ ...released, directories: { number: 9, state: 'OPEN', url: 'https://example.test/9', title: 'directories: v0.6.0', body } });
-  assert.deepEqual(withDirectories('- [ ] Anthropic scan\n- [x] OpenAI upload\n  - [ ] Submit'), { phase: 'follow-up', who: 'Owner', next: '2 directory step(s) open in https://example.test/9.' });
-  assert.deepEqual(withDirectories('- [x] Anthropic scan\n- [x] OpenAI upload'), { phase: 'follow-up', who: 'Automation', next: 'Released; directory steps done.' });
+  assert.deepEqual(withDirectories('- [ ] Anthropic scan\n- [x] OpenAI upload\n  - [ ] Submit'), { phase: 'follow-up', who: 'Owner', next: '2 directory step(s) open in https://example.test/9. listing-reminders.yml opens the +7 and +30 day measurement issues.' });
+  assert.deepEqual(withDirectories('- [x] Anthropic scan\n- [x] OpenAI upload'), { phase: 'follow-up', who: 'Automation', next: 'Released; directory steps done. listing-reminders.yml opens the +7 and +30 day measurement issues.' });
+  // A closed issue is done whatever its boxes say.
+  const closed = phase({ ...released, directories: { number: 9, state: 'CLOSED', url: 'u', title: 'directories: v0.6.0', body: '- [ ] left open' } });
+  assert.deepEqual([closed.who, closed.next], ['Automation', 'Released; directory steps done. listing-reminders.yml opens the +7 and +30 day measurement issues.']);
+  assert.equal(directoryRows({ state: 'CLOSED', body: '- [ ] a' }), 0);
   assert.equal(withDirectories('- [x] a').phase, 'follow-up');
-  assert.match(withDirectories(null).next, /^Released; directory steps done\.$/u, 'an issue with no boxes has no open step');
+  assert.match(withDirectories(null).next, /^Released; directory steps done\./u, 'an issue with no boxes has no open step');
   // No issue (older releases, or post-release.yml has not opened it yet): the existing text stays.
   assert.match(phase({ ...released, directories: null }).next, /^Released\. listing-reminders\.yml opens the \+7 and \+30 day measurement issues\.$/u);
   assert.match(phase(released).next, /^Released\. listing-reminders/u);

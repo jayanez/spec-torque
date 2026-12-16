@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import {
   BLOCK_BYTES, BRANCH, HELD_BYTES, MAX_ENTRIES, buildDistribution, checkAnthropicLayout, checkAssetDigests, committedFiles, compareTrees,
-  OBSERVATION_COLUMNS, decide, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, type Result,
+  OBSERVATION_COLUMNS, checkRemoteUrl, decide, newerThan, openRepo, publishDistribution, redact, remoteStatus, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, type Result,
 } from '../scripts/release/directory-artifacts.mjs';
 
 const bytes = (text: string, size = 0) => new TextEncoder().encode(size ? text.repeat(Math.ceil(size / text.length)).slice(0, size) : text);
@@ -19,11 +20,14 @@ const entries = (extra: Record<string, Uint8Array> = {}) => ({
 });
 
 test('the layout check blocks what the portal rejects and only reports what holds a version for review', () => {
-  assert.deepEqual(checkAnthropicLayout(entries()), { blocking: [], held: [], files: 4 });
-  const clean = checkAnthropicLayout(entries({ 'dist/cli.js': bytes('x', HELD_BYTES + 1), 'dist/small.js': bytes('x', HELD_BYTES), 'assets/big.png': bytes('x', HELD_BYTES * 4), 'assets/font.woff2': bytes('x', HELD_BYTES * 2) }));
+  assert.deepEqual(checkAnthropicLayout(entries()), { blocking: [], holds: [], files: 4 });
+  const clean = checkAnthropicLayout(entries({ 'dist/cli.js': bytes('x', HELD_BYTES), 'dist/small.js': bytes('x', HELD_BYTES - 1), 'assets/big.png': bytes('x', HELD_BYTES * 4), 'assets/font.woff2': bytes('x', HELD_BYTES * 2) }));
   assert.deepEqual(clean.blocking, []);
-  assert.equal(clean.held.length, 1, 'only the non-media file over 256 KiB is held; exactly 256 KiB and images or fonts are not');
-  assert.match(clean.held[0], /^dist\/cli\.js: 256\.0 KiB/u);
+  assert.equal(clean.holds.length, 1, 'a non-media file of 256 KiB or more is held; one byte less, images and fonts are not');
+  assert.match(clean.holds[0], /^dist\/cli\.js: 256\.0 KiB/u);
+  for (const name of ['assets/icon.ico', 'assets/pic.bmp', 'assets/pic.avif']) {
+    assert.equal(checkAnthropicLayout(entries({ [name]: bytes('x', HELD_BYTES) })).holds.length, 1, `${name} is not treated as media`);
+  }
 
   for (const [name, extra] of [
     ['.DS_Store', { '.DS_Store': bytes('x') }],
@@ -37,11 +41,11 @@ test('the layout check blocks what the portal rejects and only reports what hold
     assert.equal(checkAnthropicLayout(entries(extra)).blocking.length, 1, name);
   }
   assert.equal(checkAnthropicLayout(entries({ 'dist/big.js': bytes('x', BLOCK_BYTES - 1) })).blocking.length, 0, 'just under 5 MiB is held, not blocked');
-  assert.equal(checkAnthropicLayout(entries({ 'dist/big.js': bytes('x', BLOCK_BYTES - 1) })).held.length, 1);
+  assert.equal(checkAnthropicLayout(entries({ 'dist/big.js': bytes('x', BLOCK_BYTES - 1) })).holds.length, 1);
 
   const many = Object.fromEntries(Array.from({ length: 513 }, (_, i) => [`files/${i}.txt`, bytes('x')]));
-  assert.deepEqual(checkAnthropicLayout(many).held, ['more than 512 files (513)']);
-  assert.equal(checkAnthropicLayout(Object.fromEntries(Array.from({ length: 512 }, (_, i) => [`files/${i}.txt`, bytes('x')]))).held.length, 0);
+  assert.deepEqual(checkAnthropicLayout(many).holds, ['more than 512 files (513)']);
+  assert.equal(checkAnthropicLayout(Object.fromEntries(Array.from({ length: 512 }, (_, i) => [`files/${i}.txt`, bytes('x')]))).holds.length, 0);
   const tooMany = Object.fromEntries(Array.from({ length: MAX_ENTRIES }, (_, i) => [`f/${i}`, bytes('')]));
   assert.ok(checkAnthropicLayout(tooMany).blocking.some(problem => /10000 entries/u.test(problem)));
 });
@@ -58,8 +62,14 @@ test('assets are accepted only when SHA256SUMS lists them and the bytes match', 
 
 test('the idempotence decision: unchanged, tagged tip, new commit, or a failure for a different tree', () => {
   assert.equal(decide({ tag: 'claude-plugin/v1', tagTree: 't1', tipTree: 't1', tree: 't1' }), 'unchanged');
+  // An older version after a newer tip: refused, unless its tag already holds the identical tree.
+  assert.throws(() => decide({ tipTree: 't2', tree: 't1', version: '1.2.3', tipVersion: '1.2.4' }), /greater version/u);
+  assert.throws(() => decide({ tipTree: 't2', tree: 't1', version: '1.2.4', tipVersion: '1.2.4' }), /greater version/u);
+  assert.equal(decide({ tipTree: 't2', tree: 't1', version: '1.10.0', tipVersion: '1.9.9' }), 'created', 'versions compare numerically');
+  assert.equal(decide({ tag: 'claude-plugin/v1.2.3', tagTree: 't1', tipTree: 't2', tree: 't1', version: '1.2.3', tipVersion: '1.2.4' }), 'unchanged');
+  assert.equal(decide({ tipTree: 't1', tree: 't1', version: '1.2.4', tipVersion: '1.2.4' }), 'tagged-tip');
   assert.equal(decide({ tag: 'claude-plugin/v1', tagTree: 't1', tipTree: 't2', tree: 't1' }), 'unchanged', 'a later release moved the tip; the old tag still matches');
-  assert.throws(() => decide({ tag: 'claude-plugin/v1', tagTree: 't1', tipTree: 't1', tree: 't2' }), /different claude-plugin\/ tree.*immutable/u);
+  assert.throws(() => decide({ tag: 'claude-plugin/v1', tagTree: 't1', tipTree: 't1', tree: 't2' }), /different tree.*immutable/u);
   assert.equal(decide({ tipTree: 't1', tree: 't1' }), 'tagged-tip');
   assert.equal(decide({ tipTree: 't0', tree: 't1' }), 'created');
   assert.equal(decide({ tree: 't1' }), 'created');
@@ -102,7 +112,7 @@ test('git plumbing: a deterministic commit and annotated tag, idempotent, and a 
     assert.equal(git(repo, ['rev-list', '--count', `refs/heads/${BRANCH}`]).toString().trim(), '1');
 
     // Same version, other bytes: the immutable tag refuses.
-    assert.throws(() => buildDistribution(repo, sample('1.2.3', { 'dist/empty.js': bytes('changed') })), /different claude-plugin\/ tree/u);
+    assert.throws(() => buildDistribution(repo, sample('1.2.3', { 'dist/empty.js': bytes('changed') })), /different tree/u);
     assert.equal(git(repo, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), first.commit, 'a refused run leaves the branch alone');
 
     // The next version is a child commit with its own tag, fast-forward only.
@@ -193,7 +203,7 @@ test('--push without DIRECTORY_PUSH_URL is refused before anything is read', asy
 
 const result = (state: Result['claude']['state'] = 'created'): Result => ({
   version: '0.5.1',
-  claude: { asset: 'spectorque-claude-0.5.1.zip', sha256: 'a'.repeat(64), commit: 'b'.repeat(40), tag: tagFor('0.5.1'), branchParent: null, state, held: [], files: 19, tree: 'c'.repeat(40), clientValidated: true, pushed: false },
+  claude: { asset: 'spectorque-claude-0.5.1.zip', sha256: 'a'.repeat(64), commit: 'b'.repeat(40), tag: tagFor('0.5.1'), branchParent: null, state, holds: [], files: 19, tree: 'c'.repeat(40), clientValidated: true, remote: 'pushed', published: true, pushed: true },
   codexSkills: { asset: 'spectorque-codex-skills-0.5.1.zip', sha256: 'd'.repeat(64), ok: true },
   observations: [],
 });
@@ -214,6 +224,9 @@ test('observation rows record artifact, ref, Prepared and Verified, and the writ
   assert.equal(rows[0].cells.prepared, '2026-12-16 created');
   assert.equal(rows[0].cells.verified, '2026-12-16 passed');
   assert.equal(rows[1].cells.ref, '—');
+  const local = observationRows({ ...result(), claude: { ...result().claude, published: false, remote: 'not-pushed' } }, '2026-12-16');
+  assert.equal(local[0].cells.ref, undefined, 'no Ref until the remote has it');
+  assert.match(writeObservationRows(TABLE.replace('| — | — | Not observed | Not observed | Not observed | Not observed | Not observed | — |\n| OpenAI', '| — | `kept` | Not observed | Not observed | Not observed | Not observed | Not observed | — |\n| OpenAI'), local).split('\n')[6], /`kept`/u);
   assert.match(observationRows({ ...result(), claude: { ...result().claude, clientValidated: false } }, '2026-12-16')[0].cells.verified, /without `claude plugin validate`/u);
   assert.match(observationRows({ ...result(), codexSkills: { ...result().codexSkills, ok: false } }, '2026-12-16')[1].cells.verified, /failed/u);
 
@@ -252,4 +265,115 @@ test('the real observations table has the documented columns and takes the autom
   const written = writeObservationRows(markdown, observationRows(result(), '2026-12-16'));
   assert.equal(written.split('\n').length, markdown.split('\n').length, 'the 0.5.1 rows are updated in place');
   assert.match(written, /\| Anthropic plugin directory \| 0\.5\.1 \| `spectorque-claude-0\.5\.1\.zip`/u);
+});
+
+// ---- review fixes: ordering, remote-based push decision, redaction, checkout version ----
+
+test('versions compare numerically and an older version cannot follow a newer tip', async () => {
+  assert.ok(newerThan('1.10.0', '1.9.9') && !newerThan('1.2.3', '1.2.3') && !newerThan('0.9.9', '1.0.0'));
+  await withRepo(async repo => {
+    const v124 = buildDistribution(repo, { ...sample('1.2.4'), publishedAt: '2026-12-20T00:00:00Z' });
+    assert.throws(() => buildDistribution(repo, sample('1.2.3')), /Refusing 1\.2\.3: .* already at 1\.2\.4/u);
+    assert.equal(git(repo, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), v124.commit, 'the branch did not move back');
+    assert.throws(() => git(repo, ['rev-parse', '--verify', 'refs/tags/claude-plugin/v1.2.3']));
+    // An older release whose tag already exists with the identical tree is simply unchanged.
+    assert.equal(buildDistribution(repo, sample('1.2.5')).state, 'created');
+    assert.equal(buildDistribution(repo, { ...sample('1.2.4'), publishedAt: '2026-12-20T00:00:00Z' }).state, 'unchanged');
+  });
+});
+
+test('idempotence compares the root tree, so a changed README is a different tree under an existing tag', async () => {
+  await withRepo(async repo => {
+    const input = sample('5.0.0');
+    buildDistribution(repo, input);
+    assert.throws(() => buildDistribution(repo, { ...input, digest: 'f'.repeat(64) }), /different tree/u);
+  });
+});
+
+test('credentials in a URL are hidden in git errors and only https push URLs are accepted', async () => {
+  assert.equal(redact('fatal: unable to access https://x-access-token:ghs_abc123@github.com/o/r.git/'), 'fatal: unable to access https://***@github.com/o/r.git/');
+  assert.equal(redact('git push https://user:pass@example.com/r.git failed'), 'git push https://***@example.com/r.git failed');
+  assert.equal(redact('https://github.com/o/r.git'), 'https://github.com/o/r.git');
+  await withRepo(repo => {
+    const failing = 'https://user:secret-pass@127.0.0.1:1/none.git';
+    try { git(repo, ['ls-remote', failing]); assert.fail('ls-remote should fail'); } catch (error) {
+      assert.doesNotMatch((error as Error).message, /secret-pass|user:/u);
+      assert.match((error as Error).message, /\*\*\*@/u);
+    }
+  });
+  assert.throws(() => checkRemoteUrl('http://example.com/r.git'), /https:\/\//u);
+  assert.throws(() => checkRemoteUrl('file:///tmp/r.git'), /https:\/\//u);
+  assert.throws(() => checkRemoteUrl(undefined), /https:\/\//u);
+  assert.equal(checkRemoteUrl('https://github.com/o/r.git'), 'https://github.com/o/r.git');
+  assert.equal(checkRemoteUrl('file:///tmp/r.git', { allowFileUrl: true }), 'file:///tmp/r.git');
+  await assert.rejects(prepareDirectories('0.0.1', { push: true, pushUrl: 'http://example.com/r.git', release: { publishedAt: '', bytes: async () => { throw new Error('read'); } } }), /https:\/\//u);
+});
+
+test('the push decision comes from the remote: a built-but-unpushed work repo is pushed later, and a published tag is unchanged', async () => {
+  await withRepo(async repo => {
+    const remoteDir = await mkdtemp(join(tmpdir(), 'directory-remote-'));
+    try {
+      git(remoteDir, ['init', '--bare', '-q', remoteDir]);
+      const url = `file://${remoteDir}`;
+      const first = buildDistribution(repo, sample('6.0.0'));
+      // A previous run built it locally without pushing: the remote has nothing, so the next run pushes.
+      assert.deepEqual(publishDistribution(repo, first, { push: false, statusUrl: url }), { remote: 'not-pushed', published: false });
+      assert.deepEqual(publishDistribution(repo, first, { push: true, pushUrl: url, allowFileUrl: true }), { remote: 'pushed', published: true });
+      assert.equal(git(remoteDir, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), first.commit);
+      assert.equal(git(remoteDir, ['cat-file', '-t', 'refs/tags/claude-plugin/v6.0.0']).toString().trim(), 'tag');
+      assert.deepEqual(publishDistribution(repo, first, { push: true, pushUrl: url, allowFileUrl: true }), { remote: 'unchanged', published: true });
+      assert.deepEqual(publishDistribution(repo, first, { push: false, statusUrl: url }), { remote: 'not-pushed', published: true });
+      assert.equal(remoteStatus(repo, url, first).branch, first.commit);
+
+      // The remote branch is behind: the next version pushes branch and tag together.
+      const second = buildDistribution(repo, { ...sample('6.0.1'), publishedAt: '2026-12-22T00:00:00Z' });
+      assert.deepEqual(publishDistribution(repo, second, { push: true, pushUrl: url, allowFileUrl: true }), { remote: 'pushed', published: true });
+      assert.equal(git(remoteDir, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), second.commit);
+
+      // The remote holds the tag on another commit: immutable, so it fails and pushes nothing.
+      await withRepo(async other => {
+        const clash = buildDistribution(other, sample('6.0.0', { 'dist/empty.js': bytes('other') }));
+        assert.throws(() => publishDistribution(other, clash, { push: true, pushUrl: url, allowFileUrl: true }), /tags are immutable/u);
+      });
+      assert.equal(git(remoteDir, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), second.commit);
+      // The push URL is checked even for the local test: file:// needs the test-only switch.
+      assert.throws(() => publishDistribution(repo, second, { push: true, pushUrl: url }), /https:\/\//u);
+    } finally { await rm(remoteDir, { recursive: true, force: true }); }
+  });
+});
+
+test('a dry run never updates a --work repository, and a work repository is brought up to the remote before building', async () => {
+  const remoteDir = await mkdtemp(join(tmpdir(), 'directory-remote-'));
+  const base = await mkdtemp(join(tmpdir(), 'directory-work-'));
+  try {
+    git(remoteDir, ['init', '--bare', '-q', remoteDir]);
+    const url = `file://${remoteDir}`;
+    // The remote is at 7.0.1; the caller's work repository only knows 7.0.0 (stale).
+    const maker = prepareRepo(join(base, 'maker.git'));
+    buildDistribution(maker, sample('7.0.0'));
+    const newest = buildDistribution(maker, { ...sample('7.0.1'), publishedAt: '2026-12-22T00:00:00Z' });
+    git(maker, ['push', '--atomic', url, `${newest.commit}:refs/heads/${BRANCH}`, 'refs/tags/claude-plugin/v7.0.0', 'refs/tags/claude-plugin/v7.0.1']);
+    const work = prepareRepo(join(base, 'work.git'));
+    buildDistribution(work, sample('7.0.0'));
+    const before = git(work, ['for-each-ref', '--format=%(refname) %(objectname)']).toString();
+
+    const scratch = join(base, 'scratch.git');
+    const dry = openRepo({ work, dryRun: true, scratchDir: scratch, fetchUrl: url });
+    assert.equal(dry, scratch);
+    assert.equal(git(dry, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), newest.commit, 'the scratch repository follows the remote');
+    buildDistribution(dry, { ...sample('7.0.2'), publishedAt: '2026-12-23T00:00:00Z' });
+    assert.equal(git(work, ['for-each-ref', '--format=%(refname) %(objectname)']).toString(), before, 'the work repository kept its refs');
+
+    const live = openRepo({ work, dryRun: false, scratchDir: scratch, fetchUrl: url });
+    assert.equal(live, work);
+    assert.equal(git(work, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), newest.commit, 'stale refs were replaced by the remote');
+    assert.equal(buildDistribution(work, sample('7.0.0')).state, 'unchanged', 'an older release with its tag is not a failure');
+  } finally { await rm(remoteDir, { recursive: true, force: true }); await rm(base, { recursive: true, force: true }); }
+});
+
+test('the checkout must be the release being prepared, and --write-observations refuses --dry-run', async () => {
+  await assert.rejects(prepareDirectories('0.0.1', { release: { publishedAt: '', bytes: async () => { throw new Error('read'); } } }), /not 0\.0\.1\. Run it from a checkout of the release tag v0\.0\.1/u);
+  const run = spawnSync(process.execPath, [resolve('scripts/release/directory-artifacts.mjs'), '0.5.1', '--dry-run', '--write-observations'], { encoding: 'utf8' });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /--write-observations cannot be combined with --dry-run/u);
 });

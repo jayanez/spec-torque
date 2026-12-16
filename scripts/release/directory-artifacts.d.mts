@@ -1,9 +1,9 @@
 export type Entries = Record<string, Uint8Array>;
-export type Layout = { blocking: string[]; held: string[]; files: number };
-export type Row = { directory: string; version: string; cells: { artifact: string; ref: string; prepared: string; verified: string } };
+export type Layout = { blocking: string[]; holds: string[]; files: number };
+export type Row = { directory: string; version: string; cells: { artifact: string; ref?: string; prepared: string; verified: string } };
 export type Result = {
   version: string;
-  claude: { asset: string; sha256: string; commit: string; tag: string; branchParent: string | null; state: 'created' | 'unchanged' | 'tagged-tip'; held: string[]; files: number; tree: string; clientValidated: boolean; pushed: boolean };
+  claude: { asset: string; sha256: string; commit: string; tag: string; branchParent: string | null; state: 'created' | 'unchanged' | 'tagged-tip'; holds: string[]; files: number; tree: string; clientValidated: boolean; remote: 'pushed' | 'unchanged' | 'not-pushed'; published: boolean; pushed: boolean };
   codexSkills: { asset: string; sha256: string; ok: boolean; problem?: string };
   observations: Row[];
 };
@@ -21,7 +21,13 @@ export function checkAnthropicLayout(entries: Entries): Layout;
 export function checkAssetDigests(sums: Map<string, string>, assets: Map<string, Uint8Array>, wanted: string[]): Record<string, string>;
 export function distributionReadme(version: string, zip: string, digest: string): string;
 export function commitMessage(version: string, zip: string, digest: string): string;
-export function decide(input: { tag?: string; tagTree?: string; tipTree?: string; tree: string }): 'created' | 'unchanged' | 'tagged-tip';
+export function newerThan(a: string, b: string): boolean;
+export const redact: (text: string) => string;
+export function openRepo(input: { work?: string; dryRun?: boolean; scratchDir: string; fetchUrl?: string }): string;
+export function checkRemoteUrl(url: string | undefined, options?: { allowFileUrl?: boolean }): string;
+export function remoteStatus(repo: string, url: string, built: { tag: string; commit: string }): { branch?: string; tagCommit?: string; published: boolean };
+export function publishDistribution(repo: string, built: { tag: string; commit: string }, options?: { push?: boolean; pushUrl?: string; statusUrl?: string; allowFileUrl?: boolean }): { remote: 'pushed' | 'unchanged' | 'not-pushed'; published: boolean };
+export function decide(input: { tag?: string; tagTree?: string; tipTree?: string; tree: string; version?: string; tipVersion?: string }): 'created' | 'unchanged' | 'tagged-tip';
 export function git(repo: string, args: string[], options?: { input?: Buffer; env?: Record<string, string>; allowFail?: boolean }): Buffer;
 export function prepareRepo(dir: string, fetchUrl?: string): string;
 export function writeTree(repo: string, files: [string, Uint8Array][]): string;

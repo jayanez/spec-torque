@@ -64,7 +64,7 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
     await broken('version', e => manifest(e, m => { m.version = '0.0.0'; }), /0\.0\.0/u);
     // OpenAI's current limits, read on 2026-12-16 (build/plugins and plugin-guidelines).
     await broken('category', e => manifest(e, m => { m.interface.category = 'Coding'; }), /interface\.category must be one of/u);
-    await broken('root-description', e => manifest(e, m => { m.description = 'x'.repeat(1025); }), /description: 1 to 1024/u);
+    await broken('root-description', e => manifest(e, m => { m.description = 'x'.repeat(1025); }), /plugin_description_too_long/u);
     await broken('display-name', e => manifest(e, m => { m.interface.displayName = 'x'.repeat(31); }), /displayName/u);
     await broken('long-description-ui', e => manifest(e, m => { m.interface.longDescription = 'x'.repeat(4001); }), /longDescription/u);
     await broken('developer-name', e => manifest(e, m => { m.interface.developerName = 'x'.repeat(81); }), /developerName/u);
@@ -76,7 +76,10 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
     await broken('brand-color-format', e => manifest(e, m => { m.interface.brandColor = 'teal'; }), /#RRGGBB/u);
     await broken('brand-color-contrast', e => manifest(e, m => { m.interface.brandColor = '#f5f5f5'; }), /contrast/u);
     await broken('keywords', e => manifest(e, m => { m.keywords = Array.from({ length: 26 }, (_, i) => 'k' + i); }), /keywords: 1 to 25/u);
-    await broken('plugin-name', e => manifest(e, m => { m.name = 'spec torque'; }), /name: 1 to 64/u);
+    await broken('plugin-name', e => manifest(e, m => { m.name = 'spec torque'; }), /name: kebab-case/u);
+    await broken('plugin-name-case', e => manifest(e, m => { m.name = 'SpecTorque'; }), /name: kebab-case/u);
+    await broken('plugin-name-length', e => manifest(e, m => { m.name = 'a'.repeat(65); }), /name: kebab-case/u);
+    await broken('skill-identity', e => manifest(e, m => { m.name = 'a'.repeat(60); }), /skill_identity_too_long/u);
     // A release asset has no .sha256 file: --sha256 is the only source of the expected digest.
     const asset = zipSync(original);
     await writeFile(join(scratch, 'asset.zip'), asset);

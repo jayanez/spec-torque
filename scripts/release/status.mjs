@@ -48,8 +48,8 @@ export const openRows = body => {
   return lines.slice(start + 1, end < 0 ? undefined : end).filter(line => /^\s*- \[ \]/u.test(line)).length;
 };
 
-/** Unticked boxes of the per-release directories issue, or null when the issue does not exist. */
-export const directoryRows = issue => (issue ? (issue.body ?? '').split(/\r?\n/u).filter(line => /^\s*- \[ \]/u.test(line)).length : null);
+/** Unticked boxes of the per-release directories issue, or null when the issue does not exist. A closed issue is done, whatever its boxes say. */
+export const directoryRows = issue => (issue ? (issue.state === 'CLOSED' ? 0 : (issue.body ?? '').split(/\r?\n/u).filter(line => /^\s*- \[ \]/u.test(line)).length) : null);
 
 /** The current phase and the next action, from a state read by `readState` (pure, so it can be tested). */
 export function phase(s) {
@@ -57,8 +57,9 @@ export function phase(s) {
   const anyone = 'Any operator';
   if (s.issue?.state === 'CLOSED' && s.release) {
     const open = directoryRows(s.directories);
-    if (open) return { phase: 'follow-up', who: owner, next: `${open} directory step(s) open in ${s.directories.url}.` };
-    if (open === 0) return { phase: 'follow-up', who: 'Automation', next: 'Released; directory steps done.' };
+    const reminders = 'listing-reminders.yml opens the +7 and +30 day measurement issues.';
+    if (open) return { phase: 'follow-up', who: owner, next: `${open} directory step(s) open in ${s.directories.url}. ${reminders}` };
+    if (open === 0) return { phase: 'follow-up', who: 'Automation', next: `Released; directory steps done. ${reminders}` };
     return { phase: 'follow-up', who: 'Automation', next: 'Released. listing-reminders.yml opens the +7 and +30 day measurement issues.' };
   }
   if (s.release) {

@@ -10,7 +10,13 @@ import { PUBLIC_SKILLS as SKILLS, assertCanonicalSkill, assertSquareIcon, readBu
 // or lifecycle hooks, and a skills-only package has no MCP server, viewer or runtime.
 // Usage: node scripts/verify-codex-skills-package.mjs [zip] [--sha256 <hex>] [--version <x.y.z>]
 // The expected digest comes from exactly one source: --sha256 (a release asset has no .sha256 file) or the sibling file.
-// Limits follow https://developers.openai.com/plugins/build/plugins and /plugin-guidelines, read on 2026-12-16.
+// Sources, read on 2026-12-16: https://developers.openai.com/plugins/deploy/submission and
+// https://developers.openai.com/plugins/deploy/submission-errors. OpenAI's own rules that those pages state and this
+// script enforces: the root `description` is at most 1,024 characters (`plugin_description_too_long`) and a skill
+// identity (`plugin:skill`) at most 64 (`skill_identity_too_long`). The other limits below (category list, display
+// name and short description of 30, long description of 4,000, developer name, capabilities, prompts, keywords, brand
+// color contrast, kebab-case plugin name) are this repository's own rules, taken from OpenAI's build and guideline
+// pages and kept deliberately strict; a stricter check here is not a statement that OpenAI rejects the same text.
 const argv = process.argv.slice(2);
 const option = name => { const at = argv.indexOf(`--${name}`); return at < 0 ? undefined : argv[at + 1]; };
 const valued = new Set(['--sha256', '--version']);
@@ -51,8 +57,8 @@ for (const field of ['displayName', 'shortDescription', 'longDescription', 'deve
   assert.ok(typeof ui?.[field] === 'string' && ui[field].trim(), 'interface.' + field);
 {
   const oneLine = value => !/[\r\n\t]/u.test(value);
-  assert.match(manifest.name, /^[A-Za-z0-9_-]{1,64}$/u, 'name: 1 to 64 letters, digits, hyphens or underscores.');
-  assert.ok(typeof manifest.description === 'string' && manifest.description.trim() && manifest.description.length <= 1024, 'description: 1 to 1024 characters.');
+  assert.match(manifest.name, /^(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*$/u, 'name: kebab-case (lowercase letters, digits and single hyphens), at most 64 characters.');
+  assert.ok(typeof manifest.description === 'string' && manifest.description.trim() && manifest.description.length <= 1024, 'description: 1 to 1024 characters (OpenAI plugin_description_too_long).');
   assert.ok(ui.displayName.length <= 30 && oneLine(ui.displayName), 'interface.displayName: one line of at most 30 characters.');
   assert.ok(ui.shortDescription.length <= 30 && oneLine(ui.shortDescription), 'interface.shortDescription: one line of at most 30 characters.');
   assert.ok(ui.longDescription.length <= 4000, 'interface.longDescription: at most 4000 characters.');
@@ -89,7 +95,7 @@ for (const name of SKILLS) {
   const description = /^description: (.{20,})$/mu.exec(header)?.[1];
   assert.ok(description, name + ' has no description.');
   assert.ok(description.length <= 1024, name + ' description: at most 1024 characters.');
-  assert.ok(`${manifest.name}:${name}`.length <= 64, `${manifest.name}:${name} is longer than 64 characters.`);
+  assert.ok(`${manifest.name}:${name}`.length <= 64, `${manifest.name}:${name} is longer than 64 characters (OpenAI skill_identity_too_long).`);
   assert.ok(/^compatibility: .+$/mu.test(header), name + ' does not say what needs the full installation.');
   assert.doesNotMatch(body, MCP_ONLY, name + ' depends on the viewer or on package files outside the ZIP.');
   await assertCanonicalSkill(entries, name);

@@ -70,7 +70,7 @@ export interface Report {
   };
   findings: Finding[];
   problems: Problem[];
-  /** Informational: see the header. Absent from reports written before this section existed. */
+  /** Informational: see the header. Always present in new reports; a JSON file stored by an older version lacks it. */
   directories: Directories;
 }
 
