@@ -65,7 +65,9 @@ function balanced(source: string, from: number): string {
 // every call of one of them must start `git`, there must be at least one, and a function named without being called is a failure too.
 function gitProblems(source: string): string[] {
   const problems: string[] = [];
-  const plain = /^import\s*\{\s*(?:(?:execFile|spawn|exec|fork|execSync|execFileSync|spawnSync)\s*,?\s*)+\}\s*from\s*['"](?:node:)?child_process['"];?$/mu;
+  // Names are separated by required commas, so the pattern cannot backtrack between overlapping names (CodeQL js/redos).
+  const name = '(?:execFileSync|execFile|spawnSync|spawn|execSync|exec|fork)\\b';
+  const plain = new RegExp(`^import\\s*\\{\\s*${name}(?:\\s*,\\s*${name})*\\s*,?\\s*\\}\\s*from\\s*['"](?:node:)?child_process['"];?$`, 'mu');
   const mentions = (source.match(/child_process/gu) ?? []).length;
   if (mentions !== 1 || !plain.test(source)) problems.push('child_process is loaded other than by one plain named import of its functions');
   const body = source.replace(plain, '');
