@@ -117,7 +117,7 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
   align-items: center;
   gap: .65rem;
   color: var(--gold-ink);
-  font: 740 .75rem/1.45 var(--mono);
+  font: 740 .92rem/1.45 var(--mono);
   letter-spacing: .095em;
   text-transform: uppercase;
 }
@@ -231,7 +231,7 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 .section { padding-block: clamp(2.5rem, 4.2vw, 3.6rem); }
 .section-heading { max-width: 47rem; margin-bottom: clamp(1.5rem, 3.1vw, 2.4rem); }
 .section-heading h2 { margin-top: .72rem; }
-.section-intro { margin-top: 1rem; font-size: clamp(1rem, 1.45vw, 1.12rem); color: var(--muted); max-width: 64ch; }
+.section-intro { margin-top: 1rem; font-size: clamp(1rem, 1.45vw, 1.12rem); color: var(--muted); max-width: 64ch; text-wrap: balance; }
 .text-link { color: var(--teal); text-decoration: underline; text-decoration-color: #83a8b3; text-underline-offset: .22em; font-size: .94rem; font-weight: 710; }
 .text-link:hover { text-decoration-color: currentColor; }
 .text-link .arrow { margin-inline-start: .2rem; }
