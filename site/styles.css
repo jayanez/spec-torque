@@ -114,14 +114,15 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 }
 .eyebrow {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: .65rem;
   color: var(--gold-ink);
   font: 740 .92rem/1.45 var(--mono);
   letter-spacing: .095em;
   text-transform: uppercase;
 }
-.eyebrow > span { flex: 0 0 auto; width: 15px; height: 2px; background: currentColor; }
+/* The dash sits beside the first line (half of the 1.45 line height), so it stays put when a label wraps. */
+.eyebrow > span { flex: 0 0 auto; width: 15px; height: 2px; margin-top: calc(.725em - 1px); background: currentColor; }
 .hero .eyebrow, .section-trust .eyebrow { color: var(--gold); }
 .hero h1 {
   margin-block: 1.15rem 1.25rem;
