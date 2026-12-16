@@ -140,8 +140,9 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
-          node scripts/download-vscode.mjs "$VSCODE_VERSION"
-          code="$(dirname "$VSCODE_EXECUTABLE")/bin/code"
+          # download-vscode.mjs exports VSCODE_EXECUTABLE through GITHUB_ENV, which only later steps see.
+          executable="$(node scripts/download-vscode.mjs "$VSCODE_VERSION" | tail -1)"
+          code="$(dirname "$executable")/bin/code"
           profile="$(mktemp -d)"
           dirs=(--user-data-dir "$profile/user-data" --extensions-dir "$profile/extensions")
           "$code" "${dirs[@]}" --install-extension "jayanez.spectorque@$VERSION"
