@@ -16,7 +16,7 @@
 // Reads the public GitHub API and release assets; GITHUB_TOKEN, when set, raises the rate limit.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -140,7 +140,13 @@ export function decide({ tag, tagTree, tipTree, tree, version, tipVersion }) {
 
 // ---- git plumbing (no shell: argument arrays only) ----
 
-const baseEnv = () => ({ ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0' });
+// A repository exported by a hook (GIT_DIR and friends) must never replace the one this script names with -C.
+const REPOSITORY_VARIABLES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'];
+const baseEnv = () => {
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0' };
+  for (const name of REPOSITORY_VARIABLES) delete env[name];
+  return env;
+};
 /** Hides credentials in a URL (`https://user:pass@host`, `x-access-token:...@host`) in any text. */
 export const redact = text => String(text).replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s'"]+@/giu, '$1***@');
 export function git(repo, args, { input, env = {}, allowFail = false } = {}) {
@@ -159,7 +165,9 @@ const optional = (repo, args) => gitText(repo, args, { allowFail: true }) || und
 export function prepareRepo(dir, fetchUrl) {
   mkdirSync(dir, { recursive: true });
   if (readdirSync(dir).length === 0) execFileSync('git', ['init', '--bare', '-q', dir], { env: baseEnv() });
-  else if (gitText(dir, ['rev-parse', '--is-bare-repository'], { allowFail: true }) !== 'true') {
+  else if (gitText(dir, ['rev-parse', '--is-bare-repository'], { allowFail: true }) !== 'true'
+    || realpathSync(gitText(dir, ['rev-parse', '--absolute-git-dir'])) !== realpathSync(dir)) {
+    // The second test refuses a subdirectory of a bare repository: the directory must be the repository itself.
     throw new Error(`${dir} is not a bare git repository. --work must be an empty directory or a bare repository dedicated to this script.`);
   }
   if (!fetchUrl) return dir;
@@ -240,7 +248,7 @@ export function buildDistribution(repo, { version, zip, digest, entries, publish
 /** `https://` only; `allowFileUrl` is a test-only switch for a local bare repository. */
 export function checkRemoteUrl(url, { allowFileUrl = false } = {}) {
   if (/^https:\/\//u.test(url ?? '') || (allowFileUrl && /^file:\/\//u.test(url ?? ''))) return url;
-  throw new Error('DIRECTORY_PUSH_URL must be an https:// URL.');
+  throw new Error('The remote URL (DIRECTORY_PUSH_URL or DIRECTORY_FETCH_URL) must be an https:// URL.');
 }
 
 /** What a remote holds for this distribution: the branch tip and the commit the tag peels to. */
@@ -402,6 +410,8 @@ export async function prepareDirectories(version, options = {}) {
   // Build and push use the same repository: whenever DIRECTORY_PUSH_URL is set, even in a dry run, fetch from it, so
   // the preview builds on the tip the real push would extend.
   const remoteUrl = pushUrl || fetchUrl;
+  // Whatever the mode: a value such as `--upload-pack=...` or `ext::...` must never reach git as an option or transport.
+  checkRemoteUrl(remoteUrl, { allowFileUrl });
   const checkout = await productVersion();
   if (checkout !== version) throw new Error(`This checkout is version ${checkout}, not ${version}. Run it from a checkout of the release tag v${version}.`);
   const claudeZip = `spectorque-claude-${version}.zip`;

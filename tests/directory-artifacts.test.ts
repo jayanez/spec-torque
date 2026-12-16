@@ -563,3 +563,37 @@ test('a dry run reads DIRECTORY_PUSH_URL too, so the preview builds on the tip t
     assert.equal(git(remoteDir, ['rev-list', '--count', `refs/heads/${BRANCH}`]).toString().trim(), '1', 'a dry run pushed nothing');
   } finally { await rm(base, { recursive: true, force: true }); }
 });
+
+test('the remote URL is checked in every mode, so an option or transport string never reaches git', async () => {
+  const release = { publishedAt: '', bytes: async () => { throw new Error('read'); } };
+  for (const bad of ['--upload-pack=touch-pwned', 'ext::sh -c touch% pwned', 'http://example.com/r.git', 'ssh://example.com/r.git']) {
+    await assert.rejects(prepareDirectories(productVersion, { release, dryRun: true, pushUrl: bad }), /must be an https:\/\/ URL/u, `dry run, push URL ${bad}`);
+    await assert.rejects(prepareDirectories(productVersion, { release, fetchUrl: bad }), /must be an https:\/\/ URL/u, `local build, fetch URL ${bad}`);
+  }
+  // The test-only switch still allows a local bare repository; the failure that follows is the missing release asset.
+  await assert.rejects(prepareDirectories(productVersion, { release, dryRun: true, pushUrl: pathToFileURL('/tmp/none.git').href, allowFileUrl: true }), /read/u);
+});
+
+test('git variables exported by a hook are not used, and a subdirectory of a bare repository is not a work repository', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'directory-env-'));
+  const saved = { GIT_DIR: process.env.GIT_DIR, GIT_WORK_TREE: process.env.GIT_WORK_TREE, GIT_INDEX_FILE: process.env.GIT_INDEX_FILE };
+  try {
+    const decoy = join(base, 'decoy.git');
+    execFileSync('git', ['init', '--bare', '-q', decoy]);
+    process.env.GIT_DIR = decoy;
+    process.env.GIT_WORK_TREE = base;
+    process.env.GIT_INDEX_FILE = join(base, 'index');
+    const repo = prepareRepo(join(base, 'real.git'));
+    const built = buildDistribution(repo, sample('9.0.0'));
+    assert.equal(git(repo, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim(), built.commit);
+    assert.equal(execFileSync('git', ['--git-dir', decoy, 'for-each-ref'], { encoding: 'utf8', env: { ...process.env, GIT_DIR: undefined } }).trim(), '', 'the exported repository received nothing');
+    delete process.env.GIT_DIR;
+    delete process.env.GIT_WORK_TREE;
+    delete process.env.GIT_INDEX_FILE;
+    const inside = join(repo, 'refs', 'heads');
+    assert.throws(() => prepareRepo(inside), /not a bare git repository/u);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
+    await rm(base, { recursive: true, force: true });
+  }
+});
