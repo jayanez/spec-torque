@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { dirname } from 'node:path';
+import { zipSync } from 'fflate';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   BLOCK_BYTES, BRANCH, HELD_BYTES, MAX_ENTRIES, buildDistribution, checkAnthropicLayout, checkAssetDigests, committedFiles, compareTrees,
-  OBSERVATION_COLUMNS, checkRemoteUrl, decide, newerThan, openRepo, publishDistribution, redact, remoteStatus, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, type Result,
+  OBSERVATION_COLUMNS, checkRemoteUrl, distributionReadme, decide, newerThan, openRepo, publishDistribution, redact, remoteStatus, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, type Result,
 } from '../scripts/release/directory-artifacts.mjs';
 
 const bytes = (text: string, size = 0) => new TextEncoder().encode(size ? text.repeat(Math.ceil(size / text.length)).slice(0, size) : text);
@@ -376,4 +379,134 @@ test('the checkout must be the release being prepared, and --write-observations 
   const run = spawnSync(process.execPath, [resolve('scripts/release/directory-artifacts.mjs'), '0.5.1', '--dry-run', '--write-observations'], { encoding: 'utf8' });
   assert.equal(run.status, 2);
   assert.match(run.stderr, /--write-observations cannot be combined with --dry-run/u);
+});
+
+test('a build that was never pushed does not survive the next run: the work repository mirrors the remote', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'directory-mirror-'));
+  try {
+    const remoteDir = join(base, 'remote.git');
+    git(base, ['init', '--bare', '-q', remoteDir]);
+    const url = `file://${remoteDir}`;
+    const work = join(base, 'work.git');
+    const push = (repo: string, built: { commit: string; tag: string }) => publishDistribution(repo, built, { push: true, pushUrl: url, allowFileUrl: true });
+    const remoteTip = () => git(remoteDir, ['rev-parse', `refs/heads/${BRANCH}`]).toString().trim();
+    const remoteCount = () => git(remoteDir, ['rev-list', '--count', `refs/heads/${BRANCH}`]).toString().trim();
+
+    // Run 1: 1.0.0 is built in --work and not pushed.
+    const first = buildDistribution(prepareRepo(work, url), sample('1.0.0'));
+    assert.deepEqual(publishDistribution(work, first, { push: false, statusUrl: url }), { remote: 'not-pushed', published: false });
+    assert.equal(git(work, ['for-each-ref', 'refs/heads', 'refs/tags']).toString().includes(first.commit), true);
+
+    // Run 2: 1.0.1 with push. The unpushed 1.0.0 is gone first, so it is not the parent and never reaches the remote.
+    const repo2 = prepareRepo(work, url);
+    assert.equal(git(repo2, ['for-each-ref', 'refs/heads', 'refs/tags']).toString().trim(), '', 'local refs mirror the empty remote');
+    const second = buildDistribution(repo2, { ...sample('1.0.1'), publishedAt: '2026-12-22T00:00:00Z' });
+    assert.equal(second.branchParent, undefined, 'a root commit: nothing unpushed was inherited');
+    assert.deepEqual(push(repo2, second), { remote: 'pushed', published: true });
+    assert.equal(remoteTip(), second.commit);
+    assert.equal(remoteCount(), '1');
+
+    // Run 3: 1.0.0 with push. The remote is at 1.0.1 and has no v1.0.0 tag: refused with an explanation, nothing pushed.
+    const repo3 = prepareRepo(work, url);
+    assert.throws(() => buildDistribution(repo3, sample('1.0.0')), /Refusing 1\.0\.0: .*already at 1\.0\.1/u);
+    assert.equal(remoteTip(), second.commit);
+    assert.equal(remoteCount(), '1');
+    assert.equal(git(remoteDir, ['for-each-ref', '--format=%(refname)', 'refs/tags']).toString().trim(), 'refs/tags/claude-plugin/v1.0.1', 'the unpushed commit has no tag on the remote either');
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+test('the root README template is pinned: changing it changes the tree of every published version', () => {
+  assert.equal(distributionReadme('1.2.3', 'spectorque-claude-1.2.3.zip', 'a'.repeat(64)), `# SpecTorque Claude plugin distribution
+
+This branch is generated from \`spectorque-claude-1.2.3.zip\` (sha256 \`${'a'.repeat(64)}\`) by scripts/release/directory-artifacts.mjs. Do not edit it.
+
+The plugin folder is \`claude-plugin/\`. Its source is in the \`develop\` branch under \`integrations/claude\`; the build and the directory submission steps are described in [docs/directory-candidates.md](https://github.com/jayanez/spec-torque/blob/develop/docs/directory-candidates.md).
+
+Version: 1.2.3. Tag: \`claude-plugin/v1.2.3\`.
+`);
+});
+
+test('the version order guard rejects anything that is not major.minor.patch', () => {
+  assert.throws(() => newerThan('1.2', '1.0.0'), /Not a major\.minor\.patch version: "1\.2"/u);
+  assert.throws(() => newerThan('1.2.3', '1.2.3-rc.1'), /Not a major\.minor\.patch version/u);
+  assert.throws(() => decide({ tipTree: 'a', tree: 'b', version: '1.2.4', tipVersion: 'latest' }), /Not a major\.minor\.patch version/u);
+});
+
+// ---- prepareDirectories end to end with a fake release ----
+
+const productVersion = (JSON.parse(await readFile('package.json', 'utf8')) as { version: string }).version;
+
+/** A release made of a minimal valid Claude bundle (stand-in runtime files) and the real skills-only ZIP. */
+async function fakeRelease() {
+  const folder = await mkdtemp(join(tmpdir(), 'directory-fake-bundle-'));
+  const files: Record<string, string | Buffer> = {
+    '.claude-plugin/plugin.json': await readFile('integrations/claude/.claude-plugin/plugin.json'),
+    '.mcp.json': await readFile('integrations/claude/.mcp.json'),
+    'hooks/hooks.json': await readFile('integrations/claude/hooks/hooks.json'),
+    'hooks/register.js': await readFile('integrations/claude/hooks/register.js'),
+    'README.md': await readFile('integrations/claude/README.md'),
+    'assets/icon.png': await readFile('docs/assets/brand/icon-256.png'),
+    LICENSE: 'license', NOTICE: 'notice', THIRD_PARTY_NOTICES: 'third party',
+    'dist/cli.js': '', 'dist/mcp.js': '', 'dist/integration.js': '', 'dist/presentation.js': '', 'web-dist/index.html': '<html></html>',
+  };
+  for (const name of ['spec-author', 'spec-refine', 'spec-review']) files[`skills/${name}/SKILL.md`] = await readFile(`skills/${name}/SKILL.md`);
+  const zipInput: Record<string, Uint8Array> = {};
+  for (const [path, content] of Object.entries(files)) zipInput[path] = new Uint8Array(Buffer.from(content));
+  const claude = Buffer.from(zipSync(zipInput));
+  await rm(folder, { recursive: true, force: true });
+  execFileSync(process.execPath, ['scripts/package-codex-skills.mjs'], { stdio: 'pipe' });
+  const codex = await readFile(`artifacts/spectorque-codex-skills-${productVersion}.zip`);
+  const assets = new Map<string, Buffer>([[`spectorque-claude-${productVersion}.zip`, claude], [`spectorque-codex-skills-${productVersion}.zip`, codex]]);
+  const sums = [...assets].map(([name, data]) => `${createHash('sha256').update(data).digest('hex')}  ${name}`).join('\n');
+  assets.set('SHA256SUMS', Buffer.from(sums));
+  return { publishedAt: '2026-12-16T10:03:12Z', bytes: async (name: string) => { const data = assets.get(name); if (!data) throw new Error(`no asset ${name}`); return data; } };
+}
+
+test('prepareDirectories wires push and dry run: a dry run pushes nothing and leaves --work alone, a push reaches the remote once', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'directory-e2e-'));
+  try {
+    const release = await fakeRelease();
+    const remoteDir = join(base, 'remote.git');
+    git(base, ['init', '--bare', '-q', remoteDir]);
+    const url = `file://${remoteDir}`;
+    // No `claude` on PATH for the verifiers, whatever the machine has.
+    const noClaudeDir = join(base, 'bin');
+    await mkdir(noClaudeDir);
+    const verifierEnv = { ...process.env, PATH: noClaudeDir };
+    const work = join(base, 'work.git');
+    // The fetch URL is deliberately wrong: with a push, the push URL is used for the fetch too.
+    const common = { release, noClaude: true, verifierEnv, work, pushUrl: url, fetchUrl: `file://${join(base, 'missing.git')}`, allowFileUrl: true, date: '2026-12-16' };
+    const remoteRefs = () => git(remoteDir, ['for-each-ref', '--format=%(refname)']).toString().trim();
+
+    // Dry run with push requested: nothing is pushed and the work repository is untouched.
+    const dryFetch = { ...common, fetchUrl: url };
+    const dry = await prepareDirectories(productVersion, { ...dryFetch, push: true, dryRun: true });
+    assert.equal(dry.result.claude.remote, 'not-pushed');
+    assert.equal(dry.result.claude.published, false);
+    assert.equal(dry.result.claude.pushed, false);
+    assert.equal(remoteRefs(), '');
+    assert.equal(existsSync(work), false, 'a dry run does not even create the --work repository');
+    assert.equal(dry.result.observations[0].cells.ref, undefined, 'no Ref for a commit the remote lacks');
+    assert.equal(dry.result.codexSkills.ok, true);
+
+    // Without push or dry run: built in --work, still not on the remote.
+    const local = await prepareDirectories(productVersion, { ...dryFetch, push: false });
+    assert.equal(local.result.claude.remote, 'not-pushed');
+    assert.equal(remoteRefs(), '');
+    assert.notEqual(git(work, ['for-each-ref']).toString().trim(), '');
+
+    // Push: the remote gets the branch and the tag, fetched from the push URL (the fetch URL is unusable).
+    const pushed = await prepareDirectories(productVersion, { ...common, push: true });
+    assert.equal(pushed.result.claude.remote, 'pushed');
+    assert.equal(pushed.result.claude.published, true);
+    assert.equal(pushed.result.claude.commit, dry.result.claude.commit, 'the commit is deterministic across runs');
+    assert.equal(pushed.result.observations[0].cells.ref?.includes(`claude-plugin/v${productVersion}`), true);
+    assert.equal(remoteRefs(), `refs/heads/${BRANCH}\nrefs/tags/claude-plugin/v${productVersion}`);
+
+    // Again: the remote already has it.
+    const again = await prepareDirectories(productVersion, { ...common, push: true });
+    assert.equal(again.result.claude.remote, 'unchanged');
+    assert.equal(again.result.claude.state, 'unchanged');
+    assert.equal(git(remoteDir, ['rev-list', '--count', `refs/heads/${BRANCH}`]).toString().trim(), '1');
+  } finally { await rm(base, { recursive: true, force: true }); }
 });

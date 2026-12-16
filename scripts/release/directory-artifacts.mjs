@@ -91,7 +91,11 @@ export function checkAssetDigests(sums, assets, wanted) {
   return digests;
 }
 
-/** The root README of the distribution branch: fixed text, so the tree is deterministic. */
+/**
+ * The root README of the distribution branch: fixed text, so the tree is deterministic. It is part of the root tree
+ * that identifies a version: changing this template makes a rerun for an already published version fail with
+ * "different tree", because its tag keeps the old README. Change it only deliberately (a test pins the text).
+ */
 export const distributionReadme = (version, zip, digest) => `# SpecTorque Claude plugin distribution
 
 This branch is generated from \`${zip}\` (sha256 \`${digest}\`) by scripts/release/directory-artifacts.mjs. Do not edit it.
@@ -103,7 +107,11 @@ Version: ${version}. Tag: \`${tagFor(version)}\`.
 
 export const commitMessage = (version, zip, digest) => `SpecTorque ${version} Claude plugin bundle\n\n${zip} sha256 ${digest}\n`;
 
-const numbers = version => version.split('.').map(Number);
+const SEMVER = /^\d+\.\d+\.\d+$/u;
+const numbers = version => {
+  if (!SEMVER.test(String(version))) throw new Error(`Not a major.minor.patch version: ${JSON.stringify(version)}.`);
+  return version.split('.').map(Number);
+};
 /** True when `a` is semver-greater than `b` (major.minor.patch only). */
 export function newerThan(a, b) {
   const [x, y] = [numbers(a), numbers(b)];
@@ -144,12 +152,17 @@ const optional = (repo, args) => gitText(repo, args, { allowFail: true }) || und
 
 /**
  * Opens (or initialises) the bare work repository and fetches the branch and tags that exist at `fetchUrl`,
- * forced, so the local refs never lag the remote silently. Local-only refs (built but not yet pushed) stay.
+ * forced. The local branch and tags of this namespace are deleted first, so the repository mirrors the remote and a
+ * build that was never pushed is rebuilt (deterministically) instead of being inherited.
  */
 export function prepareRepo(dir, fetchUrl) {
   mkdirSync(dir, { recursive: true });
   if (!existsSync(join(dir, 'HEAD'))) execFileSync('git', ['init', '--bare', '-q', dir], { env: baseEnv() });
   if (!fetchUrl) return dir;
+  // Mirror the remote for this namespace: a branch or tag built here but never pushed must not survive, or it could
+  // become the parent of the next commit and reach the remote without its own tag.
+  const local = gitText(dir, ['for-each-ref', '--format=%(refname)', `refs/heads/${BRANCH}`, `refs/tags/${FOLDER}/`]).split('\n').filter(Boolean);
+  for (const ref of local) git(dir, ['update-ref', '-d', ref]);
   const listing = gitText(dir, ['ls-remote', fetchUrl, `refs/heads/${BRANCH}`, `refs/tags/${FOLDER}/*`]);
   const refs = listing.split('\n').filter(Boolean).map(line => line.split(/\s+/u)[1]).filter(ref => !ref.endsWith('^{}'));
   if (refs.length) git(dir, ['fetch', '--no-tags', '--quiet', fetchUrl, ...refs.map(ref => `+${ref}:${ref}`)]);
@@ -284,8 +297,8 @@ export async function extractCommitted(committed, dir) {
 }
 
 /** Runs one of this repository's verifiers without a shell. */
-function verifier(script, args) {
-  const result = spawnSync(process.execPath, [join(root, 'scripts', script), ...args], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+function verifier(script, args, env = process.env) {
+  const result = spawnSync(process.execPath, [join(root, 'scripts', script), ...args], { cwd: root, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   return { ok: result.status === 0, output: `${result.stdout}${result.stderr}`.trim() };
 }
 
@@ -374,7 +387,7 @@ export async function readRelease(version, { fetch: rawFetch = fetch, token = pr
 
 export async function prepareDirectories(version, options = {}) {
   const {
-    work, noClaude = false, push = false, dryRun = false, release, allowFileUrl = false,
+    work, noClaude = false, push = false, dryRun = false, release, allowFileUrl = false, verifierEnv = process.env,
     fetchUrl = process.env.DIRECTORY_FETCH_URL || FETCH_URL, pushUrl = process.env.DIRECTORY_PUSH_URL, date = new Date().toISOString().slice(0, 10),
   } = options;
   if (push && !dryRun) {
@@ -382,6 +395,8 @@ export async function prepareDirectories(version, options = {}) {
     checkRemoteUrl(pushUrl, { allowFileUrl });
   }
   // The verifiers compare the bundle with this checkout's canonical skills and version.
+  // Build and push use the same repository: with a push, fetch from the push URL.
+  const remoteUrl = push && !dryRun ? pushUrl : fetchUrl;
   const checkout = await productVersion();
   if (checkout !== version) throw new Error(`This checkout is version ${checkout}, not ${version}. Run it from a checkout of the release tag v${version}.`);
   const claudeZip = `spectorque-claude-${version}.zip`;
@@ -399,7 +414,7 @@ export async function prepareDirectories(version, options = {}) {
     const layout = checkAnthropicLayout(entries);
     if (layout.blocking.length) throw new Error(`The Claude bundle breaks Anthropic's layout rules:\n- ${layout.blocking.join('\n- ')}`);
 
-    const repo = openRepo({ work, dryRun, scratchDir: join(scratch, 'work.git'), fetchUrl });
+    const repo = openRepo({ work, dryRun, scratchDir: join(scratch, 'work.git'), fetchUrl: remoteUrl });
     const built = buildDistribution(repo, { version, zip: claudeZip, digest: digests[claudeZip], entries, publishedAt: source.publishedAt });
 
     // Verify what was committed, not what went in.
@@ -407,12 +422,12 @@ export async function prepareDirectories(version, options = {}) {
     const problems = compareTrees(committed.files, entries, committed.badModes);
     if (problems.length) throw new Error(`The committed tree differs from the ZIP:\n- ${problems.join('\n- ')}`);
     const folder = await extractCommitted(committed, join(scratch, 'extracted'));
-    const claudeCheck = verifier('verify-claude-package.mjs', [folder, ...(noClaude ? [] : ['--require-claude'])]);
+    const claudeCheck = verifier('verify-claude-package.mjs', [folder, ...(noClaude ? [] : ['--require-claude'])], verifierEnv);
     if (!claudeCheck.ok) throw new Error(`verify-claude-package.mjs failed on the committed folder:\n${claudeCheck.output}`);
 
     const codexPath = join(scratch, codexZip);
     await writeFile(codexPath, assets.get(codexZip));
-    const codexCheck = verifier('verify-codex-skills-package.mjs', [codexPath, '--sha256', digests[codexZip], '--version', version]);
+    const codexCheck = verifier('verify-codex-skills-package.mjs', [codexPath, '--sha256', digests[codexZip], '--version', version], verifierEnv);
 
     const publication = publishDistribution(repo, built, { push: push && !dryRun, pushUrl, statusUrl: fetchUrl, allowFileUrl });
     const result = {

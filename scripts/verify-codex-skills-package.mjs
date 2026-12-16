@@ -10,13 +10,15 @@ import { PUBLIC_SKILLS as SKILLS, assertCanonicalSkill, assertSquareIcon, readBu
 // or lifecycle hooks, and a skills-only package has no MCP server, viewer or runtime.
 // Usage: node scripts/verify-codex-skills-package.mjs [zip] [--sha256 <hex>] [--version <x.y.z>]
 // The expected digest comes from exactly one source: --sha256 (a release asset has no .sha256 file) or the sibling file.
-// Sources, read on 2026-12-16: https://developers.openai.com/plugins/deploy/submission and
-// https://developers.openai.com/plugins/deploy/submission-errors. OpenAI's own rules that those pages state and this
-// script enforces: the root `description` is at most 1,024 characters (`plugin_description_too_long`) and a skill
-// identity (`plugin:skill`) at most 64 (`skill_identity_too_long`). The other limits below (category list, display
-// name and short description of 30, long description of 4,000, developer name, capabilities, prompts, keywords, brand
-// color contrast, kebab-case plugin name) are this repository's own rules, taken from OpenAI's build and guideline
-// pages and kept deliberately strict; a stricter check here is not a statement that OpenAI rejects the same text.
+// Source, read on 2026-12-16: https://developers.openai.com/plugins/deploy/submission-errors (and /submission). These
+// are OpenAI's final-submission limits, as that page lists them: root `description` at most 1,024 characters
+// (`plugin_description_too_long`); display name and short description one line of at most 30; long description at most
+// 4,000; developer name one line of at most 80; at most 20 capabilities of at most 120; at most 3 starter prompts that
+// are unique, one line, at most 128 and without an `@` mention; a category from the supported list; a six-digit brand
+// color with a contrast of at least 2:1 against white; a plugin name of at most 64 characters; and a skill identity
+// `plugin:skill` of at most 64 (`skill_identity_too_long`). The page does not list these, so they are this repository's
+// own stricter rules: the kebab-case plugin name (OpenAI allows ASCII letters, digits, `_` and `-`) and the 25-keyword cap.
+
 const argv = process.argv.slice(2);
 const option = name => { const at = argv.indexOf(`--${name}`); return at < 0 ? undefined : argv[at + 1]; };
 const valued = new Set(['--sha256', '--version']);
