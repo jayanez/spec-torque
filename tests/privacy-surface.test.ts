@@ -29,16 +29,28 @@ test('the documented modules name only the documented hosts', async () => {
 // Calls of `$.process.run|spawn` in the pane. Every use of `$.process` must be one of these calls, with the program a literal 'node'; `argv` may sit at any key position.
 function paneProblems(source: string): string[] {
   const problems: string[] = [];
-  const uses = (source.match(/\$\.process\b/gu) ?? []).length;
+  const uses = (source.match(/\$\s*(?:\.\s*process\b|\[\s*['"]process['"]\s*\])/gu) ?? []).length;
   const calls = [...source.matchAll(/\$\.process\.(run|spawn)\(/gu)];
   if (calls.length === 0) problems.push('no $.process calls found');
   if (uses !== calls.length) problems.push(`${uses} uses of $.process but ${calls.length} recognised calls`);
   for (const call of calls) {
     const args = balanced(source, call.index! + call[0].length);
     const program = call[1] === 'run' ? /^\s*\[\s*([^,\]\s]+)/u.exec(args)?.[1] : /\bargv\s*:\s*\[\s*([^,\]\s]+)/u.exec(args)?.[1];
+    if (/\bargv\b/u.test(args) && /\.\.\./u.test(objectLevel(args))) problems.push(`${call[0]}${args.slice(0, 40)} spreads into an object that holds argv`);
     if (program !== "'node'") problems.push(`${call[0]}${args.slice(0, 40)} runs ${program ?? 'an unreadable program'}, not the literal 'node'`);
   }
   return problems;
+}
+// The text with everything inside [] and () removed, so a spread inside an array or a call does not count but one beside `argv` does.
+function objectLevel(text: string): string {
+  let out = '';
+  let depth = 0;
+  for (const char of text) {
+    if ('(['.includes(char)) depth++;
+    else if (')]'.includes(char)) depth--;
+    else if (depth === 0) out += char;
+  }
+  return out;
 }
 // The text between an opening parenthesis (already consumed) and its closing one.
 function balanced(source: string, from: number): string {
@@ -49,11 +61,15 @@ function balanced(source: string, from: number): string {
   }
   return source.slice(from);
 }
-// Every call of a child_process function in a file that imports it must start `git`, and there must be at least one; a function named without being called is a failure too.
+// The file must load child_process once, as a single plain named import of the functions below (no alias, namespace, default, dynamic, require or getBuiltinModule form);
+// every call of one of them must start `git`, there must be at least one, and a function named without being called is a failure too.
 function gitProblems(source: string): string[] {
   const problems: string[] = [];
-  const body = source.replace(/^import[^;]*child_process['"];?$/gmu, '');
-  const names = /(?<![\w$.])(?:(?:cp|child_process|childProcess)\.)?(execFile|spawn|exec|fork|execSync|spawnSync)\b/gu;
+  const plain = /^import\s*\{\s*(?:(?:execFile|spawn|exec|fork|execSync|execFileSync|spawnSync)\s*,?\s*)+\}\s*from\s*['"](?:node:)?child_process['"];?$/mu;
+  const mentions = (source.match(/child_process/gu) ?? []).length;
+  if (mentions !== 1 || !plain.test(source)) problems.push('child_process is loaded other than by one plain named import of its functions');
+  const body = source.replace(plain, '');
+  const names = /(?<![\w$.])(?:(?:cp|child_process|childProcess)\.)?(execFileSync|execFile|spawnSync|spawn|execSync|exec|fork)\b/gu;
   const named = [...body.matchAll(names)];
   const calls = named.filter(m => /^\s*\(/u.test(body.slice(m.index! + m[0].length)));
   if (calls.length === 0) problems.push('no child_process call found');
@@ -73,18 +89,27 @@ test('only the scope module starts a child process (git), and the pane runs only
 test('the process checks fail on a program other than git or node', () => {
   const header = "import { execFile } from 'node:child_process';\n";
   assert.deepEqual(gitProblems(header + "execFile('git', ['status']);"), []);
-  assert.deepEqual(gitProblems(header + "const cp = require('node:child_process');\ncp.spawn('git', []);"), []);
   assert.notDeepEqual(gitProblems(header + "execFile('curl', ['x']);"), []);
   assert.notDeepEqual(gitProblems(header + "execFile(program, ['x']);"), []);
   assert.notDeepEqual(gitProblems(header + "const run = promisify(execFile);"), []);
   assert.notDeepEqual(gitProblems(header + "execFile('git', []);\nexecSync('curl x');"), []);
   assert.notDeepEqual(gitProblems(header), []);
+  assert.notDeepEqual(gitProblems("import { execFileSync } from 'node:child_process';\nexecFileSync('curl', ['x']);"), []);
+  assert.deepEqual(gitProblems("import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['x']);"), []);
+  assert.notDeepEqual(gitProblems("import { spawn as s } from 'node:child_process';\ns('curl', []);"), []);
+  assert.notDeepEqual(gitProblems("import * as cp from 'node:child_process';\ncp.spawn('git', []);"), []);
+  assert.notDeepEqual(gitProblems("const x = await import('node:child_process');\nx.spawn('curl', []);"), []);
+  assert.notDeepEqual(gitProblems(header + "const y = process.getBuiltinModule('child_process');"), []);
   assert.deepEqual(paneProblems("$.process.run(['node', 'a']); $.process.spawn({ cwd: r, argv: ['node', 'b'] });"), []);
   assert.deepEqual(paneProblems("$.process.run(['node', cli, ...args], cwd ? { cwd } : undefined);"), []);
   assert.notDeepEqual(paneProblems("$.process.run(argv);"), []);
   assert.notDeepEqual(paneProblems("$.process.run(['node', 'a']); $.process.spawn({ cwd, argv: ['sh', '-c', x] });"), []);
   assert.notDeepEqual(paneProblems("$.process.run(['node', 'a']); const p = $.process; p.run(['sh']);"), []);
   assert.notDeepEqual(paneProblems("$.process.spawn({ cwd });"), []);
+  assert.notDeepEqual(paneProblems("$.process.run(['node', 'a']); $['process'].run(['sh']);"), []);
+  assert.notDeepEqual(paneProblems("$.process.run(['node', 'a']); $[\"process\"].run(['sh']);"), []);
+  assert.notDeepEqual(paneProblems("$.process.spawn({ ...o, argv: ['node', 'b'] });"), []);
+  assert.notDeepEqual(paneProblems("$.process.spawn({ argv: ['node', 'b'], ...o });"), []);
   assert.notDeepEqual(paneProblems('const none = 1;'), []);
 });
 // Walks the relative imports of src/mcp.ts, the entry of the shipped MCP server; none of the files it reaches may use the network.

@@ -21,7 +21,7 @@
     {
       "id": "claude",
       "title": "Claude Code plugin",
-      "paths": ["integrations/claude/**", "skills/**", ".claude-plugin/**", "scripts/package-integrations.mjs", "scripts/package-claude.mjs", "scripts/verify-claude-package.mjs"],
+      "paths": ["integrations/claude/**", "skills/**", ".claude-plugin/**", "scripts/package-integrations.mjs", "scripts/package-claude.mjs", "scripts/verify-claude-package.mjs", "scripts/network-patterns.mjs", "scripts/strip-html-comments.mjs"],
       "workflows": ["qualify-claude.yml", "qualify-mcp-routes.yml"],
       "interactive": [
         { "id": "claude-desktop", "title": "Claude Desktop (Code tab) walkthrough, English and Spanish", "record": "qualification/installed-desktop.jsonl via scripts/qualification-owner.mjs" }
