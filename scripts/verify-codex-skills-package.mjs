@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { productVersion } from './versions.mjs';
@@ -7,13 +8,36 @@ import { PUBLIC_SKILLS as SKILLS, assertCanonicalSkill, assertSquareIcon, readBu
 
 // Validates the actual public-directory ZIP, not its inputs. OpenAI's portal refuses packages with apps references
 // or lifecycle hooks, and a skills-only package has no MCP server, viewer or runtime.
-const version = await productVersion();
-const archive = resolve(process.argv[2] ?? 'artifacts/spectorque-codex-skills-' + version + '.zip');
+// Usage: node scripts/verify-codex-skills-package.mjs [zip] [--sha256 <hex>] [--version <x.y.z>]
+// The expected digest comes from exactly one source: --sha256 (a release asset has no .sha256 file) or the sibling file.
+// Limits follow https://developers.openai.com/plugins/build/plugins and /plugin-guidelines, read on 2026-12-16.
+const argv = process.argv.slice(2);
+const option = name => { const at = argv.indexOf(`--${name}`); return at < 0 ? undefined : argv[at + 1]; };
+const valued = new Set(['--sha256', '--version']);
+const positional = argv.filter((arg, i) => !arg.startsWith('--') && !valued.has(argv[i - 1]));
+const version = option('version') ?? await productVersion();
+const archive = resolve(positional[0] ?? 'artifacts/spectorque-codex-skills-' + version + '.zip');
 const bytes = await readFile(archive);
-assert.equal((await readFile(archive + '.sha256', 'utf8')).split(' ')[0], createHash('sha256').update(bytes).digest('hex'), 'The .sha256 file does not match the ZIP.');
+const actual = createHash('sha256').update(bytes).digest('hex');
+const given = option('sha256');
+if (given !== undefined) {
+  assert.match(given, /^[0-9a-f]{64}$/u, '--sha256 must be 64 lowercase hex digits.');
+  assert.ok(!existsSync(archive + '.sha256'), 'Give either --sha256 or a sibling .sha256 file, not both.');
+  assert.equal(actual, given, 'The ZIP does not match --sha256.');
+} else {
+  assert.equal((await readFile(archive + '.sha256', 'utf8')).split(' ')[0], actual, 'The .sha256 file does not match the ZIP.');
+}
 const entries = await readBundle(archive);
 const expected = ['.codex-plugin/plugin.json', 'LICENSE', 'NOTICE', 'assets/icon.png', ...SKILLS.map(name => `skills/${name}/SKILL.md`)].sort();
 assert.deepEqual(Object.keys(entries).sort(), expected, 'The ZIP must hold exactly the manifest, notices, icon and three skills.');
+
+const CATEGORIES = ['Productivity', 'Creativity', 'Developer Tools', 'Business & Operations', 'Data & Analytics', 'Communication', 'Education & Research', 'Security', 'Finance', 'Healthcare', 'Travel', 'Entertainment', 'Other'];
+// WCAG relative luminance of a #RRGGBB colour against white.
+const contrastWithWhite = hex => {
+  const channel = at => { const v = parseInt(hex.slice(at, at + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  return 1.05 / (luminance + 0.05);
+};
 
 const manifest = JSON.parse(text(entries['.codex-plugin/plugin.json']));
 const openai = manifest.extensions?.['com.openai'] ?? {};
@@ -25,11 +49,23 @@ assert.ok(!openai.review?.test_credentials && !openai.review?.reviewer_instructi
 assert.ok(!openai.onboardingSkill, 'The onboarding skill belongs to the full integration.');
 for (const field of ['displayName', 'shortDescription', 'longDescription', 'developerName', 'category', 'websiteURL', 'supportURL', 'privacyPolicyURL', 'brandColor', 'logo', 'composerIcon'])
   assert.ok(typeof ui?.[field] === 'string' && ui[field].trim(), 'interface.' + field);
-assert.ok(ui.capabilities?.length > 0 && ui.capabilities.every(item => typeof item === 'string' && item.trim()), 'interface.capabilities');
-// The client caps starter prompts at three of 128 characters.
-assert.ok(ui.defaultPrompt?.length >= 1 && ui.defaultPrompt.length <= 3 && ui.defaultPrompt.every(prompt => prompt.length <= 128), 'interface.defaultPrompt');
-assert.ok(ui.shortDescription.length <= 30, 'interface.shortDescription: at most 30 characters.');
-assert.ok(manifest.keywords?.length > 0);
+{
+  const oneLine = value => !/[\r\n\t]/u.test(value);
+  assert.match(manifest.name, /^[A-Za-z0-9_-]{1,64}$/u, 'name: 1 to 64 letters, digits, hyphens or underscores.');
+  assert.ok(typeof manifest.description === 'string' && manifest.description.trim() && manifest.description.length <= 1024, 'description: 1 to 1024 characters.');
+  assert.ok(ui.displayName.length <= 30 && oneLine(ui.displayName), 'interface.displayName: one line of at most 30 characters.');
+  assert.ok(ui.shortDescription.length <= 30 && oneLine(ui.shortDescription), 'interface.shortDescription: one line of at most 30 characters.');
+  assert.ok(ui.longDescription.length <= 4000, 'interface.longDescription: at most 4000 characters.');
+  assert.ok(ui.developerName.length <= 80, 'interface.developerName: at most 80 characters.');
+  assert.ok(CATEGORIES.includes(ui.category), `interface.category must be one of: ${CATEGORIES.join(', ')}.`);
+  assert.ok(ui.capabilities?.length > 0 && ui.capabilities.length <= 20 && ui.capabilities.every(item => typeof item === 'string' && item.trim() && item.length <= 120), 'interface.capabilities: 1 to 20 entries of at most 120 characters.');
+  const prompts = ui.defaultPrompt;
+  assert.ok(prompts?.length >= 1 && prompts.length <= 3 && prompts.every(prompt => typeof prompt === 'string' && prompt.trim() && prompt.length <= 128 && oneLine(prompt) && !prompt.includes('@')), 'interface.defaultPrompt: 1 to 3 one-line prompts of at most 128 characters, without @ mentions.');
+  assert.equal(new Set(prompts).size, prompts.length, 'interface.defaultPrompt: prompts must be unique.');
+  assert.match(ui.brandColor, /^#[0-9A-Fa-f]{6}$/u, 'interface.brandColor must be #RRGGBB.');
+  assert.ok(contrastWithWhite(ui.brandColor) >= 2, 'interface.brandColor needs a contrast ratio of at least 2:1 against white.');
+  assert.ok(manifest.keywords?.length > 0 && manifest.keywords.length <= 25, 'keywords: 1 to 25 entries.');
+}
 for (const url of [manifest.homepage, manifest.repository, ui.websiteURL, ui.supportURL, ui.privacyPolicyURL]) assert.match(url, /^https:\/\//u);
 for (const field of ['logo', 'composerIcon']) {
   assert.match(ui[field], /^\.\/assets\//u, field);
@@ -50,7 +86,10 @@ for (const name of SKILLS) {
   const body = text(entries[`skills/${name}/SKILL.md`]);
   const header = /^---\n([\s\S]*?)\n---\n/u.exec(body)?.[1] ?? '';
   assert.equal(/^name: (.+)$/mu.exec(header)?.[1].trim(), name);
-  assert.ok(/^description: .{20,}$/mu.test(header), name + ' has no description.');
+  const description = /^description: (.{20,})$/mu.exec(header)?.[1];
+  assert.ok(description, name + ' has no description.');
+  assert.ok(description.length <= 1024, name + ' description: at most 1024 characters.');
+  assert.ok(`${manifest.name}:${name}`.length <= 64, `${manifest.name}:${name} is longer than 64 characters.`);
   assert.ok(/^compatibility: .+$/mu.test(header), name + ' does not say what needs the full installation.');
   assert.doesNotMatch(body, MCP_ONLY, name + ' depends on the viewer or on package files outside the ZIP.');
   await assertCanonicalSkill(entries, name);

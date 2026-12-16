@@ -97,6 +97,7 @@
     "release:qualification-plan": "node scripts/release/qualification-plan.mjs",
     "release:verify-published": "node scripts/release/verify-published.mjs",
     "release:status": "node scripts/release/status.mjs",
+    "release:directory-artifacts": "node scripts/release/directory-artifacts.mjs",
     "pack:hosts": "node scripts/pack-hosts.mjs",
     "docs:capture": "node --import tsx scripts/capture-docs.mjs",
     "package:speckit": "node scripts/package-speckit.mjs"
