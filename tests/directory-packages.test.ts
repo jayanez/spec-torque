@@ -62,6 +62,37 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
     await broken('long-description', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].description = 'x'.repeat(4001); }), /description/u);
     await broken('logo-outside-assets', e => manifest(e, m => { m.interface.logo = './icon.png'; }), /logo/u);
     await broken('version', e => manifest(e, m => { m.version = '0.0.0'; }), /0\.0\.0/u);
+    // OpenAI's current limits, read on 2026-12-16 (build/plugins and plugin-guidelines).
+    await broken('category', e => manifest(e, m => { m.interface.category = 'Coding'; }), /interface\.category must be one of/u);
+    await broken('root-description', e => manifest(e, m => { m.description = 'x'.repeat(1025); }), /plugin_description_too_long/u);
+    await broken('display-name', e => manifest(e, m => { m.interface.displayName = 'x'.repeat(31); }), /displayName/u);
+    await broken('long-description-ui', e => manifest(e, m => { m.interface.longDescription = 'x'.repeat(4001); }), /longDescription/u);
+    await broken('developer-name', e => manifest(e, m => { m.interface.developerName = 'x'.repeat(81); }), /developerName/u);
+    await broken('capability-length', e => manifest(e, m => { m.interface.capabilities = ['x'.repeat(121)]; }), /capabilities/u);
+    await broken('too-many-capabilities', e => manifest(e, m => { m.interface.capabilities = Array.from({ length: 21 }, (_, i) => 'c' + i); }), /capabilities/u);
+    await broken('prompt-mention', e => manifest(e, m => { m.interface.defaultPrompt = ['Ask @someone to review']; }), /without @ mentions/u);
+    await broken('prompt-duplicate', e => manifest(e, m => { m.interface.defaultPrompt = ['Same prompt', 'Same prompt']; }), /unique/u);
+    await broken('prompt-multiline', e => manifest(e, m => { m.interface.defaultPrompt = ['a\nb']; }), /one-line/u);
+    await broken('brand-color-format', e => manifest(e, m => { m.interface.brandColor = 'teal'; }), /#RRGGBB/u);
+    await broken('brand-color-contrast', e => manifest(e, m => { m.interface.brandColor = '#f5f5f5'; }), /contrast/u);
+    await broken('keywords', e => manifest(e, m => { m.keywords = Array.from({ length: 26 }, (_, i) => 'k' + i); }), /keywords: 1 to 25/u);
+    await broken('plugin-name', e => manifest(e, m => { m.name = 'spec torque'; }), /name: kebab-case/u);
+    await broken('plugin-name-case', e => manifest(e, m => { m.name = 'SpecTorque'; }), /name: kebab-case/u);
+    await broken('plugin-name-length', e => manifest(e, m => { m.name = 'a'.repeat(65); }), /name: kebab-case/u);
+    await broken('skill-identity', e => manifest(e, m => { m.name = 'a'.repeat(60); }), /skill_identity_too_long/u);
+    // A release asset has no .sha256 file: --sha256 is the only source of the expected digest.
+    const asset = zipSync(original);
+    await writeFile(join(scratch, 'asset.zip'), asset);
+    const digestOf = createHash('sha256').update(asset).digest('hex');
+    const direct = spawnSync(process.execPath, ['scripts/verify-codex-skills-package.mjs', join(scratch, 'asset.zip'), '--sha256', digestOf, '--version', version], { encoding: 'utf8', env: noClaude });
+    assert.equal(direct.status, 0, problem(direct));
+    const wrong = spawnSync(process.execPath, ['scripts/verify-codex-skills-package.mjs', join(scratch, 'asset.zip'), '--sha256', '0'.repeat(64)], { encoding: 'utf8', env: noClaude });
+    assert.notEqual(wrong.status, 0);
+    assert.match(problem(wrong), /does not match --sha256/u);
+    await writeFile(join(scratch, 'asset.zip.sha256'), digestOf + '  asset.zip\n');
+    const both = spawnSync(process.execPath, ['scripts/verify-codex-skills-package.mjs', join(scratch, 'asset.zip'), '--sha256', digestOf], { encoding: 'utf8', env: noClaude });
+    assert.notEqual(both.status, 0);
+    assert.match(problem(both), /either --sha256 or a sibling/u);
     // The digest file is part of the contract.
     await writeFile(join(scratch, 'digest.zip'), zipSync(original));
     await writeFile(join(scratch, 'digest.zip.sha256'), '0'.repeat(64) + '  digest.zip\n');

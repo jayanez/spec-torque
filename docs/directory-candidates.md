@@ -12,10 +12,13 @@ Run `npm run verify:codex-skills` on the built ZIP. It reads the archive itself,
 
 - the entries are exactly the manifest, `LICENSE`, `NOTICE`, the icon and the three skills, so a viewer, runtime, MCP configuration or `.app.json` cannot enter;
 - the manifest declares no `apps`, `hooks` or `mcpServers` (the public portal excludes packages with them), no onboarding skill and no reviewer credentials;
-- the logo and composer icon exist in the ZIP as square PNGs of at least 128 px, and the listing has a category, capabilities, support and privacy links, and at most three starter prompts of 128 characters;
+- the logo and composer icon exist in the ZIP as square PNGs of at least 128 px, and the listing has a category from OpenAI's list (Productivity, Creativity, Developer Tools, Business & Operations, Data & Analytics, Communication, Education & Research, Security, Finance, Healthcare, Travel, Entertainment, Other), capabilities, support and privacy links, and at most three unique one-line starter prompts of 128 characters without an `@` mention;
+- the text fits the limits read on 2026-12-16. From OpenAI's [submission](https://developers.openai.com/plugins/deploy/submission) and [submission errors](https://developers.openai.com/plugins/deploy/submission-errors) pages: a root `description` of at most 1,024 characters (`plugin_description_too_long`) and a skill identity `plugin:skill` of at most 64 (`skill_identity_too_long`). This repository's own, stricter rules: display name and short description at most 30 and on one line, long description at most 4,000 (the listing text, separate from the root description), developer name at most 80, at most 20 capabilities of 120 characters, at most 25 keywords, a kebab-case plugin name of at most 64 characters, and a brand color of `#RRGGBB` with a contrast of at least 2:1 against white;
 - each translation has a one-line subtitle of at most 30 characters and a description of at most 4,000 characters, and an `es-ES` entry exists;
 - each skill matches the canonical skill apart from line endings, names itself, states in `compatibility` what needs the full installation, and does not depend on the viewer or on package files outside the ZIP;
-- the `.sha256` file matches.
+- the digest matches: the `.sha256` file next to the ZIP, or `--sha256 <hex>` for a release asset that has no such file (give exactly one; `--version <x.y.z>` checks a manifest of another version than the checkout's).
+
+`npm run release:directory-artifacts -- <version>` runs this check on the `spectorque-codex-skills-<version>.zip` asset of a release, after checking it against `SHA256SUMS`. The upload is the owner's: in the OpenAI portal, upload the ZIP (each upload needs a new version), wait for the scans, submit, and publish after approval.
 
 The skills work on documents the user supplies. Where a skill mentions the engine's tools, its `compatibility` line says they need the full installation, which is the [native Codex viewer integration](../integrations/codex/README.md). Skill descriptions belong to [#206](https://github.com/jayanez/spec-torque/issues/206) and are not changed here. The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission) documents the archive format and submission stages.
 
@@ -39,25 +42,64 @@ Compare the installed files to the intended repository revision. While qualifyin
 
 ## Claude plugin bundle
 
-Run `npm run package:claude`, then `npm run verify:claude-package`. The verifier reads the ZIP (or, given a path, the extracted folder) and fails unless every file the manifest, MCP configuration and hooks module name is inside it: the icon, the three canonical skills, the engine entry the MCP server starts, the Mods hooks module and each file it imports, the pane's presentation module and CLI, the workbench and the notices. It also checks that the catalog entry names this plugin, repeats its display name and version, and that every catalog tag is also a plugin keyword. When the `claude` CLI is installed it extracts the bundle and runs `claude plugin validate --profile directory --strict` on it, and says so when it cannot; `--require-claude` turns that skip into a failure. The checks and release workflows do not install `claude`, so they run the content checks only; run the verifier on a machine with `claude` before submitting, and record that run. The Claude catalog entry sets `displayName`, `category` and `tags`; the icon, documentation, support and privacy links live in `plugin.json`, because the directory reads them there and `claude plugin validate` reports them as unknown in a catalog entry.
+Run `npm run package:claude`, then `npm run verify:claude-package`. The verifier reads the ZIP (or, given a path, the extracted folder) and fails unless every file the manifest, MCP configuration and hooks module name is inside it: the icon, the three canonical skills, the engine entry the MCP server starts, the Mods hooks module and each file it imports, the pane's presentation module and CLI, the workbench and the notices. It also checks that the catalog entry names this plugin, repeats its display name and version, and that every catalog tag is also a plugin keyword. When the `claude` CLI is installed it extracts the bundle and runs `claude plugin validate --profile directory --strict` on it, and says so when it cannot; `--require-claude` turns that skip into a failure. The Claude catalog entry sets `displayName`, `category` and `tags`; the icon, documentation, support and privacy links live in `plugin.json`, because the directory reads them there and `claude plugin validate` reports them as unknown in a catalog entry.
 
-A source tag alone does not include the generated engine, the pane's presentation module or the workbench, because they are not committed. Prepare a public tag whose tree contains the extracted bundle as a folder, check that folder out and run `node scripts/verify-claude-package.mjs <folder>` from a SpecTorque checkout, then give Anthropic that exact tag and folder. Record the package digest and tag commit before checking the portal. See the [Claude submission guide](https://claude.com/docs/plugins/submit).
+A source tag alone does not include the generated engine, the pane's presentation module or the workbench, because they are not committed. The directory therefore reads a distribution ref in this repository ([#343](https://github.com/jayanez/spec-torque/issues/343)):
 
-Track local packaging, client verification, portal upload and public availability as separate observations.
+- **Branch `claude-plugin`.** It has no history in common with `develop`. Its tree holds the folder `claude-plugin/`, the exact entries of the released `spectorque-claude-<version>.zip`, and a root `README.md` that says the branch is generated and must not be edited. Each release adds one child commit (fast-forward only), authored and committed by `jayanez <7823750+jayanez@users.noreply.github.com>` and dated with the release's publication time, so the same asset always gives the same commit.
+- **Root README.** It is part of the tree that identifies a version. Changing the template in `scripts/release/directory-artifacts.mjs` makes a rerun for an already published version fail with "different tree", because its tag keeps the old README, so a test pins the text and a change must be deliberate.
+- **Tag `claude-plugin/v<version>`.** An annotated tag on that commit. It is immutable: a rerun with the same bytes changes nothing, and a rerun with different bytes fails.
+- **Builder.** `npm run release:directory-artifacts -- <version>` downloads the release assets, checks them against `SHA256SUMS` (it rebuilds nothing), builds the commit and tag with git plumbing, then verifies the committed tree: `git archive`, a byte-for-byte comparison with the ZIP, and `verify-claude-package.mjs` with `--require-claude` (`--no-claude` skips the client validation on a machine without `claude`, and the report says so). `--dry-run` never pushes; `--push` pushes the branch and the tag in one atomic push to the URL in `DIRECTORY_PUSH_URL`; `--write-observations` records the artifact, Ref, Prepared and Verified cells below (it refuses `--dry-run`, and writes Ref only when the remote has the ref). Run it from a checkout of the release tag `v<version>`: the verifiers compare the bundle with that checkout's skills and version, and the script stops early on any other. It decides against the remote, not the local refs: it fetches the branch and tags first, pushes only when the target lacks the tag, refuses a version that is not greater than the branch tip's, and `--dry-run` works in a scratch repository, leaving a `--work` repository untouched, and reads `DIRECTORY_PUSH_URL` too when it is set, so the preview builds on the tip the push would extend. `--work` is an empty directory or a bare repository dedicated to this script and used by one run at a time; any other directory is refused. `DIRECTORY_PUSH_URL` must be an `https://` URL, and credentials in it are hidden in error messages. **Not built yet:** the `post-release.yml` job that runs it after each release, and the generation of the `directories: v<version>` issue, come in the follow-up pipeline pull request of #343; until then the owner or an operator runs the command.
+- **Layout limits** (read 2026-12-16 in the directory publishing guide and pre-submission checklist). The builder's checks are stricter than Anthropic's in places. Anthropic's limits are 10,000 files and folders in the repository, 50 MiB archived and 256 MiB unpacked, `.gitattributes` with export-ignore, export-subst or filter attributes, and `node_modules` beside a lockfile. The builder fails on a file of 5 MiB or more, 10,000 or more entries, `.DS_Store`, `Thumbs.db`, `desktop.ini`, `__MACOSX/`, any `.gitattributes` and any `node_modules/` path.
+- **Size and count holds.** The builder reports, without failing, non-image, non-font files of 256 KiB or more and a count above 512 files, which make the directory hold each version for a reviewer. The directory may also hold for reasons the builder cannot measure: unreadable or minified code, files run by MCP servers or hooks, and other binaries. The 0.5.1 bundle has four size holds (`dist/cli.js`, `dist/integration.js`, `dist/mcp.js` and the workbench script). The owner accepted the hold; splitting the build into smaller files is a separate measurement.
 
-## Observation states
+### First submission to Anthropic (owner)
 
-| Step | Codex skills ZIP | Claude bundle |
-|---|---|---|
-| Built and content-validated locally | Observed for 0.3.2 development builds (`verify:codex-skills`) | Observed for 0.3.2 development builds (`verify:claude-package`, `claude plugin validate`) |
-| Installed through a real client catalog | Observed on 5 December 2026 (below); not repeated for 0.4.0 | Observed on 5 December 2026 (below); not repeated for 0.4.0 |
-| Listing shown in a desktop client (screenshot) | Not observed | Not observed |
-| Public tag and folder prepared | Not applicable | Not observed |
-| Uploaded to the provider portal and portal validation | Not observed | Not observed |
-| Provider review decision | Not observed | Not observed |
-| Public availability in the directory | Not observed | Not observed |
+Steps 1 to 3 are one-time setup. Everything on the portal is the owner's, including every declaration.
 
-External submission, review and publication are maintainer actions. Record each only after seeing it, with its date and the artifact digest.
+1. Create the two rulesets and the webhook described in [publishing](publishing.md#claude-plugin-distribution-ref).
+2. After the first push of `claude-plugin` and `claude-plugin/v<version>`, open the Anthropic portal and choose Submit new, then Plugin bundle. Give repository `jayanez/spec-torque`, plugin path `claude-plugin` and branch `claude-plugin`.
+3. Configure the GitHub push webhook the portal asks for, so each push to the branch is scanned.
+4. Answer Data handling, Compliance and the publish setting. The draft below is a proposal, not an answer.
+5. Each later release: when the scan of the new commit finishes, open the portal and choose Publish update. A version the directory holds for a reviewer (see size and count holds above) waits for that review first.
+
+Record every step as it is seen in the observations table, with the date and the digest.
+
+## Directory observations
+
+One row per directory and version. A cell holds the date and the result, `Not observed`, or `—` when the step does not apply. The columns are the states of a listing, in order:
+
+- **Prepared**: the artifact exists and its digest matches `SHA256SUMS`.
+- **Verified**: the artifact passed this repository's own checks (`release:directory-artifacts`, `verify:claude-package`, `verify:codex-skills`), or `claude plugin validate`.
+- **Submitted**: the owner sent it to the provider portal or opened the request.
+- **Validation / review**: the provider's own validation or review result, as the portal or reviewer shows it.
+- **Published**: marked only after the listing itself has been seen in the public directory.
+- **Evidence**: a link to the run, issue or page that shows it.
+
+`release:directory-artifacts --write-observations` writes the artifact, ref, Prepared and Verified cells of the Anthropic and OpenAI rows and leaves the others as they are. The channels sweep reads the Pi, ThinkRail, skills.sh and Anthropic distribution state as information ([releases](releases.md#channels-sweep)) but does not write this table. The owner records Submitted, Validation / review and Published by pull request after seeing each one.
+
+| Directory | Version | Artifact (file, SHA-256) | Ref / commit | Prepared | Verified | Submitted | Validation / review | Published | Evidence |
+|---|---|---|---|---|---|---|---|---|---|
+| Anthropic plugin directory | 0.5.1 | — | — | Not observed | Not observed | Not observed | Not observed | Not observed | — |
+| OpenAI plugin directory | 0.5.1 | — | — | Not observed | Not observed | Not observed | Not observed | Not observed | — |
+| OpenCode ecosystem | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |
+| Awesome OpenCode | 0.5.1 | — | — | — | — | Not observed | 2026-12-16: 2 of 25 stars required | Not observed | — |
+| opencode.cafe | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |
+| mcp.so | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |
+| skills.sh | 0.5.1 | — | — | — | — | — | — | 2026-12-16: 0 results with source `jayanez/spec-torque` | [search](https://www.skills.sh/api/search?q=jayanez%2Fspec-torque) |
+
+Earlier observations of local builds and installs are in [Local candidate evidence](#local-candidate-evidence). External submission, review and publication are owner actions. Record each only after seeing it, with its date and the artifact digest.
+
+## Data handling (draft for the owner, not submitted)
+
+Anthropic's portal asks the submitter to answer data-handling questions. The text below is a proposal drawn from [privacy](privacy.md) and the 0.5.1 code. **The owner decides and answers; nothing here has been entered in any portal.**
+
+- **Personal data the plugin reads or stores.** None beyond the user's own specification files in their work tree, which the plugin reads locally on request. The panel's confirmations and edits stay on the user's machine; no telemetry or analytics code exists.
+- **Data sent to services other than the declared connectors.** Only on an explicit user request: the public GitHub import sends unauthenticated requests to `api.github.com`, and the optional rewriting sends the selected line and bounded context to `api.openai.com` with the key the user supplies in that session, or to a local Ollama on `127.0.0.1:11434`. Nothing is sent otherwise.
+- **Retention.** SpecTorque keeps nothing. API keys stay in browser memory for the session and are never saved or logged intentionally.
+- **Minors.** The plugin is not aimed at people under 18 in particular; it is a developer tool. The owner chooses how to answer.
+
+The privacy section of the plugin README is a separate change (#343); the 0.5.1 bundle's README does not state these points.
 
 ## Local candidate evidence
 

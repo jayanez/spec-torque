@@ -18,6 +18,7 @@ export function readState(version) {
   const prs = ghOrNull(['pr', 'list', '-R', REPOSITORY, '--head', branch, '--base', 'main', '--state', 'all', '--json', 'number,state,url,mergedAt']) ?? [];
   const runs = workflow => ghOrNull(['run', 'list', '-R', REPOSITORY, '--workflow', workflow, '--branch', workflow === 'release-candidate.yml' ? branch : tag, '--limit', '1', '--json', 'databaseId,status,conclusion,url']) ?? [];
   const issues = ghOrNull(['issue', 'list', '-R', REPOSITORY, '--label', 'release', '--state', 'all', '--search', `"release: v${version}" in:title`, '--json', 'number,state,url,body,labels']) ?? [];
+  const directories = ghOrNull(['issue', 'list', '-R', REPOSITORY, '--label', 'directories', '--state', 'all', '--search', `"directories: v${version}" in:title`, '--json', 'number,state,url,body,title']) ?? [];
   const tagRef = ghOrNull(['api', `repos/${REPOSITORY}/git/ref/tags/${tag}`]);
   const branchRef = ghOrNull(['api', `repos/${REPOSITORY}/git/ref/heads/${branch}`]);
   const release = ghOrNull(['release', 'view', tag, '-R', REPOSITORY, '--json', 'url,isDraft,isPrerelease']);
@@ -33,6 +34,8 @@ export function readState(version) {
     release,
     postRelease: runs('post-release.yml')[0] ?? null,
     issue: issues[0] ?? null,
+    // The per-release issue of the owner's directory steps; absent until post-release.yml opens it.
+    directories: directories.find(issue => issue.title === `directories: v${version}`) ?? null,
   };
 }
 
@@ -45,11 +48,20 @@ export const openRows = body => {
   return lines.slice(start + 1, end < 0 ? undefined : end).filter(line => /^\s*- \[ \]/u.test(line)).length;
 };
 
+/** Unticked boxes of the per-release directories issue, or null when the issue does not exist. A closed issue is done, whatever its boxes say. */
+export const directoryRows = issue => (issue ? (issue.state === 'CLOSED' ? 0 : (issue.body ?? '').split(/\r?\n/u).filter(line => /^\s*- \[ \]/u.test(line)).length) : null);
+
 /** The current phase and the next action, from a state read by `readState` (pure, so it can be tested). */
 export function phase(s) {
   const owner = 'Owner';
   const anyone = 'Any operator';
-  if (s.issue?.state === 'CLOSED' && s.release) return { phase: 'follow-up', who: 'Automation', next: 'Released. listing-reminders.yml opens the +7 and +30 day measurement issues.' };
+  if (s.issue?.state === 'CLOSED' && s.release) {
+    const open = directoryRows(s.directories);
+    const reminders = 'listing-reminders.yml opens the +7 and +30 day measurement issues.';
+    if (open) return { phase: 'follow-up', who: owner, next: `${open} directory step(s) open in ${s.directories.url}. ${reminders}` };
+    if (open === 0) return { phase: 'follow-up', who: 'Automation', next: `Released; directory steps done. ${reminders}` };
+    return { phase: 'follow-up', who: 'Automation', next: 'Released. listing-reminders.yml opens the +7 and +30 day measurement issues.' };
+  }
   if (s.release) {
     if (s.issue?.labels?.some(l => l.name === 'release-blocked')) return { phase: 'verify', who: anyone, next: `Post-release verification failed; see the tracking issue ${s.issue.url} and the recovery playbook in docs/release-runbook.md.` };
     return { phase: 'verify', who: 'Automation', next: `post-release.yml verifies the channels and opens the main → develop PR${s.postRelease ? ` (${s.postRelease.status}/${s.postRelease.conclusion || '…'})` : ''}.` };
@@ -79,7 +91,7 @@ if (isMain(import.meta.url)) {
   try {
     const state = readState(positional[0]);
     const result = phase(state);
-    if (flags.has('json')) console.log(JSON.stringify({ ...result, state: { ...state, issue: state.issue && { ...state.issue, body: undefined } } }, null, 2));
+    if (flags.has('json')) console.log(JSON.stringify({ ...result, state: { ...state, issue: state.issue && { ...state.issue, body: undefined }, directories: state.directories && { ...state.directories, body: undefined } } }, null, 2));
     else console.log(`${positional[0]}: ${result.phase}. Next (${result.who}): ${result.next}`);
   } catch (error) {
     console.error(`Could not read the release state from GitHub: ${String(error.stderr || error.message).trim()}`);
