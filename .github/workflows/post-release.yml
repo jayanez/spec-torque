@@ -5,23 +5,33 @@ name: post-release
 #      is passed on to the forward-port;
 #   2. installs the version from the public channels in disposable profiles (release-smoke.yml), with the
 #      Claude Code and Codex catalogs read from main, where the release merge already pins the version;
-#   3. unless verify_only, opens (or reuses) chore/forward-port-<version> from the verified main commit to
+#   3. unless verify_only, prepares what the plugin directories receive (the `directories` job, which needs the
+#      verified channels): pushes the Claude plugin distribution ref (branch `claude-plugin` and tag
+#      `claude-plugin/v<version>`) built from the release ZIP, checks the OpenAI skills ZIP, writes the
+#      observations of both and opens (or reuses) the issue `directories: v<version>` with the owner's portal steps
+#      (docs/directory-candidates.md). It is non-blocking for the forward-port, which carries its observation rows
+#      in its own commit, but a failure labels the tracking issue release-blocked;
+#   4. unless verify_only, opens (or reuses) chore/forward-port-<version> from the verified main commit to
 #      develop with the measurement commit, using the release App token, and enables auto-merge pinned to the
 #      pushed commit. It is idempotent: nothing is pushed when develop already contains that commit and the
 #      measurement rows. It waits up to 60 min; if the PR still waits for review or checks, the job succeeds,
 #      auto-merge stays on and the tracking issue says so;
-#   4. once the forward-port is merged, repeats the documented Claude Code and Codex installs, which read the
+#   5. once the forward-port is merged, repeats the documented Claude Code and Codex installs, which read the
 #      default branch (develop);
-#   5. comments the evidence on the tracking issue `release: v<version>` and closes it when everything
+#   6. comments the evidence on the tracking issue `release: v<version>` and closes it when everything
 #      passed, or labels it release-blocked.
 # When release.yml failed on a tag run (for example a refused Open VSX publish), steps 1-2 still record what
-# is live, no forward-port is opened, and the tracking issue is labelled release-blocked with the failed jobs.
+# is live, no directory artifacts are prepared, no forward-port is opened, and the tracking issue is labelled release-blocked with the failed jobs.
 # When the forward-port waited for review, its merge (pull_request closed and merged from
 # chore/forward-port-<version> into develop) runs this workflow again for steps 4-5 only, which close the
-# issue. A manual run (workflow_dispatch) repeats the whole sequence safely.
-# The App token is minted only in `forward-port`, inside the environment `release-automation` (no reviewers;
-# deployment branches restricted to main and develop), with contents, pull-requests and workflows write: the
-# forward-port branch carries main's commits, including workflow changes, into develop.
+# issue. A manual run (workflow_dispatch) repeats the whole sequence safely. A manual run with directories_only
+# runs resolve, directories and report alone (no channels sweep, smoke or forward-port): the backfill of a version
+# published before this job existed, with directories_skip_claude when its Claude ZIP cannot pass the verifier
+# (0.5.1); its observation rows stay in the run's artifact `post-release-directories`, to be committed by hand.
+# The App token is minted only in `forward-port` and `directories`, inside the environment `release-automation`
+# (no reviewers; deployment branches restricted to main and develop). `forward-port` has contents, pull-requests
+# and workflows write: its branch carries main's commits, including workflow changes, into develop. `directories`
+# has contents write only, to push the `claude-plugin` branch and tags to this repository.
 on:
   workflow_run:
     workflows: [release]
@@ -36,7 +46,15 @@ on:
         required: true
         type: string
       verify_only:
-        description: 'Verify and smoke-test only: no forward-port PR and no issue change beyond a comment'
+        description: 'Verify and smoke-test only: no directory artifacts, no forward-port PR and no issue change beyond a comment'
+        type: boolean
+        default: false
+      directories_only:
+        description: 'Prepare the directory artifacts only (resolve, directories, report): no sweep, smoke or forward-port; for a version published earlier'
+        type: boolean
+        default: false
+      directories_skip_claude:
+        description: 'With directories_only: skip the Anthropic ref and prepare only the OpenAI ZIP (0.5.1, whose Claude ZIP fails the verifier)'
         type: boolean
         default: false
 permissions:
@@ -62,6 +80,8 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       verify_only: ${{ steps.version.outputs.verify_only }}
+      directories_only: ${{ steps.version.outputs.directories_only }}
+      skip_claude: ${{ steps.version.outputs.skip_claude }}
       mode: ${{ steps.version.outputs.mode }}
     steps:
       - id: version
@@ -74,6 +94,8 @@ jobs:
           RELEASE_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           PR_HEAD: ${{ github.event.pull_request.head.ref }}
           VERIFY_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
+          DIRECTORIES_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.directories_only }}
+          SKIP_CLAUDE: ${{ github.event_name == 'workflow_dispatch' && inputs.directories_skip_claude }}
         run: |
           set -euo pipefail
           case "$EVENT" in
@@ -83,12 +105,14 @@ jobs:
             *) echo "Unexpected event $EVENT" >&2; exit 1 ;;
           esac
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Not a release version: '$version'" >&2; exit 1; fi
-          printf 'version=%s\nverify_only=%s\nmode=%s\n' "$version" "$VERIFY_ONLY" "$mode" >> "$GITHUB_OUTPUT"
+          if [[ "$DIRECTORIES_ONLY" == true && "$VERIFY_ONLY" == true ]]; then echo "directories_only and verify_only exclude each other." >&2; exit 1; fi
+          if [[ "$SKIP_CLAUDE" == true && "$DIRECTORIES_ONLY" != true ]]; then echo "directories_skip_claude needs directories_only." >&2; exit 1; fi
+          printf 'version=%s\nverify_only=%s\ndirectories_only=%s\nskip_claude=%s\nmode=%s\n' "$version" "$VERIFY_ONLY" "$DIRECTORIES_ONLY" "$SKIP_CLAUDE" "$mode" >> "$GITHUB_OUTPUT"
           echo "post-release $version: $mode"
 
   verify:
     needs: resolve
-    if: needs.resolve.outputs.mode != 'forward-port-merged'
+    if: needs.resolve.outputs.mode != 'forward-port-merged' && needs.resolve.outputs.directories_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 80
     env:
@@ -145,15 +169,104 @@ jobs:
 
   smoke:
     needs: [resolve, verify]
+    if: needs.resolve.outputs.directories_only != 'true'
     uses: ./.github/workflows/release-smoke.yml
     with:
       version: ${{ needs.resolve.outputs.version }}
       clients: '["npm","claude","codex","opencode","vscode"]'
       marketplace_ref: main
 
+  # Pushes the Claude plugin distribution ref and checks the OpenAI ZIP from the release assets, from a checkout of
+  # the release tag (the verifiers compare the bundle with that checkout). The GITHUB_TOKEN stays read-only for
+  # contents; the App token below is the only credential that can push, and it reaches git only through the
+  # push URL of one step. Everything the owner must do in the portals goes into the issue `directories: v<version>`.
+  directories:
+    needs: [resolve, verify]
+    if: >-
+      always() && needs.resolve.result == 'success' &&
+      needs.resolve.outputs.mode == 'release' && needs.resolve.outputs.verify_only != 'true' &&
+      (needs.verify.result == 'success' || needs.resolve.outputs.directories_only == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release-automation
+    permissions:
+      contents: read
+      issues: write # the issue `directories: v<version>` and its label
+    env:
+      VERSION: ${{ needs.resolve.outputs.version }}
+      SKIP_CLAUDE: ${{ needs.resolve.outputs.skip_claude }}
+    outputs:
+      issue: ${{ steps.issue.outputs.url }}
+    steps:
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        id: app
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+          permission-contents: write
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/v${{ needs.resolve.outputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: ./.github/actions/install-claude-code
+      - id: prepare
+        name: Prepare, verify and push the directory artifacts
+        shell: bash
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$APP_TOKEN"
+          mkdir -p directories
+          export DIRECTORY_PUSH_URL="https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          args=(--push --json --write-observations)
+          if [[ "$SKIP_CLAUDE" == true ]]; then args+=(--only openai); fi
+          status=0
+          npm run --silent release:directory-artifacts -- "$VERSION" "${args[@]}" > directories/directories.json 2> directories/stderr.txt || status=$?
+          cat directories/stderr.txt >&2
+          git diff --binary -- docs/directory-candidates.md > directories/observations.patch
+          if jq -e .version directories/directories.json > /dev/null 2>&1; then echo "json=true" >> "$GITHUB_OUTPUT"; fi
+          exit "$status"
+      - id: issue
+        name: Open or reuse the issue directories v<version>
+        if: always() && steps.prepare.outputs.json == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          payload="$(node scripts/release/directories-issue.mjs directories/directories.json)"
+          title="$(jq -r .title <<< "$payload")"
+          jq -r .body <<< "$payload" > directories/issue-body.md
+          url="$(gh issue list --repo "$GITHUB_REPOSITORY" --label directories --state all --limit 200 --json url,title |
+            jq -r --arg title "$title" '.[] | select(.title == $title) | .url' | head -1)"
+          if [[ -n "$url" ]]; then
+            echo "Reusing $url; its boxes are the owner's and are left as they are."
+          else
+            gh label create directories --repo "$GITHUB_REPOSITORY" --color 5319E7 --description 'Owner steps in the plugin directories for a release' --force
+            url="$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label directories --body-file directories/issue-body.md)"
+            echo "Opened $url."
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: post-release-directories
+          path: directories/
+          if-no-files-found: warn
+
+  # Runs whether `directories` passed or not: the directory steps are the owner's and do not block the release.
   forward-port:
-    needs: [resolve, verify, smoke]
-    if: needs.resolve.outputs.mode == 'release' && needs.resolve.outputs.verify_only != 'true'
+    needs: [resolve, verify, smoke, directories]
+    if: >-
+      always() && needs.verify.result == 'success' && needs.smoke.result == 'success' &&
+      needs.resolve.outputs.mode == 'release' && needs.resolve.outputs.verify_only != 'true' &&
+      needs.resolve.outputs.directories_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment: release-automation
@@ -182,6 +295,13 @@ jobs:
         with:
           name: post-release-verify
           path: ${{ runner.temp }}/verify
+      # The directory observation rows exist only when the directories job got far enough to write them.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.directories.result != 'skipped'
+        continue-on-error: true
+        with:
+          name: post-release-directories
+          path: ${{ runner.temp }}/directories
       # Measurement timestamps come from the registries, so a re-run writes the same rows.
       - name: Skip when develop already has the release and its measurements
         id: done
@@ -199,7 +319,16 @@ jobs:
             done < <(grep '^+|' "$patch" | cut -c2-)
           fi
           if (( missing )); then echo "develop contains $MAIN_SHA but lacks $missing measurement row(s)."; exit 0; fi
-          echo "develop already contains $MAIN_SHA and the $VERSION measurements; nothing to forward-port."
+          # A directory row counts as present once develop has the artifact cell filled for that directory and version:
+          # its dates differ on a re-run, which must not open a second pull request.
+          observations="$RUNNER_TEMP/directories/observations.patch"
+          if [[ -s "$observations" ]]; then
+            while IFS= read -r key; do
+              git show origin/develop:docs/directory-candidates.md | grep -F -- "|$key|" | grep -qvF -- "|$key| — |" || missing=$((missing + 1))
+            done < <(grep '^+|' "$observations" | cut -c2- | cut -d'|' -f2-3)
+          fi
+          if (( missing )); then echo "develop contains $MAIN_SHA but lacks the $VERSION directory observation row(s)."; exit 0; fi
+          echo "develop already contains $MAIN_SHA and the $VERSION measurements and directory observations; nothing to forward-port."
           echo "merged=true" >> "$GITHUB_OUTPUT"
       - name: Commit the measurements on the forward-port branch
         if: steps.done.outputs.merged != 'true'
@@ -212,6 +341,12 @@ jobs:
             git add -A
             git -c user.name=jayanez -c user.email=7823750+jayanez@users.noreply.github.com \
               commit -m "Record the $VERSION publication measurements of each listing surface"
+          fi
+          if [[ -s "$RUNNER_TEMP/directories/observations.patch" ]]; then
+            git apply --3way "$RUNNER_TEMP/directories/observations.patch"
+            git add -A
+            git -c user.name=jayanez -c user.email=7823750+jayanez@users.noreply.github.com \
+              commit -m "Record the $VERSION directory artifacts and their verification"
           fi
       - name: Open or reuse the forward-port PR with auto-merge and wait for the merge (60 min at most)
         id: wait
@@ -235,7 +370,7 @@ jobs:
           pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base develop --state open --json url --jq '.[0].url // ""')"
           if [[ -z "$pr" ]]; then
             pr="$(gh pr create --repo "$GITHUB_REPOSITORY" --base develop --head "$BRANCH" --title "Forward-port $VERSION to develop" \
-              --body "Merges main (release $VERSION, $MAIN_SHA) back into develop, the default branch, so the Claude Code and Codex catalogs read by default installs pin $VERSION. Includes the publication measurements recorded by post-release.yml.")"
+              --body "Merges main (release $VERSION, $MAIN_SHA) back into develop, the default branch, so the Claude Code and Codex catalogs read by default installs pin $VERSION. Includes the publication measurements and the directory observations recorded by post-release.yml.")"
           else
             echo "Reusing the open forward-port PR $pr."
           fi
@@ -266,7 +401,7 @@ jobs:
       clients: '["claude","codex"]'
 
   report:
-    needs: [resolve, verify, smoke, forward-port, default-installs]
+    needs: [resolve, verify, smoke, directories, forward-port, default-installs]
     if: always() && needs.resolve.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -278,6 +413,9 @@ jobs:
       VERSION: ${{ needs.resolve.outputs.version }}
       MODE: ${{ needs.resolve.outputs.mode }}
       VERIFY_ONLY: ${{ needs.resolve.outputs.verify_only }}
+      DIRECTORIES_ONLY: ${{ needs.resolve.outputs.directories_only }}
+      DIRECTORIES: ${{ needs.directories.result }}
+      DIRECTORIES_ISSUE: ${{ needs.directories.outputs.issue }}
       VERIFY: ${{ needs.verify.result }}
       SMOKE: ${{ needs.smoke.result }}
       FORWARD_PORT: ${{ needs.forward-port.result }}
@@ -307,21 +445,29 @@ jobs:
                 "| Public installs: npm + MCP (8 tools), Claude Code and Codex (catalog on main), OpenCode, VS Code | $SMOKE |"
                 "| Forward-port main → develop | not opened: release.yml failed |") ;;
             *)
-              for result in "$VERIFY" "$SMOKE"; do [[ "$result" == success ]] || state=blocked; done
-              forward="$FORWARD_PORT"
-              if [[ "$VERIFY_ONLY" != true ]]; then
-                [[ "$FORWARD_PORT" == success ]] || state=blocked
-                if [[ "$FORWARD_PORT" == success && "$MERGED" != true ]]; then
-                  forward="waiting for review/merge of $PR (auto-merge on; its merge runs the default installs and closes this issue)"
-                  if [[ "$state" == passed ]]; then state=waiting; fi
-                elif [[ "$MERGED" == true && "$DEFAULT_INSTALLS" != success ]]; then
-                  state=blocked
+              directories="$DIRECTORIES${DIRECTORIES_ISSUE:+ ($DIRECTORIES_ISSUE)}"
+              if [[ "$DIRECTORIES_ONLY" == true ]]; then
+                [[ "$DIRECTORIES" == success ]] || state=blocked
+                rows=("| Directory artifacts (Anthropic ref, OpenAI ZIP) | $directories; its observation rows are in the artifact post-release-directories |")
+              else
+                for result in "$VERIFY" "$SMOKE"; do [[ "$result" == success ]] || state=blocked; done
+                forward="$FORWARD_PORT"
+                if [[ "$VERIFY_ONLY" != true ]]; then
+                  [[ "$DIRECTORIES" == success ]] || state=blocked
+                  [[ "$FORWARD_PORT" == success ]] || state=blocked
+                  if [[ "$FORWARD_PORT" == success && "$MERGED" != true ]]; then
+                    forward="waiting for review/merge of $PR (auto-merge on; its merge runs the default installs and closes this issue)"
+                    if [[ "$state" == passed ]]; then state=waiting; fi
+                  elif [[ "$MERGED" == true && "$DEFAULT_INSTALLS" != success ]]; then
+                    state=blocked
+                  fi
                 fi
-              fi
-              rows=("| Channels sweep without drift, then release:verify-published --write-measurements | $VERIFY |"
-                "| Public installs: npm + MCP (8 tools), Claude Code and Codex (catalog on main), OpenCode, VS Code | $SMOKE |"
-                "| Forward-port main → develop with auto-merge | $forward |"
-                "| Default Claude Code and Codex installs give $VERSION | $DEFAULT_INSTALLS |") ;;
+                rows=("| Channels sweep without drift, then release:verify-published --write-measurements | $VERIFY |"
+                  "| Public installs: npm + MCP (8 tools), Claude Code and Codex (catalog on main), OpenCode, VS Code | $SMOKE |"
+                  "| Directory artifacts (Anthropic ref, OpenAI ZIP) | $directories |"
+                  "| Forward-port main → develop with auto-merge | $forward |"
+                  "| Default Claude Code and Codex installs give $VERSION | $DEFAULT_INSTALLS |")
+              fi ;;
           esac
           body="$(printf '%s\n' "### Post-release $VERSION: $state" '' "Run: $RUN_URL" '' '| Step | Result |' '|---|---|' "${rows[@]}")"
           echo "$body" >> "$GITHUB_STEP_SUMMARY"
@@ -334,4 +480,4 @@ jobs:
             gh issue edit "$issue" --repo "$GITHUB_REPOSITORY" --add-label release-blocked
             exit 1
           fi
-          if [[ "$state" == passed && "$VERIFY_ONLY" != true ]]; then gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed; fi
+          if [[ "$state" == passed && "$VERIFY_ONLY" != true && "$DIRECTORIES_ONLY" != true ]]; then gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed; fi
