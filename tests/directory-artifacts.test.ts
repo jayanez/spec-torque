@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import {
   BLOCK_BYTES, BRANCH, HELD_BYTES, MAX_ENTRIES, buildDistribution, checkAnthropicLayout, checkAssetDigests, committedFiles, compareTrees,
-  OBSERVATION_COLUMNS, checkRemoteUrl, distributionReadme, decide, newerThan, openRepo, publishDistribution, redact, remoteStatus, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, type Result,
+  OBSERVATION_COLUMNS, report, checkRemoteUrl, distributionReadme, decide, newerThan, openRepo, publishDistribution, redact, remoteStatus, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, hasObservation, patchRowKeys, withoutPushUrl, type Result,
 } from '../scripts/release/directory-artifacts.mjs';
 
 const bytes = (text: string, size = 0) => new TextEncoder().encode(size ? text.repeat(Math.ceil(size / text.length)).slice(0, size) : text);
@@ -205,7 +205,7 @@ test('--push without DIRECTORY_PUSH_URL is refused before anything is read', asy
   } finally { if (saved !== undefined) process.env.DIRECTORY_PUSH_URL = saved; }
 });
 
-const result = (state: Result['claude']['state'] = 'created'): Result => ({
+const result = (state: NonNullable<Result['claude']>['state'] = 'created'): Result => ({
   version: '0.5.1',
   claude: { asset: 'spectorque-claude-0.5.1.zip', sha256: 'a'.repeat(64), commit: 'b'.repeat(40), tag: tagFor('0.5.1'), branchParent: null, state, holds: [], files: 19, tree: 'c'.repeat(40), clientValidated: true, remote: 'pushed', published: true, pushed: true },
   codexSkills: { asset: 'spectorque-codex-skills-0.5.1.zip', sha256: 'd'.repeat(64), ok: true },
@@ -228,10 +228,10 @@ test('observation rows record artifact, ref, Prepared and Verified, and the writ
   assert.equal(rows[0].cells.prepared, '2026-12-16 created');
   assert.equal(rows[0].cells.verified, '2026-12-16 passed');
   assert.equal(rows[1].cells.ref, '—');
-  const local = observationRows({ ...result(), claude: { ...result().claude, published: false, remote: 'not-pushed' } }, '2026-12-16');
+  const local = observationRows({ ...result(), claude: { ...result().claude!, published: false, remote: 'not-pushed' } }, '2026-12-16');
   assert.equal(local[0].cells.ref, undefined, 'no Ref until the remote has it');
   assert.match(writeObservationRows(TABLE.replace('| — | — | Not observed | Not observed | Not observed | Not observed | Not observed | — |\n| OpenAI', '| — | `kept` | Not observed | Not observed | Not observed | Not observed | Not observed | — |\n| OpenAI'), local).split('\n')[6], /`kept`/u);
-  assert.match(observationRows({ ...result(), claude: { ...result().claude, clientValidated: false } }, '2026-12-16')[0].cells.verified, /without `claude plugin validate`/u);
+  assert.match(observationRows({ ...result(), claude: { ...result().claude!, clientValidated: false } }, '2026-12-16')[0].cells.verified, /without `claude plugin validate`/u);
   assert.match(observationRows({ ...result(), codexSkills: { ...result().codexSkills, ok: false } }, '2026-12-16')[1].cells.verified, /failed/u);
 
   const written = writeObservationRows(TABLE, rows);
@@ -492,9 +492,9 @@ test('prepareDirectories wires push and dry run: a dry run pushes nothing and le
     // Dry run with push requested: nothing is pushed and the work repository is untouched.
     const dryFetch = { ...common, fetchUrl: url };
     const dry = await prepareDirectories(productVersion, { ...dryFetch, push: true, dryRun: true });
-    assert.equal(dry.result.claude.remote, 'not-pushed');
-    assert.equal(dry.result.claude.published, false);
-    assert.equal(dry.result.claude.pushed, false);
+    assert.equal(dry.result.claude!.remote, 'not-pushed');
+    assert.equal(dry.result.claude!.published, false);
+    assert.equal(dry.result.claude!.pushed, false);
     assert.equal(remoteRefs(), '');
     assert.equal(existsSync(work), false, 'a dry run does not even create the --work repository');
     assert.equal(dry.result.observations[0].cells.ref, undefined, 'no Ref for a commit the remote lacks');
@@ -502,24 +502,58 @@ test('prepareDirectories wires push and dry run: a dry run pushes nothing and le
 
     // Without push or dry run: built in --work, still not on the remote.
     const local = await prepareDirectories(productVersion, { ...dryFetch, push: false });
-    assert.equal(local.result.claude.remote, 'not-pushed');
+    assert.equal(local.result.claude!.remote, 'not-pushed');
     assert.equal(remoteRefs(), '');
     assert.notEqual(git(work, ['for-each-ref']).toString().trim(), '');
 
     // Push: the remote gets the branch and the tag, fetched from the push URL (the fetch URL is unusable).
     const pushed = await prepareDirectories(productVersion, { ...common, push: true });
-    assert.equal(pushed.result.claude.remote, 'pushed');
-    assert.equal(pushed.result.claude.published, true);
-    assert.equal(pushed.result.claude.commit, dry.result.claude.commit, 'the commit is deterministic across runs');
+    assert.equal(pushed.result.claude!.remote, 'pushed');
+    assert.equal(pushed.result.claude!.published, true);
+    assert.equal(pushed.result.claude!.commit, dry.result.claude!.commit, 'the commit is deterministic across runs');
     assert.equal(pushed.result.observations[0].cells.ref?.includes(`claude-plugin/v${productVersion}`), true);
     assert.equal(remoteRefs(), `refs/heads/${BRANCH}\nrefs/tags/claude-plugin/v${productVersion}`);
 
     // Again: the remote already has it.
     const again = await prepareDirectories(productVersion, { ...common, push: true });
-    assert.equal(again.result.claude.remote, 'unchanged');
-    assert.equal(again.result.claude.state, 'unchanged');
+    assert.equal(again.result.claude!.remote, 'unchanged');
+    assert.equal(again.result.claude!.state, 'unchanged');
     assert.equal(git(remoteDir, ['rev-list', '--count', `refs/heads/${BRANCH}`]).toString().trim(), '1');
   } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+test('--only openai prepares the skills ZIP alone: no Claude bundle is read, no ref is built or pushed, only the OpenAI row is written', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'directory-openai-only-'));
+  try {
+    const release = await fakeRelease();
+    const read: string[] = [];
+    const watched = { ...release, bytes: async (name: string) => { read.push(name); return release.bytes(name); } };
+    const remoteDir = join(base, 'remote.git');
+    git(base, ['init', '--bare', '-q', remoteDir]);
+    const url = pathToFileURL(remoteDir).href;
+    const work = join(base, 'work.git');
+    const only = await prepareDirectories(productVersion, { release: watched, only: 'openai', push: true, pushUrl: url, fetchUrl: url, allowFileUrl: true, work, date: '2026-12-16' });
+    assert.equal(only.result.claude, null);
+    assert.equal(only.result.codexSkills.ok, true);
+    assert.deepEqual(read.sort(), ['SHA256SUMS', `spectorque-codex-skills-${productVersion}.zip`]);
+    assert.equal(git(remoteDir, ['for-each-ref']).toString().trim(), '', 'nothing is pushed');
+    assert.equal(existsSync(work), false, 'no work repository is created');
+    assert.deepEqual(only.result.observations.map(row => row.directory), ['OpenAI plugin directory']);
+    assert.match(report(only), /Claude plugin: skipped \(--only openai\)/u);
+    assert.match(report(only), /OpenAI skills ZIP: .* passed/u);
+    await assert.rejects(prepareDirectories(productVersion, { release, only: 'claude' }), /--only accepts "openai"/u);
+    // The OpenAI row is written and the Anthropic row of the same version is left untouched.
+    const table = writeObservationRows(TABLE, only.result.observations);
+    assert.ok(table.includes(`\`spectorque-codex-skills-${productVersion}.zip\``));
+    assert.ok(!table.includes('spectorque-claude-'), 'no Anthropic row is written');
+    assert.ok(table.includes('| Anthropic plugin directory | 0.5.1 | — | — | Not observed |'));
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+test('the command line accepts --only openai and refuses other values', () => {
+  const run = spawnSync(process.execPath, [resolve('scripts/release/directory-artifacts.mjs'), '0.0.1', '--only', 'claude'], { encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /--only accepts "openai"|not 0\.0\.1/u);
 });
 
 test('--work must be an empty directory or a bare repository', async () => {
@@ -559,7 +593,7 @@ test('a dry run reads DIRECTORY_PUSH_URL too, so the preview builds on the tip t
     const old = buildDistribution(seed, { ...sample('0.0.1'), publishedAt: '2026-01-01T00:00:00Z' });
     git(seed, ['push', '--atomic', url, `${old.commit}:refs/heads/${BRANCH}`, `refs/tags/${old.tag}`]);
     const preview = await prepareDirectories(productVersion, { release, noClaude: true, verifierEnv, dryRun: true, pushUrl: url, allowFileUrl: true, fetchUrl: pathToFileURL(join(base, 'missing.git')).href, date: '2026-12-16' });
-    assert.equal(preview.result.claude.branchParent, old.commit, 'built on the remote tip');
+    assert.equal(preview.result.claude!.branchParent, old.commit, 'built on the remote tip');
     assert.equal(git(remoteDir, ['rev-list', '--count', `refs/heads/${BRANCH}`]).toString().trim(), '1', 'a dry run pushed nothing');
   } finally { await rm(base, { recursive: true, force: true }); }
 });
@@ -594,6 +628,44 @@ test('git variables exported by a hook are not used, and a subdirectory of a bar
     assert.throws(() => prepareRepo(inside), /not a bare git repository/u);
   } finally {
     for (const [name, value] of Object.entries(saved)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test('the idempotence check keys on directory and version through the table columns, not on dates', () => {
+  assert.deepEqual(OBSERVATION_COLUMNS.slice(0, 3), ['Directory', 'Version', 'Artifact (file, SHA-256)']);
+  const written = writeObservationRows(TABLE, observationRows(result(), '2026-12-16'));
+  assert.equal(hasObservation(TABLE, 'OpenAI plugin directory', '0.5.1'), false, 'a placeholder artifact cell is not an observation');
+  assert.equal(hasObservation(written, 'OpenAI plugin directory', '0.5.1'), true);
+  assert.equal(hasObservation(written, 'OpenAI plugin directory', '0.5.2'), false, 'another version is another row');
+  assert.equal(hasObservation(written, 'skills.sh', '0.5.1'), false, 'a row the automation did not fill');
+  assert.equal(hasObservation(written.replaceAll('\n', '\r\n'), 'Anthropic plugin directory', '0.5.1'), true, 'CRLF');
+  assert.equal(hasObservation('# no table', 'OpenAI plugin directory', '0.5.1'), false);
+  // A rerun on another date still counts as present.
+  assert.equal(hasObservation(written, 'OpenAI plugin directory', '0.5.1'), hasObservation(writeObservationRows(TABLE, observationRows(result(), '2027-01-01')), 'OpenAI plugin directory', '0.5.1'));
+  const patch = ['--- a/docs/x.md', '+++ b/docs/x.md', '+| OpenAI plugin directory | 0.5.1 | `z` | — | d | v | — | — | — | — |', ' | other | 1 |', '+| Anthropic plugin directory | 0.5.1 | `z` |'].join('\n');
+  assert.deepEqual(patchRowKeys(patch), [['OpenAI plugin directory', '0.5.1'], ['Anthropic plugin directory', '0.5.1']]);
+});
+
+test('the push URL, which carries the token, is removed from the environment of everything but git', async () => {
+  assert.deepEqual(withoutPushUrl({ A: '1', DIRECTORY_PUSH_URL: 'https://x-access-token:secret@github.com/o/r.git', B: '2' }), { A: '1', B: '2' });
+  const base = await mkdtemp(join(tmpdir(), 'directory-token-'));
+  const saved = process.env.DIRECTORY_PUSH_URL;
+  try {
+    const remoteDir = join(base, 'remote.git');
+    git(base, ['init', '--bare', '-q', remoteDir]);
+    const url = pathToFileURL(remoteDir).href;
+    process.env.DIRECTORY_PUSH_URL = url;
+    const verifierEnv = { ...process.env, PATH: join(base, 'none') }; // as a caller might pass it: the URL is stripped from it too
+    // The builder still decides against the remote named by the variable: the preview reports it.
+    const preview = await prepareDirectories(productVersion, { release: await fakeRelease(), noClaude: true, verifierEnv, dryRun: true, allowFileUrl: true, fetchUrl: pathToFileURL(join(base, 'missing.git')).href, date: '2026-12-16' });
+    assert.ok(preview.result.claude);
+    assert.equal(process.env.DIRECTORY_PUSH_URL, undefined, 'the process environment, inherited by every child, no longer holds the URL');
+    // A child of this process (like the verifiers, which inherit process.env by default) does not receive it.
+    const child = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.env.DIRECTORY_PUSH_URL))'], { encoding: 'utf8' });
+    assert.equal(child.stdout, 'undefined');
+  } finally {
+    if (saved === undefined) delete process.env.DIRECTORY_PUSH_URL; else process.env.DIRECTORY_PUSH_URL = saved;
     await rm(base, { recursive: true, force: true });
   }
 });

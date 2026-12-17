@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/qualify-mcp-routes.yml'
+      - '.github/actions/install-claude-code/**'
       - 'scripts/mcp-routes.*'
       - 'scripts/qualify-mcp-routes.mjs'
       - 'scripts/qualify-codex.mjs'
@@ -20,7 +21,6 @@ on:
 permissions:
   contents: read
 env:
-  CLAUDE_VERSION: 2.1.311
   OPENCODE_VERSION: 2.1.4
   CODEX_VERSION: 0.170.0
   GEMINI_VERSION: 0.72.1
@@ -57,19 +57,23 @@ jobs:
           archive="$(npm pack --ignore-scripts --pack-destination artifacts/npm --quiet)"
           npm install --no-audit --ignore-scripts --prefix artifacts/install "artifacts/npm/$archive"
           echo "SPECTORQUE_CLI=$PWD/artifacts/install/node_modules/spectorque/dist/cli.js" >> "$GITHUB_ENV"
+      - id: claude-code
+        name: Install the pinned Claude Code
+        if: matrix.host == 'claude'
+        uses: ./.github/actions/install-claude-code
+        with:
+          variant: ${{ matrix.variant }}
       - name: Install the pinned host
         env:
           HOST: ${{ matrix.host }}
           VARIANT: ${{ matrix.variant }}
+          CLAUDE_EXECUTABLE: ${{ steps.claude-code.outputs.executable }}
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/host"
           mkdir -p "$dir"
           case "$HOST" in
-            claude)
-              package="$(npm pack --quiet --ignore-scripts --pack-destination "$dir" "@anthropic-ai/claude-code-$VARIANT@$CLAUDE_VERSION")"
-              tar -xzf "$dir/$package" -C "$dir"
-              executable="$dir/package/claude" ;;
+            claude) executable="$CLAUDE_EXECUTABLE" ;;
             opencode)
               package="$(npm pack --quiet --ignore-scripts --pack-destination "$dir" "@opencode/cli-$VARIANT@$OPENCODE_VERSION")"
               tar -xzf "$dir/$package" -C "$dir"
@@ -86,6 +90,7 @@ jobs:
       - name: Qualify the documented MCP route
         env:
           HOST: ${{ matrix.host }}
+          CLAUDE_VERSION: ${{ steps.claude-code.outputs.version }}
         run: |
           set -euo pipefail
           case "$HOST" in
