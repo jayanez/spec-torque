@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import {
   BLOCK_BYTES, BRANCH, HELD_BYTES, MAX_ENTRIES, buildDistribution, checkAnthropicLayout, checkAssetDigests, committedFiles, compareTrees,
-  OBSERVATION_COLUMNS, report, checkRemoteUrl, distributionReadme, decide, newerThan, openRepo, publishDistribution, redact, remoteStatus, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, type Result,
+  OBSERVATION_COLUMNS, report, checkRemoteUrl, distributionReadme, decide, newerThan, openRepo, publishDistribution, redact, remoteStatus, extractCommitted, git, observationRows, prepareDirectories, prepareRepo, tagFor, writeObservationRows, hasObservation, patchRowKeys, withoutPushUrl, type Result,
 } from '../scripts/release/directory-artifacts.mjs';
 
 const bytes = (text: string, size = 0) => new TextEncoder().encode(size ? text.repeat(Math.ceil(size / text.length)).slice(0, size) : text);
@@ -628,6 +628,44 @@ test('git variables exported by a hook are not used, and a subdirectory of a bar
     assert.throws(() => prepareRepo(inside), /not a bare git repository/u);
   } finally {
     for (const [name, value] of Object.entries(saved)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test('the idempotence check keys on directory and version through the table columns, not on dates', () => {
+  assert.deepEqual(OBSERVATION_COLUMNS.slice(0, 3), ['Directory', 'Version', 'Artifact (file, SHA-256)']);
+  const written = writeObservationRows(TABLE, observationRows(result(), '2026-12-16'));
+  assert.equal(hasObservation(TABLE, 'OpenAI plugin directory', '0.5.1'), false, 'a placeholder artifact cell is not an observation');
+  assert.equal(hasObservation(written, 'OpenAI plugin directory', '0.5.1'), true);
+  assert.equal(hasObservation(written, 'OpenAI plugin directory', '0.5.2'), false, 'another version is another row');
+  assert.equal(hasObservation(written, 'skills.sh', '0.5.1'), false, 'a row the automation did not fill');
+  assert.equal(hasObservation(written.replaceAll('\n', '\r\n'), 'Anthropic plugin directory', '0.5.1'), true, 'CRLF');
+  assert.equal(hasObservation('# no table', 'OpenAI plugin directory', '0.5.1'), false);
+  // A rerun on another date still counts as present.
+  assert.equal(hasObservation(written, 'OpenAI plugin directory', '0.5.1'), hasObservation(writeObservationRows(TABLE, observationRows(result(), '2027-01-01')), 'OpenAI plugin directory', '0.5.1'));
+  const patch = ['--- a/docs/x.md', '+++ b/docs/x.md', '+| OpenAI plugin directory | 0.5.1 | `z` | — | d | v | — | — | — | — |', ' | other | 1 |', '+| Anthropic plugin directory | 0.5.1 | `z` |'].join('\n');
+  assert.deepEqual(patchRowKeys(patch), [['OpenAI plugin directory', '0.5.1'], ['Anthropic plugin directory', '0.5.1']]);
+});
+
+test('the push URL, which carries the token, is removed from the environment of everything but git', async () => {
+  assert.deepEqual(withoutPushUrl({ A: '1', DIRECTORY_PUSH_URL: 'https://x-access-token:secret@github.com/o/r.git', B: '2' }), { A: '1', B: '2' });
+  const base = await mkdtemp(join(tmpdir(), 'directory-token-'));
+  const saved = process.env.DIRECTORY_PUSH_URL;
+  try {
+    const remoteDir = join(base, 'remote.git');
+    git(base, ['init', '--bare', '-q', remoteDir]);
+    const url = pathToFileURL(remoteDir).href;
+    process.env.DIRECTORY_PUSH_URL = url;
+    const verifierEnv = { ...process.env, PATH: join(base, 'none') }; // as a caller might pass it: the URL is stripped from it too
+    // The builder still decides against the remote named by the variable: the preview reports it.
+    const preview = await prepareDirectories(productVersion, { release: await fakeRelease(), noClaude: true, verifierEnv, dryRun: true, allowFileUrl: true, fetchUrl: pathToFileURL(join(base, 'missing.git')).href, date: '2026-12-16' });
+    assert.ok(preview.result.claude);
+    assert.equal(process.env.DIRECTORY_PUSH_URL, undefined, 'the process environment, inherited by every child, no longer holds the URL');
+    // A child of this process (like the verifiers, which inherit process.env by default) does not receive it.
+    const child = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.env.DIRECTORY_PUSH_URL))'], { encoding: 'utf8' });
+    assert.equal(child.stdout, 'undefined');
+  } finally {
+    if (saved === undefined) delete process.env.DIRECTORY_PUSH_URL; else process.env.DIRECTORY_PUSH_URL = saved;
     await rm(base, { recursive: true, force: true });
   }
 });

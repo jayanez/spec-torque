@@ -40,3 +40,6 @@ export function writeObservationRows(markdown: string, rows: Row[]): string;
 export function readRelease(version: string, options?: { fetch?: typeof fetch; token?: string }): Promise<{ publishedAt: string; bytes(name: string): Promise<Buffer> }>;
 export function prepareDirectories(version: string, options?: Record<string, any>): Promise<{ result: Result; dryRun: boolean }>;
 export function report(outcome: { result: Result; dryRun: boolean }): string;
+export function hasObservation(markdown: string, directory: string, version: string): boolean;
+export function patchRowKeys(patch: string): string[][];
+export function withoutPushUrl(env: Record<string, string | undefined>): Record<string, string>;

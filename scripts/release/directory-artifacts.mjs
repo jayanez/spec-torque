@@ -317,6 +317,11 @@ export async function extractCommitted(committed, dir) {
   return join(dir, FOLDER);
 }
 
+/** A copy of an environment without the push URL (and so without its token). */
+export function withoutPushUrl(env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => name !== 'DIRECTORY_PUSH_URL'));
+}
+
 /** Runs one of this repository's verifiers without a shell. */
 function verifier(script, args, env = process.env) {
   const result = spawnSync(process.execPath, [join(root, 'scripts', script), ...args], { cwd: root, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -354,6 +359,31 @@ export function observationRows(result, date) {
     },
     openai,
   ];
+}
+
+/**
+ * True when the "Directory observations" table of `markdown` already has the artifact cell filled for that directory and
+ * version (its dates differ on a re-run, so only the key and a non-placeholder artifact count). Keyed by the
+ * OBSERVATION_COLUMNS layout: Directory, Version, Artifact.
+ */
+export function hasObservation(markdown, directory, version) {
+  const lines = markdown.split(/\r?\n/u);
+  const heading = lines.findIndex(line => TABLE_HEADING.test(line));
+  if (heading < 0) return false;
+  const split = line => line.replace(/^\|\s*|\s*\|\s*$/gu, '').split(/\s*\|\s*/u);
+  const first = lines.findIndex((line, i) => i > heading && line.startsWith('|'));
+  if (first < 0) return false;
+  for (let i = first + 2; i < lines.length && lines[i].startsWith('|'); i++) {
+    const cells = split(lines[i]);
+    if (cells[OBSERVATION_COLUMNS.indexOf('Directory')] === directory && cells[OBSERVATION_COLUMNS.indexOf('Version')] === version
+      && !['', '—'].includes(cells[OBSERVATION_COLUMNS.indexOf('Artifact (file, SHA-256)')] ?? '')) return true;
+  }
+  return false;
+}
+
+/** The directory and version of every row an observations patch adds, as [directory, version] pairs. */
+export function patchRowKeys(patch) {
+  return patch.split(/\r?\n/u).filter(line => line.startsWith('+|')).map(line => line.slice(1).replace(/^\|\s*|\s*\|\s*$/gu, '').split(/\s*\|\s*/u).slice(0, 2));
 }
 
 const TABLE_HEADING = /^##\s+Directory observations\s*$/u;
@@ -411,9 +441,13 @@ export async function readRelease(version, { fetch: rawFetch = fetch, token = pr
 
 export async function prepareDirectories(version, options = {}) {
   const {
-    work, noClaude = false, push = false, dryRun = false, release, allowFileUrl = false, verifierEnv = process.env, only,
+    work, noClaude = false, push = false, dryRun = false, release, allowFileUrl = false, only,
     fetchUrl = process.env.DIRECTORY_FETCH_URL || FETCH_URL, pushUrl = process.env.DIRECTORY_PUSH_URL, date = new Date().toISOString().slice(0, 10),
   } = options;
+  // The push URL carries the token: it goes to git alone, as an argument. Remove it from this process's environment and
+  // from the environment of the verifiers (`claude plugin validate` and the rest), which never need it.
+  delete process.env.DIRECTORY_PUSH_URL;
+  const verifierEnv = withoutPushUrl(options.verifierEnv ?? process.env);
   if (only !== undefined && only !== 'openai') throw new Error(`--only accepts "openai", not ${JSON.stringify(only)}.`);
   const withClaude = only !== 'openai';
   if (push && !dryRun) {
@@ -502,9 +536,16 @@ export function report({ result, dryRun }) {
 if (isMain(import.meta.url)) {
   const usage = 'Usage: npm run release:directory-artifacts -- <version> [--dry-run] [--push] [--json] [--no-claude] [--write-observations] [--only openai] [--work <dir>]';
   let parsed;
-  try { parsed = parseArgs(process.argv.slice(2), ['work', 'only']); } catch (error) { console.error(`${error.message}\n${usage}`); process.exit(2); }
+  try { parsed = parseArgs(process.argv.slice(2), ['work', 'only', 'observations-present', 'observations-patch']); } catch (error) { console.error(`${error.message}\n${usage}`); process.exit(2); }
   const { positional, flags, values } = parsed;
   if (positional.length !== 1 || !VERSION_PATTERN.test(positional[0])) { console.error(usage); process.exit(2); }
+  if (values['observations-present']) {
+    // Exit 0 when the markdown file already has every row of the patch (by directory and version), 1 otherwise.
+    const [markdown, patch] = [await readFile(resolve(values['observations-present']), 'utf8'), await readFile(resolve(values['observations-patch'] ?? ''), 'utf8')];
+    const missing = patchRowKeys(patch).filter(([directory, version]) => !hasObservation(markdown, directory, version));
+    for (const [directory, version] of missing) console.log(`missing: ${directory} ${version}`);
+    process.exit(missing.length ? 1 : 0);
+  }
   if (flags.has('write-observations') && flags.has('dry-run')) { console.error(`--write-observations cannot be combined with --dry-run: a dry run records nothing.\n${usage}`); process.exit(2); }
   try {
     const outcome = await prepareDirectories(positional[0], { work: values.work && resolve(values.work), noClaude: flags.has('no-claude'), only: values.only, push: flags.has('push'), dryRun: flags.has('dry-run') });
