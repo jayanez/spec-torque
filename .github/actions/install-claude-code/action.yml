@@ -1,0 +1,49 @@
+name: Install pinned Claude Code
+description: >-
+  Installs the Claude Code native package pinned for every workflow of this repository (the default `version`
+  below is the only pin) from the npm registry without running install scripts, puts `claude` on PATH and prints
+  its version. Needs Node.js with npm; on Windows it needs the bash shell Git for Windows provides.
+inputs:
+  version:
+    description: Claude Code version
+    default: '2.1.311'
+  variant:
+    description: 'Native package variant: linux-x64, linux-arm64, darwin-arm64, darwin-x64, win32-x64 or win32-arm64'
+    default: linux-x64
+  directory:
+    description: Folder to unpack into (default $RUNNER_TEMP/claude-code); the executable is in its package/ subfolder
+    default: ''
+outputs:
+  executable:
+    description: Path of the claude executable (a Windows path with forward slashes on Windows, including .exe)
+    value: ${{ steps.install.outputs.executable }}
+  version:
+    description: The installed version
+    value: ${{ steps.install.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        CLAUDE_VERSION: ${{ inputs.version }}
+        CLAUDE_VARIANT: ${{ inputs.variant }}
+        CLAUDE_DIRECTORY: ${{ inputs.directory }}
+      run: |
+        set -euo pipefail
+        dir="${CLAUDE_DIRECTORY:-$RUNNER_TEMP/claude-code}"
+        if [[ "$RUNNER_OS" == Windows ]]; then dir="$(cygpath -u "$dir")"; fi
+        mkdir -p "$dir"
+        package="$(npm pack --quiet --ignore-scripts --pack-destination "$dir" "@anthropic-ai/claude-code-$CLAUDE_VARIANT@$CLAUDE_VERSION")"
+        tar -xzf - -C "$dir" < "$dir/$package"
+        executable="$dir/package/claude"
+        bin="$dir/package"
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          executable="$(cygpath -m "$executable.exe")"
+          bin="$(cygpath -w "$bin")"
+        fi
+        installed="$("$executable" --version)"
+        echo "$installed"
+        if [[ "$installed" != "$CLAUDE_VERSION"* ]]; then echo "Expected Claude Code $CLAUDE_VERSION" >&2; exit 1; fi
+        echo "$bin" >> "$GITHUB_PATH"
+        printf 'executable=%s\nversion=%s\n' "$executable" "$CLAUDE_VERSION" >> "$GITHUB_OUTPUT"
