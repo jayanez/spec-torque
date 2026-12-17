@@ -83,7 +83,7 @@ One row per directory and version. A cell holds the date and the result, `Not ob
 | Directory | Version | Artifact (file, SHA-256) | Ref / commit | Prepared | Verified | Submitted | Validation / review | Published | Evidence |
 |---|---|---|---|---|---|---|---|---|---|
 | Anthropic plugin directory | 0.5.1 | — | — | Not observed | Not observed | Not observed | Not observed | Not observed | Not submitted: 0.5.1 fails the current verifier; the first Anthropic version is 0.5.2 |
-| OpenAI plugin directory | 0.5.1 | `spectorque-codex-skills-0.5.1.zip` `7f0eec9c966ca89fd9c954cfba20c6f53cf945ae88f84cce970238206c11ce23` | — | 2026-12-17 downloaded | 2026-12-17 passed | Not observed | Not observed | Not observed | — |
+| OpenAI plugin directory | 0.5.1 | `spectorque-codex-skills-0.5.1.zip` `7f0eec9c966ca89fd9c954cfba20c6f53cf945ae88f84cce970238206c11ce23` | — | 2026-12-17 downloaded | 2026-12-17 passed | Not observed | Not observed | Not observed | Verified by hand from a `develop` checkout, not from tag v0.5.1 |
 | OpenCode ecosystem | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |
 | Awesome OpenCode | 0.5.1 | — | — | — | — | Not observed | 2026-12-16: 2 of 25 stars required | Not observed | — |
 | opencode.cafe | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |

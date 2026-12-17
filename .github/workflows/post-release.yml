@@ -111,7 +111,7 @@ jobs:
           # The directories job checks out the tag v<version>, which must contain the directories tooling.
           min_directories=0.5.2
           if [[ "$DIRECTORIES_ONLY" == true && "$(printf '%s\n%s\n' "$min_directories" "$version" | sort -V | head -n1)" != "$min_directories" ]]; then
-            echo "directories_only needs a version from $min_directories on: the tag v$version predates the directories tooling (composite action and directory-artifacts.mjs). For older versions follow the manual procedure in docs/release-runbook.md." >&2; exit 1
+            echo "directories_only needs a version from $min_directories on: the tag v$version predates the directories tooling (composite action and directory-artifacts.mjs). Older versions are verified by hand; see the note on 0.5.1 in docs/release-runbook.md (troubleshooting, failed directories job)." >&2; exit 1
           fi
           printf 'version=%s\nverify_only=%s\ndirectories_only=%s\nskip_claude=%s\nmode=%s\n' "$version" "$VERIFY_ONLY" "$DIRECTORIES_ONLY" "$SKIP_CLAUDE" "$mode" >> "$GITHUB_OUTPUT"
           echo "post-release $version: $mode"
