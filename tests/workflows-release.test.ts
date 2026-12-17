@@ -356,12 +356,17 @@ test('post-release prepares the directory artifacts in a least-privilege job tha
 
 test('post-release dispatch input directories_only skips the sweep, smoke, forward-port and default installs', { skip: process.platform === 'win32' }, () => {
   const resolveStep = step(post, 'resolve', 'Resolve the version and the mode');
-  const resolve = (env: Record<string, string>) => runBash(resolveStep, { EVENT: 'workflow_dispatch', INPUT_VERSION: '0.5.1', VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'false', SKIP_CLAUDE: 'false', ...env }, {});
+  const resolve = (env: Record<string, string>) => runBash(resolveStep, { EVENT: 'workflow_dispatch', INPUT_VERSION: '0.5.2', VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'false', SKIP_CLAUDE: 'false', ...env }, {});
   const only = resolve({ DIRECTORIES_ONLY: 'true', SKIP_CLAUDE: 'true' });
   assert.deepEqual([only.output.mode, only.output.directories_only, only.output.skip_claude], ['release', 'true', 'true']);
   assert.equal(resolve({ DIRECTORIES_ONLY: 'true', VERIFY_ONLY: 'true' }).status, 1, 'verify_only excludes directories_only');
   assert.equal(resolve({ SKIP_CLAUDE: 'true' }).status, 1, 'skip_claude needs directories_only');
   assert.equal(resolve({}).output.directories_only, 'false');
+  const old = resolve({ DIRECTORIES_ONLY: 'true', INPUT_VERSION: '0.5.1' });
+  assert.equal(old.status, 1, 'the tag v0.5.1 predates the directories tooling');
+  assert.match(old.stderr, /directories_only needs a version from 0\.5\.2 on/u);
+  assert.equal(resolve({ DIRECTORIES_ONLY: 'true', INPUT_VERSION: '0.10.0' }).status, 0, 'versions compare numerically');
+  assert.equal(resolve({ INPUT_VERSION: '0.5.1' }).status, 0, 'a full run of an older version is not restricted');
   assert.match(post.jobs['default-installs'].if!, /needs\.forward-port\.outputs\.merged == 'true'/u, 'a skipped forward-port never merges');
 });
 
@@ -400,6 +405,15 @@ test('post-release resolves its mode and reports a failed release, a waiting for
   assert.equal(backfill.status, 0, backfill.stderr);
   assert.match(backfill.calls, /post-release-directories/u);
   assert.doesNotMatch(backfill.calls, /issue close|release-blocked|Forward-port/u, 'a backfill never closes the release issue');
+  assert.match(backfill.calls, /issue comment https:\/\/issue\/7 /u, 'the evidence goes to the directories issue');
+  assert.doesNotMatch(backfill.calls, /issue comment 12/u);
+  const closedRelease = (env: Record<string, string>) => report({ MODE: 'release', DIRECTORIES_ONLY: 'true', VERIFY: 'skipped', SMOKE: 'skipped', FORWARD_PORT: 'skipped', DEFAULT_INSTALLS: 'skipped', ...env });
+  const noIssues = runBash(reportStep, { VERSION: '0.6.0', VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'true', MODE: 'release', DIRECTORIES: 'success', DIRECTORIES_ISSUE: '', RUN_URL: 'run' }, {});
+  assert.equal(noIssues.status, 0, 'a missing or closed release issue and no directories issue do not fail a rerun');
+  assert.doesNotMatch(noIssues.calls, /issue (comment|edit|close)/u);
+  const red = closedRelease({ DIRECTORIES: 'failure' });
+  assert.equal(red.status, 1, 'a failed directories job keeps the run red');
+  assert.doesNotMatch(red.calls, /release-blocked|issue edit|issue close|issue comment 12/u, 'the release issue is never labelled by a rerun');
   const directoriesIssue = { 'issues-directories': [{ title: 'directories: v0.6.0', url: 'https://issue/7' }] };
   const merge = (env: Record<string, string>, fixtures: Record<string, unknown>) => runBash(reportStep, { VERSION: '0.6.0', VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'false', MODE: 'forward-port-merged', DEFAULT_INSTALLS: 'success', RUN_URL: 'run', ...env }, fixtures);
   const done = merge({}, { issues: [{ number: 12, title: 'release: v0.6.0', labels: [] }], ...directoriesIssue });

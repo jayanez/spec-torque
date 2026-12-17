@@ -25,9 +25,10 @@ name: post-release
 # When the forward-port waited for review, its merge (pull_request closed and merged from
 # chore/forward-port-<version> into develop) runs this workflow again for steps 4-5 only, which close the
 # issue. A manual run (workflow_dispatch) repeats the whole sequence safely. A manual run with directories_only
-# runs resolve, directories and report alone (no channels sweep, smoke or forward-port): the backfill of a version
-# published before this job existed, with directories_skip_claude when its Claude ZIP cannot pass the verifier
-# (0.5.1); its observation rows stay in the run's artifact `post-release-directories`, to be committed by hand.
+# runs resolve, directories and report alone (no channels sweep, smoke or forward-port): a rerun of the directories job
+# for a published version from 0.5.2 on (the tag must contain the tooling), with directories_skip_claude when its Claude
+# ZIP fails; its observation rows stay in the run's artifact `post-release-directories`, to be committed by hand, and its
+# evidence goes to the issue `directories: v<version>` (never to the release issue).
 # The App token is minted only in `forward-port` and `directories`, inside the environment `release-automation`
 # (no reviewers; deployment branches restricted to main and develop). `forward-port` has contents, pull-requests
 # and workflows write: its branch carries main's commits, including workflow changes, into develop. `directories`
@@ -50,11 +51,11 @@ on:
         type: boolean
         default: false
       directories_only:
-        description: 'Prepare the directory artifacts only (resolve, directories, report): no sweep, smoke or forward-port; for a version published earlier'
+        description: 'Rerun the directories job only (resolve, directories, report): no sweep, smoke or forward-port; for a published version from 0.5.2 on'
         type: boolean
         default: false
       directories_skip_claude:
-        description: 'With directories_only: skip the Anthropic ref and prepare only the OpenAI ZIP (0.5.1, whose Claude ZIP fails the verifier)'
+        description: 'With directories_only: skip the Anthropic ref and prepare only the OpenAI ZIP (when its Claude ZIP fails)'
         type: boolean
         default: false
 permissions:
@@ -107,6 +108,11 @@ jobs:
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Not a release version: '$version'" >&2; exit 1; fi
           if [[ "$DIRECTORIES_ONLY" == true && "$VERIFY_ONLY" == true ]]; then echo "directories_only and verify_only exclude each other." >&2; exit 1; fi
           if [[ "$SKIP_CLAUDE" == true && "$DIRECTORIES_ONLY" != true ]]; then echo "directories_skip_claude needs directories_only." >&2; exit 1; fi
+          # The directories job checks out the tag v<version>, which must contain the directories tooling.
+          min_directories=0.5.2
+          if [[ "$DIRECTORIES_ONLY" == true && "$(printf '%s\n%s\n' "$min_directories" "$version" | sort -V | head -n1)" != "$min_directories" ]]; then
+            echo "directories_only needs a version from $min_directories on: the tag v$version predates the directories tooling (composite action and directory-artifacts.mjs). Older versions are verified by hand; see the note on 0.5.1 in docs/release-runbook.md (troubleshooting, failed directories job)." >&2; exit 1
+          fi
           printf 'version=%s\nverify_only=%s\ndirectories_only=%s\nskip_claude=%s\nmode=%s\n' "$version" "$VERIFY_ONLY" "$DIRECTORIES_ONLY" "$SKIP_CLAUDE" "$mode" >> "$GITHUB_OUTPUT"
           echo "post-release $version: $mode"
 
@@ -501,6 +507,12 @@ jobs:
           esac
           body="$(printf '%s\n' "### Post-release $VERSION: $state" '' "Run: $RUN_URL" '' '| Step | Result |' '|---|---|' "${rows[@]}")"
           echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$DIRECTORIES_ONLY" == true ]]; then
+            # A rerun for a published version: its release issue is normally closed and is never touched. The evidence goes
+            # to the directories issue when the job opened or reused one, and always to the step summary.
+            if [[ -n "$DIRECTORIES_ISSUE" ]]; then gh issue comment "$DIRECTORIES_ISSUE" --repo "$GITHUB_REPOSITORY" --body "$body"; fi
+            [[ "$state" != blocked ]]; exit
+          fi
           if [[ -z "$issue" ]]; then echo "::warning::No open issue 'release: v$VERSION' with label release"; [[ "$state" != blocked ]]; exit; fi
           gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
           if [[ "$state" == blocked ]]; then
