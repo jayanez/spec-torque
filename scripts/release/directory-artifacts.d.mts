@@ -3,7 +3,7 @@ export type Layout = { blocking: string[]; holds: string[]; files: number };
 export type Row = { directory: string; version: string; cells: { artifact: string; ref?: string; prepared: string; verified: string } };
 export type Result = {
   version: string;
-  claude: { asset: string; sha256: string; commit: string; tag: string; branchParent: string | null; state: 'created' | 'unchanged' | 'tagged-tip'; holds: string[]; files: number; tree: string; clientValidated: boolean; remote: 'pushed' | 'unchanged' | 'not-pushed'; published: boolean; pushed: boolean };
+  claude: null | { asset: string; sha256: string; commit: string; tag: string; branchParent: string | null; state: 'created' | 'unchanged' | 'tagged-tip'; holds: string[]; files: number; tree: string; clientValidated: boolean; remote: 'pushed' | 'unchanged' | 'not-pushed'; published: boolean; pushed: boolean };
   codexSkills: { asset: string; sha256: string; ok: boolean; problem?: string };
   observations: Row[];
 };
@@ -40,3 +40,6 @@ export function writeObservationRows(markdown: string, rows: Row[]): string;
 export function readRelease(version: string, options?: { fetch?: typeof fetch; token?: string }): Promise<{ publishedAt: string; bytes(name: string): Promise<Buffer> }>;
 export function prepareDirectories(version: string, options?: Record<string, any>): Promise<{ result: Result; dryRun: boolean }>;
 export function report(outcome: { result: Result; dryRun: boolean }): string;
+export function hasObservation(markdown: string, directory: string, version: string): boolean;
+export function patchRowKeys(patch: string): string[][];
+export function withoutPushUrl(env: Record<string, string | undefined>): Record<string, string>;
