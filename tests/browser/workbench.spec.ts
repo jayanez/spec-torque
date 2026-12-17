@@ -1802,3 +1802,30 @@ for (const es of [false, true]) {
     expect((await new AxeBuilder({ page }).include('.source-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   });
 }
+
+test('Lifecycle snapshot cites original fields locally and preserves an unknown dependency', async ({ page, workspace }) => {
+  await page.goto(workspace.url + '/?lang=es');
+  await page.waitForLoadState('networkidle');
+  const requests: string[] = [];
+  page.on('request', request => requests.push(request.method()));
+  const panel = page.locator('.lifecycle-snapshot');
+  await panel.getByText('Inspeccionar un snapshot de Lifecycle').press('Enter');
+  await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/jira-cloud-es.json');
+  await expect(panel.getByRole('status')).toHaveText('Snapshot cargado');
+  await expect(panel.locator('pre')).toContainText('cobertura parcial');
+  await expect(panel.locator('pre')).not.toContainText('60 minutos');
+  await panel.getByLabel('Elemento').selectOption('10042');
+  await expect(panel.locator('pre')).toContainText('customfield_10032');
+  await expect(panel.locator('pre')).toContainText('NO DEBE cobrar');
+  await panel.getByLabel('Elemento').selectOption('10093');
+  await expect(panel.locator('pre')).toContainText('desconocida');
+  await expect(panel.locator('pre')).not.toContainText('NO DEBE cobrar');
+  await panel.getByLabel('Archivo de snapshot').setInputFiles({
+    name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":"9.0"}'),
+  });
+  await expect(panel.getByRole('alert')).toContainText('no es un snapshot');
+  await expect(panel.locator('pre')).toContainText('10093');
+  await panel.getByRole('button', { name: 'Quitar snapshot' }).click();
+  await expect(panel.locator('pre')).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
