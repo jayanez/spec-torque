@@ -9,8 +9,9 @@ import { exitCodeFor, main, renderSummary, runSweep, type Report } from '../scri
 // Live responses recorded on 2026-12-08 from every endpoint the sweep reads, trimmed to the fields it uses.
 // "-shape" entries record a listing this project does not have yet (a stable Marketplace version, a published
 // Open VSX extension) so the positive paths run against real response shapes.
-type Recorded = { method: string; url: string; status: number; body: unknown };
+type Recorded = { method: string; url: string; status: number; body?: unknown; text?: string };
 const recorded = JSON.parse(await readFile(new URL('./fixtures/channels/recorded.json', import.meta.url), 'utf8')).responses as Record<string, Recorded>;
+const directoryRecordings = JSON.parse(await readFile(new URL('./fixtures/channels/directories.json', import.meta.url), 'utf8')).responses as Record<string, Recorded>;
 const clone = <T>(value: T): T => structuredClone(value);
 
 const packages = ['spectorque', 'spectorque-claude', 'spectorque-codex', 'opencode-spectorque', 'pi-spectorque'];
@@ -27,6 +28,8 @@ function fakeFetch(overrides: Record<string, Handler> = {}) {
   // The state of this project's own listings. The "-shape" and "missing" recordings are reused only through overrides.
   const own = [...packages.map(name => `npm:${name}`), 'mcp:versions', 'github:releases', 'github:latest', 'vscode:spectorque', 'openvsx:spectorque', 'openvsx:namespace'];
   for (const label of own) byUrl.set(`${recorded[label].method} ${recorded[label].url}`, recorded[label]);
+  // The directories as recorded on 2026-12-16: no Anthropic distribution yet, Pi and ThinkRail at 0.5.1, no skills.sh result, 2 stars.
+  for (const label of ['claude:branch', 'claude:tag', 'pi:page', 'thinkrail:catalog', 'skills:empty', 'github:repo']) byUrl.set(`GET ${directoryRecordings[label].url}`, directoryRecordings[label]);
   const impl = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -37,7 +40,7 @@ function fakeFetch(overrides: Record<string, Handler> = {}) {
     if (chosen instanceof Error) throw chosen;
     const entry = chosen ?? byUrl.get(key);
     if (!entry) throw new Error(`No recording for ${key}`);
-    return new Response(JSON.stringify(entry.body), { status: entry.status, headers: { 'content-type': 'application/json' } });
+    return new Response(entry.text ?? JSON.stringify(entry.body), { status: entry.status, headers: { 'content-type': 'application/json' } });
   };
   return { fetch: impl as typeof fetch, calls };
 }
@@ -236,7 +239,8 @@ test('the sweep only reads: GET requests plus the Marketplace query, and the tok
     const authorized = call.headers.has('authorization');
     assert.equal(authorized, new URL(call.url).hostname === 'api.github.com', call.url);
   }
-  assert.equal(remote.calls.filter(c => new URL(c.url).hostname === 'api.github.com').length, 2);
+  // The two release reads plus the directories' two refs and the repository (the annotated tag only when the tag exists).
+  assert.equal(remote.calls.filter(c => new URL(c.url).hostname === 'api.github.com').length, 5);
   const query = JSON.parse(posts[0].body ?? '{}');
   assert.equal(query.filters[0].criteria[0].value, 'jayanez.spectorque');
   assert.equal(query.flags & 16, 16, 'asks for version properties, which carry the pre-release flag');
@@ -442,7 +446,7 @@ test('the CLI writes into new folders, reads GH_TOKEN before GITHUB_TOKEN and re
   const base = { attempts: 1, retryDelayMs: 0 };
   assert.equal(await main(['--json', join(dir, 'nested', 'deeper', 'sweep.json')], { ...base, fetch: first.fetch, env: { GITHUB_TOKEN: 'from-github-token' } }), 0);
   const githubCalls = first.calls.filter(c => new URL(c.url).hostname === 'api.github.com');
-  assert.equal(githubCalls.length, 2);
+  assert.equal(githubCalls.length, 5);
   assert.ok(githubCalls.every(c => c.headers.get('authorization') === 'Bearer from-github-token'));
   const second = fakeFetch();
   await main([], { ...base, fetch: second.fetch, env: { GH_TOKEN: 'a', GITHUB_TOKEN: 'b' } });
@@ -608,4 +612,129 @@ test('rate limits are named, and the CLI rejects empty values and a symlinked en
   await symlink(process.cwd(), join(dir, 'checkout'));
   const run = spawnSync(process.execPath, [join(dir, 'checkout', 'scripts', 'channels-sweep.mts'), '--bogus'], { encoding: 'utf8' });
   assert.equal(run.status, 1, 'the entry point ran through the symlink: ' + run.stderr);
+});
+
+// Directories: informational. Their findings and failures stay out of `findings`, `problems` and the exit code.
+const dir = (label: string) => directoryRecordings[label];
+const REPO_API = 'https://api.github.com/repos/jayanez/spec-torque';
+const directoryOptions = (overrides: Record<string, Handler> = {}) => options({ expectedVersion: '0.5.1' }, overrides);
+const directoryCodes = (report: Report) => report.directories.findings.map(f => f.code);
+
+test('directories as recorded on 2026-12-16: no Anthropic distribution, Pi and ThinkRail current, skills.sh empty, 2 stars', async () => {
+  const report = await runSweep(directoryOptions().args);
+  const d = report.directories;
+  assert.deepEqual([d.claudeDistribution.status, d.piGallery.status, d.thinkrailCatalog.status, d.skillsSh.status, d.awesomeOpencode.status], ['absent', 'ok', 'ok', 'absent', 'ok']);
+  assert.equal(d.piGallery.version, '0.5.1');
+  assert.equal(d.awesomeOpencode.stars, 2);
+  assert.deepEqual(directoryCodes(report), ['directory-claude-missing', 'directory-skills-sh-absent', 'directory-awesome-opencode-ineligible']);
+  assert.match(d.findings[2].message, /2 stars.*25/);
+  assert.deepEqual(d.problems, []);
+  // post-release.yml counts `.findings[]` and the exit code: neither may see a directory.
+  assert.ok(report.findings.every(f => !f.code.startsWith('directory-')));
+  assert.equal(exitCodeFor(report), 0);
+  const summary = renderSummary(report);
+  assert.match(summary, /### Directories \(informational\)/);
+  assert.match(summary, /directory-claude-missing/);
+});
+
+test('the Anthropic distribution is ok only when the branch and the dereferenced tag name one commit', async () => {
+  const same = await runSweep(directoryOptions({
+    [dir('claude:branch-shape').url]: dir('claude:branch-shape'),
+    [dir('claude:tag-shape').url]: dir('claude:tag-shape'),
+    [dir('claude:annotated-shape').url]: dir('claude:annotated-shape'),
+  }).args);
+  assert.equal(same.directories.claudeDistribution.status, 'ok');
+  assert.equal(same.directories.claudeDistribution.branchCommit, same.directories.claudeDistribution.tagCommit);
+  assert.deepEqual(directoryCodes(same).filter(code => code.startsWith('directory-claude')), []);
+
+  const moved = clone(dir('claude:branch-shape'));
+  (moved.body as { object: { sha: string } }).object.sha = 'a'.repeat(40);
+  const differs = await runSweep(directoryOptions({
+    [moved.url]: moved, [dir('claude:tag-shape').url]: dir('claude:tag-shape'), [dir('claude:annotated-shape').url]: dir('claude:annotated-shape'),
+  }).args);
+  assert.equal(differs.directories.claudeDistribution.status, 'ok');
+  assert.ok(directoryCodes(differs).includes('directory-claude-branch-differs'));
+
+  const branchOnly = await runSweep(directoryOptions({ [dir('claude:branch-shape').url]: dir('claude:branch-shape') }).args);
+  assert.equal(branchOnly.directories.claudeDistribution.status, 'absent');
+  assert.match(branchOnly.directories.claudeDistribution.detail ?? '', /tag claude-plugin\/v0\.5\.1 does not exist/);
+  assert.ok(directoryCodes(branchOnly).includes('directory-claude-missing'));
+
+  const lightweight = await runSweep(directoryOptions({
+    [dir('claude:branch-shape').url]: dir('claude:branch-shape'),
+    [dir('claude:tag-shape').url]: answer(200, { object: { sha: dir('claude:branch-shape').body && (dir('claude:branch-shape').body as { object: { sha: string } }).object.sha, type: 'commit' } }),
+  }).args);
+  assert.equal(lightweight.directories.claudeDistribution.status, 'ok', 'a lightweight tag names the commit directly');
+});
+
+test('each directory endpoint has its own unreachable and unexpected outcome, and none changes the exit code', async () => {
+  const cases: [Exclude<keyof Report['directories'], 'findings' | 'problems'>, string, Handler, string][] = [
+    ['claudeDistribution', dir('claude:branch').url, answer(200, { object: { type: 'commit' } }), 'unexpected'],
+    ['claudeDistribution', dir('claude:tag').url, answer(500, {}), 'unreachable'],
+    ['piGallery', dir('pi:page').url, { ...dir('pi:page'), text: '<html>redesigned</html>' }, 'unexpected'],
+    ['piGallery', dir('pi:page').url, { ...dir('pi:page'), text: dir('pi:page').text!.replace('<code>0.5.1</code>', '<code>1.0<b></code>') }, 'unexpected'],
+    ['piGallery', dir('pi:page').url, new Error('socket hang up'), 'unreachable'],
+    ['thinkrailCatalog', dir('thinkrail:catalog').url, answer(200, { extensions: 'none' }), 'unexpected'],
+    ['thinkrailCatalog', dir('thinkrail:catalog').url, answer(404, {}), 'unexpected'],
+    ['thinkrailCatalog', dir('thinkrail:catalog').url, answer(503, {}), 'unreachable'],
+    ['skillsSh', dir('skills:empty').url, answer(200, { skills: [{ name: 'x' }] }), 'unexpected'],
+    ['skillsSh', dir('skills:empty').url, answer(200, { results: [] }), 'unexpected'],
+    ['skillsSh', dir('skills:empty').url, new Error('timeout'), 'unreachable'],
+    ['awesomeOpencode', REPO_API, answer(200, { stargazers_count: '2' }), 'unexpected'],
+    ['awesomeOpencode', REPO_API, answer(404, { message: 'Not Found' }), 'unexpected'],
+    ['awesomeOpencode', REPO_API, answer(403, { message: 'rate limit' }), 'unreachable'],
+  ];
+  for (const [channel, url, handler, status] of cases) {
+    const report = await runSweep(directoryOptions({ [url]: handler }).args);
+    assert.equal(report.directories[channel].status, status, `${channel} ${url}`);
+    assert.equal(report.directories.problems.filter(p => p.channel === channel).length, 1, channel);
+    assert.deepEqual(report.problems, [], 'a directory never becomes a channel problem');
+    assert.equal(exitCodeFor(report), 0, channel);
+  }
+});
+
+test('Pi, ThinkRail, skills.sh and Awesome OpenCode findings follow their data', async () => {
+  const stale = { ...dir('pi:page'), text: dir('pi:page').text!.replace('0.5.1', '0.5.0') };
+  const thinkrail = clone(dir('thinkrail:catalog'));
+  (thinkrail.body as { extensions: { name: string; version: string }[] }).extensions[1].version = '0.4.0';
+  const missingPage = { ...dir('pi:page'), status: 404, text: '<html>Not found</html>' };
+  const behind = await runSweep(directoryOptions({ [stale.url]: stale, [thinkrail.url]: thinkrail }).args);
+  assert.ok(directoryCodes(behind).includes('directory-pi-version'));
+  assert.ok(directoryCodes(behind).includes('directory-thinkrail-version'));
+  assert.match(behind.directories.findings.find(f => f.code === 'directory-pi-version')!.message, /shows 0\.5\.0.*0\.5\.1/);
+  const gone = await runSweep(directoryOptions({ [missingPage.url]: missingPage, [thinkrail.url]: answer(200, { extensions: [{ name: 'other' }] }) }).args);
+  assert.equal(gone.directories.piGallery.status, 'absent');
+  assert.ok(directoryCodes(gone).includes('directory-pi-absent') && directoryCodes(gone).includes('directory-thinkrail-absent'));
+
+  const hit = await runSweep(directoryOptions({ [dir('skills:hit-shape').url]: dir('skills:hit-shape') }).args);
+  assert.equal(hit.directories.skillsSh.status, 'ok');
+  assert.equal(hit.directories.skillsSh.skills, 1);
+  assert.ok(!directoryCodes(hit).includes('directory-skills-sh-absent'));
+  const other = await runSweep(directoryOptions({ [dir('skills:hit-shape').url]: answer(200, { skills: [{ source: 'someone/else' }] }) }).args);
+  assert.equal(other.directories.skillsSh.status, 'absent');
+
+  const starred = await runSweep(directoryOptions({ [REPO_API]: answer(200, { stargazers_count: 25 }) }).args);
+  assert.ok(!directoryCodes(starred).includes('directory-awesome-opencode-ineligible'), '25 stars meet the threshold');
+});
+
+test('every directory endpoint down still leaves the exit code, the channel problems and the drift findings untouched', async () => {
+  const urls = ['claude:branch', 'claude:tag', 'pi:page', 'thinkrail:catalog', 'skills:empty', 'github:repo'].map(label => dir(label).url);
+  const baseline = await runSweep(directoryOptions().args);
+  const down = await runSweep(directoryOptions(Object.fromEntries(urls.map(url => [url, new Error('offline')]))).args);
+  assert.equal(down.directories.problems.length, 5);
+  assert.equal(exitCodeFor(down), exitCodeFor(baseline));
+  assert.deepEqual(down.findings, baseline.findings);
+  assert.deepEqual(down.problems, baseline.problems);
+  assert.match(renderSummary(down), /### Directories \(informational\)[\s\S]*unreachable/);
+});
+
+test('the directory requests are plain GETs, and the token reaches api.github.com only', async () => {
+  const { remote, args } = directoryOptions();
+  await runSweep({ ...args, githubToken: 'test-token' });
+  const directoryCalls = remote.calls.filter(call => /pi\.dev|thinkrail|skills\.sh|git\/ref|spec-torque$/.test(call.url));
+  assert.ok(directoryCalls.length >= 5);
+  for (const call of directoryCalls) {
+    assert.equal(call.method, 'GET');
+    assert.equal(call.headers.has('authorization'), new URL(call.url).hostname === 'api.github.com', call.url);
+  }
 });

@@ -54,6 +54,8 @@ The installation of the 0.4.0 revision from GitHub is pending until this change 
 
 ## Listing status
 
+Update of 16 December 2026: skills.sh lists skills automatically from the install telemetry of public repositories, so there is nothing to submit. `https://www.skills.sh/api/search?q=jayanez%2Fspec-torque` returned no skill whose source is `jayanez/spec-torque`, and the channels sweep reads that endpoint (`directory-skills-sh-absent`). The next step is one real installation of the three skills with telemetry on, documented in the [directory observations](directory-candidates.md#directory-observations) ([#343](https://github.com/jayanez/spec-torque/issues/343)). The table below is the 8 December baseline.
+
 Status as of 8 December 2026 (13:00 Europe/Madrid, signed out). Submission, indexation and review times are outside this repository's control. Nothing below is claimed as listed. “Not found” means absent from the observation named in the row, not a statement about the directory's index.
 
 | Directory | Skill | Listing URL | Status | Baseline search result |

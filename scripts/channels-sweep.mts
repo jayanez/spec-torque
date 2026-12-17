@@ -2,6 +2,11 @@
 // It publishes nothing, changes no tag and writes nothing to a registry: it reads public endpoints, writes a JSON
 // report and a Markdown summary, and flags drift as information. A channel it cannot read is reported as
 // `unreachable` (or `unexpected` when the answer has the wrong shape) and the run exits 2: never a silent pass.
+// The `directories` section (Anthropic distribution ref, Pi gallery, ThinkRail catalog, skills.sh, Awesome OpenCode
+// eligibility) is informational only: its findings carry `directory-` codes in `report.directories.findings`, never in
+// `report.findings`, and an unreadable directory endpoint is listed in `report.directories.problems`, never in
+// `report.problems`. So neither changes the exit code nor the drift count post-release.yml waits on (it reads
+// `.findings[]` of the JSON and the exit code); a third-party directory outage cannot block a release.
 // Usage: node scripts/channels-sweep.mts [--json file] [--summary file] [--expected-version x.y.z]
 import { realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -16,6 +21,9 @@ const EXTENSION = { publisher: 'jayanez', name: 'spectorque' } as const;
 const PRE_RELEASE_PROPERTY = 'Microsoft.VisualStudio.Code.PreRelease';
 // Marketplace query flags: IncludeVersions (1) + IncludeVersionProperties (16). The property carries the pre-release marker.
 const MARKETPLACE_FLAGS = 17;
+const AWESOME_OPENCODE_STARS = 25;
+const PI_PACKAGE = 'pi-spectorque';
+const CLAUDE_BRANCH = 'claude-plugin';
 const VERSION = /^[0-9][0-9A-Za-z.+-]{0,63}$/;
 const TAG = /^[0-9A-Za-z][0-9A-Za-z._+/-]{0,99}$/;
 
@@ -23,6 +31,19 @@ export type Status = 'ok' | 'absent' | 'unreachable' | 'unexpected';
 export type ChannelKey = 'npm' | 'mcpRegistry' | 'github' | 'vscodeMarketplace' | 'openVsx';
 export interface Finding { code: string; channel: ChannelKey; message: string }
 export interface Problem { channel: ChannelKey; status: 'unreachable' | 'unexpected'; detail: string }
+
+export type DirectoryKey = 'claudeDistribution' | 'piGallery' | 'thinkrailCatalog' | 'skillsSh' | 'awesomeOpencode';
+export interface DirectoryFinding { code: string; channel: DirectoryKey; message: string }
+export interface DirectoryProblem { channel: DirectoryKey; status: 'unreachable' | 'unexpected'; detail: string }
+export interface Directories {
+  claudeDistribution: { status: Status; detail?: string; branchCommit?: string; tagCommit?: string; tag: string };
+  piGallery: { status: Status; detail?: string; version?: string };
+  thinkrailCatalog: { status: Status; detail?: string; version?: string };
+  skillsSh: { status: Status; detail?: string; skills?: number };
+  awesomeOpencode: { status: Status; detail?: string; stars?: number; threshold: number };
+  findings: DirectoryFinding[];
+  problems: DirectoryProblem[];
+}
 
 export interface NpmPackage { name: string; status: Status; latest?: string; next?: string; detail?: string }
 export interface Report {
@@ -49,6 +70,8 @@ export interface Report {
   };
   findings: Finding[];
   problems: Problem[];
+  /** Informational: see the header. Always present in new reports; a JSON file stored by an older version lacks it. */
+  directories: Directories;
 }
 
 export interface SweepOptions {
@@ -85,7 +108,7 @@ function httpDetail(response: Response) {
 }
 
 /** A 404 means `absent` only when the body is JSON, as the registries answer; an HTML page or an empty body is `unexpected`. */
-async function request(context: Context, url: string, init: RequestInit = {}, notFound: 'absent' | 'unexpected' = 'absent'): Promise<Outcome> {
+async function request(context: Context, url: string, init: RequestInit = {}, notFound: 'absent' | 'unexpected' = 'absent', format: 'json' | 'text' = 'json'): Promise<Outcome> {
   const headers = new Headers(init.headers);
   headers.set('User-Agent', 'spectorque-channels-sweep');
   // The token raises the GitHub rate limit on shared runners. It never leaves api.github.com.
@@ -99,10 +122,13 @@ async function request(context: Context, url: string, init: RequestInit = {}, no
       if (response.status === 404) {
         if (notFound === 'unexpected') { await response.body?.cancel(); return unexpected('HTTP 404 from an endpoint that answers 200 for a missing item'); }
         const body = await response.text(); // a stalled or reset body is an outage: it reaches the retry loop below
+        // A gallery page answers 404 in HTML for a package it does not list: that is absence, not a broken endpoint.
+        if (format === 'text') return { kind: 'absent' };
         try { JSON.parse(body); return { kind: 'absent' }; } catch { return unexpected('HTTP 404 without a JSON error body'); }
       }
       if (!response.ok) { await response.body?.cancel(); return { kind: 'unreachable', detail: httpDetail(response) }; }
       const text = await response.text();
+      if (format === 'text') return { kind: 'ok', body: text };
       try { return { kind: 'ok', body: JSON.parse(text) }; } catch { return unexpected('the response is not JSON'); }
     } catch (error) {
       failure = describeError(error);
@@ -294,6 +320,113 @@ async function sweepOpenVsx(context: Context): Promise<Report['channels']['openV
   return { ...base, namespaceVerified, status: 'ok', version: body.version, preRelease: body.preRelease };
 }
 
+const GITHUB_HEADERS = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+type Ref = { kind: 'absent' } | { kind: 'ok'; type: string; sha: string } | { kind: 'failed'; status: 'unreachable' | 'unexpected'; detail: string };
+const SHA = /^[0-9a-f]{40,64}$/u;
+
+async function readRef(context: Context, path: string): Promise<Ref> {
+  const outcome = await request(context, `https://api.github.com/repos/${REPOSITORY}/git/${path}`, { headers: GITHUB_HEADERS });
+  if (outcome.kind === 'absent') return { kind: 'absent' };
+  if (failed(outcome)) return { kind: 'failed', status: outcome.kind, detail: outcome.detail };
+  const object = isRecord(outcome.body) && isRecord(outcome.body.object) ? outcome.body.object : undefined;
+  if (!object || typeof object.type !== 'string' || typeof object.sha !== 'string' || !SHA.test(object.sha)) return { kind: 'failed', status: 'unexpected', detail: `${path} has no object with a type and sha` };
+  return { kind: 'ok', type: object.type, sha: object.sha };
+}
+
+/** The distribution branch and the tag of the expected version, both resolved to commits. */
+async function sweepClaudeDistribution(context: Context, expectedVersion: string): Promise<Directories['claudeDistribution']> {
+  const tag = `claude-plugin/v${expectedVersion}`;
+  const base = { tag };
+  const [branch, tagRef] = await Promise.all([readRef(context, `ref/heads/${CLAUDE_BRANCH}`), readRef(context, `ref/tags/${tag}`)]);
+  if (branch.kind === 'failed') return { ...base, status: branch.status, detail: branch.detail };
+  if (tagRef.kind === 'failed') return { ...base, status: tagRef.status, detail: tagRef.detail };
+  if (branch.kind === 'absent' || tagRef.kind === 'absent') {
+    return { ...base, status: 'absent', detail: branch.kind === 'absent' && tagRef.kind === 'absent' ? `neither the branch ${CLAUDE_BRANCH} nor the tag ${tag} exists` : branch.kind === 'absent' ? `the branch ${CLAUDE_BRANCH} does not exist` : `the tag ${tag} does not exist` };
+  }
+  let tagCommit = tagRef.sha;
+  if (tagRef.type === 'tag') {
+    const annotated = await request(context, `https://api.github.com/repos/${REPOSITORY}/git/tags/${tagRef.sha}`, { headers: GITHUB_HEADERS });
+    if (annotated.kind === 'absent') return { ...base, status: 'unexpected', detail: 'the annotated tag object answered 404' };
+    if (failed(annotated)) return { ...base, status: annotated.kind, detail: annotated.detail };
+    const target = isRecord(annotated.body) && isRecord(annotated.body.object) ? annotated.body.object : undefined;
+    if (!target || target.type !== 'commit' || typeof target.sha !== 'string' || !SHA.test(target.sha)) return { ...base, status: 'unexpected', detail: 'the annotated tag does not point at a commit' };
+    tagCommit = target.sha;
+  } else if (tagRef.type !== 'commit') return { ...base, status: 'unexpected', detail: `the tag ref points at a ${tagRef.type}` };
+  if (branch.type !== 'commit') return { ...base, status: 'unexpected', detail: `the branch ref points at a ${branch.type}` };
+  return { ...base, status: 'ok', branchCommit: branch.sha, tagCommit };
+}
+
+/** The gallery page shows `Package` then `Version` as a definition list; no API is documented, so the markup is the marker. */
+async function sweepPiGallery(context: Context): Promise<Directories['piGallery']> {
+  const outcome = await request(context, `https://pi.dev/packages/${PI_PACKAGE}`, {}, 'absent', 'text');
+  if (outcome.kind === 'absent') return { status: 'absent', detail: 'package page not found' };
+  if (failed(outcome)) return { status: outcome.kind, detail: outcome.detail };
+  const match = /<dt>Package<\/dt>\s*<dd><code>pi-spectorque<\/code><\/dd>\s*<dt>Version<\/dt>\s*<dd><code>([^<]{1,64})<\/code>/u.exec(String(outcome.body));
+  if (!match || !safeVersion(match[1])) return { status: 'unexpected', detail: 'the page has no Package and Version fields for pi-spectorque' };
+  return { status: 'ok', version: match[1] };
+}
+
+/** ThinkRail publishes its extensions index as /extensions/catalog.json (the page links it). */
+async function sweepThinkrail(context: Context): Promise<Directories['thinkrailCatalog']> {
+  const outcome = await request(context, 'https://thinkrail.ai/extensions/catalog.json', {}, 'unexpected');
+  if (failed(outcome)) return { status: outcome.kind, detail: outcome.detail };
+  const extensions = outcome.kind === 'ok' && isRecord(outcome.body) ? outcome.body.extensions : undefined;
+  if (!Array.isArray(extensions) || !extensions.every(item => isRecord(item) && typeof item.name === 'string')) return { status: 'unexpected', detail: 'no extensions list of named entries in the catalog' };
+  const entry = extensions.find(item => (item as Record<string, unknown>).name === PI_PACKAGE) as Record<string, unknown> | undefined;
+  if (!entry) return { status: 'absent', detail: `${PI_PACKAGE} is not in the catalog` };
+  if (!safeVersion(entry.version)) return { status: 'unexpected', detail: 'the catalog entry has no usable version' };
+  return { status: 'ok', version: entry.version };
+}
+
+/** `source` of a result is the repository the install telemetry attributes the skill to. */
+async function sweepSkillsSh(context: Context): Promise<Directories['skillsSh']> {
+  const outcome = await request(context, `https://www.skills.sh/api/search?q=${encodeURIComponent(REPOSITORY)}`);
+  if (outcome.kind === 'absent') return { status: 'unexpected', detail: 'HTTP 404 from a search endpoint' };
+  if (failed(outcome)) return { status: outcome.kind, detail: outcome.detail };
+  const skills = isRecord(outcome.body) ? outcome.body.skills : undefined;
+  if (!Array.isArray(skills) || !skills.every(item => isRecord(item) && typeof item.source === 'string')) return { status: 'unexpected', detail: 'no skills list of results with a source' };
+  const own = skills.filter(item => (item as Record<string, unknown>).source === REPOSITORY).length;
+  return own > 0 ? { status: 'ok', skills: own } : { status: 'absent', skills: 0, detail: `no result has the source ${REPOSITORY}` };
+}
+
+/** Awesome OpenCode asks for at least 25 stars on the project's repository. */
+async function sweepAwesomeOpencode(context: Context): Promise<Directories['awesomeOpencode']> {
+  const base = { threshold: AWESOME_OPENCODE_STARS };
+  const outcome = await request(context, `https://api.github.com/repos/${REPOSITORY}`, { headers: GITHUB_HEADERS }, 'unexpected');
+  if (failed(outcome)) return { ...base, status: outcome.kind, detail: outcome.detail };
+  const stars = outcome.kind === 'ok' && isRecord(outcome.body) ? outcome.body.stargazers_count : undefined;
+  if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 0) return { ...base, status: 'unexpected', detail: 'the repository answer has no integer stargazers_count' };
+  return { ...base, status: 'ok', stars };
+}
+
+function directoryFindings(directories: Directories, expectedVersion: string): DirectoryFinding[] {
+  const findings: DirectoryFinding[] = [];
+  const add = (channel: DirectoryKey, code: string, message: string) => findings.push({ code, channel, message });
+  const { claudeDistribution: claude, piGallery: pi, thinkrailCatalog: thinkrail, skillsSh, awesomeOpencode: awesome } = directories;
+  if (claude.status === 'absent') add('claudeDistribution', 'directory-claude-missing', `Anthropic distribution for ${expectedVersion} is missing: ${claude.detail}.`);
+  if (claude.status === 'ok' && claude.branchCommit !== claude.tagCommit) add('claudeDistribution', 'directory-claude-branch-differs', `The branch ${CLAUDE_BRANCH} is at ${claude.branchCommit?.slice(0, 12)}, the tag ${claude.tag} at ${claude.tagCommit?.slice(0, 12)}.`);
+  if (pi.status === 'absent') add('piGallery', 'directory-pi-absent', `${PI_PACKAGE} is not shown in the Pi gallery.`);
+  if (pi.status === 'ok' && pi.version !== expectedVersion) add('piGallery', 'directory-pi-version', `The Pi gallery shows ${pi.version}, the repository version is ${expectedVersion}.`);
+  if (thinkrail.status === 'absent') add('thinkrailCatalog', 'directory-thinkrail-absent', `${PI_PACKAGE} is not in the ThinkRail catalog.`);
+  if (thinkrail.status === 'ok' && thinkrail.version !== expectedVersion) add('thinkrailCatalog', 'directory-thinkrail-version', `The ThinkRail catalog shows ${thinkrail.version}, the repository version is ${expectedVersion}.`);
+  if (skillsSh.status === 'absent') add('skillsSh', 'directory-skills-sh-absent', `skills.sh lists no skill whose source is ${REPOSITORY}.`);
+  if (awesome.status === 'ok' && (awesome.stars ?? 0) < awesome.threshold) add('awesomeOpencode', 'directory-awesome-opencode-ineligible', `${REPOSITORY} has ${awesome.stars} stars; Awesome OpenCode asks for ${awesome.threshold}.`);
+  return findings;
+}
+
+async function sweepDirectories(context: Context, expectedVersion: string): Promise<Directories> {
+  const [claudeDistribution, piGallery, thinkrailCatalog, skillsSh, awesomeOpencode] = await Promise.all([
+    sweepClaudeDistribution(context, expectedVersion), sweepPiGallery(context), sweepThinkrail(context), sweepSkillsSh(context), sweepAwesomeOpencode(context),
+  ]);
+  const directories: Directories = { claudeDistribution, piGallery, thinkrailCatalog, skillsSh, awesomeOpencode, findings: [], problems: [] };
+  directories.findings = directoryFindings(directories, expectedVersion);
+  for (const key of ['claudeDistribution', 'piGallery', 'thinkrailCatalog', 'skillsSh', 'awesomeOpencode'] as const) {
+    const value = directories[key];
+    if (value.status === 'unreachable' || value.status === 'unexpected') directories.problems.push({ channel: key, status: value.status, detail: value.detail ?? '' });
+  }
+  return directories;
+}
+
 function findDrift(report: Report): Finding[] {
   const { npm, mcpRegistry: mcp, github, vscodeMarketplace: vsc, openVsx } = report.channels;
   const findings: Finding[] = [];
@@ -355,12 +488,12 @@ export async function runSweep(options: SweepOptions): Promise<Report> {
     fetch: options.fetch ?? fetch, githubToken: options.githubToken,
     attempts: options.attempts ?? 3, retryDelayMs: options.retryDelayMs ?? 2_000, timeoutMs: options.timeoutMs ?? 15_000,
   };
-  const [npm, mcpRegistry, github, vscodeMarketplace, openVsx] = await Promise.all([
-    sweepNpm(context), sweepMcp(context), sweepGithub(context), sweepMarketplace(context), sweepOpenVsx(context),
+  const [npm, mcpRegistry, github, vscodeMarketplace, openVsx, directories] = await Promise.all([
+    sweepNpm(context), sweepMcp(context), sweepGithub(context), sweepMarketplace(context), sweepOpenVsx(context), sweepDirectories(context, options.expectedVersion),
   ]);
   const report: Report = {
     schema: 1, generatedAt: (options.now ?? (() => new Date()))().toISOString(), expectedVersion: options.expectedVersion,
-    channels: { npm, mcpRegistry, github, vscodeMarketplace, openVsx }, findings: [], problems: [],
+    channels: { npm, mcpRegistry, github, vscodeMarketplace, openVsx }, findings: [], problems: [], directories,
   };
   report.findings = findDrift(report);
   for (const [channel, value] of Object.entries(report.channels) as [ChannelKey, { status: Status; detail?: string; packages?: NpmPackage[] }][]) {
@@ -372,13 +505,35 @@ export async function runSweep(options: SweepOptions): Promise<Report> {
   return report;
 }
 
-/** 0 when every channel was read (drift is informational); 2 when any channel was unreachable or unexpected. */
+/** 0 when every channel was read (drift is informational); 2 when any channel was unreachable or unexpected. Directories never count. */
 export const exitCodeFor = (report: Report) => (report.problems.length ? 2 : 0);
 
 const md = (value: unknown) => String(value ?? '').replace(/[\r\n]+/gu, ' ').replace(/[\\`|<>*_[\]]/gu, c => `\\${c}`);
 const table = (header: string[], rows: unknown[][]) => [`| ${header.join(' | ')} |`, `|${header.map(() => '---').join('|')}|`, ...rows.map(row => `| ${row.map(md).join(' | ')} |`)].join('\n');
 const yesNo = (value: boolean | null | undefined) => (value === null || value === undefined ? 'unknown' : value ? 'yes' : 'no');
 const CHANNEL_LABEL: Record<ChannelKey, string> = { npm: 'npm', mcpRegistry: 'MCP Registry', github: 'GitHub releases', vscodeMarketplace: 'VS Code Marketplace', openVsx: 'Open VSX' };
+
+const DIRECTORY_LABEL: Record<DirectoryKey, string> = { claudeDistribution: 'Anthropic distribution ref', piGallery: 'Pi gallery', thinkrailCatalog: 'ThinkRail catalog', skillsSh: 'skills.sh', awesomeOpencode: 'Awesome OpenCode eligibility' };
+
+/** Directories are informational: they never change the exit code or the drift count. */
+function renderDirectories(directories: Directories | undefined): string[] {
+  if (!directories) return ['### Directories', '', 'Not read.'];
+  const { claudeDistribution: claude, piGallery: pi, thinkrailCatalog: thinkrail, skillsSh, awesomeOpencode: awesome } = directories;
+  const rows: unknown[][] = [
+    [DIRECTORY_LABEL.claudeDistribution, claude.status, claude.status === 'ok' ? `${claude.tag} at ${claude.tagCommit?.slice(0, 12)}` : claude.detail ?? ''],
+    [DIRECTORY_LABEL.piGallery, pi.status, pi.version ?? pi.detail ?? ''],
+    [DIRECTORY_LABEL.thinkrailCatalog, thinkrail.status, thinkrail.version ?? thinkrail.detail ?? ''],
+    [DIRECTORY_LABEL.skillsSh, skillsSh.status, skillsSh.status === 'ok' ? `${skillsSh.skills} result(s) from ${REPOSITORY}` : skillsSh.detail ?? ''],
+    [DIRECTORY_LABEL.awesomeOpencode, awesome.status, awesome.stars === undefined ? awesome.detail ?? '' : `${awesome.stars} of ${awesome.threshold} stars`],
+  ];
+  return [
+    '### Directories (informational)', '',
+    'Read-only. These findings and read failures never change the exit code or the drift the release waits on. Anthropic and OpenAI portals have no public API and are tracked by hand in docs/directory-candidates.md.', '',
+    table(['Directory', 'Status', 'Detail'], rows), '',
+    ...(directories.findings.length ? directories.findings.map(f => `- \`${f.code}\`: ${md(f.message)}`) : ['No directory findings.']),
+    '',
+  ];
+}
 
 export function renderSummary(report: Report): string {
   const { npm, mcpRegistry: mcp, github, vscodeMarketplace: vsc, openVsx } = report.channels;
@@ -402,6 +557,7 @@ export function renderSummary(report: Report): string {
   section('Open VSX', openVsx.status, openVsx.detail, [table(['Extension', 'Version', 'Pre-release', 'Namespace verified'], [[openVsx.extension, openVsx.version ?? 'not listed', yesNo(openVsx.preRelease), yesNo(openVsx.namespaceVerified)]])]);
   lines.push('### Informational drift', '', ...(report.findings.length ? report.findings.map(f => `- \`${f.code}\` (${CHANNEL_LABEL[f.channel]}): ${md(f.message)}`) : ['None.']));
   if (report.problems.length) lines.push('', `Drift was not computed for: ${report.problems.map(p => CHANNEL_LABEL[p.channel]).join(', ')}.`);
+  lines.push('', ...renderDirectories(report.directories));
   lines.push('');
   return lines.join('\n');
 }
