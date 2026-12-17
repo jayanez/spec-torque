@@ -11,8 +11,10 @@
 // Nothing is pushed unless --push is given and DIRECTORY_PUSH_URL (https://) names the remote; when that variable is
 // set, a dry run reads it too. --dry-run works in a scratch repository and never updates refs, not even in a --work
 // repository. --work is an empty directory or a bare repository dedicated to this script, used by one run at a time.
+// `--only openai` skips the Anthropic ref altogether (no branch, tag or push) and prepares only the OpenAI ZIP; it is
+// for a version whose Claude bundle cannot pass this repository's verifier (the 0.5.1 backfill).
 // Usage: node scripts/release/directory-artifacts.mjs <version> [--dry-run] [--push] [--json] [--no-claude]
-//        [--write-observations] [--work <dir>]
+//        [--write-observations] [--only openai] [--work <dir>]
 // Reads the public GitHub API and release assets; GITHUB_TOKEN, when set, raises the rate limit.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -330,6 +332,15 @@ export function observationRows(result, date) {
   const { version } = result;
   const verified = ok => `${date} ${ok ? 'passed' : 'failed'}`;
   const claude = result.claude;
+  const openai = {
+    directory: 'OpenAI plugin directory', version,
+    cells: {
+      artifact: `\`${result.codexSkills.asset}\` \`${result.codexSkills.sha256}\``,
+      ref: '—', prepared: `${date} downloaded`, verified: verified(result.codexSkills.ok),
+    },
+  };
+  // Without the Anthropic ref (`--only openai`) that row is left as it is.
+  if (!claude) return [openai];
   return [
     {
       directory: 'Anthropic plugin directory', version,
@@ -341,13 +352,7 @@ export function observationRows(result, date) {
         verified: verified(true) + (claude.clientValidated ? '' : ' (without `claude plugin validate`)'),
       },
     },
-    {
-      directory: 'OpenAI plugin directory', version,
-      cells: {
-        artifact: `\`${result.codexSkills.asset}\` \`${result.codexSkills.sha256}\``,
-        ref: '—', prepared: `${date} downloaded`, verified: verified(result.codexSkills.ok),
-      },
-    },
+    openai,
   ];
 }
 
@@ -406,9 +411,11 @@ export async function readRelease(version, { fetch: rawFetch = fetch, token = pr
 
 export async function prepareDirectories(version, options = {}) {
   const {
-    work, noClaude = false, push = false, dryRun = false, release, allowFileUrl = false, verifierEnv = process.env,
+    work, noClaude = false, push = false, dryRun = false, release, allowFileUrl = false, verifierEnv = process.env, only,
     fetchUrl = process.env.DIRECTORY_FETCH_URL || FETCH_URL, pushUrl = process.env.DIRECTORY_PUSH_URL, date = new Date().toISOString().slice(0, 10),
   } = options;
+  if (only !== undefined && only !== 'openai') throw new Error(`--only accepts "openai", not ${JSON.stringify(only)}.`);
+  const withClaude = only !== 'openai';
   if (push && !dryRun) {
     if (!pushUrl) throw new Error('--push needs DIRECTORY_PUSH_URL to name the remote.');
     checkRemoteUrl(pushUrl, { allowFileUrl });
@@ -425,40 +432,45 @@ export async function prepareDirectories(version, options = {}) {
   const codexZip = `spectorque-codex-skills-${version}.zip`;
   const source = release ?? await readRelease(version);
   const sums = parseSums((await source.bytes('SHA256SUMS')).toString('utf8'));
-  const assets = new Map([[claudeZip, await source.bytes(claudeZip)], [codexZip, await source.bytes(codexZip)]]);
-  const digests = checkAssetDigests(sums, assets, [claudeZip, codexZip]);
+  const assets = new Map([[codexZip, await source.bytes(codexZip)]]);
+  if (withClaude) assets.set(claudeZip, await source.bytes(claudeZip));
+  const digests = checkAssetDigests(sums, assets, [...assets.keys()]);
 
   const scratch = mkdtempSync(join(tmpdir(), 'directory-artifacts-'));
   try {
-    const zipPath = join(scratch, claudeZip);
-    await writeFile(zipPath, assets.get(claudeZip));
-    const entries = await readBundle(zipPath);
-    const layout = checkAnthropicLayout(entries);
-    if (layout.blocking.length) throw new Error(`The Claude bundle breaks Anthropic's layout rules:\n- ${layout.blocking.join('\n- ')}`);
+    let claude = null;
+    if (withClaude) {
+      const zipPath = join(scratch, claudeZip);
+      await writeFile(zipPath, assets.get(claudeZip));
+      const entries = await readBundle(zipPath);
+      const layout = checkAnthropicLayout(entries);
+      if (layout.blocking.length) throw new Error(`The Claude bundle breaks Anthropic's layout rules:\n- ${layout.blocking.join('\n- ')}`);
 
-    const repo = openRepo({ work, dryRun, scratchDir: join(scratch, 'work.git'), fetchUrl: remoteUrl });
-    const built = buildDistribution(repo, { version, zip: claudeZip, digest: digests[claudeZip], entries, publishedAt: source.publishedAt });
+      const repo = openRepo({ work, dryRun, scratchDir: join(scratch, 'work.git'), fetchUrl: remoteUrl });
+      const built = buildDistribution(repo, { version, zip: claudeZip, digest: digests[claudeZip], entries, publishedAt: source.publishedAt });
 
-    // Verify what was committed, not what went in.
-    const committed = committedFiles(repo, built.commit);
-    const problems = compareTrees(committed.files, entries, committed.badModes);
-    if (problems.length) throw new Error(`The committed tree differs from the ZIP:\n- ${problems.join('\n- ')}`);
-    const folder = await extractCommitted(committed, join(scratch, 'extracted'));
-    const claudeCheck = verifier('verify-claude-package.mjs', [folder, ...(noClaude ? [] : ['--require-claude'])], verifierEnv);
-    if (!claudeCheck.ok) throw new Error(`verify-claude-package.mjs failed on the committed folder:\n${claudeCheck.output}`);
+      // Verify what was committed, not what went in.
+      const committed = committedFiles(repo, built.commit);
+      const problems = compareTrees(committed.files, entries, committed.badModes);
+      if (problems.length) throw new Error(`The committed tree differs from the ZIP:\n- ${problems.join('\n- ')}`);
+      const folder = await extractCommitted(committed, join(scratch, 'extracted'));
+      const claudeCheck = verifier('verify-claude-package.mjs', [folder, ...(noClaude ? [] : ['--require-claude'])], verifierEnv);
+      if (!claudeCheck.ok) throw new Error(`verify-claude-package.mjs failed on the committed folder:\n${claudeCheck.output}`);
+      const publication = publishDistribution(repo, built, { push: push && !dryRun, pushUrl: remoteUrl, allowFileUrl });
+      claude = {
+        asset: claudeZip, sha256: digests[claudeZip], commit: built.commit, tag: built.tag, branchParent: built.branchParent ?? null,
+        state: built.state, holds: layout.holds, files: layout.files, tree: built.tree, clientValidated: !noClaude,
+        remote: publication.remote, published: publication.published, pushed: publication.remote === 'pushed',
+      };
+    }
 
     const codexPath = join(scratch, codexZip);
     await writeFile(codexPath, assets.get(codexZip));
     const codexCheck = verifier('verify-codex-skills-package.mjs', [codexPath, '--sha256', digests[codexZip], '--version', version], verifierEnv);
 
-    const publication = publishDistribution(repo, built, { push: push && !dryRun, pushUrl: remoteUrl, allowFileUrl });
     const result = {
       version,
-      claude: {
-        asset: claudeZip, sha256: digests[claudeZip], commit: built.commit, tag: built.tag, branchParent: built.branchParent ?? null,
-        state: built.state, holds: layout.holds, files: layout.files, tree: built.tree, clientValidated: !noClaude,
-        remote: publication.remote, published: publication.published, pushed: publication.remote === 'pushed',
-      },
+      claude,
       codexSkills: { asset: codexZip, sha256: digests[codexZip], ok: codexCheck.ok, ...(codexCheck.ok ? {} : { problem: codexCheck.output }) },
       observations: [],
     };
@@ -471,28 +483,31 @@ export async function prepareDirectories(version, options = {}) {
 
 export function report({ result, dryRun }) {
   const { claude, codexSkills } = result;
-  const lines = [
-    `SpecTorque ${result.version} directory artifacts${dryRun ? ' (dry run: nothing pushed)' : ''}`,
+  const claudeLines = !claude ? ['Claude plugin: skipped (--only openai); no branch, tag or push.'] : [
     `Claude plugin: ${claude.asset} sha256 ${claude.sha256}`,
     `  ${claude.state}: ${claude.tag} -> ${claude.commit} (tree ${claude.tree}), parent ${claude.branchParent ?? 'none'}${claude.remote === 'pushed' ? ', pushed' : claude.published ? ', already on the remote' : ', not on the remote'}`,
     `  ${claude.files} files; committed tree matches the ZIP byte for byte; verify-claude-package passed${claude.clientValidated ? ' with claude plugin validate' : ' WITHOUT claude plugin validate (--no-claude)'}`,
     claude.holds.length
       ? `  Size and count holds (the directory may hold a version for a reviewer):\n${claude.holds.map(item => `    - ${item}`).join('\n')}\n  The directory may also hold for reasons not measured here: unreadable or minified code, files run by MCP servers or hooks, and other binaries.`
       : '  No size or count hold. The directory may still hold for reasons not measured here: unreadable or minified code, files run by MCP servers or hooks, and other binaries.',
+  ];
+  const lines = [
+    `SpecTorque ${result.version} directory artifacts${dryRun ? ' (dry run: nothing pushed)' : ''}`,
+    ...claudeLines,
     `OpenAI skills ZIP: ${codexSkills.asset} sha256 ${codexSkills.sha256} ${codexSkills.ok ? 'passed' : `FAILED\n${codexSkills.problem}`}`,
   ];
   return lines.join('\n');
 }
 
 if (isMain(import.meta.url)) {
-  const usage = 'Usage: npm run release:directory-artifacts -- <version> [--dry-run] [--push] [--json] [--no-claude] [--write-observations] [--work <dir>]';
+  const usage = 'Usage: npm run release:directory-artifacts -- <version> [--dry-run] [--push] [--json] [--no-claude] [--write-observations] [--only openai] [--work <dir>]';
   let parsed;
-  try { parsed = parseArgs(process.argv.slice(2), ['work']); } catch (error) { console.error(`${error.message}\n${usage}`); process.exit(2); }
+  try { parsed = parseArgs(process.argv.slice(2), ['work', 'only']); } catch (error) { console.error(`${error.message}\n${usage}`); process.exit(2); }
   const { positional, flags, values } = parsed;
   if (positional.length !== 1 || !VERSION_PATTERN.test(positional[0])) { console.error(usage); process.exit(2); }
   if (flags.has('write-observations') && flags.has('dry-run')) { console.error(`--write-observations cannot be combined with --dry-run: a dry run records nothing.\n${usage}`); process.exit(2); }
   try {
-    const outcome = await prepareDirectories(positional[0], { work: values.work && resolve(values.work), noClaude: flags.has('no-claude'), push: flags.has('push'), dryRun: flags.has('dry-run') });
+    const outcome = await prepareDirectories(positional[0], { work: values.work && resolve(values.work), noClaude: flags.has('no-claude'), only: values.only, push: flags.has('push'), dryRun: flags.has('dry-run') });
     console.log(flags.has('json') ? JSON.stringify(outcome.result, null, 2) : report(outcome));
     if (flags.has('write-observations')) {
       const file = resolve(root, CANDIDATES);

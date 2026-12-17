@@ -3,7 +3,7 @@ export type Layout = { blocking: string[]; holds: string[]; files: number };
 export type Row = { directory: string; version: string; cells: { artifact: string; ref?: string; prepared: string; verified: string } };
 export type Result = {
   version: string;
-  claude: { asset: string; sha256: string; commit: string; tag: string; branchParent: string | null; state: 'created' | 'unchanged' | 'tagged-tip'; holds: string[]; files: number; tree: string; clientValidated: boolean; remote: 'pushed' | 'unchanged' | 'not-pushed'; published: boolean; pushed: boolean };
+  claude: null | { asset: string; sha256: string; commit: string; tag: string; branchParent: string | null; state: 'created' | 'unchanged' | 'tagged-tip'; holds: string[]; files: number; tree: string; clientValidated: boolean; remote: 'pushed' | 'unchanged' | 'not-pushed'; published: boolean; pushed: boolean };
   codexSkills: { asset: string; sha256: string; ok: boolean; problem?: string };
   observations: Row[];
 };
