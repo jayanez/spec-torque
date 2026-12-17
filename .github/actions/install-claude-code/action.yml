@@ -33,10 +33,10 @@ runs:
         set -euo pipefail
         native="${CLAUDE_DIRECTORY:-$RUNNER_TEMP/claude-code}"
         dir="$native"
-        # npm is a native program and gets the folder as the runner gives it; bash (redirection, tar) gets the POSIX path.
+        # On Windows every command gets the POSIX path, as the qualify-claude step it replaces did (green on win32).
         if [[ "$RUNNER_OS" == Windows ]]; then dir="$(cygpath -u "$native")"; fi
         mkdir -p "$dir"
-        package="$(npm pack --quiet --ignore-scripts --pack-destination "$native" "@anthropic-ai/claude-code-$CLAUDE_VARIANT@$CLAUDE_VERSION")"
+        package="$(npm pack --quiet --ignore-scripts --pack-destination "$dir" "@anthropic-ai/claude-code-$CLAUDE_VARIANT@$CLAUDE_VERSION")"
         tar -xzf - -C "$dir" < "$dir/$package"
         executable="$dir/package/claude"
         bin="$dir/package"
