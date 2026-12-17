@@ -51,7 +51,8 @@ A source tag alone does not include the generated engine, the pane's presentatio
 - **Tag `claude-plugin/v<version>`.** An annotated tag on that commit. It is immutable: a rerun with the same bytes changes nothing, and a rerun with different bytes fails.
 - **Builder.** `npm run release:directory-artifacts -- <version>` downloads the release assets, checks them against `SHA256SUMS` (it rebuilds nothing), builds the commit and tag with git plumbing, then verifies the committed tree: `git archive`, a byte-for-byte comparison with the ZIP, and `verify-claude-package.mjs` with `--require-claude` (`--no-claude` skips the client validation on a machine without `claude`, and the report says so). `--dry-run` never pushes; `--push` pushes the branch and the tag in one atomic push to the URL in `DIRECTORY_PUSH_URL`; `--write-observations` records the artifact, Ref, Prepared and Verified cells below (it refuses `--dry-run`, and writes Ref only when the remote has the ref). Run it from a checkout of the release tag `v<version>`: the verifiers compare the bundle with that checkout's skills and version, and the script stops early on any other. It decides against the remote, not the local refs: it fetches the branch and tags first, pushes only when the target lacks the tag, refuses a version that is not greater than the branch tip's, and `--dry-run` works in a scratch repository, leaving a `--work` repository untouched, and reads `DIRECTORY_PUSH_URL` too when it is set, so the preview builds on the tip the push would extend. `--work` is an empty directory or a bare repository dedicated to this script and used by one run at a time; any other directory is refused. `DIRECTORY_PUSH_URL` must be an `https://` URL, and credentials in it are hidden in error messages. **Not built yet:** the `post-release.yml` job that runs it after each release, and the generation of the `directories: v<version>` issue, come in the follow-up pipeline pull request of #343; until then the owner or an operator runs the command.
 - **Layout limits** (read 2026-12-16 in the directory publishing guide and pre-submission checklist). The builder's checks are stricter than Anthropic's in places. Anthropic's limits are 10,000 files and folders in the repository, 50 MiB archived and 256 MiB unpacked, `.gitattributes` with export-ignore, export-subst or filter attributes, and `node_modules` beside a lockfile. The builder fails on a file of 5 MiB or more, 10,000 or more entries, `.DS_Store`, `Thumbs.db`, `desktop.ini`, `__MACOSX/`, any `.gitattributes` and any `node_modules/` path.
-- **Size and count holds.** The builder reports, without failing, non-image, non-font files of 256 KiB or more and a count above 512 files, which make the directory hold each version for a reviewer. The directory may also hold for reasons the builder cannot measure: unreadable or minified code, files run by MCP servers or hooks, and other binaries. The 0.5.1 bundle has four size holds (`dist/cli.js`, `dist/integration.js`, `dist/mcp.js` and the workbench script). The owner accepted the hold; splitting the build into smaller files is a separate measurement.
+- **First Anthropic version: 0.5.2.** The 0.5.1 Claude ZIP ships `dist/integration.js` and a README without the privacy section, so the current `verify-claude-package.mjs` rejects it and the builder fails on it. The first Anthropic submission is 0.5.2; for 0.5.1 only the OpenAI skills ZIP and the observations are backfilled.
+- **Size and count holds.** The builder reports, without failing, non-image, non-font files of 256 KiB or more and a count above 512 files, which make the directory hold each version for a reviewer. The directory may also hold for reasons the builder cannot measure: unreadable or minified code, files run by MCP servers or hooks, and other binaries. The 0.5.1 bundle had four size holds (`dist/cli.js`, `dist/integration.js`, `dist/mcp.js` and the workbench script); from 0.5.2 the Claude package no longer ships `dist/integration.js`, which leaves three. The owner accepted the hold; splitting the build into smaller files is a separate measurement.
 
 ### First submission to Anthropic (owner)
 
@@ -80,7 +81,7 @@ One row per directory and version. A cell holds the date and the result, `Not ob
 
 | Directory | Version | Artifact (file, SHA-256) | Ref / commit | Prepared | Verified | Submitted | Validation / review | Published | Evidence |
 |---|---|---|---|---|---|---|---|---|---|
-| Anthropic plugin directory | 0.5.1 | — | — | Not observed | Not observed | Not observed | Not observed | Not observed | — |
+| Anthropic plugin directory | 0.5.1 | — | — | Not observed | Not observed | Not observed | Not observed | Not observed | Not submitted: 0.5.1 fails the current verifier; the first Anthropic version is 0.5.2 |
 | OpenAI plugin directory | 0.5.1 | — | — | Not observed | Not observed | Not observed | Not observed | Not observed | — |
 | OpenCode ecosystem | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |
 | Awesome OpenCode | 0.5.1 | — | — | — | — | Not observed | 2026-12-16: 2 of 25 stars required | Not observed | — |
@@ -92,14 +93,14 @@ Earlier observations of local builds and installs are in [Local candidate eviden
 
 ## Data handling (draft for the owner, not submitted)
 
-Anthropic's portal asks the submitter to answer data-handling questions. The text below is a proposal drawn from [privacy](privacy.md) and the 0.5.1 code. **The owner decides and answers; nothing here has been entered in any portal.**
+Anthropic's portal asks the submitter to answer data-handling questions. The text below is a proposal drawn from [privacy](privacy.md) and the code that ships in 0.5.2. **The owner decides and answers; nothing here has been entered in any portal.**
 
 - **Personal data the plugin reads or stores.** None beyond the user's own specification files in their work tree, which the plugin reads locally on request. The panel's confirmations and edits stay on the user's machine; no telemetry or analytics code exists.
 - **Data sent to services other than the declared connectors.** Only on an explicit user request: the public GitHub import sends unauthenticated requests to `api.github.com`, and the optional rewriting sends the selected line and bounded context to `api.openai.com` with the key the user supplies in that session, or to a local Ollama on `127.0.0.1:11434`. Nothing is sent otherwise.
 - **Retention.** SpecTorque keeps nothing. API keys stay in browser memory for the session and are never saved or logged intentionally.
 - **Minors.** The plugin is not aimed at people under 18 in particular; it is a developer tool. The owner chooses how to answer.
 
-The privacy section of the plugin README is a separate change (#343); the 0.5.1 bundle's README does not state these points.
+The plugin README states these points in its section "What this plugin runs, sends and stores" from 0.5.2 (#345); the 0.5.1 bundle's README does not.
 
 ## Local candidate evidence
 
