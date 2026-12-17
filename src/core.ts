@@ -12,3 +12,6 @@ export { nativeInventory } from './core/planning-native.js';
 export { planningBlocks, planningReport, planningText } from './core/planning.js';
 export { inspectSourceSnapshot, parseSourceSnapshot, sourceExcerpt } from './core/lifecycle.js';
 export type { LifecycleItemV1, SourceEvidenceV1, SourceSnapshotV1 } from './core/lifecycle.js';
+export { checkSourceProfile, parseSourceProfile } from './core/lifecycle-profile.js';
+export type { SourceProfileV1 } from './core/lifecycle-profile.js';
+export { lifecycleImpact, type LifecycleImpactV1 } from './core/lifecycle-impact.js';

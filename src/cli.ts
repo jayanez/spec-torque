@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { readPlanning } from './node/planning.js';
 import { planningText } from './core/planning.js';
-import { inspectSourceSnapshot, LifecycleSnapshotError, snapshotJson, snapshotText } from './core/lifecycle.js';
-import { readSourceSnapshot } from './node/lifecycle-snapshot.js';
+import { LifecycleSnapshotError, snapshotJson } from './core/lifecycle.js';
+import { LifecycleProfileError, parseSourceProfile } from './core/lifecycle-profile.js';
+import { inspectLifecycle, lifecycleInspectionText } from './core/lifecycle-inspection.js';
+import { readLifecycleFile, readSourceSnapshot } from './node/lifecycle-snapshot.js';
 import { t } from './core/i18n.js';
 import { PRODUCT_VERSION } from './version.js';
 import { parseArgs } from 'node:util';
@@ -28,24 +30,30 @@ function reportLanguage(value: string | undefined, command: string): Language {
   throw new Error('--language takes en or es, and only with report, status, roadmap or impact.');
 }
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { item: { type: 'string' }, issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { profile: { type: 'string' }, 'base-snapshot': { type: 'string' }, item: { type: 'string' }, issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
   if (values.issues && !isPlanningView(command)) throw Error('--issues is only available for planning reports.');
-  if (values.item !== undefined && command !== 'lifecycle-snapshot') throw Error('--item requires lifecycle-snapshot.');
+  if (command !== 'lifecycle-snapshot' && (values.item !== undefined || values.profile !== undefined || values['base-snapshot'] !== undefined))
+    throw Error('--item, --profile and --base-snapshot require lifecycle-snapshot.');
   const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-snapshot <file> [--item id] [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'lifecycle-snapshot') {
-    const allowed = new Set(['item', 'language', 'json']);
+    const allowed = new Set(['item', 'profile', 'base-snapshot', 'language', 'json']);
     if (!explicitSource || positionals.length !== 2 || values.item === '' ||
         Object.keys(values).some(option => !allowed.has(option))) {
       throw new Error(t(language, 'lifecycle.snapshot-usage'));
     }
     try {
-      const view = inspectSourceSnapshot(await readSourceSnapshot(resolve(explicitSource)), values.item);
-      console.log(values.json ? snapshotJson(view, 2) : snapshotText(view, language));
+      const [snapshot, profile, base] = await Promise.all([
+        readSourceSnapshot(resolve(explicitSource)),
+        values.profile === undefined ? undefined : readLifecycleFile(resolve(values.profile)).then(parseSourceProfile),
+        values['base-snapshot'] === undefined ? undefined : readSourceSnapshot(resolve(values['base-snapshot'])),
+      ]);
+      const view = inspectLifecycle(snapshot, values.item, profile, base);
+      console.log(values.json ? snapshotJson(view, 2) : lifecycleInspectionText(view, language));
     } catch (error) {
-      if (!(error instanceof LifecycleSnapshotError)) throw error;
+      if (!(error instanceof LifecycleSnapshotError || error instanceof LifecycleProfileError)) throw error;
       throw new Error(t(language, error.messageKey));
     }
     return;

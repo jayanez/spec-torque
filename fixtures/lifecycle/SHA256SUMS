@@ -2,6 +2,8 @@ a1c77c5d6cfacab8baf06cdb31133d20373cfcc3a655b4c5e39a171da99cc3a3  ./azure-devops
 3fd1631d2a2e07878d32f5c9b27ca8fb096afaf2783e75ebe4af742428bf7ac1  ./azure-devops-es.json
 59db22eb3c685bc83b37608a1847980e0764e4da96ddd77e8a9fa99a5064a88c  ./github-projects-en.json
 1a98d98d26a77fcf2d46eb80de5f00b74bee346262c5c3afc641776ea4d06606  ./github-projects-es.json
+e31beb6b166eb2432ed02ba329bb87f9b06ffe6b641db81108dd68550bbd90dd  ./jira-cloud-base.json
 62cd9d4bb9af54c5a3bb81e884692e3b9994466a103071316923d13217f87336  ./jira-cloud-en.json
 1943bea33190f6c441a59de9116c9703a3f622715373d14f4ca44456109efb96  ./jira-cloud-es.json
+6a2333d90033c3028145303c93e95326cdaedbeb66650a5ad1bfa1643caba3a0  ./jira-profile.json
 3a67c7198dc94ac9ca4828225b02c220bf1125dca410dce64bcecf7accfd8475  ./reference.json

@@ -70,3 +70,16 @@ The initial Lifecycle read path accepts a versioned snapshot JSON file explicitl
 In the workbench, open **Inspect a Lifecycle snapshot**, select the file and choose an item. The browser reads the file into memory. Clear the snapshot to discard it from the view. Original HTML and ADF fragments are displayed as text. Imported snapshots carry no live access or freshness guarantee and stay outside local Markdown assessment and planning. Treat snapshot files and any explicit exports as private when they contain provider data.
 
 See the [synthetic booking fixtures](../fixtures/lifecycle/README.md) for all three provider formats. See the [provider matrix](lifecycle-provider-feasibility.md) for live operation prerequisites.
+
+### Check mappings and compare revisions
+
+Pass `--profile <file>` to check a portable source profile against the selected snapshot. A profile identifies exactly one provider, project, scope and storage mode. It maps fields by item type and stable field ID. In hybrid mode technical design and planning default to local authority. Other mapped fields default to the external source. Override authority in the profile when needed. A binding can record former display keys and, in hybrid mode, a relative local path. Lookup uses the stable item ID. Ambiguous associations and omitted rows remain visible. This check parses no credentials, opens no mapped paths and establishes no provider consent.
+
+Pass `--base-snapshot <file>` to compare two captures of the same provider, origin, project, scope, mode, language and observation type. The report records observed content, revision and explicit presence changes. Omitted or unreadable data stays unknown. Potential impact follows observed dependency edges and their positions in the snapshot. A dependency link cannot establish implemented behavior. Select an exact `--item` with `--json` to include before and after original fragments for changed fields on that item.
+
+```sh
+spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json \
+  --profile fixtures/lifecycle/jira-profile.json \
+  --base-snapshot fixtures/lifecycle/jira-cloud-base.json \
+  --item 10042 --json
+```

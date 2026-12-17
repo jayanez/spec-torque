@@ -3,7 +3,7 @@ import { lstat, open } from 'node:fs/promises';
 import { LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parseSourceSnapshot } from '../core/lifecycle.js';
 
 /** Read an explicitly selected local file with a hard byte limit on the open handle. */
-export async function readSourceSnapshot(path: string) {
+export async function readLifecycleFile(path: string) {
   let text: string;
   try {
     if (!(await lstat(path)).isFile()) throw new LifecycleSnapshotError('snapshot-unreadable');
@@ -31,5 +31,9 @@ export async function readSourceSnapshot(path: string) {
     if (error instanceof LifecycleSnapshotError) throw error;
     throw new LifecycleSnapshotError('snapshot-unreadable');
   }
-  return parseSourceSnapshot(text);
+  return text;
+}
+
+export async function readSourceSnapshot(path: string) {
+  return parseSourceSnapshot(await readLifecycleFile(path));
 }
