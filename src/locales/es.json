@@ -1,5 +1,11 @@
 {
   "lifecycle": {
+    "review-heading": "Revisión de redacción de los campos asociados",
+    "field-reviewed": "texto revisado",
+    "field-empty": "sin texto analizable",
+    "review-no-fields": "Este tipo de elemento no tiene campos asociados a requisitos o criterios de aceptación.",
+    "review-no-findings": "Las comprobaciones no detectaron problemas de redacción en el texto revisado.",
+    "review-usage": "--review-fields requiere un --item exacto y un archivo --profile.",
     "profile-invalid": "El archivo no es un perfil de fuente válido para Lifecycle.",
     "profile-scope-mismatch": "Las observaciones de Lifecycle deben compartir proveedor, origen, proyecto, modo y ámbito. Para comparar snapshots también deben coincidir el idioma y el tipo de observación.",
     "profile-heading": "Asociaciones portables",
