@@ -130,7 +130,7 @@ for (const es of [false, true]) {
     });
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-    await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
+    await page.locator('input[type=file][accept=".md"]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
     const trigger = page.getByRole('button').filter({ hasText: /(?:Unbounded wording|Expresión sin límite):.*(?:as needed|cuando sea necesario)/ });
     await trigger.focus();
     await page.keyboard.press('Enter');
@@ -173,7 +173,7 @@ for (const es of [false, true]) {
     await page.keyboard.press(tabKey);
     await expect(page.getByRole('button', { name: 'Switch to Spanish', exact: true })).toBeFocused();
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-    await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
+    await page.locator('input[type=file][accept=".md"]').setInputFiles({ name: 'spec.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
     const finding = page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' });
     await expect(finding).toHaveCount(1);
     // Enter activates the finding and moves focus to the exact source line.
@@ -731,7 +731,7 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await page.goto(workspace.url);
   await expect(page.getByText('Local workspace connected')).toBeAttached();
   // An error the interface raises is re-rendered in the new language, both ways.
-  await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
+  await page.locator('input[type=file][accept=".md"]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
   const alert = page.getByRole('alert');
   await expect(alert).toHaveText('Use Markdown files smaller than 1 MB.Dismiss');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
