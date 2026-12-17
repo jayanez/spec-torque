@@ -4,6 +4,8 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
 import { productVersion, releasedVersion } from './versions.mjs';
+import { NETWORK } from './network-patterns.mjs';
+import { stripHtmlComments } from './strip-html-comments.mjs';
 import { PUBLIC_SKILLS, assertCanonicalSkill, assertSquareIcon, checkoutPath, readBundle, text } from './read-bundle.mjs';
 
 // Validates what Anthropic would receive: the ZIP from package:claude or the extracted folder of a public tag.
@@ -24,6 +26,16 @@ const insideBundle = (path, from) => {
 const manifest = JSON.parse(read('.claude-plugin/plugin.json'));
 assert.equal(manifest.version, version);
 for (const file of ['README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'web-dist/index.html']) read(file);
+// The README is the directory listing: its disclosure section must exist, be prose, and name the destinations the code can reach.
+const readme = stripHtmlComments(read('README.md').replace(/\r\n?/gu, '\n')).replace(/^ {0,3}(```|~~~)[^\n]*\n[\s\S]*?^ {0,3}\1[^\n]*$/gmu, '');
+const section = /^## What this plugin runs, sends and stores[ \t]*$/mu.exec(readme);
+assert.ok(section, 'README.md lacks the "What this plugin runs, sends and stores" section.');
+const body = readme.slice(section.index + section[0].length).split(/^## /mu)[0];
+assert.ok(body.split(/\s+/u).filter(Boolean).length >= 40, 'The README section needs at least 40 words outside fenced code blocks.');
+for (const fact of ['api.github.com', 'api.openai.com', '127.0.0.1:11434', 'confirmations.json', 'no telemetry']) assert.ok(body.includes(fact), `The README section does not mention ${fact}.`);
+// The plugin loads only these three runtimes, and the MCP server, which the README says holds no network code, must not.
+assert.deepEqual(Object.keys(entries).filter(path => path.startsWith('dist/')).sort(), ['dist/cli.js', 'dist/mcp.js', 'dist/presentation.js']);
+assert.ok(!NETWORK.test(read('dist/mcp.js')), 'dist/mcp.js contains network code; the README says the MCP server has none.');
 assert.ok(!Object.keys(entries).some(path => /(^|\/)(tests|node_modules|\.git)(\/|$)/u.test(path)), 'Tests and dependencies stay out of the bundle.');
 // Only the plugin's own folders and files; the skills folders hold SKILL.md alone.
 const TOP = new Set(['.claude-plugin', '.mcp.json', 'hooks', 'dist', 'web-dist', 'skills', 'assets', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']);

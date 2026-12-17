@@ -448,7 +448,7 @@ async function fakeRelease() {
     'README.md': await readFile('integrations/claude/README.md'),
     'assets/icon.png': await readFile('docs/assets/brand/icon-256.png'),
     LICENSE: 'license', NOTICE: 'notice', THIRD_PARTY_NOTICES: 'third party',
-    'dist/cli.js': '', 'dist/mcp.js': '', 'dist/integration.js': '', 'dist/presentation.js': '', 'web-dist/index.html': '<html></html>',
+    'dist/cli.js': '', 'dist/mcp.js': '', 'dist/presentation.js': '', 'web-dist/index.html': '<html></html>',
   };
   for (const name of ['spec-author', 'spec-refine', 'spec-review']) files[`skills/${name}/SKILL.md`] = await readFile(`skills/${name}/SKILL.md`);
   const zipInput: Record<string, Uint8Array> = {};
