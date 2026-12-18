@@ -12,7 +12,7 @@ import { parse } from 'yaml';
 
 type Step = { name?: string; uses?: string; run?: string; shell?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, unknown> };
 type Job = { uses?: string; if?: string; env?: Record<string, unknown>; needs?: string | string[]; environment?: unknown; permissions?: Record<string, string>; steps?: Step[]; with?: Record<string, unknown>; 'timeout-minutes'?: number };
-type Workflow = { name: string; on: Record<string, any>; env?: Record<string, unknown>; jobs: Record<string, Job> };
+type Workflow = { name: string; on: Record<string, any>; env?: Record<string, unknown>; permissions?: Record<string, string>; jobs: Record<string, Job> };
 
 const directory = resolve(import.meta.dirname, '../.github/workflows');
 const load = (file: string): Workflow => parse(readFileSync(join(directory, file), 'utf8'));
@@ -23,6 +23,7 @@ const post = load('post-release.yml');
 const smoke = load('release-smoke.yml');
 const rerun = load('ci-rerun-cancelled.yml');
 const reminders = load('listing-reminders.yml');
+const deploy = load('deploy-remote-mcp.yml');
 const pipeline = ['release.yml', 'release-build.yml', 'release-candidate.yml', 'release-tag.yml', 'release-smoke.yml', 'post-release.yml', 'ci-rerun-cancelled.yml', 'listing-reminders.yml'];
 
 const needs = (job: Job) => [job.needs ?? []].flat();
@@ -515,7 +516,7 @@ test('every job that mints the release App token runs in release-automation with
 });
 
 test('every action of the release pipeline and the checks is pinned to a commit with its version', () => {
-  for (const file of [...pipeline, 'check.yml']) {
+  for (const file of [...pipeline, 'check.yml', 'deploy-remote-mcp.yml']) {
     for (const [, action] of readFileSync(join(directory, file), 'utf8').matchAll(/^\s*(?:-\s+)?uses:\s*(.+)$/gmu)) {
       if (action.startsWith('./.github/workflows/') || action.startsWith('./.github/actions/')) continue;
       assert.match(action, /^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+(\.\d+){0,2}$/u, `${file}: ${action}`);
@@ -569,4 +570,34 @@ test('a failing readiness check is recorded, so the summary and the failure step
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(output, 'utf8'), 'status=1\n');
   assert.equal(step(candidate, 'compare', 'Fail when the candidate is not ready').if, "steps.readiness.outputs.status != '0'");
+});
+
+test('the hosted MCP deploy is manual, from an existing tag only, in its own environment and with read-only permissions', () => {
+  assert.deepEqual(Object.keys(deploy.on), ['workflow_dispatch']);
+  assert.equal(deploy.on.workflow_dispatch.inputs.tag.required, true);
+  assert.deepEqual(deploy.permissions, { contents: 'read' });
+  const job = deploy.jobs.deploy;
+  assert.equal(job.environment, 'remote-mcp');
+  assert.deepEqual(job.permissions, { contents: 'read' });
+  assert.ok(Number.isInteger(job['timeout-minutes']) && job['timeout-minutes']! > 0);
+  const source = readFileSync(join(directory, 'deploy-remote-mcp.yml'), 'utf8');
+  // The tag is checked as v* (a tag ref that does not exist fails the checkout), passed through the environment (never interpolated into a script), and checked out as a tag ref.
+  assert.match(step(deploy, 'deploy', 'Check the tag name (the checkout below fails when the tag does not exist)').run!, /\^v\[0-9\]\+/u);
+  for (const s of job.steps!) assert.doesNotMatch(s.run ?? '', /\$\{\{\s*inputs\./u, `${s.name ?? s.run}: input interpolated into a script`);
+  const checkout = job.steps!.find(s => s.uses?.startsWith('actions/checkout@'))!;
+  assert.equal(checkout.with!.ref, 'refs/tags/${{ inputs.tag }}');
+  assert.equal(checkout.with!['persist-credentials'], false);
+  const runs = job.steps!.map(s => s.run ?? '');
+  assert.ok(runs.includes('npm ci --ignore-scripts'));
+  assert.ok(runs.includes('npm run build:remote'));
+  // The wrangler version is the one the config and the design note name; the secrets reach only the deploy step.
+  const pinned = readFileSync(resolve(import.meta.dirname, '../integrations/remote/wrangler.toml'), 'utf8').match(/wrangler@(\d+\.\d+\.\d+)/u)![1];
+  assert.equal(String(job.env!.WRANGLER_VERSION), pinned);
+  const deployStep = step(deploy, 'deploy', 'Deploy the Worker');
+  assert.match(deployStep.run!, /wrangler@\$WRANGLER_VERSION" deploy --config integrations\/remote\/wrangler\.toml/u);
+  assert.deepEqual(deployStep.env, { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' });
+  assert.equal([...source.matchAll(/secrets\./gu)].length, 2);
+  assert.doesNotMatch(source, /echo[^\n]*(TOKEN|secrets)/u);
+  const record = step(deploy, 'deploy', 'Record the deployment').run!;
+  for (const needle of ['$TAG', 'git rev-parse HEAD', '$WRANGLER_VERSION', 'GITHUB_STEP_SUMMARY']) assert.ok(record.includes(needle), needle);
 });
