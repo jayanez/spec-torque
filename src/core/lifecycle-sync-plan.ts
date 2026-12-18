@@ -1,6 +1,7 @@
 import { contentHash } from './artifacts.js';
 import { sourceIdentifier, type SourceSnapshotV1 } from './lifecycle.js';
 import type { SourceProfileV1 } from './lifecycle-profile.js';
+import { sealSyncPlan } from './lifecycle-sync-batch.js';
 import { reconcileSnapshots } from './lifecycle-reconciliation.js';
 
 export interface SyncPlanContext {
@@ -55,5 +56,5 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
     revisions: report.revisions,
     operations,
   };
-  return { ...plan, digest: await contentHash(JSON.stringify(plan)) };
+  return sealSyncPlan(plan);
 }
