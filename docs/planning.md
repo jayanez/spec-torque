@@ -89,3 +89,21 @@ spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json \
 Add `--review-fields` with an exact `--item` and a `--profile`. The review applies the engine's line-local diagnostics to mapped requirement and acceptance criteria prose. It reports vague wording, pronoun subjects, missing identifiers and compound obligations. It keeps generated metadata outside the reviewed text and does not calculate an external EPIC score.
 
 Markdown and plain text citations use the original field line. HTML citations include the original source line range and UTF-16 offsets. ADF citations include a JSON Pointer to the relevant paragraph. Every citation records the provider field ID and its revision. Supported list and table contents are reviewed as separate prose blocks with their own locations. Code blocks and headings stay outside wording review. Unsupported or incomplete markup reduces the reported coverage.
+
+### Reconcile mapped lifecycle fields
+
+Use a hybrid source profile and three snapshots of the same provider, project and
+scope. Pass the snapshot of current local field values, the current provider
+snapshot and the last verified common snapshot. Values must use the same evidence
+format. The report compares original field values and includes the three capture
+revisions. It pairs items by stable ID even after their display keys change.
+
+```sh
+spectorque lifecycle-reconcile local.json provider.json --profile hybrid.json --base-snapshot common.json
+```
+
+For an explicit first binding, use `--first-binding` in place of
+`--base-snapshot`. Missing observations remain unknown. For a confirmed
+retirement, select the previously observed field with `--retire-item` and
+`--retire-field`. Reconciliation prints a report. A proposal destination indicates
+that an edit came from the side that does not own the field.
