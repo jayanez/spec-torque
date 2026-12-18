@@ -82,5 +82,6 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
     await lock.close();
     await unlink(journal + '.recovery');
   }
-  return { batchDigest: batch.digest, operations: receipts };
+  return { batchDigest: batch.digest, operations: receipts, complete:
+    receipts.length === batch.operations.length && receipts.every(entry => entry.outcome === 'verified') };
 }

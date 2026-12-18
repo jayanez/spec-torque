@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { open, unlink } from 'node:fs/promises';
+import { open, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { sealSyncPlan, selectSyncBatch, type OperationDependencies } from '../core/lifecycle-sync-batch.js';
@@ -32,8 +32,10 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         throw new Error('Recovery journal is unsafe or exceeds its size limit.');
       }
       const text = await file.readFile('utf8');
-      if (!text.endsWith('\n')) throw new Error('Recovery journal has an incomplete record.');
-      const [header, ...lines] = text.trimEnd().split('\n').map(line => JSON.parse(line) as unknown);
+      const boundary = text.lastIndexOf('\n') + 1;
+      if (!boundary) throw new Error('Recovery journal has an incomplete record.');
+      const prefix = text.slice(0, boundary);
+      const [header, ...lines] = prefix.trimEnd().split('\n').map(line => JSON.parse(line) as unknown);
       const parsed = headerSchema.parse(header);
       if (parsed.batchDigest !== batch.digest) throw new Error('Recovery batch does not match the journal.');
       const entries = lines.map(line => entrySchema.parse(line));
@@ -48,6 +50,11 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         latest.set(entry.index, entry.outcome);
         previousIndex = entry.index;
       }
+      if (prefix !== text) {
+        await writeFile(path + '.torn', text.slice(boundary), { flag: 'wx', mode: 0o600 });
+        await file.truncate(Buffer.byteLength(prefix));
+        await file.sync();
+      }
       const receipts: SyncReceiptEntry[] = [];
       for (const [index, operation] of batch.operations.entries()) {
         const recorded = latest.get(index);
@@ -58,12 +65,14 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         const outcome = matched ? 'verified' as const : 'uncertain' as const;
         receipts.push({ operationId: operation.id, outcome });
         if (index === previousIndex) {
-          await file.writeFile(JSON.stringify({ index, outcome }) + '\n');
+          const record = JSON.stringify({ index, outcome }) + '\n';
+          await file.write(record, (await file.stat()).size, 'utf8');
           await file.sync();
         }
         if (!matched) break;
       }
-      return { batchDigest: batch.digest, operations: receipts };
+      return { batchDigest: batch.digest, operations: receipts, complete:
+        receipts.length === batch.operations.length && receipts.every(entry => entry.outcome === 'verified') };
     } finally { await file.close(); }
   } finally {
     await lock.close();

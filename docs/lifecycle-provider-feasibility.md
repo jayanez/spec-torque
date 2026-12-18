@@ -55,12 +55,12 @@ This CLI path covers explicitly selected items. Saved queries, JQL, Wiki, OAuth
 ## Prepare a laboratory round trip
 
 Keep the initial capture in private storage. For the booking lab, prepare the
-desired criteria from that capture with the qualification script. The script
+desired criteria from that capture with the installed CLI. The command
 requires exactly one 30-minute value per selected story and changes only that
 value. Jira uses the laboratory field `customfield_10042`.
 
 ```sh
-node --import tsx scripts/qualify-lifecycle-round-trip.ts raise baseline.json STLAB-1,STLAB-2 raise
+spectorque lifecycle-round-trip raise baseline.json STLAB-1,STLAB-2 raise
 ```
 
 Use the generated profile and desired snapshot with the installed CLI's
@@ -70,12 +70,12 @@ Capture the provider again and verify both 60-minute criteria before preparing
 the restoration.
 
 ```sh
-node --import tsx scripts/qualify-lifecycle-round-trip.ts restore baseline.json STLAB-1,STLAB-2 restore observed.json
+spectorque lifecycle-round-trip restore baseline.json STLAB-1,STLAB-2 restore observed.json
 ```
 
 For Azure use the same commands with story keys `4,5`. For restoration, use the
 newly observed capture as both provider and common snapshot. This binds the
-compensating plan to its current revision. The script rejects a field that
+compensating plan to its current revision. The command rejects a field that
 differs from both approved values. After applying restoration, capture the
 provider once more and compare the entire criteria fields to the baseline.
 Keep unknown and inaccessible observations pending.
