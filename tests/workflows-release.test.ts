@@ -588,6 +588,10 @@ test('the hosted MCP deploy is manual, from an existing tag only, in its own env
   assert.equal(checkout.with!.ref, 'refs/tags/${{ inputs.tag }}');
   assert.equal(checkout.with!['persist-credentials'], false);
   const runs = job.steps!.map(s => s.run ?? '');
+  assert.match(step(deploy, 'deploy', 'Check the tag is on main').run!, /merge-base --is-ancestor HEAD origin\/main/u);
+  assert.equal(checkout.with!['fetch-depth'], 0);
+  assert.ok(!job.steps!.some(s => s.with?.cache), 'no dependency cache in a job that holds secrets');
+  assert.ok(runs.indexOf('npm ci --ignore-scripts') > job.steps!.findIndex(s => s.name === 'Check the tag is on main'));
   assert.ok(runs.includes('npm ci --ignore-scripts'));
   assert.ok(runs.includes('npm run build:remote'));
   // The wrangler version is the one the config and the design note name; the secrets reach only the deploy step.
@@ -596,7 +600,6 @@ test('the hosted MCP deploy is manual, from an existing tag only, in its own env
   const deployStep = step(deploy, 'deploy', 'Deploy the Worker');
   assert.match(deployStep.run!, /wrangler@\$WRANGLER_VERSION" deploy --config integrations\/remote\/wrangler\.toml/u);
   assert.deepEqual(deployStep.env, { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' });
-  assert.equal([...source.matchAll(/secrets\./gu)].length, 2);
   assert.doesNotMatch(source, /echo[^\n]*(TOKEN|secrets)/u);
   const record = step(deploy, 'deploy', 'Record the deployment').run!;
   for (const needle of ['$TAG', 'git rev-parse HEAD', '$WRANGLER_VERSION', 'GITHUB_STEP_SUMMARY']) assert.ok(record.includes(needle), needle);

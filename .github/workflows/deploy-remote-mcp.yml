@@ -30,7 +30,7 @@ jobs:
       - name: Check the tag name (the checkout below fails when the tag does not exist)
         shell: bash
         run: |
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::The tag must look like v1.2.3, got: $TAG"
             exit 1
           fi
@@ -38,10 +38,18 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
+          fetch-depth: 0 # the tag's commit is compared with main below
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.20.0'
-          cache: npm
+      - name: Check the tag is on main
+        shell: bash
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tag $TAG is not on main: deploy only released commits"
+            exit 1
+          fi
       - run: npm ci --ignore-scripts
       - run: npm run build:remote
       - name: Deploy the Worker
