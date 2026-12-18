@@ -1,0 +1,23 @@
+# Hosted SpecTorque MCP server (Cloudflare Workers). Not deployed from this repository: the owner deploys it from their account.
+#   npm run build:remote
+#   npx wrangler deploy --config integrations/remote/wrangler.toml     (wrangler is not a dependency; use the owner's own install)
+#   npx wrangler secret put OPENAI_APPS_CHALLENGE --config integrations/remote/wrangler.toml
+# See docs/design/openai-remote-mcp.md and the "Hosted MCP server (optional)" section of docs/privacy.md.
+name = "spectorque-mcp"
+main = "../../artifacts/remote/worker.js"
+compatibility_date = "2026-12-01"
+# No compatibility flags: the bundle imports no `node:` module (npm run build:remote fails if it does).
+workers_dev = true
+
+# The server stores nothing and logs no arguments or results. Platform logging is off as well.
+[observability]
+enabled = false
+
+[observability.logs]
+enabled = false
+invocation_logs = false
+
+# Optional, set after the first deploy so the server answers only to its own hostname (no port):
+# [vars]
+# SPECTORQUE_HOSTNAME = "spectorque-mcp.<account>.workers.dev"
+# SPECTORQUE_ALLOWED_ORIGINS = ""   # extra browser origins, comma-separated; ChatGPT calls without an Origin header
