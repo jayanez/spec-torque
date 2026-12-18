@@ -7,12 +7,13 @@ import type { SourceProfileV1 } from '../core/lifecycle-profile.js';
 import { orderSyncOperations, sealSyncPlan } from '../core/lifecycle-sync-batch.js';
 import { planFieldUpdates } from '../core/lifecycle-sync-plan.js';
 import { connectLifecycleUpdates, type LifecycleReadRequest } from './lifecycle-read.js';
+import { recoverSyncBatch } from './lifecycle-sync-recovery.js';
 import { executeSyncBatch } from './lifecycle-sync-execution.js';
 
 export async function runLifecycleProviderSync(request: LifecycleReadRequest, profile: SourceProfileV1,
   local: SourceSnapshotV1, external: SourceSnapshotV1, common: SourceSnapshotV1,
-  accountId: string, selection?: readonly string[]) {
-  if (!process.stdin.isTTY || !process.stderr.isTTY) {
+  accountId: string, selection?: readonly string[], recover = false) {
+  if (!recover && (!process.stdin.isTTY || !process.stderr.isTTY)) {
     throw new Error('Lifecycle sync requires an interactive terminal for approval.');
   }
   const workspace = await realpath(process.cwd());
@@ -32,12 +33,33 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
     return sealSyncPlan({ ...body, operations: checked });
   }
 
-  const plan = await currentPlan();
+  if (provider.accountId !== accountId) throw new Error('Authenticated account does not match --plan-for.');
+  const plan = recover ? await recoveryPlan() : await currentPlan();
+  async function recoveryPlan() {
+    const { operations, digest: _digest, ...body } = expected;
+    const selected = new Set(orderSyncOperations(operations, selection).map(operation => operation.id));
+    const checked = operations.map(operation => ({
+      ...operation,
+      mode: selected.has(operation.id)
+        ? request.provider === 'azure-devops' ? 'direct' as const : 'assisted' as const
+        : operation.mode,
+    }));
+    return sealSyncPlan({ ...body, operations: checked });
+  }
   const directory = join(homedir(), '.local', 'state', 'spectorque', 'lifecycle-receipts');
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const stat = await lstat(directory);
   if (!stat.isDirectory() || (process.platform !== 'win32' && (stat.mode & 0o077) !== 0)) {
     throw new Error('The Lifecycle receipt directory must be private.');
+  }
+
+  if (recover) {
+    if (provider.snapshot.source.provider !== plan.source.provider ||
+        provider.snapshot.source.origin !== plan.source.origin ||
+        provider.snapshot.source.projectId !== plan.source.projectId || provider.snapshot.scope !== plan.scope) {
+      throw new Error('Recovery source does not match the reviewed plan.');
+    }
+    return recoverSyncBatch(directory, plan, selection, operation => provider.verify(operation));
   }
 
   const rl = createInterface({ input: process.stdin, output: process.stderr });
