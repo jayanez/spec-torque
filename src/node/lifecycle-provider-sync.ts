@@ -73,8 +73,8 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         provider.snapshot.source.projectId !== plan.source.projectId || provider.snapshot.scope !== plan.scope) {
       throw new Error('Recovery source does not match the reviewed plan.');
     }
-    return recoverSyncBatch(directory, plan, selection, operation => operation.target.destination === 'local'
-      ? Promise.resolve(false) : provider.verify(operation));
+    return recoverSyncBatch(directory, plan, selection, (operation, afterHash) => operation.target.destination === 'local'
+      ? localUpdates.verifyHash(operation, afterHash) : provider.verify(operation));
   }
 
   const rl = createInterface({ input: process.stdin, output: process.stderr });
@@ -104,6 +104,8 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
           field.evidence.revision.value === operation.after.revision.value &&
           await localUpdates.capability(operation) === operation.mode;
       },
+      verificationHash: operation => operation.target.destination === 'local'
+        ? localUpdates.verificationHash(operation) : Promise.resolve(undefined),
       apply: operation => operation.target.destination === 'local' ? localUpdates.apply(operation) : provider.apply(operation),
       awaitManualAction: async operation => {
         const key = provider.snapshot.items.find(item => item.id === operation.target.itemId)?.key;

@@ -32,3 +32,25 @@ test('local lifecycle edits preserve surrounding content and reject stale whole-
   await assert.rejects(adapter.capability(invalidOperation));
   assert.deepEqual(await readFile(file), invalid);
 });
+
+test('a fresh local adapter verifies the recorded whole-file result after restart', async t => {
+  const workspace = await mkdtemp(join(tmpdir(), 'spectorque-hybrid-restart-'));
+  t.after(() => rm(workspace, { recursive: true, force: true }));
+  const file = join(workspace, 'spec.md');
+  const text = 'FR-001: Hold for 30 minutes.' + String.fromCharCode(10) + 'Preserve this line.';
+  await writeFile(file, text);
+  const original = 'FR-001: Hold for 30 minutes.';
+  const before = { format: 'text' as const, original, firstLine: 1,
+    revision: { kind: 'sha256' as const, value: await contentHash(text) } };
+  const operation = { target: { itemId: '4', fieldId: 'criteria', destination: 'local', localPath: 'spec.md' },
+    before, after: { ...before, original: original.replace('30', '60') } };
+  const adapter = localLifecycleUpdates(workspace);
+  assert.equal(await adapter.capability(operation), 'direct');
+  const hash = await adapter.verificationHash(operation);
+  await adapter.apply(operation);
+  const restarted = localLifecycleUpdates(workspace);
+  assert.equal(await restarted.verifyHash(operation, hash), true);
+  assert.equal(await restarted.verifyHash(operation, undefined), false);
+  await writeFile(file, text.replace('30', '60') + 'Unexpected change.');
+  assert.equal(await restarted.verifyHash(operation, hash), false);
+});

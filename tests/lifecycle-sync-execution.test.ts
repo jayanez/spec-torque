@@ -95,3 +95,22 @@ test('recovery cannot race an executor with a pending effect', async t => {
   const recovered = await recoverSyncBatch(execution.journalDirectory, execution.plan, undefined, async () => true);
   assert.deepEqual(recovered.operations.map(entry => entry.outcome), ['verified', 'verified']);
 });
+
+test('the expected whole-file hash is durable before writing and available to recovery', async t => {
+  const { recoverSyncBatch } = await import('../src/node/lifecycle-sync-recovery.js');
+  const execution = await scenario(t);
+  const hash = 'a'.repeat(64);
+  await executeSyncBatch({
+    ...execution,
+    verificationHash: async () => hash,
+    apply: async () => {
+      const file = (await readdir(execution.journalDirectory)).find(name => name.endsWith('.jsonl'))!;
+      assert.match(await readFile(join(execution.journalDirectory, file), 'utf8'), new RegExp(hash));
+    },
+  });
+  const result = await recoverSyncBatch(execution.journalDirectory, execution.plan, undefined, async (_operation, afterHash) => {
+    assert.equal(afterHash, hash);
+    return true;
+  });
+  assert.equal(result.complete, true);
+});

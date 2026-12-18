@@ -151,8 +151,9 @@ profile. The local field evidence carries the hash of the complete file and the
 first line and exact original excerpt. The reviewed update replaces that excerpt,
 preserves surrounding bytes, checks the file hash under the workspace write lock
 and independently rereads the complete result. Provider identity and field revision
-are refreshed immediately before the local effect. Local recovery after a process
-restart remains uncertain until the operator reconciles the complete file.
+are refreshed immediately before the local effect. Before a local effect, the private receipt records the expected whole-file hash.
+Recovery after restart independently reads that file and compares the recorded
+hash. Older receipts that lack this evidence remain uncertain.
 
 Select one local field update per file in a batch. After each verified update,
 capture the file again before planning the next field, so its whole-file hash

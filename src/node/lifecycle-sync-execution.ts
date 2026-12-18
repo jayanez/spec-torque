@@ -27,6 +27,7 @@ interface SyncExecution<P extends ExecutablePlan> {
   readCurrentPlan: () => Promise<P>;
   /** Check identity, permission, and revision immediately before each effect. */
   canProceed: (operation: P['operations'][number]) => Promise<boolean>;
+  verificationHash?: (operation: P['operations'][number]) => Promise<string | undefined>;
   apply: (operation: P['operations'][number]) => Promise<void>;
   awaitManualAction: (operation: P['operations'][number]) => Promise<void>;
   /** Read the original target independently and confirm the exact intended postcondition. */
@@ -48,8 +49,9 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
       await file.sync();
       for (const [index, operation] of batch.operations.entries()) {
         // Use the sequence number in persisted evidence. Operation IDs may contain private identifiers.
-        const record = async (outcome: SyncOutcome) => {
-          await file.writeFile(JSON.stringify({ index, outcome }) + '\n');
+        const record = async (outcome: SyncOutcome, afterHash?: string) => {
+          if (afterHash !== undefined && !/^[a-f0-9]{64}$/.test(afterHash)) throw new Error('Invalid local verification hash.');
+          await file.writeFile(JSON.stringify({ index, outcome, ...(afterHash ? { afterHash } : {}) }) + '\n');
           await file.sync();
         };
         let ready: boolean;
@@ -61,7 +63,7 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
           break;
         }
         const manual = operation.mode === 'assisted';
-        await record(manual ? 'awaiting-manual' : 'pending');
+        await record(manual ? 'awaiting-manual' : 'pending', await execution.verificationHash?.(operation));
         let acknowledged = false;
         try {
           await (manual ? execution.awaitManualAction(operation) : execution.apply(operation));

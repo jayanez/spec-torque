@@ -32,6 +32,15 @@ export function localLifecycleUpdates(workspace: string) {
       expected.set(key(operation), { beforeHash: operation.before.revision.value, after });
       return 'direct';
     },
+    async verificationHash(operation: LocalUpdate) {
+      const value = expected.get(key(operation));
+      if (!value) throw new Error('Local field update has not been checked.');
+      return contentHash(value.after);
+    },
+    async verifyHash(operation: LocalUpdate, hash: string | undefined) {
+      if (!hash || !/^[a-f0-9]{64}$/.test(hash) || !operation.target.localPath) return false;
+      return await contentHash(await readText(operation.target.localPath)) === hash;
+    },
     async apply(operation: LocalUpdate) {
       const value = expected.get(key(operation));
       if (!value || !operation.target.localPath) throw new Error('Local field update has not been checked.');
