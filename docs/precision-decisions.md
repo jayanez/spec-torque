@@ -2875,3 +2875,13 @@ updated. The count is labelled as recognized markers on every surface since part
 or gate was changed after the candidate existed.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+### #352: linear evaluation of seven practice signals — **no behaviour change; engine unchanged (0.1.37)**
+
+Tracking: [#352](https://github.com/jayanez/spec-torque/issues/352). Profiling `analyze` on one long line found seven catalog patterns that backtrack: E1.3,
+E2.5, E3.3, P1.1 and P1.4 quadratically, E2.4 and E3.1 cubically (one 4 KB line of `GIVEN WHEN ` took 187 ms). `practiceSignals` in `src/core/linear-match.ts`
+evaluates them in linear time with the results of the catalog regexes, which stay verbatim as the public definitions: each term in order on one line segment, at
+its earliest end. Blank lines skip the pattern and the C1.1 actor check. Equal to the catalog regexes on more than 300,000 generated lines per practice; the analysis
+JSON (without `createdAt`) is byte-identical on 683 sets (the fixture sets, every fixture document under four roles and 120 seeded documents);
+`replay.ts synthetic --baseline origin/develop` 0 rows changed, 0 regressions; `corpus:report --baseline origin/develop` 0 of 36 observations and 0 of 220 metric groups
+changed. `tests/analyze-growth.test.ts` fails if `analyze` grows more than 8× when its input grows 4×.
