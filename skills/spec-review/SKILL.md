@@ -1,7 +1,7 @@
 ---
 name: spec-review
 description: Review software specifications, plans and tasks for spec-driven development (SDD), in English or Spanish. Use for a qualitative review of supplied documents (ambiguous obligations, missing acceptance criteria, unresolved references) or a SpecTorque engine review of a feature, folder, changed branch or whole repository. For example “Review this booking spec for testable acceptance criteria” or «Revisa estos requisitos de reserva e indica qué criterios de aceptación faltan».
-compatibility: Qualitative review of user-provided documents works in any skills-capable host with no installation and reports no engine scores. The forty-practice engine review, repository scopes (feature, folder, --changed, --all) and change verification need the SpecTorque installation (CLI, MCP server or workbench, Node.js 22.20+).
+compatibility: Qualitative review of user-provided documents works in any skills-capable host with no installation and reports no engine scores. The forty-practice engine review of files, repository scopes and change verification need the SpecTorque installation (CLI, MCP server or workbench, Node.js 22.20+). The hosted MCP server serves analyze_specs, export_report, create_specs, refinement_context and propose_refinement on supplied text; discovery, change verification and status stay local.
 license: Apache-2.0
 argument-hint: "[feature | folder | --changed [base] | --all]"
 ---
