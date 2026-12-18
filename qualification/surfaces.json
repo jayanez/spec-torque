@@ -4,7 +4,7 @@
     {
       "id": "engine",
       "title": "Shared engine, CLI and MCP server",
-      "paths": ["src/core/**", "src/node/**", "src/locales/**", "src/cli.ts", "src/mcp.ts", "src/core.ts", "src/integration.ts", "src/version.ts", "package.json", "package-lock.json"],
+      "paths": ["src/core/**", "src/node/**", "src/locales/**", "src/cli.ts", "src/mcp.ts", "src/core.ts", "src/integration.ts", "src/version.ts", "src/tool-schemas.ts", "package.json", "package-lock.json"],
       "workflows": ["qualify-mcp-routes.yml", "qualify-claude.yml", "qualify-opencode.yml", "qualify-pi.yml", "qualify-vscode.yml", "qualify-windows.yml"],
       "interactive": []
     },
@@ -21,7 +21,7 @@
     {
       "id": "claude",
       "title": "Claude Code plugin",
-      "paths": ["integrations/claude/**", "skills/**", ".claude-plugin/**", "scripts/package-integrations.mjs", "scripts/package-claude.mjs", "scripts/verify-claude-package.mjs", "scripts/network-patterns.mjs", "scripts/strip-html-comments.mjs"],
+      "paths": ["integrations/claude/**", "skills/**", ".claude-plugin/**", "scripts/package-integrations.mjs", "scripts/package-claude.mjs", "scripts/verify-claude-package.mjs", "scripts/network-patterns.mjs", "scripts/network-patterns.d.mts", "scripts/strip-html-comments.mjs", "scripts/strip-html-comments.d.mts"],
       "workflows": ["qualify-claude.yml", "qualify-mcp-routes.yml"],
       "interactive": [
         { "id": "claude-desktop", "title": "Claude Desktop (Code tab) walkthrough, English and Spanish", "record": "qualification/installed-desktop.jsonl via scripts/qualification-owner.mjs" }
@@ -71,9 +71,16 @@
       ]
     },
     {
+      "id": "hosted-mcp",
+      "title": "Hosted remote MCP server (Cloudflare Worker)",
+      "paths": ["src/remote/**", "src/tool-schemas.ts", "integrations/remote/**", "scripts/build-remote.mjs", ".github/workflows/deploy-remote-mcp.yml"],
+      "workflows": [],
+      "interactive": []
+    },
+    {
       "id": "packaging",
       "title": "Packaging and release tooling",
-      "paths": ["scripts/package-*.mjs", "scripts/pack-hosts.mjs", "scripts/verify-*.mjs", "scripts/vsix-archive.mjs", "scripts/package-archive.mjs", "scripts/versions.mjs", "server.json", "scripts/build.mjs", "scripts/license-notices.mjs", "scripts/sync-versions.mjs", "tsconfig.json", "THIRD_PARTY_NOTICES"],
+      "paths": ["scripts/package-*.mjs", "scripts/pack-hosts.mjs", "scripts/verify-*.mjs", "scripts/vsix-archive.mjs", "scripts/package-archive.mjs", "scripts/versions.mjs", "server.json", "scripts/build.mjs", "scripts/license-notices.mjs", "scripts/sync-versions.mjs", "scripts/channels-sweep.mts", "tsconfig.json", "THIRD_PARTY_NOTICES"],
       "workflows": ["qualify-mcp-routes.yml", "qualify-claude.yml", "qualify-opencode.yml", "qualify-pi.yml", "qualify-vscode.yml", "qualify-windows.yml"],
       "interactive": []
     }
