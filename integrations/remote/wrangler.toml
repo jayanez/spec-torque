@@ -1,10 +1,10 @@
 # Hosted SpecTorque MCP server (Cloudflare Workers). Not deployed from this repository: the owner deploys it from their account.
-#   npm run build:remote
-#   npx wrangler@4.176.0 deploy --config integrations/remote/wrangler.toml     (wrangler is not a dependency; 4.176.0 is the version used in the local workerd measurement)
-#   Record the deployed commit (git rev-parse HEAD) and the wrangler version with the deployment.
+#   Deploy only from a release tag with .github/workflows/deploy-remote-mcp.yml (environment `remote-mcp`): it runs npm run build:remote and
+#   npx wrangler@4.176.0 deploy --config integrations/remote/wrangler.toml, and records the tag, commit and wrangler version in the job summary.
+#   To measure locally: npm run build:remote, then the same wrangler command with `dev` (wrangler is not a dependency; 4.176.0 is the version used in the local workerd measurement).
 #   npx wrangler secret put OPENAI_APPS_CHALLENGE --config integrations/remote/wrangler.toml
 # The hostname in [vars] must match the custom domain in [[routes]]; the server refuses any other Host. spectorque.dev is a Cloudflare zone on the owner's account.
-# See docs/design/openai-remote-mcp.md and the "Hosted MCP server (optional)" section of docs/privacy.md.
+# See docs/design/hosted-mcp.md and the "Hosted MCP server (optional)" section of docs/privacy.md.
 name = "spectorque-mcp"
 main = "../../artifacts/remote/worker.js"
 compatibility_date = "2026-12-01"
