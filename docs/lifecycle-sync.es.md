@@ -12,7 +12,10 @@ operador antes de empezar. La cualificación completa pertenece a #308.
 Obtén el archivo de desarrollo y su SHA-256 esperado del registro de
 cualificación del candidato. Comprueba el digest antes de instalar. Usa Node.js
 22.20 o posterior y un directorio privado fuera del checkout. La versión 0.5.1
-publicada no incluye estos comandos de desarrollo.
+publicada no incluye estos comandos de desarrollo. La instalación offline también
+necesita todas las dependencias transitivas en la caché local de npm. Prepara esa
+caché antes o permite explícitamente acceso al registro público quitando
+`--offline` de la instalación. El archivo por sí solo no basta con una caché vacía.
 ```sh
 umask 077
 candidate_archive=/absolute/path/to/reviewed/spectorque-0.5.1.tgz
@@ -68,6 +71,17 @@ y la prohibición de cobro antes de preparar la captura deseada.
 spectorque lifecycle-read "$provider" "${provider_args[@]}" --account-id
 spectorque lifecycle-read "$provider" "${provider_args[@]}" > baseline.json
 spectorque lifecycle-snapshot baseline.json --json
+```
+
+El resumen enumera IDs estables y claves visibles, pero omite los campos. Busca
+los IDs estables de las dos historias. En Azure suelen coincidir con las claves
+numéricas; en Jira son numéricos y distintos de claves como `LAB-1`. Sustituye
+ambos marcadores por los IDs de esta captura e inspecciona los criterios completos.
+```sh
+story_ids=(REPLACE_WITH_FIRST_STABLE_ID REPLACE_WITH_SECOND_STABLE_ID)
+for story_id in "${story_ids[@]}"; do
+  spectorque lifecycle-snapshot baseline.json --item "$story_id" --json
+done
 spectorque lifecycle-round-trip raise baseline.json "$story_keys" raise
 ```
 
@@ -87,7 +101,9 @@ spectorque lifecycle-reconcile raise/desired.json baseline.json \
   --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
   "${provider_args[@]}" --apply
 spectorque lifecycle-read "$provider" "${provider_args[@]}" > observed.json
-spectorque lifecycle-snapshot observed.json --json
+for story_id in "${story_ids[@]}"; do
+  spectorque lifecycle-snapshot observed.json --item "$story_id" --json
+done
 ```
 
 Azure valida el parche y condiciona la escritura a la revisión del work item.
@@ -103,14 +119,19 @@ de cobro, antes de restaurar. El número 60 por sí solo resulta insuficiente.
 
 La restauración requiere otro lote aprobado ligado a la revisión recién leída.
 Acepta el campo en la línea base o exactamente en el valor propuesto.
-Un valor intermedio inesperado requiere reconciliación.
+Un valor intermedio inesperado requiere reconciliación. Si la inspección
+independiente confirma que todos los campos ya están en la línea base, omite el
+lote vacío y registra esa línea base verificada. En otro caso, aplica las
+restauraciones pendientes.
 ```sh
 spectorque lifecycle-round-trip restore baseline.json "$story_keys" restore observed.json
 spectorque lifecycle-reconcile restore/desired.json observed.json \
   --profile restore/profile.json --base-snapshot observed.json --plan-for "$actor_id" \
   "${provider_args[@]}" --apply
 spectorque lifecycle-read "$provider" "${provider_args[@]}" > restored.json
-spectorque lifecycle-snapshot restored.json --json
+for story_id in "${story_ids[@]}"; do
+  spectorque lifecycle-snapshot restored.json --item "$story_id" --json
+done
 ```
 
 Compara cada campo completo restaurado con su línea base. Registra las ocho

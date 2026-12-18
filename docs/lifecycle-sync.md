@@ -12,7 +12,10 @@ starting. The full release qualification belongs to #308.
 Obtain the development archive and its expected SHA-256 from the candidate's
 qualification record. Check the digest before installing. Use Node.js 22.20 or
 newer and a private directory outside the source checkout. Published 0.5.1 does
-not include these development commands.
+not include these development commands. Offline installation also requires every
+transitive dependency to be present in npm's local cache. Prepare that cache
+beforehand, or explicitly allow public-registry access by omitting `--offline`
+from the install command. The archive alone is insufficient on an empty cache.
 ```sh
 umask 077
 candidate_archive=/absolute/path/to/reviewed/spectorque-0.5.1.tgz
@@ -67,6 +70,17 @@ and billing negation before preparing the desired capture.
 spectorque lifecycle-read "$provider" "${provider_args[@]}" --account-id
 spectorque lifecycle-read "$provider" "${provider_args[@]}" > baseline.json
 spectorque lifecycle-snapshot baseline.json --json
+```
+
+The summary lists stable IDs and display keys but omits field contents. Match the
+two story keys to their stable IDs. Azure IDs usually match their numeric keys;
+Jira stable numeric IDs differ from keys such as `LAB-1`. Replace both placeholders
+below with the IDs from this capture, then inspect each complete criteria field.
+```sh
+story_ids=(REPLACE_WITH_FIRST_STABLE_ID REPLACE_WITH_SECOND_STABLE_ID)
+for story_id in "${story_ids[@]}"; do
+  spectorque lifecycle-snapshot baseline.json --item "$story_id" --json
+done
 spectorque lifecycle-round-trip raise baseline.json "$story_keys" raise
 ```
 
@@ -86,7 +100,9 @@ spectorque lifecycle-reconcile raise/desired.json baseline.json \
   --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
   "${provider_args[@]}" --apply
 spectorque lifecycle-read "$provider" "${provider_args[@]}" > observed.json
-spectorque lifecycle-snapshot observed.json --json
+for story_id in "${story_ids[@]}"; do
+  spectorque lifecycle-snapshot observed.json --item "$story_id" --json
+done
 ```
 
 Azure validates its criteria patch and guards the write with the current work
@@ -102,14 +118,18 @@ negation, before restoring. A 60-minute number alone is insufficient evidence.
 
 The restoration is a separate reviewed batch bound to the newly observed
 revision. It accepts a field still at baseline or exactly at the proposed value.
-An unexpected intermediate value requires reconciliation.
+An unexpected intermediate value requires reconciliation. If independent inspection
+shows every selected field already at baseline, skip the empty apply batch and
+record that verified baseline. Otherwise apply the remaining restoration changes.
 ```sh
 spectorque lifecycle-round-trip restore baseline.json "$story_keys" restore observed.json
 spectorque lifecycle-reconcile restore/desired.json observed.json \
   --profile restore/profile.json --base-snapshot observed.json --plan-for "$actor_id" \
   "${provider_args[@]}" --apply
 spectorque lifecycle-read "$provider" "${provider_args[@]}" > restored.json
-spectorque lifecycle-snapshot restored.json --json
+for story_id in "${story_ids[@]}"; do
+  spectorque lifecycle-snapshot restored.json --item "$story_id" --json
+done
 ```
 
 Compare each entire restored criteria field with its baseline. Record the eight
