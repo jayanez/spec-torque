@@ -7,6 +7,7 @@ import type { SourceProfileV1 } from '../core/lifecycle-profile.js';
 import { orderSyncOperations, sealSyncPlan } from '../core/lifecycle-sync-batch.js';
 import { planFieldUpdates } from '../core/lifecycle-sync-plan.js';
 import { connectLifecycleUpdates, type LifecycleReadRequest } from './lifecycle-read.js';
+import { localLifecycleUpdates } from './lifecycle-local-update.js';
 import { recoverSyncBatch } from './lifecycle-sync-recovery.js';
 import { executeSyncBatch } from './lifecycle-sync-execution.js';
 
@@ -19,6 +20,7 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
   const workspace = await realpath(process.cwd());
   const expected = await planFieldUpdates(profile, local, external, common, { workspace, accountId });
   let provider = await connectLifecycleUpdates(request);
+  const localUpdates = localLifecycleUpdates(workspace);
   async function currentPlan() {
     if (provider.accountId !== accountId) throw new Error('Authenticated account does not match --plan-for.');
     const current = await planFieldUpdates(profile, local, provider.snapshot, common, { workspace, accountId });
@@ -27,7 +29,9 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
     const selected = new Set(orderSyncOperations(operations, selection).map(operation => operation.id));
     const checked = [];
     for (const operation of operations) {
-      const mode = selected.has(operation.id) ? await provider.capability(operation) : operation.mode;
+      const mode = selected.has(operation.id)
+        ? operation.target.destination === 'local' ? await localUpdates.capability(operation) : await provider.capability(operation)
+        : operation.mode;
       checked.push({ ...operation, mode });
     }
     return sealSyncPlan({ ...body, operations: checked });
@@ -41,7 +45,7 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
     const checked = operations.map(operation => ({
       ...operation,
       mode: selected.has(operation.id)
-        ? request.provider === 'azure-devops' ? 'direct' as const : 'assisted' as const
+        ? operation.target.destination === 'local' || request.provider === 'azure-devops' ? 'direct' as const : 'assisted' as const
         : operation.mode,
     }));
     return sealSyncPlan({ ...body, operations: checked });
@@ -59,7 +63,8 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         provider.snapshot.source.projectId !== plan.source.projectId || provider.snapshot.scope !== plan.scope) {
       throw new Error('Recovery source does not match the reviewed plan.');
     }
-    return recoverSyncBatch(directory, plan, selection, operation => provider.verify(operation));
+    return recoverSyncBatch(directory, plan, selection, operation => operation.target.destination === 'local'
+      ? Promise.resolve(false) : provider.verify(operation));
   }
 
   const rl = createInterface({ input: process.stdin, output: process.stderr });
@@ -75,8 +80,17 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         provider = await connectLifecycleUpdates(request);
         return currentPlan();
       },
-      canProceed: async operation => await provider.capability(operation) === operation.mode,
-      apply: operation => provider.apply(operation),
+      canProceed: async operation => {
+        if (operation.target.destination !== 'local') return await provider.capability(operation) === operation.mode;
+        const refreshed = await connectLifecycleUpdates(request);
+        if (refreshed.accountId !== accountId) return false;
+        const field = refreshed.snapshot.items.find(item => item.id === operation.target.itemId)?.fields
+          .find(field => field.id === operation.target.fieldId);
+        return field?.coverage === 'observed' && field.evidence.original === operation.after.original &&
+          field.evidence.revision.value === operation.after.revision.value &&
+          await localUpdates.capability(operation) === operation.mode;
+      },
+      apply: operation => operation.target.destination === 'local' ? localUpdates.apply(operation) : provider.apply(operation),
       awaitManualAction: async operation => {
         const key = provider.snapshot.items.find(item => item.id === operation.target.itemId)?.key;
         if (!key || !/^[A-Z][A-Z0-9_]{0,63}-[1-9][0-9]{0,14}$/.test(key)) {
@@ -86,7 +100,7 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         process.stderr.write('Apply the approved value in Jira: ' + target + '\n');
         await rl.question('Press Enter to reread the issue: ');
       },
-      verify: operation => provider.verify(operation),
+      verify: operation => operation.target.destination === 'local' ? localUpdates.verify(operation) : provider.verify(operation),
     });
   } finally { rl.close(); }
 }

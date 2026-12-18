@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { contentHash } from '../src/core/artifacts.js';
+import { localLifecycleUpdates } from '../src/node/lifecycle-local-update.js';
+
+test('local lifecycle edits preserve surrounding content and reject stale whole-file revisions', async t => {
+  const workspace = await mkdtemp(join(tmpdir(), 'spectorque-hybrid-'));
+  t.after(() => rm(workspace, { recursive: true, force: true }));
+  const file = join(workspace, 'spec.md');
+  const text = '# Booking\nFR-001: Hold for 30 minutes.\nThe system MUST NOT charge an expired booking.\n';
+  await writeFile(file, text);
+  const original = 'FR-001: Hold for 30 minutes.';
+  const before = { format: 'text' as const, original, firstLine: 2,
+    revision: { kind: 'sha256' as const, value: await contentHash(text) } };
+  const operation = { target: { itemId: '4', fieldId: 'criteria', destination: 'local', localPath: 'spec.md' },
+    before, after: { ...before, original: original.replace('30', '60') } };
+  const adapter = localLifecycleUpdates(workspace);
+  assert.equal(await adapter.capability(operation), 'direct');
+  await adapter.apply(operation);
+  assert.equal(await adapter.verify(operation), true);
+  assert.equal(await readFile(file, 'utf8'), text.replace('30', '60'));
+  assert.equal(await adapter.capability(operation), 'blocked');
+  await assert.rejects(adapter.apply(operation), /stale/);
+  await assert.rejects(adapter.capability({ ...operation, target: { ...operation.target, localPath: '../escaped.md' } }));
+});
