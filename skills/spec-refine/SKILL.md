@@ -1,7 +1,7 @@
 ---
 name: spec-refine
 description: Propose evidence-based revisions to ambiguous requirements for spec-driven development (SDD), in English or Spanish. Use for before-and-after wording on supplied text, or to act on a SpecTorque finding for one feature or path:line. For example “Clarify FR-001 from this excerpt and keep its MUST” or «Propón una mejora para RF-001 y conserva el identificador y la obligación».
-compatibility: Before-and-after wording on user-provided text works in any skills-capable host with no installation, as an assistant comparison without engine validation. Findings, guarded edits and local proposal validation need the SpecTorque installation (CLI, MCP server, host pane or workbench, Node.js 22.20+). The hosted MCP server serves analyze_specs, export_report, create_specs, refinement_context and propose_refinement on supplied text; discovery, change verification and status stay local.
+compatibility: Before-and-after wording on user-provided text works in any skills-capable host with no installation, as an assistant comparison without engine validation. Findings, guarded edits and local proposal validation need the SpecTorque installation (CLI, MCP server, host pane or workbench, Node.js 22.20+). When installed from the OpenAI plugin, the hosted MCP server offers five read-only tools on supplied text; discovery, change verification and status stay local.
 license: Apache-2.0
 argument-hint: "[feature | path:line]"
 ---

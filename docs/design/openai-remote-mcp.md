@@ -33,15 +33,22 @@ A separate entry point, for example `src/remote/worker.ts`. `src/mcp.ts` and its
 
 `discover_specs`, `verify_changes` and `spectorque_status` need the work tree or git and stay local only. Every remote tool is annotated `readOnlyHint: true`, `openWorldHint: false`, `destructiveHint: false`. No tool writes anything; proposals are returned to the host.
 
-The engine already runs without Node: `src/core` imports no `node:*` module, git or file system, and the browser workbench runs `analyze` client-side. A bundled probe with the `workerd` condition answered `initialize` and `analyze_specs` with no external imports, at about 236 KB compressed.
+The engine already runs without Node: `src/core` imports no `node:*` module, git or file system, and the browser workbench runs `analyze` client-side. A bundled probe with the `workerd` condition answered `initialize` and `analyze_specs` with no external imports, at about 206 KB gzip.
 
 ## Protections
 
-- A byte limit on each request and on the document set, below the engine's existing bounds.
+- A byte limit of 32 KB on each request, below the engine's existing bounds.
 - Origin and Host validation in front of the handler (the SDK does neither).
 - Worker invocation logs off (`invocation_logs = false`); the code logs no tool arguments or results. Nothing is stored.
 - The domain-verification token served by the Worker itself at `/.well-known/openai-apps-challenge`, answering 200 with no redirect, and Cloudflare's bot protection checked so it does not challenge ChatGPT on `/mcp` or `.well-known`.
-- Cloudflare rate limiting on `/mcp` (to verify on the paid plan).
+- Cloudflare rate limiting on `/mcp`: a deploy-time step in the Cloudflare dashboard, not part of this repository (to verify on the paid plan).
+- `subscriptions/listen` is refused before the SDK handler, and `maxSubscriptions` is 0: the server is stateless and holds no streams.
+
+## Measured CPU on workerd
+
+Warm `analyze_specs` on the real runtime: about 1 ms at 2 KB, 3 ms at 20 KB and 5.5 ms at 45 KB; the first tool call on a cold isolate takes up to about 27 ms. Typical requests therefore fit the free plan's 10 ms with the 32 KB limit, but a cold start can exceed it.
+
+Adversarial worst case (reviewer measurement, warm, on a laptop): one 48 KB line of repeated `FR-001 MUST ` takes about 245 ms, growing roughly quadratically with the line length, and 48 KB of newlines about 130 ms. On the free plan such requests fail with error 1102 for the caller only; nothing else is affected. Open item: find the quadratic rule in the engine and bound it (no engine change in this branch).
 
 ## Trust boundary and governance
 

@@ -1,7 +1,7 @@
 ---
 name: spec-author
 description: Draft editable software specifications, plans and tasks for spec-driven development (SDD), in English or Spanish. Use to define a feature from a brief, pasted notes or supplied documents, or to draft a new feature in a repository that already has specifications. For example “Draft requirements for room booking from these notes” or «Redacta la especificación de reservas a partir de estas notas».
-compatibility: Drafting from a brief, notes or user-provided documents works in any skills-capable host with no installation. Drafting against an existing repository feature (`create_specs` with `feature`, `spectorque create`) needs the SpecTorque installation (CLI or MCP server, Node.js 22.20+). The hosted MCP server serves analyze_specs, export_report, create_specs, refinement_context and propose_refinement on supplied text; discovery, change verification and status stay local.
+compatibility: Drafting from a brief, notes or user-provided documents works in any skills-capable host with no installation. Drafting against an existing repository feature (`create_specs` with `feature`, `spectorque create`) needs the SpecTorque installation (CLI or MCP server, Node.js 22.20+). When installed from the OpenAI plugin, the hosted MCP server offers five read-only tools on supplied text; discovery, change verification and status stay local.
 license: Apache-2.0
 ---
 
