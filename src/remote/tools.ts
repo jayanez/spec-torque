@@ -35,12 +35,15 @@ export function createRemoteServer(): McpServer {
   return server;
 }
 
+const HOSTED_LIMIT = 'Hosted form: git was not read, so renames and paths outside the supplied sets are invisible, and base.commit, base.requested and head.uncommitted are placeholders.';
+
 /** The pure comparison of verify_changes, with the two supplied sets standing for the base revision and the work tree. */
 async function verifySupplied(baseInput: unknown, headInput: unknown): Promise<ChangeReport> {
   const base = parseSet(baseInput), head = parseSet(headInput);
   // The features of every document read, as the local tool does when it reads a whole work tree.
-  const features = [...new Set([...base.artifacts, ...head.artifacts].filter(a => a.role !== 'instructions' && !a.archived).map(a => a.featureId))].sort();
-  return compareChanges(base, head, { base: { requested: 'supplied base set', commit: '' }, uncommitted: false, scope: { mode: 'all', features, paths: null }, changedOutside: [], partial: [] });
+  const features = [...new Set([...base.artifacts, ...head.artifacts].filter(a => a.role !== 'instructions' && !a.archived).map(a => a.featureId))].sort(byCodePoint);
+  const report = await compareChanges(base, head, { base: { requested: 'supplied base set', commit: '' }, uncommitted: false, scope: { mode: 'all', features, paths: null }, changedOutside: [], partial: [] });
+  return { ...report, limit: `${report.limit} ${HOSTED_LIMIT}` };
 }
 
 /** The status or roadmap report of a supplied set, from the one planning pipeline every surface runs. */
@@ -49,5 +52,6 @@ async function statusOfSupplied(setInput: unknown, view: (typeof PLANNING_VIEWS)
   const set = parseSet(setInput);
   // Sorted by path, as a work-tree read lists its files, so the report is the one the local tool prints for the same documents.
   const { report } = await planningFor(set.artifacts.filter(isPlanningFile).sort((a, b) => byCodePoint(a.path, b.path)), view, { set: { name: set.name, decisions: undefined }, isDocument: a => isSpecCandidate(a.path, true) });
+  // The local tool names only the scope that was chosen; a whole supplied set is the whole-tree read, whose scope is empty.
   return { ...report, scope: {} };
 }

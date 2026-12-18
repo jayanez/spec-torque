@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRemoteHandler, MAX_BODY_BYTES, type RemoteEnv } from '../src/remote/server.js';
 import worker from '../src/remote/worker.js';
+import { compareChanges, classifyArtifact } from '../src/core.js';
 import { readPlanning } from '../src/node/planning.js';
 
 // The same handler a Cloudflare Worker runs, driven here by Node with plain Request objects: the portability guard of the design.
@@ -66,6 +67,22 @@ test('verify_changes compares two supplied sets and spectorque_status reads stat
     assert.ok(Array.isArray(status.structuredContent.result.units));
   }
   assert.equal((await tool('spectorque_status', { set: head })).structuredContent.result.view, 'status');
+});
+test('verify_changes returns what compareChanges returns for the supplied sets, base-only features included', async () => {
+  const head = { name: 'booking', artifacts: await documents() };
+  const removed = { path: 'specs/legacy/spec.md', content: '# Legacy\n\nFR-001: The system MUST archive old bookings.\n' };
+  const base = { name: 'booking', artifacts: [...head.artifacts.map(a => ({ ...a, content: a.content.replace(/\bMUST\b/u, 'SHOULD') })), removed] };
+  const classified = (set: typeof base) => ({ name: set.name, artifacts: set.artifacts.map(a => classifyArtifact(a.path, a.content)) });
+  const [b, h] = [classified(base), classified(head)];
+  const features = [...new Set([...b.artifacts, ...h.artifacts].filter(a => a.role !== 'instructions' && !a.archived).map(a => a.featureId))].sort();
+  const expected = await compareChanges(b, h, { base: { requested: 'supplied base set', commit: '' }, uncommitted: false, scope: { mode: 'all', features, paths: null }, changedOutside: [], partial: [] });
+  assert.ok(expected.scope.features.includes('specs/legacy'), 'the feature present only in base is in scope');
+  const actual = (await tool('verify_changes', { base, head })).structuredContent.result;
+  assert.deepEqual(actual.scope, JSON.parse(JSON.stringify(expected.scope)));
+  const { limit: actualLimit, ...actualRest } = actual, { limit: expectedLimit, ...expectedRest } = expected;
+  assert.deepEqual(actualRest, JSON.parse(JSON.stringify(expectedRest)));
+  assert.ok(actualLimit.startsWith(expectedLimit));
+  assert.match(actualLimit, /git was not read/u);
 });
 test('spectorque_status returns the report the local tool prints for the same documents', async () => {
   const set = { name: 'booking', artifacts: await documents() };
