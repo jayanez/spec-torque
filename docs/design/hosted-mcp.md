@@ -70,6 +70,12 @@ The plugin listing text, the `mcp.json` and the hosted-tool wording of the skill
 
 Stable HTTPS URL, typically ending in `/mcp`; domain verification; justified tool annotations; website, support, privacy policy and terms URLs; a demo video; exactly five positive and three negative test cases; release notes; a current tool scan. Guideline 1.1a requires functionality ChatGPT does not already provide; the case rests on the deterministic engine (scores, finding codes, cross-document references).
 
+## Deployment
+
+Deploy only from a release tag, through `.github/workflows/deploy-remote-mcp.yml`: a manual (`workflow_dispatch`) run with the input `tag` (a `v*` tag that exists), in the GitHub environment `remote-mcp` that holds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The job checks out the tag, runs `npm ci --ignore-scripts` and `npm run build:remote`, then `wrangler@4.176.0 deploy`, and writes the deployed tag, commit and wrangler version to the job summary: that is the record of what is live. Nobody deploys from a laptop or a branch. The Worker secret `OPENAI_APPS_CHALLENGE` is set once with `wrangler secret put` and is not touched by the workflow.
+
+The hosted `tools/list` (names, input schemas, annotations, descriptions) and the server instructions are pinned by a snapshot, `tests/fixtures/remote/tools-list.json`, checked by `tests/remote-tools-snapshot.test.ts`. Changing a tool means updating the fixture on purpose in the same change (`UPDATE_SNAPSHOT=1 npx tsx --test tests/remote-tools-snapshot.test.ts`). The change is deliberate because OpenAI re-reviews a plugin's tools after publication, and Anthropic's directory reviews the server as well; a tool change after listing must be planned with that in mind.
+
 ## Order
 
 1. Owner actions [D-3] and [D-5].

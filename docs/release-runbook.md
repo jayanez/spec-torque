@@ -170,6 +170,10 @@ prepare → candidate → qualify → approve → publish → verify → follow-
 - **Exit.** Both listing measurements are recorded.
 - **Stop point.** None.
 
+## Hosted MCP server deployment
+
+The hosted MCP server ([design](design/hosted-mcp.md#deployment)) is deployed outside the release phases above, and only from a published release tag. The owner runs `deploy-remote-mcp.yml` manually with the input `tag` (`gh workflow run deploy-remote-mcp.yml -f tag=v<version>`); the run uses the environment `remote-mcp` (its secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), builds the Worker from that tag and writes the deployed tag, commit and wrangler version to the job summary, which is the record of what is live. A change to the hosted tools needs the fixture `tests/fixtures/remote/tools-list.json` updated in the same change and a plan for the directories' re-review. Operators do not run this workflow; it is an owner step, like approving an environment.
+
 ## Independent review
 
 A review is independent when the reviewer is not the author: another person, or a different model or agent from the one that wrote the change. It covers the exact head commit of the pull request and checks correctness, security, integration contracts and scientific claims, as [contributing](../CONTRIBUTING.md) requires. The report goes into the pull request, either in the body or as a review. It names the reviewer, the commit reviewed, the findings and how each finding was resolved. A new commit needs a new review of the change it adds. No specific reviewer, model or tool is required.
