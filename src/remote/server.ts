@@ -57,7 +57,7 @@ function listenRefusal(headers: Headers, body: Uint8Array): Response | undefined
     if (!parsed.some(message => methodOf(message) === LISTEN)) return undefined;
     const errors = parsed.filter(message => idOf(message) !== undefined).map(message => methodOf(message) === LISTEN ? listenError(idOf(message))
       : { jsonrpc: '2.0', error: { code: -32600, message: `Batch refused: it contains ${LISTEN}, which this server does not support` }, id: idOf(message) });
-    return Response.json(errors, { status: 200 });
+    return errors.length ? Response.json(errors, { status: 200 }) : new Response(null, { status: 202 });
   }
   if (methodOf(parsed) === LISTEN) return Response.json(listenError(idOf(parsed) ?? null), { status: 200 });
   return headers.get('mcp-method')?.trim() === LISTEN ? Response.json(listenError(null), { status: 200 }) : undefined;

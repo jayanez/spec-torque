@@ -11,7 +11,7 @@ test('the Worker bundle builds with no node: import, no external module and unde
   assert.deepEqual(report.external, []);
   assert.ok(report.gzipBytes > 50_000 && report.gzipBytes <= report.gzipLimit, String(report.gzipBytes));
   const bundle = await readFile('artifacts/remote/worker.js', 'utf8');
-  assert.doesNotMatch(bundle, /"devDependencies"/u, 'the bundle embeds package.json');
+  assert.doesNotMatch(bundle, /\bdevDependencies\b/u, 'the bundle embeds package.json');
   assert.match(bundle, new RegExp(JSON.stringify(report.version).replace(/\./gu, '\\.'), 'u'));
   assert.doesNotMatch(bundle, /(?:from|import\s*\(?)\s*["'`]node:/u);
 });

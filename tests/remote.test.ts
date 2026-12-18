@@ -93,6 +93,9 @@ test('a batch holding subscriptions/listen is refused whole, one error per reque
   assert.match(parsed[1].error.message, /^Batch refused: it contains subscriptions\/listen/u);
   const alone = await (await call([{ jsonrpc: '2.0', id: 9, method: 'tools/list' }])).text();
   assert.doesNotMatch(alone, /Batch refused/u);
+  const notificationsOnly = await call([{ jsonrpc: '2.0', method: 'subscriptions/listen', params: {} }, { jsonrpc: '2.0', method: 'notifications/initialized' }]);
+  assert.equal(notificationsOnly.status, 202);
+  assert.equal(await notificationsOnly.text(), '');
 });
 test('only POST /mcp reaches the handler; other paths and methods are refused', async () => {
   assert.equal((await call(init, {}, {}, '/')).status, 404);
