@@ -7,6 +7,7 @@ import { lifecycleReviewText, reviewLifecycleItem } from './core/lifecycle-revie
 import { inspectLifecycle, lifecycleInspectionText } from './core/lifecycle-inspection.js';
 import { readLifecycleFile, readSourceSnapshot } from './node/lifecycle-snapshot.js';
 import { t } from './core/i18n.js';
+import { readLifecycleProvider } from './node/lifecycle-read.js';
 import { PRODUCT_VERSION } from './version.js';
 import { parseArgs } from 'node:util';
 import { resolve, dirname, basename, relative, sep, posix } from 'node:path';
@@ -26,19 +27,40 @@ import { isPlanningView, type Language } from './core/types.js';
 /** Text reports are localized. JSON output uses stable keys and values. */
 function reportLanguage(value: string | undefined, command: string): Language {
   if (value === undefined) return 'en';
-  if ((command === 'report' || command === 'lifecycle-snapshot' || isPlanningView(command)) && (value === 'en' || value === 'es')) return value;
+  if ((command === 'report' || command === 'lifecycle-snapshot' || command === 'lifecycle-read' || isPlanningView(command)) && (value === 'en' || value === 'es')) return value;
   if (command === 'lifecycle-snapshot') throw new Error('--language takes en or es with lifecycle-snapshot.');
   throw new Error('--language takes en or es, and only with report, status, roadmap or impact.');
 }
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'review-fields': { type: 'boolean' }, profile: { type: 'string' }, 'base-snapshot': { type: 'string' }, item: { type: 'string' }, issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { tenant: { type: 'string' }, project: { type: 'string' }, ids: { type: 'string' }, area: { type: 'string' }, 'criteria-field': { type: 'string' }, 'review-fields': { type: 'boolean' }, profile: { type: 'string' }, 'base-snapshot': { type: 'string' }, item: { type: 'string' }, issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
   if (values.issues && !isPlanningView(command)) throw Error('--issues is only available for planning reports.');
   if (command !== 'lifecycle-snapshot' && (values.item !== undefined || values.profile !== undefined || values['base-snapshot'] !== undefined || values['review-fields']))
     throw Error('--item, --profile, --base-snapshot and --review-fields require lifecycle-snapshot.');
+  const liveOptions = ['tenant', 'project', 'ids', 'area', 'criteria-field'];
+  if (command !== 'lifecycle-read' && Object.keys(values).some(option => liveOptions.includes(option))) {
+    throw new Error('Lifecycle provider options require lifecycle-read.');
+  }
   const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--review-fields] [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-read azure-devops|jira-cloud --tenant name --project id --ids id,id [--area path | --criteria-field id] [--language en|es]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--review-fields] [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (command === 'lifecycle-read') {
+    const { tenant, project, ids, area, 'criteria-field': criteriaField } = values;
+    if (!tenant || !project || !ids || positionals.length !== 2 ||
+        Object.keys(values).some(option => option !== 'language' && option !== 'json' && !liveOptions.includes(option))) {
+      throw new Error('Use spectorque lifecycle-read --help for the required provider arguments.');
+    }
+    const common = { tenant, project, ids: ids.split(','), language };
+    if (explicitSource === 'azure-devops' && area && !criteriaField) {
+      console.log(snapshotJson(await readLifecycleProvider({ ...common, provider: explicitSource, area }), 2));
+      return;
+    }
+    if (explicitSource === 'jira-cloud' && criteriaField && !area) {
+      console.log(snapshotJson(await readLifecycleProvider({ ...common, provider: explicitSource, criteriaField }), 2));
+      return;
+    }
+    throw new Error('Azure requires --area. Jira requires --criteria-field.');
+  }
   if (command === 'lifecycle-snapshot') {
     const allowed = new Set(['item', 'profile', 'base-snapshot', 'review-fields', 'language', 'json']);
     if (!explicitSource || positionals.length !== 2 || values.item === '' ||

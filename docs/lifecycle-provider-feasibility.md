@@ -24,3 +24,30 @@ Documentation baseline dated 2026-12-17 for [#270–#273](https://github.com/jay
 Use [Microsoft Entra guidance](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/entra?view=azure-devops), the [Work Item Update contract](https://learn.microsoft.com/en-us/rest/api/azure/devops/wit/work-items/update?view=azure-devops-rest-7.1) and the [Wiki update contract](https://learn.microsoft.com/en-us/rest/api/azure/devops/wiki/pages/create-or-update?view=azure-devops-rest-7.1) for Azure DevOps. Use [Jira OAuth](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/), [Jira issue APIs](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/) and [enhanced search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) for Jira. Use [GitHub Projects automation](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects) and the [Projects GraphQL reference](https://docs.github.com/en/graphql/reference/projects) for GitHub.
 
 For each live check record provider, environment and actor aliases, effective permissions, client/API version, storage mode, source revision, action, expected and observed result, sanitized evidence, package digest and limitations. Classify the route as direct, assisted, blocked or unknown. Use separate outcome fields for pending, mismatched and verified execution. Missing permission blocks the route. An ambiguous observation leaves it unknown. Only a readback matching the approved values completes an assisted change.
+
+## Capture selected items from the CLI
+
+Run `spectorque lifecycle-read` explicitly with one tenant, one project and the IDs you
+want to read. The command prints a snapshot to standard output. Use a private
+directory if you save it. The snapshot can then be opened with `lifecycle-snapshot`.
+
+```sh
+spectorque lifecycle-read azure-devops --tenant sandbox --project Lab \
+  --area 'Lab\Booking' --ids 4,6,8 --language en
+spectorque lifecycle-read jira-cloud --tenant sandbox --project LAB \
+  --criteria-field customfield_10042 --ids LAB-1,LAB-3,LAB-5 --language en
+```
+
+For Azure DevOps, supply a delegated bearer token in `SPECTORQUE_AZURE_ACCESS_TOKEN`
+or a PAT in `AZURE_DEVOPS_PAT`. Use the token for the selected organization. For
+Jira use `SPECTORQUE_JIRA_EMAIL` and `SPECTORQUE_JIRA_API_TOKEN` from the local
+credential environment. This Jira route uses Basic authentication on the Jira site.
+Use numeric issue IDs to continue following an issue after a key change.
+Credentials and provider URLs are independent of any loaded file.
+
+The capture preserves HTML and ADF and reports incomplete coverage when requested
+records are omitted, excluded by scope or linked to an uncaptured dependency.
+Azure uses exact Area Path membership and native predecessor and parent
+relationships. Jira uses inward links of type Blocks and the parent field.
+This CLI path covers explicitly selected items. Saved queries, JQL, Wiki, OAuth
+3LO and synchronization have their own acceptance checks.

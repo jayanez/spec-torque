@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readLifecycleProvider } from '../src/node/lifecycle-read.js';
+
+const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
+const azure = { provider: 'azure-devops', tenant: 'sandbox', project: 'Lab', area: 'Lab\\Booking',
+  ids: ['4', '5', '6'], language: 'es' } as const;
+const jira = { provider: 'jira-cloud', tenant: 'sandbox', project: 'LAB', criteriaField: 'customfield_10042',
+  ids: ['LAB-1', '123'], language: 'en' } as const;
+
+test('Azure sends one bounded batch, retains HTML and revisions, and excludes out-of-area items', async () => {
+  const criteria = '<ul><li>RF-001: El sistema DEBE mantener la reserva durante 30 minutos.</li></ul>';
+  const fetcher: typeof fetch = async (input, options) => {
+    assert.equal(options?.redirect, 'manual');
+    assert.equal(new Headers(options?.headers).get('authorization'), 'Bearer mock');
+    if (String(input).includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+    assert.equal(String(input), 'https://dev.azure.com/sandbox/' + projectId + '/_apis/wit/workitemsbatch?api-version=7.1');
+    assert.deepEqual(JSON.parse(String(options?.body)), { ids: [4, 5, 6], $expand: 'Relations', errorPolicy: 'Omit' });
+    const row = { id: 4, rev: 7, fields: {
+      'System.TeamProject': 'Lab', 'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story',
+      'System.Title': 'Reservas', 'System.State': 'New', 'Microsoft.VSTS.Common.AcceptanceCriteria': criteria,
+    }, relations: [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/6' }] };
+    return Response.json({ value: [row, { ...row, id: 5, fields: { ...row.fields, 'System.AreaPath': 'Lab' } }] });
+  };
+  const capture = await readLifecycleProvider({ ...azure, ids: [...azure.ids] },
+    { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, fetcher);
+  assert.equal(capture.coverage, 'partial');
+  assert.deepEqual(capture.items.map(item => item.id), ['4']);
+  assert.deepEqual(capture.items[0].dependencies, ['6']);
+  assert.deepEqual(capture.items[0].fields[2], {
+    id: 'Microsoft.VSTS.Common.AcceptanceCriteria', coverage: 'observed',
+    evidence: { format: 'html', original: criteria, firstLine: 1, revision: { kind: 'provider', value: '7' } },
+  });
+});
+
+test('Jira keeps ADF and stable IDs, including an issue whose key changed', async () => {
+  const adf = { version: 1, type: 'doc', content: [{ type: 'paragraph',
+    content: [{ type: 'text', text: 'FR-001: The system MUST hold bookings for 30 minutes.' }] }] };
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, 'https://sandbox.atlassian.net');
+    if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
+    const booking = url.pathname.endsWith('/LAB-1');
+    return Response.json({ id: booking ? '111' : '123', key: booking ? 'LAB-1' : 'LAB-2', fields: {
+      project: { id: '10' }, issuetype: { subtask: false }, summary: 'Booking', status: { name: 'To Do' },
+      updated: '2026-12-17T10:00:00.000+0000',
+      issuelinks: booking ? [{ type: { name: 'Blocks' }, inwardIssue: { id: '123' } }] : [],
+      customfield_10042: booking ? adf : null,
+    } });
+  };
+  const capture = await readLifecycleProvider({ ...jira, ids: [...jira.ids] },
+    { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
+  assert.equal(capture.coverage, 'complete');
+  assert.deepEqual(capture.items.map(item => [item.id, item.key, item.dependencies]),
+    [['111', 'LAB-1', ['123']], ['123', 'LAB-2', []]]);
+  const criteria = capture.items[0].fields[2];
+  assert.ok(criteria.coverage === 'observed');
+  assert.deepEqual(JSON.parse(criteria.evidence.original), adf);
+});
+
+test('a credentials redirect is never followed or exposed in an error', async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = async (_input, options) => {
+    calls++;
+    assert.equal(options?.redirect, 'manual');
+    return Response.redirect('https://example.invalid/private-login', 302);
+  };
+  await assert.rejects(readLifecycleProvider({ ...azure, ids: [...azure.ids] },
+    { AZURE_DEVOPS_PAT: 'mock' }, fetcher), { message: 'Lifecycle provider returned HTTP 302.' });
+  assert.equal(calls, 1);
+});
