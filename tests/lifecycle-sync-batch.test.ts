@@ -25,7 +25,7 @@ test('batch preview rejects cycles, unknown predecessors, and duplicate identiti
 
 test('approval binds the reviewed target, identity, value and execution mode and is single-use', async () => {
   const { reviewSyncApproval } = await import('../src/node/lifecycle-sync-approval.js');
-  const op = { id: 'item', dependencies: [], mode: 'assisted' as const, after: '60', target: 'booking' };
+  const op = { id: 'item', dependencies: [], mode: 'assisted' as 'assisted' | 'direct', after: '60', target: 'booking', revision: '7' };
   const body = { accountId: 'owner', workspace: '/lab', projectId: 'lab', operations: [op] };
   const plan = await sealSyncPlan(body);
   let prompts = 0;
@@ -40,7 +40,8 @@ test('approval binds the reviewed target, identity, value and execution mode and
   assert.equal((await consume(async () => plan)).operations.length, 1);
   await assert.rejects(consume(async () => plan), /already been consumed/);
   for (const change of [{ accountId: 'other' }, { workspace: '/other' }, { projectId: 'other' },
-    { operations: [{ ...op, after: '61' }] }, { operations: [{ ...op, target: 'billing' }] }]) {
+    { operations: [{ ...op, after: '61' }] }, { operations: [{ ...op, target: 'billing' }] },
+    { operations: [{ ...op, mode: 'direct' as const }] }, { operations: [{ ...op, revision: '8' }] }]) {
     const next = await approve();
     assert.ok(next);
     await assert.rejects(next(() => sealSyncPlan({ ...body, ...change })), /stale/);
@@ -49,5 +50,6 @@ test('approval binds the reviewed target, identity, value and execution mode and
   await assert.rejects(reviewSyncApproval(forged, undefined, async () => true), /digest/);
   const unknown = await sealSyncPlan({ ...body, operations: [{ ...op, mode: 'unknown' as const }] });
   await assert.rejects(reviewSyncApproval(unknown, undefined, async () => true), /verified execution mode/);
-  assert.equal(prompts, 6);
+  assert.equal(await reviewSyncApproval(plan, undefined, async () => false), undefined);
+  assert.equal(prompts, 8);
 });
