@@ -128,6 +128,24 @@ test('the MCP server source reaches no network code', async () => {
   assert.ok(seen.size > 5, 'the walk reached too few files to mean anything');
   assert.deepEqual(await matching([...seen], NETWORK), []);
 });
+// The hosted MCP server (docs/privacy.md, "Hosted MCP server (optional)") is a separate rule. It only answers requests: its entries, and everything they
+// reach, may use no outbound network code, no child process and nothing from src/node (which holds the file system, git and the providers).
+test('the hosted MCP entry reaches no network code, child process or src/node', async () => {
+  const seen = new Set<string>();
+  const queue = ['src/remote/worker.ts', 'src/remote/server.ts'];
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const code = await readFile(file, 'utf8');
+    for (const [, spec] of code.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"](\.[^'"]+)['"]/gu)) queue.push(join(dirname(file), spec.replace(/\.js$/u, '.ts')).split('\\').join('/'));
+  }
+  assert.ok(seen.size > 8, 'the walk reached too few files to mean anything');
+  assert.deepEqual([...seen].filter(file => file.startsWith('src/node/') || file === 'src/mcp.ts' || file === 'src/cli.ts'), []);
+  assert.deepEqual(await matching([...seen], NETWORK), []);
+  assert.deepEqual(await matching([...seen], CHILD_PROCESS), []);
+  assert.deepEqual(await matching([...seen], /\bfrom\s*['"](?:node:)?(?:fs|path|os|crypto)(?:\/promises)?['"]|\bprocess\.(?:cwd|env\.[A-Z])/u), []);
+});
 test('the patterns see an injected fetcher and the other network routes', () => {
   for (const code of ['fetcher: typeof fetch = fetch', 'await fetcher(url)', "import { request } from 'node:https'", "await import('https')", "require('node:net')", 'new WebSocket(u)', 'navigator.sendBeacon(u)', 'const send = globalThis.fetch', 'globalThis["fetch"](u)', "import 'node:https';", 'await import(`node:https`)', "process.getBuiltinModule('node:https')", "process.getBuiltinModule('http')", "process.getBuiltinModule('undici')", 'run(a, fetch)', 'return fetch']) assert.ok(NETWORK.test(code), code);
   for (const code of ['const prefetched = 1', 'schemes = ["http", "https", "ws"]']) assert.ok(!NETWORK.test(code), code);
