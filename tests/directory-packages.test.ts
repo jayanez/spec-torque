@@ -62,6 +62,37 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
     await broken('long-description', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].description = 'x'.repeat(4001); }), /description/u);
     await broken('logo-outside-assets', e => manifest(e, m => { m.interface.logo = './icon.png'; }), /logo/u);
     await broken('version', e => manifest(e, m => { m.version = '0.0.0'; }), /0\.0\.0/u);
+    // OpenAI's current limits, read on 2026-12-16 (build/plugins and plugin-guidelines).
+    await broken('category', e => manifest(e, m => { m.interface.category = 'Coding'; }), /interface\.category must be one of/u);
+    await broken('root-description', e => manifest(e, m => { m.description = 'x'.repeat(1025); }), /plugin_description_too_long/u);
+    await broken('display-name', e => manifest(e, m => { m.interface.displayName = 'x'.repeat(31); }), /displayName/u);
+    await broken('long-description-ui', e => manifest(e, m => { m.interface.longDescription = 'x'.repeat(4001); }), /longDescription/u);
+    await broken('developer-name', e => manifest(e, m => { m.interface.developerName = 'x'.repeat(81); }), /developerName/u);
+    await broken('capability-length', e => manifest(e, m => { m.interface.capabilities = ['x'.repeat(121)]; }), /capabilities/u);
+    await broken('too-many-capabilities', e => manifest(e, m => { m.interface.capabilities = Array.from({ length: 21 }, (_, i) => 'c' + i); }), /capabilities/u);
+    await broken('prompt-mention', e => manifest(e, m => { m.interface.defaultPrompt = ['Ask @someone to review']; }), /without @ mentions/u);
+    await broken('prompt-duplicate', e => manifest(e, m => { m.interface.defaultPrompt = ['Same prompt', 'Same prompt']; }), /unique/u);
+    await broken('prompt-multiline', e => manifest(e, m => { m.interface.defaultPrompt = ['a\nb']; }), /one-line/u);
+    await broken('brand-color-format', e => manifest(e, m => { m.interface.brandColor = 'teal'; }), /#RRGGBB/u);
+    await broken('brand-color-contrast', e => manifest(e, m => { m.interface.brandColor = '#f5f5f5'; }), /contrast/u);
+    await broken('keywords', e => manifest(e, m => { m.keywords = Array.from({ length: 26 }, (_, i) => 'k' + i); }), /keywords: 1 to 25/u);
+    await broken('plugin-name', e => manifest(e, m => { m.name = 'spec torque'; }), /name: kebab-case/u);
+    await broken('plugin-name-case', e => manifest(e, m => { m.name = 'SpecTorque'; }), /name: kebab-case/u);
+    await broken('plugin-name-length', e => manifest(e, m => { m.name = 'a'.repeat(65); }), /name: kebab-case/u);
+    await broken('skill-identity', e => manifest(e, m => { m.name = 'a'.repeat(60); }), /skill_identity_too_long/u);
+    // A release asset has no .sha256 file: --sha256 is the only source of the expected digest.
+    const asset = zipSync(original);
+    await writeFile(join(scratch, 'asset.zip'), asset);
+    const digestOf = createHash('sha256').update(asset).digest('hex');
+    const direct = spawnSync(process.execPath, ['scripts/verify-codex-skills-package.mjs', join(scratch, 'asset.zip'), '--sha256', digestOf, '--version', version], { encoding: 'utf8', env: noClaude });
+    assert.equal(direct.status, 0, problem(direct));
+    const wrong = spawnSync(process.execPath, ['scripts/verify-codex-skills-package.mjs', join(scratch, 'asset.zip'), '--sha256', '0'.repeat(64)], { encoding: 'utf8', env: noClaude });
+    assert.notEqual(wrong.status, 0);
+    assert.match(problem(wrong), /does not match --sha256/u);
+    await writeFile(join(scratch, 'asset.zip.sha256'), digestOf + '  asset.zip\n');
+    const both = spawnSync(process.execPath, ['scripts/verify-codex-skills-package.mjs', join(scratch, 'asset.zip'), '--sha256', digestOf], { encoding: 'utf8', env: noClaude });
+    assert.notEqual(both.status, 0);
+    assert.match(problem(both), /either --sha256 or a sibling/u);
     // The digest file is part of the contract.
     await writeFile(join(scratch, 'digest.zip'), zipSync(original));
     await writeFile(join(scratch, 'digest.zip.sha256'), '0'.repeat(64) + '  digest.zip\n');
@@ -80,7 +111,7 @@ async function claudeBundle(root: string) {
     'README.md': await readFile('integrations/claude/README.md'),
     'assets/icon.png': await readFile('docs/assets/brand/icon-256.png'),
     LICENSE: 'license', NOTICE: 'notice', THIRD_PARTY_NOTICES: 'third party',
-    'dist/cli.js': '', 'dist/mcp.js': '', 'dist/integration.js': '', 'dist/presentation.js': '', 'web-dist/index.html': '<html></html>',
+    'dist/cli.js': '', 'dist/mcp.js': '', 'dist/presentation.js': '', 'web-dist/index.html': '<html></html>',
   };
   for (const name of ['spec-author', 'spec-refine', 'spec-review']) files[`skills/${name}/SKILL.md`] = await readFile(`skills/${name}/SKILL.md`);
   for (const [path, content] of Object.entries(files)) {
@@ -135,6 +166,14 @@ test('the Claude bundle validator requires every referenced runtime, skill and a
     };
     await mutated('tests-inside', async root => { await mkdir(join(root, 'tests'), { recursive: true }); await writeFile(join(root, 'tests/pane.test.ts'), ''); }, /Tests and dependencies/u);
     await mutated('extra-skill', async root => { await mkdir(join(root, 'skills/spec-view'), { recursive: true }); await writeFile(join(root, 'skills/spec-view/SKILL.md'), 'x'); }, /spec-view/u);
+    await mutated('network-in-mcp', async root => { await writeFile(join(root, 'dist/mcp.js'), "import { request } from 'node:https';"); }, /network code/u);
+    await mutated('unused-runtime', async root => { await writeFile(join(root, 'dist/integration.js'), ''); }, /dist\/integration\.js/u);
+    await mutated('no-disclosure', async root => { await writeFile(join(root, 'README.md'), '# SpecTorque\n'); }, /What this plugin runs/u);
+    await mutated('hidden-disclosure', async root => { const text = await readFile(join(root, 'README.md'), 'utf8'); await writeFile(join(root, 'README.md'), text.replace(/^## What this plugin runs.*$/mu, m => '<!--\n' + m + '\n-->')); }, /What this plugin runs/u);
+    await mutated('unclosed-comment-disclosure', async root => { const text = await readFile(join(root, 'README.md'), 'utf8'); await writeFile(join(root, 'README.md'), text.replace(/^## What this plugin runs.*$/mu, m => '<!--\n' + m)); }, /What this plugin runs/u);
+    await mutated('nested-comment-disclosure', async root => { const text = await readFile(join(root, 'README.md'), 'utf8'); await writeFile(join(root, 'README.md'), text.replace(/^## What this plugin runs.*$/mu, m => '<!<!-- -->-- ' + m + ' -->')); }, /What this plugin runs/u);
+    await mutated('sends-telemetry', async root => { const text = await readFile(join(root, 'README.md'), 'utf8'); await writeFile(join(root, 'README.md'), text.replaceAll('no telemetry', 'sends telemetry')); }, /no telemetry/u);
+    await mutated('get-builtin-network', async root => { await writeFile(join(root, 'dist/mcp.js'), "process.getBuiltinModule('node:https');"); }, /network code/u);
     await mutated('version', editManifest(m => { m.version = '0.0.0'; }), /0\.0\.0/u);
     await mutated('http-support', editManifest(m => { m.supportUrl = 'http://example.com'; }), /https/u);
     await mutated('flat-icon', async root => { const icon = Buffer.from(await readFile('docs/assets/brand/icon-256.png')); icon.writeUInt32BE(100, 20); await writeFile(join(root, 'assets/icon.png'), icon); }, /square PNG/u);
@@ -162,4 +201,16 @@ test('the Spec Kit extension ZIP holds the command, its manifest at the product 
   assert.deepEqual(manifest.provides.commands.map((c: { name: string; file: string }) => [c.name, c.file]), [['speckit.spectorque.review', 'commands/speckit.spectorque.review.md']]);
   const sidecar = await readFile(archive + '.sha256', 'utf8');
   assert.equal(sidecar, createHash('sha256').update(await readFile(archive)).digest('hex') + `  spectorque-speckit-${version}.zip\n`);
+});
+
+test('HTML comment stripping leaves no comment opener behind', async () => {
+  const { stripHtmlComments } = await import('../scripts/strip-html-comments.mjs');
+  for (const [input, expected] of [
+    ['a<!-- x -->b', 'ab'], ['a<!-- x', 'a'], ['a<!-- x --> b <!-- y -->c', 'a b c'],
+    ['<!<!-- x -->-- y -->z', 'z'], ['<<!-- x -->!-- y --> z', ' z'], ['<!-- a <!-- b --> c -->d', ' c -->d'], ['plain', 'plain'],
+  ] as const) {
+    const out = stripHtmlComments(input);
+    assert.equal(out, expected, input);
+    assert.ok(!out.includes('<!--'), input);
+  }
 });

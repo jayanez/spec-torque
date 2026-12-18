@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.5.1 is the current **stable** release. npm dist-tag `latest` points to 0.5.1; the GitHub release, the VS Code Marketplace listing and the Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.5.0](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0), [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.5.2 is the current **stable** release. npm dist-tag `latest` points to 0.5.2; the GitHub release, the VS Code Marketplace listing and the Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.5.1](https://github.com/jayanez/spec-torque/releases/tag/v0.5.1), [0.5.0](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0), [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -19,7 +19,7 @@ The Claude Code and Codex catalogs pin their npm package versions. Update those 
 
 ### Install an exact npm version
 
-For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. `npx -y spectorque@0.5.1 mcp` selects 0.5.1 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. `npx -y spectorque@0.5.2 mcp` selects 0.5.2 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 
@@ -60,7 +60,7 @@ For Codex upgrades, regenerate the project MCP block and workbench environment a
 
 ## Channels sweep
 
-The [channels sweep](../.github/workflows/channels-sweep.yml) is a read-only check of every place a release is listed. It runs daily, on demand (*Actions → channels sweep → Run workflow*, optionally with the version to compare against) and on pull requests that touch it. It publishes nothing, moves no tag, writes no issue comment, holds only `contents: read` and uses no secret or token; its two GitHub reads are unauthenticated (60 requests an hour per runner address). If GitHub ever answers 403 for that reason the run fails as `unreachable` (the detail says when the rate limit resets), never as a pass; then pass a token through `GH_TOKEN` or `GITHUB_TOKEN`, which the script sends to `api.github.com` only. The job summary tables each channel and the `channels-sweep` artifact keeps the same data as JSON (`schema: 1`). Run it locally with `node scripts/channels-sweep.mts --json sweep.json --summary sweep.md`.
+The [channels sweep](../.github/workflows/channels-sweep.yml) is a read-only check of every place a release is listed. It runs daily, on demand (*Actions → channels sweep → Run workflow*, optionally with the version to compare against) and on pull requests that touch it. It publishes nothing, moves no tag, writes no issue comment, holds only `contents: read` and uses no secret or token; its GitHub reads (five requests, six once the Anthropic tag exists) are unauthenticated (60 requests an hour per runner address). If GitHub ever answers 403 for that reason the run fails as `unreachable` (the detail says when the rate limit resets), never as a pass; then pass a token through `GH_TOKEN` or `GITHUB_TOKEN`, which the script sends to `api.github.com` only. The job summary tables each channel and the `channels-sweep` artifact keeps the same data as JSON (`schema: 1`). Run it locally with `node scripts/channels-sweep.mts --json sweep.json --summary sweep.md`.
 
 | Channel | Endpoint read | What it reports |
 |---|---|---|
@@ -79,6 +79,20 @@ Drift is informational and never fails the run. The sweep lists these codes in t
 - `github-no-stable-release`, `github-stable-differs-from-npm`, `github-release-missing-for-npm` and `github-releases-truncated` (100 or more releases: one page is read).
 - `vscode-no-stable-listing`, `vscode-stable-differs-from-npm`, `vscode-extension-absent` and `vscode-versions-truncated`: every Marketplace version is a pre-release, the stable one lags npm, the extension is not listed, or the gallery truncated the version list.
 - `openvsx-extension-absent`, `openvsx-newest-is-prerelease`, `openvsx-latest-differs-from-npm` and `openvsx-namespace-unverified`. Open VSX answers with the newest version, pre-releases included, so a pre-release newest version means a stable listing is not confirmed, not that none exists.
+
+### Directories
+
+A second section, `directories`, reads where the plugin directories stand. It is informational only. Its findings carry `directory-` codes and live in `directories.findings` of the JSON, not in `findings`; an endpoint it cannot read is listed in `directories.problems`, not in `problems`. Neither changes the exit code, and `post-release.yml` counts only `findings` and the exit code, so a third-party directory outage or a missing listing cannot block the release's drift wait. The summary shows the section after the drift list.
+
+| Directory | Endpoint read | Codes |
+|---|---|---|
+| Anthropic distribution | `git/ref/heads/claude-plugin`, `git/ref/tags/claude-plugin/v<version>` and the annotated tag object, on `api.github.com` | `directory-claude-missing` (branch or tag absent), `directory-claude-branch-differs` (branch and tag name different commits) |
+| Pi gallery | `pi.dev/packages/pi-spectorque`, the Package and Version fields of the page (no API is documented, so the markup is the marker; a changed page reads as `unexpected`) | `directory-pi-absent`, `directory-pi-version` |
+| ThinkRail | `thinkrail.ai/extensions/catalog.json` | `directory-thinkrail-absent`, `directory-thinkrail-version` |
+| skills.sh | `www.skills.sh/api/search?q=jayanez%2Fspec-torque`, a result whose `source` is `jayanez/spec-torque` | `directory-skills-sh-absent` |
+| Awesome OpenCode eligibility | `stargazers_count` of the repository against the threshold of 25 | `directory-awesome-opencode-ineligible` |
+
+The Anthropic and OpenAI portals have no public API and stay manual ([directory observations](directory-candidates.md#directory-observations)). The sweep does not read mcp.so, opencode.cafe or the OpenCode ecosystem page.
 
 Other channels are compared with the npm `latest` of `spectorque`. A scheduled workflow stops after 60 days without repository activity; start it again from the Actions tab if that happens. `post-release.yml` checks publication after each release with `npm run release:verify-published`; the sweep keeps watching afterwards. The sweep sees only public listings: it cannot tell whether a trusted publisher is registered or whether an environment approval is pending.
 

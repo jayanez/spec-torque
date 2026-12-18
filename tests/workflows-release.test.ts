@@ -12,7 +12,7 @@ import { parse } from 'yaml';
 
 type Step = { name?: string; uses?: string; run?: string; shell?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, unknown> };
 type Job = { uses?: string; if?: string; env?: Record<string, unknown>; needs?: string | string[]; environment?: unknown; permissions?: Record<string, string>; steps?: Step[]; with?: Record<string, unknown>; 'timeout-minutes'?: number };
-type Workflow = { name: string; on: Record<string, any>; env?: Record<string, unknown>; jobs: Record<string, Job> };
+type Workflow = { name: string; on: Record<string, any>; env?: Record<string, unknown>; permissions?: Record<string, string>; jobs: Record<string, Job> };
 
 const directory = resolve(import.meta.dirname, '../.github/workflows');
 const load = (file: string): Workflow => parse(readFileSync(join(directory, file), 'utf8'));
@@ -23,6 +23,7 @@ const post = load('post-release.yml');
 const smoke = load('release-smoke.yml');
 const rerun = load('ci-rerun-cancelled.yml');
 const reminders = load('listing-reminders.yml');
+const deploy = load('deploy-remote-mcp.yml');
 const pipeline = ['release.yml', 'release-build.yml', 'release-candidate.yml', 'release-tag.yml', 'release-smoke.yml', 'post-release.yml', 'ci-rerun-cancelled.yml', 'listing-reminders.yml'];
 
 const needs = (job: Job) => [job.needs ?? []].flat();
@@ -58,7 +59,7 @@ case "$1 $2" in
   'run download') [ -f "$GH_FIXTURES/plan.json" ] || exit 1; mkdir -p "$dir"; cp "$GH_FIXTURES/plan.json" "$dir/"; exit 0 ;;
   'run list') key="runs-$workflow" ;;
   'run view') key=run-view ;;
-  'issue list') key=issues ;;
+  'issue list') case "$*" in *'directories: '*) key=issues-directories ;; *) key=issues ;; esac ;;
   'issue comment'*|'issue edit'*|'issue close'*|'label create') exit 0 ;;
   'api '*/pulls) key=pulls ;;
   'api '*/matching-refs/*) key=tags ;;
@@ -282,7 +283,7 @@ test('the release tag decision runs on the real step scripts', { skip: process.p
 test('post-release follows every tag run of release, forward-ports idempotently and confirms default installs', () => {
   assert.deepEqual(post.on.workflow_run, { workflows: ['release'], types: ['completed'] });
   assert.deepEqual(post.on.pull_request, { types: ['closed'], branches: ['develop'] });
-  assert.deepEqual(Object.keys(post.on.workflow_dispatch.inputs).sort(), ['verify_only', 'version']);
+  assert.deepEqual(Object.keys(post.on.workflow_dispatch.inputs).sort(), ['directories_only', 'directories_skip_claude', 'verify_only', 'version']);
   const gate = post.jobs.resolve.if!;
   assert.match(gate, /github\.event\.workflow_run\.conclusion == 'success' \|\| github\.event\.workflow_run\.conclusion == 'failure'/u);
   assert.match(gate, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/u);
@@ -291,8 +292,18 @@ test('post-release follows every tag run of release, forward-ports idempotently 
   assert.match(text(post.jobs.verify), /npm run release:verify-published -- "\$VERSION" --write-measurements/u);
   assert.match(text(post.jobs.verify), /channels-sweep\.mts --expected-version "\$VERSION"/u);
   assert.equal(post.jobs.smoke.uses, './.github/workflows/release-smoke.yml');
+  assert.equal(post.jobs.smoke.if, "needs.resolve.outputs.directories_only != 'true'");
+  assert.match(post.jobs.verify.if!, /needs\.resolve\.outputs\.directories_only != 'true'/u);
   const forward = post.jobs['forward-port'];
-  assert.equal(forward.if, "needs.resolve.outputs.mode == 'release' && needs.resolve.outputs.verify_only != 'true'", 'no forward-port after a failed release');
+  assert.deepEqual(needs(forward), ['resolve', 'verify', 'smoke', 'directories']);
+  assert.match(forward.if!, /^!cancelled\(\) && needs\.verify\.result == 'success' && needs\.smoke\.result == 'success' &&/u, 'a failed directories job does not stop the forward-port');
+  for (const condition of ["needs.resolve.outputs.mode == 'release'", "needs.resolve.outputs.verify_only != 'true'", "needs.resolve.outputs.directories_only != 'true'"]) assert.ok(forward.if!.includes(condition), `no forward-port without ${condition}`);
+  assert.match(text(forward), /directories\/observations\.patch/u, 'the forward-port commits the observation rows');
+  assert.match(text(forward), /git apply --3way "\$observations"/u);
+  assert.match(text(forward), /git apply --check --reverse "\$observations"/u, 'rows already on a reused branch are not applied twice');
+  assert.match(text(forward), /node scripts\/release\/directory-artifacts\.mjs "\$VERSION" --observations-present/u, 'the idempotence check runs in the tested script');
+  assert.doesNotMatch(text(forward), /cut -d/u);
+  assert.ok(forward.steps!.some(s => s.run === 'npm ci --ignore-scripts'), 'the script needs its dependencies');
   assert.equal(forward.environment, 'release-automation');
   assert.equal(forward.env!.MAIN_SHA, '${{ needs.verify.outputs.main_sha }}');
   assert.equal(forward.steps!.find(s => s.uses?.startsWith('actions/checkout@'))!.with!.ref, '${{ needs.verify.outputs.main_sha }}');
@@ -307,9 +318,62 @@ test('post-release follows every tag run of release, forward-ports idempotently 
   assert.equal(defaults.with!.marketplace_ref, undefined, 'the default installs read the default branch');
 });
 
+test('post-release prepares the directory artifacts in a least-privilege job that pushes through the release App token', () => {
+  const job = post.jobs.directories;
+  assert.deepEqual(needs(job), ['resolve', 'verify']);
+  assert.equal(job.environment, 'release-automation');
+  assert.deepEqual(job.permissions, { contents: 'read', issues: 'write' });
+  for (const condition of ["needs.resolve.outputs.mode == 'release'", "needs.resolve.outputs.verify_only != 'true'", "needs.verify.result == 'success'", "needs.resolve.outputs.directories_only == 'true'"]) assert.ok(job.if!.includes(condition), condition);
+  assert.match(job.if!, /^!cancelled\(\) && /u, 'a cancelled run starts no push');
+  assert.doesNotMatch(job.if!, /always\(\)/u);
+  const steps = job.steps!;
+  assert.equal(steps.findIndex(s => s.uses?.startsWith('actions/create-github-app-token@')) + 1, steps.findIndex(s => s.name === 'Prepare, verify and push the directory artifacts'), 'the App token is minted right before the step that uses it');
+  const app = job.steps!.find(s => s.uses?.startsWith('actions/create-github-app-token@'))!;
+  assert.deepEqual(Object.keys(app.with!).filter(key => key.startsWith('permission-')), ['permission-contents']);
+  const checkout = job.steps!.find(s => s.uses?.startsWith('actions/checkout@'))!;
+  assert.equal(checkout.with!.ref, 'refs/tags/v${{ needs.resolve.outputs.version }}', 'the verifiers need the checkout of the release tag');
+  assert.equal(checkout.with!['persist-credentials'], false);
+  assert.ok(job.steps!.some(s => s.uses === './.github/actions/install-claude-code'));
+  const prepare = step(post, 'directories', 'Prepare, verify and push the directory artifacts');
+  assert.match(prepare.run!, /add-mask::\$APP_TOKEN/u);
+  assert.match(prepare.run!, /DIRECTORY_PUSH_URL="https:\/\/x-access-token:\$\{APP_TOKEN\}@github\.com\/\$\{GITHUB_REPOSITORY\}\.git"/u);
+  assert.match(prepare.run!, /release:directory-artifacts -- "\$VERSION" "\$\{args\[@\]\}"/u);
+  assert.match(prepare.run!, /args=\(--push --json --write-observations\)/u);
+  assert.match(prepare.run!, /--only openai/u);
+  assert.equal(prepare.env!.APP_TOKEN, '${{ steps.app.outputs.token }}');
+  assert.equal(job.env!.SKIP_CLAUDE, '${{ needs.resolve.outputs.skip_claude }}');
+  const issue = step(post, 'directories', 'Open or reuse the issue directories v<version>');
+  assert.equal(issue.env!.GH_TOKEN, '${{ github.token }}', 'the issue uses GITHUB_TOKEN, never the App token');
+  assert.match(issue.run!, /select\(\.title == \$title\)/u);
+  assert.match(issue.run!, /--label directories --state all --search "\\"\$title\\" in:title"/u);
+  assert.doesNotMatch(issue.run!, /--limit/u);
+  assert.equal(JSON.stringify(job).split('steps.app.outputs.token').length - 1, 1, 'the App token reaches one step only');
+  const upload = job.steps!.at(-1)!;
+  assert.match(upload.uses!, /^actions\/upload-artifact@/u);
+  assert.equal(upload.if, 'always()');
+  assert.equal(upload.with!.name, 'post-release-directories');
+  assert.deepEqual(needs(post.jobs.report), ['resolve', 'verify', 'smoke', 'directories', 'forward-port', 'default-installs']);
+});
+
+test('post-release dispatch input directories_only skips the sweep, smoke, forward-port and default installs', { skip: process.platform === 'win32' }, () => {
+  const resolveStep = step(post, 'resolve', 'Resolve the version and the mode');
+  const resolve = (env: Record<string, string>) => runBash(resolveStep, { EVENT: 'workflow_dispatch', INPUT_VERSION: '0.5.2', VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'false', SKIP_CLAUDE: 'false', ...env }, {});
+  const only = resolve({ DIRECTORIES_ONLY: 'true', SKIP_CLAUDE: 'true' });
+  assert.deepEqual([only.output.mode, only.output.directories_only, only.output.skip_claude], ['release', 'true', 'true']);
+  assert.equal(resolve({ DIRECTORIES_ONLY: 'true', VERIFY_ONLY: 'true' }).status, 1, 'verify_only excludes directories_only');
+  assert.equal(resolve({ SKIP_CLAUDE: 'true' }).status, 1, 'skip_claude needs directories_only');
+  assert.equal(resolve({}).output.directories_only, 'false');
+  const old = resolve({ DIRECTORIES_ONLY: 'true', INPUT_VERSION: '0.5.1' });
+  assert.equal(old.status, 1, 'the tag v0.5.1 predates the directories tooling');
+  assert.match(old.stderr, /directories_only needs a version from 0\.5\.2 on/u);
+  assert.equal(resolve({ DIRECTORIES_ONLY: 'true', INPUT_VERSION: '0.10.0' }).status, 0, 'versions compare numerically');
+  assert.equal(resolve({ INPUT_VERSION: '0.5.1' }).status, 0, 'a full run of an older version is not restricted');
+  assert.match(post.jobs['default-installs'].if!, /needs\.forward-port\.outputs\.merged == 'true'/u, 'a skipped forward-port never merges');
+});
+
 test('post-release resolves its mode and reports a failed release, a waiting forward-port and its merge', { skip: process.platform === 'win32' }, () => {
   const resolveStep = step(post, 'resolve', 'Resolve the version and the mode');
-  const resolve = (env: Record<string, string>) => runBash(resolveStep, { VERIFY_ONLY: 'false', ...env }, {});
+  const resolve = (env: Record<string, string>) => runBash(resolveStep, { VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'false', SKIP_CLAUDE: 'false', ...env }, {});
   assert.equal(resolve({ EVENT: 'workflow_run', HEAD_BRANCH: 'v0.6.0', RELEASE_CONCLUSION: 'failure' }).output.mode, 'release-failed');
   assert.equal(resolve({ EVENT: 'workflow_run', HEAD_BRANCH: 'v0.6.0', RELEASE_CONCLUSION: 'success' }).output.mode, 'release');
   const merged = resolve({ EVENT: 'pull_request', PR_HEAD: 'chore/forward-port-0.6.0' });
@@ -318,7 +382,7 @@ test('post-release resolves its mode and reports a failed release, a waiting for
 
   const reportStep = step(post, 'report', 'Comment the evidence and close or block the tracking issue');
   assert.match(post.jobs.report.if!, /^always\(\) && /u);
-  const report = (env: Record<string, string>) => runBash(reportStep, { VERSION: '0.6.0', VERIFY_ONLY: 'false', RUN_URL: 'run', ...env }, {
+  const report = (env: Record<string, string>) => runBash(reportStep, { VERSION: '0.6.0', VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'false', DIRECTORIES: 'success', DIRECTORIES_ISSUE: 'https://issue/7', RUN_URL: 'run', ...env }, {
     issues: [{ number: 12, title: 'release: v0.6.0' }],
     'run-view': { jobs: [{ name: 'openvsx', conclusion: 'failure' }, { name: 'npm', conclusion: 'success' }] },
   });
@@ -331,16 +395,49 @@ test('post-release resolves its mode and reports a failed release, a waiting for
   assert.equal(waiting.status, 0, waiting.stderr);
   assert.match(waiting.calls, /waiting for review\/merge of https:\/\/pr\/9/u);
   assert.doesNotMatch(waiting.calls, /issue close|release-blocked/u);
-  const done = report({ MODE: 'forward-port-merged', DEFAULT_INSTALLS: 'success' });
+  const noDirectories = report({ MODE: 'release', VERIFY: 'success', SMOKE: 'success', FORWARD_PORT: 'success', MERGED: 'true', DEFAULT_INSTALLS: 'success', DIRECTORIES: 'failure', DIRECTORIES_ISSUE: '' });
+  assert.equal(noDirectories.status, 1, 'a failed directories job blocks the tracking issue');
+  assert.match(noDirectories.calls, /Directory artifacts \(Anthropic ref, OpenAI ZIP\) \| failure/u);
+  assert.match(noDirectories.calls, /--add-label release-blocked/u);
+  assert.doesNotMatch(noDirectories.calls, /issue close/u);
+  const linked = report({ MODE: 'release', VERIFY: 'success', SMOKE: 'success', FORWARD_PORT: 'success', MERGED: 'true', DEFAULT_INSTALLS: 'success' });
+  assert.match(linked.calls, /Directory artifacts \(Anthropic ref, OpenAI ZIP\) \| success \(https:\/\/issue\/7\)/u);
+  const backfill = report({ MODE: 'release', DIRECTORIES_ONLY: 'true', VERIFY: 'skipped', SMOKE: 'skipped', FORWARD_PORT: 'skipped', DEFAULT_INSTALLS: 'skipped' });
+  assert.equal(backfill.status, 0, backfill.stderr);
+  assert.match(backfill.calls, /post-release-directories/u);
+  assert.doesNotMatch(backfill.calls, /issue close|release-blocked|Forward-port/u, 'a backfill never closes the release issue');
+  assert.match(backfill.calls, /issue comment https:\/\/issue\/7 /u, 'the evidence goes to the directories issue');
+  assert.doesNotMatch(backfill.calls, /issue comment 12/u);
+  const closedRelease = (env: Record<string, string>) => report({ MODE: 'release', DIRECTORIES_ONLY: 'true', VERIFY: 'skipped', SMOKE: 'skipped', FORWARD_PORT: 'skipped', DEFAULT_INSTALLS: 'skipped', ...env });
+  const noIssues = runBash(reportStep, { VERSION: '0.6.0', VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'true', MODE: 'release', DIRECTORIES: 'success', DIRECTORIES_ISSUE: '', RUN_URL: 'run' }, {});
+  assert.equal(noIssues.status, 0, 'a missing or closed release issue and no directories issue do not fail a rerun');
+  assert.doesNotMatch(noIssues.calls, /issue (comment|edit|close)/u);
+  const red = closedRelease({ DIRECTORIES: 'failure' });
+  assert.equal(red.status, 1, 'a failed directories job keeps the run red');
+  assert.doesNotMatch(red.calls, /release-blocked|issue edit|issue close|issue comment 12/u, 'the release issue is never labelled by a rerun');
+  const directoriesIssue = { 'issues-directories': [{ title: 'directories: v0.6.0', url: 'https://issue/7' }] };
+  const merge = (env: Record<string, string>, fixtures: Record<string, unknown>) => runBash(reportStep, { VERSION: '0.6.0', VERIFY_ONLY: 'false', DIRECTORIES_ONLY: 'false', MODE: 'forward-port-merged', DEFAULT_INSTALLS: 'success', RUN_URL: 'run', ...env }, fixtures);
+  const done = merge({}, { issues: [{ number: 12, title: 'release: v0.6.0', labels: [] }], ...directoriesIssue });
   assert.equal(done.status, 0, done.stderr);
   assert.match(done.calls, /issue close 12/u);
+  assert.match(done.calls, /--search "directories: v0\.6\.0" in:title/u, 'the lookup searches by title, with no 200 limit');
+  const missing = merge({}, { issues: [{ number: 12, title: 'release: v0.6.0', labels: [] }] });
+  assert.equal(missing.status, 1, 'no directories issue: the release issue is not closed');
+  assert.match(missing.calls, /Directories issue .* missing/u);
+  assert.match(missing.calls, /--add-label release-blocked/u);
+  assert.doesNotMatch(missing.calls, /issue close/u);
+  const labelled = merge({}, { issues: [{ number: 12, title: 'release: v0.6.0', labels: [{ name: 'release-blocked' }] }], ...directoriesIssue });
+  assert.equal(labelled.status, 1, 'an issue blocked by an earlier run stays open');
+  assert.doesNotMatch(labelled.calls, /issue close/u);
+  const lookalike = merge({}, { issues: [{ number: 12, title: 'release: v0.6.0', labels: [] }], 'issues-directories': [{ title: 'directories: v0.6.01', url: 'https://issue/8' }] });
+  assert.equal(lookalike.status, 1, 'only the exact title counts');
   const passed = report({ MODE: 'release', VERIFY: 'success', SMOKE: 'success', FORWARD_PORT: 'success', MERGED: 'true', DEFAULT_INSTALLS: 'success' });
   assert.match(passed.calls, /issue close 12/u);
 });
 
 test('the public install smoke uses the clients pinned by the qualification workflows', () => {
   const routes = load('qualify-mcp-routes.yml').env!;
-  for (const key of ['CLAUDE_VERSION', 'OPENCODE_VERSION', 'CODEX_VERSION']) assert.equal(smoke.env![key], routes[key], key);
+  for (const key of ['OPENCODE_VERSION', 'CODEX_VERSION']) assert.equal(smoke.env![key], routes[key], key);
   const vscode = /inputs\.vscode \|\| '(\d+\.\d+\.\d+)'/u.exec(readFileSync(join(directory, 'qualify-vscode.yml'), 'utf8'))?.[1];
   assert.equal(smoke.env!.VSCODE_VERSION, vscode);
   const commands = text(smoke.jobs.install);
@@ -352,6 +449,24 @@ test('the public install smoke uses the clients pinned by the qualification work
     /XDG_CONFIG_HOME=.*XDG_DATA_HOME=/su, /plugin add "opencode-spectorque@\$VERSION"/u,
     /--install-extension "jayanez\.spectorque@\$VERSION"/u, /--user-data-dir/u,
   ]) assert.match(commands, pattern);
+});
+
+test('Claude Code is pinned once, in the composite action every workflow installs it through', () => {
+  const action = parse(readFileSync(resolve(import.meta.dirname, '../.github/actions/install-claude-code/action.yml'), 'utf8')) as { inputs: Record<string, { default: string }>; runs: { using: string; steps: Step[] } };
+  assert.equal(action.runs.using, 'composite');
+  const pin = action.inputs.version.default;
+  assert.match(pin, /^\d+\.\d+\.\d+$/u);
+  assert.match(action.runs.steps[0].run!, /npm pack --quiet --ignore-scripts .*@anthropic-ai\/claude-code-\$CLAUDE_VARIANT@\$CLAUDE_VERSION/u);
+  assert.match(action.runs.steps[0].run!, /\$GITHUB_PATH/u);
+  const users: string[] = [];
+  for (const file of readdirSync(directory).filter(name => name.endsWith('.yml'))) {
+    const source = readFileSync(join(directory, file), 'utf8');
+    assert.doesNotMatch(source, /@anthropic-ai\/claude-code/u, `${file} must install Claude Code through the action`);
+    assert.doesNotMatch(source, /CLAUDE_VERSION:\s*\d/u, `${file} has its own Claude Code pin`);
+    assert.ok(!source.includes(pin), `${file} repeats the pin ${pin}`);
+    if (source.includes('./.github/actions/install-claude-code')) users.push(file);
+  }
+  assert.deepEqual(users, ['post-release.yml', 'qualify-claude.yml', 'qualify-mcp-routes.yml', 'release-smoke.yml']);
 });
 
 test('cancelled release-path runs of checks and every qualify-* workflow are rerun up to the third attempt', () => {
@@ -383,6 +498,7 @@ test('cancelled release-path runs of checks and every qualify-* workflow are rer
 test('every job that mints the release App token runs in release-automation with explicit permissions', () => {
   const expected: Record<string, string[]> = {
     'release-tag.yml/tag': ['permission-contents'],
+    'post-release.yml/directories': ['permission-contents'],
     'post-release.yml/forward-port': ['permission-contents', 'permission-pull-requests', 'permission-workflows'],
     'ci-rerun-cancelled.yml/rerun': ['permission-actions', 'permission-issues'],
   };
@@ -400,9 +516,9 @@ test('every job that mints the release App token runs in release-automation with
 });
 
 test('every action of the release pipeline and the checks is pinned to a commit with its version', () => {
-  for (const file of [...pipeline, 'check.yml']) {
+  for (const file of [...pipeline, 'check.yml', 'deploy-remote-mcp.yml']) {
     for (const [, action] of readFileSync(join(directory, file), 'utf8').matchAll(/^\s*(?:-\s+)?uses:\s*(.+)$/gmu)) {
-      if (action.startsWith('./.github/workflows/')) continue;
+      if (action.startsWith('./.github/workflows/') || action.startsWith('./.github/actions/')) continue;
       assert.match(action, /^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+(\.\d+){0,2}$/u, `${file}: ${action}`);
     }
   }
@@ -454,4 +570,37 @@ test('a failing readiness check is recorded, so the summary and the failure step
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(output, 'utf8'), 'status=1\n');
   assert.equal(step(candidate, 'compare', 'Fail when the candidate is not ready').if, "steps.readiness.outputs.status != '0'");
+});
+
+test('the hosted MCP deploy is manual, from an existing tag only, in its own environment and with read-only permissions', () => {
+  assert.deepEqual(Object.keys(deploy.on), ['workflow_dispatch']);
+  assert.equal(deploy.on.workflow_dispatch.inputs.tag.required, true);
+  assert.deepEqual(deploy.permissions, { contents: 'read' });
+  const job = deploy.jobs.deploy;
+  assert.equal(job.environment, 'remote-mcp');
+  assert.deepEqual(job.permissions, { contents: 'read' });
+  assert.ok(Number.isInteger(job['timeout-minutes']) && job['timeout-minutes']! > 0);
+  const source = readFileSync(join(directory, 'deploy-remote-mcp.yml'), 'utf8');
+  // The tag is checked as v* (a tag ref that does not exist fails the checkout), passed through the environment (never interpolated into a script), and checked out as a tag ref.
+  assert.match(step(deploy, 'deploy', 'Check the tag name (the checkout below fails when the tag does not exist)').run!, /\^v\[0-9\]\+/u);
+  for (const s of job.steps!) assert.doesNotMatch(s.run ?? '', /\$\{\{\s*inputs\./u, `${s.name ?? s.run}: input interpolated into a script`);
+  const checkout = job.steps!.find(s => s.uses?.startsWith('actions/checkout@'))!;
+  assert.equal(checkout.with!.ref, 'refs/tags/${{ inputs.tag }}');
+  assert.equal(checkout.with!['persist-credentials'], false);
+  const runs = job.steps!.map(s => s.run ?? '');
+  assert.match(step(deploy, 'deploy', 'Check the tag is on main').run!, /merge-base --is-ancestor HEAD origin\/main/u);
+  assert.equal(checkout.with!['fetch-depth'], 0);
+  assert.ok(!job.steps!.some(s => s.with?.cache), 'no dependency cache in a job that holds secrets');
+  assert.ok(runs.indexOf('npm ci --ignore-scripts') > job.steps!.findIndex(s => s.name === 'Check the tag is on main'));
+  assert.ok(runs.includes('npm ci --ignore-scripts'));
+  assert.ok(runs.includes('npm run build:remote'));
+  // The wrangler version is the one the config and the design note name; the secrets reach only the deploy step.
+  const pinned = readFileSync(resolve(import.meta.dirname, '../integrations/remote/wrangler.toml'), 'utf8').match(/wrangler@(\d+\.\d+\.\d+)/u)![1];
+  assert.equal(String(job.env!.WRANGLER_VERSION), pinned);
+  const deployStep = step(deploy, 'deploy', 'Deploy the Worker');
+  assert.match(deployStep.run!, /wrangler@\$WRANGLER_VERSION" deploy --config integrations\/remote\/wrangler\.toml/u);
+  assert.deepEqual(deployStep.env, { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' });
+  assert.doesNotMatch(source, /echo[^\n]*(TOKEN|secrets)/u);
+  const record = step(deploy, 'deploy', 'Record the deployment').run!;
+  for (const needle of ['$TAG', 'git rev-parse HEAD', '$WRANGLER_VERSION', 'GITHUB_STEP_SUMMARY']) assert.ok(record.includes(needle), needle);
 });

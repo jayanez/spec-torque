@@ -2875,3 +2875,23 @@ updated. The count is labelled as recognized markers on every surface since part
 or gate was changed after the candidate existed.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+### #352: linear evaluation of seven practice signals — **no behaviour change; engine unchanged (0.1.37)**
+
+Tracking: [#352](https://github.com/jayanez/spec-torque/issues/352). Profiling `analyze` on one long line found seven catalog patterns that backtrack: E1.3,
+E2.5, E3.3, P1.1 and P1.4 quadratically, E2.4 and E3.1 cubically (one 4 KB line of `GIVEN WHEN ` took 187 ms). `practiceSignals` in `src/core/linear-match.ts`
+evaluates them in linear time with the results of the catalog regexes, which stay verbatim as the public definitions: each term in order on one line segment, at
+its earliest end. Blank lines skip the pattern and the P2.1/C1.1 actor check. Equal to the catalog regexes on more than 300,000 generated lines per practice; the analysis
+JSON (without `createdAt`) was byte-identical on 683 sets in a local before/after comparison, not committed (its harness is not in the repository; the sets were the three
+fixture directories, each fixture document under four roles, and 120 seeded random documents of the seven practices' terms);
+`replay.ts synthetic --baseline origin/develop` 0 rows changed, 0 regressions; `corpus:report --baseline origin/develop` 0 of 36 observations and 0 of 220 metric groups
+changed. `tests/analyze-growth.test.ts` fails if `analyze` grows more than 8× when its input grows 4×.
+
+Follow-up after review of the merged PR (no behaviour change, engine unchanged; the 683-set comparison was repeated before and after it and stayed identical): the
+seven catalog patterns that `practiceSignals` replaces are pinned in `tests/linear-match.test.ts` by source and flags, so a term added to a catalog regex fails the
+test until `practiceSignals` and the test parts are updated together (the catalog entries carry a comment saying so); `practiceSignals` is a frozen object without
+prototype; the E3.1 random parts hold the acceptance and success phrases together with the three-term sequence and its own separators, and both the phrase branch and the sequence branch have a floor of 500 positive cases; the shared parts include
+`ſ`, `K` (Kelvin) and `İ`; `tests/analyze-growth.test.ts` first runs the 8 KB input alone and, if that takes over 250 ms, skips the 32 KB input for that attempt; a later run bound to take over a second is likewise one failed attempt (the other attempts still run), and the shape stops at once only when a run is bound to take over ten seconds (a lost cubic evaluator, E2.4 or E3.1, would otherwise run for
+minutes; a lost quadratic one, E1.3, E2.5, E3.3, P1.1 or P1.4, is caught by the 8× ratio), reports every failing shape together, and says when its 5 ms floor decided.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

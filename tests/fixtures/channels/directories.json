@@ -1,0 +1,127 @@
+{
+  "recordedOn": "2026-12-16",
+  "note": "Live responses of the directory endpoints, trimmed to the fields the sweep reads. Labels ending in \"-shape\" record a state this project did not have on that date (the Anthropic distribution once published, a skills.sh hit) using the documented response shapes.",
+  "responses": {
+    "claude:branch": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/jayanez/spec-torque/git/ref/heads/claude-plugin",
+      "status": 404,
+      "body": {
+        "message": "Not Found",
+        "documentation_url": "https://docs.github.com/rest/git/refs#get-a-reference",
+        "status": "404"
+      }
+    },
+    "claude:tag": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/jayanez/spec-torque/git/ref/tags/claude-plugin/v0.5.1",
+      "status": 404,
+      "body": {
+        "message": "Not Found",
+        "documentation_url": "https://docs.github.com/rest/git/refs#get-a-reference",
+        "status": "404"
+      }
+    },
+    "claude:branch-shape": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/jayanez/spec-torque/git/ref/heads/claude-plugin",
+      "status": 200,
+      "body": {
+        "ref": "refs/heads/claude-plugin",
+        "object": {
+          "sha": "4240b452e50d1d7b8ca4e7ad79e8fde7dc020c67",
+          "type": "commit"
+        }
+      }
+    },
+    "claude:tag-shape": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/jayanez/spec-torque/git/ref/tags/claude-plugin/v0.5.1",
+      "status": 200,
+      "body": {
+        "ref": "refs/tags/claude-plugin/v0.5.1",
+        "object": {
+          "sha": "9d2c1f0a5b6e7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+          "type": "tag"
+        }
+      }
+    },
+    "claude:annotated-shape": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/jayanez/spec-torque/git/tags/9d2c1f0a5b6e7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+      "status": 200,
+      "body": {
+        "sha": "9d2c1f0a5b6e7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+        "tag": "claude-plugin/v0.5.1",
+        "object": {
+          "sha": "4240b452e50d1d7b8ca4e7ad79e8fde7dc020c67",
+          "type": "commit"
+        }
+      }
+    },
+    "pi:page": {
+      "method": "GET",
+      "url": "https://pi.dev/packages/pi-spectorque",
+      "status": 200,
+      "text": "<dl class=\"definition-grid detail-grid\"><dt>Package</dt><dd><code>pi-spectorque</code></dd><dt>Version</dt><dd><code>0.5.1</code></dd><dt>Published</dt><dd>Dec 16, 2026</dd><dt>Downloads</dt><dd>1,114/mo · 294/wk</dd></dl>"
+    },
+    "thinkrail:catalog": {
+      "method": "GET",
+      "url": "https://thinkrail.ai/extensions/catalog.json",
+      "status": 200,
+      "body": {
+        "schema": 1,
+        "extensions": [
+          {
+            "name": "@danvic712/pi-context-depot",
+            "version": "0.1.2"
+          },
+          {
+            "name": "pi-spectorque",
+            "version": "0.5.1",
+            "title": "SpecTorque",
+            "author": "jayanez"
+          }
+        ]
+      }
+    },
+    "skills:empty": {
+      "method": "GET",
+      "url": "https://www.skills.sh/api/search?q=jayanez%2Fspec-torque",
+      "status": 200,
+      "body": {
+        "query": "jayanez/spec-torque",
+        "searchType": "fuzzy",
+        "skills": [],
+        "count": 0
+      }
+    },
+    "skills:hit-shape": {
+      "method": "GET",
+      "url": "https://www.skills.sh/api/search?q=jayanez%2Fspec-torque",
+      "status": 200,
+      "body": {
+        "query": "jayanez/spec-torque",
+        "skills": [
+          {
+            "id": "jayanez/spec-torque/spec-review",
+            "source": "jayanez/spec-torque",
+            "skillId": "spec-review",
+            "name": "spec-review",
+            "installs": 3
+          }
+        ],
+        "count": 1
+      }
+    },
+    "github:repo": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/jayanez/spec-torque",
+      "status": 200,
+      "body": {
+        "full_name": "jayanez/spec-torque",
+        "stargazers_count": 2
+      }
+    }
+  }
+}

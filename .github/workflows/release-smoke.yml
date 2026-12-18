@@ -1,7 +1,8 @@
 name: release smoke
 # Installs a published version from the public channels, each in a disposable profile on ubuntu, with the
 # host clients pinned by qualify-mcp-routes.yml (Claude Code, Codex CLI, OpenCode) and qualify-vscode.yml
-# (VS Code). Called by post-release.yml before and after the forward-port to develop. Read-only: no secret.
+# (VS Code); Claude Code is installed by .github/actions/install-claude-code, which holds its one pin. Called by
+# post-release.yml before and after the forward-port to develop. Read-only: no secret.
 on:
   workflow_call:
     inputs:
@@ -19,7 +20,6 @@ on:
 permissions:
   contents: read
 env:
-  CLAUDE_VERSION: 2.1.311
   OPENCODE_VERSION: 2.1.4
   CODEX_VERSION: 0.170.0
   VSCODE_VERSION: 1.149.0
@@ -37,7 +37,7 @@ jobs:
       MARKETPLACE_REF: ${{ inputs.marketplace_ref }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        if: matrix.client == 'vscode'
+        if: matrix.client == 'vscode' || matrix.client == 'claude'
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -80,15 +80,20 @@ jobs:
             if (names.length !== 8) { console.error(`Expected 8 tools, got ${names.length}`); process.exit(1); }
           })();
           EOF
+      - id: claude-code
+        name: Install the pinned Claude Code
+        if: matrix.client == 'claude'
+        uses: ./.github/actions/install-claude-code
       - name: Claude Code marketplace install
         if: matrix.client == 'claude'
         shell: bash
+        env:
+          CLAUDE_VERSION: ${{ steps.claude-code.outputs.version }}
+          CLAUDE_EXECUTABLE: ${{ steps.claude-code.outputs.executable }}
         run: |
           set -euo pipefail
           profile="$(mktemp -d)"
-          npm pack --quiet --ignore-scripts --pack-destination "$profile" "@anthropic-ai/claude-code-linux-x64@$CLAUDE_VERSION" > /dev/null
-          tar -xzf "$profile"/*.tgz -C "$profile"
-          claude="$profile/package/claude"
+          claude="$CLAUDE_EXECUTABLE"
           export CLAUDE_CONFIG_DIR="$profile/config" DISABLE_AUTOUPDATER=1
           source=jayanez/spec-torque
           if [[ -n "$MARKETPLACE_REF" ]]; then source="https://github.com/jayanez/spec-torque.git#$MARKETPLACE_REF"; fi
@@ -140,8 +145,9 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
-          node scripts/download-vscode.mjs "$VSCODE_VERSION"
-          code="$(dirname "$VSCODE_EXECUTABLE")/bin/code"
+          # download-vscode.mjs exports VSCODE_EXECUTABLE through GITHUB_ENV, which only later steps see.
+          executable="$(node scripts/download-vscode.mjs "$VSCODE_VERSION" | tail -1)"
+          code="$(dirname "$executable")/bin/code"
           profile="$(mktemp -d)"
           dirs=(--user-data-dir "$profile/user-data" --extensions-dir "$profile/extensions")
           "$code" "${dirs[@]}" --install-extension "jayanez.spectorque@$VERSION"
