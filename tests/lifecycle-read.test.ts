@@ -75,11 +75,13 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   const criteriaField = 'Microsoft.VSTS.Common.AcceptanceCriteria';
   const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
   let revision = 7;
+  let effectiveActor = actor;
+  let effectiveArea: string = azure.area;
   let criteria = '<p>30 minutes</p>';
   const patches: boolean[] = [];
   const fetcher: typeof fetch = async (input, options) => {
     const url = new URL(String(input));
-    if (url.pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: actor } });
+    if (url.pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: effectiveActor } });
     if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
     if (options?.method === 'PATCH') {
       assert.equal(url.pathname, '/sandbox/' + projectId + '/_apis/wit/workitems/4');
@@ -93,7 +95,7 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
       return Response.json({ id: 4 });
     }
     return Response.json({ value: [{ id: 4, rev: revision, fields: {
-      'System.TeamProject': 'Lab', 'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story',
+      'System.TeamProject': 'Lab', 'System.AreaPath': effectiveArea, 'System.WorkItemType': 'User Story',
       'System.Title': 'Booking', 'System.State': 'New', [criteriaField]: criteria,
     } }] });
   };
@@ -103,11 +105,24 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   assert.ok(field.coverage === 'observed');
   const op = { target: { itemId: '4', fieldId: criteriaField, destination: 'external' as const },
     before: field.evidence, after: { ...field.evidence, original: '<p>60 minutes</p>' } };
+  const outside = { ...op, target: { ...op.target, itemId: '999' } };
+  assert.equal(await provider.capability(outside), 'unknown');
+  assert.equal(await provider.verify(outside), false);
+  await assert.rejects(provider.apply(outside), /Unsupported/);
+  assert.deepEqual(patches, []);
+  effectiveActor = '51186335-61ee-46a1-b5af-6f7a244add04';
+  await assert.rejects(provider.apply(op), /account changed/);
+  effectiveActor = actor;
+  effectiveArea = 'Lab\\OtherArea';
+  await assert.rejects(provider.apply(op), /source changed/);
+  effectiveArea = azure.area;
+  assert.deepEqual(patches, []);
   assert.equal(await provider.capability(op), 'direct');
   assert.equal(await provider.verify(op), false);
   await provider.apply(op);
   assert.equal(await provider.verify(op), true);
   assert.equal(await provider.capability(op), 'blocked');
+  await assert.rejects(provider.apply(op), /source changed/);
   assert.deepEqual(patches, [true, false]);
 });
 

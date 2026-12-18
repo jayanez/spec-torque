@@ -238,8 +238,10 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
   };
   const accountId = await identity();
   const projectId = snapshot.source.projectId;
+  const selectedIds = new Set(snapshot.items.map(item => item.id));
 
   async function observe(operation: ProviderFieldUpdate) {
+    if (!selectedIds.has(operation.target.itemId)) return undefined;
     const capture = await readLifecycleProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher);
     if (capture.source.projectId !== projectId || capture.scope !== snapshot.scope) return undefined;
     const field = capture.items.find(item => item.id === operation.target.itemId)?.fields
@@ -248,7 +250,7 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
   }
 
   const supported = (operation: ProviderFieldUpdate) =>
-    operation.target.destination === 'external' && numericId.safeParse(operation.target.itemId).success &&
+    selectedIds.has(operation.target.itemId) && operation.target.destination === 'external' && numericId.safeParse(operation.target.itemId).success &&
     operation.before.revision.kind === 'provider' &&
     (request.provider === 'azure-devops'
       ? operation.target.fieldId === azureCriteria && operation.before.format === 'html' && operation.after.format === 'html'
@@ -258,6 +260,12 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
     const revision = Number(operation.before.revision.value);
     if (!supported(operation) || !isAzure || !Number.isSafeInteger(revision) || revision <= 0 ||
         String(revision) !== operation.before.revision.value) throw new Error('Unsupported Azure criteria update.');
+    if (await identity() !== accountId) throw new Error('Lifecycle account changed before update.');
+    const current = await observe(operation);
+    if (!current || current.format !== operation.before.format || current.original !== operation.before.original ||
+        current.revision.kind !== operation.before.revision.kind || current.revision.value !== operation.before.revision.value) {
+      throw new Error('Lifecycle source changed before update.');
+    }
     const path = '/' + projectId + '/_apis/wit/workitems/' + operation.target.itemId + '?api-version=7.1';
     const result = await get(base + path + (validate ? '&validateOnly=true' : ''), [
       { op: 'test', path: '/rev', value: revision },
