@@ -27,7 +27,7 @@ test('snapshot reconciliation uses stable IDs and never infers retirement from o
   const fixture = (name: string) => readFileSync(new URL('../fixtures/lifecycle/' + name, import.meta.url), 'utf8');
   const profile = { ...parseSourceProfile(fixture('jira-profile.json')), mode: 'hybrid' as const };
   const base = { ...parseSourceSnapshot(fixture('jira-cloud-base.json')), mode: 'hybrid' as const };
-  const external = { ...parseSourceSnapshot(fixture('jira-cloud-en.json')), mode: 'hybrid' as const };
+  const external = parseSourceSnapshot(fixture('jira-cloud-en.json'));
   const report = reconcileSnapshots(profile, base, external, base);
   const booking = report.items.find(item => item.id === '10042');
   assert.equal(booking?.key, external.items.find(item => item.id === '10042')?.key);

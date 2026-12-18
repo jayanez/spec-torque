@@ -94,7 +94,9 @@ Markdown and plain text citations use the original field line. HTML citations in
 
 Use a hybrid source profile and three snapshots of the same provider, project and
 scope. Pass the snapshot of current local field values, the current provider
-snapshot and the last verified common snapshot. Values must use the same evidence
+snapshot and the last verified common snapshot. The local snapshot must use hybrid
+mode. A capture from `lifecycle-read` can serve as the provider snapshot. Values
+must use the same evidence
 format. The report compares original field values and includes the three capture
 revisions. It pairs items by stable ID even after their display keys change.
 

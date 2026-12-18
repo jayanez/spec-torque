@@ -53,7 +53,9 @@ function observe(field: LifecycleItemV1['fields'][number] | undefined): FieldObs
 export function reconcileSnapshots(profile: SourceProfileV1, local: SourceSnapshotV1,
   external: SourceSnapshotV1, base?: SourceSnapshotV1, retired?: { itemId: string; fieldId: string }) {
   if (profile.mode !== 'hybrid') throw new Error('Reconciliation requires a hybrid Lifecycle profile.');
-  for (const snapshot of [local, external, ...(base ? [base] : [])]) requireMatchingSource(snapshot, profile);
+  requireMatchingSource(local, profile);
+  requireMatchingSource(external, { ...profile, mode: external.mode });
+  if (base) requireMatchingSource(base, { ...profile, mode: base.mode });
   const localItems = new Map(local.items.map(item => [item.id, item]));
   const externalItems = new Map(external.items.map(item => [item.id, item]));
   const baseItems = new Map(base?.items.map(item => [item.id, item]));
