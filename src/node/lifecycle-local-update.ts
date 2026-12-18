@@ -39,7 +39,17 @@ export function localLifecycleUpdates(workspace: string) {
     },
     async verifyHash(operation: LocalUpdate, hash: string | undefined) {
       if (!hash || !/^[a-f0-9]{64}$/.test(hash) || !operation.target.localPath) return false;
-      return await contentHash(await readText(operation.target.localPath)) === hash;
+      if (operation.before.revision.kind !== 'sha256') return false;
+      const text = await readText(operation.target.localPath);
+      if (await contentHash(text) !== hash) return false;
+      const starts = [0];
+      for (const match of text.matchAll(/\r\n|\n|\r/g)) starts.push(match.index! + match[0].length);
+      const offset = starts[operation.before.firstLine - 1];
+      if (offset === undefined || text.slice(offset, offset + operation.after.original.length) !== operation.after.original) {
+        return false;
+      }
+      const reconstructed = text.slice(0, offset) + operation.before.original + text.slice(offset + operation.after.original.length);
+      return await contentHash(reconstructed) === operation.before.revision.value;
     },
     async apply(operation: LocalUpdate) {
       const value = expected.get(key(operation));

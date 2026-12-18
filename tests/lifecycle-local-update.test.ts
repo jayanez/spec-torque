@@ -47,10 +47,12 @@ test('a fresh local adapter verifies the recorded whole-file result after restar
   const adapter = localLifecycleUpdates(workspace);
   assert.equal(await adapter.capability(operation), 'direct');
   const hash = await adapter.verificationHash(operation);
+  assert.equal(await localLifecycleUpdates(workspace).verifyHash(operation, await contentHash(text)), false);
   await adapter.apply(operation);
   const restarted = localLifecycleUpdates(workspace);
   assert.equal(await restarted.verifyHash(operation, hash), true);
   assert.equal(await restarted.verifyHash(operation, undefined), false);
   await writeFile(file, text.replace('30', '60') + 'Unexpected change.');
   assert.equal(await restarted.verifyHash(operation, hash), false);
+  assert.equal(await restarted.verifyHash(operation, await contentHash(await readFile(file, 'utf8'))), false);
 });
