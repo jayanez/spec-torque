@@ -1,0 +1,143 @@
+# Installed Lifecycle CLI journey
+
+[Guía en español](lifecycle-sync.es.md)
+
+This journey exercises selected acceptance-criteria fields in a disposable Azure
+DevOps or Jira Cloud project. It uses an explicitly installed development package.
+Record its commit, archive checksum, product version and operator alias before
+starting. The full release qualification belongs to #308.
+
+## Install the reviewed candidate
+
+Obtain the development archive and its expected SHA-256 from the candidate's
+qualification record. Check the digest before installing. Use Node.js 22.20 or
+newer and a private directory outside the source checkout. Published 0.5.1 does
+not include these development commands.
+```sh
+umask 077
+candidate_archive=/absolute/path/to/reviewed/spectorque-0.5.1.tgz
+shasum -a 256 "$candidate_archive"
+npm install --prefix ./candidate --offline --ignore-scripts "$candidate_archive"
+export PATH="$PWD/candidate/node_modules/.bin:$PATH"
+spectorque --help
+```
+
+Keep this directory for the entire round trip: workspace identity is part of the
+approval. Do not mix captures or receipts from different candidate commits.
+
+## Select the connection
+
+Use Bash or Zsh in a new private working directory. Substitute your approved lab
+names and IDs. Keep credential values in your local credential environment.
+Azure accepts `SPECTORQUE_AZURE_ACCESS_TOKEN` or `AZURE_DEVOPS_PAT`. Jira uses
+`SPECTORQUE_JIRA_EMAIL` and `SPECTORQUE_JIRA_API_TOKEN`. Browser login and CLI
+authentication are separately verified.
+
+The Azure identity needs project visibility and permission to edit work items in
+the selected area; a PAT needs Work Items read/write scope for the chosen
+organization. Jira needs Browse projects, access to the selected issues and Edit
+issues, with the criteria field available for those stories. This connector uses
+a site API token without scopes; scoped tokens routed through
+`api.atlassian.com` are not supported. An HTTP authentication failure leaves the
+live read unverified. See the [Azure PAT documentation](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate)
+and [Jira edit metadata](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-editmeta-get).
+
+Choose Azure and its exact Area Path.
+```sh
+umask 077
+provider=azure-devops
+provider_args=(--tenant sandbox --project Lab --area 'Lab\Booking' --ids 4,5,6,7,8,9)
+story_keys=4,5
+```
+
+For Jira, replace that connection with the following values. The test helper
+expects the lab criteria field `customfield_10042`.
+```sh
+provider=jira-cloud
+provider_args=(--tenant sandbox --project LAB --criteria-field customfield_10042 --ids LAB-1,LAB-2,LAB-3,LAB-4,LAB-5,LAB-6)
+story_keys=LAB-1,LAB-2
+```
+
+## Read and prepare the change
+
+The first command returns the authenticated actor ID. Keep that value for the
+reviewed plan. Inspect both story fields and their original 30-minute wording
+and billing negation before preparing the desired capture.
+```sh
+spectorque lifecycle-read "$provider" "${provider_args[@]}" --account-id
+spectorque lifecycle-read "$provider" "${provider_args[@]}" > baseline.json
+spectorque lifecycle-snapshot baseline.json --json
+spectorque lifecycle-round-trip raise baseline.json "$story_keys" raise
+```
+
+The helper preserves the baseline and writes a hybrid desired snapshot and field
+profile under a new directory. It changes exactly one 30-minute value per selected
+story to 60 minutes. Offline inspection and preparation make local file reads.
+The explicit provider commands make authenticated requests.
+
+## Review and apply
+
+Replace the actor placeholder with the ID observed above. Review the terminal's
+account, workspace, source, field IDs, original values and execution modes. Type
+the displayed batch digest only after verifying the selected changes.
+```sh
+actor_id=REPLACE_WITH_OBSERVED_ACCOUNT_ID
+spectorque lifecycle-reconcile raise/desired.json baseline.json \
+  --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
+  "${provider_args[@]}" --apply
+spectorque lifecycle-read "$provider" "${provider_args[@]}" > observed.json
+spectorque lifecycle-snapshot observed.json --json
+```
+
+Azure validates its criteria patch and guards the write with the current work
+item revision. Jira checks field editability and pauses for the operator's manual
+edit. After that edit, press Enter to request independent readback. A verified
+receipt requires the reread field to match the approved resulting criteria. Keep blocked, uncertain and
+unverified results pending.
+
+Inspect the new capture and confirm the complete criteria, including the billing
+negation, before restoring. A 60-minute number alone is insufficient evidence.
+
+## Restore and verify
+
+The restoration is a separate reviewed batch bound to the newly observed
+revision. It accepts a field still at baseline or exactly at the proposed value.
+An unexpected intermediate value requires reconciliation.
+```sh
+spectorque lifecycle-round-trip restore baseline.json "$story_keys" restore observed.json
+spectorque lifecycle-reconcile restore/desired.json observed.json \
+  --profile restore/profile.json --base-snapshot observed.json --plan-for "$actor_id" \
+  "${provider_args[@]}" --apply
+spectorque lifecycle-read "$provider" "${provider_args[@]}" > restored.json
+spectorque lifecycle-snapshot restored.json --json
+```
+
+Compare each entire restored criteria field with its baseline. Record the eight
+real observations separately, four at 60 minutes and four restored to 30,
+with the evidence type, direct or assisted mode, actor alias, elapsed time,
+package checksum and receipt. Preserve missing observations.
+
+## Recover after interruption
+
+Keep the original captures, mapping, actor ID and selection for the interrupted
+batch. For the forward change, use the following command.
+```sh
+spectorque lifecycle-reconcile raise/desired.json baseline.json \
+  --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
+  "${provider_args[@]}" --recover
+```
+
+For an interrupted restoration, use its original restoration inputs instead.
+Recovery checks the existing receipt and independently reads started operations.
+It reports `complete: false` and exit code 2 while a selected operation remains
+unverified. Unstarted successors need a fresh reviewed plan. Execution and
+recovery share a per-batch marker. A marker from a terminated process requires
+operator inspection and confirmation that the executor has stopped before removal.
+
+Hybrid local writes require explicit local paths, field excerpts and whole-file
+hashes. One local field per file can be selected in a batch. Recovery proves the
+approved replacement against the complete original-file hash as well as the
+recorded result hash. Legacy receipts without the result hash remain uncertain.
+
+See [provider coverage and limits](lifecycle-provider-feasibility.md) and
+[planning and reconciliation](planning.md#reconcile-mapped-lifecycle-fields).

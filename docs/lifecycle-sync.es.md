@@ -1,0 +1,144 @@
+# Recorrido de la CLI Lifecycle instalada
+
+[English guide](lifecycle-sync.md)
+
+Este recorrido ejercita campos de criterios de aceptación seleccionados en un
+laboratorio de Azure DevOps o Jira Cloud. Usa un paquete de desarrollo instalado.
+Registra el commit, checksum del archivo, versión del producto y alias del
+operador antes de empezar. La cualificación completa pertenece a #308.
+
+## Instalar el candidato revisado
+
+Obtén el archivo de desarrollo y su SHA-256 esperado del registro de
+cualificación del candidato. Comprueba el digest antes de instalar. Usa Node.js
+22.20 o posterior y un directorio privado fuera del checkout. La versión 0.5.1
+publicada no incluye estos comandos de desarrollo.
+```sh
+umask 077
+candidate_archive=/absolute/path/to/reviewed/spectorque-0.5.1.tgz
+shasum -a 256 "$candidate_archive"
+npm install --prefix ./candidate --offline --ignore-scripts "$candidate_archive"
+export PATH="$PWD/candidate/node_modules/.bin:$PATH"
+spectorque --help
+```
+
+Conserva este directorio durante todo el ensayo: la identidad del workspace forma
+parte de la aprobación. Usa capturas y recibos del mismo commit del candidato.
+
+## Seleccionar la conexión
+
+Usa Bash o Zsh en un directorio de trabajo privado nuevo. Sustituye los nombres e
+IDs por los del laboratorio autorizado. Conserva los secretos en el entorno local
+de credenciales. Azure acepta `SPECTORQUE_AZURE_ACCESS_TOKEN` o
+`AZURE_DEVOPS_PAT`. Jira usa `SPECTORQUE_JIRA_EMAIL` y
+`SPECTORQUE_JIRA_API_TOKEN`. El inicio de sesión web y la autenticación de la CLI
+se verifican por separado.
+
+La identidad de Azure necesita acceso al proyecto y permiso para editar work items
+en el área seleccionada; el PAT necesita Work Items read/write para esa
+organización. Jira necesita Browse projects, acceso a las historias y Edit issues,
+con el campo de criterios disponible para esas historias. El conector usa un token
+de API del sitio sin ámbitos; no admite tokens con ámbitos mediante
+`api.atlassian.com`. Un fallo de autenticación deja la lectura real sin verificar.
+Consulta la [documentación del PAT de Azure](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate)
+y los [metadatos de edición de Jira](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-editmeta-get).
+
+Selecciona Azure con su Area Path exacto.
+```sh
+umask 077
+provider=azure-devops
+provider_args=(--tenant sandbox --project Lab --area 'Lab\Booking' --ids 4,5,6,7,8,9)
+story_keys=4,5
+```
+
+Para Jira, sustituye la conexión por estos valores. El comando de preparación
+espera el campo de laboratorio `customfield_10042`.
+```sh
+provider=jira-cloud
+provider_args=(--tenant sandbox --project LAB --criteria-field customfield_10042 --ids LAB-1,LAB-2,LAB-3,LAB-4,LAB-5,LAB-6)
+story_keys=LAB-1,LAB-2
+```
+
+## Leer y preparar el cambio
+
+El primer comando devuelve el ID del operador autenticado. Consérvalo para el
+plan. Comprueba los campos originales de las dos historias, la regla de 30 minutos
+y la prohibición de cobro antes de preparar la captura deseada.
+```sh
+spectorque lifecycle-read "$provider" "${provider_args[@]}" --account-id
+spectorque lifecycle-read "$provider" "${provider_args[@]}" > baseline.json
+spectorque lifecycle-snapshot baseline.json --json
+spectorque lifecycle-round-trip raise baseline.json "$story_keys" raise
+```
+
+El comando conserva la línea base y crea una captura híbrida deseada y un perfil
+de campos en un directorio nuevo. Cambia exactamente un valor de 30 a 60 minutos
+en cada historia. La inspección y la preparación offline leen archivos locales.
+Los comandos explícitos de proveedor realizan las peticiones autenticadas.
+
+## Revisar y aplicar
+
+Sustituye el marcador de operador por el ID observado. Revisa en la terminal la
+cuenta, workspace, origen, campos, valores originales y modos de ejecución.
+Introduce el digest mostrado solo después de comprobar el lote seleccionado.
+```sh
+actor_id=REPLACE_WITH_OBSERVED_ACCOUNT_ID
+spectorque lifecycle-reconcile raise/desired.json baseline.json \
+  --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
+  "${provider_args[@]}" --apply
+spectorque lifecycle-read "$provider" "${provider_args[@]}" > observed.json
+spectorque lifecycle-snapshot observed.json --json
+```
+
+Azure valida el parche y condiciona la escritura a la revisión del work item.
+Jira comprueba que el campo sea editable y espera a que el operador haga el cambio
+manual. Después pulsa Enter para pedir la relectura independiente. El recibo solo
+queda verificado cuando la relectura coincide con los criterios resultantes aprobados. Conserva como
+pendientes los resultados bloqueados, inciertos o sin verificar.
+
+Comprueba la captura nueva y los criterios completos, incluida la prohibición
+de cobro, antes de restaurar. El número 60 por sí solo resulta insuficiente.
+
+## Restaurar y verificar
+
+La restauración requiere otro lote aprobado ligado a la revisión recién leída.
+Acepta el campo en la línea base o exactamente en el valor propuesto.
+Un valor intermedio inesperado requiere reconciliación.
+```sh
+spectorque lifecycle-round-trip restore baseline.json "$story_keys" restore observed.json
+spectorque lifecycle-reconcile restore/desired.json observed.json \
+  --profile restore/profile.json --base-snapshot observed.json --plan-for "$actor_id" \
+  "${provider_args[@]}" --apply
+spectorque lifecycle-read "$provider" "${provider_args[@]}" > restored.json
+spectorque lifecycle-snapshot restored.json --json
+```
+
+Compara cada campo completo restaurado con su línea base. Registra las ocho
+observaciones reales por separado, cuatro a 60 minutos y cuatro restauradas a 30,
+con tipo de evidencia, modo directo o asistido, alias del operador, tiempo
+transcurrido, checksum del paquete y recibo. Conserva las observaciones faltantes.
+
+## Recuperar una interrupción
+
+Conserva las capturas, perfil, operador y selección originales del lote.
+Para recuperar el cambio a 60 minutos usa este comando.
+```sh
+spectorque lifecycle-reconcile raise/desired.json baseline.json \
+  --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
+  "${provider_args[@]}" --recover
+```
+
+Para una restauración interrumpida usa sus entradas originales de restauración.
+La recuperación comprueba el recibo y relee las operaciones iniciadas.
+Devuelve `complete: false` y código 2 mientras quede una operación sin verificar.
+Los sucesores sin iniciar necesitan un plan nuevo. Ejecución y recuperación
+comparten un bloqueo por lote. Un bloqueo de un proceso terminado requiere
+inspeccionar el registro y confirmar que el ejecutor se ha detenido antes de retirarlo.
+
+Las escrituras locales híbridas necesitan rutas, fragmentos y hashes del archivo
+completo explícitos. Cada lote admite un campo local por archivo. La recuperación
+contrasta el reemplazo aprobado con el hash del archivo original completo y con
+el hash del resultado registrado. Los recibos antiguos sin ese hash quedan inciertos.
+
+Consulta la [cobertura y límites de los proveedores](lifecycle-provider-feasibility.md)
+y la [reconciliación de campos](planning.md#reconcile-mapped-lifecycle-fields).
