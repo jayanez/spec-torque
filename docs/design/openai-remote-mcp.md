@@ -1,6 +1,6 @@
 # Hosted MCP server for the OpenAI plugin directory — draft
 
-**Status: draft, 2026-12-18. Nothing is built, deployed or submitted.** Open points are marked **[D-n]** and collected at the end.
+**Status: draft, 2026-12-18. The server, its protections, tests and bundle are implemented in this branch (`src/remote`, `integrations/remote`); nothing is deployed or submitted.** Open points are marked **[D-n]** and collected at the end.
 
 ## Why
 
