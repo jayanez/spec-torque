@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { makeRoundTrip } from '../scripts/qualify-lifecycle-round-trip.js';
+import { parseSourceSnapshot, snapshotJson } from '../src/core/lifecycle.js';
+import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
+
+for (const provider of ['azure-devops', 'jira-cloud']) {
+  for (const language of ['en', 'es']) {
+    test(provider + ' ' + language + ' prepares the exact 30-to-60 update and independent restoration', async () => {
+      const fixture = parseSourceSnapshot(readFileSync('fixtures/lifecycle/' + provider + '-' + language + '.json', 'utf8'));
+      const id = provider === 'azure-devops' ? '42' : '10042';
+      const baseline = parseSourceSnapshot(snapshotJson(fixture).replace(/60 (minutes|minutos)/g, '30 $1')
+        .replaceAll('customfield_10032', 'customfield_10042'));
+      const story = baseline.items.find(item => item.id === id)!;
+      const raised = await makeRoundTrip(baseline, [story.key!]);
+      const op = (await planFieldUpdates(raised.profile, raised.desired, baseline, baseline,
+        { workspace: '/lab', accountId: 'operator' })).operations[0];
+      assert.match(op.before.original, /30 (minutes|minutos)/);
+      assert.match(op.after.original, /60 (minutes|minutos)/);
+      const after = structuredClone(baseline);
+      const field = after.items.find(item => item.id === id)!.fields.find(entry => entry.id === op.target.fieldId)!;
+      assert.ok(field.coverage === 'observed');
+      field.evidence = { ...op.after, revision: { kind: 'provider', value: 'next' } };
+      const restore = await makeRoundTrip(baseline, [story.key!], after);
+      const recovery = (await planFieldUpdates(restore.profile, restore.desired, after, after,
+        { workspace: '/lab', accountId: 'operator' })).operations[0];
+      assert.equal(recovery.after.original, op.before.original);
+      assert.equal(recovery.before.revision.value, 'next');
+      await assert.rejects(makeRoundTrip(baseline, [story.key!], {
+        ...after, scope: 'different',
+      }), /profile-scope-mismatch/);
+      field.evidence.original = op.after.original.replace('60 ', '90 ');
+      await assert.rejects(makeRoundTrip(baseline, [story.key!], after), /differs from both/);
+    });
+  }
+}

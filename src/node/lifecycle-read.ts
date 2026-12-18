@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { parseSourceSnapshot, snapshotJson, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import type { Language } from '../core/types.js';
@@ -289,7 +290,11 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
     async verify(operation: ProviderFieldUpdate) {
       if (await identity() !== accountId) return false;
       const actual = await observe(operation);
-      return actual?.format === operation.after.format && actual.original === operation.after.original;
+      if (actual?.format !== operation.after.format) return false;
+      if (actual.original === operation.after.original) return true;
+      if (actual.format !== 'adf-json') return false;
+      try { return isDeepStrictEqual(JSON.parse(actual.original), JSON.parse(operation.after.original)); }
+      catch { return false; }
     },
   };
 }
