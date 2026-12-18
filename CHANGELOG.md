@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.2 — Unreleased
+## 0.5.2 — 2026-12-18
 
 Product version 0.5.2, engine 0.1.37, rubric `epic-heuristic-2`. Maintenance release: the local engine, its findings and the packages behave as in 0.5.1 (the engine only evaluates seven catalog patterns faster, with identical output). Highlights: a directory-artifacts pipeline, a privacy disclosure for the Claude plugin and an optional hosted MCP server.
 
