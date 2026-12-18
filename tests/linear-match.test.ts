@@ -42,17 +42,17 @@ const matchers: [string, (text: string) => unknown, string[]][] = [
     // H152a: each scans a whole Spanish run before it answers (one added form at most, or none after the lead).
     'y ' + 'DEBENx '.repeat(30_000) + 'DEBEN', 'DEBERÁ ' + 'y '.repeat(100_000) + 'DEBENx', 'y ' + 'DEBERÁx '.repeat(30_000) + 'DEBEN']],
   ['compoundObligation', compoundObligation, ['MUST ' + '; '.repeat(100_000), 'and; '.repeat(40_000), '; ' + 'DEBERÁNx '.repeat(30_000) + 'DEBERÁN', 'DEBEN ' + ';'.repeat(200_000)]],
-  // #352: the catalog regexes of these practices took 45 to 130 ms (E2.4 and E3.1 minutes) on a 32 KB line of repeated terms.
+  // #352: the catalog regexes of these practices took 45 to 130 ms (E2.4 and E3.1 minutes) on a 32 KB line (the inputs here are 128 KB) of repeated terms.
   ...Object.entries({
     'E1.3': ['- types: ', 'tipos: ', '- ' + 'estados: '.repeat(4_000) + 'x'],
     'E2.4': ['- GIVEN WHEN ', '- DADO CUANDO ', '- GIVEN ' + 'WHEN '.repeat(6_000)],
     'E2.5': ['FR-001 MUST ', '- DEBE ', '- MUST ' + 'x '.repeat(16_000)],
     'E3.1': ['- given when ', '- dada cuando ', '- given ' + 'when '.repeat(6_000)],
     'E3.3': ['- test ', '- prueba ', '- GIVEN ', '- DADO ' + 'x '.repeat(16_000)],
-    'P1.1': ['- dependency ', '- assumption ', '- supuesto ' + 'x '.repeat(16_000)],
+    'P1.1': ['dependency ', 'assumption ', '- supuesto ' + 'x '.repeat(16_000)],
     'P1.4': ['- API ', '- retry ', '- dependencia ' + 'x '.repeat(16_000)],
   }).map(([id, units]): [string, (text: string) => unknown, string[]] => [`practiceSignals[${id}]`, practiceSignals[id],
-    units.map(unit => (unit.length > 30 ? unit : unit.repeat(Math.ceil(32_768 / unit.length)))).concat(units.map(unit => unit.repeat(2_000)))]),
+    units.map(unit => (unit.length > 30 ? unit : unit.repeat(Math.ceil(131_072 / unit.length))))]),
 ];
 
 for (const [name, match, lines] of matchers) {

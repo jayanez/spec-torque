@@ -460,12 +460,13 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     // never requirements or decisions, but count like any context document.
     const relevant = lines.filter(l => def.roles.includes(l.artifact.role) && (l.scope !== 'validation' || def.id === 'E3.2'));
     const special = evaluateSpecial(def.id, relevant, requirements, references, trace);
+    const signal = practiceSignals[def.id] ?? ((text: string) => Boolean(def.pattern?.test(text)));
     const hits = special?.hits ?? relevant.filter((l, i) => {
       // H188 (#188): a decision line is evidence of clarification management whatever its wording, and of no other practice.
       const clarification = ['E1.1', 'P2.5'].includes(def.id);
       if (l.decision && !clarification) return false;
       // The length check comes first so that a blank line skips the pattern (#352); both conditions are pure.
-      if (l.text.trim().length < 4 || !(l.decision || (practiceSignals[def.id] ?? ((text: string) => def.pattern?.test(text)))(l.text))) return false;
+      if (l.text.trim().length < 4 || !(l.decision || signal(l.text))) return false;
       if (l.text.includes('[NEEDS CLARIFICATION:') && !clarification) return false;
       // A decision line that merely starts with `#` (`#42 who owns billing?`) is content, not a heading.
       const isHeading = (n: Line) => n.decision ? n.heading : /^\s*#/.test(n.text);

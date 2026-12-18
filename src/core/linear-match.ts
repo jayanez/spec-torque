@@ -156,7 +156,6 @@ function inOrder(text: string, from: number, to: number, first: Term, ...rest: [
 const anywhere = (text: string, first: Term, ...rest: [gap: 0 | 1, term: Term][]) =>
   text.split(lineBreak).some(segment => inOrder(segment, 0, segment.length, first, ...rest));
 
-/** `.+` after the mark: one more character on the segment. */
 /** The `.+` that ends P1.1: one character after the mark, on the same segment. */
 const anyCharacter = term('.');
 const e13 = /glossary|glosario|allowed values|valores permitidos|(?:means|significa):/i;
