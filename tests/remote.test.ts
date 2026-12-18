@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRemoteHandler, MAX_BODY_BYTES, type RemoteEnv } from '../src/remote/server.js';
 import worker from '../src/remote/worker.js';
+import { readPlanning } from '../src/node/planning.js';
 
 // The same handler a Cloudflare Worker runs, driven here by Node with plain Request objects: the portability guard of the design.
 const handle = createRemoteHandler();
@@ -18,9 +19,9 @@ async function rpc(body: unknown, env: RemoteEnv = {}): Promise<any> {
 const init = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } };
 const tool = async (name: string, args: unknown) => (await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } })).result;
 const documents = async () => Promise.all(['spec', 'plan', 'tasks'].map(async name => ({ path: `specs/booking/${name}.md`, content: await readFile(`fixtures/en-complete/specs/booking/${name}.md`, 'utf8') })));
-const REMOTE_TOOLS = ['analyze_specs', 'create_specs', 'export_report', 'propose_refinement', 'refinement_context'];
+const REMOTE_TOOLS = ['analyze_specs', 'create_specs', 'export_report', 'propose_refinement', 'refinement_context', 'spectorque_status', 'verify_changes'];
 
-test('initialize and tools/list name the five read-only tools', async () => {
+test('initialize and tools/list name the seven read-only tools', async () => {
   const started = await rpc(init);
   assert.equal(started.result.serverInfo.name, 'spectorque');
   const { result } = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
@@ -45,6 +46,46 @@ test('each tool answers on the fixture documents', async () => {
   const drafted = await tool('create_specs', { name: 'Booking', purpose: 'Let guests book rooms.', actors: 'Guest', behavior: ['A guest books a room'], success: 'A booking is confirmed', exclusions: 'Payments', dependencies: 'None', failures: 'No room is free', privacy: 'No personal data is stored', language: 'en' });
   assert.ok(!drafted.isError);
   assert.ok(drafted.structuredContent.result.length >= 3);
+});
+test('verify_changes compares two supplied sets and spectorque_status reads status and roadmap', async () => {
+  const head = { name: 'booking', artifacts: await documents() };
+  const base = { name: 'booking', artifacts: head.artifacts.map(a => ({ ...a, content: a.content.replace(/\bMUST\b/u, 'SHOULD') })) };
+  const verified = await tool('verify_changes', { base, head });
+  assert.ok(!verified.isError, JSON.stringify(verified));
+  const report = verified.structuredContent.result;
+  assert.equal(report.schemaVersion, '1.0');
+  assert.equal(report.scope.mode, 'all');
+  assert.ok(report.lines.total > 0 && report.lines.changed > 0);
+  for (const key of ['definitions', 'checks', 'outOfScope', 'findings', 'limit']) assert.ok(key in report, key);
+  const same = (await tool('verify_changes', { base: head, head })).structuredContent.result;
+  assert.equal(same.lines.changed, 0);
+  for (const view of ['status', 'roadmap']) {
+    const status = await tool('spectorque_status', { set: head, view });
+    assert.ok(!status.isError, JSON.stringify(status));
+    assert.equal(status.structuredContent.result.view, view);
+    assert.ok(Array.isArray(status.structuredContent.result.units));
+  }
+  assert.equal((await tool('spectorque_status', { set: head })).structuredContent.result.view, 'status');
+});
+test('spectorque_status returns the report the local tool prints for the same documents', async () => {
+  const set = { name: 'booking', artifacts: await documents() };
+  for (const view of ['status', 'roadmap'] as const) assert.deepEqual((await tool('spectorque_status', { set, view })).structuredContent.result, JSON.parse(JSON.stringify(await readPlanning('fixtures/en-complete', view))), view);
+});
+test('spectorque_status refuses impact and changed as local only, and both tools validate their input', async () => {
+  const set = { name: 'booking', artifacts: await documents() };
+  for (const args of [{ set, view: 'impact' }, { set, view: 'impact', base: 'main' }, { set, changed: true }, { set, base: 'main' }]) {
+    const refused = await tool('spectorque_status', args);
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /local only/u);
+  }
+  assert.equal((await tool('spectorque_status', { set, view: 'nope' })).isError, true);
+  assert.equal((await tool('spectorque_status', {})).isError, true);
+  assert.equal((await tool('verify_changes', { base: set })).isError, true);
+  assert.equal((await tool('verify_changes', { base: set, head: { name: 'x', artifacts: 'text' } })).isError, true);
+  const { result } = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+  const by = (name: string) => result.tools.find((t: { name: string }) => t.name === name).inputSchema;
+  assert.deepEqual([...by('verify_changes').required].sort(), ['base', 'head']);
+  assert.ok(by('spectorque_status').required.includes('set'));
 });
 test('refusals come back as tool errors, not as faults', async () => {
   assert.equal((await tool('refinement_context', { content: 'one line', line: 9 })).isError, true);
@@ -136,6 +177,8 @@ test('a call writes nothing to the console', async t => {
   await tool('analyze_specs', { set: { name: 'secret-name', artifacts: 'SECRET-CONTENT' } });
   await tool('refinement_context', { content: 'SECRET-CONTENT', line: 99 });
   assert.equal((await call('SECRET-CONTENT'.padEnd(MAX_BODY_BYTES + 1, ' '))).status, 413);
+  await tool('verify_changes', { base: 'SECRET-CONTENT', head: 'SECRET-CONTENT' });
+  await tool('spectorque_status', { set: { name: 'secret-name', artifacts: [{ path: 'specs/a/tasks.md', content: '- [ ] T001 SECRET-CONTENT' }] }, view: 'impact' });
   await tool('analyze_specs', { set: { name: 'secret-name', artifacts: [{ path: 'a.md', content: 'FR-001: SECRET-CONTENT MUST work.' }] } });
   assert.deepEqual(seen, []);
 });
