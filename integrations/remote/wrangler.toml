@@ -4,7 +4,7 @@
 #   Record the deployed commit (git rev-parse HEAD) and the wrangler version with the deployment.
 #   npx wrangler secret put OPENAI_APPS_CHALLENGE --config integrations/remote/wrangler.toml
 # The hostname in [vars] must match the custom domain in [[routes]]; the server refuses any other Host. spectorque.dev is a Cloudflare zone on the owner's account.
-# See docs/design/openai-remote-mcp.md and the "Hosted MCP server (optional)" section of docs/privacy.md.
+# See docs/design/hosted-mcp.md and the "Hosted MCP server (optional)" section of docs/privacy.md.
 name = "spectorque-mcp"
 main = "../../artifacts/remote/worker.js"
 compatibility_date = "2026-12-01"

@@ -1,8 +1,12 @@
-# Hosted MCP server for the OpenAI plugin directory — draft
+# Hosted MCP server for any MCP client — draft
 
 **Status: draft, 2026-12-18. The server, its protections, tests and bundle are implemented in this branch (`src/remote`, `integrations/remote`); nothing is deployed or submitted.** Open points are marked **[D-n]** and collected at the end.
 
+**Audience (owner decision 2026-12-18, #359).** The server is for any MCP client that can call a remote streamable-HTTP server, not for one vendor. The OpenAI plugin directory and the Anthropic directory (Claude) are two distribution targets of the same server, with the same URL and tools; ChatGPT and Claude.ai both call from their own servers. Only the submission details differ. The rest of this note was written while OpenAI was the first target and keeps that history in its decision log.
+
 ## Why
+
+The first target was OpenAI:
 
 On 2026-12-18 the OpenAI plugin portal refused the 0.5.1 skills ZIP: "Skills-only plugins are not accepted. We are not accepting more skills-only submissions at this time." The ZIP passed every local check ([directory candidates](../directory-candidates.md)). OpenAI's plugin documentation, read the same day, gives two ways for a plugin to be more than skills:
 
@@ -38,10 +42,10 @@ The engine already runs without Node: `src/core` imports no `node:*` module, git
 ## Protections
 
 - A byte limit of 32 KB on each request, below the engine's existing bounds.
-- Origin and Host validation in front of the handler (the SDK does neither): any request carrying an `Origin` header is refused (ChatGPT calls server to server and sends none; browsers cannot complete a call anyway: no CORS, `OPTIONS` is refused), and `Host` must match the pinned hostname.
+- Origin and Host validation in front of the handler (the SDK does neither): any request carrying an `Origin` header is refused (hosted assistants such as ChatGPT and Claude.ai call server to server and send none; browsers cannot complete a call anyway: no CORS, `OPTIONS` is refused). Decision for now (#359a): the server is for server-to-server clients only; no CORS allowlist is offered, and browser-based MCP clients are not supported, and `Host` must match the pinned hostname.
 - Worker invocation logs off (`invocation_logs = false`); the code logs no tool arguments or results. Nothing is stored.
 - The domain-verification token served by the Worker itself at `/.well-known/openai-apps-challenge`, answering 200 with no redirect, and Cloudflare's bot protection checked so it does not challenge ChatGPT on `/mcp` or `.well-known`.
-- Cloudflare rate limiting on `/mcp`: a deploy-time step in the Cloudflare dashboard, not part of this repository (to verify on the paid plan).
+- Zone protections on `spectorque.dev` (#361), before the Worker and configured in the Cloudflare dashboard, not in this repository: WAF rules that block anything other than `POST /mcp` and the domain-verification path and any request with an `Origin` header, and a per-IP rate limit on `/mcp` (10 requests per 10 s, verified bots exempt). The in-Worker Rate Limiting binding is not added (#353): a request it blocks has already run the Worker and counts against the daily quota, and its counters are per location, so it would add no quota protection beyond the zone rule. It stays an optional defence in depth for later.
 - `subscriptions/listen` is refused before the SDK handler (a batch holding one is refused whole, one error per request with an id), and `maxSubscriptions` is 0: the server is stateless and holds no streams.
 
 ## Measured CPU on workerd
@@ -74,11 +78,13 @@ Stable HTTPS URL, typically ending in `/mcp`; domain verification; justified too
 4. Privacy and architecture docs.
 5. Before any OpenAI submission (blocking):
    - (a) the engine bound is done for the backtracking rules (#363); the linear per-line cost on many short lines remains (about 20 to 40 ms at 32 KB), so either reduce it or confirm the `[limits] cpu_ms` cap on the plan in use (a documented key for the Standard usage model, not set in `wrangler.toml` while on the free plan);
-   - (b) configure Cloudflare rate limiting on `/mcp` in the dashboard, and note that Workers metrics (requests, errors, CPU) stay visible with logs off.
-6. Deployment (owner's account) and an end-to-end test in ChatGPT developer mode.
-7. New plugin ZIP with `mcp.json`, the skills and the hosted-tool wording, verified, then the owner's upload.
+   - (b) the zone rate limit and WAF rules on `/mcp` are applied (#361); Workers metrics (requests, errors, CPU) stay visible with logs off.
+6. Deployment from a release tag with the workflow above (owner's account), and an end-to-end test in ChatGPT developer mode and in Claude.
+7. New plugin ZIP with `mcp.json`, the skills and the hosted-tool wording, verified, then the owner's upload; the Anthropic directory submission uses the same server URL.
 
 ## Open points
+
+- **[D-0] Decided 2026-12-18 (#359):** the server is for any MCP client, with OpenAI and Anthropic as two distribution targets. Browser clients are not supported for now (server-to-server only).
 
 - **[D-1] Decided 2026-12-18:** no constitutional amendment.
 - **[D-2] Decided 2026-12-18, revised the same day:** the server is served at `https://mcp.spectorque.dev/mcp`, a custom domain on the project's own zone `spectorque.dev` (registered by the owner in Cloudflare Registrar), with `workers_dev = false`. First choice was `*.workers.dev`; an adversarial and a counterfactual review of the plan reversed it before any URL was published: a published MCP URL cannot change without OpenAI support and Anthropic's server URL is not self-editable, a domain the project owns makes a later host move a DNS change, and the zone allows a rate-limiting rule before the Worker, which the in-Worker binding cannot provide (#361).
