@@ -119,3 +119,13 @@ until the provider capability has been checked.
 Use one `--select-operation <id>` argument per operation to preview a selection
 from the plan. The selection includes its own digest and requires every
 predecessor of a selected operation.
+
+For a live acceptance-criteria update, obtain the stable actor ID with
+`lifecycle-read --account-id` and the same provider arguments. Add `--apply`,
+`--tenant`, `--project`, `--ids` and either `--area` or `--criteria-field` to the
+reconciliation plan command. The terminal shows the exact checked plan and asks
+for its batch digest. Azure validates the update and guards the write with the
+work item revision. Jira checks field editability and waits for the operator's
+manual edit. Both reread the target independently and record the outcome in
+the private Lifecycle receipt directory. For a compensation, use a fresh
+capture and approve a separate batch.
