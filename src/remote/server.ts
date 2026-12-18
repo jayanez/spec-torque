@@ -13,7 +13,7 @@ const CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
 export interface RemoteEnv {
   /** The domain-verification token OpenAI gives the publisher; served at CHALLENGE_PATH. */
   OPENAI_APPS_CHALLENGE?: string;
-  /** When set, the only hostname the server answers to (no port), for example `spectorque.example.workers.dev`. */
+  /** When set, the only hostname the server answers to (no port), for example `mcp.spectorque.dev`. */
   SPECTORQUE_HOSTNAME?: string;
 }
 
