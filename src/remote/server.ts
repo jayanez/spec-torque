@@ -6,10 +6,8 @@ import { createRemoteServer } from './tools.js';
 
 /** The largest request body the hosted server reads. Bigger document sets belong to the local installation. */
 export const MAX_BODY_BYTES = 32 * 1024;
-export const MCP_PATH = '/mcp';
-export const CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
-/** Browser origins accepted besides the ones in SPECTORQUE_ALLOWED_ORIGINS. Server-to-server calls (ChatGPT) carry no Origin at all. */
-export const DEFAULT_ALLOWED_ORIGINS: readonly string[] = ['https://chatgpt.com', 'https://chat.openai.com'];
+const MCP_PATH = '/mcp';
+const CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
 
 /** Worker bindings (variables and secrets). All optional. */
 export interface RemoteEnv {
@@ -17,8 +15,6 @@ export interface RemoteEnv {
   OPENAI_APPS_CHALLENGE?: string;
   /** When set, the only hostname the server answers to (no port), for example `spectorque.example.workers.dev`. */
   SPECTORQUE_HOSTNAME?: string;
-  /** Comma-separated extra browser origins. */
-  SPECTORQUE_ALLOWED_ORIGINS?: string;
 }
 
 const limitMessage = `The request is larger than the ${MAX_BODY_BYTES / 1024} KB limit of the hosted SpecTorque server (${MAX_BODY_BYTES} bytes). Send fewer or shorter documents, or install SpecTorque locally (https://github.com/jayanez/spec-torque) to analyze larger sets.`;
@@ -48,31 +44,38 @@ async function boundedBody(request: Request, limit: number): Promise<Uint8Array<
   return body;
 }
 
-/** The id of a `subscriptions/listen` request in the buffered body (JSON-RPC method or `Mcp-Method` header), or undefined when there is none. The hosted server is stateless and has nothing to subscribe to. */
-function listenRequest(headers: Headers, body: Uint8Array): { id: unknown } | undefined {
+const LISTEN = 'subscriptions/listen';
+const methodOf = (message: unknown) => (message && typeof message === 'object' ? (message as { method?: unknown }).method : undefined);
+const idOf = (message: unknown) => (message && typeof message === 'object' ? (message as { id?: unknown }).id : undefined);
+
+/** The answer to a body that asks for `subscriptions/listen` (JSON-RPC method or `Mcp-Method` header), or undefined when it does not. The hosted server is stateless and has nothing to subscribe to. A batch holding one is refused whole, with one error per request that has an id. */
+function listenRefusal(headers: Headers, body: Uint8Array): Response | undefined {
   let parsed: unknown;
   try { parsed = JSON.parse(new TextDecoder().decode(body)); } catch { parsed = undefined; }
-  const messages = Array.isArray(parsed) ? parsed : [parsed];
-  const found = messages.find(message => message && typeof message === 'object' && (message as { method?: unknown }).method === 'subscriptions/listen') as { id?: unknown } | undefined;
-  if (found) return { id: found.id ?? null };
-  return headers.get('mcp-method')?.trim() === 'subscriptions/listen' ? { id: null } : undefined;
+  const listenError = (id: unknown) => ({ jsonrpc: '2.0', error: { code: -32601, message: 'subscriptions/listen is not supported: the hosted server is stateless and keeps no streams.' }, id });
+  if (Array.isArray(parsed)) {
+    if (!parsed.some(message => methodOf(message) === LISTEN)) return undefined;
+    const errors = parsed.filter(message => idOf(message) !== undefined).map(message => methodOf(message) === LISTEN ? listenError(idOf(message))
+      : { jsonrpc: '2.0', error: { code: -32600, message: `Batch refused: it contains ${LISTEN}, which this server does not support` }, id: idOf(message) });
+    return Response.json(errors, { status: 200 });
+  }
+  if (methodOf(parsed) === LISTEN) return Response.json(listenError(idOf(parsed) ?? null), { status: 200 });
+  return headers.get('mcp-method')?.trim() === LISTEN ? Response.json(listenError(null), { status: 200 }) : undefined;
 }
 
 const hostnameOf = (host: string) => host.toLowerCase().replace(/:\d+$/u, '');
 
-/** Origin and Host checks, run before the handler (the SDK does neither). A refusal, or null when the request may go on. */
-export function checkOriginAndHost(request: Request, env: RemoteEnv): Response | null {
+/** Origin and Host checks, run before the handler (the SDK does neither). A refusal, or null when the request may go on. Server-to-server callers (ChatGPT) send no Origin; browsers cannot complete a call here anyway (no CORS, OPTIONS is refused), so any Origin is refused. */
+function checkOriginAndHost(request: Request, env: RemoteEnv): Response | null {
   const expected = env.SPECTORQUE_HOSTNAME?.trim();
   if (expected && hostnameOf(request.headers.get('host') ?? new URL(request.url).host) !== hostnameOf(expected)) return refuse(403, -32000, 'Forbidden: unexpected Host.');
-  const origin = request.headers.get('origin');
-  if (origin === null) return null;
-  const allowed = [...DEFAULT_ALLOWED_ORIGINS, ...(env.SPECTORQUE_ALLOWED_ORIGINS ?? '').split(',').map(value => value.trim()).filter(Boolean)];
-  return allowed.includes(origin) ? null : refuse(403, -32000, 'Forbidden: origin not allowed.');
+  return request.headers.has('origin') ? refuse(403, -32000, 'Forbidden: requests from web browsers are not accepted.') : null;
 }
 
 /** The hosted server's `fetch`. `serve` is the SDK handler (stateless, one fresh server per request). */
 export function createRemoteHandler(): (request: Request, env?: RemoteEnv) => Promise<Response> {
   // Destructured and renamed: this module only serves requests, and the privacy-surface rule treats any call of the global request function as outbound.
+  // maxRequestBodySize and maxSubscriptions: 0 are defence in depth behind the body and subscriptions/listen checks above and below.
   const { fetch: serve } = createMcpHandler(createRemoteServer, { maxRequestBodySize: MAX_BODY_BYTES, maxSubscriptions: 0 });
   return async (request, env = {}) => {
     const url = new URL(request.url);
@@ -87,8 +90,8 @@ export function createRemoteHandler(): (request: Request, env?: RemoteEnv) => Pr
     if (request.method !== 'POST') return serve(request); // The SDK answers GET and DELETE (no sessions here) with its own 405.
     const body = await boundedBody(request, MAX_BODY_BYTES);
     if (!body) return refuse(413, -32000, limitMessage);
-    const listen = listenRequest(request.headers, body);
-    if (listen) return Response.json({ jsonrpc: '2.0', error: { code: -32601, message: 'subscriptions/listen is not supported: the hosted server is stateless and keeps no streams.' }, id: listen.id }, { status: 200 });
+    const refused = listenRefusal(request.headers, body);
+    if (refused) return refused;
     // The consumed body is handed over again as bytes; headers, URL and abort signal are the caller's.
     return serve(new Request(request.url, { method: 'POST', headers: request.headers, body, signal: request.signal }));
   };

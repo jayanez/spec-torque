@@ -23,4 +23,3 @@ invocation_logs = false
 # Required: the server answers only to its own hostname (no port).
 [vars]
 SPECTORQUE_HOSTNAME = "spectorque-mcp.spectorque.workers.dev"
-# SPECTORQUE_ALLOWED_ORIGINS = ""   # extra browser origins, comma-separated; ChatGPT calls without an Origin header

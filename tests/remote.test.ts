@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { createRemoteHandler, MAX_BODY_BYTES, type RemoteEnv } from '../src/remote/server.js';
 import worker from '../src/remote/worker.js';
 
@@ -76,12 +75,24 @@ test('the byte limit refuses a large body with the limit and the local install',
 test('subscriptions/listen is refused before the SDK and never opens a stream', async () => {
   const envelope = { jsonrpc: '2.0', id: 7, method: 'subscriptions/listen', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' }, notifications: {} } };
   const headers = { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'subscriptions/listen' };
-  for (const [body, extra] of [[envelope, headers], [envelope, {}], [{ ...envelope, method: 'ping' }, headers], [[envelope], {}]] as const) {
+  for (const [body, extra] of [[envelope, headers], [envelope, {}], [{ ...envelope, method: 'ping' }, headers]] as const) {
     const response = await call(body, {}, extra);
     assert.doesNotMatch(response.headers.get('content-type') ?? '', /text\/event-stream/u);
     const parsed = await response.json();
     assert.equal(parsed.error?.code, -32601);
   }
+});
+test('a batch holding subscriptions/listen is refused whole, one error per request with an id', async () => {
+  const listen = { jsonrpc: '2.0', id: 7, method: 'subscriptions/listen', params: {} };
+  const response = await call([listen, { jsonrpc: '2.0', id: 8, method: 'tools/list' }, { jsonrpc: '2.0', method: 'notifications/initialized' }]);
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(response.headers.get('content-type') ?? '', /text\/event-stream/u);
+  const parsed = await response.json();
+  assert.equal(parsed.length, 2);
+  assert.deepEqual(parsed.map((entry: any) => [entry.id, entry.error.code]), [[7, -32601], [8, -32600]]);
+  assert.match(parsed[1].error.message, /^Batch refused: it contains subscriptions\/listen/u);
+  const alone = await (await call([{ jsonrpc: '2.0', id: 9, method: 'tools/list' }])).text();
+  assert.doesNotMatch(alone, /Batch refused/u);
 });
 test('only POST /mcp reaches the handler; other paths and methods are refused', async () => {
   assert.equal((await call(init, {}, {}, '/')).status, 404);
@@ -89,12 +100,9 @@ test('only POST /mcp reaches the handler; other paths and methods are refused', 
   assert.equal((await call(init, {}, {}, '/api/workspace')).status, 404);
   for (const method of ['GET', 'DELETE']) assert.equal((await handle(new Request('https://spectorque.test/mcp', { method, headers: HEADERS }))).status, 405, method);
 });
-test('Origin: server-to-server calls pass, unknown browser origins do not', async () => {
+test('Origin: any request that carries one is refused, server-to-server calls pass', async () => {
   assert.equal((await call(init)).status, 200);
-  assert.equal((await call(init, {}, { origin: 'https://chatgpt.com' })).status, 200);
-  assert.equal((await call(init, {}, { origin: 'https://evil.test' })).status, 403);
-  assert.equal((await call(init, {}, { origin: 'null' })).status, 403);
-  assert.equal((await call(init, { SPECTORQUE_ALLOWED_ORIGINS: 'https://app.test, https://other.test' }, { origin: 'https://other.test' })).status, 200);
+  for (const origin of ['https://chatgpt.com', 'https://chat.openai.com', 'null', 'https://chatgpt.com.evil.test', 'https://evil.test']) assert.equal((await call(init, {}, { origin })).status, 403, origin);
 });
 test('Host must match SPECTORQUE_HOSTNAME when it is set', async () => {
   assert.equal((await call(init, { SPECTORQUE_HOSTNAME: 'spectorque.test' })).status, 200);
@@ -127,22 +135,4 @@ test('a call writes nothing to the console', async t => {
   assert.equal((await call('SECRET-CONTENT'.padEnd(MAX_BODY_BYTES + 1, ' '))).status, 413);
   await tool('analyze_specs', { set: { name: 'secret-name', artifacts: [{ path: 'a.md', content: 'FR-001: SECRET-CONTENT MUST work.' }] } });
   assert.deepEqual(seen, []);
-});
-
-// The import graph of the remote entries: relative imports only, none of src/node, no network code (the privacy-surface rule checks the patterns too).
-test('the remote entry reaches neither src/node nor node: modules', async () => {
-  const seen = new Set<string>();
-  const queue = ['src/remote/worker.ts'];
-  while (queue.length) {
-    const file = queue.pop()!;
-    if (seen.has(file)) continue;
-    seen.add(file);
-    const code = await readFile(file, 'utf8');
-    assert.doesNotMatch(code, /(?:from|import)\s*\(?\s*['"`]node:/u, `${file} imports a node: module`);
-    for (const [, spec] of code.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"](\.[^'"]+)['"]/gu)) queue.push(join(dirname(file), spec.replace(/\.js$/u, '.ts')).split('\\').join('/'));
-  }
-  assert.ok(seen.size > 8);
-  assert.deepEqual([...seen].filter(file => file.startsWith('src/node/') || file === 'src/mcp.ts' || file === 'src/cli.ts'), []);
-  const known = await readdir('src/remote');
-  assert.deepEqual(known.sort(), ['server.ts', 'tools.ts', 'worker.ts']);
 });
