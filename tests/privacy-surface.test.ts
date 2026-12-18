@@ -132,6 +132,7 @@ test('the MCP server source reaches no network code', async () => {
 // reach, may use no outbound network code, no child process and nothing from src/node (which holds the file system, git and the providers).
 test('the hosted MCP entry reaches no network code, child process or src/node', async () => {
   const seen = new Set<string>();
+  const packages = new Set<string>();
   const queue = ['src/remote/worker.ts', 'src/remote/server.ts'];
   while (queue.length) {
     const file = queue.pop()!;
@@ -139,7 +140,10 @@ test('the hosted MCP entry reaches no network code, child process or src/node', 
     seen.add(file);
     const code = await readFile(file, 'utf8');
     for (const [, spec] of code.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"](\.[^'"]+)['"]/gu)) queue.push(join(dirname(file), spec.replace(/\.js$/u, '.ts')).split('\\').join('/'));
+    for (const [, spec] of code.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"]([@\w][^'"\s]*)['"]/gu)) packages.add(spec);
   }
+  // Every package the remote entry can reach is pinned: a new dependency is a deliberate change to this list (and to the privacy review).
+  assert.deepEqual([...packages].sort(), ['@modelcontextprotocol/server', 'smol-toml', 'yaml', 'zod']);
   assert.ok(seen.size > 8, 'the walk reached too few files to mean anything');
   assert.deepEqual([...seen].filter(file => file.startsWith('src/node/') || file === 'src/mcp.ts' || file === 'src/cli.ts'), []);
   assert.deepEqual(await matching([...seen], NETWORK), []);

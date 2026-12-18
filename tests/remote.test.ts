@@ -65,13 +65,23 @@ test('the byte limit refuses a large body with the limit and the local install',
   assert.equal(response.status, 413);
   const body = await response.json();
   assert.equal(body.jsonrpc, '2.0');
-  assert.match(body.error.message, /50 KB/u);
+  assert.match(body.error.message, /32 KB/u);
   assert.match(body.error.message, /install SpecTorque locally/u);
   // A body without a Content-Length is cut off at the limit as well.
   const streamed = new Request('https://spectorque.test/mcp', { method: 'POST', headers: HEADERS, body: new ReadableStream({ pull(controller) { controller.enqueue(new Uint8Array(1024)); } }), duplex: 'half' } as RequestInit);
   assert.equal((await handle(streamed)).status, 413);
   const just = JSON.stringify(init).padEnd(MAX_BODY_BYTES, ' ');
   assert.equal((await call(just)).status, 200);
+});
+test('subscriptions/listen is refused before the SDK and never opens a stream', async () => {
+  const envelope = { jsonrpc: '2.0', id: 7, method: 'subscriptions/listen', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' }, notifications: {} } };
+  const headers = { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'subscriptions/listen' };
+  for (const [body, extra] of [[envelope, headers], [envelope, {}], [{ ...envelope, method: 'ping' }, headers], [[envelope], {}]] as const) {
+    const response = await call(body, {}, extra);
+    assert.doesNotMatch(response.headers.get('content-type') ?? '', /text\/event-stream/u);
+    const parsed = await response.json();
+    assert.equal(parsed.error?.code, -32601);
+  }
 });
 test('only POST /mcp reaches the handler; other paths and methods are refused', async () => {
   assert.equal((await call(init, {}, {}, '/')).status, 404);
@@ -111,6 +121,10 @@ test('the Worker default export is the same handler', async () => {
 test('a call writes nothing to the console', async t => {
   const seen: unknown[][] = [];
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) t.mock.method(console, method, (...args: unknown[]) => { seen.push(args); });
+  // Error paths too: invalid tool arguments and an oversized body.
+  await tool('analyze_specs', { set: { name: 'secret-name', artifacts: 'SECRET-CONTENT' } });
+  await tool('refinement_context', { content: 'SECRET-CONTENT', line: 99 });
+  assert.equal((await call('SECRET-CONTENT'.padEnd(MAX_BODY_BYTES + 1, ' '))).status, 413);
   await tool('analyze_specs', { set: { name: 'secret-name', artifacts: [{ path: 'a.md', content: 'FR-001: SECRET-CONTENT MUST work.' }] } });
   assert.deepEqual(seen, []);
 });

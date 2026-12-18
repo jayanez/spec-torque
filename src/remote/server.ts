@@ -5,7 +5,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createRemoteServer } from './tools.js';
 
 /** The largest request body the hosted server reads. Bigger document sets belong to the local installation. */
-export const MAX_BODY_BYTES = 50 * 1024;
+export const MAX_BODY_BYTES = 32 * 1024;
 export const MCP_PATH = '/mcp';
 export const CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
 /** Browser origins accepted besides the ones in SPECTORQUE_ALLOWED_ORIGINS. Server-to-server calls (ChatGPT) carry no Origin at all. */
@@ -48,6 +48,16 @@ async function boundedBody(request: Request, limit: number): Promise<Uint8Array<
   return body;
 }
 
+/** The id of a `subscriptions/listen` request in the buffered body (JSON-RPC method or `Mcp-Method` header), or undefined when there is none. The hosted server is stateless and has nothing to subscribe to. */
+function listenRequest(headers: Headers, body: Uint8Array): { id: unknown } | undefined {
+  let parsed: unknown;
+  try { parsed = JSON.parse(new TextDecoder().decode(body)); } catch { parsed = undefined; }
+  const messages = Array.isArray(parsed) ? parsed : [parsed];
+  const found = messages.find(message => message && typeof message === 'object' && (message as { method?: unknown }).method === 'subscriptions/listen') as { id?: unknown } | undefined;
+  if (found) return { id: found.id ?? null };
+  return headers.get('mcp-method')?.trim() === 'subscriptions/listen' ? { id: null } : undefined;
+}
+
 const hostnameOf = (host: string) => host.toLowerCase().replace(/:\d+$/u, '');
 
 /** Origin and Host checks, run before the handler (the SDK does neither). A refusal, or null when the request may go on. */
@@ -63,7 +73,7 @@ export function checkOriginAndHost(request: Request, env: RemoteEnv): Response |
 /** The hosted server's `fetch`. `serve` is the SDK handler (stateless, one fresh server per request). */
 export function createRemoteHandler(): (request: Request, env?: RemoteEnv) => Promise<Response> {
   // Destructured and renamed: this module only serves requests, and the privacy-surface rule treats any call of the global request function as outbound.
-  const { fetch: serve } = createMcpHandler(createRemoteServer, { maxRequestBodySize: MAX_BODY_BYTES });
+  const { fetch: serve } = createMcpHandler(createRemoteServer, { maxRequestBodySize: MAX_BODY_BYTES, maxSubscriptions: 0 });
   return async (request, env = {}) => {
     const url = new URL(request.url);
     const blocked = checkOriginAndHost(request, env);
@@ -77,7 +87,9 @@ export function createRemoteHandler(): (request: Request, env?: RemoteEnv) => Pr
     if (request.method !== 'POST') return serve(request); // The SDK answers GET and DELETE (no sessions here) with its own 405.
     const body = await boundedBody(request, MAX_BODY_BYTES);
     if (!body) return refuse(413, -32000, limitMessage);
-    // The consumed body is handed over again as bytes; headers and URL are the caller's.
-    return serve(new Request(request.url, { method: 'POST', headers: request.headers, body }));
+    const listen = listenRequest(request.headers, body);
+    if (listen) return Response.json({ jsonrpc: '2.0', error: { code: -32601, message: 'subscriptions/listen is not supported: the hosted server is stateless and keeps no streams.' }, id: listen.id }, { status: 200 });
+    // The consumed body is handed over again as bytes; headers, URL and abort signal are the caller's.
+    return serve(new Request(request.url, { method: 'POST', headers: request.headers, body, signal: request.signal }));
   };
 }
