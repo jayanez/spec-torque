@@ -4,6 +4,7 @@ import { reconcileField, reconcileSnapshots, type FieldObservation } from '../sr
 
 import { readFileSync } from 'node:fs';
 import { parseSourceSnapshot } from '../src/core/lifecycle.js';
+import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { parseSourceProfile } from '../src/core/lifecycle-profile.js';
 
 const value = (text: string): FieldObservation => ({ state: 'observed', value: text });
@@ -40,4 +41,27 @@ test('snapshot reconciliation uses stable IDs and never infers retirement from o
   assert.equal(reconcileSnapshots(profile, base, omitted, base, { itemId: '10042', fieldId: 'customfield_10032' })
     .items[0].fields.find(field => field.fieldId === 'customfield_10032')?.state, 'retired');
   assert.throws(() => reconcileSnapshots(profile, base, { ...external, scope: 'different' }, base), /profile-scope-mismatch/);
+});
+
+
+test('field update plans retain the exact values, scope, and account and have deterministic digests', async () => {
+  const fixture = (name: string) => readFileSync(new URL('../fixtures/lifecycle/' + name, import.meta.url), 'utf8');
+  const profile = { ...parseSourceProfile(fixture('jira-profile.json')), mode: 'hybrid' as const };
+  const common = parseSourceSnapshot(fixture('jira-cloud-base.json'));
+  const local = { ...parseSourceSnapshot(fixture('jira-cloud-en.json')), mode: 'hybrid' as const };
+  const context = { accountId: 'lab-operator', workspace: '/lab' };
+  const plan = await planFieldUpdates(profile, local, common, common, context);
+  const op = plan.operations.find(entry => entry.target.fieldId === 'customfield_10032');
+  assert.equal(op?.target.itemId, '10042');
+  assert.equal(op?.target.destination, 'external');
+  assert.equal(op?.proposalTo, 'external');
+  assert.equal(op?.mode, 'unknown');
+  assert.match(op?.before.original ?? '', /30 minutes/);
+  assert.match(op?.after.original ?? '', /60 minutes/);
+  const reordered = { ...profile, fields: [...profile.fields].reverse(), bindings: [...profile.bindings].reverse() };
+  assert.deepEqual(await planFieldUpdates(reordered, local, common, common, context), plan);
+  for (const changed of [{ ...context, accountId: 'other-operator' }, { ...context, workspace: '/another-lab' }]) {
+    assert.notEqual((await planFieldUpdates(profile, local, common, common, changed)).digest, plan.digest);
+  }
+  assert.equal((await planFieldUpdates(profile, local, local, common, context)).operations.length, 0);
 });

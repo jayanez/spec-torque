@@ -109,3 +109,9 @@ For an explicit first binding, use `--first-binding` in place of
 retirement, select the previously observed field with `--retire-item` and
 `--retire-field`. Reconciliation prints a report. A proposal destination indicates
 that an edit came from the side that does not own the field.
+
+Add `--plan-for <account-id>` to preview field updates against the common snapshot.
+The plan includes the selected account, current workspace, source and mapping
+revisions, original before and after evidence and a digest. The account identifies
+the intended reviewer context. The preview records the execution mode as unknown
+until the provider capability has been checked.
