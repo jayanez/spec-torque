@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { sealSyncPlan, selectSyncBatch } from '../src/core/lifecycle-sync-batch.js';
@@ -51,9 +51,12 @@ test('recovery salvages a durable pending prefix and reports an incomplete batch
   const result = await recoverSyncBatch(directory, plan, undefined, async op => { read.push(op.id); return true; });
   assert.deepEqual(read, ['a']);
   assert.equal(result.complete, false);
-  assert.equal(await readFile(path + '.torn', 'utf8'), torn);
+  const [backup] = (await readdir(directory)).filter(name => name.endsWith('.torn'));
+  assert.equal(await readFile(join(directory, backup), 'utf8'), torn);
   assert.ok((await readFile(path, 'utf8')).endsWith('"verified"}\n'));
+  await writeFile(path, '{', { flag: 'a' });
   assert.equal((await recoverSyncBatch(directory, plan, undefined, async () => true)).complete, false);
+  assert.equal((await readdir(directory)).filter(name => name.endsWith('.torn')).length, 2);
 });
 
 test('a journal with no started operations is an incomplete recovery', async t => {

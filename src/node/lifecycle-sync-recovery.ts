@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -51,7 +52,7 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         previousIndex = entry.index;
       }
       if (prefix !== text) {
-        await writeFile(path + '.torn', text.slice(boundary), { flag: 'wx', mode: 0o600 });
+        await writeFile(path + '.' + randomUUID() + '.torn', text.slice(boundary), { flag: 'wx', mode: 0o600 });
         await file.truncate(Buffer.byteLength(prefix));
         await file.sync();
       }
