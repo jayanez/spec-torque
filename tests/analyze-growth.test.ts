@@ -4,28 +4,38 @@ import { performance } from 'node:perf_hooks';
 import { analyze, classifyArtifact } from '../src/core.js';
 
 // #352: `analyze` must grow about linearly with the size of one artifact. Quadratic growth gives about 16 times the time for
-// 4 times the text, linear about 4; the limit sits between them, with the best of five warm runs and a floor below which timer noise decides the ratio.
-const SMALL = 8 * 1024, LARGE = 32 * 1024, LIMIT = 8, FLOOR_MS = 2;
+// 4 times the text, linear about 4; the limit sits between them. Three measures keep load spikes from failing the check:
+// the small and large runs alternate (n, 4n, n, 4n ...) so a spike hits both sides and each side keeps its minimum; a failing
+// shape is measured again up to twice more and fails only if every attempt fails; and a ratio is judged only when the 4n time
+// is at least 5 ms, because every superlinear shape found for #352 takes more than 40 ms at 32 KB, so below 5 ms timer noise decides the ratio.
+const SMALL = 8 * 1024, LARGE = 32 * 1024, LIMIT = 8, FLOOR_MS = 5, ROUNDS = 5, ATTEMPTS = 3;
 
 const fill = (unit: string, length: number) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
 const line = (unit: string) => (length: number) => `# Spec\n\n- ${fill(unit, length)}\n`;
 
-/** Fastest of five warm runs of `analyze` on one spec: the test files run in parallel, so a slow run says little about growth. */
-async function fastest(text: string): Promise<number> {
-  const set = { name: 'growth', artifacts: [classifyArtifact('specs/001-growth/spec.md', text)] };
-  await analyze(set);
-  const times: number[] = [];
-  for (let i = 0; i < 5; i++) {
-    const start = performance.now();
-    await analyze(set);
-    times.push(performance.now() - start);
+/** Fastest of five warm runs of `analyze` on each size, alternating the sizes: the test files run in parallel, so a slow run says little about growth. */
+async function fastestPair(small: string, large: string): Promise<[number, number]> {
+  const sets = [small, large].map(text => ({ name: 'growth', artifacts: [classifyArtifact('specs/001-growth/spec.md', text)] }));
+  for (const set of sets) await analyze(set);
+  const best = [Infinity, Infinity];
+  for (let i = 0; i < ROUNDS; i++) {
+    for (let side = 0; side < 2; side++) {
+      const start = performance.now();
+      await analyze(sets[side]);
+      best[side] = Math.min(best[side], performance.now() - start);
+    }
   }
-  return Math.min(...times);
+  return [best[0], best[1]];
 }
 
 async function assertLinear(name: string, make: (length: number) => string) {
-  const small = await fastest(make(SMALL)), large = await fastest(make(LARGE));
-  assert.ok(large < FLOOR_MS || large <= LIMIT * small, `${name}: ${small.toFixed(1)} ms at ${SMALL / 1024} KB, ${large.toFixed(1)} ms at ${LARGE / 1024} KB`);
+  const small = make(SMALL), large = make(LARGE), attempts: string[] = [];
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    const [fast, slow] = await fastestPair(small, large);
+    if (slow < FLOOR_MS || slow <= LIMIT * fast) return;
+    attempts.push(`${fast.toFixed(1)} ms at ${SMALL / 1024} KB, ${slow.toFixed(1)} ms at ${LARGE / 1024} KB`);
+  }
+  assert.fail(`${name}: ${attempts.map((text, i) => `attempt ${i + 1}: ${text}`).join('; ')}`);
 }
 
 test('analyze grows linearly on the inputs of #352 and on one long line of every term of the practice patterns', async () => {
