@@ -48,7 +48,7 @@ The engine already runs without Node: `src/core` imports no `node:*` module, git
 
 Warm `analyze_specs` on the real runtime: about 1 ms at 2 KB, 3 ms at 20 KB and 5.5 ms at 45 KB; the first tool call on a cold isolate takes up to about 27 ms. Typical requests therefore fit the free plan's 10 ms with the 32 KB limit, but a cold start can exceed it.
 
-Adversarial worst case (reviewer measurement, warm, on a laptop): one 48 KB line of repeated `FR-001 MUST ` takes about 245 ms, growing roughly quadratically with the line length, and 48 KB of newlines about 130 ms. On the free plan such requests fail with error 1102 for the caller only; nothing else is affected. Open item: find the quadratic rule in the engine and bound it (no engine change in this branch).
+Adversarial worst case (reviewer measurement, warm, on a laptop, at the 32 KB limit): one line of repeated `FR-001 MUST ` takes about 160 ms, growing roughly quadratically with the line length; 32 KB of newlines about 95 ms; lines of `MUST` about 35 ms. On the free plan such requests fail with error 1102 for the caller only; nothing else is affected. Open item: find the quadratic rule in the engine and bound it (no engine change in this branch).
 
 ## Trust boundary and governance
 
@@ -77,6 +77,6 @@ Stable HTTPS URL, typically ending in `/mcp`; domain verification; justified too
 
 - **[D-1] Decided 2026-12-18:** no constitutional amendment.
 - **[D-2] Decided 2026-12-18:** `<worker>.<account>.workers.dev`, no custom domain for now. Neither directory requires one (read 2026-12-18): Anthropic lists approved connectors on `workers.dev`; OpenAI asks for a stable public HTTPS URL and a domain challenge on the MCP hostname, which the Worker serves. No OpenAI-listed plugin on `workers.dev` was found. Changing the URL after publication goes through OpenAI support (Anthropic does not document it), so a later move to a custom domain is a support request in each directory.
-- **[D-3]** Cloudflare account and paid plan: created and paid by the owner. Deployment from CI needs a scoped API token stored as a secret by the owner.
+- **[D-3]** Cloudflare account: created by the owner on 2026-12-18, free plan, account subdomain `spectorque.workers.dev` reserved, so the Worker `spectorque-mcp` serves `https://spectorque-mcp.spectorque.workers.dev/mcp` (the hostname pinned in `wrangler.toml`). Pending: a scoped API token (template "Edit Cloudflare Workers") and the account ID stored by the owner as secrets of a GitHub environment `remote-mcp`.
 - **[D-4] Decided 2026-12-18:** the plugin carries the MCP server and the three canonical skills (`spec-author`, `spec-review`, `spec-refine`); their `compatibility` lines name the five remote tools and say that discovery, change verification and status stay local. The Codex Desktop skills (`spec-setup`, `spec-view`, `spec-workbench`) need the local viewer and are left out. Name and listing text remain open.
 - **[D-5]** In parallel: ask OpenAI whether the project qualifies for the local-MCP allowlist, which would keep everything local.
