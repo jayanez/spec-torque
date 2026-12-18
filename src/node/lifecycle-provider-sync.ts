@@ -7,6 +7,7 @@ import type { SourceProfileV1 } from '../core/lifecycle-profile.js';
 import { orderSyncOperations, sealSyncPlan } from '../core/lifecycle-sync-batch.js';
 import { planFieldUpdates } from '../core/lifecycle-sync-plan.js';
 import { connectLifecycleUpdates, type LifecycleReadRequest } from './lifecycle-read.js';
+import { resolveArtifactPath } from './workspace.js';
 import { localLifecycleUpdates } from './lifecycle-local-update.js';
 import { recoverSyncBatch } from './lifecycle-sync-recovery.js';
 import { executeSyncBatch } from './lifecycle-sync-execution.js';
@@ -29,7 +30,11 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
     const selected = new Set(orderSyncOperations(operations, selection).map(operation => operation.id));
     const paths = operations.filter(operation => selected.has(operation.id) && operation.target.destination === 'local')
       .map(operation => operation.target.localPath).filter(path => path !== undefined);
-    if (new Set(paths).size !== paths.length) {
+    const identities = await Promise.all(paths.map(async path => {
+      const file = await lstat(await resolveArtifactPath(workspace, path));
+      return String(file.dev) + ':' + String(file.ino);
+    }));
+    if (new Set(identities).size !== identities.length) {
       throw new Error('Select one local update per file and refresh the capture after each verified change.');
     }
     const checked = [];
