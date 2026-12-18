@@ -77,3 +77,21 @@ test('rechecks each operation immediately before its effect and pauses on a perm
   assert.deepEqual(sent, ['private-a']);
   assert.deepEqual(result?.operations.map(entry => entry.outcome), ['verified', 'blocked']);
 });
+
+test('recovery cannot race an executor with a pending effect', async t => {
+  const { recoverSyncBatch } = await import('../src/node/lifecycle-sync-recovery.js');
+  const execution = await scenario(t);
+  let observations = 0;
+  await executeSyncBatch({
+    ...execution,
+    apply: async () => {
+      await assert.rejects(recoverSyncBatch(execution.journalDirectory, execution.plan, undefined, async () => {
+        observations++;
+        return true;
+      }), /EEXIST/);
+    },
+  });
+  assert.equal(observations, 0);
+  const recovered = await recoverSyncBatch(execution.journalDirectory, execution.plan, undefined, async () => true);
+  assert.deepEqual(recovered.operations.map(entry => entry.outcome), ['verified', 'verified']);
+});

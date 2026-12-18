@@ -135,3 +135,8 @@ interrupted batch. Supply the original local, provider and common captures,
 account and operation selection. Their revisions reconstruct the original batch
 digest, which must match the private receipt. Recovery reports each started
 operation's observed outcome. Unstarted successors require a fresh reviewed plan.
+
+Execution and recovery share an exclusive per-batch marker. A live executor
+therefore prevents recovery from modifying its journal concurrently. A marker
+left by a terminated process requires operator inspection of the original journal
+and confirmation that the executor has stopped before removal and recovery.
