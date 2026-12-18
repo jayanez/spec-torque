@@ -22,6 +22,8 @@ const { metafile } = await build({
   metafile: true,
   outdir,
   define: { 'process.env.NODE_ENV': '"production"' },
+  // src/version.ts imports package.json, which would bundle the whole manifest. A `define` cannot replace an import, so this swaps that one module for the same export with the version inlined (the workbench build injects it with `define` because its code reads a global).
+  plugins: [{ name: 'inline-product-version', setup: b => b.onLoad({ filter: /src[\\/]version\.ts$/ }, () => ({ contents: `export const PRODUCT_VERSION = ${JSON.stringify(version)};`, loader: 'ts' })) }],
 });
 const nodeImports = Object.values(metafile.outputs).flatMap(output => output.imports.map(item => item.path)).filter(path => /^node:|^(?:fs|path|http|https|net|tls|crypto|child_process|os|stream|url|zlib|buffer|events|util)(?:\/|$)/u.test(path));
 const external = Object.values(metafile.outputs).flatMap(output => output.imports.filter(item => item.external).map(item => item.path));
