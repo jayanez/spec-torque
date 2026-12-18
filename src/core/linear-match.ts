@@ -4,6 +4,7 @@
 // content under the 1 MB read limit. The E2.1 checks also read the H152a forms (see leadBeforeModal).
 
 const lineBreak = /[\n\r\u2028\u2029]/;
+const lineBreaks = new RegExp(lineBreak.source, 'g'); // only used with lastIndex set and exec, one call at a time
 const conjunction = /\b(?:and|y)\b/i;
 const semicolon = /;/;
 const modal = /\b(?:MUST|SHALL|DEBE)\b/gi;
@@ -131,7 +132,8 @@ function earliestEnd(alternatives: Term, text: string, from: number, to: number)
   for (const pattern of alternatives) {
     pattern.lastIndex = from; // on the whole text, so `\b` and the case folding see the neighbouring characters
     const match = pattern.exec(text);
-    if (match && match.index + match[0].length <= to && (best < 0 || match.index + match[0].length < best)) best = match.index + match[0].length;
+    const end = match ? match.index + match[0].length : -1;
+    if (match && end <= to && (best < 0 || end < best)) best = end;
   }
   return best;
 }
@@ -155,6 +157,8 @@ function inOrder(text: string, from: number, to: number, first: Term, ...rest: [
 /** Whether some line segment (`.` stops at `\n`, `\r`, U+2028 and U+2029) holds the terms in order. */
 const anywhere = (text: string, first: Term, ...rest: [gap: 0 | 1, term: Term][]) =>
   text.split(lineBreak).some(segment => inOrder(segment, 0, segment.length, first, ...rest));
+// (Walking the segment bounds of the whole text instead of splitting would let a term that is absent scan to the end of the
+// text from every segment: quadratic on a line of many `\r`, measured at 1 s for 128 KB.)
 
 /** The `.+` that ends P1.1: one character after the mark, on the same segment. */
 const anyCharacter = term('.');
@@ -170,6 +174,7 @@ const e33Test = term('test'), e33Edge = term('invalid', 'failure', 'boundary', '
 const e33Prueba = term('prueba'), e33Limit = term('inválid', 'fallo', 'límite');
 const e33Given = term('GIVEN', 'DADO'), e33Invalid = term('invalid', 'failure', 'inválid', 'fallo');
 const p11 = /no external dependencies|sin dependencias externas/i;
+// 'dependencia' mirrors the catalog verbatim; its prefix 'dependenc' always ends first.
 const p11Lead = term('dependenc', 'dependencia', 'assumption', 'supuesto'), p11Mark = term('[:—-]');
 const p14Lead = term('dependency', 'provider', 'API', 'dependencia', 'proveedor'), p14Failure = term('fail', 'timeout', 'unavailable', 'fall', 'tiempo', 'no disponible');
 const p14Retry = term('retry', 'reintento', 'fallback'), p14Limit = term('\\d', 'limit', 'límite');
@@ -179,17 +184,22 @@ const p14Retry = term('retry', 'reintento', 'fallback'), p14Limit = term('\\d', 
  * the whitespace, the letters and the hyphen are forced, and the `.*` after it takes any further digits, so only the
  * first digit matters; the rest of the pattern runs on the segment that holds the end of that start.
  */
-export const practiceSignals: Record<string, (text: string) => boolean> = {
+const signals: Record<string, (text: string) => boolean> = {
   'E1.3': text => e13.test(text) || anywhere(text, e13Types, [1, e13Separator]),
   'E2.4': text => e24.test(text) || anywhere(text, e24Given, [1, e24When], [1, e24Then]),
   'E2.5': text => {
     const anchor = e25Anchor.exec(text);
     if (!anchor) return false;
-    const start = anchor[0].length, stop = text.slice(start).search(lineBreak);
-    return inOrder(text, start, stop < 0 ? text.length : start + stop, e25Modal, [0, e25Property]);
+    const start = anchor[0].length;
+    lineBreaks.lastIndex = start;
+    const stop = lineBreaks.exec(text);
+    return inOrder(text, start, stop ? stop.index : text.length, e25Modal, [0, e25Property]);
   },
   'E3.1': text => e31.test(text) || anywhere(text, e31Given, [1, e31When], [1, e31Then]),
   'E3.3': text => anywhere(text, e33Test, [0, e33Edge]) || anywhere(text, e33Prueba, [0, e33Limit]) || anywhere(text, e33Given, [0, e33Invalid]),
   'P1.1': text => p11.test(text) || anywhere(text, p11Lead, [0, p11Mark], [0, anyCharacter]),
   'P1.4': text => anywhere(text, p14Lead, [0, p14Failure]) || anywhere(text, p14Retry, [0, p14Limit]),
 };
+
+/** Frozen and without a prototype, so that an id such as `constructor` finds no signal. */
+export const practiceSignals: Readonly<Record<string, (text: string) => boolean>> = Object.freeze(Object.assign(Object.create(null), signals));
