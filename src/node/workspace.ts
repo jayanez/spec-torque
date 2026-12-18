@@ -302,11 +302,12 @@ export async function replaceWorkspaceContent(root: string, path: string, expect
   const lock = await open(lockPath, 'wx').catch(() => { throw new Error('Another edit is in progress.'); });
   const temp = `${target}.${randomUUID()}.tmp`;
   try {
-    const content = await readFile(target, 'utf8');
+    const sourceBytes = await readFile(target);
+    const content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(sourceBytes);
     if (await contentHash(content) !== expectedHash) throw new Error('Source changed: this edit is stale.');
     const mode = (await stat(target)).mode;
     await writeFile(temp, updated, { flag: 'wx', mode });
-    if (await readFile(target, 'utf8') !== content) throw new Error('Source changed during the edit.');
+    if (!(await readFile(target)).equals(sourceBytes)) throw new Error('Source changed during the edit.');
     await rename(temp, target);
   } finally {
     await lock.close();

@@ -25,4 +25,10 @@ test('local lifecycle edits preserve surrounding content and reject stale whole-
   assert.equal(await adapter.capability(operation), 'blocked');
   await assert.rejects(adapter.apply(operation), /stale/);
   await assert.rejects(adapter.capability({ ...operation, target: { ...operation.target, localPath: '../escaped.md' } }));
+  const invalid = Buffer.concat([Buffer.from(text), Buffer.from([255])]);
+  await writeFile(file, invalid);
+  const invalidOperation = { ...operation, before: { ...before,
+    revision: { kind: 'sha256' as const, value: await contentHash(invalid.toString('utf8')) } } };
+  await assert.rejects(adapter.capability(invalidOperation));
+  assert.deepEqual(await readFile(file), invalid);
 });

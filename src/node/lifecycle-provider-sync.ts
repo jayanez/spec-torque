@@ -83,7 +83,11 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
       canProceed: async operation => {
         if (operation.target.destination !== 'local') return await provider.capability(operation) === operation.mode;
         const refreshed = await connectLifecycleUpdates(request);
-        if (refreshed.accountId !== accountId) return false;
+        if (refreshed.accountId !== accountId ||
+            refreshed.snapshot.source.provider !== plan.source.provider ||
+            refreshed.snapshot.source.origin !== plan.source.origin ||
+            refreshed.snapshot.source.projectId !== plan.source.projectId ||
+            refreshed.snapshot.scope !== plan.scope) return false;
         const field = refreshed.snapshot.items.find(item => item.id === operation.target.itemId)?.fields
           .find(field => field.id === operation.target.fieldId);
         return field?.coverage === 'observed' && field.evidence.original === operation.after.original &&
