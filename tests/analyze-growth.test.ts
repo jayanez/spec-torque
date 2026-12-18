@@ -8,7 +8,7 @@ import { analyze, classifyArtifact } from '../src/core.js';
 // the small and large runs alternate (n, 4n, n, 4n ...) so a spike hits both sides and each side keeps its minimum; a failing
 // shape is measured again up to twice more and fails only if every attempt fails; and a ratio is judged only when the 4n time
 // is at least 5 ms, because every superlinear shape found for #352 takes more than 40 ms at 32 KB, so below 5 ms timer noise decides the ratio
-// (a diagnostic says when the floor decided). A run bound to take over a second at 32 KB (outside the warm-up) ends the attempt early and counts as a failed one, and the measurement stops at once when it is bound to take over ten seconds,
+// (a diagnostic says when the floor decided). A first run of the 8 KB input over 250 ms (a second at 32 KB) ends the attempt before the large input runs, and a later run bound to take over a second counts the same; either is one failed attempt, and the measurement stops at once when it is bound to take over ten seconds,
 // which a lost cubic evaluator reaches (the E2.4 and E3.1 regexes take minutes at 32 KB); an attempt whose ratio is over 4 times the limit is not retried.
 const SMALL = 8 * 1024, LARGE = 32 * 1024, LIMIT = 8, FLOOR_MS = 5, ROUNDS = 5, ATTEMPTS = 3, ABORT_MS = 1_000;
 
@@ -19,6 +19,13 @@ const line = (unit: string) => (length: number) => `# Spec\n\n- ${fill(unit, len
 async function fastestPair(small: string, large: string): Promise<[number, number, string?]> {
   const sets = [small, large].map(text => ({ name: 'growth', artifacts: [classifyArtifact('specs/001-growth/spec.md', text)] }));
   const best = [Infinity, Infinity];
+  // The small input runs alone first: if even that run is over the small threshold, the large input is not run in this attempt (a lost cubic evaluator takes about 40 s on it).
+  const probeStart = performance.now();
+  await analyze(sets[0]);
+  const probe = performance.now() - probeStart;
+  if (probe * (LARGE / SMALL) > ABORT_MS) {
+    return [best[0], best[1], `one run at ${SMALL / 1024} KB took ${probe.toFixed(0)} ms, over the ${ABORT_MS * SMALL / LARGE} ms allowed for ${SMALL / 1024} KB (a linear evaluator is lost?)${probe * (LARGE / SMALL) > 10 * ABORT_MS ? ' [far over]' : ''}`];
+  }
   for (let i = -1; i < ROUNDS; i++) { // the first round is the warm-up
     for (let side = 0; side < 2; side++) {
       const start = performance.now();
