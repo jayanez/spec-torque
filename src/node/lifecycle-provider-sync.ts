@@ -27,6 +27,11 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
     if (current.digest !== expected.digest) throw new Error('Provider snapshot changed. Capture it again before reviewing.');
     const { operations, digest: _digest, ...body } = current;
     const selected = new Set(orderSyncOperations(operations, selection).map(operation => operation.id));
+    const paths = operations.filter(operation => selected.has(operation.id) && operation.target.destination === 'local')
+      .map(operation => operation.target.localPath).filter(path => path !== undefined);
+    if (new Set(paths).size !== paths.length) {
+      throw new Error('Select one local update per file and refresh the capture after each verified change.');
+    }
     const checked = [];
     for (const operation of operations) {
       const mode = selected.has(operation.id)

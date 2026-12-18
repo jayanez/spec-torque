@@ -153,3 +153,7 @@ preserves surrounding bytes, checks the file hash under the workspace write lock
 and independently rereads the complete result. Provider identity and field revision
 are refreshed immediately before the local effect. Local recovery after a process
 restart remains uncertain until the operator reconciles the complete file.
+
+Select one local field update per file in a batch. After each verified update,
+capture the file again before planning the next field, so its whole-file hash
+reflects the current content.
