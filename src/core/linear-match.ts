@@ -116,3 +116,81 @@ export function measurementSpan(text: string): [string, string] | undefined {
     if (end !== undefined) return [text.slice(a2 - 2, a2 - 1), end];
   }
 }
+
+// Practice signals with two or three `.*`/`.+` gaps (E1.3, E2.4, E2.5, E3.1, E3.3, P1.1, P1.4). The catalog regexes stay
+// the reference (tests/linear-match.test.ts compares against them), but retrying a gap at every start made them quadratic,
+// and cubic for E2.4 and E3.1, on one long line of repeated terms.
+
+/** One term of a sequence: fixed-length alternatives, compiled with the catalog flags (`i`, no `u`) plus `g`. */
+type Term = RegExp[];
+const term = (...alternatives: string[]): Term => alternatives.map(source => new RegExp(source, 'gi'));
+
+/** The earliest end in [from, to] of a match of `alternatives`, or -1. A fixed length makes the first match of each the earliest. */
+function earliestEnd(alternatives: Term, text: string, from: number, to: number): number {
+  let best = -1;
+  for (const pattern of alternatives) {
+    pattern.lastIndex = from; // on the whole text, so `\b` and the case folding see the neighbouring characters
+    const match = pattern.exec(text);
+    if (match && match.index + match[0].length <= to && (best < 0 || match.index + match[0].length < best)) best = match.index + match[0].length;
+  }
+  return best;
+}
+
+/**
+ * Whether the terms occur in order inside text[from, to), which holds no line break, separated by `.*` (gap 0) or `.+`
+ * (gap 1: at least one character). Taking the earliest end of each term is exact: a later end only leaves a subset of the
+ * starts the next term could use, so a sequence that matches at all matches through the earliest ends. The last term needs
+ * only to exist after the previous one, and each term is searched from one fixed position, so each segment is read a
+ * bounded number of times.
+ */
+function inOrder(text: string, from: number, to: number, first: Term, ...rest: [gap: 0 | 1, term: Term][]): boolean {
+  let end = earliestEnd(first, text, from, to);
+  for (const [gap, next] of rest) {
+    if (end < 0) return false;
+    end = earliestEnd(next, text, end + gap, to);
+  }
+  return end >= 0;
+}
+
+/** Whether some line segment (`.` stops at `\n`, `\r`, U+2028 and U+2029) holds the terms in order. */
+const anywhere = (text: string, first: Term, ...rest: [gap: 0 | 1, term: Term][]) =>
+  text.split(lineBreak).some(segment => inOrder(segment, 0, segment.length, first, ...rest));
+
+/** `.+` after the mark: one more character on the segment. */
+/** The `.+` that ends P1.1: one character after the mark, on the same segment. */
+const anyCharacter = term('.');
+const e13 = /glossary|glosario|allowed values|valores permitidos|(?:means|significa):/i;
+const e13Types = term('types:', 'tipos:', 'states:', 'estados:'), e13Separator = term('[,|]');
+const e24 = /(?:Scenario|Escenario):/i;
+const e24Given = term('GIVEN', 'DADO'), e24When = term('WHEN', 'CUANDO'), e24Then = term('THEN', 'ENTONCES');
+const e25Anchor = /^\s*(?:[-*]|[A-Z]+-\d)/i;
+const e25Modal = term('MUST', 'SHALL', 'DEBE'), e25Property = term('privacy', 'personal data', 'encrypt', 'secret', 'privacidad', 'datos personales', 'cifra', 'secreto');
+const e31 = /acceptance criteria|criterios de aceptación|success criteria|criterios de éxito|acceptance scenarios?|escenarios? de aceptación/i;
+const e31Given = term('\\bgiven\\b', '\\bdado\\b', '\\bdada\\b'), e31When = term('\\bwhen\\b', '\\bcuando\\b'), e31Then = term('\\bthen\\b', '\\bentonces\\b');
+const e33Test = term('test'), e33Edge = term('invalid', 'failure', 'boundary', 'edge');
+const e33Prueba = term('prueba'), e33Limit = term('inválid', 'fallo', 'límite');
+const e33Given = term('GIVEN', 'DADO'), e33Invalid = term('invalid', 'failure', 'inválid', 'fallo');
+const p11 = /no external dependencies|sin dependencias externas/i;
+const p11Lead = term('dependenc', 'dependencia', 'assumption', 'supuesto'), p11Mark = term('[:—-]');
+const p14Lead = term('dependency', 'provider', 'API', 'dependencia', 'proveedor'), p14Failure = term('fail', 'timeout', 'unavailable', 'fall', 'tiempo', 'no disponible');
+const p14Retry = term('retry', 'reintento', 'fallback'), p14Limit = term('\\d', 'limit', 'límite');
+
+/**
+ * The practice signals above, exactly as the catalog patterns of the same id. E2.5 starts with `^\s*(?:[-*]|[A-Z]+-\d+)`:
+ * the whitespace, the letters and the hyphen are forced, and the `.*` after it takes any further digits, so only the
+ * first digit matters; the rest of the pattern runs on the segment that holds the end of that start.
+ */
+export const practiceSignals: Record<string, (text: string) => boolean> = {
+  'E1.3': text => e13.test(text) || anywhere(text, e13Types, [1, e13Separator]),
+  'E2.4': text => e24.test(text) || anywhere(text, e24Given, [1, e24When], [1, e24Then]),
+  'E2.5': text => {
+    const anchor = e25Anchor.exec(text);
+    if (!anchor) return false;
+    const start = anchor[0].length, stop = text.slice(start).search(lineBreak);
+    return inOrder(text, start, stop < 0 ? text.length : start + stop, e25Modal, [0, e25Property]);
+  },
+  'E3.1': text => e31.test(text) || anywhere(text, e31Given, [1, e31When], [1, e31Then]),
+  'E3.3': text => anywhere(text, e33Test, [0, e33Edge]) || anywhere(text, e33Prueba, [0, e33Limit]) || anywhere(text, e33Given, [0, e33Invalid]),
+  'P1.1': text => p11.test(text) || anywhere(text, p11Lead, [0, p11Mark], [0, anyCharacter]),
+  'P1.4': text => anywhere(text, p14Lead, [0, p14Failure]) || anywhere(text, p14Retry, [0, p14Limit]),
+};

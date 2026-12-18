@@ -2,7 +2,7 @@ import { byCodePoint, contentHash, inFeatureScope, lineScope, type LineScope } f
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { decisionMatcher, type DecisionMatcher } from './decisions.js';
 import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, requirementId, spanishDefinition, spanishFamilies } from './line-start.js';
-import { boundedQuantity, compoundObligation, conjoinedObligation } from './linear-match.js';
+import { boundedQuantity, compoundObligation, conjoinedObligation, practiceSignals } from './linear-match.js';
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
@@ -273,9 +273,9 @@ function roleActor(line: Line): boolean {
     return Boolean(first && subjectAt(line.text, first, language)) || [...line.text.matchAll(language.inner)].some(m => subjectAt(line.text, m, language));
   });
 }
-/** Whether a spec line names who acts: a generic actor word, a user story or a role noun in actor position. */
+/** Whether a spec line names who acts: a generic actor word, a user story or a role noun in actor position. A blank line has no words, so it names no one. */
 function namesActor(line: Line): boolean {
-  return !line.fenced && (genericActor.test(line.text) || userStory.test(line.text) || roleActor(line));
+  return !line.fenced && line.text.trim() !== '' && (genericActor.test(line.text) || userStory.test(line.text) || roleActor(line));
 }
 
 /** What the trace checks read: the defining positions per feature-qualified ID, and every reference with its resolution. */
@@ -464,7 +464,8 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
       // H188 (#188): a decision line is evidence of clarification management whatever its wording, and of no other practice.
       const clarification = ['E1.1', 'P2.5'].includes(def.id);
       if (l.decision && !clarification) return false;
-      if (!(l.decision || def.pattern?.test(l.text)) || l.text.trim().length < 4) return false;
+      // The length check comes first so that a blank line skips the pattern (#352); both conditions are pure.
+      if (l.text.trim().length < 4 || !(l.decision || (practiceSignals[def.id] ?? ((text: string) => def.pattern?.test(text)))(l.text))) return false;
       if (l.text.includes('[NEEDS CLARIFICATION:') && !clarification) return false;
       // A decision line that merely starts with `#` (`#42 who owns billing?`) is content, not a heading.
       const isHeading = (n: Line) => n.decision ? n.heading : /^\s*#/.test(n.text);
