@@ -38,11 +38,11 @@ The engine already runs without Node: `src/core` imports no `node:*` module, git
 ## Protections
 
 - A byte limit of 32 KB on each request, below the engine's existing bounds.
-- Origin and Host validation in front of the handler (the SDK does neither).
+- Origin and Host validation in front of the handler (the SDK does neither): any request carrying an `Origin` header is refused (ChatGPT calls server to server and sends none; browsers cannot complete a call anyway: no CORS, `OPTIONS` is refused), and `Host` must match the pinned hostname.
 - Worker invocation logs off (`invocation_logs = false`); the code logs no tool arguments or results. Nothing is stored.
 - The domain-verification token served by the Worker itself at `/.well-known/openai-apps-challenge`, answering 200 with no redirect, and Cloudflare's bot protection checked so it does not challenge ChatGPT on `/mcp` or `.well-known`.
 - Cloudflare rate limiting on `/mcp`: a deploy-time step in the Cloudflare dashboard, not part of this repository (to verify on the paid plan).
-- `subscriptions/listen` is refused before the SDK handler, and `maxSubscriptions` is 0: the server is stateless and holds no streams.
+- `subscriptions/listen` is refused before the SDK handler (a batch holding one is refused whole, one error per request with an id), and `maxSubscriptions` is 0: the server is stateless and holds no streams.
 
 ## Measured CPU on workerd
 
@@ -56,9 +56,11 @@ The hosted server is a new trust boundary: spec text the user gives ChatGPT is s
 
 Changes that ship with the server, all in this branch:
 
-- `docs/privacy.md`: a section on the hosted MCP server — what is received, that nothing is stored or logged, the processor (Cloudflare), regions, and how to stay local.
+- `docs/privacy.md`: a section on the hosted MCP server — what is received (arguments and host metadata), that nothing is stored or logged, the processor (Cloudflare), the network address it sees, who can call, where it runs (no region pinning), and how to stay local.
 - `tests/privacy-surface.test.ts`: a separate rule for the remote entry, which may reach no outbound network code and must not import `src/node`. The stdio rule stays.
-- `docs/architecture.md`, `docs/directory-candidates.md` and the plugin listing text.
+- `docs/architecture.md` and `docs/directory-candidates.md`.
+
+The plugin listing text, the `mcp.json` and the hosted-tool wording of the skills belong to the plugin packaging step, not to this branch.
 
 ## OpenAI submission requirements (read 2026-12-18)
 
@@ -70,13 +72,16 @@ Stable HTTPS URL, typically ending in `/mcp`; domain verification; justified too
 2. Remote entry, tools and protections, with the Node portability test and the privacy-surface rule.
 3. `wrangler` measurement of cold and warm CPU on the real runtime; confirm the paid plan is enough.
 4. Privacy and architecture docs.
-5. Deployment (owner's account) and an end-to-end test in ChatGPT developer mode.
-6. New plugin ZIP with `mcp.json` and the skills, verified, then the owner's upload.
+5. Before any OpenAI submission (blocking):
+   - (a) bound the quadratic engine rule behind the worst case above, or confirm the `[limits] cpu_ms` cap on the plan in use (a documented key for the Standard usage model, not set in `wrangler.toml` while on the free plan);
+   - (b) configure Cloudflare rate limiting on `/mcp` in the dashboard, and note that Workers metrics (requests, errors, CPU) stay visible with logs off.
+6. Deployment (owner's account) and an end-to-end test in ChatGPT developer mode.
+7. New plugin ZIP with `mcp.json`, the skills and the hosted-tool wording, verified, then the owner's upload.
 
 ## Open points
 
 - **[D-1] Decided 2026-12-18:** no constitutional amendment.
 - **[D-2] Decided 2026-12-18:** `<worker>.<account>.workers.dev`, no custom domain for now. Neither directory requires one (read 2026-12-18): Anthropic lists approved connectors on `workers.dev`; OpenAI asks for a stable public HTTPS URL and a domain challenge on the MCP hostname, which the Worker serves. No OpenAI-listed plugin on `workers.dev` was found. Changing the URL after publication goes through OpenAI support (Anthropic does not document it), so a later move to a custom domain is a support request in each directory.
 - **[D-3]** Cloudflare account: created by the owner on 2026-12-18, free plan, account subdomain `spectorque.workers.dev` reserved, so the Worker `spectorque-mcp` serves `https://spectorque-mcp.spectorque.workers.dev/mcp` (the hostname pinned in `wrangler.toml`). Pending: a scoped API token (template "Edit Cloudflare Workers") and the account ID stored by the owner as secrets of a GitHub environment `remote-mcp`.
-- **[D-4] Decided 2026-12-18:** the plugin carries the MCP server and the three canonical skills (`spec-author`, `spec-review`, `spec-refine`); their `compatibility` lines mention the five read-only remote tools and say that discovery, change verification and status stay local. The Codex Desktop skills (`spec-setup`, `spec-view`, `spec-workbench`) need the local viewer and are left out. Name and listing text remain open.
+- **[D-4] Decided 2026-12-18:** the plugin carries the MCP server and the three canonical skills (`spec-author`, `spec-review`, `spec-refine`); the canonical skills are unchanged in this branch, because they ship to every host and the hosted server is not deployed. Their `compatibility` wording about the five read-only remote tools (discovery, change verification and status stay local) moves to the plugin packaging step, where the OpenAI plugin carries its own copy. The Codex Desktop skills (`spec-setup`, `spec-view`, `spec-workbench`) need the local viewer and are left out. Name and listing text remain open.
 - **[D-5]** In parallel: ask OpenAI whether the project qualifies for the local-MCP allowlist, which would keep everything local.

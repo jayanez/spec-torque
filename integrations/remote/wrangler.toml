@@ -1,6 +1,7 @@
 # Hosted SpecTorque MCP server (Cloudflare Workers). Not deployed from this repository: the owner deploys it from their account.
 #   npm run build:remote
-#   npx wrangler deploy --config integrations/remote/wrangler.toml     (wrangler is not a dependency; use the owner's own install)
+#   npx wrangler@4.176.0 deploy --config integrations/remote/wrangler.toml     (wrangler is not a dependency; 4.176.0 is the version used in the local workerd measurement)
+#   Record the deployed commit (git rev-parse HEAD) and the wrangler version with the deployment.
 #   npx wrangler secret put OPENAI_APPS_CHALLENGE --config integrations/remote/wrangler.toml
 # The hostname in [vars] must match the deployed URL (worker name plus the account's workers.dev subdomain); the server refuses any other Host.
 # See docs/design/openai-remote-mcp.md and the "Hosted MCP server (optional)" section of docs/privacy.md.
@@ -19,6 +20,9 @@ enabled = false
 [observability.logs]
 enabled = false
 invocation_logs = false
+
+# CPU cap per invocation: `[limits] cpu_ms = 50` is a documented wrangler key, but the documentation describes it for the Standard (paid) usage model and does not say
+# it is accepted on the Free plan (10 ms CPU there). Set `[limits] cpu_ms = 50` when moving to the Paid plan; it is deliberately not set here.
 
 # Required: the server answers only to its own hostname (no port).
 [vars]
