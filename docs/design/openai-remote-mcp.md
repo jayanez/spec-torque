@@ -48,7 +48,7 @@ The engine already runs without Node: `src/core` imports no `node:*` module, git
 
 Warm `analyze_specs` on the real runtime: about 1 ms at 2 KB, 3 ms at 20 KB and 5.5 ms at 45 KB; the first tool call on a cold isolate takes up to about 27 ms. Typical requests therefore fit the free plan's 10 ms with the 32 KB limit, but a cold start can exceed it.
 
-Adversarial worst case (reviewer measurement, warm, on a laptop, at the 32 KB limit): one line of repeated `FR-001 MUST ` takes about 160 ms, growing roughly quadratically with the line length; 32 KB of newlines about 95 ms; lines of `MUST` about 35 ms. On the free plan such requests fail with error 1102 for the caller only; nothing else is affected. Open item: find the quadratic rule in the engine and bound it (no engine change in this branch).
+Adversarial worst case (after #363, warm, on a laptop, at the 32 KB limit): one line of repeated `FR-001 MUST ` takes about 2.7 ms (about 160 ms and quadratic before); one long line of any of the seven backtracking practice terms takes about 1.5 to 2 ms (the E2.4 and E3.1 patterns were cubic); 32 KB of newlines takes 34 to 40 ms, lines of `MUST` about 27 ms and headings about 19 ms. Those last three are linear (about 1 to 4 µs per line) but above the free plan's 10 ms, and such requests still fail with error 1102 for the caller only; nothing else is affected. The backtracking rules were bounded in #363 (#352); the per-line cost on many short lines remains (linear).
 
 ## Trust boundary and governance
 
@@ -73,7 +73,7 @@ Stable HTTPS URL, typically ending in `/mcp`; domain verification; justified too
 3. `wrangler` measurement of cold and warm CPU on the real runtime; confirm the paid plan is enough.
 4. Privacy and architecture docs.
 5. Before any OpenAI submission (blocking):
-   - (a) bound the quadratic engine rule behind the worst case above, or confirm the `[limits] cpu_ms` cap on the plan in use (a documented key for the Standard usage model, not set in `wrangler.toml` while on the free plan);
+   - (a) the engine bound is done for the backtracking rules (#363); the linear per-line cost on many short lines remains (about 20 to 40 ms at 32 KB), so either reduce it or confirm the `[limits] cpu_ms` cap on the plan in use (a documented key for the Standard usage model, not set in `wrangler.toml` while on the free plan);
    - (b) configure Cloudflare rate limiting on `/mcp` in the dashboard, and note that Workers metrics (requests, errors, CPU) stay visible with logs off.
 6. Deployment (owner's account) and an end-to-end test in ChatGPT developer mode.
 7. New plugin ZIP with `mcp.json`, the skills and the hosted-tool wording, verified, then the owner's upload.
