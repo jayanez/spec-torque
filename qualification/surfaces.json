@@ -72,7 +72,7 @@
     },
     {
       "id": "hosted-mcp",
-      "title": "Hosted remote MCP server (Cloudflare Worker)",
+      "title": "Hosted remote MCP server (Cloudflare Worker), gated by the candidate build's npm run check",
       "paths": ["src/remote/**", "src/tool-schemas.ts", "integrations/remote/**", "scripts/build-remote.mjs", ".github/workflows/deploy-remote-mcp.yml"],
       "workflows": [],
       "interactive": []
