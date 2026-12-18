@@ -2890,8 +2890,8 @@ changed. `tests/analyze-growth.test.ts` fails if `analyze` grows more than 8× w
 Follow-up after review of the merged PR (no behaviour change, engine unchanged; the 683-set comparison was repeated before and after it and stayed identical): the
 seven catalog patterns that `practiceSignals` replaces are pinned in `tests/linear-match.test.ts` by source and flags, so a term added to a catalog regex fails the
 test until `practiceSignals` and the test parts are updated together (the catalog entries carry a comment saying so); `practiceSignals` is a frozen object without
-prototype; the E3.1 three-term branch now has its own separators in the random parts and a floor of 500 positive cases per sequence branch; the shared parts include
-`ſ`, `K` (Kelvin) and `İ`; `tests/analyze-growth.test.ts` stops a shape at once when a run is bound to take over a second (a lost linear evaluator would otherwise run for
-minutes), reports every failing shape together, and says when its 5 ms floor decided.
+prototype; the E3.1 random parts hold the acceptance and success phrases together with the three-term sequence and its own separators, and both the phrase branch and the sequence branch have a floor of 500 positive cases; the shared parts include
+`ſ`, `K` (Kelvin) and `İ`; `tests/analyze-growth.test.ts` ignores a slow warm-up run, counts a run bound to take over a second as one failed attempt (the other attempts still run) and stops the shape at once only when a run is bound to take over ten seconds (a lost cubic evaluator, E2.4 or E3.1, would otherwise run for
+minutes; a lost quadratic one, E1.3, E2.5, E3.3, P1.1 or P1.4, is caught by the 8× ratio), reports every failing shape together, and says when its 5 ms floor decided.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

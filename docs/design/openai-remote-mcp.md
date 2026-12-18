@@ -48,7 +48,7 @@ The engine already runs without Node: `src/core` imports no `node:*` module, git
 
 Warm `analyze_specs` on the real runtime: about 1 ms at 2 KB, 3 ms at 20 KB and 5.5 ms at 45 KB; the first tool call on a cold isolate takes up to about 27 ms. Typical requests therefore fit the free plan's 10 ms with the 32 KB limit, but a cold start can exceed it.
 
-Adversarial worst case (after #363, warm, on a laptop, at the 32 KB limit): one line of repeated `FR-001 MUST ` takes about 2.7 ms (about 160 ms and quadratic before); one long line of any of the seven backtracking practice terms takes 1.4 to 1.9 ms (the E2.4 and E3.1 patterns were cubic); 32 KB of newlines takes 34 to 40 ms, lines of `MUST` about 27 ms and headings about 19 ms. Those last three are linear (about 1 µs per line) but above the free plan's 10 ms, and such requests still fail with error 1102 for the caller only; nothing else is affected. The backtracking rules were bounded in #363 (#352); the per-line cost on many short lines remains (linear).
+Adversarial worst case (after #363, warm, on a laptop, at the 32 KB limit): one line of repeated `FR-001 MUST ` takes about 2.7 ms (about 160 ms and quadratic before); one long line of any of the seven backtracking practice terms takes about 1.5 to 2 ms (the E2.4 and E3.1 patterns were cubic); 32 KB of newlines takes 34 to 40 ms, lines of `MUST` about 27 ms and headings about 19 ms. Those last three are linear (about 1 to 4 µs per line) but above the free plan's 10 ms, and such requests still fail with error 1102 for the caller only; nothing else is affected. The backtracking rules were bounded in #363 (#352); the per-line cost on many short lines remains (linear).
 
 ## Trust boundary and governance
 

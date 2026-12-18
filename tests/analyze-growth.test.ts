@@ -8,15 +8,15 @@ import { analyze, classifyArtifact } from '../src/core.js';
 // the small and large runs alternate (n, 4n, n, 4n ...) so a spike hits both sides and each side keeps its minimum; a failing
 // shape is measured again up to twice more and fails only if every attempt fails; and a ratio is judged only when the 4n time
 // is at least 5 ms, because every superlinear shape found for #352 takes more than 40 ms at 32 KB, so below 5 ms timer noise decides the ratio
-// (a diagnostic says when the floor decided). A measurement stops at once when the 32 KB run is bound to take over a second, which a lost linear evaluator
-// reaches (the cubic E2.4 and E3.1 regexes take minutes at 32 KB), and an attempt whose ratio is over 4 times the limit is not retried.
+// (a diagnostic says when the floor decided). A run bound to take over a second at 32 KB (outside the warm-up) ends the attempt early and counts as a failed one, and the measurement stops at once when it is bound to take over ten seconds,
+// which a lost cubic evaluator reaches (the E2.4 and E3.1 regexes take minutes at 32 KB); an attempt whose ratio is over 4 times the limit is not retried.
 const SMALL = 8 * 1024, LARGE = 32 * 1024, LIMIT = 8, FLOOR_MS = 5, ROUNDS = 5, ATTEMPTS = 3, ABORT_MS = 1_000;
 
 const fill = (unit: string, length: number) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
 const line = (unit: string) => (length: number) => `# Spec\n\n- ${fill(unit, length)}\n`;
 
 /** Fastest of five warm runs of `analyze` on each size, alternating the sizes: the test files run in parallel, so a slow run says little about growth. */
-async function fastestPair(small: string, large: string): Promise<[number, number]> {
+async function fastestPair(small: string, large: string): Promise<[number, number, string?]> {
   const sets = [small, large].map(text => ({ name: 'growth', artifacts: [classifyArtifact('specs/001-growth/spec.md', text)] }));
   const best = [Infinity, Infinity];
   for (let i = -1; i < ROUNDS; i++) { // the first round is the warm-up
@@ -25,7 +25,11 @@ async function fastestPair(small: string, large: string): Promise<[number, numbe
       await analyze(sets[side]);
       const elapsed = performance.now() - start;
       // A run of 8 KB that takes over a quarter of the limit means 32 KB takes over the limit even if linear, and minutes if quadratic or worse: stop before it.
-      if (elapsed * (side ? 1 : LARGE / SMALL) > ABORT_MS) throw new Error(`one run at ${(side ? LARGE : SMALL) / 1024} KB took ${elapsed.toFixed(0)} ms, over the ${ABORT_MS} ms allowed for ${LARGE / 1024} KB (a linear evaluator is lost?)`);
+      // The warm-up pays the compilation, so only a run over ten times the limit aborts there; later an abort is one failed attempt, not the end, unless the run is over ten times the limit.
+      const projected = elapsed * (side ? 1 : LARGE / SMALL);
+      if (projected > 10 * ABORT_MS || (i >= 0 && projected > ABORT_MS)) {
+        return [best[0], best[1], `one run at ${(side ? LARGE : SMALL) / 1024} KB took ${elapsed.toFixed(0)} ms, over the ${ABORT_MS} ms allowed for ${LARGE / 1024} KB (a linear evaluator is lost?)${projected > 10 * ABORT_MS ? ' [far over]' : ''}`];
+      }
       if (i >= 0) best[side] = Math.min(best[side], elapsed);
     }
   }
@@ -36,11 +40,11 @@ async function fastestPair(small: string, large: string): Promise<[number, numbe
 async function growthFailure(name: string, make: (length: number) => string, floored: string[]): Promise<string | undefined> {
   const small = make(SMALL), large = make(LARGE), attempts: string[] = [];
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    let fast: number, slow: number;
-    try {
-      [fast, slow] = await fastestPair(small, large);
-    } catch (error) {
-      return `${name}: ${(error as Error).message}`;
+    const [fast, slow, aborted] = await fastestPair(small, large);
+    if (aborted) {
+      attempts.push(aborted);
+      if (aborted.endsWith('[far over]')) break;
+      continue;
     }
     if (slow < FLOOR_MS) {
       floored.push(`${name} ${slow.toFixed(1)} ms`);

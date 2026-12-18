@@ -203,7 +203,7 @@ const branches: Record<string, RegExp[]> = {
   'E1.3': [/(?:types|tipos|states|estados):.+[,|]/i],
   'E2.4': [/(?:GIVEN|DADO).+(?:WHEN|CUANDO).+(?:THEN|ENTONCES)/i],
   'E2.5': [catalogPattern('E2.5')],
-  'E3.1': [/\b(?:given|dado|dada)\b.+\b(?:when|cuando)\b.+\b(?:then|entonces)\b/i],
+  'E3.1': [/acceptance criteria|criterios de aceptación|success criteria|criterios de éxito|acceptance scenarios?|escenarios? de aceptación/i, /\b(?:given|dado|dada)\b.+\b(?:when|cuando)\b.+\b(?:then|entonces)\b/i],
   'E3.3': [/test.*(?:invalid|failure|boundary|edge)/i, /prueba.*(?:inválid|fallo|límite)/i, /(?:GIVEN|DADO).*(?:invalid|failure|inválid|fallo)/i],
   'P1.1': [/(?:dependenc|dependencia|assumption|supuesto).*[:—-].+/i],
   'P1.4': [/(?:dependency|provider|API|dependencia|proveedor).*(?:fail|timeout|unavailable|fall|tiempo|no disponible)/i, /(?:retry|reintento|fallback).*(?:\d|limit|límite)/i],
@@ -216,8 +216,10 @@ test('the practice signals answer exactly as the catalog regexes', () => {
     'E1.3': ['types:', 'Tipos:', 'states:', 'estados:', 'type:', 'glossary', 'glosario', 'allowed values', 'valores permitidos', 'means:', 'significa:', 'means'],
     'E2.4': ['GIVEN', 'dado', 'DADO', 'WHEN', 'cuando', 'CUANDO', 'THEN', 'entonces', 'ENTONCES', 'Scenario:', 'escenario:', 'Scenario'],
     'E2.5': ['FR-001', 'fr-1', 'AB-12', 'A-', '- ', '* ', '-', '-x', 'privacy', 'Personal data', 'encrypt', 'secret', 'privacidad', 'datos personales', 'cifra', 'secreto', 'personal  data', '1'],
-    // The acceptance and success phrases are covered by hand cases below; random parts here aim at the three-term sequence, with its own separators.
-    'E3.1': ['given', 'Dado', 'dada', 'when', 'Cuando', 'then', 'ENTONCES', 'given ', ' when ', ' then', 'dada ', ' cuando', 'entonces', 'givens', 'dadox', 'thenx'],
+    // The acceptance and success phrases, and the parts of the three-term sequence with its own separators.
+    'E3.1': ['acceptance criteria', 'criterios de aceptación', 'success criteria', 'criterios de éxito', 'acceptance scenario', 'acceptance scenarios', 'escenario de aceptación', 'escenarios de aceptación',
+      // The core words twice: a second share keeps the sequence branch above its hit floor next to the phrases.
+      'given', 'Dado', 'dada', 'when', 'Cuando', 'then', 'ENTONCES', 'given ', 'when', 'then', 'dado', 'cuando', 'given ', ' when ', ' then', 'dada ', ' cuando', 'entonces', 'givens', 'dadox', 'thenx'],
     'E3.3': ['test', 'TEST', 'prueba', 'GIVEN', 'dado', 'invalid', 'failure', 'boundary', 'edge', 'inválid', 'fallo', 'límite', 'limite', 'invalido'],
     'P1.1': ['dependenc', 'dependencia', 'dependency', 'assumption', 'Supuesto', 'no external dependencies', 'sin dependencias externas', 'no external'],
     'P1.4': ['dependency', 'provider', 'API', 'dependencia', 'proveedor', 'fail', 'timeout', 'unavailable', 'fall', 'tiempo', 'no disponible', 'no  disponible', 'retry', 'reintento', 'fallback', 'limit', 'límite', '3'],
@@ -243,6 +245,7 @@ test('the practice signals read each line segment separately and keep the E2.5 a
     ['E3.1', 'given when then', true], ['E3.1', 'given whenthen', false], ['E3.1', 'given  when then', true], ['E3.1', 'given x\nwhen y then z', false],
     ['E3.1', 'given x when\rthen', false], ['E3.1', 'dada x cuando y entonces', true], ['E3.1', 'Acceptance Criteria', true], ['E3.1', 'criterios de éxito', true],
     ['E3.1', 'acceptance scenarios', true], ['E3.1', 'escenarios de aceptación', true], ['E3.1', 'success criteria', true], ['E3.1', 'acceptance', false],
+    ['E3.1', 'criterios de aceptación', true], ['E3.1', 'acceptance scenario', true], ['E3.1', 'escenario de aceptación', true],
     ['E2.5', '- The system MUST encrypt data', true], ['E2.5', '  FR-001: it MUST protect privacy', true], ['E2.5', 'x - MUST encrypt', false],
     ['E2.5', '\n- MUST encrypt', true], ['E2.5', '- MUST\nencrypt', false], ['E2.5', 'FR-: MUST privacy', false],
     ['P1.1', 'Dependency: x', true], ['P1.1', 'Dependency:', false], ['P1.1', 'Dependency - ', true], ['P1.1', 'Dependency -', false],
