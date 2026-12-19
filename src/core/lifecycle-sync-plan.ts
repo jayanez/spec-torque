@@ -38,6 +38,37 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
       dependencies: [],
     }];
   }));
+  const blockers = report.items.flatMap(item => {
+    if (item.coverage === 'unknown') return [{ itemId: item.id, reason: 'unknown' }];
+    return item.fields.flatMap(field => ['unknown', 'conflict', 'unbound'].includes(field.state)
+      ? [{ itemId: item.id, fieldId: field.fieldId, reason: field.state }] : []);
+  });
+  const blockedItems = new Set(blockers.map(blocker => blocker.itemId));
+  const dependencies = (itemId: string) => [...new Set([
+    ...(localItems.get(itemId)?.dependencies ?? []),
+    ...(externalItems.get(itemId)?.dependencies ?? []),
+  ])].filter(id => bindings.has(id)).sort();
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const itemId of [...bindings.keys()].sort()) {
+      if (!blockedItems.has(itemId) && dependencies(itemId).some(id => blockedItems.has(id))) {
+        blockedItems.add(itemId);
+        blockers.push({ itemId, reason: 'unresolved-predecessor' });
+        changed = true;
+      }
+    }
+  }
+  const eligible = operations.filter(operation => !blockedItems.has(operation.target.itemId));
+  const operationsByItem = new Map<string, string[]>();
+  for (const operation of eligible) {
+    const ids = operationsByItem.get(operation.target.itemId) ?? [];
+    ids.push(operation.id);
+    operationsByItem.set(operation.target.itemId, ids);
+  }
+  const planned = eligible.map(operation => ({
+    ...operation,
+    dependencies: dependencies(operation.target.itemId).flatMap(id => operationsByItem.get(id) ?? []),
+  }));
   const mapping = JSON.stringify({
     mode: profile.mode,
     fields: profile.fields.map(field =>
@@ -53,7 +84,8 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
     workspace: context.workspace,
     mappingRevision: await contentHash(mapping),
     revisions: report.revisions,
-    operations,
+    blockers,
+    operations: planned,
   };
   return { ...plan, digest: await contentHash(JSON.stringify(plan)) };
 }

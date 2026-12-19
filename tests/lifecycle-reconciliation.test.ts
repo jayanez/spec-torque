@@ -54,6 +54,11 @@ test('field update plans retain the exact values, scope, and account and have de
   const common = parseSourceSnapshot(fixture('jira-cloud-base.json'));
   const local = { ...parseSourceSnapshot(fixture('jira-cloud-en.json')), mode: 'hybrid' as const };
   const context = { accountId: 'lab-operator', workspace: '/lab' };
+  const blocked = await planFieldUpdates(profile, local, common, common, context);
+  assert.ok(blocked.blockers.some(blocker => blocker.itemId === '10093' && blocker.reason === 'unknown'));
+  assert.ok(blocked.blockers.some(blocker => blocker.itemId === '10042' && blocker.reason === 'unresolved-predecessor'));
+  assert.equal(blocked.operations.some(op => op.target.itemId === '10042'), false);
+  profile.bindings = profile.bindings.filter(binding => binding.itemId === '10042');
   const plan = await planFieldUpdates(profile, local, common, common, context);
   const op = plan.operations.find(entry => entry.target.fieldId === 'customfield_10032');
   assert.equal(op?.target.itemId, '10042');
@@ -68,4 +73,17 @@ test('field update plans retain the exact values, scope, and account and have de
     assert.notEqual((await planFieldUpdates(profile, local, common, common, changed)).digest, plan.digest);
   }
   assert.equal((await planFieldUpdates(profile, local, local, common, context)).operations.length, 0);
+  const withParent = (snapshot: typeof common) => {
+    const child = snapshot.items.find(item => item.id === '10042')!;
+    return { ...snapshot, items: [
+      { ...child, dependencies: ['parent'] },
+      { ...child, id: 'parent', dependencies: [] },
+    ] };
+  };
+  const full = await planFieldUpdates({ ...profile, bindings: [...profile.bindings, { itemId: 'parent' }] },
+    withParent(local), withParent(common), withParent(common), context);
+  const updatedChild = full.operations.find(operation => operation.target.itemId === '10042');
+  const parentOps = full.operations.filter(operation => operation.target.itemId === 'parent');
+  assert.ok(parentOps.length && updatedChild);
+  assert.deepEqual(updatedChild.dependencies, parentOps.map(operation => operation.id));
 });
