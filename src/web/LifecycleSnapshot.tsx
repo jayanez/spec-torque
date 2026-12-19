@@ -13,6 +13,8 @@ export function LifecycleSnapshot({ language }: { language: Language }) {
   const [busy, setBusy] = useState(false);
 
   async function load(file: File) {
+    setSnapshot(undefined);
+    setSelected('');
     setBusy(true);
     setFailure(undefined);
     try {

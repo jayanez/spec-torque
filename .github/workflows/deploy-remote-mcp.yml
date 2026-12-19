@@ -1,0 +1,70 @@
+name: deploy-remote-mcp
+# Deploys the hosted MCP server (src/remote, integrations/remote/wrangler.toml) to Cloudflare Workers.
+# Manual only, and only from an existing release tag (docs/design/hosted-mcp.md#deployment): the run checks out the tag,
+# builds the Worker bundle from it and deploys it. The environment `remote-mcp` holds CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID; nothing else in the repository can read them. The deployed tag, commit and wrangler version go to
+# the job summary, which is the record of what is live.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to deploy (vX.Y.Z); it must already exist'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: deploy-remote-mcp
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: remote-mcp
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+      WRANGLER_VERSION: 4.176.0
+    steps:
+      - name: Check the tag name (the checkout below fails when the tag does not exist)
+        shell: bash
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must look like v1.2.3, got: $TAG"
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+          fetch-depth: 0 # the tag's commit is compared with main below
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.20.0'
+      - name: Check the tag is on main
+        shell: bash
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tag $TAG is not on main: deploy only released commits"
+            exit 1
+          fi
+      - run: npm ci --ignore-scripts
+      - run: npm run build:remote
+      - name: Deploy the Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --config integrations/remote/wrangler.toml
+      - name: Record the deployment
+        shell: bash
+        run: |
+          {
+            echo '## Hosted MCP server deployed'
+            echo
+            echo "- Tag: \`$TAG\`"
+            echo "- Commit: \`$(git rev-parse HEAD)\`"
+            echo "- Wrangler: \`$WRANGLER_VERSION\`"
+            echo "- Config: \`integrations/remote/wrangler.toml\`"
+          } >> "$GITHUB_STEP_SUMMARY"

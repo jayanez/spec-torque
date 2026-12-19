@@ -35,21 +35,28 @@ const all: Role[] = ['spec', 'plan', 'tasks', 'instructions', 'context'];
 export const PRACTICES: PracticeDefinition[] = ([
   { id: 'E1.1', title: 'Explicit clarification-seeking', roles: all, pattern: /NEEDS CLARIFICATION|PENDIENTE DE ACLARAR|open questions|decisiones pendientes|no unresolved|sin decisiones pendientes/i },
   { id: 'E1.2', title: 'Quantified and measurable requirements', supportable: true, roles: s },
+  // Evaluated by practiceSignals in linear-match.ts, not by this pattern; keep both in sync (tests/linear-match.test.ts compares them).
   { id: 'E1.3', title: 'Bounded vocabulary and enumerations', roles: s, pattern: /glossary|glosario|allowed values|valores permitidos|(?:means|significa):|(?:types|tipos|states|estados):.+[,|]/i },
   { id: 'E1.4', title: 'Normative and structural consistency', supportable: true, roles: s },
   { id: 'E1.5', title: 'Scope and verification boundaries', roles: s, pattern: /out of scope|non-goals|fuera de alcance|exclusions|exclusiones|MUST NOT|NO DEBE/i },
   { id: 'E2.1', title: 'Atomic behavioral statements', supportable: true, roles: s },
   { id: 'E2.2', title: 'Singular architecture and design facts', roles: p, pattern: /^\s*(?:[-*]|[A-Z]+-\d+|\d+[.)]).*(?:component|module|service|módulo|componente|servicio)/i },
   { id: 'E2.3', title: 'Isolated risks, assumptions and edge cases', roles: all, pattern: /^\s*(?:[-*]|[A-Z]+-\d+).*\b(?:risk|assumption|edge case|riesgo|supuesto|caso límite)\b/i },
+  // Evaluated by practiceSignals in linear-match.ts, not by this pattern; keep both in sync (tests/linear-match.test.ts compares them).
   { id: 'E2.4', title: 'Singular definitions and scenarios', roles: s, pattern: /(?:GIVEN|DADO).+(?:WHEN|CUANDO).+(?:THEN|ENTONCES)|(?:Scenario|Escenario):/i },
+  // Evaluated by practiceSignals in linear-match.ts, not by this pattern; keep both in sync (tests/linear-match.test.ts compares them).
   { id: 'E2.5', title: 'Singular security and privacy properties', roles: s, pattern: /^\s*(?:[-*]|[A-Z]+-\d+).*(?:MUST|SHALL|DEBE).*(?:privacy|personal data|encrypt|secret|privacidad|datos personales|cifra|secreto)/i },
+  // Evaluated by practiceSignals in linear-match.ts, not by this pattern; keep both in sync (tests/linear-match.test.ts compares them).
   { id: 'E3.1', title: 'Verification criteria and outcomes', roles: s, pattern: /acceptance criteria|criterios de aceptación|success criteria|criterios de éxito|acceptance scenarios?|escenarios? de aceptación|\b(?:given|dado|dada)\b.+\b(?:when|cuando)\b.+\b(?:then|entonces)\b/i },
   { id: 'E3.2', title: 'Validation methods', roles: all, pattern: new RegExp(String.raw`npm (?:run )?test|pytest|cargo test|dotnet test|python3? -m unittest|go test|node --test|bun test|deno test|make (?:test|check)|mvn test|(?:\.\/)?gradlew? test|verification method|método de verificación|manual check|comprobación manual|${validationRow.source}`, 'i') },
+  // Evaluated by practiceSignals in linear-match.ts, not by this pattern; keep both in sync (tests/linear-match.test.ts compares them).
   { id: 'E3.3', title: 'Verification coverage', roles: all, pattern: /test.*(?:invalid|failure|boundary|edge)|prueba.*(?:inválid|fallo|límite)|(?:GIVEN|DADO).*(?:invalid|failure|inválid|fallo)/i },
   { id: 'E3.4', title: 'Verification completion and readiness', roles: all, pattern: /definition of done|exit criteria|ready when|complete when|terminad[oa] cuando|criterios de salida|definición de terminado/i },
+  // Evaluated by practiceSignals in linear-match.ts, not by this pattern; keep both in sync (tests/linear-match.test.ts compares them).
   { id: 'P1.1', title: 'Declared assumptions and dependencies', roles: all, pattern: /(?:dependenc|dependencia|assumption|supuesto).*[:—-].+|no external dependencies|sin dependencias externas/i },
   { id: 'P1.2', title: 'Explicit constraints and scope', roles: s, pattern: /constraint|restricción|out of scope|fuera de alcance|MUST NOT|NO DEBE/i },
   { id: 'P1.3', title: 'Requirement-level dependency traceability', roles: ['plan', 'tasks'], pattern: new RegExp(`${dependencyVerb}|${dependencyField}`, 'u') },
+  // Evaluated by practiceSignals in linear-match.ts, not by this pattern; keep both in sync (tests/linear-match.test.ts compares them).
   { id: 'P1.4', title: 'Dependency verification and failure handling', roles: all, pattern: /(?:dependency|provider|API|dependencia|proveedor).*(?:fail|timeout|unavailable|fall|tiempo|no disponible)|(?:retry|reintento|fallback).*(?:\d|limit|límite)/i },
   { id: 'P2.1', title: 'Functional and user requirement coverage', roles: s },
   { id: 'P2.2', title: 'Exceptional behavior and scope definition', roles: s, pattern: /invalid|failure|empty|boundary|edge case|inválid|fallo|vacío|caso límite/i },
