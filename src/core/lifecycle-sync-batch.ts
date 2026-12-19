@@ -40,10 +40,44 @@ export function orderSyncOperations<T extends OperationDependencies>(
   return batch;
 }
 
+/** Normalize optional object properties while refusing lossy or executable values. */
+export function canonicalSyncData<T>(value: T): T {
+  function validate(entry: unknown, optional = false): void {
+    if (entry === undefined && optional) return;
+    if (entry === null || typeof entry === 'string' || typeof entry === 'boolean') return;
+    if (typeof entry === 'number' && Number.isFinite(entry)) return;
+    if (Array.isArray(entry)) {
+      if (Object.getPrototypeOf(entry) !== Array.prototype) throw new Error('Synchronization arrays must have the standard prototype.');
+      if (Object.getOwnPropertySymbols(entry).length || Object.getOwnPropertyNames(entry).some(key =>
+        key !== 'length' && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= entry.length))) {
+        throw new Error('Synchronization arrays cannot contain custom properties.');
+      }
+      for (let index = 0; index < entry.length; index++) {
+        const descriptor = Object.getOwnPropertyDescriptor(entry, index);
+        if (!descriptor) throw new Error('Synchronization data cannot contain sparse arrays.');
+        if (descriptor.get || descriptor.set) throw new Error('Synchronization data cannot contain accessors.');
+        validate(descriptor.value);
+      }
+      return;
+    }
+    if (entry && typeof entry === 'object' && (Object.getPrototypeOf(entry) === Object.prototype || Object.getPrototypeOf(entry) === null)) {
+      for (const descriptor of Object.values(Object.getOwnPropertyDescriptors(entry))) {
+        if (descriptor.get || descriptor.set) throw new Error('Synchronization data cannot contain accessors.');
+        validate(descriptor.value, true);
+      }
+      return;
+    }
+    throw new Error('Synchronization data must contain finite plain JSON values.');
+  }
+  validate(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 /** The digest covers the exact reviewed content and operation order. */
 export async function sealSyncPlan<O extends OperationDependencies, T extends object>(body: T & { operations: readonly O[] }) {
-  const operations = orderSyncOperations(body.operations);
-  const plan = { ...body, operations };
+  const normalized = canonicalSyncData(body);
+  const operations = orderSyncOperations(normalized.operations);
+  const plan = { ...normalized, operations };
   return { ...plan, digest: await contentHash(JSON.stringify(plan)) };
 }
 

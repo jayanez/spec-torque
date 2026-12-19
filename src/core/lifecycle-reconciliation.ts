@@ -56,11 +56,17 @@ export function reconcileSnapshots(profile: SourceProfileV1, local: SourceSnapsh
   requireMatchingSource(local, profile);
   requireMatchingSource(external, { ...profile, mode: external.mode });
   if (base) requireMatchingSource(base, { ...profile, mode: base.mode });
+  if ([external, ...(base ? [base] : [])].some(capture =>
+    capture.language !== local.language || capture.origin !== local.origin)) {
+    throw new Error('Reconciliation requires matching capture language and provenance.');
+  }
   const localItems = new Map(local.items.map(item => [item.id, item]));
   const externalItems = new Map(external.items.map(item => [item.id, item]));
   const baseItems = new Map(base?.items.map(item => [item.id, item]));
   const itemIds = new Set(profile.bindings.map(binding => binding.itemId));
   if (itemIds.size !== profile.bindings.length) throw new Error('Reconciliation requires unique item bindings.');
+  const localPaths = profile.bindings.flatMap(binding => binding.localPath === undefined ? [] : [binding.localPath]);
+  if (new Set(localPaths).size !== localPaths.length) throw new Error('Reconciliation requires unique local path bindings.');
   let retirementMatched = false;
   const items = [...itemIds].sort().map(id => {
     const currentLocal = localItems.get(id);
