@@ -135,11 +135,17 @@ test('Jira requires edit metadata and independently reads the manually changed f
   let extraChange = false;
   let sameTimestamp = false;
   let completeHistory = true;
+  let lateInterference = false;
+  let historyReads = 0;
   const baselineHistory = { id: 'baseline', created: '2026-12-17T10:00:00.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] };
   const fetcher: typeof fetch = async (input, options) => {
     assert.equal(options?.method, 'GET');
     const url = new URL(String(input));
     if (url.pathname.endsWith('/changelog') && text === '30 minutes') return Response.json({ startAt: 0, total: 1, isLast: true, values: [baselineHistory] });
+    if (url.pathname.endsWith('/changelog') && lateInterference && ++historyReads >= 3) return Response.json({ startAt: 0, total: 3, isLast: true, values: [baselineHistory,
+      { id: 'new', created: '2026-12-17T10:01:00.000+0000', author: { accountId: 'account-7' }, items: [{ fieldId: jira.criteriaField }] },
+      { id: 'interference', created: '2026-12-17T10:01:00.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] },
+    ] });
     if (url.pathname.endsWith('/changelog')) return Response.json({ startAt: 0, total: extraChange ? 3 : 2, isLast: completeHistory, values: [baselineHistory,
       ...(extraChange ? [{ id: 'old', created: sameTimestamp ? '2026-12-17T10:00:00.000+0000' : '2026-12-17T10:00:30.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] }] : []),
       { id: 'new', created: '2026-12-17T10:01:00.000+0000', author: { accountId: historyActor }, items: [{ fieldId: jira.criteriaField }] },
@@ -178,6 +184,10 @@ test('Jira requires edit metadata and independently reads the manually changed f
   historyActor = 'other';
   assert.equal(await provider.verify(op), false);
   historyActor = 'account-7';
+  lateInterference = true;
+  historyReads = 0;
+  assert.equal(await provider.verify(op), false);
+  lateInterference = false;
   completeHistory = false;
   assert.equal(await provider.verify(op), false);
 });

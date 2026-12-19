@@ -316,7 +316,8 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
         change.items.length !== 1 || change.items[0].fieldId !== operation.target.fieldId) return false;
     const reread = await observe(operation);
     return await identity() === accountId && reread?.revision.value === actual.revision.value &&
-      reread.original === actual.original;
+      reread.original === actual.original &&
+      isDeepStrictEqual(reread.historyIds, entries.map(entry => entry.id));
   }
 
   return {
@@ -332,7 +333,7 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
         await patch(operation, true);
         return 'direct';
       }
-      if (!operation.before.historyIds || !current.historyIds ||
+      if (!operation.before.historyIds || operation.before.historyIds.length >= 100 || !current.historyIds ||
           !isDeepStrictEqual(operation.before.historyIds, current.historyIds)) return 'unknown';
       const metadata = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/editmeta');
       const fields = z.object({ fields: fieldsObject }).safeParse(metadata).data?.fields;
