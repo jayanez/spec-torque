@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { sealSyncPlan, selectSyncBatch, type OperationDependencies } from '../core/lifecycle-sync-batch.js';
-import type { SyncReceiptEntry } from './lifecycle-sync-execution.js';
+import { syncJournalDirectory, type SyncReceiptEntry } from './lifecycle-sync-execution.js';
 
 const headerSchema = z.strictObject({ schemaVersion: z.literal('1.0'), batchDigest: z.string().regex(/^[a-f0-9]{64}$/) });
 const entrySchema = z.strictObject({
@@ -32,8 +33,10 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         throw new Error('Recovery journal is unsafe or exceeds its size limit.');
       }
       const text = await file.readFile('utf8');
-      if (!text.endsWith('\n')) throw new Error('Recovery journal has an incomplete record.');
-      const [header, ...lines] = text.trimEnd().split('\n').map(line => JSON.parse(line) as unknown);
+      const boundary = text.lastIndexOf('\n') + 1;
+      if (!boundary) throw new Error('Recovery journal has an incomplete record.');
+      const prefix = text.slice(0, boundary);
+      const [header, ...lines] = prefix.trimEnd().split('\n').map(line => JSON.parse(line) as unknown);
       const parsed = headerSchema.parse(header);
       if (parsed.batchDigest !== batch.digest) throw new Error('Recovery batch does not match the journal.');
       const entries = lines.map(line => entrySchema.parse(line));
@@ -55,6 +58,16 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         latest.set(entry.index, entry.outcome);
         previousIndex = entry.index;
       }
+      if (prefix !== text) {
+        const sidecar = await open(path + '.' + randomUUID() + '.torn', 'wx', 0o600);
+        try {
+          await sidecar.writeFile(text.slice(boundary));
+          await sidecar.sync();
+        } finally { await sidecar.close(); }
+        await syncJournalDirectory(directory);
+        await file.truncate(Buffer.byteLength(prefix));
+        await file.sync();
+      }
       const receipts: SyncReceiptEntry[] = [];
       for (const [index, operation] of batch.operations.entries()) {
         const recorded = latest.get(index);
@@ -65,7 +78,8 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         const outcome = matched ? 'verified' as const : 'uncertain' as const;
         receipts.push({ operationId: operation.id, outcome });
         if (index === previousIndex) {
-          await file.writeFile(JSON.stringify({ index, outcome }) + '\n');
+          const record = JSON.stringify({ index, outcome }) + '\n';
+          await file.write(record, (await file.stat()).size, 'utf8');
           await file.sync();
         }
         if (!matched) break;

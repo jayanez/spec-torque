@@ -140,3 +140,8 @@ Execution and recovery share an exclusive per-batch marker. A live executor
 therefore prevents recovery from modifying its journal concurrently. A marker
 left by a terminated process requires operator inspection of the original journal
 and confirmation that the executor has stopped before removal and recovery.
+
+Recovery reports `complete: false` until every selected operation is verified.
+A torn final journal record is preserved in a private `.torn` sidecar and the
+last complete prefix is used for independent readback. A journal without a
+complete header remains unavailable for automatic recovery.

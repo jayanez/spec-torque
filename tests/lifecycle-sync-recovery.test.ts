@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { sealSyncPlan, selectSyncBatch } from '../src/core/lifecycle-sync-batch.js';
@@ -50,6 +50,43 @@ test('recovery refuses a truncated journal before reading any provider', async t
   await assert.rejects(recoverSyncBatch(directory, plan, undefined, async () => {
     assert.fail('A corrupt journal must be rejected before provider access.');
   }), /incomplete record/);
+});
+
+test('recovery salvages a durable pending prefix and reports an incomplete batch', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'spectorque-torn-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const plan = await sealSyncPlan({ operations: [
+    { id: 'a', dependencies: [] }, { id: 'b', dependencies: ['a'] },
+  ] });
+  const batch = await selectSyncBatch(plan);
+  const path = join(directory, batch.digest + '.jsonl');
+  const torn = '{"index":0,"outcome":"verif';
+  await writeFile(path, JSON.stringify({ schemaVersion: '1.0', batchDigest: batch.digest }) + '\n' +
+    JSON.stringify({ index: 0, outcome: 'pending' }) + '\n' + torn, { mode: 0o600 });
+  const read: string[] = [];
+  const result = await recoverSyncBatch(directory, plan, undefined, async op => { read.push(op.id); return true; });
+  assert.deepEqual(read, ['a']);
+  assert.equal(result.complete, false);
+  const [backup] = (await readdir(directory)).filter(name => name.endsWith('.torn'));
+  assert.equal(await readFile(join(directory, backup), 'utf8'), torn);
+  assert.ok((await readFile(path, 'utf8')).endsWith('"verified"}\n'));
+  await writeFile(path, '{', { flag: 'a' });
+  assert.equal((await recoverSyncBatch(directory, plan, undefined, async () => true)).complete, false);
+  assert.equal((await readdir(directory)).filter(name => name.endsWith('.torn')).length, 2);
+});
+
+test('a journal with no started operations is an incomplete recovery', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'spectorque-empty-receipt-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const plan = await sealSyncPlan({ operations: [{ id: 'a', dependencies: [] }] });
+  const batch = await selectSyncBatch(plan);
+  await writeFile(join(directory, batch.digest + '.jsonl'),
+    JSON.stringify({ schemaVersion: '1.0', batchDigest: batch.digest }) + String.fromCharCode(10), { mode: 0o600 });
+  const result = await recoverSyncBatch(directory, plan, undefined, async () => {
+    assert.fail('An unstarted operation must not be checked as completed.');
+  });
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.operations, []);
 });
 
 test('recovery cannot read or append while the executor holds the journal', async t => {

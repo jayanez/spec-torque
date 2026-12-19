@@ -21,7 +21,7 @@ export interface SyncReceiptEntry {
 
 /** Persist the new journal name where directory fsync is supported. Windows does not
  * expose directory fsync through Node; there the journal protects process crashes. */
-async function syncJournalDirectory(directory: string) {
+export async function syncJournalDirectory(directory: string) {
   if (process.platform === 'win32') return;
   const handle = await open(directory, 'r');
   try { await handle.sync(); } finally { await handle.close(); }
