@@ -137,11 +137,12 @@ test('Jira requires edit metadata and independently reads the manually changed f
   let completeHistory = true;
   let lateInterference = false;
   let historyReads = 0;
+  let baselineCount = 1;
   const baselineHistory = { id: 'baseline', created: '2026-12-17T10:00:00.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] };
   const fetcher: typeof fetch = async (input, options) => {
     assert.equal(options?.method, 'GET');
     const url = new URL(String(input));
-    if (url.pathname.endsWith('/changelog') && text === '30 minutes') return Response.json({ startAt: 0, total: 1, isLast: true, values: [baselineHistory] });
+    if (url.pathname.endsWith('/changelog') && text === '30 minutes') return Response.json({ startAt: 0, total: baselineCount, isLast: true, values: Array.from({ length: baselineCount }, (_, index) => ({ ...baselineHistory, id: index === 0 ? 'baseline' : 'baseline-' + index })) });
     if (url.pathname.endsWith('/changelog') && lateInterference && ++historyReads >= 3) return Response.json({ startAt: 0, total: 3, isLast: true, values: [baselineHistory,
       { id: 'new', created: '2026-12-17T10:01:00.000+0000', author: { accountId: 'account-7' }, items: [{ fieldId: jira.criteriaField }] },
       { id: 'interference', created: '2026-12-17T10:01:00.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] },
@@ -169,6 +170,14 @@ test('Jira requires edit metadata and independently reads the manually changed f
   assert.equal(await provider.capability(op), 'blocked');
   editable = true;
   assert.equal(await provider.capability(op), 'assisted');
+  baselineCount = 100;
+  const capacityProvider = await connectLifecycleUpdates({ ...jira, ids: ['123'] },
+    { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
+  const capacityField = capacityProvider.snapshot.items[0].fields[2];
+  assert.ok(capacityField.coverage === 'observed');
+  assert.equal(capacityField.evidence.historyIds?.length, 100);
+  assert.equal(await capacityProvider.capability({ ...op, before: capacityField.evidence }), 'unknown');
+  baselineCount = 1;
   assert.equal(await provider.verify(op), false);
   assert.deepEqual(op.before.historyIds, ['baseline']);
   text = '60 minutes';
