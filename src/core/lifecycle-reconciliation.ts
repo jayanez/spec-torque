@@ -61,6 +61,8 @@ export function reconcileSnapshots(profile: SourceProfileV1, local: SourceSnapsh
   const baseItems = new Map(base?.items.map(item => [item.id, item]));
   const itemIds = new Set(profile.bindings.map(binding => binding.itemId));
   if (itemIds.size !== profile.bindings.length) throw new Error('Reconciliation requires unique item bindings.');
+  const localPaths = profile.bindings.flatMap(binding => binding.localPath === undefined ? [] : [binding.localPath]);
+  if (new Set(localPaths).size !== localPaths.length) throw new Error('Reconciliation requires unique local path bindings.');
   let retirementMatched = false;
   const items = [...itemIds].sort().map(id => {
     const currentLocal = localItems.get(id);

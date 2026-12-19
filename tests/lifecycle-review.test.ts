@@ -107,3 +107,13 @@ test('CLI review requires exact selection and a source profile, then prints a lo
   const spanish = await exec(process.execPath, [...args, '--language', 'es']);
   assert.match(spanish.stdout, /Revisión de redacción/);
 });
+
+test('struck HTML obligations and negations never become active reviewed prose', () => {
+  for (const tag of ['s', 'del', 'strike']) for (const phrase of ['The system MUST charge.', 'El sistema DEBE cobrar.']) {
+    const removed = lifecycleTextBlocks(evidence('html', `<p><${tag}>${phrase}</${tag}></p>`));
+    assert.deepEqual(removed, { blocks: [], partial: true });
+    const negation = lifecycleTextBlocks(evidence('html', `<p>The system MUST <${tag}>NOT</${tag}> charge.</p><p>FR-002: Keep evidence.</p>`));
+    assert.equal(negation.partial, true);
+    assert.deepEqual(negation.blocks.map(block => block.text), ['FR-002: Keep evidence.']);
+  }
+});
