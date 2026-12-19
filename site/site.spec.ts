@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { statusReportSchema } from '../src/node/schemas.js';
-import { basePath, bookingReportPath, languagePath, languages, origin, planningReportPath } from './config.js';
+import { basePath, bookingReportPath, hostedPath, hostedServerUrl, languagePath, languages, origin, planningReportPath } from './config.js';
 import { copy, galleryShots } from './copy.js';
 import { buildDemo } from './demo.js';
+import toolsList from '../tests/fixtures/remote/tools-list.json' with { type: 'json' };
 
 async function checkAccessibility(page: Page, selector?: string) {
   const audit = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
@@ -153,3 +154,40 @@ test('locale navigation and Pages assets work without client JavaScript', async 
     await context.close();
   }
 });
+
+for (const language of languages) {
+  test(language + ' hosted MCP page lists the hosted tools and links home', async ({ page, baseURL }) => {
+    const text = copy[language].hosted;
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => {
+      if (!response.ok() || new URL(response.url()).origin !== baseURL) errors.push(response.url());
+    });
+    await page.goto(hostedPath[language]);
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', origin + hostedPath[language]);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(text.headline);
+    await expect(page.locator('.terminal-command code')).toHaveText(hostedServerUrl);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    // One row per tool of the hosted server's reviewed tools/list, each with its title and a summary in this language.
+    const rows = page.locator('.hosted-table tbody tr');
+    await expect(rows).toHaveCount(toolsList.tools.length);
+    for (const [index, tool] of toolsList.tools.entries()) {
+      await expect(rows.nth(index).locator('th')).toHaveText(tool.name);
+      await expect(rows.nth(index).locator('td').first()).toHaveText(tool.title);
+      expect(text.tools[tool.name], tool.name).toBeTruthy();
+      await expect(rows.nth(index).locator('td').nth(1)).toHaveText(text.tools[tool.name]);
+    }
+    await expect(page.getByRole('link', { name: text.supportLink })).toHaveAttribute('href', 'https://github.com/jayanez/spec-torque/issues');
+    await expect(page.locator('main')).not.toContainText(/\bbadge\b|distintivo|insignia/i);
+    await page.getByRole('button', { name: text.copyUrl }).click();
+    await expect(page.getByRole('status')).toHaveText(text.copiedUrl);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hostedServerUrl);
+    await checkAccessibility(page);
+    await page.getByRole('link', { name: copy[language].integrationsLink }).click();
+    await expect(page).toHaveURL(languagePath[language] + '#integrations');
+    const setup = page.getByRole('link', { name: copy[language].hosts.setup + ' · ' + (language === 'en' ? 'Hosted MCP server' : 'Servidor MCP alojado') });
+    await expect(setup).toHaveAttribute('href', hostedPath[language]);
+    expect(errors).toEqual([]);
+  });
+}

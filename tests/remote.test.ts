@@ -27,7 +27,12 @@ test('initialize and tools/list name the seven read-only tools', async () => {
   assert.equal(started.result.serverInfo.name, 'spectorque');
   const { result } = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
   assert.deepEqual(result.tools.map((t: { name: string }) => t.name).sort(), REMOTE_TOOLS);
-  for (const t of result.tools) assert.deepEqual(t.annotations, { readOnlyHint: true, destructiveHint: false, openWorldHint: false }, t.name);
+  for (const t of result.tools) {
+    // Directory review requires a human title and the read-only hints on every tool.
+    assert.ok(typeof t.title === 'string' && t.title.trim().length > 0 && t.title.length <= 64, `${t.name} has a title`);
+    assert.deepEqual(t.annotations, { title: t.title, readOnlyHint: true, destructiveHint: false, openWorldHint: false }, t.name);
+  }
+  assert.equal(new Set(result.tools.map((t: { title: string }) => t.title)).size, REMOTE_TOOLS.length, 'titles are distinct');
 });
 test('each tool answers on the fixture documents', async () => {
   const set = { name: 'booking', artifacts: await documents() };
