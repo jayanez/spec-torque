@@ -118,7 +118,10 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
       if (!ids.includes(id) || items.has(id)) throw new Error('Unexpected Azure work item identity.');
       if (row.fields['System.TeamProject'] !== project.data.name || row.fields['System.AreaPath'] !== request.area) continue;
       const revision = String(row.rev);
-      const kind = row.fields['System.WorkItemType'] === 'Task' ? 'task' : 'requirement';
+      const type = row.fields['System.WorkItemType'];
+      const kind = type === 'Task' ? 'task' :
+        type === 'User Story' || type === 'Product Backlog Item' || type === 'Requirement' ? 'requirement' : undefined;
+      if (!kind) continue;
       const fields = [
         field('title', row.fields['System.Title'], revision, 'text'),
         field('state', row.fields['System.State'], revision, 'text'),
@@ -127,7 +130,8 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
       const dependencies = new Set<string>();
       let linksKnown = true;
       for (const link of row.relations ?? []) {
-        if (link.rel !== 'System.LinkTypes.Dependency-Reverse' && link.rel !== 'System.LinkTypes.Hierarchy-Reverse') continue;
+        if (link.rel === 'System.LinkTypes.Hierarchy-Reverse') linksKnown = false;
+        if (link.rel !== 'System.LinkTypes.Dependency-Reverse') continue;
         const target = /\/_apis\/wit\/workItems\/([1-9][0-9]*)$/i.exec(link.url)?.[1];
         if (!target) { linksKnown = false; continue; }
         dependencies.add(target);
@@ -167,8 +171,11 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
     }
     const updated = z.string().min(1).max(64).safeParse(values.updated);
     if (!updated.success) throw new Error('Missing Jira update timestamp.');
-    const issueType = z.object({ subtask: z.boolean() }).safeParse(values.issuetype);
-    const kind = issueType.success && issueType.data.subtask ? 'task' : 'requirement';
+    const issueType = z.object({ subtask: z.boolean(), name: z.string().min(1) }).safeParse(values.issuetype);
+    if (!issueType.success) continue;
+    const kind = issueType.data.subtask || issueType.data.name === 'Task' ? 'task' :
+      issueType.data.name === 'Story' ? 'requirement' : undefined;
+    if (!kind) continue;
     const status = z.object({ name: z.string() }).safeParse(values.status);
     const observed = [
       field('title', values.summary, updated.data, 'text'),
@@ -195,9 +202,7 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
     for (const link of links.success ? links.data : []) {
       if (link.type.name === 'Blocks' && link.inwardIssue) dependencies.add(link.inwardIssue.id);
     }
-    const parent = linkedIssue.safeParse(values.parent);
-    if (parent.success) dependencies.add(parent.data.id);
-    const linksKnown = links.success && issueType.success && (kind !== 'task' || parent.success)
+    const linksKnown = links.success && !issueType.data.subtask && values.parent == null
       && links.data.every(link => Boolean(link.inwardIssue || link.outwardIssue));
     items.set(id, { id, key, kind, fields: observed, coverage: itemCoverage(observed, linksKnown),
       dependencies: [...dependencies] });
@@ -221,6 +226,7 @@ export async function readLifecycleProvider(request: LifecycleReadRequest,
   }
   const get = transport(credentials(request, env), fetcher);
   const { projectId, items } = request.provider === 'azure-devops' ? await readAzure(request, get) : await readJira(request, get);
+  // The tenant-specific Azure organization URL identifies the source. REST transport uses dev.azure.com/<tenant>.
   const origin = request.provider === 'azure-devops' ? 'https://' + request.tenant + '.visualstudio.com'
     : 'https://' + request.tenant + '.atlassian.net';
   const entries = [...items.values()].sort((a, b) => a.id.localeCompare(b.id, 'en'));

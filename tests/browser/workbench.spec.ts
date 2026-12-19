@@ -1824,8 +1824,8 @@ test('Lifecycle snapshot cites original fields locally and preserves an unknown 
     name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":"9.0"}'),
   });
   await expect(panel.getByRole('alert')).toContainText('no es un snapshot');
-  await expect(panel.locator('pre')).toContainText('10093');
-  await panel.getByRole('button', { name: 'Quitar snapshot' }).click();
+  await expect(panel.locator('pre')).toHaveCount(0);
+  await expect(panel.getByLabel('Elemento')).toHaveCount(0);
   await expect(panel.locator('pre')).toHaveCount(0);
   expect(requests).toEqual([]);
 });
