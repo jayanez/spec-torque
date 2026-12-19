@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile, rm, mkdir, symlink, link } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { contentHash } from '../src/core/artifacts.js';
 import { localLifecycleUpdates } from '../src/node/lifecycle-local-update.js';
 
 test('local lifecycle edits preserve surrounding content and reject stale whole-file revisions', async t => {
-  if (process.platform === 'win32' || spawnSync('python3', ['-I', '-c', 'import os; assert hasattr(os, "O_NOFOLLOW")']).status !== 0) {
-    t.skip('Secure local writes require POSIX and Python 3.');
+  if (process.platform !== 'linux') {
+    t.skip('Secure local writes require Linux with procfs.');
     return;
   }
   const workspace = await mkdtemp(join(tmpdir(), 'spectorque-hybrid-'));
@@ -67,8 +66,8 @@ test('a fresh local adapter verifies the recorded whole-file result after restar
 });
 
 test('local lifecycle access rejects symlinked ancestors and hardlinked documents', async t => {
-  if (process.platform === 'win32' || spawnSync('python3', ['-I', '-c', 'import os; assert hasattr(os, "O_NOFOLLOW")']).status !== 0) {
-    t.skip('Secure local writes require POSIX and Python 3.');
+  if (process.platform !== 'linux') {
+    t.skip('Secure local writes require Linux with procfs.');
     return;
   }
   const root = await mkdtemp(join(tmpdir(), 'spectorque-containment-'));
