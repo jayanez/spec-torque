@@ -1,6 +1,6 @@
 # Hosted MCP server for any MCP client — draft
 
-**Status: draft, 2026-12-18. The server, its protections, tests and bundle are implemented in this branch (`src/remote`, `integrations/remote`); nothing is deployed or submitted.** Open points are marked **[D-n]** and collected at the end.
+**Status: draft, 2026-12-18. The server, its protections, tests and bundle are implemented in this branch (`src/remote`, `integrations/remote`); nothing is deployed or submitted.** Open points are marked **[D-n]** and collected at the end. The user-facing page (how to connect, tools, limits, support) is [hosted MCP server](../hosted-mcp.md).
 
 **Audience (owner decision 2026-12-18, #359).** The server is for any MCP client that can call a remote streamable-HTTP server, not for one vendor. The OpenAI plugin directory and the Anthropic directory (Claude) are two distribution targets of the same server, with the same URL and tools; ChatGPT and Claude.ai both call from their own servers. Only the submission details differ. The rest of this note was written while OpenAI was the first target and keeps that history in its decision log.
 
