@@ -139,7 +139,7 @@ const coverageKeys = {
 
 export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, language: Language): string {
   const lines = [
-    t(language, 'lifecycle.snapshot', { provider: view.source.provider, project: snapshotJson(view.source.projectId) }),
+    t(language, 'lifecycle.snapshot', { provider: view.source.provider, project: snapshotJson(view.source.projectId), origin: snapshotJson(view.source.origin) }),
     t(language, 'lifecycle.imported'),
     t(language, view.mode === 'hybrid' ? 'lifecycle.hybrid' : 'lifecycle.external-only'),
     t(language, 'lifecycle.coverage', { scope: snapshotJson(view.scope), coverage: t(language, coverageKeys[view.coverage]) }),
