@@ -115,7 +115,11 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 
    > **FR-001** The system MUST be [NEEDS CLARIFICATION: define the response-time limit and measurement conditions].
 
-![SpecTorque flags unbounded wording and selects FR-001 at its source line in the room booking specification](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/listing/booking-evidence.png)
+**Before and after, with the score.** The same booking feature as an early draft and after the team settled its decisions. In the draft, FR-001 says "fast" and there are no acceptance criteria, glossary, dependencies or verification steps: 16.4/30, with E3 Verifiability at 0. The refined spec, plan and tasks ([`fixtures/en-complete`](fixtures/en-complete/specs/booking/spec.md)) reach 22.2 of the 23.1 a full scope can reach. Both scopes are fully assessed (10/10 dimensions), so the total is shown; the score is a heuristic signal that points to evidence, not a quality verdict ([rubric](docs/rubric.md)).
+
+![Before: the workbench scores an early draft of the booking feature 16.4 out of 30, with an uneven radar and E3 Verifiability at 0, and selects the unbounded wording "fast" in FR-001](https://raw.githubusercontent.com/jayanez/spec-torque/5cc30ab5de292fb621309b7df2e22a784938b1d4/docs/assets/listing/booking-before.jpg)
+
+![After: the refined booking spec, plan and tasks score 22.2 out of 30, with every dimension between 2 and 2.8 on a fuller radar](https://raw.githubusercontent.com/jayanez/spec-torque/5cc30ab5de292fb621309b7df2e22a784938b1d4/docs/assets/listing/booking-after.jpg)
 
 ![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/listing/booking-difference.png)
 
