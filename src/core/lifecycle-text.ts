@@ -61,7 +61,7 @@ function extractAdf(original: string): Extracted {
 
 const htmlContainers = new Set(['article', 'section', 'div', 'p', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th']);
-const htmlInline = new Set(['a', 'abbr', 'b', 'strong', 'i', 'em', 'u', 's', 'span', 'sub', 'sup', 'small', 'code', 'mark', 'ins']);
+const htmlInline = new Set(['a', 'abbr', 'b', 'strong', 'i', 'em', 'u', 'span', 'sub', 'sup', 'small', 'code', 'mark', 'ins']);
 const htmlExcluded = new Set(['script', 'style', 'template', 'pre', 'blockquote', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const htmlNs = 'http://www.w3.org/1999/xhtml';
 
