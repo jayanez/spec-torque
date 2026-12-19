@@ -5,7 +5,7 @@ Every image in the README and guides, with its source. Regenerate the scripted o
 ```sh
 npm run package:integrations
 npm run pack:hosts
-npm run docs:capture -- --only workbench,planning,codex,claude,opencode,pi,vscode
+npm run docs:capture -- --only workbench,difference,planning,codex,claude,opencode,pi,vscode
 ```
 
 The terminal and VS Code captures need the tools folder `.spec-torque/capture-tools` (`npm install --prefix .spec-torque/capture-tools node-pty @xterm/xterm @earendil-works/pi-coding-agent`, then make `node-pty`'s `spawn-helper` executable on macOS), `claude` and `opencode` on `PATH`, and `VSCODE_EXECUTABLE`. Hosts run with isolated profiles; model requests go to a local endpoint that refuses them, so no capture calls a model. Terminal output is replayed into xterm.js for the image.
@@ -19,6 +19,7 @@ The terminal and VS Code captures need the tools folder `.spec-torque/capture-to
 | `panels/opencode.png` | `docs:capture` (`opencode`): the packed `opencode-spectorque` tarball in an active session | `fixtures/en-draft` | 0.5.0 in OpenCode 2.1.4 |
 | `panels/pi.png` | `docs:capture` (`pi`): the packed `pi-spectorque` tarball, Pi offline | `fixtures/en-draft` | 0.5.0 in Pi 1.10.0 |
 | `panels/vscode.png` | `docs:capture` (`vscode`): the `test:vscode` extension host with its first finding open, side bars and notifications closed, at 2× | `fixtures/en-draft` | 0.5.0 in VS Code 1.150.0 |
+| `listing/booking-before.jpg`, `booking-after.jpg` | `docs:capture` (`difference`), Chromium 1360×930 at 1.5×: the same feature as an early draft (16.4/30, the “fast” finding selected) and refined (22.2/30), both with all ten dimensions assessed | Before: `fixtures/en-complete` with the draft edits in `DRAFT_EDITS` of `scripts/capture-docs.mjs` (FR-001 “fast”; no glossary, acceptance criteria, dependencies, risk, verification or definition of done). After: `fixtures/en-complete` | 0.5.2, engine 0.1.37 |
 | `listing/booking-evidence.png`, `booking-difference.png` | Local workbench captured in Chromium at 1440 × 900 with requests outside the loopback workbench blocked, following the [listing kit](../listing-kit.md#media) workflow up to **Review difference** | `fixtures/en-draft` | 0.5.0, engine 0.1.37 |
 | `listing/booking-review.mp4` | Local workbench recorded in Chromium at 1440 × 900 by `npm run docs:capture -- --only workbench-video`. Workflow and transcript in the [listing kit](../listing-kit.md#media). | `fixtures/en-draft`, then the synthetic Spec Kit planning project | 0.5.1, engine 0.1.37 |
 | `listing/pi-booking-review.mp4` | Four screens rendered from a real offline Pi terminal session with the packed npm candidate by `npm run docs:capture -- --only pi-video`: findings, the proposed line, Before and After, and the review after **Keep unchanged** (the script checks the source is unchanged). The footer with the temporary path is cropped. | `fixtures/en-draft` | 0.5.1 in Pi 1.10.0 |

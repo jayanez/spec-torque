@@ -1,8 +1,9 @@
 // Regenerates the documentation screenshots in docs/assets from the built product and real hosts.
 //
 //   npm run package:integrations && npm run pack:hosts
-//   npm run docs:capture -- [--tools <dir>] [--only workbench,planning,codex,claude,opencode,pi,vscode]
+//   npm run docs:capture -- [--tools <dir>] [--only workbench,difference,planning,codex,claude,opencode,pi,vscode]
 //   npm run docs:capture -- --only workbench-video,pi-video   (listing videos; they also need ffmpeg)
+//   npm run docs:capture -- --only difference                 (README "See the difference": draft and refined scores)
 //
 // The workbench and Codex viewer need only Playwright Chromium. Terminal hosts are driven in a
 // pseudo-terminal with isolated profiles and no model calls, and their final screen is replayed into
@@ -27,7 +28,7 @@ import { writePlanningProject } from '../site/planning-project.js';
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const tools = resolve(option('--tools') ?? '.spec-torque/capture-tools');
-const only = new Set((option('--only') ?? 'workbench,planning,codex,claude,opencode,pi,vscode').split(','));
+const only = new Set((option('--only') ?? 'workbench,difference,planning,codex,claude,opencode,pi,vscode').split(','));
 const version = JSON.parse(await readFile('package.json', 'utf8')).version;
 const scratch = await mkdtemp(join(tmpdir(), 'spectorque-capture-'));
 const browser = await chromium.launch();
@@ -65,6 +66,59 @@ async function workbench() {
     await page.close();
     server.closeAllConnections();
     await new Promise(r => server.close(r));
+  }
+}
+
+// ---------- README "See the difference": the same feature as an early draft and refined ----------
+// The draft is fixtures/en-complete with the decisions a first draft typically lacks taken out (the measurable FR-001
+// becomes "fast"; no glossary, acceptance criteria, dependencies, risk, verification or definition of done). Every
+// practice still gets a signal or a known miss, so both captures show a numeric /30 score and a full radar.
+const DRAFT_EDITS = {
+  'spec.md': [
+    ['MUST return available rooms within 2 seconds for up to 100 rooms.', 'MUST be fast.'],
+    [/## Glossary\n[^#]*/u, ''],
+    [/## Acceptance criteria\n[^#]*/u, ''],
+    [/## Dependencies\n[^#]*/u, ''],
+  ],
+  'plan.md': [['- Risk: calendar API may be unavailable.\n', ''], [/## Verification method\n[\s\S]*/u, '']],
+  'tasks.md': [[/## Definition of done\n[^#]*/u, ''], [/## Verification method\n[\s\S]*/u, '']],
+};
+
+async function difference() {
+  const draft = await fixture('difference-draft', 'en-complete');
+  for (const [file, edits] of Object.entries(DRAFT_EDITS)) {
+    const path = join(draft, 'specs/booking', file);
+    let text = await readFile(path, 'utf8');
+    for (const [from, to] of edits) {
+      const next = text.replace(from, to);
+      if (next === text) throw new Error(`The draft edit ${from} no longer matches ${file}; update DRAFT_EDITS.`);
+      text = next;
+    }
+    await writeFile(path, text);
+  }
+  const shots = [
+    { root: draft, path: 'docs/assets/listing/booking-before.jpg', finding: /Unbounded wording/ },
+    { root: await fixture('difference-refined', 'en-complete'), path: 'docs/assets/listing/booking-after.jpg' },
+  ];
+  for (const { root, path, finding } of shots) {
+    const { server, url } = await startServer(root, 0);
+    const page = await browser.newPage({ viewport: { width: 1360, height: 930 }, deviceScaleFactor: 1.5 });
+    try {
+      await page.goto(url);
+      await page.getByText('specs/booking/spec.md').first().waitFor();
+      // Both scopes are fully assessed: the total and all ten dimensions are numbers.
+      await page.getByText('10/10 dimensions assessed').waitFor();
+      if (finding) await page.getByRole('button', { name: finding }).first().click();
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.mouse.move(0, 0);
+      await delay(400);
+      await page.screenshot({ path, type: 'jpeg', quality: 82 });
+      done.push(path);
+    } finally {
+      await page.close();
+      server.closeAllConnections();
+      await new Promise(r => server.close(r));
+    }
   }
 }
 
@@ -391,7 +445,7 @@ async function vscode() {
   done.push('docs/assets/panels/vscode.png');
 }
 
-const steps = { workbench, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo };
+const steps = { workbench, difference, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo };
 const failures = [];
 try {
   for (const [name, step] of Object.entries(steps)) {
