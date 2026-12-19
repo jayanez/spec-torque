@@ -39,6 +39,18 @@ Discovery builds a path-only index, then reads the selected scope. Classificatio
 
 Lifecycle has separate versioned contracts for imported data and offline inspection. `SourceProfileV1` defines portable mappings for one provider, project and scope. `SourceSnapshotV1` carries a capture with coverage, stable items and original field fragments. `LifecycleImpactV1` compares captures using stable identities and records potential impact through cited dependency edges. `LifecycleReviewV1` reuses the analyzer's line-local diagnostics on selected author text and maps them to original field revisions and locations. These contracts have no credentials, approval or live verification authority. Review coverage is separate from the local Markdown `Assessment`. See [offline inspection](planning.md#inspect-an-offline-lifecycle-snapshot).
 
+Lifecycle synchronization keeps planning in the host-independent core
+(`lifecycle-reconciliation`, `lifecycle-sync-plan`, `lifecycle-sync-batch`). The
+Node adapters own authenticated bounded reads, capability checks, terminal batch
+approval, guarded writes and private recovery receipts. The execution layer
+rereads the source before applying the approved batch and verifies each started
+operation independently. Azure criteria writes are revision-guarded; Jira criteria
+edits are assisted. Local hybrid writes preserve the surrounding file and verify
+whole-file hashes. Recovery rereads started operations without replaying writes;
+unverified or unstarted selected operations keep the batch incomplete. These
+explicit CLI paths do not grant MCP write authority. See the development
+[installed journey](lifecycle-sync.md) for supported scope and operating limits.
+
 **Message codes** ([#98](https://github.com/jayanez/spec-torque/issues/98), schema 1.1). Every engine message carries a code and its parameters: a finding code is `<practiceId>.<slug>` (`I2.3.undefined-reference`), a practice reason is `reason.<slug>`, a practice suggestion is `fix.<practiceId>`. Codes are a public, versioned contract, like practice IDs: a released code keeps its meaning and parameter names, a rule that needs another meaning gets a new code, and a retired code is never reused. Adding, retiring or changing a code, or editing its English text, is an engine change (an `ENGINE_VERSION` patch and a precision-decisions entry); a Spanish-only edit is presentation. The English text lives in `src/locales/en.json`, and the engine renders `message`, `suggestion` and `reason` from it, so JSON consumers see the same canonical English. Hosts render a code in their language with `presentation(locale)` (`src/core/presentation.ts`); English always shows the stored text, and a record without a code, with one the build does not know or without the params one of its texts needs keeps its stored English in every locale, for all its texts together (a finding's message and suggestion, a practice's reason and suggestion), so a record is never half translated. The Markdown report takes a locale (`spectorque report --language es`); the JSON assessment stays the English canonical record, and the language is never an analysis option, so assessment IDs do not change.
 
 Types live in `src/core/types.ts`; runtime boundary schemas in `src/node/schemas.ts`. Breaking changes require a schema-version change and migration notes. Discovery, creation, assessment, clarification context, proposal and export operations are exposed by CLI/MCP/UI as appropriate. MCP never writes files.

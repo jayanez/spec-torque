@@ -96,6 +96,12 @@ node dist/cli.js serve --root fixtures/en-draft
 
 Open the printed loopback URL. Select the finding for `FR-001`, jump to its source line, and review the suggested clarification. To use your own Markdown workspace, replace `fixtures/en-draft` with its path. The [EN/ES pilot walkthrough](docs/pilot.md) ([Spanish](docs/pilot.es.md)) covers review and export step by step.
 
+Development candidates also have an [installed Lifecycle CLI journey](docs/lifecycle-sync.md)
+([español](docs/lifecycle-sync.es.md)) for acceptance-criteria synchronization in
+Azure DevOps and Jira Cloud labs, with explicit approval, independent readback
+and restoration. This journey requires the reviewed development archive; it is
+not part of the published 0.5.3 release.
+
 ## What's new in 0.5.3
 
 - **Hosted MCP server page.** A new [hosted MCP server](docs/hosted-mcp.md) page, also on the [website](https://jayanez.github.io/spec-torque/hosted-mcp/), says how to connect `https://mcp.spectorque.dev/mcp` in Claude, Claude Code, ChatGPT and other remote clients, with its seven tools, example prompts, limits, privacy and support. A README badge points to it.
