@@ -1,6 +1,6 @@
 # Hosted MCP server for any MCP client — draft
 
-**Status: draft, 2026-12-18. The server, its protections, tests and bundle are implemented in this branch (`src/remote`, `integrations/remote`); nothing is deployed or submitted.** Open points are marked **[D-n]** and collected at the end.
+**Status: draft of 2026-12-18, updated 2026-12-19. The server, its protections, tests and bundle are in `src/remote` and `integrations/remote`. Since 0.5.2 it is deployed by the owner at `https://mcp.spectorque.dev/mcp` from a release tag (the job summary of `deploy-remote-mcp.yml` records which); directory submissions are tracked in [#343](https://github.com/jayanez/spec-torque/issues/343), not here.** The history below keeps the state at the time of each decision. Open points are marked **[D-n]** and collected at the end. The user-facing page (how to connect, tools, limits, support) is [hosted MCP server](../hosted-mcp.md).
 
 **Audience (owner decision 2026-12-18, #359).** The server is for any MCP client that can call a remote streamable-HTTP server, not for one vendor. The OpenAI plugin directory and the Anthropic directory (Claude) are two distribution targets of the same server, with the same URL and tools; ChatGPT and Claude.ai both call from their own servers. Only the submission details differ. The rest of this note was written while OpenAI was the first target and keeps that history in its decision log.
 
@@ -89,7 +89,7 @@ The hosted `tools/list` (names, input schemas, annotations, descriptions) and th
 3. `wrangler` measurement of cold and warm CPU on the real runtime; confirm the paid plan is enough.
 4. Privacy and architecture docs.
 5. Before any OpenAI submission (blocking):
-   - (a) the engine bound is done for the backtracking rules (#363); the linear per-line cost on many short lines remains (about 20 to 40 ms at 32 KB), so either reduce it or confirm the `[limits] cpu_ms` cap on the plan in use (a documented key for the Standard usage model, not set in `wrangler.toml` while on the free plan);
+   - (a) the engine bound is done for the backtracking rules (#363); the linear per-line cost on many short lines remains (about 20 to 40 ms at 32 KB), so the account moved to Workers Paid on 2026-12-19 and `wrangler.toml` sets `[limits] cpu_ms = 200` (about five times the 32 KB cost; the Paid default would be 30 s, billed);
    - (b) the zone rate limit and WAF rules on `/mcp` are applied (#361); Workers metrics (requests, errors, CPU) stay visible with logs off.
 6. Deployment from a release tag with the workflow above (owner's account), and an end-to-end test in ChatGPT developer mode and in Claude.
 7. New plugin ZIP with `mcp.json`, the skills and the hosted-tool wording, verified, then the owner's upload; the Anthropic directory submission uses the same server URL.
