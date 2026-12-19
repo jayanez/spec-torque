@@ -1,4 +1,4 @@
-import { open } from 'node:fs/promises';
+import { open, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { reviewSyncApproval } from './lifecycle-sync-approval.js';
 import type { selectSyncBatch, OperationDependencies } from '../core/lifecycle-sync-batch.js';
@@ -47,8 +47,12 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
   if (!consume) return undefined;
   const batch = await consume(execution.readCurrentPlan);
   const receipts: SyncReceiptEntry[] = [];
-  const file = await open(join(execution.journalDirectory, batch.digest + '.jsonl'), 'wx', 0o600);
+  const journal = join(execution.journalDirectory, batch.digest + '.jsonl');
+  // Recovery takes the same lock. A crash leaves it in place for operator inspection.
+  const lock = await open(journal + '.recovery', 'wx', 0o600);
   try {
+    const file = await open(journal, 'wx', 0o600);
+    try {
     await file.writeFile(JSON.stringify({ schemaVersion: '1.0', batchDigest: batch.digest }) + '\n');
     await file.sync();
     await syncJournalDirectory(execution.journalDirectory);
@@ -84,6 +88,10 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
       receipts.push({ operationId: operation.id, outcome });
       if (outcome !== 'verified') break;
     }
-  } finally { await file.close(); }
+    } finally { await file.close(); }
+  } finally {
+    await lock.close();
+    await unlink(journal + '.recovery');
+  }
   return { batchDigest: batch.digest, operations: receipts };
 }
