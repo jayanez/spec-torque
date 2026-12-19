@@ -13,7 +13,7 @@ if not all(hasattr(os, flag) for flag in ('O_DIRECTORY', 'O_NOFOLLOW', 'O_NONBLO
 def directory(parent, name):
     return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
 
-def read(parent, name):
+def read(parent, name, durable=False):
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
     with os.fdopen(fd, 'rb') as f:
         info = os.fstat(f.fileno())
@@ -21,6 +21,7 @@ def read(parent, name):
             raise ValueError()
         data = f.read(1000001)
         if len(data) > 1000000: raise ValueError()
+        if durable: os.fsync(f.fileno())
         return data, info
 
 try:
@@ -37,8 +38,13 @@ try:
             os.close(fd)
             fd = child
         name = parts[-1]
-        if request['action'] == 'read':
-            data, _ = read(fd, name)
+        if request['action'] in ('read', 'verify'):
+            durable = request['action'] == 'verify'
+            data, info = read(fd, name, durable)
+            if durable:
+                os.fsync(fd)
+                current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino): sys.exit(3)
             sys.stdout.buffer.write(data)
         else:
             lockname = name + '.spectorque-lock'
@@ -84,14 +90,15 @@ export class SecureLocalFilesUnavailable extends Error {
   constructor() { super('Secure local Lifecycle updates require POSIX and Python 3.'); }
 }
 
-export async function lifecycleFile(root: string, path: string, update?: { hash: string; text: string }): Promise<Buffer> {
+export async function lifecycleFile(root: string, path: string, update?: { hash: string; text: string },
+  durable = false): Promise<Buffer> {
   if (process.platform === 'win32') throw new SecureLocalFilesUnavailable();
   if (!path || isAbsolute(path) || path.includes('\\') || path.includes('\0') ||
       path.split('/').some(part => !part || part === '.' || part === '..') || !/\.md$/i.test(path)) {
     throw new Error('Invalid local Lifecycle path.');
   }
   const canonicalRoot = await realpath(root);
-  const input = JSON.stringify({ root: canonicalRoot, path, action: update ? 'write' : 'read',
+  const input = JSON.stringify({ root: canonicalRoot, path, action: update ? 'write' : durable ? 'verify' : 'read',
     ...(update ? { hash: update.hash, updated: Buffer.from(update.text).toString('base64') } : {}) });
   return new Promise((resolve, reject) => {
     const child = spawn('python3', ['-I', '-c', helper], { stdio: ['pipe', 'pipe', 'ignore'] });
