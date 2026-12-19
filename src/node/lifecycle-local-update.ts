@@ -19,7 +19,7 @@ export function localLifecycleUpdates(workspace: string) {
     async capability(operation: LocalUpdate): Promise<'direct' | 'blocked' | 'unknown'> {
       const { localPath, destination } = operation.target;
       if (destination !== 'local' || !localPath || operation.before.revision.kind !== 'sha256' ||
-          operation.before.format !== operation.after.format || process.platform === 'win32') return 'unknown';
+          operation.before.format !== operation.after.format || process.platform !== 'linux') return 'unknown';
       let text: string;
       try { text = await readText(localPath); }
       catch (error) {

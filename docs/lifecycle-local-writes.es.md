@@ -1,9 +1,8 @@
 # Escrituras locales de Lifecycle
 
-Las actualizaciones locales requieren POSIX y Python 3 en PATH. El asistente
-usa descriptores de directorio y rechaza enlaces simbólicos, enlaces duros y
-rutas fuera del espacio de trabajo. En Windows o sin las funciones necesarias
-la capacidad queda como desconocida.
+Las actualizaciones locales requieren Linux con procfs. El código usa
+descriptores de directorio y rechaza enlaces simbólicos, enlaces duros y rutas
+fuera del espacio de trabajo. En otros sistemas la capacidad es desconocida.
 
 Se sincronizan el archivo temporal y el directorio tras renombrarlo. La
 verificación también sincroniza el archivo observado y el directorio. El bloqueo
