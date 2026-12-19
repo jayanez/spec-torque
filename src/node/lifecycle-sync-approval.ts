@@ -26,7 +26,7 @@ async function checkedBatch<P extends ReviewedPlan<ApprovableOperation>>(
   if (normalized.digest !== digest) {
     throw new Error('Synchronization plan content does not match its digest.');
   }
-  const reviewedPlan = freezeApprovalData(normalized) as P;
+  const reviewedPlan = snapshot;
   const batch = await selectSyncBatch<P['operations'][number]>(reviewedPlan, selection);
   return { reviewedPlan, batch: freezeApprovalData(batch) };
 }
