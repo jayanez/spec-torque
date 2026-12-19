@@ -27,7 +27,7 @@ test('reconciles a lost response by reading the target, then verifies an assiste
       const [name] = await readdir(execution.journalDirectory);
       const path = join(execution.journalDirectory, name);
       assert.match(await readFile(path, 'utf8'), /pending/);
-      assert.equal((await stat(path)).mode & 0o777, 0o600);
+      if (process.platform !== 'win32') assert.equal((await stat(path)).mode & 0o777, 0o600);
       calls.push('sent');
       throw new Error('dropped response');
     },
