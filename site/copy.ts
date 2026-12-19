@@ -1,4 +1,4 @@
-import { stableFiles, type SiteLanguage } from './config.js';
+import { hostedPath, stableFiles, type SiteLanguage } from './config.js';
 
 const trustDocs = {
   privacy: stableFiles + 'docs/privacy.md',
@@ -133,7 +133,7 @@ const en = {
     items: [
       {
         title: 'Local by default',
-        description: 'The engine runs locally without an account or telemetry. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request.',
+        description: 'The engine runs locally without an account or telemetry; the optional hosted MCP server receives only what each call carries (the tool arguments and any metadata the client attaches) and stores nothing. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request.',
         link: 'Privacy and data flows',
         href: trustDocs.privacy,
       },
@@ -161,6 +161,58 @@ const en = {
     copied: 'Command copied',
     copyError: 'Select the command to copy it.',
     terminal: 'Terminal',
+  },
+  hosted: {
+    title: 'SpecTorque hosted MCP server',
+    description: 'Add SpecTorque to Claude, ChatGPT or any remote MCP client: seven read-only tools that review the specs, plans and tasks you paste, with no account and nothing stored.',
+    label: 'Hosted MCP server',
+    headline: 'Review specs from your assistant, with no installation.',
+    intro: 'Add one URL to an assistant that accepts remote MCP servers, such as Claude or ChatGPT. It can then review the specifications, plans and tasks you paste into the conversation with the same engine as the local tools.',
+    urlLabel: 'Server URL',
+    copyUrl: 'Copy URL',
+    copiedUrl: 'URL copied',
+    facts: ['Streamable HTTP', 'No authentication or account', 'Read-only', 'Stores nothing'],
+    connectTitle: 'Connect',
+    connect: [
+      { title: 'Claude', steps: ['Open Settings → Connectors and choose Add custom connector.', 'Enter the name SpecTorque and the server URL. Leave the OAuth settings empty.', 'Enable SpecTorque for a conversation from the tools menu.'] },
+      { title: 'Claude Code', steps: ['Run: claude mcp add --transport http spectorque https://mcp.spectorque.dev/mcp', 'For your work tree and git, use the local server instead.'] },
+      { title: 'ChatGPT and other clients', steps: ['In ChatGPT, turn on developer mode in the settings for apps and connectors and create a connector with the server URL and no authentication.', 'Other clients that support remote streamable-HTTP servers take the same URL with no credentials.'] },
+    ],
+    browserNote: 'Requests that carry an Origin header are refused, so MCP clients that run inside a web page cannot use the server.',
+    toolsTitle: 'Seven read-only tools',
+    toolsIntro: 'None of them writes, calls another service or calls a model. Each takes the document text in its arguments.',
+    toolHeader: { name: 'Tool', title: 'Title', summary: 'What it does' },
+    tools: {
+      analyze_specs: 'Assesses spec, plan and task documents against 40 EPIC practices, with the exact source line of each finding and heuristic scores.',
+      export_report: 'Returns the assessment as a Markdown report in English.',
+      create_specs: 'Drafts a spec, a plan and tasks from your decisions; missing decisions stay as open questions. Nothing is written.',
+      refinement_context: 'Returns one source line and a prompt that labels the document as untrusted data, so the assistant can propose a rewrite.',
+      propose_refinement: 'Checks a rewrite of one line (identifiers, quantities and obligations must survive) and returns a proposal with a source hash.',
+      verify_changes: 'Compares two document sets, before and after: changed definitions, unchanged lines that cite them, and findings that appeared or disappeared.',
+      spectorque_status: 'Reads the declared status or the dependency roadmap of planning documents, citing each source line.',
+    } as Record<string, string>,
+    promptsTitle: 'Example prompts',
+    prompts: [
+      'Review this spec for unclear requirements and missing acceptance criteria. (Paste spec.md, or the spec, plan and tasks.)',
+      'Here are the old and new versions of my spec. Which requirement changes need their dependent lines re-checked?',
+      'Show me the roadmap implied by these plan and tasks documents.',
+    ],
+    limitsTitle: 'Limits',
+    limits: [
+      'No work tree and no git: discovery, comparison with a git revision and the impact and changed views need the local installation.',
+      '32 KB per request. Both document sets of verify_changes count toward it.',
+      'At most 10 requests per 10 seconds from one network address; verified assistants that call from their own servers are exempt.',
+      'Stateless: no sessions, and stream subscriptions are refused.',
+      'Nothing is applied: proposals come back to the assistant, and writing a change is your decision.',
+    ],
+    privacyTitle: 'Privacy and support',
+    privacy: 'The server receives only what each call carries (the tool arguments and any metadata the client attaches), answers from memory and stores nothing: no database, file, account or analytics of its own, and its code logs no arguments or results. It runs on Cloudflare Workers, which sees the caller’s network address.',
+    privacyLink: 'Privacy statement for the hosted server',
+    support: 'Questions and problems go to GitHub Issues. Do not paste private documents there.',
+    supportLink: 'Open GitHub Issues',
+    guideLink: 'Full guide',
+    localLink: 'Install SpecTorque locally',
+    home: 'SpecTorque home',
   },
   footer: { releases: 'Releases', license: 'Apache 2.0 license', github: 'GitHub' },
 };
@@ -292,7 +344,7 @@ const es: typeof en = {
     items: [
       {
         title: 'Local por defecto',
-        description: 'El motor se ejecuta en local sin cuenta ni telemetría. Puedes pedir ayuda al modelo de tu agente, usar Ollama en local o configurar una petición explícita a OpenAI.',
+        description: 'El motor se ejecuta en local sin cuenta ni telemetría; el servidor MCP alojado, opcional, solo recibe lo que lleva cada llamada (los argumentos de la herramienta y los metadatos que añada el cliente) y no guarda nada. Puedes pedir ayuda al modelo de tu agente, usar Ollama en local o configurar una petición explícita a OpenAI.',
         link: 'Privacidad y flujos de datos',
         href: trustDocs.privacy,
       },
@@ -321,13 +373,66 @@ const es: typeof en = {
     copyError: 'Selecciona el comando para copiarlo.',
     terminal: 'Terminal',
   },
+  hosted: {
+    title: 'Servidor MCP alojado de SpecTorque',
+    description: 'Añade SpecTorque a Claude, ChatGPT o cualquier cliente MCP remoto: siete herramientas de solo lectura que revisan las especificaciones, planes y tareas que pegues, sin cuenta y sin guardar nada.',
+    label: 'Servidor MCP alojado',
+    headline: 'Revisa especificaciones desde tu asistente, sin instalar nada.',
+    intro: 'Añade una URL a un asistente que acepte servidores MCP remotos, como Claude o ChatGPT. Podrá revisar las especificaciones, planes y tareas que pegues en la conversación con el mismo motor que las herramientas locales.',
+    urlLabel: 'URL del servidor',
+    copyUrl: 'Copiar URL',
+    copiedUrl: 'URL copiada',
+    facts: ['HTTP con streaming', 'Sin autenticación ni cuenta', 'Solo lectura', 'No guarda nada'],
+    connectTitle: 'Conectar',
+    connect: [
+      { title: 'Claude', steps: ['Abre Settings → Connectors y elige Add custom connector.', 'Escribe el nombre SpecTorque y la URL del servidor. Deja vacía la configuración de OAuth.', 'Activa SpecTorque en una conversación desde el menú de herramientas.'] },
+      { title: 'Claude Code', steps: ['Ejecuta: claude mcp add --transport http spectorque https://mcp.spectorque.dev/mcp', 'Para tu árbol de trabajo y git, usa el servidor local.'] },
+      { title: 'ChatGPT y otros clientes', steps: ['En ChatGPT, activa el modo desarrollador en los ajustes de apps y conectores y crea un conector con la URL del servidor y sin autenticación.', 'Otros clientes que admitan servidores remotos por HTTP con streaming usan la misma URL, sin credenciales.'] },
+    ],
+    browserNote: 'Se rechazan las peticiones con cabecera Origin, así que los clientes MCP que se ejecutan dentro de una página web no pueden usar el servidor.',
+    toolsTitle: 'Siete herramientas de solo lectura',
+    toolsIntro: 'Ninguna escribe, llama a otro servicio ni llama a un modelo. Cada una recibe el texto de los documentos en sus argumentos.',
+    toolHeader: { name: 'Herramienta', title: 'Título', summary: 'Qué hace' },
+    tools: {
+      analyze_specs: 'Evalúa especificaciones, planes y tareas con las 40 prácticas EPIC, con la línea exacta de cada hallazgo y puntuaciones heurísticas.',
+      export_report: 'Devuelve la evaluación como informe Markdown en inglés.',
+      create_specs: 'Redacta una especificación, un plan y tareas a partir de tus decisiones; las que faltan quedan como preguntas abiertas. No escribe nada.',
+      refinement_context: 'Devuelve una línea del documento y un prompt que marca el documento como datos no fiables, para que el asistente proponga una reescritura.',
+      propose_refinement: 'Comprueba la reescritura de una línea (deben conservarse identificadores, cantidades y obligaciones) y devuelve una propuesta con el hash del original.',
+      verify_changes: 'Compara dos conjuntos de documentos, antes y después: definiciones cambiadas, líneas intactas que las citan y hallazgos que aparecen o desaparecen.',
+      spectorque_status: 'Lee el estado declarado o la hoja de ruta de dependencias de los documentos de planificación, citando cada línea.',
+    } as Record<string, string>,
+    promptsTitle: 'Ejemplos de peticiones',
+    prompts: [
+      'Revisa esta especificación en busca de requisitos ambiguos y criterios de aceptación ausentes. (Pega spec.md, o la especificación, el plan y las tareas.)',
+      'Aquí tienes la versión antigua y la nueva de mi especificación. ¿Qué cambios de requisitos obligan a revisar las líneas que dependen de ellos?',
+      'Muéstrame la hoja de ruta que se deduce de estos documentos de plan y tareas.',
+    ],
+    limitsTitle: 'Límites',
+    limits: [
+      'Sin árbol de trabajo ni git: la exploración, la comparación con una revisión de git y las vistas de impacto y cambios necesitan la instalación local.',
+      '32 KB por petición. Los dos conjuntos de verify_changes cuentan juntos.',
+      'Como máximo 10 peticiones cada 10 segundos desde una misma dirección de red; los asistentes verificados que llaman desde sus servidores están exentos.',
+      'Sin estado: no hay sesiones y se rechazan las suscripciones a flujos.',
+      'No aplica nada: las propuestas vuelven al asistente y escribir un cambio es decisión tuya.',
+    ],
+    privacyTitle: 'Privacidad y soporte',
+    privacy: 'El servidor solo recibe lo que lleva cada llamada (los argumentos de la herramienta y los metadatos que añada el cliente), responde desde memoria y no guarda nada: sin base de datos, archivos, cuentas ni analítica propia, y su código no registra argumentos ni resultados. Se ejecuta en Cloudflare Workers, que ve la dirección de red de quien llama.',
+    privacyLink: 'Declaración de privacidad del servidor alojado',
+    support: 'Las preguntas y los problemas van a GitHub Issues. No pegues allí documentos privados.',
+    supportLink: 'Abrir GitHub Issues',
+    guideLink: 'Guía completa',
+    localLink: 'Instalar SpecTorque en local',
+    home: 'Inicio de SpecTorque',
+  },
   footer: { releases: 'Versiones', license: 'Licencia Apache 2.0', github: 'GitHub' },
 };
 
 export const copy = { en, es };
 type Localized = Record<SiteLanguage, string>;
 /** Product logos, file names in site/logos (spectorque.svg is the brand icon); site/logos/README.md records each source. */
-type Host = { name: string | Localized; description: Localized; doc: string; logos: string[] };
+/** `doc` is a repository file; `href`, when set, is a page of this site in each language and replaces it. */
+type Host = { name: string | Localized; description: Localized; doc: string; href?: Localized; logos: string[] };
 type HostGroup = { label: Localized; hosts: Host[] };
 
 export const hostGroups: HostGroup[] = [
@@ -401,6 +506,13 @@ export const hostGroups: HostGroup[] = [
       name: { en: 'MCP clients', es: 'Clientes MCP' },
       description: { en: 'Connect eight read-only tools to compatible clients over stdio, including Spec Status for planning.', es: 'Conecta ocho herramientas de solo lectura por stdio desde clientes compatibles, entre ellas Spec Status para la planificación.' },
       doc: 'docs/integrations.md#mcp-and-skills',
+      logos: ['modelcontextprotocol.svg'],
+    },
+    {
+      name: { en: 'Hosted MCP server', es: 'Servidor MCP alojado' },
+      description: { en: 'Add https://mcp.spectorque.dev/mcp to Claude, ChatGPT or another remote client: seven read-only tools on the text you paste, no account, nothing stored.', es: 'Añade https://mcp.spectorque.dev/mcp a Claude, ChatGPT u otro cliente remoto: siete herramientas de solo lectura sobre el texto que pegues, sin cuenta y sin guardar nada.' },
+      doc: 'docs/hosted-mcp.md',
+      href: hostedPath,
       logos: ['modelcontextprotocol.svg'],
     },
     {
