@@ -115,3 +115,7 @@ The plan includes the selected account, current workspace, source and mapping
 revisions, original before and after evidence and a digest. The account identifies
 the intended reviewer context. The preview records the execution mode as unknown
 until the provider capability has been checked.
+
+Use one `--select-operation <id>` argument per operation to preview a selection
+from the plan. The selection includes its own digest and requires every
+predecessor of a selected operation.
