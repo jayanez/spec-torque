@@ -89,21 +89,6 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
         receipts.push({ operationId: operation.id, outcome });
         if (outcome !== 'verified') break;
       }
-      let acknowledged = false;
-      try {
-        await (manual ? execution.awaitManualAction(operation) : execution.apply(operation));
-        acknowledged = true;
-      } catch {
-        // The effect could have happened. Read the original target before doing anything else.
-      }
-      let outcome: SyncOutcome;
-      try {
-        outcome = await execution.verify(operation) ? 'verified' : acknowledged ? 'unverified' : 'uncertain';
-      } catch { outcome = 'uncertain'; }
-      await record(outcome);
-      receipts.push({ operationId: operation.id, outcome });
-      if (outcome !== 'verified') break;
-    }
     } finally { await file.close(); }
   } finally {
     await lock.close();
