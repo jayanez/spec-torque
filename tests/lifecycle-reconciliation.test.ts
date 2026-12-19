@@ -4,6 +4,7 @@ import { reconcileField, reconcileSnapshots, type FieldObservation } from '../sr
 
 import { readFileSync } from 'node:fs';
 import { parseSourceSnapshot } from '../src/core/lifecycle.js';
+import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { parseSourceProfile } from '../src/core/lifecycle-profile.js';
 
 const value = (text: string): FieldObservation => ({ state: 'observed', value: text });
@@ -44,4 +45,72 @@ test('snapshot reconciliation uses stable IDs and never infers retirement from o
   assert.equal(reconcileSnapshots(profile, base, omitted, base, { itemId: '10042', fieldId: 'customfield_10032' })
     .items[0].fields.find(field => field.fieldId === 'customfield_10032')?.state, 'retired');
   assert.throws(() => reconcileSnapshots(profile, base, { ...external, scope: 'different' }, base), /profile-scope-mismatch/);
+});
+
+
+test('field update plans retain the exact values, scope, and account and have deterministic digests', async () => {
+  const fixture = (name: string) => readFileSync(new URL('../fixtures/lifecycle/' + name, import.meta.url), 'utf8');
+  const profile = { ...parseSourceProfile(fixture('jira-profile.json')), mode: 'hybrid' as const };
+  const common = parseSourceSnapshot(fixture('jira-cloud-base.json'));
+  const local = { ...parseSourceSnapshot(fixture('jira-cloud-en.json')), mode: 'hybrid' as const };
+  const context = { accountId: 'lab-operator', workspace: '/lab' };
+  const blocked = await planFieldUpdates(profile, local, common, common, context);
+  assert.ok(blocked.blockers.some(blocker => blocker.itemId === '10093' && blocker.reason === 'unknown'));
+  assert.ok(blocked.blockers.some(blocker => blocker.itemId === '10042' && blocker.reason === 'unobserved-predecessor'));
+  assert.equal(blocked.operations.some(op => op.target.itemId === '10042'), false);
+  profile.bindings = profile.bindings.filter(binding => binding.itemId === '10042');
+  const unmapped = await planFieldUpdates(profile, local, common, common, context);
+  assert.ok(unmapped.blockers.some(blocker => blocker.reason === 'unobserved-predecessor'));
+  for (const snapshot of [common, local]) {
+    const child = snapshot.items.find(item => item.id === '10042')!;
+    child.dependencies = child.dependencies.filter(id => id !== '10093');
+  }
+  const plan = await planFieldUpdates(profile, local, common, common, context);
+  const op = plan.operations.find(entry => entry.target.fieldId === 'customfield_10032');
+  assert.equal(op?.target.itemId, '10042');
+  assert.equal(op?.target.destination, 'external');
+  assert.equal(op?.proposalTo, 'external');
+  assert.equal(op?.mode, 'unknown');
+  assert.match(op?.before.original ?? '', /30 minutes/);
+  assert.match(op?.after.original ?? '', /60 minutes/);
+  const reordered = { ...profile, fields: [...profile.fields].reverse(), bindings: [...profile.bindings].reverse() };
+  assert.deepEqual(await planFieldUpdates(reordered, local, common, common, context), plan);
+  for (const changed of [{ ...context, accountId: 'other-operator' }, { ...context, workspace: '/another-lab' }]) {
+    assert.notEqual((await planFieldUpdates(profile, local, common, common, changed)).digest, plan.digest);
+  }
+  assert.equal((await planFieldUpdates(profile, local, local, common, context)).operations.length, 0);
+  const withParent = (snapshot: typeof common) => {
+    const child = snapshot.items.find(item => item.id === '10042')!;
+    return { ...snapshot, items: [
+      { ...child, dependencies: ['parent'] },
+      { ...child, id: 'parent', dependencies: [] },
+    ] };
+  };
+  const full = await planFieldUpdates({ ...profile, bindings: [...profile.bindings, { itemId: 'parent' }] },
+    withParent(local), withParent(common), withParent(common), context);
+  const updatedChild = full.operations.find(operation => operation.target.itemId === '10042');
+  const parentOps = full.operations.filter(operation => operation.target.itemId === 'parent');
+  assert.ok(parentOps.length && updatedChild);
+  assert.deepEqual(updatedChild.dependencies, parentOps.map(operation => operation.id));
+  const missingParent = withParent(common);
+  missingParent.items = missingParent.items.filter(item => item.id !== 'parent');
+  const withUnmappedParent = (snapshot: typeof common) => {
+    const capture = withParent(snapshot);
+    const parent = capture.items.find(item => item.id === 'parent')!;
+    parent.kind = 'decision';
+    return capture;
+  };
+  const absentPlan = await planFieldUpdates({ ...profile, bindings: [...profile.bindings, { itemId: 'parent' }] },
+    withUnmappedParent(local), missingParent, withUnmappedParent(common), context);
+  assert.equal(absentPlan.operations.length, 0);
+  assert.ok(absentPlan.blockers.some(blocker => blocker.itemId === '10042' && blocker.reason === 'unobserved-predecessor'));
+  const noLocalTarget = await planFieldUpdates(profile, { ...common, mode: 'hybrid' }, local, common, context);
+  assert.ok(noLocalTarget.blockers.some(blocker => blocker.reason === 'missing-local-path'));
+  assert.equal(noLocalTarget.operations.some(operation => operation.target.destination === 'local'), false);
+  const cyclic = withParent(common);
+  cyclic.items.find(item => item.id === 'parent')!.dependencies = ['10042'];
+  const cyclePlan = await planFieldUpdates({ ...profile, bindings: [...profile.bindings, { itemId: 'parent' }] },
+    withParent(local), cyclic, cyclic, context);
+  assert.deepEqual(cyclePlan.operations, []);
+  assert.deepEqual(cyclePlan.blockers.map(blocker => blocker.reason), ['unresolved-predecessor', 'unresolved-predecessor']);
 });

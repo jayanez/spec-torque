@@ -7,6 +7,8 @@ import { lifecycleReviewText, reviewLifecycleItem } from './core/lifecycle-revie
 import { inspectLifecycle, lifecycleInspectionText } from './core/lifecycle-inspection.js';
 import { readLifecycleFile, readSourceSnapshot } from './node/lifecycle-snapshot.js';
 import { t } from './core/i18n.js';
+import { realpath } from 'node:fs/promises';
+import { planFieldUpdates } from './core/lifecycle-sync-plan.js';
 import { reconcileSnapshots } from './core/lifecycle-reconciliation.js';
 import { readLifecycleProvider } from './node/lifecycle-read.js';
 import { PRODUCT_VERSION } from './version.js';
@@ -33,13 +35,13 @@ function reportLanguage(value: string | undefined, command: string): Language {
   throw new Error('--language takes en or es, and only with report, status, roadmap or impact.');
 }
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'first-binding': { type: 'boolean' }, 'retire-item': { type: 'string' }, 'retire-field': { type: 'string' }, tenant: { type: 'string' }, project: { type: 'string' }, ids: { type: 'string' }, area: { type: 'string' }, 'criteria-field': { type: 'string' }, 'review-fields': { type: 'boolean' }, profile: { type: 'string' }, 'base-snapshot': { type: 'string' }, item: { type: 'string' }, issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'plan-for': { type: 'string' }, 'first-binding': { type: 'boolean' }, 'retire-item': { type: 'string' }, 'retire-field': { type: 'string' }, tenant: { type: 'string' }, project: { type: 'string' }, ids: { type: 'string' }, area: { type: 'string' }, 'criteria-field': { type: 'string' }, 'review-fields': { type: 'boolean' }, profile: { type: 'string' }, 'base-snapshot': { type: 'string' }, item: { type: 'string' }, issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
   if (values.issues && !isPlanningView(command)) throw Error('--issues is only available for planning reports.');
   if (command !== 'lifecycle-snapshot' && command !== 'lifecycle-reconcile' &&
       (values.item !== undefined || values.profile !== undefined || values['base-snapshot'] !== undefined || values['review-fields']))
     throw Error('--item, --profile, --base-snapshot and --review-fields require lifecycle-snapshot.');
-  const reconciliationOptions = ['first-binding', 'retire-item', 'retire-field'];
+  const reconciliationOptions = ['plan-for', 'first-binding', 'retire-item', 'retire-field'];
   if (command !== 'lifecycle-reconcile' && Object.keys(values).some(option => reconciliationOptions.includes(option))) {
     throw new Error('Reconciliation options require lifecycle-reconcile.');
   }
@@ -49,13 +51,14 @@ async function main() {
   }
   const language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-read azure-devops|jira-cloud --tenant name --project id --ids id,id [--area path | --criteria-field id] [--language en|es]\n  spectorque lifecycle-reconcile <local.json> <external.json> --profile file (--base-snapshot file | --first-binding) [--retire-item id --retire-field id]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--review-fields] [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-read azure-devops|jira-cloud --tenant name --project id --ids id,id [--area path | --criteria-field id] [--language en|es]\n  spectorque lifecycle-reconcile <local.json> <external.json> --profile file (--base-snapshot file | --first-binding) [--retire-item id --retire-field id] [--plan-for account-id]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--review-fields] [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'lifecycle-reconcile') {
     const allowed = new Set([...reconciliationOptions, 'profile', 'base-snapshot', 'json']);
-    const { profile, 'base-snapshot': baseFile, 'first-binding': first, 'retire-item': itemId, 'retire-field': fieldId } = values;
+    const { profile, 'base-snapshot': baseFile, 'first-binding': first, 'retire-item': itemId, 'retire-field': fieldId, 'plan-for': accountId } = values;
     if (positionals.length !== 3 || !explicitSource || !positionals[2] || !profile ||
         Boolean(baseFile) === Boolean(first) || Boolean(itemId) !== Boolean(fieldId) ||
-        (itemId && !baseFile) || Object.keys(values).some(option => !allowed.has(option))) {
+        (itemId && !baseFile) || (accountId !== undefined && (!accountId || !baseFile || itemId)) ||
+        Object.keys(values).some(option => !allowed.has(option))) {
       throw new Error('Use spectorque lifecycle-reconcile --help for the required arguments.');
     }
     const [mapping, local, external, base] = await Promise.all([
@@ -64,6 +67,11 @@ async function main() {
       readSourceSnapshot(resolve(positionals[2])),
       baseFile ? readSourceSnapshot(resolve(baseFile)) : undefined,
     ]);
+    if (accountId && base) {
+      console.log(snapshotJson(await planFieldUpdates(mapping, local, external, base,
+        { accountId, workspace: await realpath(process.cwd()) }), 2));
+      return;
+    }
     console.log(snapshotJson(reconcileSnapshots(mapping, local, external, base,
       itemId && fieldId ? { itemId, fieldId } : undefined), 2));
     return;
