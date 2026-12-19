@@ -114,9 +114,9 @@ unverified results pending.
 Before saving an assisted edit, compare the current complete field and revision
 with the approved original. If they differ, cancel and capture a fresh plan.
 Assisted verification checks the final ADF and a complete bounded changelog: one
-edit after the approved revision, by the authenticated actor, affecting only the
+edit after the history IDs recorded in the approved capture, by the authenticated actor, affecting only the
 selected criteria field, followed by another unchanged read. Missing history,
-multiple intervening edits, ambiguous timestamps or more than 100 history entries
+multiple intervening edits, missing baseline history IDs or more than 100 history entries
 leave the operation unverified. This detects interference; the provider UI does
 not offer the adapter an atomic revision guard.
 

@@ -138,6 +138,14 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
   return { projectId: project.data.id, items };
 }
 
+const jiraHistory = z.object({ startAt: z.literal(0), total: z.number().int().min(0).max(100),
+  isLast: z.boolean(), values: z.array(z.object({ id: z.string().min(1).max(512), created: z.string(),
+    author: z.object({ accountId: z.string().min(1) }),
+    items: z.array(z.object({ fieldId: z.string().optional() })).min(1),
+  })).max(100) }).refine(page => page.isLast && page.values.length === page.total &&
+    new Set(page.values.map(entry => entry.id)).size === page.values.length &&
+    page.values.every(entry => Number.isFinite(Date.parse(entry.created))));
+
 async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira-cloud' }>,
   get: ReturnType<typeof transport>) {
   const base = 'https://' + request.tenant + '.atlassian.net/rest/api/3';
@@ -167,6 +175,21 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
       field('state', status.success ? status.data.name : undefined, updated.data, 'text'),
     ];
     if (kind === 'requirement') observed.push(field(request.criteriaField, values[request.criteriaField], updated.data, 'adf-json'));
+    if (kind === 'requirement') {
+      try {
+        const history = jiraHistory.safeParse(await get(base + '/issue/' + id + '/changelog?startAt=0&maxResults=100'));
+        const confirmation = jiraIssue.safeParse(await get(base + '/issue/' + id + '?fields=updated,' + request.criteriaField));
+        const criteria = observed.find(entry => entry.id === request.criteriaField);
+        if (history.success && confirmation.success && confirmation.data.id === id &&
+            confirmation.data.fields.updated === updated.data &&
+            isDeepStrictEqual(confirmation.data.fields[request.criteriaField], values[request.criteriaField]) &&
+            history.data.values.every(entry => Date.parse(entry.created) <= Date.parse(updated.data)) &&
+            criteria?.coverage === 'observed') {
+          criteria.evidence.historyIds = history.data.values.map(entry => entry.id);
+        }
+      } catch { /* Missing history proof never grants assisted verification authority. */ }
+    }
+
     const links = jiraLinks.safeParse(values.issuelinks);
     const dependencies = new Set<string>();
     for (const link of links.success ? links.data : []) {
@@ -281,17 +304,12 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
     const after = Date.parse(actual.revision.value);
     if (!Number.isFinite(before) || !Number.isFinite(after) || after <= before) return false;
     const raw = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/changelog?startAt=0&maxResults=100');
-    const page = z.object({ startAt: z.literal(0), total: z.number().int().min(0).max(100),
-      isLast: z.boolean(), values: z.array(z.object({ id: z.string().min(1), created: z.string(),
-        author: z.object({ accountId: z.string().min(1) }),
-        items: z.array(z.object({ fieldId: z.string().optional() })).min(1),
-      })).max(100) }).safeParse(raw);
-    if (!page.success || !page.data.isLast || page.data.values.length !== page.data.total) return false;
+    const page = jiraHistory.safeParse(raw);
+    if (!page.success || !operation.before.historyIds) return false;
     const entries = page.data.values;
-    if (new Set(entries.map(entry => entry.id)).size !== entries.length ||
-        entries.some(entry => !Number.isFinite(Date.parse(entry.created)))) return false;
-    if (entries.filter(entry => Date.parse(entry.created) === before).length > 1) return false;
-    const changes = entries.filter(entry => Date.parse(entry.created) > before);
+    const boundary = operation.before.historyIds;
+    if (boundary.length > entries.length || boundary.some((id, index) => entries[index].id !== id)) return false;
+    const changes = entries.slice(boundary.length);
     if (changes.length !== 1) return false;
     const change = changes[0];
     if (Date.parse(change.created) !== after || change.author.accountId !== accountId ||
@@ -314,6 +332,8 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
         await patch(operation, true);
         return 'direct';
       }
+      if (!operation.before.historyIds || !current.historyIds ||
+          !isDeepStrictEqual(operation.before.historyIds, current.historyIds)) return 'unknown';
       const metadata = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/editmeta');
       const fields = z.object({ fields: fieldsObject }).safeParse(metadata).data?.fields;
       const edit = z.object({ operations: z.array(z.string()) }).safeParse(fields?.[operation.target.fieldId]);

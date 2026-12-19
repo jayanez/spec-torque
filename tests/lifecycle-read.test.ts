@@ -133,12 +133,15 @@ test('Jira requires edit metadata and independently reads the manually changed f
   let editable = false;
   let historyActor = 'account-7';
   let extraChange = false;
+  let sameTimestamp = false;
   let completeHistory = true;
+  const baselineHistory = { id: 'baseline', created: '2026-12-17T10:00:00.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] };
   const fetcher: typeof fetch = async (input, options) => {
     assert.equal(options?.method, 'GET');
     const url = new URL(String(input));
-    if (url.pathname.endsWith('/changelog')) return Response.json({ startAt: 0, total: extraChange ? 2 : 1, isLast: completeHistory, values: [
-      ...(extraChange ? [{ id: 'old', created: '2026-12-17T10:00:30.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] }] : []),
+    if (url.pathname.endsWith('/changelog') && text === '30 minutes') return Response.json({ startAt: 0, total: 1, isLast: true, values: [baselineHistory] });
+    if (url.pathname.endsWith('/changelog')) return Response.json({ startAt: 0, total: extraChange ? 3 : 2, isLast: completeHistory, values: [baselineHistory,
+      ...(extraChange ? [{ id: 'old', created: sameTimestamp ? '2026-12-17T10:00:00.000+0000' : '2026-12-17T10:00:30.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] }] : []),
       { id: 'new', created: '2026-12-17T10:01:00.000+0000', author: { accountId: historyActor }, items: [{ fieldId: jira.criteriaField }] },
     ] });
     if (url.pathname.endsWith('/myself')) return Response.json({ accountId: 'account-7' });
@@ -161,9 +164,15 @@ test('Jira requires edit metadata and independently reads the manually changed f
   editable = true;
   assert.equal(await provider.capability(op), 'assisted');
   assert.equal(await provider.verify(op), false);
+  assert.deepEqual(op.before.historyIds, ['baseline']);
   text = '60 minutes';
   assert.equal(await provider.verify(op), true);
+  const { historyIds: _historyIds, ...legacyBefore } = op.before;
+  assert.equal(await provider.verify({ ...op, before: legacyBefore }), false);
+  assert.equal(await provider.verify({ ...op, before: { ...op.before, historyIds: ['wrong-boundary'] } }), false);
   extraChange = true;
+  assert.equal(await provider.verify(op), false);
+  sameTimestamp = true;
   assert.equal(await provider.verify(op), false);
   extraChange = false;
   historyActor = 'other';
