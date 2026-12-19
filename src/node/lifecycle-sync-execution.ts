@@ -19,6 +19,14 @@ export interface SyncReceiptEntry {
   outcome: SyncOutcome;
 }
 
+/** Persist the new journal name where directory fsync is supported. Windows does not
+ * expose directory fsync through Node; there the journal protects process crashes. */
+async function syncJournalDirectory(directory: string) {
+  if (process.platform === 'win32') return;
+  const handle = await open(directory, 'r');
+  try { await handle.sync(); } finally { await handle.close(); }
+}
+
 interface SyncExecution<P extends ExecutablePlan> {
   journalDirectory: string;
   plan: P;
@@ -43,12 +51,16 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
   try {
     await file.writeFile(JSON.stringify({ schemaVersion: '1.0', batchDigest: batch.digest }) + '\n');
     await file.sync();
+    await syncJournalDirectory(execution.journalDirectory);
     for (const [index, operation] of batch.operations.entries()) {
       // Use the sequence number in persisted evidence. Operation IDs may contain private identifiers.
       const record = async (outcome: SyncOutcome) => {
         await file.writeFile(JSON.stringify({ index, outcome }) + '\n');
         await file.sync();
       };
+      const manual = operation.mode === 'assisted';
+      // Persist intent before the final guard: journal I/O can outlive a permission or revision.
+      await record(manual ? 'awaiting-manual' : 'pending');
       let ready: boolean;
       try { ready = await execution.canProceed(operation); }
       catch { ready = false; }
@@ -57,8 +69,6 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
         receipts.push({ operationId: operation.id, outcome: 'blocked' });
         break;
       }
-      const manual = operation.mode === 'assisted';
-      await record(manual ? 'awaiting-manual' : 'pending');
       let acknowledged = false;
       try {
         await (manual ? execution.awaitManualAction(operation) : execution.apply(operation));
