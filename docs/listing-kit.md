@@ -1,6 +1,6 @@
 # SpecTorque listing kit
 
-Status for 0.5.1: copy and media aligned with the 0.5.0 features (status, roadmap and impact reports; Spec Kit extension), with 0.5.1 recordings. The 0.4.0 candidate was tracked in [#202](https://github.com/jayanez/spec-torque/issues/202). Check the released package and the target host before using any capability claim. See the [provider documentation](listing-platforms.md) for channel requirements.
+Status for 0.5.2: copy and media aligned with the 0.5.0 features (status, roadmap and impact reports; Spec Kit extension), with 0.5.1 recordings, which still show the product (0.5.2 changes no interface). The OpenAI directory refused the 0.5.1 skills-only ZIP on 2026-12-18; see [directory candidates](directory-candidates.md). The 0.4.0 candidate was tracked in [#202](https://github.com/jayanez/spec-torque/issues/202). Check the released package and the target host before using any capability claim. See the [provider documentation](listing-platforms.md) for channel requirements.
 
 ## Shared copy
 

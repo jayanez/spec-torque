@@ -24,7 +24,7 @@ test('reconciles a lost response by reading the target, then verifies an assiste
   const result = await executeSyncBatch({
     ...execution,
     apply: async () => {
-      const [name] = await readdir(execution.journalDirectory);
+      const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
       const path = join(execution.journalDirectory, name);
       assert.match(await readFile(path, 'utf8'), /pending/);
       if (process.platform !== 'win32') assert.equal((await stat(path)).mode & 0o777, 0o600);
@@ -36,7 +36,7 @@ test('reconciles a lost response by reading the target, then verifies an assiste
   });
   assert.deepEqual(calls, ['sent', 'read private-a', 'manual', 'read private-b']);
   assert.deepEqual(result?.operations.map(entry => entry.outcome), ['verified', 'verified']);
-  const [name] = await readdir(execution.journalDirectory);
+  const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
   assert.doesNotMatch(await readFile(join(execution.journalDirectory, name), 'utf8'), /private-|dropped response/);
   await assert.rejects(executeSyncBatch(execution), /EEXIST/);
 });
@@ -50,7 +50,7 @@ test('stops after an unresolved effect and preserves its journal for recovery', 
     verify: async () => false,
   });
   assert.deepEqual(result?.operations.map(entry => entry.outcome), ['uncertain']);
-  const [name] = await readdir(execution.journalDirectory);
+  const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
   assert.match(await readFile(join(execution.journalDirectory, name), 'utf8'), /uncertain/);
 });
 
@@ -94,4 +94,24 @@ test('recovery cannot race an executor with a pending effect', async t => {
   assert.equal(observations, 0);
   const recovered = await recoverSyncBatch(execution.journalDirectory, execution.plan, undefined, async () => true);
   assert.deepEqual(recovered.operations.map(entry => entry.outcome), ['verified', 'verified']);
+});
+
+test('persists intent before checking permission and blocks without sending if it changed', async t => {
+  const execution = await scenario(t);
+  let writes = 0;
+  let observedPending = false;
+  const result = await executeSyncBatch({
+    ...execution,
+    canProceed: async () => {
+      const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
+      observedPending = /pending/.test(await readFile(join(execution.journalDirectory, name), 'utf8'));
+      return false;
+    },
+    apply: async () => { writes++; },
+  });
+  assert.equal(writes, 0);
+  assert.equal(observedPending, true);
+  assert.deepEqual(result?.operations.map(entry => entry.outcome), ['blocked']);
+  const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
+  assert.match(await readFile(join(execution.journalDirectory, name), 'utf8'), /blocked/);
 });
