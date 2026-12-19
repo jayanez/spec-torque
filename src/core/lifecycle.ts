@@ -3,13 +3,13 @@ import { t, type MessageKey } from './i18n.js';
 import type { Language } from './types.js';
 
 export const LIFECYCLE_SNAPSHOT_LIMIT = 1_000_000;
-const identifier = z.string().min(1).max(256).refine(value => !/[\p{Cc}\p{Cf}]/u.test(value));
+export const sourceIdentifier = z.string().min(1).max(256).refine(value => value === value.trim() && !/[\p{Cc}\p{Cf}]/u.test(value));
 const revision = z.strictObject({
   kind: z.enum(['provider', 'sha256']),
-  value: identifier,
+  value: sourceIdentifier,
 }).refine(value => value.kind === 'provider' || /^[a-f0-9]{64}$/.test(value.value));
 
-const source = z.strictObject({
+export const sourceIdentitySchema = z.strictObject({
   provider: z.enum(['azure-devops', 'jira-cloud', 'github-projects']),
   origin: z.string().max(512).refine(value => {
     try {
@@ -17,7 +17,7 @@ const source = z.strictObject({
       return url.protocol === 'https:' && url.origin === value;
     } catch { return false; }
   }),
-  projectId: identifier,
+  projectId: sourceIdentifier,
 });
 
 const line = z.number().int().positive().max(100_000);
@@ -31,17 +31,17 @@ const sourceEvidenceSchema = z.strictObject({
 /** A field's original excerpt and the excerpt's first 1-based line in that field. */
 export type SourceEvidenceV1 = z.infer<typeof sourceEvidenceSchema>;
 const observableField = z.discriminatedUnion('coverage', [
-  z.strictObject({ id: identifier, coverage: z.literal('observed'), evidence: sourceEvidenceSchema }),
-  z.strictObject({ id: identifier, coverage: z.enum(['absent', 'unknown', 'unsupported']) }),
+  z.strictObject({ id: sourceIdentifier, coverage: z.literal('observed'), evidence: sourceEvidenceSchema }),
+  z.strictObject({ id: sourceIdentifier, coverage: z.enum(['absent', 'unknown', 'unsupported']) }),
 ]);
 
 const item = z.strictObject({
-  id: identifier,
-  key: identifier.optional(),
+  id: sourceIdentifier,
+  key: sourceIdentifier.optional(),
   kind: z.enum(['specification', 'requirement', 'decision', 'task']),
   coverage: z.enum(['observed', 'partial', 'unknown']),
   fields: z.array(observableField).max(100),
-  dependencies: z.array(identifier).max(100),
+  dependencies: z.array(sourceIdentifier).max(100),
 }).refine(value => {
   const ids = value.fields.map(field => field.id);
   return new Set(ids).size === ids.length &&
@@ -55,12 +55,12 @@ export type LifecycleItemV1 = z.infer<typeof item>;
 const snapshotSchema = z.strictObject({
   schemaVersion: z.literal('1.0'),
   origin: z.enum(['synthetic', 'export']),
-  source,
+  source: sourceIdentitySchema,
   mode: z.enum(['external-only', 'hybrid']),
   language: z.enum(['en', 'es']),
   capturedAt: z.iso.datetime(),
   revision,
-  scope: identifier,
+  scope: sourceIdentifier,
   coverage: z.enum(['complete', 'partial', 'unknown']),
   items: z.array(item).max(500),
 }).refine(value => {

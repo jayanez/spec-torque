@@ -68,3 +68,9 @@ Para un piloto voluntario, usa el mismo escenario de reservas en tres grupos: la
 Ejecuta `spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-es.json --language es` para ver el ámbito, la revisión, la cobertura y las identidades de los elementos. Añade `--item 10042` para ver los fragmentos de sus campos y sus líneas originales. `--json` imprime los datos del ámbito seleccionado.
 
 En el workbench, abre **Inspeccionar un snapshot de Lifecycle**, selecciona el archivo y elige un elemento. El archivo se lee en la memoria del navegador. Usa **Quitar snapshot** para retirarlo de la vista. Los fragmentos HTML y ADF se muestran como texto. La importación acredita únicamente el contenido del archivo y queda fuera de la evaluación Markdown. Consulta los [ejemplos sintéticos](../fixtures/lifecycle/README.md) para probar los tres formatos.
+
+### Comprobar asociaciones y comparar revisiones
+
+Añade `--profile <archivo>` para comprobar un perfil de fuente contra el snapshot seleccionado. El perfil identifica un proveedor, proyecto, ámbito y modo de almacenamiento. Usa IDs estables para resolver asociaciones. Las claves antiguas sirven como historial y pueden cambiar. El perfil puede declarar qué fuente tiene autoridad sobre un campo, sin otorgar permisos de acceso al proveedor.
+
+Añade `--base-snapshot <archivo>` para comparar dos capturas del mismo origen, modo, idioma y ámbito. Se distinguen cambios de contenido, revisión y presencia. Los elementos omitidos permanecen desconocidos. El impacto potencial sigue las dependencias observadas. Selecciona un ID exacto con `--item` y usa `--json` para consultar los fragmentos anterior y actual de ese elemento.

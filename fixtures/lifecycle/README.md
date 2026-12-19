@@ -5,3 +5,5 @@ All data in this directory is synthetic and authored for SpecTorque. Each `<prov
 The reference file defines the expected 30-minute baseline, 60-minute edit, negation, unnumbered billing requirement, technical design, Jira rename and adverse provider responses. The snapshots include duplicate titles, an unknown dependency and a closed booking with a pending task. Use the same records in external-only mode and pair them with the technical baseline in the reference file for a hybrid replay. The recorded provider fragments support evidence tests. The failure cases serve as inputs and expectations for later connector and receipt tests.
 
 From the repository root, run `node --import tsx --test tests/lifecycle-snapshot.test.ts`. Check fixture hashes with `(cd fixtures/lifecycle && shasum -a 256 -c SHA256SUMS)`. Fixture results are synthetic and provide no live provider or human qualification.
+
+The Jira profile maps fields by stable provider ID and retains the former display key. Use `jira-cloud-base.json` with `--base-snapshot` to replay the 30-to-60-minute edit and its impact on the pending task without changing the Git worktree.
