@@ -1,6 +1,6 @@
 import { PRODUCT_VERSION } from '../src/version.js';
 import { TOOLS } from '../scripts/mcp-routes.mjs';
-import { basePath, bookingReportPath, hostedPath, hostedServerUrl, languagePath, origin, planningReportPath, repository, stableFiles, type SiteLanguage } from './config.js';
+import { basePath, bookingReportPath, hostedPath, hostedServerUrl, languagePath, origin, planningReportPath, repository, stableFiles, termsPath, type SiteLanguage } from './config.js';
 import { copy, galleryShots, hostGroups, links } from './copy.js';
 import type { Demo } from './demo.js';
 import type { Planning as PlanningExample } from './planning.js';
@@ -408,6 +408,7 @@ function Footer({ language, text }: { language: SiteLanguage; text: Copy }) {
       <Brand language={language} />
       <div className="footer-links">
         <a href={stableFiles + 'LICENSE'}>{text.footer.license}</a>
+        <a href={termsPath[language]}>{text.footer.terms}</a>
         <a href={repository + '/releases/latest'}>{text.footer.releases}</a>
         <a href={repository}>{text.footer.github} <Arrow direction="↗" /></a>
       </div>
@@ -510,9 +511,56 @@ export function HostedPage({ language, tools }: { language: SiteLanguage; tools:
           <div className="wrap">
             <h2 id="hosted-privacy">{c.privacyTitle}</h2>
             <div className="trust-grid hosted-trust">
-              <div><p>{c.privacy}</p><a className="text-link" href={stableFiles + 'docs/privacy.md#hosted-mcp-server-optional'}>{c.privacyLink} <Arrow direction="↗" /></a></div>
+              <div><p>{c.privacy}</p><a className="text-link" href={stableFiles + 'docs/privacy.md#hosted-mcp-server-optional'}>{c.privacyLink} <Arrow direction="↗" /></a><a className="text-link" href={termsPath[language]}>{c.termsLink} <Arrow /></a></div>
               <div><p>{c.support}</p><a className="text-link" href={repository + '/issues'}>{c.supportLink} <Arrow direction="↗" /></a></div>
               <div className="hosted-more"><a className="text-link" href={stableFiles + 'docs/hosted-mcp.md'}>{c.guideLink} <Arrow direction="↗" /></a><a className="text-link" href={links.install[language]}>{c.localLink} <Arrow direction="↗" /></a></div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer language={language} text={text} />
+    </body>
+  </html>;
+}
+
+/** The terms of use of the hosted MCP server; docs/terms.md holds the same text in English. */
+export function TermsPage({ language }: { language: SiteLanguage }) {
+  const text = copy[language];
+  const c = text.terms;
+  const canonical = origin + termsPath[language];
+  return <html lang={language}>
+    <head>
+      <meta charSet="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="theme-color" content="#112d3a" />
+      <title>{c.title}</title>
+      <meta name="description" content={c.description} />
+      <link rel="canonical" href={canonical} />
+      <link rel="alternate" hrefLang="en" href={origin + termsPath.en} />
+      <link rel="alternate" hrefLang="es" href={origin + termsPath.es} />
+      <link rel="alternate" hrefLang="x-default" href={origin + termsPath.en} />
+      <link rel="icon" href={icon} type="image/png" />
+      <link rel="stylesheet" href={basePath + 'assets/site.css'} />
+      <script type="module" src={basePath + 'assets/site.js'} />
+    </head>
+    <body>
+      <a className="skip-link" href="#content">{text.skip}</a>
+      <Header language={language} text={text} home={languagePath[language]} locales={termsPath} />
+      <main id="content" tabIndex={-1} className="hosted terms">
+        <section className="section" aria-labelledby="terms-title">
+          <div className="wrap">
+            <p className="eyebrow"><span aria-hidden="true" />{c.label}</p>
+            <h1 id="terms-title">{c.headline}</h1>
+            <p className="section-intro">{c.intro}</p>
+            <p><small>{c.updated}</small></p>
+            {c.sections.map(section => <section key={section.title} className="terms-section">
+              <h2>{section.title}</h2>
+              <p>{section.body}</p>
+            </section>)}
+            <div className="hosted-more">
+              <a className="text-link" href={stableFiles + 'docs/privacy.md#hosted-mcp-server-optional'}>{c.privacyLink} <Arrow direction="↗" /></a>
+              <a className="text-link" href={stableFiles + 'SECURITY.md'}>{c.securityLink} <Arrow direction="↗" /></a>
+              <a className="text-link" href={repository + '/issues'}>{c.supportLink} <Arrow direction="↗" /></a>
             </div>
           </div>
         </section>

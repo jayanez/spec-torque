@@ -145,6 +145,8 @@ test('catalog entries, plugin manifests and the directory manifest share one lis
     const { subtitle, description } = manifest.extensions['com.openai'].publication.translations['es-ES'];
     assert.ok(subtitle.length <= 30 && description.length <= 4000, manifest.name);
   }
-  // The public portal refuses apps references and lifecycle hooks, and a skills-only package has no MCP server.
-  for (const field of ['apps', 'hooks', 'mcpServers']) assert.ok(!(field in directory) && !(field in directory.extensions['com.openai']), field);
+  // The public portal refuses apps references and lifecycle hooks; the one MCP server is the hosted one, declared in .mcp.json.
+  for (const field of ['apps', 'hooks']) assert.ok(!(field in directory) && !(field in directory.extensions['com.openai']), field);
+  assert.equal(directory.mcpServers, './.mcp.json');
+  assert.equal(directory.name, 'spectorque');
 });
