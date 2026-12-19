@@ -39,6 +39,10 @@ test('local lifecycle edits preserve surrounding content and reject stale whole-
 });
 
 test('a fresh local adapter verifies the recorded whole-file result after restart', async t => {
+  if (process.platform === 'win32' || spawnSync('python3', ['-I', '-c', 'import os; assert hasattr(os, "O_NOFOLLOW")']).status !== 0) {
+    t.skip('Secure local writes require POSIX and Python 3.');
+    return;
+  }
   const workspace = await mkdtemp(join(tmpdir(), 'spectorque-hybrid-restart-'));
   t.after(() => rm(workspace, { recursive: true, force: true }));
   const file = join(workspace, 'spec.md');
