@@ -26,6 +26,7 @@ export function assessLifecycleCapability(observation: CapabilityObservation): {
   mode: CapabilityMode; reason: string;
 } {
   const result = (mode: CapabilityMode, reason: string) => ({ mode, reason });
+  if (!lifecycleActions.includes(observation.action)) return result('unknown', 'action-not-supported');
   if (observation.permissions.some(permission => permission.state === 'denied')) return result('blocked', 'permission-denied');
   if (observation.requiredFields.some(field => field.state === 'missing')) return result('blocked', 'required-field-missing');
   if (observation.preservation === 'lossy') return result('blocked', 'content-loss');
@@ -35,15 +36,15 @@ export function assessLifecycleCapability(observation: CapabilityObservation): {
     return result('unknown', 'incomplete-action-discovery');
   }
   if (![observation.accountId, observation.projectId, observation.scope, observation.revision].every(value => value.trim()) ||
-      observation.permissions.length === 0 || observation.permissions.some(permission => permission.state === 'unknown') ||
-      observation.requiredFields.some(field => field.state === 'unknown') || observation.preservation === 'unknown') {
+      observation.permissions.length === 0 || observation.permissions.some(permission => permission.state !== 'granted') ||
+      observation.requiredFields.some(field => field.state !== 'present') || observation.preservation !== 'lossless') {
     return result('unknown', 'incomplete-observation');
   }
   if (['transition', 'close', 'reopen'].includes(observation.action) &&
       (!observation.workflow?.revision.trim() || !observation.workflow.transitionId.trim())) return result('unknown', 'transition-not-observed');
   if (observation.verification !== 'observed') return result('unknown', 'verification-not-observed');
   if (observation.directGuard === 'observed') return result('direct', 'protected-operation');
-  if (observation.directGuard === 'unknown') return result('unknown', 'guard-not-observed');
+  if (observation.directGuard !== 'unsupported') return result('unknown', 'guard-not-observed');
   if (observation.assistedUI === 'observed') return result('assisted', 'independent-readback-required');
   return result(observation.assistedUI === 'unknown' ? 'unknown' : 'blocked', 'no-demonstrated-route');
 }

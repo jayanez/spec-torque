@@ -34,3 +34,10 @@ test('incomplete discovery and unrelated permissions do not establish an action 
   }
   assert.equal(assessLifecycleCapability({ ...observed, action: 'create' }).mode, 'unknown');
 });
+
+test('malformed runtime evidence cannot grant a capability', () => {
+  assert.equal(assessLifecycleCapability({ ...observed, action: 'invalid' as CapabilityObservation['action'] }).mode, 'unknown');
+  const malformed = { ...observed, permissions: [{ id: 'edit', action: 'update' }], preservation: undefined };
+  assert.equal(assessLifecycleCapability(malformed as unknown as CapabilityObservation).mode, 'unknown');
+  assert.equal(assessLifecycleCapability({ ...observed, directGuard: 'invalid' as CapabilityObservation['directGuard'] }).mode, 'unknown');
+});
