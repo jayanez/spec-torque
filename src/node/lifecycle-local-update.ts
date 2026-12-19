@@ -9,8 +9,10 @@ interface LocalUpdate {
 }
 
 /** Bind the reviewed excerpt to its whole-file hash before a local effect. */
-export function localLifecycleUpdates(workspace: string) {
-  let identity: Promise<LifecycleRootIdentity> | undefined;
+export function localLifecycleUpdates(workspace: string, rootIdentity?: LifecycleRootIdentity) {
+  let identity: Promise<LifecycleRootIdentity> | undefined = rootIdentity ? Promise.resolve(rootIdentity)
+    : process.platform === 'linux' ? lifecycleRootIdentity(workspace) : undefined;
+  if (identity) void identity.catch(() => {});
   const root = () => identity ??= lifecycleRootIdentity(workspace);
   const readText = async (path: string, durable = false) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
     .decode(await lifecycleFile(workspace, await root(), path, undefined, durable));

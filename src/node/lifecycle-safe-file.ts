@@ -11,7 +11,7 @@ const noFollow = constants.O_NOFOLLOW;
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | noFollow;
 const anchored = (directory: FileHandle, name: string) => '/proc/self/fd/' + directory.fd + '/' + name;
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
-export type LifecycleRootIdentity = { dev: number; ino: number };
+export type LifecycleRootIdentity = { dev: bigint; ino: bigint };
 
 async function openRoot(root: string) {
   if (process.platform !== 'linux' || !noFollow || !constants.O_DIRECTORY) throw new SecureLocalFilesUnavailable();
@@ -37,7 +37,7 @@ async function openRoot(root: string) {
 export async function lifecycleRootIdentity(root: string): Promise<LifecycleRootIdentity> {
   const directory = await openRoot(root);
   try {
-    const info = await directory.stat();
+    const info = await directory.stat({ bigint: true });
     return { dev: info.dev, ino: info.ino };
   } finally { await directory.close(); }
 }
@@ -73,7 +73,7 @@ export async function lifecycleFile(root: string, identity: LifecycleRootIdentit
   const name = parts.pop()!;
   let directory = await openRoot(root);
   try {
-    const rootInfo = await directory.stat();
+    const rootInfo = await directory.stat({ bigint: true });
     if (rootInfo.dev !== identity.dev || rootInfo.ino !== identity.ino) throw new Error('Local Lifecycle workspace changed.');
     for (const part of parts) {
       let next: FileHandle;

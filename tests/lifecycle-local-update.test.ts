@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, rm, mkdir, symlink, link, rename, unlink } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm, mkdir, symlink, link, rename, unlink, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { contentHash } from '../src/core/artifacts.js';
@@ -75,6 +75,8 @@ test('local lifecycle access rejects a replaced workspace root', async t => {
     before, after: { ...before, original: text.replace('30', '60') } };
   const adapter = localLifecycleUpdates(workspace);
   assert.equal(await adapter.capability(operation), 'direct');
+  const originalRoot = await stat(workspace, { bigint: true });
+  const beforeFirstRead = localLifecycleUpdates(workspace, { dev: originalRoot.dev, ino: originalRoot.ino });
   await rename(workspace, join(root, 'original'));
   await symlink(outside, workspace);
   await assert.rejects(adapter.apply(operation));
@@ -82,5 +84,6 @@ test('local lifecycle access rejects a replaced workspace root', async t => {
   await mkdir(workspace);
   await writeFile(join(workspace, 'spec.md'), text);
   await assert.rejects(adapter.apply(operation), /workspace changed/);
+  await assert.rejects(beforeFirstRead.capability(operation), /workspace changed/);
   assert.equal(await readFile(join(outside, 'spec.md'), 'utf8'), text);
 });
