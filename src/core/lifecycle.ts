@@ -26,6 +26,7 @@ const sourceEvidenceSchema = z.strictObject({
   revision,
   original: z.string().min(1).max(100_000),
   firstLine: line,
+  historyIds: z.array(sourceIdentifier).max(100).refine(ids => new Set(ids).size === ids.length).optional(),
 });
 
 /** A field's original excerpt and the excerpt's first 1-based line in that field. */
