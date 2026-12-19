@@ -1,4 +1,32 @@
 {
+  "lifecycle": {
+    "external-only": "External-only snapshot",
+    "hybrid": "Hybrid snapshot",
+    "dependency": "  Dependency {{id}}",
+    "heading": "Inspect a Lifecycle snapshot",
+    "localImport": "The selected file is read in this browser session.",
+    "file": "Snapshot file",
+    "selectItem": "Item",
+    "summary": "Scope summary",
+    "clear": "Clear snapshot",
+    "loaded": "Snapshot loaded",
+    "snapshot": "Lifecycle snapshot for {{provider}} project {{project}} · {{origin}}",
+    "imported": "Imported observation. Provider access and current state have not been verified.",
+    "coverage": "Scope {{scope}} has {{coverage}} coverage.",
+    "captured": "Captured {{at}} at revision {{revision}}.",
+    "synthetic": "Synthetic fixture",
+    "complete": "complete",
+    "partial": "partial",
+    "observed": "observed in snapshot",
+    "absent": "absent in snapshot",
+    "unknown": "unknown",
+    "unsupported": "unsupported",
+    "snapshot-too-large": "The snapshot exceeds 1 MB.",
+    "snapshot-invalid": "The file is not a valid Lifecycle snapshot.",
+    "snapshot-unreadable": "Could not read the snapshot as a regular file.",
+    "item-unknown": "The selected item is outside the snapshot scope.",
+    "snapshot-usage": "Provide a local snapshot file and optionally an exact --item ID."
+  },
   "ui": {
     "common": {
       "findings_one": "{{count}} finding",

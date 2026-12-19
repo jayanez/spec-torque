@@ -11,3 +11,5 @@ export * from './core/presentation.js';
 export { nativeInventory, planningFor } from './core/planning-native.js';
 export { compareChanges } from './core/changes.js';
 export { isPlanningFile, planningBlocks, planningReport, planningText } from './core/planning.js';
+export { inspectSourceSnapshot, parseSourceSnapshot, sourceExcerpt } from './core/lifecycle.js';
+export type { LifecycleItemV1, SourceEvidenceV1, SourceSnapshotV1 } from './core/lifecycle.js';

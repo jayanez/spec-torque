@@ -1,4 +1,32 @@
 {
+  "lifecycle": {
+    "external-only": "Snapshot externo",
+    "hybrid": "Snapshot híbrido",
+    "dependency": "  Dependencia {{id}}",
+    "heading": "Inspeccionar un snapshot de Lifecycle",
+    "localImport": "El archivo seleccionado se lee en esta sesión del navegador.",
+    "file": "Archivo de snapshot",
+    "selectItem": "Elemento",
+    "summary": "Resumen del ámbito",
+    "clear": "Quitar snapshot",
+    "loaded": "Snapshot cargado",
+    "snapshot": "Snapshot de Lifecycle para el proyecto {{project}} de {{provider}} · {{origin}}",
+    "imported": "Observación importada. El acceso al proveedor y su estado actual están sin verificar.",
+    "coverage": "El ámbito {{scope}} tiene cobertura {{coverage}}.",
+    "captured": "Captura del {{at}} en la revisión {{revision}}.",
+    "synthetic": "Ejemplo sintético",
+    "complete": "completa",
+    "partial": "parcial",
+    "observed": "observado en el snapshot",
+    "absent": "ausente en el snapshot",
+    "unknown": "desconocida",
+    "unsupported": "no compatible",
+    "snapshot-too-large": "El snapshot supera 1 MB.",
+    "snapshot-invalid": "El archivo no es un snapshot de Lifecycle válido.",
+    "snapshot-unreadable": "No se pudo leer el snapshot como archivo regular.",
+    "item-unknown": "El elemento seleccionado queda fuera del ámbito del snapshot.",
+    "snapshot-usage": "Indica un archivo de snapshot local y, si procede, un ID exacto con --item."
+  },
   "ui": {
     "common": {
       "findings_one": "{{count}} hallazgo",
