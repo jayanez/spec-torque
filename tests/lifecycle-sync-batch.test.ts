@@ -53,3 +53,20 @@ test('approval binds the reviewed target, identity, value and execution mode and
   assert.equal(await reviewSyncApproval(plan, undefined, async () => false), undefined);
   assert.equal(prompts, 8);
 });
+
+test('approval presents immutable canonical operations and rejects invalid execution modes', async () => {
+  const { reviewSyncApproval } = await import('../src/node/lifecycle-sync-approval.js');
+  const plan = await sealSyncPlan({ operations: [
+    { id: 'a', mode: 'direct' as const, dependencies: [], target: { itemId: 'approved' }, optional: undefined },
+  ] });
+  const consume = await reviewSyncApproval(plan, undefined, async (reviewed, batch) => {
+    assert.equal(Object.hasOwn(reviewed.operations[0], 'optional'), false);
+    assert.throws(() => { batch.operations[0].target.itemId = 'different'; }, TypeError);
+    assert.throws(() => { reviewed.operations[0].target.itemId = 'different'; }, TypeError);
+    return true;
+  });
+  assert.equal((await consume!(() => Promise.resolve(plan))).operations[0].target.itemId, 'approved');
+  const malformed = await sealSyncPlan({ operations: [{ ...plan.operations[0], mode: 'invalid' as 'direct' }] });
+  await assert.rejects(reviewSyncApproval(malformed, undefined, async () => assert.fail('invalid mode reached review')), /verified execution mode/);
+  await assert.rejects(sealSyncPlan({ operations: [{ ...plan.operations[0], value: NaN }] }), /finite plain JSON/);
+});

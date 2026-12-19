@@ -39,6 +39,57 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
       dependencies: [],
     }];
   }));
+  const blockers = report.items.flatMap<{ itemId: string; fieldId?: string; reason: string }>(item => {
+    if (item.coverage === 'unknown') return [{ itemId: item.id, reason: 'unknown' }];
+    return item.fields.flatMap(field => ['unknown', 'conflict', 'unbound'].includes(field.state)
+      ? [{ itemId: item.id, fieldId: field.fieldId, reason: field.state }] : []);
+  });
+  const allDependencies = (itemId: string) => [...new Set([
+    ...(localItems.get(itemId)?.dependencies ?? []),
+    ...(externalItems.get(itemId)?.dependencies ?? []),
+  ])].sort();
+  const dependencies = (itemId: string) => allDependencies(itemId).filter(id => bindings.has(id));
+  for (const operation of operations) {
+    if (operation.target.destination === 'local' && !operation.target.localPath) {
+      blockers.push({ itemId: operation.target.itemId, fieldId: operation.target.fieldId, reason: 'missing-local-path' });
+    }
+  }
+  const blockedItems = new Set(blockers.map(blocker => blocker.itemId));
+  const orderedIds = [...bindings.keys()].sort();
+  // A predecessor must be observed at the provider even if it has no mapped fields.
+  for (const itemId of orderedIds) {
+    if (allDependencies(itemId).some(id => externalItems.get(id)?.coverage !== 'observed')) {
+      blockedItems.add(itemId);
+      blockers.push({ itemId, reason: 'unobserved-predecessor' });
+    }
+  }
+  const availableItems = new Set<string>();
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const itemId of orderedIds) {
+      if (!blockedItems.has(itemId) && !availableItems.has(itemId) &&
+          dependencies(itemId).every(id => availableItems.has(id))) {
+        availableItems.add(itemId);
+        changed = true;
+      }
+    }
+  }
+  for (const itemId of orderedIds) {
+    if (!availableItems.has(itemId) && !blockedItems.has(itemId)) {
+      blockers.push({ itemId, reason: 'unresolved-predecessor' });
+    }
+  }
+  const eligible = operations.filter(operation => availableItems.has(operation.target.itemId));
+  const operationsByItem = new Map<string, string[]>();
+  for (const operation of eligible) {
+    const ids = operationsByItem.get(operation.target.itemId) ?? [];
+    ids.push(operation.id);
+    operationsByItem.set(operation.target.itemId, ids);
+  }
+  const planned = eligible.map(operation => ({
+    ...operation,
+    dependencies: dependencies(operation.target.itemId).flatMap(id => operationsByItem.get(id) ?? []),
+  }));
   const mapping = JSON.stringify({
     mode: profile.mode,
     fields: profile.fields.map(field =>
@@ -54,7 +105,8 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
     workspace: context.workspace,
     mappingRevision: await contentHash(mapping),
     revisions: report.revisions,
-    operations,
+    blockers,
+    operations: planned,
   };
   return sealSyncPlan(plan);
 }

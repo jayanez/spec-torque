@@ -19,8 +19,10 @@ test('Azure sends one bounded batch, retains HTML and revisions, and excludes ou
     const row = { id: 4, rev: 7, fields: {
       'System.TeamProject': 'Lab', 'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story',
       'System.Title': 'Reservas', 'System.State': 'New', 'Microsoft.VSTS.Common.AcceptanceCriteria': criteria,
-    }, relations: [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/6' }] };
-    return Response.json({ value: [row, { ...row, id: 5, fields: { ...row.fields, 'System.AreaPath': 'Lab' } }] });
+    }, relations: [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/6' },
+      { rel: 'System.LinkTypes.Hierarchy-Reverse', url: 'https://example.invalid/_apis/wit/workItems/7' }] };
+    return Response.json({ value: [row, { ...row, id: 5, fields: { ...row.fields, 'System.AreaPath': 'Lab' } },
+      { ...row, id: 6, fields: { ...row.fields, 'System.WorkItemType': undefined } }] });
   };
   const capture = await readLifecycleProvider({ ...azure, ids: [...azure.ids] },
     { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, fetcher);
@@ -36,13 +38,15 @@ test('Azure sends one bounded batch, retains HTML and revisions, and excludes ou
 test('Jira keeps ADF and stable IDs, including an issue whose key changed', async () => {
   const adf = { version: 1, type: 'doc', content: [{ type: 'paragraph',
     content: [{ type: 'text', text: 'FR-001: The system MUST hold bookings for 30 minutes.' }] }] };
+  let unknownType = false;
+  let parentOnly = false;
   const fetcher: typeof fetch = async (input) => {
     const url = new URL(String(input));
     assert.equal(url.origin, 'https://sandbox.atlassian.net');
     if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
     const booking = url.pathname.endsWith('/LAB-1');
     return Response.json({ id: booking ? '111' : '123', key: booking ? 'LAB-1' : 'LAB-2', fields: {
-      project: { id: '10' }, issuetype: { subtask: false }, summary: 'Booking', status: { name: 'To Do' },
+      project: { id: '10' }, issuetype: unknownType ? undefined : { subtask: false, name: 'Story' }, parent: parentOnly ? { id: '456' } : undefined, summary: 'Booking', status: { name: 'To Do' },
       updated: '2026-12-17T10:00:00.000+0000',
       issuelinks: booking ? [{ type: { name: 'Blocks' }, inwardIssue: { id: '123' } }] : [],
       customfield_10042: booking ? adf : null,
@@ -56,6 +60,16 @@ test('Jira keeps ADF and stable IDs, including an issue whose key changed', asyn
   const criteria = capture.items[0].fields[2];
   assert.ok(criteria.coverage === 'observed');
   assert.deepEqual(JSON.parse(criteria.evidence.original), adf);
+  const readStory = () => readLifecycleProvider({ ...jira, ids: ['LAB-1'] },
+    { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
+  parentOnly = true;
+  const withParent = await readStory();
+  assert.deepEqual(withParent.items[0].dependencies, ['123']);
+  assert.equal(withParent.items[0].coverage, 'partial');
+  unknownType = true;
+  const withoutKind = await readStory();
+  assert.deepEqual(withoutKind.items, []);
+  assert.notEqual(withoutKind.coverage, 'complete');
 });
 
 test('a credentials redirect is never followed or exposed in an error', async () => {
