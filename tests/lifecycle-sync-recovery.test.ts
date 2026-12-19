@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { sealSyncPlan, selectSyncBatch } from '../src/core/lifecycle-sync-batch.js';
 import { recoverSyncBatch } from '../src/node/lifecycle-sync-recovery.js';
+import { executeSyncBatch } from '../src/node/lifecycle-sync-execution.js';
 
 test('recovery independently reads a pending effect and never executes unstarted successors', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'spectorque-recovery-'));
@@ -71,4 +72,39 @@ test('a journal with no started operations is an incomplete recovery', async t =
   });
   assert.equal(result.complete, false);
   assert.deepEqual(result.operations, []);
+});
+
+test('recovery cannot read or append while the executor holds the journal', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'spectorque-recovery-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const plan = await sealSyncPlan({ operations: [{ id: 'a', dependencies: [], mode: 'direct' as const }] });
+  let started!: () => void, release!: () => void;
+  const entered = new Promise<void>(resolve => { started = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const execution = executeSyncBatch({
+    journalDirectory: directory, plan, confirm: async () => true, readCurrentPlan: async () => plan,
+    canProceed: async () => true, apply: async () => { started(); await gate; },
+    awaitManualAction: async () => {}, verify: async () => true,
+  });
+  try {
+    await entered;
+    await assert.rejects(recoverSyncBatch(directory, plan, undefined, async () => {
+      assert.fail('Recovery must not observe an active execution.');
+    }), /EEXIST/);
+  } finally { release(); await execution; }
+});
+
+test('recovery rejects a transition after a blocked operation', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'spectorque-recovery-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const plan = await sealSyncPlan({ operations: [{ id: 'a', dependencies: [] }] });
+  const batch = await selectSyncBatch(plan);
+  const lines = [
+    { schemaVersion: '1.0', batchDigest: batch.digest },
+    { index: 0, outcome: 'pending' }, { index: 0, outcome: 'blocked' }, { index: 0, outcome: 'verified' },
+  ];
+  await writeFile(join(directory, batch.digest + '.jsonl'), lines.map(line => JSON.stringify(line)).join('\n') + '\n', { mode: 0o600 });
+  await assert.rejects(recoverSyncBatch(directory, plan, undefined, async () => {
+    assert.fail('An invalid transition must not reach the provider.');
+  }), /invalid operation sequence/);
 });

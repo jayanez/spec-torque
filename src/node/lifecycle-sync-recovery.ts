@@ -43,8 +43,15 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
       const latest = new Map<number, typeof entries[number]['outcome']>();
       let previousIndex = -1;
       for (const entry of entries) {
+        const prior = latest.get(entry.index);
+        const validTransition = prior === undefined
+          ? ['pending', 'awaiting-manual', 'blocked'].includes(entry.outcome)
+          : prior === 'pending' || prior === 'awaiting-manual'
+            ? ['verified', 'unverified', 'uncertain', 'blocked'].includes(entry.outcome)
+            : prior === 'blocked' ? false : ['verified', 'uncertain'].includes(entry.outcome);
         if (entry.index >= batch.operations.length || entry.index < previousIndex ||
             entry.index > previousIndex + 1 ||
+            !validTransition ||
             (entry.index > previousIndex && previousIndex >= 0 && latest.get(previousIndex) !== 'verified')) {
           throw new Error('Recovery journal has an invalid operation sequence.');
         }

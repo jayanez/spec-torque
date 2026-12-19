@@ -83,6 +83,7 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
           throw new Error('Could not resolve a trusted Jira issue key.');
         }
         const target = plan.source.origin + '/browse/' + key;
+        process.stderr.write('Compare the complete current field and revision with the approved original before saving. Cancel and re-plan on any mismatch.\n');
         process.stderr.write('Apply the approved value in Jira: ' + target + '\n');
         await rl.question('Press Enter to reread the issue: ');
       },
