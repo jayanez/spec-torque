@@ -115,19 +115,40 @@ test('the process checks fail on a program other than git or node', () => {
   assert.notDeepEqual(paneProblems("$.process.spawn({ argv: ['node', 'b'], ...o });"), []);
   assert.notDeepEqual(paneProblems('const none = 1;'), []);
 });
-// Walks the relative imports of src/mcp.ts, the entry of the shipped MCP server; none of the files it reaches may use the network.
-test('the MCP server source reaches no network code', async () => {
+// The relative imports reachable from `entries` (files) and the packages those files import. Template-literal dynamic imports are not followed: the remote bundle test covers them.
+async function importGraph(entries: string[]): Promise<{ seen: Set<string>; packages: Set<string> }> {
   const seen = new Set<string>();
-  const queue = ['src/mcp.ts'];
+  const packages = new Set<string>();
+  const queue = [...entries];
   while (queue.length) {
     const file = queue.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
     const code = await readFile(file, 'utf8');
     for (const [, spec] of code.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"](\.[^'"]+)['"]/gu)) queue.push(join(dirname(file), spec.replace(/\.js$/u, '.ts')).split('\\').join('/'));
+    for (const [, spec] of code.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"]([@\w][^'"\s]*)['"]/gu)) packages.add(spec);
   }
+  return { seen, packages };
+}
+// The shipped MCP server (entry src/mcp.ts): none of the files it reaches may use the network.
+test('the MCP server source reaches no network code', async () => {
+  const { seen } = await importGraph(['src/mcp.ts']);
   assert.ok(seen.size > 5, 'the walk reached too few files to mean anything');
   assert.deepEqual(await matching([...seen], NETWORK), []);
+});
+// The hosted MCP server (docs/privacy.md, "Hosted MCP server (optional)") is a separate rule. It only answers requests: its entries, and everything they
+// reach, may use no outbound network code, no child process and nothing from src/node (which holds the file system, git and the providers).
+test('the hosted MCP entry reaches no network code, child process or src/node', async () => {
+  const { seen, packages } = await importGraph(['src/remote/worker.ts', 'src/remote/server.ts']);
+  // Every package the remote entry can reach is pinned: a new dependency is a deliberate change to this list (and to the privacy review).
+  assert.deepEqual([...packages].sort(), ['@modelcontextprotocol/server', 'smol-toml', 'yaml', 'zod']);
+  assert.ok(seen.size > 8, 'the walk reached too few files to mean anything');
+  assert.deepEqual([...seen].filter(file => file.startsWith('src/node/') || file === 'src/mcp.ts' || file === 'src/cli.ts'), []);
+  for (const file of seen) assert.doesNotMatch(await readFile(file, 'utf8'), /(?:from|import)\s*\(?\s*['"`]node:/u, `${file} imports a node: module`);
+  assert.deepEqual((await readdir('src/remote')).sort(), ['server.ts', 'tools.ts', 'worker.ts']);
+  assert.deepEqual(await matching([...seen], NETWORK), []);
+  assert.deepEqual(await matching([...seen], CHILD_PROCESS), []);
+  assert.deepEqual(await matching([...seen], /\bfrom\s*['"](?:node:)?(?:fs|path|os|crypto)(?:\/promises)?['"]|\bprocess\.(?:cwd|env\.[A-Z])/u), []);
 });
 test('the patterns see an injected fetcher and the other network routes', () => {
   for (const code of ['fetcher: typeof fetch = fetch', 'await fetcher(url)', "import { request } from 'node:https'", "await import('https')", "require('node:net')", 'new WebSocket(u)', 'navigator.sendBeacon(u)', 'const send = globalThis.fetch', 'globalThis["fetch"](u)', "import 'node:https';", 'await import(`node:https`)', "process.getBuiltinModule('node:https')", "process.getBuiltinModule('http')", "process.getBuiltinModule('undici')", 'run(a, fetch)', 'return fetch']) assert.ok(NETWORK.test(code), code);
