@@ -1,6 +1,6 @@
 import { contentHash } from '../core/artifacts.js';
 import type { SourceEvidenceV1 } from '../core/lifecycle.js';
-import { readWorkspaceArtifactBytes, replaceWorkspaceContent } from './workspace.js';
+import { lifecycleFile, SecureLocalFilesUnavailable } from './lifecycle-safe-file.js';
 
 interface LocalUpdate {
   target: { itemId: string; fieldId: string; destination: string; localPath?: string };
@@ -11,7 +11,7 @@ interface LocalUpdate {
 /** Bind the reviewed excerpt to its whole-file hash before a local effect. */
 export function localLifecycleUpdates(workspace: string) {
   const readText = async (path: string) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-    .decode(await readWorkspaceArtifactBytes(workspace, path));
+    .decode(await lifecycleFile(workspace, path));
   const expected = new Map<string, { beforeHash: string; after: string }>();
   const key = (operation: LocalUpdate) => JSON.stringify([operation.target.itemId, operation.target.fieldId]);
 
@@ -19,8 +19,13 @@ export function localLifecycleUpdates(workspace: string) {
     async capability(operation: LocalUpdate): Promise<'direct' | 'blocked' | 'unknown'> {
       const { localPath, destination } = operation.target;
       if (destination !== 'local' || !localPath || operation.before.revision.kind !== 'sha256' ||
-          operation.before.format !== operation.after.format) return 'unknown';
-      const text = await readText(localPath);
+          operation.before.format !== operation.after.format || process.platform === 'win32') return 'unknown';
+      let text: string;
+      try { text = await readText(localPath); }
+      catch (error) {
+        if (error instanceof SecureLocalFilesUnavailable) return 'unknown';
+        throw error;
+      }
       if (await contentHash(text) !== operation.before.revision.value) return 'blocked';
       const starts = [0];
       for (const match of text.matchAll(/\r\n|\n|\r/g)) starts.push(match.index! + match[0].length);
@@ -35,7 +40,7 @@ export function localLifecycleUpdates(workspace: string) {
     async apply(operation: LocalUpdate) {
       const value = expected.get(key(operation));
       if (!value || !operation.target.localPath) throw new Error('Local field update has not been checked.');
-      await replaceWorkspaceContent(workspace, operation.target.localPath, value.beforeHash, value.after);
+      await lifecycleFile(workspace, operation.target.localPath, { hash: value.beforeHash, text: value.after });
     },
     async verify(operation: LocalUpdate) {
       const value = expected.get(key(operation));

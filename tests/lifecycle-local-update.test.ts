@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm, mkdir, symlink, link } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { contentHash } from '../src/core/artifacts.js';
 import { localLifecycleUpdates } from '../src/node/lifecycle-local-update.js';
 
 test('local lifecycle edits preserve surrounding content and reject stale whole-file revisions', async t => {
+  if (process.platform === 'win32' || spawnSync('python3', ['-I', '-c', 'import os; assert hasattr(os, "O_NOFOLLOW")']).status !== 0) {
+    t.skip('Secure local writes require POSIX and Python 3.');
+    return;
+  }
   const workspace = await mkdtemp(join(tmpdir(), 'spectorque-hybrid-'));
   t.after(() => rm(workspace, { recursive: true, force: true }));
   const file = join(workspace, 'spec.md');
@@ -31,4 +36,27 @@ test('local lifecycle edits preserve surrounding content and reject stale whole-
     revision: { kind: 'sha256' as const, value: await contentHash(invalid.toString('utf8')) } } };
   await assert.rejects(adapter.capability(invalidOperation));
   assert.deepEqual(await readFile(file), invalid);
+});
+
+test('local lifecycle access rejects symlinked ancestors and hardlinked documents', async t => {
+  if (process.platform === 'win32' || spawnSync('python3', ['-I', '-c', 'import os; assert hasattr(os, "O_NOFOLLOW")']).status !== 0) {
+    t.skip('Secure local writes require POSIX and Python 3.');
+    return;
+  }
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-containment-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const workspace = join(root, 'workspace'), outside = join(root, 'outside');
+  await mkdir(workspace); await mkdir(outside);
+  const text = 'FR-001: Hold for 30 minutes.';
+  await writeFile(join(outside, 'spec.md'), text);
+  await symlink(outside, join(workspace, 'linked'));
+  await link(join(outside, 'spec.md'), join(workspace, 'hard.md'));
+  const before = { format: 'text' as const, original: text, firstLine: 1,
+    revision: { kind: 'sha256' as const, value: await contentHash(text) } };
+  const adapter = localLifecycleUpdates(workspace);
+  for (const localPath of ['linked/spec.md', 'hard.md']) {
+    await assert.rejects(adapter.capability({ target: { itemId: '4', fieldId: 'criteria',
+      destination: 'local', localPath }, before, after: { ...before, original: text.replace('30', '60') } }));
+  }
+  assert.equal(await readFile(join(outside, 'spec.md'), 'utf8'), text);
 });
