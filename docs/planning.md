@@ -129,3 +129,9 @@ work item revision. Jira checks field editability and waits for the operator's
 manual edit. Both reread the target independently and record the outcome in
 the private Lifecycle receipt directory. For a compensation, use a fresh
 capture and approve a separate batch.
+
+Use `--recover` in place of `--apply` to independently reread the target of an
+interrupted batch. Supply the original local, provider and common captures,
+account and operation selection. Their revisions reconstruct the original batch
+digest, which must match the private receipt. Recovery reports each started
+operation's observed outcome. Unstarted successors require a fresh reviewed plan.

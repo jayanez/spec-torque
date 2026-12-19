@@ -70,7 +70,8 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         }
         if (!matched) break;
       }
-      return { batchDigest: batch.digest, operations: receipts };
+      return { batchDigest: batch.digest, operations: receipts, complete:
+        receipts.length === batch.operations.length && receipts.every(entry => entry.outcome === 'verified') };
     } finally { await file.close(); }
   } finally {
     await lock.close();
