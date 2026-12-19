@@ -22,7 +22,7 @@ enabled = false
 invocation_logs = false
 
 # CPU cap per invocation, on the Workers Paid plan (Standard usage model) since 2026-12-19: without it a request may use the
-# 30 s default, which is billed. 32 KB inputs take about 19 to 40 ms on workerd, so 200 ms leaves about five times that.
+# 30 s default, which is billed. 32 KB inputs of many short lines take about 20 to 40 ms, so 200 ms leaves about five times that.
 [limits]
 cpu_ms = 200
 
