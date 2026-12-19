@@ -14,7 +14,15 @@ for (const provider of ['azure-devops', 'jira-cloud']) {
         .replaceAll('customfield_10032', 'customfield_10042'));
       const story = baseline.items.find(item => item.id === id)!;
       const raised = await makeRoundTrip(baseline, [story.key!]);
-      const op = (await planFieldUpdates(raised.profile, raised.desired, baseline, baseline,
+      const guarded = await planFieldUpdates(raised.profile, raised.desired, baseline, baseline,
+        { workspace: '/lab', accountId: 'operator' });
+      assert.equal(guarded.operations.length, 0);
+      assert.ok(guarded.blockers.some(blocker => blocker.reason === 'unobserved-predecessor'));
+      // Exercise the round trip in a synthetic lab where every predecessor was observed.
+      story.dependencies = story.dependencies.filter(dependency =>
+        baseline.items.some(item => item.id === dependency && item.coverage === 'observed'));
+      const eligible = await makeRoundTrip(baseline, [story.key!]);
+      const op = (await planFieldUpdates(eligible.profile, eligible.desired, baseline, baseline,
         { workspace: '/lab', accountId: 'operator' })).operations[0];
       assert.match(op.before.original, /30 (minutes|minutos)/);
       assert.match(op.after.original, /60 (minutes|minutos)/);
