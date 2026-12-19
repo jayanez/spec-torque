@@ -3,7 +3,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { parseSourceSnapshot, snapshotJson, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import type { Language } from '../core/types.js';
-import { assessLifecycleCapability } from '../core/lifecycle-capability.js';
 import { boundedJson } from './http.js';
 
 const webLabel = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/);
@@ -330,22 +329,16 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
       if (current?.format !== operation.before.format || current.original !== operation.before.original ||
           current.revision.kind !== operation.before.revision.kind ||
           current.revision.value !== operation.before.revision.value) return 'blocked';
-      const observedMode = (direct: boolean) => assessLifecycleCapability({
-        action: 'update', accountId, projectId, scope: snapshot.scope, revision: current.revision.value,
-        permissions: [{ id: 'edit-selected-criteria', state: 'granted' }], requiredFields: [],
-        preservation: 'lossless', directGuard: direct ? 'observed' : 'unsupported',
-        assistedUI: direct ? 'unsupported' : 'observed', verification: 'observed', sideEffects: [],
-      }).mode;
       if (isAzure) {
         await patch(operation, true);
-        return observedMode(true);
+        return 'direct';
       }
       if (!operation.before.historyIds || operation.before.historyIds.length >= 100 || !current.historyIds ||
           !isDeepStrictEqual(operation.before.historyIds, current.historyIds)) return 'unknown';
       const metadata = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/editmeta');
       const fields = z.object({ fields: fieldsObject }).safeParse(metadata).data?.fields;
       const edit = z.object({ operations: z.array(z.string()) }).safeParse(fields?.[operation.target.fieldId]);
-      return edit.success && edit.data.operations.includes('set') ? observedMode(false) : 'blocked';
+      return edit.success && edit.data.operations.includes('set') ? 'assisted' : 'blocked';
     },
     async apply(operation: ProviderFieldUpdate) { await patch(operation, false); },
     async verify(operation: ProviderFieldUpdate) {

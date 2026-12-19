@@ -8,7 +8,10 @@ export interface CapabilityObservation {
   projectId: string;
   scope: string;
   revision: string;
-  permissions: readonly { id: string; state: 'granted' | 'denied' | 'unknown' }[];
+  permissionDiscovery: 'complete' | 'unknown';
+  requiredFieldDiscovery: 'complete' | 'unknown';
+  sideEffectDiscovery: 'complete' | 'unknown';
+  permissions: readonly { id: string; action: LifecycleAction; state: 'granted' | 'denied' | 'unknown' }[];
   requiredFields: readonly { id: string; state: 'present' | 'missing' | 'unknown' }[];
   preservation: 'lossless' | 'lossy' | 'unknown';
   workflow?: { revision: string; currentRevision: string; transitionId: string };
@@ -27,6 +30,10 @@ export function assessLifecycleCapability(observation: CapabilityObservation): {
   if (observation.requiredFields.some(field => field.state === 'missing')) return result('blocked', 'required-field-missing');
   if (observation.preservation === 'lossy') return result('blocked', 'content-loss');
   if (observation.workflow && observation.workflow.revision !== observation.workflow.currentRevision) return result('blocked', 'workflow-changed');
+  if (observation.permissionDiscovery !== 'complete' || observation.requiredFieldDiscovery !== 'complete' ||
+      observation.sideEffectDiscovery !== 'complete' || observation.permissions.some(permission => permission.action !== observation.action)) {
+    return result('unknown', 'incomplete-action-discovery');
+  }
   if (![observation.accountId, observation.projectId, observation.scope, observation.revision].every(value => value.trim()) ||
       observation.permissions.length === 0 || observation.permissions.some(permission => permission.state === 'unknown') ||
       observation.requiredFields.some(field => field.state === 'unknown') || observation.preservation === 'unknown') {
