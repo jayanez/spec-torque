@@ -59,6 +59,12 @@ test('field update plans retain the exact values, scope, and account and have de
   assert.ok(blocked.blockers.some(blocker => blocker.itemId === '10042' && blocker.reason === 'unresolved-predecessor'));
   assert.equal(blocked.operations.some(op => op.target.itemId === '10042'), false);
   profile.bindings = profile.bindings.filter(binding => binding.itemId === '10042');
+  const unmapped = await planFieldUpdates(profile, local, common, common, context);
+  assert.ok(unmapped.blockers.some(blocker => blocker.reason === 'unobserved-predecessor'));
+  for (const snapshot of [common, local]) {
+    const child = snapshot.items.find(item => item.id === '10042')!;
+    child.dependencies = child.dependencies.filter(id => id !== '10093');
+  }
   const plan = await planFieldUpdates(profile, local, common, common, context);
   const op = plan.operations.find(entry => entry.target.fieldId === 'customfield_10032');
   assert.equal(op?.target.itemId, '10042');
@@ -86,4 +92,10 @@ test('field update plans retain the exact values, scope, and account and have de
   const parentOps = full.operations.filter(operation => operation.target.itemId === 'parent');
   assert.ok(parentOps.length && updatedChild);
   assert.deepEqual(updatedChild.dependencies, parentOps.map(operation => operation.id));
+  const cyclic = withParent(common);
+  cyclic.items.find(item => item.id === 'parent')!.dependencies = ['10042'];
+  const cyclePlan = await planFieldUpdates({ ...profile, bindings: [...profile.bindings, { itemId: 'parent' }] },
+    withParent(local), cyclic, cyclic, context);
+  assert.deepEqual(cyclePlan.operations, []);
+  assert.deepEqual(cyclePlan.blockers.map(blocker => blocker.reason), ['unresolved-predecessor', 'unresolved-predecessor']);
 });

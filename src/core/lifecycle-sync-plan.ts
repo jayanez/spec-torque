@@ -43,22 +43,37 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
     return item.fields.flatMap(field => ['unknown', 'conflict', 'unbound'].includes(field.state)
       ? [{ itemId: item.id, fieldId: field.fieldId, reason: field.state }] : []);
   });
-  const blockedItems = new Set(blockers.map(blocker => blocker.itemId));
-  const dependencies = (itemId: string) => [...new Set([
+  const allDependencies = (itemId: string) => [...new Set([
     ...(localItems.get(itemId)?.dependencies ?? []),
     ...(externalItems.get(itemId)?.dependencies ?? []),
-  ])].filter(id => bindings.has(id)).sort();
+  ])].sort();
+  const dependencies = (itemId: string) => allDependencies(itemId).filter(id => bindings.has(id));
+  const blockedItems = new Set(blockers.map(blocker => blocker.itemId));
+  const orderedIds = [...bindings.keys()].sort();
+  // An unmapped predecessor can be treated as existing only when the provider observed it.
+  for (const itemId of orderedIds) {
+    if (allDependencies(itemId).some(id => !bindings.has(id) && externalItems.get(id)?.coverage !== 'observed')) {
+      blockedItems.add(itemId);
+      blockers.push({ itemId, reason: 'unobserved-predecessor' });
+    }
+  }
+  const availableItems = new Set<string>();
   for (let changed = true; changed;) {
     changed = false;
-    for (const itemId of [...bindings.keys()].sort()) {
-      if (!blockedItems.has(itemId) && dependencies(itemId).some(id => blockedItems.has(id))) {
-        blockedItems.add(itemId);
-        blockers.push({ itemId, reason: 'unresolved-predecessor' });
+    for (const itemId of orderedIds) {
+      if (!blockedItems.has(itemId) && !availableItems.has(itemId) &&
+          dependencies(itemId).every(id => availableItems.has(id))) {
+        availableItems.add(itemId);
         changed = true;
       }
     }
   }
-  const eligible = operations.filter(operation => !blockedItems.has(operation.target.itemId));
+  for (const itemId of orderedIds) {
+    if (!availableItems.has(itemId) && !blockedItems.has(itemId)) {
+      blockers.push({ itemId, reason: 'unresolved-predecessor' });
+    }
+  }
+  const eligible = operations.filter(operation => availableItems.has(operation.target.itemId));
   const operationsByItem = new Map<string, string[]>();
   for (const operation of eligible) {
     const ids = operationsByItem.get(operation.target.itemId) ?? [];
