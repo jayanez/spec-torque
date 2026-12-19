@@ -11,14 +11,14 @@ starting. The full release qualification belongs to #308.
 
 Obtain the development archive and its expected SHA-256 from the candidate's
 qualification record. Check the digest before installing. Use Node.js 22.20 or
-newer and a private directory outside the source checkout. Published 0.5.1 does
+newer and a private directory outside the source checkout. Published 0.5.3 does
 not include these development commands. Offline installation also requires every
 transitive dependency to be present in npm's local cache. Prepare that cache
 beforehand, or explicitly allow public-registry access by omitting `--offline`
 from the install command. The archive alone is insufficient on an empty cache.
 ```sh
 umask 077
-candidate_archive=/absolute/path/to/reviewed/spectorque-0.5.1.tgz
+candidate_archive=/absolute/path/to/reviewed/reviewed-candidate.tgz
 shasum -a 256 "$candidate_archive"
 npm install --prefix ./candidate --offline --ignore-scripts "$candidate_archive"
 export PATH="$PWD/candidate/node_modules/.bin:$PATH"

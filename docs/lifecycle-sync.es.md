@@ -11,14 +11,14 @@ operador antes de empezar. La cualificación completa pertenece a #308.
 
 Obtén el archivo de desarrollo y su SHA-256 esperado del registro de
 cualificación del candidato. Comprueba el digest antes de instalar. Usa Node.js
-22.20 o posterior y un directorio privado fuera del checkout. La versión 0.5.1
+22.20 o posterior y un directorio privado fuera del checkout. La versión 0.5.3
 publicada no incluye estos comandos de desarrollo. La instalación offline también
 necesita todas las dependencias transitivas en la caché local de npm. Prepara esa
 caché antes o permite explícitamente acceso al registro público quitando
 `--offline` de la instalación. El archivo por sí solo no basta con una caché vacía.
 ```sh
 umask 077
-candidate_archive=/absolute/path/to/reviewed/spectorque-0.5.1.tgz
+candidate_archive=/absolute/path/to/reviewed/reviewed-candidate.tgz
 shasum -a 256 "$candidate_archive"
 npm install --prefix ./candidate --offline --ignore-scripts "$candidate_archive"
 export PATH="$PWD/candidate/node_modules/.bin:$PATH"
