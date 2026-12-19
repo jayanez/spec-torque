@@ -170,6 +170,22 @@ prepare → candidate → qualify → approve → publish → verify → follow-
 - **Exit.** Both listing measurements are recorded.
 - **Stop point.** None.
 
+## Patch release from main
+
+Use this when `develop` holds unreleased work that must not ship yet, and a small fix has to go out on its own. The fix and its release are cut from the last release tag instead of `develop`.
+
+1. **Feature branch from the tag.** `git switch -c <branch> v<last>` (for example `v0.5.2`), never from `develop` and never merging or rebasing `develop` into it. A change that already merged into `develop` is brought over with `git cherry-pick` (`-m 1` for a merge commit). Reviewed pull requests target the release branch of step 2, not `develop`.
+2. **Release branch from main.** `release/v<version>` is created from `main` (which equals the last tag) and receives the feature branch through a reviewed pull request.
+3. **Prepare by hand.** `release:prepare` refuses here, because it requires `HEAD` to equal `origin/develop`. On `release/v<version>` do its steps yourself, in one commit with the subject `release: prepare <version>`:
+   - set the root version to `<version>` and run `npm run version:sync`;
+   - date the CHANGELOG section `## <version> — Unreleased` with the freeze date, and rename the README "What's new" section to that version (keep only the latest);
+   - regenerate captures if the change needs them, and pin their URLs;
+   - run `npm run check` and `npm run release:readiness`, which must report no error.
+
+   Then `npm run release:prepare -- <version> --resume` pushes the branch and opens the tracking issue `release: v<version>` with the same body template, including the qualification plan against the last tag, and the pull request into `main`: `--resume` checks only the branch name and the commit subject. Its phase line says the branch was cut from `develop`; correct that line in the issue body by hand. To see the plan first: `npm run release:qualification-plan -- v<last>`.
+4. **Candidate, tag and release.** `release-candidate.yml`, `release-tag.yml`, `release.yml` and `post-release.yml` need no change: they act on the release branch, its merge into `main` and the tag, whatever the branch was cut from.
+5. **Forward-port.** The `main` → `develop` pull request that `post-release.yml` opens brings the patch, the version and the CHANGELOG section into `develop`. Expect conflicts where `develop` changed the same files (CHANGELOG, README "What's new", version copies); resolve them in that pull request so `develop` keeps its unreleased work on top of the released version.
+
 ## Hosted MCP server deployment
 
 The hosted MCP server ([design](design/hosted-mcp.md#deployment)) is deployed outside the release phases above, and only from a published release tag. The owner runs `deploy-remote-mcp.yml` manually with the input `tag` (`gh workflow run deploy-remote-mcp.yml -f tag=v<version>`); the run uses the environment `remote-mcp` (its secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), builds the Worker from that tag and writes the deployed tag, commit and wrangler version to the job summary, which is the record of what is live. A change to the hosted tools needs the fixture `tests/fixtures/remote/tools-list.json` updated in the same change and a plan for the directories' re-review. Operators do not run this workflow; it is an owner step, like approving an environment. In `qualification/surfaces.json` the `hosted-mcp` surface lists no `qualify-*` workflow and no interactive row: the hosted tests (`tests/remote*.test.ts`, the Worker bundle build) run in `npm run check`, which `release-build.yml` runs on both builds of every `release-candidate.yml` run, so a failing hosted test fails the candidate and `release-tag.yml` refuses the tag (it does not read `check.yml`); live checks against the deployed Worker belong to issue #354.
