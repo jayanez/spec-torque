@@ -1,0 +1,71 @@
+import { lstat, mkdir, realpath } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { snapshotJson, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import type { SourceProfileV1 } from '../core/lifecycle-profile.js';
+import { orderSyncOperations, sealSyncPlan } from '../core/lifecycle-sync-batch.js';
+import { planFieldUpdates } from '../core/lifecycle-sync-plan.js';
+import { connectLifecycleUpdates, type LifecycleReadRequest } from './lifecycle-read.js';
+import { executeSyncBatch } from './lifecycle-sync-execution.js';
+
+export async function runLifecycleProviderSync(request: LifecycleReadRequest, profile: SourceProfileV1,
+  local: SourceSnapshotV1, external: SourceSnapshotV1, common: SourceSnapshotV1,
+  accountId: string, selection?: readonly string[]) {
+  if (!process.stdin.isTTY || !process.stderr.isTTY) {
+    throw new Error('Lifecycle sync requires an interactive terminal for approval.');
+  }
+  const workspace = await realpath(process.cwd());
+  const expected = await planFieldUpdates(profile, local, external, common, { workspace, accountId });
+  let provider = await connectLifecycleUpdates(request);
+  async function currentPlan() {
+    if (provider.accountId !== accountId) throw new Error('Authenticated account does not match --plan-for.');
+    const current = await planFieldUpdates(profile, local, provider.snapshot, common, { workspace, accountId });
+    if (current.digest !== expected.digest) throw new Error('Provider snapshot changed. Capture it again before reviewing.');
+    const { operations, digest: _digest, ...body } = current;
+    const selected = new Set(orderSyncOperations(operations, selection).map(operation => operation.id));
+    const checked = [];
+    for (const operation of operations) {
+      const mode = selected.has(operation.id) ? await provider.capability(operation) : operation.mode;
+      checked.push({ ...operation, mode });
+    }
+    return sealSyncPlan({ ...body, operations: checked });
+  }
+
+  const plan = await currentPlan();
+  const directory = join(homedir(), '.local', 'state', 'spectorque', 'lifecycle-receipts');
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const stat = await lstat(directory);
+  if (!stat.isDirectory() || (process.platform !== 'win32' && (stat.mode & 0o077) !== 0)) {
+    throw new Error('The Lifecycle receipt directory must be private.');
+  }
+
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return await executeSyncBatch({
+      journalDirectory: directory, plan, selection,
+      confirm: async (reviewed, batch) => {
+        const { operations: _operations, ...context } = reviewed;
+        process.stderr.write(snapshotJson({ context, batch }, 2) + '\n');
+        return await rl.question('Approve exactly this batch by typing its digest: ') === batch.digest;
+      },
+      readCurrentPlan: async () => {
+        provider = await connectLifecycleUpdates(request);
+        return currentPlan();
+      },
+      canProceed: async operation => await provider.capability(operation) === operation.mode,
+      apply: operation => provider.apply(operation),
+      awaitManualAction: async operation => {
+        const key = provider.snapshot.items.find(item => item.id === operation.target.itemId)?.key;
+        if (!key || !/^[A-Z][A-Z0-9_]{0,63}-[1-9][0-9]{0,14}$/.test(key)) {
+          throw new Error('Could not resolve a trusted Jira issue key.');
+        }
+        const target = plan.source.origin + '/browse/' + key;
+        process.stderr.write('Compare the complete current field and revision with the approved original before saving. Cancel and re-plan on any mismatch.\n');
+        process.stderr.write('Apply the approved value in Jira: ' + target + '\n');
+        await rl.question('Press Enter to reread the issue: ');
+      },
+      verify: operation => provider.verify(operation),
+    });
+  } finally { rl.close(); }
+}

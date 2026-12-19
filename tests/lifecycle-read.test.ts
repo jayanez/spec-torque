@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readLifecycleProvider } from '../src/node/lifecycle-read.js';
+import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const azure = { provider: 'azure-devops', tenant: 'sandbox', project: 'Lab', area: 'Lab\\Booking',
@@ -82,4 +82,135 @@ test('a credentials redirect is never followed or exposed in an error', async ()
   await assert.rejects(readLifecycleProvider({ ...azure, ids: [...azure.ids] },
     { AZURE_DEVOPS_PAT: 'mock' }, fetcher), { message: 'Lifecycle provider returned HTTP 302.' });
   assert.equal(calls, 1);
+});
+
+
+test('Azure validates and applies a revision-guarded criteria update and verifies by rereading', async () => {
+  const criteriaField = 'Microsoft.VSTS.Common.AcceptanceCriteria';
+  const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
+  let revision = 7;
+  let effectiveActor = actor;
+  let effectiveArea: string = azure.area;
+  let criteria = '<p>30 minutes</p>';
+  const patches: boolean[] = [];
+  const fetcher: typeof fetch = async (input, options) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: effectiveActor } });
+    if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+    if (options?.method === 'PATCH') {
+      assert.equal(url.pathname, '/sandbox/' + projectId + '/_apis/wit/workitems/4');
+      assert.equal(new Headers(options.headers).get('content-type'), 'application/json-patch+json');
+      const [guard, edit] = JSON.parse(String(options.body));
+      assert.deepEqual(guard, { op: 'test', path: '/rev', value: revision });
+      assert.equal(edit.path, '/fields/' + criteriaField);
+      const validate = url.searchParams.get('validateOnly') === 'true';
+      patches.push(validate);
+      if (!validate) { criteria = edit.value; revision++; }
+      return Response.json({ id: 4 });
+    }
+    return Response.json({ value: [{ id: 4, rev: revision, fields: {
+      'System.TeamProject': 'Lab', 'System.AreaPath': effectiveArea, 'System.WorkItemType': 'User Story',
+      'System.Title': 'Booking', 'System.State': 'New', [criteriaField]: criteria,
+    } }] });
+  };
+  const provider = await connectLifecycleUpdates({ ...azure, ids: ['4'] }, { AZURE_DEVOPS_PAT: 'mock' }, fetcher);
+  assert.equal(provider.accountId, actor);
+  const field = provider.snapshot.items[0].fields[2];
+  assert.ok(field.coverage === 'observed');
+  const op = { target: { itemId: '4', fieldId: criteriaField, destination: 'external' as const },
+    before: field.evidence, after: { ...field.evidence, original: '<p>60 minutes</p>' } };
+  const outside = { ...op, target: { ...op.target, itemId: '999' } };
+  assert.equal(await provider.capability(outside), 'unknown');
+  assert.equal(await provider.verify(outside), false);
+  await assert.rejects(provider.apply(outside), /Unsupported/);
+  assert.deepEqual(patches, []);
+  effectiveActor = '51186335-61ee-46a1-b5af-6f7a244add04';
+  await assert.rejects(provider.apply(op), /account changed/);
+  effectiveActor = actor;
+  effectiveArea = 'Lab\\OtherArea';
+  await assert.rejects(provider.apply(op), /source changed/);
+  effectiveArea = azure.area;
+  assert.deepEqual(patches, []);
+  assert.equal(await provider.capability(op), 'direct');
+  assert.equal(await provider.verify(op), false);
+  await provider.apply(op);
+  assert.equal(await provider.verify(op), true);
+  assert.equal(await provider.capability(op), 'blocked');
+  await assert.rejects(provider.apply(op), /source changed/);
+  assert.deepEqual(patches, [true, false]);
+});
+
+test('Jira requires edit metadata and independently reads the manually changed field', async () => {
+  const adf = (text: string) => ({ version: 1, type: 'doc', content: [{ type: 'paragraph',
+    content: [{ type: 'text', text }] }] });
+  let text = '30 minutes';
+  let editable = false;
+  let historyActor = 'account-7';
+  let extraChange = false;
+  let sameTimestamp = false;
+  let completeHistory = true;
+  let lateInterference = false;
+  let historyReads = 0;
+  let baselineCount = 1;
+  const baselineHistory = { id: 'baseline', created: '2026-12-17T10:00:00.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] };
+  const fetcher: typeof fetch = async (input, options) => {
+    assert.equal(options?.method, 'GET');
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/changelog') && text === '30 minutes') return Response.json({ startAt: 0, total: baselineCount, isLast: true, values: Array.from({ length: baselineCount }, (_, index) => ({ ...baselineHistory, id: index === 0 ? 'baseline' : 'baseline-' + index })) });
+    if (url.pathname.endsWith('/changelog') && lateInterference && ++historyReads >= 3) return Response.json({ startAt: 0, total: 3, isLast: true, values: [baselineHistory,
+      { id: 'new', created: '2026-12-17T10:01:00.000+0000', author: { accountId: 'account-7' }, items: [{ fieldId: jira.criteriaField }] },
+      { id: 'interference', created: '2026-12-17T10:01:00.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] },
+    ] });
+    if (url.pathname.endsWith('/changelog')) return Response.json({ startAt: 0, total: extraChange ? 3 : 2, isLast: completeHistory, values: [baselineHistory,
+      ...(extraChange ? [{ id: 'old', created: sameTimestamp ? '2026-12-17T10:00:00.000+0000' : '2026-12-17T10:00:30.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] }] : []),
+      { id: 'new', created: '2026-12-17T10:01:00.000+0000', author: { accountId: historyActor }, items: [{ fieldId: jira.criteriaField }] },
+    ] });
+    if (url.pathname.endsWith('/myself')) return Response.json({ accountId: 'account-7' });
+    if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
+    if (url.pathname.endsWith('/123/editmeta')) return Response.json({
+      fields: editable ? { customfield_10042: { operations: ['set'] } } : {},
+    });
+    return Response.json({ id: '123', key: 'LAB-2', fields: {
+      project: { id: '10' }, issuetype: { subtask: false, name: 'Story' }, summary: 'Booking', status: { name: 'To Do' },
+      updated: text === '30 minutes' ? '2026-12-17T10:00:00.000+0000' : '2026-12-17T10:01:00.000+0000', issuelinks: [], customfield_10042: adf(text),
+    } });
+  };
+  const provider = await connectLifecycleUpdates({ ...jira, ids: ['123'] },
+    { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
+  const field = provider.snapshot.items[0].fields[2];
+  assert.ok(field.coverage === 'observed');
+  const op = { target: { itemId: '123', fieldId: jira.criteriaField, destination: 'external' as const },
+    before: field.evidence, after: { ...field.evidence, original: JSON.stringify(adf('60 minutes')) } };
+  assert.equal(await provider.capability(op), 'blocked');
+  editable = true;
+  assert.equal(await provider.capability(op), 'assisted');
+  baselineCount = 100;
+  const capacityProvider = await connectLifecycleUpdates({ ...jira, ids: ['123'] },
+    { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
+  const capacityField = capacityProvider.snapshot.items[0].fields[2];
+  assert.ok(capacityField.coverage === 'observed');
+  assert.equal(capacityField.evidence.historyIds?.length, 100);
+  assert.equal(await capacityProvider.capability({ ...op, before: capacityField.evidence }), 'unknown');
+  baselineCount = 1;
+  assert.equal(await provider.verify(op), false);
+  assert.deepEqual(op.before.historyIds, ['baseline']);
+  text = '60 minutes';
+  assert.equal(await provider.verify(op), true);
+  const { historyIds: _historyIds, ...legacyBefore } = op.before;
+  assert.equal(await provider.verify({ ...op, before: legacyBefore }), false);
+  assert.equal(await provider.verify({ ...op, before: { ...op.before, historyIds: ['wrong-boundary'] } }), false);
+  extraChange = true;
+  assert.equal(await provider.verify(op), false);
+  sameTimestamp = true;
+  assert.equal(await provider.verify(op), false);
+  extraChange = false;
+  historyActor = 'other';
+  assert.equal(await provider.verify(op), false);
+  historyActor = 'account-7';
+  lateInterference = true;
+  historyReads = 0;
+  assert.equal(await provider.verify(op), false);
+  lateInterference = false;
+  completeHistory = false;
+  assert.equal(await provider.verify(op), false);
 });

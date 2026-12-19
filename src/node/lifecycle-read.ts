@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { parseSourceSnapshot, snapshotJson, type LifecycleItemV1 } from '../core/lifecycle.js';
+import { parseSourceSnapshot, snapshotJson, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
 
@@ -66,14 +67,14 @@ function credentials(request: LifecycleReadRequest, env: NodeJS.ProcessEnv) {
 }
 
 function transport(authorization: string, fetcher: typeof fetch) {
-  return async (url: string, body?: object): Promise<unknown> => {
+  return async (url: string, body?: object, patch = false): Promise<unknown> => {
     let response: Response;
     try {
       response = await fetcher(url, {
-        method: body ? 'POST' : 'GET',
+        method: patch ? 'PATCH' : body ? 'POST' : 'GET',
         headers: {
           Authorization: authorization, Accept: 'application/json',
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
+          ...(body ? { 'Content-Type': patch ? 'application/json-patch+json' : 'application/json' } : {}),
         },
         body: body && JSON.stringify(body),
         redirect: 'manual', signal: AbortSignal.timeout(15_000),
@@ -141,6 +142,14 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
   return { projectId: project.data.id, items };
 }
 
+const jiraHistory = z.object({ startAt: z.literal(0), total: z.number().int().min(0).max(100),
+  isLast: z.boolean(), values: z.array(z.object({ id: z.string().min(1).max(512), created: z.string(),
+    author: z.object({ accountId: z.string().min(1) }),
+    items: z.array(z.object({ fieldId: z.string().optional() })).min(1),
+  })).max(100) }).refine(page => page.isLast && page.values.length === page.total &&
+    new Set(page.values.map(entry => entry.id)).size === page.values.length &&
+    page.values.every(entry => Number.isFinite(Date.parse(entry.created))));
+
 async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira-cloud' }>,
   get: ReturnType<typeof transport>) {
   const base = 'https://' + request.tenant + '.atlassian.net/rest/api/3';
@@ -173,6 +182,21 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
       field('state', status.success ? status.data.name : undefined, updated.data, 'text'),
     ];
     if (kind === 'requirement') observed.push(field(request.criteriaField, values[request.criteriaField], updated.data, 'adf-json'));
+    if (kind === 'requirement') {
+      try {
+        const history = jiraHistory.safeParse(await get(base + '/issue/' + id + '/changelog?startAt=0&maxResults=100'));
+        const confirmation = jiraIssue.safeParse(await get(base + '/issue/' + id + '?fields=updated,' + request.criteriaField));
+        const criteria = observed.find(entry => entry.id === request.criteriaField);
+        if (history.success && confirmation.success && confirmation.data.id === id &&
+            confirmation.data.fields.updated === updated.data &&
+            isDeepStrictEqual(confirmation.data.fields[request.criteriaField], values[request.criteriaField]) &&
+            history.data.values.every(entry => Date.parse(entry.created) <= Date.parse(updated.data)) &&
+            criteria?.coverage === 'observed') {
+          criteria.evidence.historyIds = history.data.values.map(entry => entry.id);
+        }
+      } catch { /* Missing history proof never grants assisted verification authority. */ }
+    }
+
     const links = jiraLinks.safeParse(values.issuelinks);
     const dependencies = new Set<string>();
     for (const link of links.success ? links.data : []) {
@@ -217,4 +241,121 @@ export async function readLifecycleProvider(request: LifecycleReadRequest,
     coverage: complete ? 'complete' : entries.length ? 'partial' : 'unknown',
     items: entries,
   }));
+}
+
+
+export interface ProviderFieldUpdate {
+  target: { itemId: string; fieldId: string; destination: 'local' | 'external' };
+  before: SourceEvidenceV1;
+  after: SourceEvidenceV1;
+}
+
+/** Bind update capabilities to the same explicitly selected source as the read path. */
+export async function connectLifecycleUpdates(request: LifecycleReadRequest,
+  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch) {
+  const snapshot = await readLifecycleProvider(request, env, fetcher);
+  const get = transport(credentials(request, env), fetcher);
+  const isAzure = request.provider === 'azure-devops';
+  const base = isAzure ? 'https://dev.azure.com/' + request.tenant : snapshot.source.origin;
+  const identity = async () => {
+    const raw = await get(base + (isAzure ? '/_apis/connectionData' : '/rest/api/3/myself'));
+    const schema = z.object({ authenticatedUser: z.object({ id: projectGuid }) });
+    const parsed = isAzure ? schema.safeParse(raw).data?.authenticatedUser.id
+      : z.object({ accountId: z.string().min(1) }).safeParse(raw).data?.accountId;
+    if (!parsed || parsed === '00000000-0000-0000-0000-000000000000') throw new Error('Could not establish the authenticated Lifecycle account.');
+    return parsed;
+  };
+  const accountId = await identity();
+  const projectId = snapshot.source.projectId;
+  const selectedIds = new Set(snapshot.items.map(item => item.id));
+
+  async function observe(operation: ProviderFieldUpdate) {
+    if (!selectedIds.has(operation.target.itemId)) return undefined;
+    const capture = await readLifecycleProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher);
+    if (capture.source.projectId !== projectId || capture.scope !== snapshot.scope) return undefined;
+    const field = capture.items.find(item => item.id === operation.target.itemId)?.fields
+      .find(entry => entry.id === operation.target.fieldId);
+    return field?.coverage === 'observed' ? field.evidence : undefined;
+  }
+
+  const supported = (operation: ProviderFieldUpdate) =>
+    selectedIds.has(operation.target.itemId) && operation.target.destination === 'external' && numericId.safeParse(operation.target.itemId).success &&
+    operation.before.revision.kind === 'provider' &&
+    (request.provider === 'azure-devops'
+      ? operation.target.fieldId === azureCriteria && operation.before.format === 'html' && operation.after.format === 'html'
+      : operation.target.fieldId === request.criteriaField && operation.before.format === 'adf-json' && operation.after.format === 'adf-json');
+
+  async function patch(operation: ProviderFieldUpdate, validate: boolean) {
+    const revision = Number(operation.before.revision.value);
+    if (!supported(operation) || !isAzure || !Number.isSafeInteger(revision) || revision <= 0 ||
+        String(revision) !== operation.before.revision.value) throw new Error('Unsupported Azure criteria update.');
+    if (await identity() !== accountId) throw new Error('Lifecycle account changed before update.');
+    const current = await observe(operation);
+    if (!current || current.format !== operation.before.format || current.original !== operation.before.original ||
+        current.revision.kind !== operation.before.revision.kind || current.revision.value !== operation.before.revision.value) {
+      throw new Error('Lifecycle source changed before update.');
+    }
+    const path = '/' + projectId + '/_apis/wit/workitems/' + operation.target.itemId + '?api-version=7.1';
+    const result = await get(base + path + (validate ? '&validateOnly=true' : ''), [
+      { op: 'test', path: '/rev', value: revision },
+      { op: 'replace', path: '/fields/' + azureCriteria, value: operation.after.original },
+    ], true);
+    if (z.object({ id: z.number() }).safeParse(result).data?.id !== Number(operation.target.itemId)) {
+      throw new Error('Azure did not return the expected work item identity.');
+    }
+  }
+
+  async function assistedHistoryMatches(operation: ProviderFieldUpdate, actual: SourceEvidenceV1) {
+    const before = Date.parse(operation.before.revision.value);
+    const after = Date.parse(actual.revision.value);
+    if (!Number.isFinite(before) || !Number.isFinite(after) || after <= before) return false;
+    const raw = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/changelog?startAt=0&maxResults=100');
+    const page = jiraHistory.safeParse(raw);
+    if (!page.success || !operation.before.historyIds) return false;
+    const entries = page.data.values;
+    const boundary = operation.before.historyIds;
+    if (boundary.length > entries.length || boundary.some((id, index) => entries[index].id !== id)) return false;
+    const changes = entries.slice(boundary.length);
+    if (changes.length !== 1) return false;
+    const change = changes[0];
+    if (Date.parse(change.created) !== after || change.author.accountId !== accountId ||
+        change.items.length !== 1 || change.items[0].fieldId !== operation.target.fieldId) return false;
+    const reread = await observe(operation);
+    return await identity() === accountId && reread?.revision.value === actual.revision.value &&
+      reread.original === actual.original &&
+      isDeepStrictEqual(reread.historyIds, entries.map(entry => entry.id));
+  }
+
+  return {
+    snapshot, accountId,
+    async capability(operation: ProviderFieldUpdate): Promise<'direct' | 'assisted' | 'blocked' | 'unknown'> {
+      if (!supported(operation)) return 'unknown';
+      if (await identity() !== accountId) return 'blocked';
+      const current = await observe(operation);
+      if (current?.format !== operation.before.format || current.original !== operation.before.original ||
+          current.revision.kind !== operation.before.revision.kind ||
+          current.revision.value !== operation.before.revision.value) return 'blocked';
+      if (isAzure) {
+        await patch(operation, true);
+        return 'direct';
+      }
+      if (!operation.before.historyIds || operation.before.historyIds.length >= 100 || !current.historyIds ||
+          !isDeepStrictEqual(operation.before.historyIds, current.historyIds)) return 'unknown';
+      const metadata = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/editmeta');
+      const fields = z.object({ fields: fieldsObject }).safeParse(metadata).data?.fields;
+      const edit = z.object({ operations: z.array(z.string()) }).safeParse(fields?.[operation.target.fieldId]);
+      return edit.success && edit.data.operations.includes('set') ? 'assisted' : 'blocked';
+    },
+    async apply(operation: ProviderFieldUpdate) { await patch(operation, false); },
+    async verify(operation: ProviderFieldUpdate) {
+      if (await identity() !== accountId) return false;
+      const actual = await observe(operation);
+      if (actual?.format !== operation.after.format) return false;
+      if (actual.original === operation.after.original) return isAzure || await assistedHistoryMatches(operation, actual);
+      if (actual.format !== 'adf-json') return false;
+      try { return isDeepStrictEqual(JSON.parse(actual.original), JSON.parse(operation.after.original)) &&
+        await assistedHistoryMatches(operation, actual); }
+      catch { return false; }
+    },
+  };
 }

@@ -24,7 +24,7 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
     const localField = localItems.get(item.id)?.fields.find(entry => entry.id === field.fieldId);
     const externalField = externalItems.get(item.id)?.fields.find(entry => entry.id === field.fieldId);
     if (localField?.coverage !== 'observed' || externalField?.coverage !== 'observed') return [];
-    const destination = field.state === 'local-change' ? 'external' : 'local';
+    const destination: 'local' | 'external' = field.state === 'local-change' ? 'external' : 'local';
     const localPath = bindings.get(item.id)?.localPath;
     return [{
       id: JSON.stringify([item.id, field.fieldId]),
