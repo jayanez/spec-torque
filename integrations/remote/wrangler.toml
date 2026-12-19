@@ -21,8 +21,10 @@ enabled = false
 enabled = false
 invocation_logs = false
 
-# CPU cap per invocation: `[limits] cpu_ms = 50` is a documented wrangler key, but the documentation describes it for the Standard (paid) usage model and does not say
-# it is accepted on the Free plan (10 ms CPU there). Set `[limits] cpu_ms = 50` when moving to the Paid plan; it is deliberately not set here.
+# CPU cap per invocation, on the Workers Paid plan (Standard usage model) since 2026-12-19: without it a request may use the
+# 30 s default, which is billed. 32 KB inputs of many short lines take about 20 to 40 ms, so 200 ms leaves about five times that.
+[limits]
+cpu_ms = 200
 
 [[routes]]
 pattern = "mcp.spectorque.dev"
