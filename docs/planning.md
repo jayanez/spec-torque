@@ -145,3 +145,15 @@ Recovery reports `complete: false` until every selected operation is verified.
 A torn final journal record is preserved in a private `.torn` sidecar and the
 last complete prefix is used for independent readback. A journal without a
 complete header remains unavailable for automatic recovery.
+
+For a local destination, bind the item to a workspace Markdown path in the hybrid
+profile. The local field evidence carries the hash of the complete file and the
+first line and exact original excerpt. The reviewed update replaces that excerpt,
+preserves surrounding bytes, checks the file hash under the workspace write lock
+and independently rereads the complete result. Provider identity and field revision
+are refreshed immediately before the local effect. Local recovery after a process
+restart remains uncertain until the operator reconciles the complete file.
+
+Select one local field update per file in a batch. After each verified update,
+capture the file again before planning the next field, so its whole-file hash
+reflects the current content.
