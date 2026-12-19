@@ -118,7 +118,10 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
       if (!ids.includes(id) || items.has(id)) throw new Error('Unexpected Azure work item identity.');
       if (row.fields['System.TeamProject'] !== project.data.name || row.fields['System.AreaPath'] !== request.area) continue;
       const revision = String(row.rev);
-      const kind = row.fields['System.WorkItemType'] === 'Task' ? 'task' : 'requirement';
+      const type = row.fields['System.WorkItemType'];
+      const kind = type === 'Task' ? 'task' :
+        type === 'User Story' || type === 'Product Backlog Item' || type === 'Requirement' ? 'requirement' : undefined;
+      if (!kind) continue;
       const fields = [
         field('title', row.fields['System.Title'], revision, 'text'),
         field('state', row.fields['System.State'], revision, 'text'),
@@ -127,7 +130,8 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
       const dependencies = new Set<string>();
       let linksKnown = true;
       for (const link of row.relations ?? []) {
-        if (link.rel !== 'System.LinkTypes.Dependency-Reverse' && link.rel !== 'System.LinkTypes.Hierarchy-Reverse') continue;
+        if (link.rel === 'System.LinkTypes.Hierarchy-Reverse') linksKnown = false;
+        if (link.rel !== 'System.LinkTypes.Dependency-Reverse') continue;
         const target = /\/_apis\/wit\/workItems\/([1-9][0-9]*)$/i.exec(link.url)?.[1];
         if (!target) { linksKnown = false; continue; }
         dependencies.add(target);
@@ -137,6 +141,14 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
   }
   return { projectId: project.data.id, items };
 }
+
+const jiraHistory = z.object({ startAt: z.literal(0), total: z.number().int().min(0).max(100),
+  isLast: z.boolean(), values: z.array(z.object({ id: z.string().min(1).max(512), created: z.string(),
+    author: z.object({ accountId: z.string().min(1) }),
+    items: z.array(z.object({ fieldId: z.string().optional() })).min(1),
+  })).max(100) }).refine(page => page.isLast && page.values.length === page.total &&
+    new Set(page.values.map(entry => entry.id)).size === page.values.length &&
+    page.values.every(entry => Number.isFinite(Date.parse(entry.created))));
 
 async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira-cloud' }>,
   get: ReturnType<typeof transport>) {
@@ -159,22 +171,38 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
     }
     const updated = z.string().min(1).max(64).safeParse(values.updated);
     if (!updated.success) throw new Error('Missing Jira update timestamp.');
-    const issueType = z.object({ subtask: z.boolean() }).safeParse(values.issuetype);
-    const kind = issueType.success && issueType.data.subtask ? 'task' : 'requirement';
+    const issueType = z.object({ subtask: z.boolean(), name: z.string().min(1) }).safeParse(values.issuetype);
+    if (!issueType.success) continue;
+    const kind = issueType.data.subtask || issueType.data.name === 'Task' ? 'task' :
+      issueType.data.name === 'Story' ? 'requirement' : undefined;
+    if (!kind) continue;
     const status = z.object({ name: z.string() }).safeParse(values.status);
     const observed = [
       field('title', values.summary, updated.data, 'text'),
       field('state', status.success ? status.data.name : undefined, updated.data, 'text'),
     ];
     if (kind === 'requirement') observed.push(field(request.criteriaField, values[request.criteriaField], updated.data, 'adf-json'));
+    if (kind === 'requirement') {
+      try {
+        const history = jiraHistory.safeParse(await get(base + '/issue/' + id + '/changelog?startAt=0&maxResults=100'));
+        const confirmation = jiraIssue.safeParse(await get(base + '/issue/' + id + '?fields=updated,' + request.criteriaField));
+        const criteria = observed.find(entry => entry.id === request.criteriaField);
+        if (history.success && confirmation.success && confirmation.data.id === id &&
+            confirmation.data.fields.updated === updated.data &&
+            isDeepStrictEqual(confirmation.data.fields[request.criteriaField], values[request.criteriaField]) &&
+            history.data.values.every(entry => Date.parse(entry.created) <= Date.parse(updated.data)) &&
+            criteria?.coverage === 'observed') {
+          criteria.evidence.historyIds = history.data.values.map(entry => entry.id);
+        }
+      } catch { /* Missing history proof never grants assisted verification authority. */ }
+    }
+
     const links = jiraLinks.safeParse(values.issuelinks);
     const dependencies = new Set<string>();
     for (const link of links.success ? links.data : []) {
       if (link.type.name === 'Blocks' && link.inwardIssue) dependencies.add(link.inwardIssue.id);
     }
-    const parent = linkedIssue.safeParse(values.parent);
-    if (parent.success) dependencies.add(parent.data.id);
-    const linksKnown = links.success && issueType.success && (kind !== 'task' || parent.success)
+    const linksKnown = links.success && !issueType.data.subtask && values.parent == null
       && links.data.every(link => Boolean(link.inwardIssue || link.outwardIssue));
     items.set(id, { id, key, kind, fields: observed, coverage: itemCoverage(observed, linksKnown),
       dependencies: [...dependencies] });
@@ -198,6 +226,7 @@ export async function readLifecycleProvider(request: LifecycleReadRequest,
   }
   const get = transport(credentials(request, env), fetcher);
   const { projectId, items } = request.provider === 'azure-devops' ? await readAzure(request, get) : await readJira(request, get);
+  // The tenant-specific Azure organization URL identifies the source. REST transport uses dev.azure.com/<tenant>.
   const origin = request.provider === 'azure-devops' ? 'https://' + request.tenant + '.visualstudio.com'
     : 'https://' + request.tenant + '.atlassian.net';
   const entries = [...items.values()].sort((a, b) => a.id.localeCompare(b.id, 'en'));
@@ -238,8 +267,10 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
   };
   const accountId = await identity();
   const projectId = snapshot.source.projectId;
+  const selectedIds = new Set(snapshot.items.map(item => item.id));
 
   async function observe(operation: ProviderFieldUpdate) {
+    if (!selectedIds.has(operation.target.itemId)) return undefined;
     const capture = await readLifecycleProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher);
     if (capture.source.projectId !== projectId || capture.scope !== snapshot.scope) return undefined;
     const field = capture.items.find(item => item.id === operation.target.itemId)?.fields
@@ -248,7 +279,7 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
   }
 
   const supported = (operation: ProviderFieldUpdate) =>
-    operation.target.destination === 'external' && numericId.safeParse(operation.target.itemId).success &&
+    selectedIds.has(operation.target.itemId) && operation.target.destination === 'external' && numericId.safeParse(operation.target.itemId).success &&
     operation.before.revision.kind === 'provider' &&
     (request.provider === 'azure-devops'
       ? operation.target.fieldId === azureCriteria && operation.before.format === 'html' && operation.after.format === 'html'
@@ -258,6 +289,12 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
     const revision = Number(operation.before.revision.value);
     if (!supported(operation) || !isAzure || !Number.isSafeInteger(revision) || revision <= 0 ||
         String(revision) !== operation.before.revision.value) throw new Error('Unsupported Azure criteria update.');
+    if (await identity() !== accountId) throw new Error('Lifecycle account changed before update.');
+    const current = await observe(operation);
+    if (!current || current.format !== operation.before.format || current.original !== operation.before.original ||
+        current.revision.kind !== operation.before.revision.kind || current.revision.value !== operation.before.revision.value) {
+      throw new Error('Lifecycle source changed before update.');
+    }
     const path = '/' + projectId + '/_apis/wit/workitems/' + operation.target.itemId + '?api-version=7.1';
     const result = await get(base + path + (validate ? '&validateOnly=true' : ''), [
       { op: 'test', path: '/rev', value: revision },
@@ -266,6 +303,27 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
     if (z.object({ id: z.number() }).safeParse(result).data?.id !== Number(operation.target.itemId)) {
       throw new Error('Azure did not return the expected work item identity.');
     }
+  }
+
+  async function assistedHistoryMatches(operation: ProviderFieldUpdate, actual: SourceEvidenceV1) {
+    const before = Date.parse(operation.before.revision.value);
+    const after = Date.parse(actual.revision.value);
+    if (!Number.isFinite(before) || !Number.isFinite(after) || after <= before) return false;
+    const raw = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/changelog?startAt=0&maxResults=100');
+    const page = jiraHistory.safeParse(raw);
+    if (!page.success || !operation.before.historyIds) return false;
+    const entries = page.data.values;
+    const boundary = operation.before.historyIds;
+    if (boundary.length > entries.length || boundary.some((id, index) => entries[index].id !== id)) return false;
+    const changes = entries.slice(boundary.length);
+    if (changes.length !== 1) return false;
+    const change = changes[0];
+    if (Date.parse(change.created) !== after || change.author.accountId !== accountId ||
+        change.items.length !== 1 || change.items[0].fieldId !== operation.target.fieldId) return false;
+    const reread = await observe(operation);
+    return await identity() === accountId && reread?.revision.value === actual.revision.value &&
+      reread.original === actual.original &&
+      isDeepStrictEqual(reread.historyIds, entries.map(entry => entry.id));
   }
 
   return {
@@ -281,6 +339,8 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
         await patch(operation, true);
         return 'direct';
       }
+      if (!operation.before.historyIds || operation.before.historyIds.length >= 100 || !current.historyIds ||
+          !isDeepStrictEqual(operation.before.historyIds, current.historyIds)) return 'unknown';
       const metadata = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/editmeta');
       const fields = z.object({ fields: fieldsObject }).safeParse(metadata).data?.fields;
       const edit = z.object({ operations: z.array(z.string()) }).safeParse(fields?.[operation.target.fieldId]);
@@ -291,9 +351,10 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
       if (await identity() !== accountId) return false;
       const actual = await observe(operation);
       if (actual?.format !== operation.after.format) return false;
-      if (actual.original === operation.after.original) return true;
+      if (actual.original === operation.after.original) return isAzure || await assistedHistoryMatches(operation, actual);
       if (actual.format !== 'adf-json') return false;
-      try { return isDeepStrictEqual(JSON.parse(actual.original), JSON.parse(operation.after.original)); }
+      try { return isDeepStrictEqual(JSON.parse(actual.original), JSON.parse(operation.after.original)) &&
+        await assistedHistoryMatches(operation, actual); }
       catch { return false; }
     },
   };

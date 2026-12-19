@@ -77,3 +77,23 @@ test('rechecks each operation immediately before its effect and pauses on a perm
   assert.deepEqual(sent, ['private-a']);
   assert.deepEqual(result?.operations.map(entry => entry.outcome), ['verified', 'blocked']);
 });
+
+test('persists intent before checking permission and blocks without sending if it changed', async t => {
+  const execution = await scenario(t);
+  let writes = 0;
+  let observedPending = false;
+  const result = await executeSyncBatch({
+    ...execution,
+    canProceed: async () => {
+      const [name] = await readdir(execution.journalDirectory);
+      observedPending = /pending/.test(await readFile(join(execution.journalDirectory, name), 'utf8'));
+      return false;
+    },
+    apply: async () => { writes++; },
+  });
+  assert.equal(writes, 0);
+  assert.equal(observedPending, true);
+  assert.deepEqual(result?.operations.map(entry => entry.outcome), ['blocked']);
+  const [name] = await readdir(execution.journalDirectory);
+  assert.match(await readFile(join(execution.journalDirectory, name), 'utf8'), /blocked/);
+});
