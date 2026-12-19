@@ -8,6 +8,7 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 const readText = async path => Buffer.from((await readFile(path, 'utf8')).replaceAll('\r\n', '\n'));
 const entries = {
   [manifestPath]: Buffer.from(JSON.stringify({ ...template, version }, null, 2) + '\n'),
+  '.mcp.json': await readText('integrations/codex-directory/.mcp.json'),
   LICENSE: await readText('LICENSE'),
   NOTICE: await readText('NOTICE'),
   'assets/icon.png': await readFile('docs/assets/brand/icon-256.png'),

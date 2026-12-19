@@ -212,9 +212,29 @@ const en = {
     supportLink: 'Open GitHub Issues',
     guideLink: 'Full guide',
     localLink: 'Install SpecTorque locally',
+    termsLink: 'Terms of use',
     home: 'SpecTorque home',
   },
-  footer: { releases: 'Releases', license: 'Apache 2.0 license', github: 'GitHub' },
+  terms: {
+    title: 'SpecTorque terms of use',
+    description: 'Terms of use for the free hosted SpecTorque MCP server at mcp.spectorque.dev.',
+    label: 'Terms of use',
+    headline: 'Terms of use for the hosted MCP server',
+    updated: 'Last updated 19 December 2026.',
+    intro: 'These terms cover the hosted SpecTorque MCP server at https://mcp.spectorque.dev/mcp however it is added: as a custom connector or through any client, plugin or directory listing. By connecting an assistant to it, you accept them. They are plain language, not legal advice.',
+    sections: [
+      { title: 'A free service, as is', body: 'The hosted server is free. It is provided as is and as available, with no warranty of any kind and no service level: it may be slow, unavailable or wrong. Review its findings and proposals before you rely on them.' },
+      { title: 'Acceptable use', body: 'Use it to review specifications, plans and tasks. Do not abuse it, send it excessive load, try to get around its limits (request size, rate limits or the refusal of browser requests), probe it for vulnerabilities outside the security policy, or use it to break the law or anyone else’s rights. Access may be blocked for traffic that breaks these terms.' },
+      { title: 'Changes and withdrawal', body: 'The service, its tools and these terms may change, and the service may be suspended or withdrawn at any time, without notice. Changes to these terms are published on this page with a new date.' },
+      { title: 'Your data', body: 'What the server receives and keeps is described in the privacy statement: it answers from memory and stores nothing. Do not send documents you are not allowed to share.' },
+      { title: 'Code and license', body: 'SpecTorque is open source under the Apache License 2.0. These terms do not change that license; they only cover the hosted service.' },
+      { title: 'Contact', body: 'Questions about these terms go to GitHub Issues; do not paste private documents there. Report a vulnerability privately as the security policy describes.' },
+    ],
+    privacyLink: 'Privacy statement',
+    securityLink: 'Security policy',
+    supportLink: 'GitHub Issues',
+  },
+  footer: { releases: 'Releases', license: 'Apache 2.0 license', github: 'GitHub', terms: 'Terms of use' },
 };
 
 const es: typeof en = {
@@ -423,9 +443,29 @@ const es: typeof en = {
     supportLink: 'Abrir GitHub Issues',
     guideLink: 'Guía completa',
     localLink: 'Instalar SpecTorque en local',
+    termsLink: 'Condiciones de uso',
     home: 'Inicio de SpecTorque',
   },
-  footer: { releases: 'Versiones', license: 'Licencia Apache 2.0', github: 'GitHub' },
+  terms: {
+    title: 'Condiciones de uso de SpecTorque',
+    description: 'Condiciones de uso del servidor MCP alojado y gratuito de SpecTorque en mcp.spectorque.dev.',
+    label: 'Condiciones de uso',
+    headline: 'Condiciones de uso del servidor MCP alojado',
+    updated: 'Última actualización: 19 de diciembre de 2026.',
+    intro: 'Estas condiciones cubren el servidor MCP alojado de SpecTorque en https://mcp.spectorque.dev/mcp como sea que se añada: como conector personalizado o a través de cualquier cliente, plugin o listado de directorio. Al conectar un asistente, las aceptas. Están en lenguaje llano y no son asesoramiento jurídico.',
+    sections: [
+      { title: 'Un servicio gratuito, tal cual', body: 'El servidor alojado es gratuito. Se ofrece tal cual y según disponibilidad, sin garantía de ningún tipo ni nivel de servicio: puede ser lento, no estar disponible o equivocarse. Revisa sus hallazgos y propuestas antes de confiar en ellos.' },
+      { title: 'Uso aceptable', body: 'Úsalo para revisar especificaciones, planes y tareas. No abuses de él, no le envíes una carga excesiva, no intentes saltarte sus límites (tamaño de petición, límites de frecuencia o el rechazo de peticiones de navegador), no lo sondees en busca de vulnerabilidades fuera de la política de seguridad ni lo uses para infringir la ley o los derechos de otros. Se puede bloquear el tráfico que incumpla estas condiciones.' },
+      { title: 'Cambios y retirada', body: 'El servicio, sus herramientas y estas condiciones pueden cambiar, y el servicio puede suspenderse o retirarse en cualquier momento, sin aviso. Los cambios de estas condiciones se publican en esta página con una fecha nueva.' },
+      { title: 'Tus datos', body: 'Lo que el servidor recibe y conserva se describe en la declaración de privacidad: responde desde memoria y no guarda nada. No envíes documentos que no tengas permiso para compartir.' },
+      { title: 'Código y licencia', body: 'SpecTorque es código abierto bajo la Licencia Apache 2.0. Estas condiciones no cambian esa licencia; solo cubren el servicio alojado.' },
+      { title: 'Contacto', body: 'Las preguntas sobre estas condiciones van a GitHub Issues; no pegues allí documentos privados. Informa de una vulnerabilidad en privado como describe la política de seguridad.' },
+    ],
+    privacyLink: 'Declaración de privacidad',
+    securityLink: 'Política de seguridad',
+    supportLink: 'GitHub Issues',
+  },
+  footer: { releases: 'Versiones', license: 'Licencia Apache 2.0', github: 'GitHub', terms: 'Condiciones de uso' },
 };
 
 export const copy = { en, es };

@@ -21,6 +21,9 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
   const ok = run('scripts/verify-codex-skills-package.mjs', archive);
   assert.equal(ok.status, 0, problem(ok));
   const original = unzipSync(await readFile(archive));
+  // The hosted MCP declaration, exactly: one server, the hosted URL, auth type none, nothing else.
+  assert.deepEqual(JSON.parse(Buffer.from(original['.mcp.json']).toString('utf8')), { mcpServers: { spectorque: { url: 'https://mcp.spectorque.dev/mcp', extensions: { 'com.openai': { auth: { type: 'none' } } } } } });
+  assert.equal(Buffer.from(original['.mcp.json']).toString('utf8'), await readFile('integrations/codex-directory/.mcp.json', 'utf8'));
   const scratch = await mkdtemp(join(tmpdir(), 'spectorque-codex-skills-'));
   const broken = async (name: string, change: (entries: Record<string, Uint8Array>) => void, expected: RegExp) => {
     const entries = { ...original };
@@ -41,7 +44,24 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
   try {
     await broken('apps', e => manifest(e, m => { m.apps = './.app.json'; }), /rejects apps/u);
     await broken('hooks', e => manifest(e, m => { m.extensions['com.openai'].hooks = './hooks/hooks.json'; }), /rejects hooks/u);
-    await broken('mcp', e => { e['.mcp.json'] = Buffer.from('{}'); }, /exactly the manifest/u);
+    const mcp = (entries: Record<string, Uint8Array>, change: (m: any) => void) => {
+      const m = JSON.parse(Buffer.from(entries['.mcp.json']).toString('utf8'));
+      change(m);
+      entries['.mcp.json'] = Buffer.from(JSON.stringify(m));
+    };
+    await broken('no-mcp', e => { delete e['.mcp.json']; }, /exactly the manifest/u);
+    await broken('empty-mcp', e => { e['.mcp.json'] = Buffer.from('{}'); }, /only the spectorque server/u);
+    await broken('extra-server', e => mcp(e, m => { m.mcpServers.other = { url: 'https://example.com/mcp', extensions: { 'com.openai': { auth: { type: 'none' } } } }; }), /only the spectorque server/u);
+    await broken('wrong-url', e => mcp(e, m => { m.mcpServers.spectorque.url = 'https://example.com/mcp'; }), /only the spectorque server/u);
+    await broken('no-auth', e => mcp(e, m => { delete m.mcpServers.spectorque.extensions; }), /only the spectorque server/u);
+    await broken('oauth', e => mcp(e, m => { m.mcpServers.spectorque.extensions['com.openai'].auth = { type: 'oauth' }; }), /only the spectorque server/u);
+    await broken('headers', e => mcp(e, m => { m.mcpServers.spectorque.headers = { 'X-Api-Key': 'abc' }; }), /headers, keys or secrets/u);
+    await broken('bearer', e => mcp(e, m => { m.mcpServers.spectorque.note = 'Bearer abc'; }), /headers, keys or secrets/u);
+    await broken('no-mcp-servers', e => manifest(e, m => { delete m.mcpServers; }), /mcpServers must be/u);
+    await broken('nested-mcp-servers', e => manifest(e, m => { m.extensions['com.openai'].mcpServers = './.mcp.json'; }), /top level/u);
+    await broken('no-terms', e => manifest(e, m => { delete m.interface.termsOfServiceURL; }), /termsOfServiceURL/u);
+    await broken('http-terms', e => manifest(e, m => { m.interface.termsOfServiceURL = 'http://example.com/terms'; }), /https/u);
+    await broken('brand-color-dark', e => manifest(e, m => { m.interface.brandColorDark = '#173f4f'; }), /brandColorDark/u);
     await broken('skill', e => { delete e['skills/spec-refine/SKILL.md']; }, /exactly the manifest/u);
     await broken('edited-skill', e => { e['skills/spec-review/SKILL.md'] = Buffer.from(Buffer.from(e['skills/spec-review/SKILL.md']).toString() + '\nOpen the viewer.\n'); }, /depends on the viewer/u);
     await broken('edited-skill-text', e => { e['skills/spec-review/SKILL.md'] = Buffer.from(Buffer.from(e['skills/spec-review/SKILL.md']).toString() + '\nExtra.\n'); }, /differs from the canonical skill/u);
@@ -51,7 +71,6 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
     await broken('subtitle', e => manifest(e, m => { m.extensions['com.openai'].publication.translations['es-ES'].subtitle = 'x'.repeat(31); }), /at most 30 characters/u);
     await broken('prompts', e => manifest(e, m => { m.interface.defaultPrompt = ['a', 'b', 'c', 'd']; }), /defaultPrompt/u);
     await broken('top-level-hooks', e => manifest(e, m => { m.hooks = './hooks/hooks.json'; }), /rejects hooks/u);
-    await broken('top-level-mcp', e => manifest(e, m => { m.mcpServers = './.mcp.json'; }), /rejects mcpServers/u);
     await broken('credentials', e => manifest(e, m => { m.extensions['com.openai'].review = { test_credentials: 'x' }; }), /credentials/u);
     await broken('onboarding', e => manifest(e, m => { m.extensions['com.openai'].onboardingSkill = './skills/spec-review/SKILL.md'; }), /onboarding skill/u);
     await broken('no-spanish', e => manifest(e, m => { delete m.extensions['com.openai'].publication.translations['es-ES']; }), /Spanish listing text/u);

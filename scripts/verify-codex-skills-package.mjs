@@ -7,7 +7,9 @@ import { productVersion } from './versions.mjs';
 import { PUBLIC_SKILLS as SKILLS, assertCanonicalSkill, assertSquareIcon, readBundle, text } from './read-bundle.mjs';
 
 // Validates the actual public-directory ZIP, not its inputs. OpenAI's portal refuses packages with apps references
-// or lifecycle hooks, and a skills-only package has no MCP server, viewer or runtime.
+// or lifecycle hooks. The package declares exactly one MCP server, the hosted read-only one at mcp.spectorque.dev,
+// without authentication, headers or secrets; it has no viewer or local runtime. OpenAI refused the skills-only
+// package on 2026-12-18 because a plugin's MCP server must be declared in the uploaded ZIP.
 // Usage: node scripts/verify-codex-skills-package.mjs [zip] [--sha256 <hex>] [--version <x.y.z>]
 // The expected digest comes from exactly one source: --sha256 (a release asset has no .sha256 file) or the sibling file.
 // Sources, read on 2026-12-16. https://developers.openai.com/plugins/deploy/submission-errors lists the final-submission
@@ -37,8 +39,8 @@ if (given !== undefined) {
   assert.equal((await readFile(archive + '.sha256', 'utf8')).split(' ')[0], actual, 'The .sha256 file does not match the ZIP.');
 }
 const entries = await readBundle(archive);
-const expected = ['.codex-plugin/plugin.json', 'LICENSE', 'NOTICE', 'assets/icon.png', ...SKILLS.map(name => `skills/${name}/SKILL.md`)].sort();
-assert.deepEqual(Object.keys(entries).sort(), expected, 'The ZIP must hold exactly the manifest, notices, icon and three skills.');
+const expected = ['.codex-plugin/plugin.json', '.mcp.json', 'LICENSE', 'NOTICE', 'assets/icon.png', ...SKILLS.map(name => `skills/${name}/SKILL.md`)].sort();
+assert.deepEqual(Object.keys(entries).sort(), expected, 'The ZIP must hold exactly the manifest, the MCP declaration, notices, icon and three skills.');
 
 const CATEGORIES = ['Productivity', 'Creativity', 'Developer Tools', 'Business & Operations', 'Data & Analytics', 'Communication', 'Education & Research', 'Security', 'Finance', 'Healthcare', 'Travel', 'Entertainment', 'Other'];
 // WCAG relative luminance of a #RRGGBB colour against white.
@@ -47,13 +49,24 @@ const contrastWithWhite = hex => {
   const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
   return 1.05 / (luminance + 0.05);
 };
+// The same ratio against the dark-mode surface #212121 (relative luminance about 0.0152).
+const contrastWithDark = hex => { const white = contrastWithWhite(hex); const luminance = 1.05 / white - 0.05; return (Math.max(luminance, 0.0152) + 0.05) / (Math.min(luminance, 0.0152) + 0.05); };
 
 const manifest = JSON.parse(text(entries['.codex-plugin/plugin.json']));
 const openai = manifest.extensions?.['com.openai'] ?? {};
 const ui = manifest.interface;
 assert.equal(manifest.version, version);
 assert.equal(manifest.skills, './skills/');
-for (const field of ['apps', 'hooks', 'mcpServers']) assert.ok(!(field in manifest) && !(field in openai), `The public portal rejects ${field}.`);
+for (const field of ['apps', 'hooks']) assert.ok(!(field in manifest) && !(field in openai), `The public portal rejects ${field}.`);
+assert.ok(!('mcpServers' in openai), 'mcpServers belongs at the top level of the manifest.');
+assert.equal(manifest.mcpServers, './.mcp.json', 'mcpServers must be "./.mcp.json".');
+// The one hosted server, exactly: no other server, no headers, keys, tokens or environment, and auth type none.
+const HOSTED_MCP = { mcpServers: { spectorque: { url: 'https://mcp.spectorque.dev/mcp', extensions: { 'com.openai': { auth: { type: 'none' } } } } } };
+{
+  const raw = text(entries['.mcp.json']);
+  assert.doesNotMatch(raw, /header|authorization|bearer|token|secret|api[_-]?key|password|"env"/iu, '.mcp.json must not carry headers, keys or secrets.');
+  assert.deepEqual(JSON.parse(raw), HOSTED_MCP, '.mcp.json must declare only the spectorque server at https://mcp.spectorque.dev/mcp with auth type none.');
+}
 assert.ok(!openai.review?.test_credentials && !openai.review?.reviewer_instructions, 'Reviewer credentials stay out of the package.');
 assert.ok(!openai.onboardingSkill, 'The onboarding skill belongs to the full integration.');
 for (const field of ['displayName', 'shortDescription', 'longDescription', 'developerName', 'category', 'websiteURL', 'supportURL', 'privacyPolicyURL', 'brandColor', 'logo', 'composerIcon'])
@@ -73,9 +86,14 @@ for (const field of ['displayName', 'shortDescription', 'longDescription', 'deve
   assert.equal(new Set(prompts).size, prompts.length, 'interface.defaultPrompt: prompts must be unique.');
   assert.match(ui.brandColor, /^#[0-9A-Fa-f]{6}$/u, 'interface.brandColor must be #RRGGBB.');
   assert.ok(contrastWithWhite(ui.brandColor) >= 2, 'interface.brandColor needs a contrast ratio of at least 2:1 against white.');
+  if (ui.brandColorDark !== undefined) {
+    assert.match(ui.brandColorDark, /^#[0-9A-Fa-f]{6}$/u, 'interface.brandColorDark must be #RRGGBB.');
+    assert.ok(contrastWithDark(ui.brandColorDark) >= 2, 'interface.brandColorDark needs a contrast ratio of at least 2:1 against #212121.');
+  }
   assert.ok(manifest.keywords?.length > 0 && manifest.keywords.length <= 25, 'keywords: 1 to 25 entries.');
 }
-for (const url of [manifest.homepage, manifest.repository, ui.websiteURL, ui.supportURL, ui.privacyPolicyURL]) assert.match(url, /^https:\/\//u);
+assert.ok(typeof ui.termsOfServiceURL === 'string' && ui.termsOfServiceURL.length <= 1024, 'interface.termsOfServiceURL is required for an MCP plugin.');
+for (const url of [manifest.homepage, manifest.repository, ui.websiteURL, ui.supportURL, ui.privacyPolicyURL, ui.termsOfServiceURL]) assert.match(url, /^https:\/\//u);
 for (const field of ['logo', 'composerIcon']) {
   assert.match(ui[field], /^\.\/assets\//u, field);
   const image = entries[ui[field].slice(2)];
@@ -103,4 +121,4 @@ for (const name of SKILLS) {
   assert.doesNotMatch(body, MCP_ONLY, name + ' depends on the viewer or on package files outside the ZIP.');
   await assertCanonicalSkill(entries, name);
 }
-console.log(`Codex skills ZIP valid: ${Object.keys(entries).length} files, version ${version}, ${bytes.length} bytes.`);
+console.log(`OpenAI directory ZIP valid (skills + hosted MCP): ${Object.keys(entries).length} files, version ${version}, ${bytes.length} bytes.`);

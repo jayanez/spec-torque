@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "spectorque": {
+      "url": "https://mcp.spectorque.dev/mcp",
+      "extensions": { "com.openai": { "auth": { "type": "none" } } }
+    }
+  }
+}

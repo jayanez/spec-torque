@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { basePath, bookingReportPath, hostedPath, languagePath, languages, origin, outputDirectory, planningReportPath } from './config.js';
+import { basePath, bookingReportPath, hostedPath, languagePath, languages, origin, outputDirectory, planningReportPath, termsPath } from './config.js';
 import { buildDemo } from './demo.js';
 import { galleryShots } from './copy.js';
-import { HostedPage, Page } from './page.js';
+import { HostedPage, Page, TermsPage } from './page.js';
 import { buildPlanning } from './planning.js';
 
 async function writeSite(directory: string) {
@@ -55,7 +55,13 @@ async function writeSite(directory: string) {
     await writeFile(join(pageDirectory, 'index.html'), '<!doctype html>\n' + renderToStaticMarkup(<HostedPage language={language} tools={tools} />) + '\n');
   }
 
-  const pages = [languagePath, hostedPath];
+  for (const language of languages) {
+    const pageDirectory = join(directory, termsPath[language].slice(basePath.length));
+    await mkdir(pageDirectory, { recursive: true });
+    await writeFile(join(pageDirectory, 'index.html'), '<!doctype html>\n' + renderToStaticMarkup(<TermsPage language={language} />) + '\n');
+  }
+
+  const pages = [languagePath, hostedPath, termsPath];
   const sitemap = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',

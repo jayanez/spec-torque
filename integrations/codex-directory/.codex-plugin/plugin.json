@@ -1,8 +1,8 @@
 {
-  "name": "spectorque-skills",
-  "description": "Draft, review and refine specs for spec-driven development (SDD) in English and Spanish using briefs, notes and documents you provide.",
+  "name": "spectorque",
+  "description": "Review specs before coding: find unclear requirements and missing acceptance evidence in your spec, plan and task documents.",
   "author": {
-    "name": "jayanez",
+    "name": "SpecTorque",
     "url": "https://github.com/jayanez"
   },
   "homepage": "https://github.com/jayanez/spec-torque",
@@ -18,26 +18,31 @@
     "agent-specifications"
   ],
   "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "SpecTorque",
     "shortDescription": "Review specs before coding",
-    "longDescription": "Support spec-driven development (SDD) with SpecTorque. Draft specifications from briefs, review supplied documents with source evidence, and preview proposed wording changes. These skills use the host assistant. Install the full SpecTorque integration from the project website for local engine checks and the Codex Desktop viewer.",
-    "developerName": "jayanez",
+    "longDescription": "Draft and review software specifications for spec-driven development (SDD) in English and Spanish. Find unclear requirements, missing acceptance evidence and references that need review. Follow findings to their source lines and preview a change before deciding whether to apply it. This hosted server analyzes only what each call carries, is read-only, stores nothing and needs no account. For work tree discovery and git-based change checks, install SpecTorque locally.",
+    "developerName": "SpecTorque",
     "category": "Developer Tools",
     "capabilities": [
       "Draft specifications",
       "Review documents",
-      "Preview revisions"
+      "Preview revisions",
+      "Analyze specs with the hosted engine",
+      "Compare two versions of a spec"
     ],
     "defaultPrompt": [
-      "Draft a booking spec from this one-sentence brief and ask about acceptance.",
-      "Review the attached specification and cite what is missing to verify FR-001.",
-      "Propose a revision of FR-001 that keeps the obligation and asks for a measurable limit."
+      "Review this spec, plan and tasks for ambiguous requirements and missing acceptance evidence.",
+      "Draft a spec, plan and tasks from these explicit decisions.",
+      "Compare these two versions of the documents and list the requirement changes to re-check."
     ],
-    "websiteURL": "https://github.com/jayanez/spec-torque/blob/develop/integrations/codex/README.md",
+    "websiteURL": "https://jayanez.github.io/spec-torque/",
     "supportURL": "https://github.com/jayanez/spec-torque/issues",
-    "privacyPolicyURL": "https://github.com/jayanez/spec-torque/blob/develop/docs/privacy.md",
+    "privacyPolicyURL": "https://github.com/jayanez/spec-torque/blob/main/docs/privacy.md#hosted-mcp-server-optional",
+    "termsOfServiceURL": "https://jayanez.github.io/spec-torque/terms/",
     "brandColor": "#173f4f",
+    "brandColorDark": "#2f6f86",
     "logo": "./assets/icon.png",
     "composerIcon": "./assets/icon.png"
   },
@@ -47,7 +52,7 @@
         "translations": {
           "es-ES": {
             "subtitle": "Revisa specs antes del código",
-            "description": "Practica el desarrollo guiado por especificaciones (SDD). Redacta especificaciones desde un resumen, revisa los documentos que proporciones con citas de la fuente y previsualiza cambios de redacción. Estas skills usan el asistente de la plataforma. Instala la integración completa de SpecTorque desde el sitio del proyecto para usar el motor local y el visor de Codex Desktop."
+            "description": "Redacta y revisa especificaciones de software para el desarrollo guiado por especificaciones (SDD) en inglés y español. Detecta requisitos ambiguos, criterios de aceptación sin evidencia y referencias que conviene revisar. Ve a la línea de origen de cada hallazgo y previsualiza un cambio antes de decidir si lo aplicas. Este servidor alojado analiza solo lo que lleva cada llamada, es de solo lectura, no guarda nada y no necesita cuenta. Para explorar un árbol de trabajo y comprobar cambios con git, instala SpecTorque en local."
           }
         }
       }
