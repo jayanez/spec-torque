@@ -131,9 +131,16 @@ test('Jira requires edit metadata and independently reads the manually changed f
     content: [{ type: 'text', text }] }] });
   let text = '30 minutes';
   let editable = false;
+  let historyActor = 'account-7';
+  let extraChange = false;
+  let completeHistory = true;
   const fetcher: typeof fetch = async (input, options) => {
     assert.equal(options?.method, 'GET');
     const url = new URL(String(input));
+    if (url.pathname.endsWith('/changelog')) return Response.json({ startAt: 0, total: extraChange ? 2 : 1, isLast: completeHistory, values: [
+      ...(extraChange ? [{ id: 'old', created: '2026-12-17T10:00:30.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] }] : []),
+      { id: 'new', created: '2026-12-17T10:01:00.000+0000', author: { accountId: historyActor }, items: [{ fieldId: jira.criteriaField }] },
+    ] });
     if (url.pathname.endsWith('/myself')) return Response.json({ accountId: 'account-7' });
     if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
     if (url.pathname.endsWith('/123/editmeta')) return Response.json({
@@ -141,7 +148,7 @@ test('Jira requires edit metadata and independently reads the manually changed f
     });
     return Response.json({ id: '123', key: 'LAB-2', fields: {
       project: { id: '10' }, issuetype: { subtask: false }, summary: 'Booking', status: { name: 'To Do' },
-      updated: '2026-12-17T10:00:00.000+0000', issuelinks: [], customfield_10042: adf(text),
+      updated: text === '30 minutes' ? '2026-12-17T10:00:00.000+0000' : '2026-12-17T10:01:00.000+0000', issuelinks: [], customfield_10042: adf(text),
     } });
   };
   const provider = await connectLifecycleUpdates({ ...jira, ids: ['123'] },
@@ -156,4 +163,12 @@ test('Jira requires edit metadata and independently reads the manually changed f
   assert.equal(await provider.verify(op), false);
   text = '60 minutes';
   assert.equal(await provider.verify(op), true);
+  extraChange = true;
+  assert.equal(await provider.verify(op), false);
+  extraChange = false;
+  historyActor = 'other';
+  assert.equal(await provider.verify(op), false);
+  historyActor = 'account-7';
+  completeHistory = false;
+  assert.equal(await provider.verify(op), false);
 });

@@ -112,6 +112,15 @@ manual. Después pulsa Enter para pedir la relectura independiente. El recibo so
 queda verificado cuando la relectura coincide con los criterios resultantes aprobados. Conserva como
 pendientes los resultados bloqueados, inciertos o sin verificar.
 
+Antes de guardar una edición asistida, compara el campo completo y su revisión
+actual con el original aprobado. Si difieren, cancela y captura un plan nuevo.
+La verificación comprueba el ADF final y el historial completo acotado: una sola
+edición posterior a la revisión aprobada, del operador autenticado, que afecte
+solo al campo de criterios, seguida de otra lectura sin cambios. Un historial
+incompleto, varias ediciones intermedias, timestamps ambiguos o más de 100 entradas
+dejan la operación sin verificar. Esto detecta interferencias; la UI del proveedor
+no ofrece al adaptador una condición atómica de revisión.
+
 Comprueba la captura nueva y los criterios completos, incluida la prohibición
 de cobro, antes de restaurar. El número 60 por sí solo resulta insuficiente.
 

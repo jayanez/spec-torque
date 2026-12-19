@@ -276,6 +276,31 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
     }
   }
 
+  async function assistedHistoryMatches(operation: ProviderFieldUpdate, actual: SourceEvidenceV1) {
+    const before = Date.parse(operation.before.revision.value);
+    const after = Date.parse(actual.revision.value);
+    if (!Number.isFinite(before) || !Number.isFinite(after) || after <= before) return false;
+    const raw = await get(base + '/rest/api/3/issue/' + operation.target.itemId + '/changelog?startAt=0&maxResults=100');
+    const page = z.object({ startAt: z.literal(0), total: z.number().int().min(0).max(100),
+      isLast: z.boolean(), values: z.array(z.object({ id: z.string().min(1), created: z.string(),
+        author: z.object({ accountId: z.string().min(1) }),
+        items: z.array(z.object({ fieldId: z.string().optional() })).min(1),
+      })).max(100) }).safeParse(raw);
+    if (!page.success || !page.data.isLast || page.data.values.length !== page.data.total) return false;
+    const entries = page.data.values;
+    if (new Set(entries.map(entry => entry.id)).size !== entries.length ||
+        entries.some(entry => !Number.isFinite(Date.parse(entry.created)))) return false;
+    if (entries.filter(entry => Date.parse(entry.created) === before).length > 1) return false;
+    const changes = entries.filter(entry => Date.parse(entry.created) > before);
+    if (changes.length !== 1) return false;
+    const change = changes[0];
+    if (Date.parse(change.created) !== after || change.author.accountId !== accountId ||
+        change.items.length !== 1 || change.items[0].fieldId !== operation.target.fieldId) return false;
+    const reread = await observe(operation);
+    return await identity() === accountId && reread?.revision.value === actual.revision.value &&
+      reread.original === actual.original;
+  }
+
   return {
     snapshot, accountId,
     async capability(operation: ProviderFieldUpdate): Promise<'direct' | 'assisted' | 'blocked' | 'unknown'> {
@@ -299,9 +324,10 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
       if (await identity() !== accountId) return false;
       const actual = await observe(operation);
       if (actual?.format !== operation.after.format) return false;
-      if (actual.original === operation.after.original) return true;
+      if (actual.original === operation.after.original) return isAzure || await assistedHistoryMatches(operation, actual);
       if (actual.format !== 'adf-json') return false;
-      try { return isDeepStrictEqual(JSON.parse(actual.original), JSON.parse(operation.after.original)); }
+      try { return isDeepStrictEqual(JSON.parse(actual.original), JSON.parse(operation.after.original)) &&
+        await assistedHistoryMatches(operation, actual); }
       catch { return false; }
     },
   };
