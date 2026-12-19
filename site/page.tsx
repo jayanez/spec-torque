@@ -1,6 +1,6 @@
 import { PRODUCT_VERSION } from '../src/version.js';
 import { TOOLS } from '../scripts/mcp-routes.mjs';
-import { basePath, bookingReportPath, languagePath, origin, planningReportPath, repository, stableFiles, type SiteLanguage } from './config.js';
+import { basePath, bookingReportPath, hostedPath, hostedServerUrl, languagePath, origin, planningReportPath, repository, stableFiles, type SiteLanguage } from './config.js';
 import { copy, galleryShots, hostGroups, links } from './copy.js';
 import type { Demo } from './demo.js';
 import type { Planning as PlanningExample } from './planning.js';
@@ -22,20 +22,21 @@ function Brand({ language }: { language: SiteLanguage }) {
   </a>;
 }
 
-function Header({ language, text }: { language: SiteLanguage; text: Copy }) {
+/** `home` prefixes the section anchors on pages other than the home page; `locales` are the two language versions of the current page. */
+function Header({ language, text, home = '', locales = languagePath }: { language: SiteLanguage; text: Copy; home?: string; locales?: Record<SiteLanguage, string> }) {
   return <header className="site-header">
     <div className="wrap header-inner">
       <Brand language={language} />
       <nav className="main-nav" aria-label={text.navigation}>
-        <a href="#planning">{text.planningLink}</a>
-        <a href="#workflow">{text.workflowLink}</a>
-        <a href="#integrations">{text.integrationsLink}</a>
+        <a href={home + '#planning'}>{text.planningLink}</a>
+        <a href={home + '#workflow'}>{text.workflowLink}</a>
+        <a href={home + '#integrations'}>{text.integrationsLink}</a>
         <a href={links.docs[language]}>{text.docsLink} <Arrow direction="↗" /></a>
       </nav>
       <div className="header-actions">
         <nav className="locale-switch" aria-label={text.languages}>
-          <a lang="en" hrefLang="en" href={languagePath.en} aria-label="EN English" aria-current={language === 'en' ? 'page' : undefined}>EN</a>
-          <a lang="es" hrefLang="es" href={languagePath.es} aria-label="ES Español" aria-current={language === 'es' ? 'page' : undefined}>ES</a>
+          <a lang="en" hrefLang="en" href={locales.en} aria-label="EN English" aria-current={language === 'en' ? 'page' : undefined}>EN</a>
+          <a lang="es" hrefLang="es" href={locales.es} aria-label="ES Español" aria-current={language === 'es' ? 'page' : undefined}>ES</a>
         </nav>
         <a className="github-link" href={repository}>GitHub <Arrow direction="↗" /></a>
       </div>
@@ -275,7 +276,7 @@ function Integrations({ text, language }: { text: Copy; language: SiteLanguage }
           return <li key={name}>
             <div><h4><span className="host-logos" aria-hidden="true">{host.logos.map(logo =>
               <img key={logo} src={basePath + 'assets/logos/' + logo} width="24" height="24" alt="" />)}</span>{name}</h4><p>{host.description[language]}</p></div>
-            <a className="text-link host-link" href={stableFiles + host.doc} aria-label={c.setup + ' · ' + name}>
+            <a className="text-link host-link" href={host.href ? host.href[language] : stableFiles + host.doc} aria-label={c.setup + ' · ' + name}>
               {c.setup} <Arrow direction="↗" />
             </a>
           </li>;
@@ -396,16 +397,127 @@ export function Page({ language, demo, planning }: Props) {
         <Trust text={text} />
         <Install language={language} text={text} />
       </main>
-      <footer className="site-footer">
-        <div className="wrap footer-inner">
-          <Brand language={language} />
-          <div className="footer-links">
-            <a href={stableFiles + 'LICENSE'}>{text.footer.license}</a>
-            <a href={repository + '/releases/latest'}>{text.footer.releases}</a>
-            <a href={repository}>{text.footer.github} <Arrow direction="↗" /></a>
+      <Footer language={language} text={text} />
+    </body>
+  </html>;
+}
+
+function Footer({ language, text }: { language: SiteLanguage; text: Copy }) {
+  return <footer className="site-footer">
+    <div className="wrap footer-inner">
+      <Brand language={language} />
+      <div className="footer-links">
+        <a href={stableFiles + 'LICENSE'}>{text.footer.license}</a>
+        <a href={repository + '/releases/latest'}>{text.footer.releases}</a>
+        <a href={repository}>{text.footer.github} <Arrow direction="↗" /></a>
+      </div>
+    </div>
+  </footer>;
+}
+
+/** The page of the hosted MCP server: how to connect, its tools and limits. `tools` is the server's own tools/list (names and titles). */
+export function HostedPage({ language, tools }: { language: SiteLanguage; tools: { name: string; title: string }[] }) {
+  const text = copy[language];
+  const c = text.hosted;
+  const canonical = origin + hostedPath[language];
+  const image = origin + basePath + 'assets/social-' + language + '.jpg';
+  return <html lang={language}>
+    <head>
+      <meta charSet="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="theme-color" content="#112d3a" />
+      <title>{c.title}</title>
+      <meta name="description" content={c.description} />
+      <link rel="canonical" href={canonical} />
+      <link rel="alternate" hrefLang="en" href={origin + hostedPath.en} />
+      <link rel="alternate" hrefLang="es" href={origin + hostedPath.es} />
+      <link rel="alternate" hrefLang="x-default" href={origin + hostedPath.en} />
+      <meta property="og:type" content="website" />
+      <meta property="og:url" content={canonical} />
+      <meta property="og:title" content={c.title} />
+      <meta property="og:description" content={c.description} />
+      <meta property="og:image" content={image} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:locale" content={language === 'en' ? 'en_US' : 'es_ES'} />
+      <meta name="twitter:card" content="summary_large_image" />
+      <link rel="icon" href={icon} type="image/png" />
+      <link rel="stylesheet" href={basePath + 'assets/site.css'} />
+      <script type="module" src={basePath + 'assets/site.js'} />
+    </head>
+    <body>
+      <a className="skip-link" href="#content">{text.skip}</a>
+      <Header language={language} text={text} home={languagePath[language]} locales={hostedPath} />
+      <main id="content" tabIndex={-1} className="hosted">
+        <section className="section" aria-labelledby="hosted-title">
+          <div className="wrap hosted-intro">
+            <div>
+              <p className="eyebrow"><span aria-hidden="true" />{c.label}</p>
+              <h1 id="hosted-title">{c.headline}</h1>
+              <p className="section-intro">{c.intro}</p>
+              <ul className="hosted-facts" role="list">{c.facts.map(fact => <li key={fact}>{fact}</li>)}</ul>
+            </div>
+            <div className="install-terminal" data-copy-command="">
+              <div className="terminal-bar">
+                <span>{c.urlLabel}</span>
+                <button type="button" className="copy-button" hidden data-copy={c.copiedUrl} data-copy-error={text.install.copyError}>{c.copyUrl}</button>
+              </div>
+              <div className="terminal-command"><span aria-hidden="true">→</span><code>{hostedServerUrl}</code></div>
+              <div className="terminal-footer"><small>{c.browserNote}</small><small className="copy-status" role="status" /></div>
+            </div>
           </div>
-        </div>
-      </footer>
+        </section>
+        <section className="section section-workflow" aria-labelledby="hosted-connect">
+          <div className="wrap">
+            <h2 id="hosted-connect">{c.connectTitle}</h2>
+            <ol className="workflow-list hosted-connect" role="list">{c.connect.map((client, index) => <li key={client.title}>
+              <span className="workflow-index" aria-hidden="true">{'0' + (index + 1)}</span>
+              <div><h3>{client.title}</h3>{client.steps.map(step => <p key={step}>{step}</p>)}</div>
+            </li>)}</ol>
+          </div>
+        </section>
+        <section className="section" aria-labelledby="hosted-tools">
+          <div className="wrap">
+            <div className="section-heading">
+              <h2 id="hosted-tools">{c.toolsTitle}</h2>
+              <p className="section-intro">{c.toolsIntro}</p>
+            </div>
+            <div className="hosted-table" role="region" aria-labelledby="hosted-tools" tabIndex={0}>
+              <table>
+                <thead><tr><th scope="col">{c.toolHeader.name}</th><th scope="col">{c.toolHeader.title}</th><th scope="col">{c.toolHeader.summary}</th></tr></thead>
+                <tbody>{tools.map(tool => <tr key={tool.name}>
+                  <th scope="row"><code>{tool.name}</code></th>
+                  <td>{tool.title}</td>
+                  <td>{c.tools[tool.name]}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+        <section className="section section-install" aria-labelledby="hosted-use">
+          <div className="wrap hosted-columns">
+            <div>
+              <h2 id="hosted-use">{c.promptsTitle}</h2>
+              <ol className="hosted-list" role="list">{c.prompts.map(prompt => <li key={prompt}>{prompt}</li>)}</ol>
+            </div>
+            <div>
+              <h2>{c.limitsTitle}</h2>
+              <ul className="hosted-list" role="list">{c.limits.map(limit => <li key={limit}>{limit}</li>)}</ul>
+            </div>
+          </div>
+        </section>
+        <section className="section section-trust" aria-labelledby="hosted-privacy">
+          <div className="wrap">
+            <h2 id="hosted-privacy">{c.privacyTitle}</h2>
+            <div className="trust-grid hosted-trust">
+              <div><p>{c.privacy}</p><a className="text-link" href={stableFiles + 'docs/privacy.md#hosted-mcp-server-optional'}>{c.privacyLink} <Arrow direction="↗" /></a></div>
+              <div><p>{c.support}</p><a className="text-link" href={repository + '/issues'}>{c.supportLink} <Arrow direction="↗" /></a></div>
+              <div className="hosted-more"><a className="text-link" href={stableFiles + 'docs/hosted-mcp.md'}>{c.guideLink} <Arrow direction="↗" /></a><a className="text-link" href={links.install[language]}>{c.localLink} <Arrow direction="↗" /></a></div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer language={language} text={text} />
     </body>
   </html>;
 }
