@@ -1,9 +1,9 @@
 # Local Lifecycle writes
 
-Local field updates require a POSIX host and Python 3 on PATH. The helper uses
-directory descriptors and refuses symlinks, hardlinks and paths outside the
-workspace. Windows and hosts without the required Python facilities report the
-capability as unknown. Provider updates do not require this helper.
+Local field updates require Linux with procfs. The helper uses directory
+descriptors and refuses symlinks, hardlinks and paths outside the workspace.
+Other hosts report the capability as unknown. Provider updates do not require
+this helper.
 
 The helper syncs the replacement before renaming and syncs its directory
 afterward. Verification also syncs the observed file and directory. The lock
