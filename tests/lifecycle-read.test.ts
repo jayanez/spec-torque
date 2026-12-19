@@ -180,7 +180,7 @@ test('Jira requires edit metadata and independently reads the manually changed f
   const field = provider.snapshot.items[0].fields[2];
   assert.ok(field.coverage === 'observed');
   const op = { target: { itemId: '123', fieldId: jira.criteriaField, destination: 'external' as const },
-    before: field.evidence, after: { ...field.evidence, original: JSON.stringify(adf('60 minutes')) } };
+    before: field.evidence, after: { ...field.evidence, original: JSON.stringify({content: adf('60 minutes').content, type: 'doc', version: 1}, null, 2) } };
   assert.equal(await provider.capability(op), 'blocked');
   editable = true;
   assert.equal(await provider.capability(op), 'assisted');
