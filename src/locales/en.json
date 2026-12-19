@@ -10,7 +10,7 @@
     "summary": "Scope summary",
     "clear": "Clear snapshot",
     "loaded": "Snapshot loaded",
-    "snapshot": "Lifecycle snapshot for {{provider}} project {{project}}",
+    "snapshot": "Lifecycle snapshot for {{provider}} project {{project}} · {{origin}}",
     "imported": "Imported observation. Provider access and current state have not been verified.",
     "coverage": "Scope {{scope}} has {{coverage}} coverage.",
     "captured": "Captured {{at}} at revision {{revision}}.",

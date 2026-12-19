@@ -8,7 +8,8 @@ export * from './core/report.js';
 export * from './core/clarify.js';
 export * from './core/presentation.js';
 // Planning: the native readers and the report, as the CLI, MCP and workbench use them; reader internals stay private.
-export { nativeInventory } from './core/planning-native.js';
-export { planningBlocks, planningReport, planningText } from './core/planning.js';
+export { nativeInventory, planningFor } from './core/planning-native.js';
+export { compareChanges } from './core/changes.js';
+export { isPlanningFile, planningBlocks, planningReport, planningText } from './core/planning.js';
 export { inspectSourceSnapshot, parseSourceSnapshot, sourceExcerpt } from './core/lifecycle.js';
 export type { LifecycleItemV1, SourceEvidenceV1, SourceSnapshotV1 } from './core/lifecycle.js';
