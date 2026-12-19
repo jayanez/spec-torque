@@ -69,3 +69,29 @@ open decision. H9 (#84, engine 0.1.16, product 0.2.9) leaves out of I2.3 the
 references a line qualifies by another specification; its "not adopted" rule was
 reverted. H106 (#106, engine 0.1.17) counts a labeled dependency field
 (`Dependencies: T001`) with a task or requirement ID as P1.3 evidence.
+
+## Lifecycle implementation order
+
+The [requirements](../docs/requirements.md#universal-specification-lifecycle) and [roadmap](../docs/roadmap.md#universal-specification-lifecycle) define the scope. [#267](https://github.com/jayanez/spec-torque/issues/267) indexes the 47 functional issues and three independent enterprise checks. Use its native GitHub dependency edges for scheduling.
+
+| Dependency level | Issue numbers | Observable increment |
+|---|---|---|
+| 1 | #268 | Requirements and the booking walkthrough mapped to milestones |
+| 2 | #269–#273 | Corpus, trust boundary and separate Azure DevOps, Jira and GitHub feasibility matrices |
+| 3 | #274 | Versioned snapshot, item and field-evidence contracts |
+| 4 | #275–#277, #279–#281 | Bindings, analysis, planning and three read adapters |
+| 5 | #278, #282, #283 | Offline and explicit remote CLI reads, field comparison and workflow capabilities |
+| 6 | #284, #295 | Deterministic sync plan and workbench source selector |
+| 7 | #285, #296, #298 | Approval binding, evidence comparison and inspect/propose MCP surface |
+| 8 | #286 | Durable receipts and reconciliation after ambiguous outcomes |
+| 9 | #287, #289, #291, #293 | Verified local application and provider write routes |
+| 10 | #288, #290, #292, #294 | CLI execution and provider transitions |
+| 11 | #297 | Accessible approval, assisted verification and recovery |
+| 12 | #299–#305 | Portable skills, Spec Kit and installed host integration paths |
+| 13 | #306–#307 | Independent adversarial review and bilingual walkthroughs |
+| 14 | #308 | Reproducible, pinned candidate packages |
+| 15 | #309–#312 | Installed clients and parallel real-provider runs |
+| 16 | #313, #315–#317 | Human pilot and independent enterprise checks |
+| 17 | #314 | Release decision and authorized publication workflow |
+
+Use the [release runbook](../docs/release-runbook.md) for publication and follow-up. Start provider and participant coordination early. Record capability, execution mode, observed result and remaining scope separately in the owning issue.

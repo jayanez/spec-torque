@@ -62,3 +62,19 @@ El navegador admite hasta 25.000 archivos en la carpeta seleccionada, incluidos 
 Ejecuta `node --import tsx scripts/check-planning-upstream.mjs` para comprobar ejemplos públicos fijados. Añade `--current` para comprobar las ramas principales de cada proyecto. Estas comprobaciones de desarrollo necesitan conexión. El flujo semanal ejecuta ambas y falla cuando un ejemplo deja de leerse como se espera, que es como avisa de un cambio de formato; nunca vuelve a fijar los datos. Usa el pago de BMAD, un historial de migración de Spec Kitty, una sustitución de Spec Status, las tareas de OpenSpec y la estructura de ZeeSpec. La cobertura de Kiro usa ejemplos originales. No se incluye ninguna implementación externa.
 
 Para un piloto voluntario, usa el mismo escenario de reservas en tres grupos: la versión estable con su guía actual, la versión estable con la guía mejorada y esta versión de planificación con la guía mejorada. Registra el tiempo hasta el primer hallazgo correcto, los bloqueos falsos, los elementos sin resolver y si la persona encuentra la fuente. Separa las ejecuciones sintéticas. Usa el [registro de mediciones del listado](listing-search-measurements.md) en la publicación y a los 7, 30 y 90 días. Informa por separado de la visibilidad en búsquedas, las descargas y el uso voluntario repetido. No equipares descargas con usuarios activos. No se recoge telemetría.
+
+## Inspeccionar un snapshot de Lifecycle sin conexión
+
+Ejecuta `spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-es.json --language es` para ver el ámbito, la revisión, la cobertura y las identidades de los elementos. Añade `--item 10042` para ver los fragmentos de sus campos y sus líneas originales. `--json` imprime los datos del ámbito seleccionado.
+
+En el workbench, abre **Inspeccionar un snapshot de Lifecycle**, selecciona el archivo y elige un elemento. El archivo se lee en la memoria del navegador. Usa **Quitar snapshot** para retirarlo de la vista. Los fragmentos HTML y ADF se muestran como texto. La importación acredita únicamente el contenido del archivo y queda fuera de la evaluación Markdown. Consulta los [ejemplos sintéticos](../fixtures/lifecycle/README.md) para probar los tres formatos.
+
+### Comprobar asociaciones y comparar revisiones
+
+Añade `--profile <archivo>` para comprobar un perfil de fuente contra el snapshot seleccionado. El perfil identifica un proveedor, proyecto, ámbito y modo de almacenamiento. Usa IDs estables para resolver asociaciones. Las claves antiguas sirven como historial y pueden cambiar. El perfil puede declarar qué fuente tiene autoridad sobre un campo, sin otorgar permisos de acceso al proveedor.
+
+Añade `--base-snapshot <archivo>` para comparar dos capturas del mismo origen, modo, idioma y ámbito. Se distinguen cambios de contenido, revisión y presencia. Los elementos omitidos permanecen desconocidos. El impacto potencial sigue las dependencias observadas. Selecciona un ID exacto con `--item` y usa `--json` para consultar los fragmentos anterior y actual de ese elemento.
+
+### Revisar la redacción de campos seleccionados
+
+Añade `--review-fields` con un `--item` exacto y un archivo `--profile`. El motor revisa la redacción de los campos asociados a requisitos y criterios de aceptación. Las citas identifican el campo y su revisión, con líneas del original en Markdown, líneas y desplazamientos en HTML, o un JSON Pointer al párrafo en ADF. Las estructuras no compatibles reducen la cobertura. La revisión de fragmentos no calcula una puntuación EPIC externa.

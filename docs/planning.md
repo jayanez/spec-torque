@@ -62,3 +62,30 @@ The browser accepts up to 25,000 files in the folder selection, including ignore
 Run `node --import tsx scripts/check-planning-upstream.mjs` for pinned public examples. Add `--current` to check upstream default branches. These developer checks require network access. The weekly workflow runs both and fails when an example no longer reads as expected, which is how it reports format drift; it never repins data. It samples BMAD checkout, a Spec Kitty migration history, Spec Status supersession, OpenSpec tasks and the ZeeSpec layout. Kiro coverage uses original examples. No upstream implementation is bundled.
 
 For a voluntary pilot, use the same booking scenario in three groups. Compare the stable build with its current guide, the stable build with the improved guide, and this planning build with the improved guide. Record time to first correct finding, false blockers, unresolved items and whether the participant can locate the source. Keep synthetic runs separate. Use the existing [listing measurement log](listing-search-measurements.md) at publication and days 7, 30 and 90. Report search visibility, downloads and voluntary repeat use separately. Do not equate downloads with active users. No telemetry is collected.
+
+## Inspect an offline Lifecycle snapshot
+
+The initial Lifecycle read path accepts a versioned snapshot JSON file explicitly selected by the user. Run `spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json` for the scope, capture revision, coverage and item identities. Add `--item 10042` to see the field fragments with their original line ranges and revisions. Use `--language es` for Spanish presentation or `--json` for the same selected data as JSON. An unknown item is rejected without widening scope.
+
+In the workbench, open **Inspect a Lifecycle snapshot**, select the file and choose an item. The browser reads the file into memory. Clear the snapshot to discard it from the view. Original HTML and ADF fragments are displayed as text. Imported snapshots carry no live access or freshness guarantee and stay outside local Markdown assessment and planning. Treat snapshot files and any explicit exports as private when they contain provider data.
+
+See the [synthetic booking fixtures](../fixtures/lifecycle/README.md) for all three provider formats. See the [provider matrix](lifecycle-provider-feasibility.md) for live operation prerequisites.
+
+### Check mappings and compare revisions
+
+Pass `--profile <file>` to check a portable source profile against the selected snapshot. A profile identifies exactly one provider, project, scope and storage mode. It maps fields by item type and stable field ID. In hybrid mode technical design and planning default to local authority. Other mapped fields default to the external source. Override authority in the profile when needed. A binding can record former display keys and, in hybrid mode, a relative local path. Lookup uses the stable item ID. Ambiguous associations and omitted rows remain visible. This check parses no credentials, opens no mapped paths and establishes no provider consent.
+
+Pass `--base-snapshot <file>` to compare two captures of the same provider, origin, project, scope, mode, language and observation type. The report records observed content, revision and explicit presence changes. Omitted or unreadable data stays unknown. Potential impact follows observed dependency edges and their positions in the snapshot. A dependency link cannot establish implemented behavior. Select an exact `--item` with `--json` to include before and after original fragments for changed fields on that item.
+
+```sh
+spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json \
+  --profile fixtures/lifecycle/jira-profile.json \
+  --base-snapshot fixtures/lifecycle/jira-cloud-base.json \
+  --item 10042 --json
+```
+
+### Review wording in selected fields
+
+Add `--review-fields` with an exact `--item` and a `--profile`. The review applies the engine's line-local diagnostics to mapped requirement and acceptance criteria prose. It reports vague wording, pronoun subjects, missing identifiers and compound obligations. It keeps generated metadata outside the reviewed text and does not calculate an external EPIC score.
+
+Markdown and plain text citations use the original field line. HTML citations include the original source line range and UTF-16 offsets. ADF citations include a JSON Pointer to the relevant paragraph. Every citation records the provider field ID and its revision. Supported list and table contents are reviewed as separate prose blocks with their own locations. Code blocks and headings stay outside wording review. Unsupported or incomplete markup reduces the reported coverage.

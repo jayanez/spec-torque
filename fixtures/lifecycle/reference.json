@@ -1,0 +1,129 @@
+{
+  "origin": "original synthetic fixture",
+  "designAuthority": {
+    "external-only": "remote design field",
+    "hybrid": "technical design in Git"
+  },
+  "language": {
+    "en": {
+      "base": "FR-001: The system MUST hold a booking for 30 minutes.",
+      "remote": "FR-001: The system MUST hold a booking for 60 minutes.",
+      "negative": "The system MUST NOT charge an expired booking.",
+      "billing": "The billing service MUST reconcile pending payments.",
+      "task": "Confirm the expired-booking invoice is excluded.",
+      "design": "The booking service emits an expiry event consumed by billing.",
+      "title": "Booking"
+    },
+    "es": {
+      "base": "RF-001: El sistema DEBE mantener una reserva durante 30 minutos.",
+      "remote": "RF-001: El sistema DEBE mantener una reserva durante 60 minutos.",
+      "negative": "El sistema NO DEBE cobrar una reserva caducada.",
+      "billing": "El servicio de facturación DEBE conciliar los pagos pendientes.",
+      "task": "Confirmar que la factura de una reserva caducada queda excluida.",
+      "design": "El servicio de reservas emite un evento de caducidad que consume facturación.",
+      "title": "Reserva"
+    }
+  },
+  "cases": [
+    {
+      "id": "pagination",
+      "observation": {
+        "nextPage": "fixture-page-2",
+        "returnedIds": [
+          "42"
+        ]
+      },
+      "expected": "partial-until-last-page"
+    },
+    {
+      "id": "retry-after",
+      "observation": {
+        "status": 429,
+        "retryAfterSeconds": 2
+      },
+      "expected": "bounded-wait"
+    },
+    {
+      "id": "retry-after-success",
+      "provider": "azure-devops",
+      "observation": {
+        "status": 200,
+        "retryAfterSeconds": 2
+      },
+      "expected": "wait-before-next-request"
+    },
+    {
+      "id": "revoked",
+      "observation": {
+        "status": 401
+      },
+      "expected": "blocked"
+    },
+    {
+      "id": "partial",
+      "observation": {
+        "visibleIds": [
+          "42"
+        ],
+        "requestedIds": [
+          "42",
+          "93"
+        ]
+      },
+      "expected": "unknown-omission"
+    },
+    {
+      "id": "lost-create",
+      "execution": "direct",
+      "observation": {
+        "reply": "missing",
+        "matchCount": null
+      },
+      "expected": "uncertain"
+    },
+    {
+      "id": "stale",
+      "execution": "direct",
+      "observation": {
+        "approvedRevision": "1",
+        "observedRevision": "2"
+      },
+      "expected": "replan"
+    },
+    {
+      "id": "matching-edit",
+      "execution": "assisted",
+      "observation": {
+        "approvedMinutes": 60,
+        "readbackMinutes": 60
+      },
+      "expected": "verified"
+    },
+    {
+      "id": "wrong-field",
+      "execution": "assisted",
+      "observation": {
+        "approvedMinutes": 60,
+        "readbackMinutes": 30,
+        "providerClickSucceeded": true
+      },
+      "expected": "mismatched"
+    },
+    {
+      "id": "wrong-value",
+      "execution": "assisted",
+      "observation": {
+        "approvedMinutes": 60,
+        "readbackMinutes": 45
+      },
+      "expected": "mismatched"
+    }
+  ],
+  "aliases": {
+    "jira-cloud": {
+      "stableId": "10042",
+      "previousKey": "OLD-42",
+      "currentKey": "BOOK-42"
+    }
+  }
+}
