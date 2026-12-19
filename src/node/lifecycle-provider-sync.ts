@@ -1,4 +1,4 @@
-import { lstat, mkdir, realpath, stat } from 'node:fs/promises';
+import { lstat, mkdir, realpath, stat as statPath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -18,7 +18,7 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
   if (!recover && (!process.stdin.isTTY || !process.stderr.isTTY)) {
     throw new Error('Lifecycle sync requires an interactive terminal for approval.');
   }
-  const cwd = await stat('.', { bigint: true });
+  const cwd = await statPath('.', { bigint: true });
   const workspace = await realpath(process.cwd());
   const localUpdates = localLifecycleUpdates(workspace, { dev: cwd.dev, ino: cwd.ino });
   const expected = await planFieldUpdates(profile, local, external, common, { workspace, accountId });
