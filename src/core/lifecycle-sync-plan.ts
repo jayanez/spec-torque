@@ -38,7 +38,7 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
       dependencies: [],
     }];
   }));
-  const blockers = report.items.flatMap(item => {
+  const blockers = report.items.flatMap<{ itemId: string; fieldId?: string; reason: string }>(item => {
     if (item.coverage === 'unknown') return [{ itemId: item.id, reason: 'unknown' }];
     return item.fields.flatMap(field => ['unknown', 'conflict', 'unbound'].includes(field.state)
       ? [{ itemId: item.id, fieldId: field.fieldId, reason: field.state }] : []);
