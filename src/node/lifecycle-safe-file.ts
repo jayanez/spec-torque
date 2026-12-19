@@ -1,7 +1,7 @@
 import { constants } from 'node:fs';
-import { open, realpath, rename, unlink, type FileHandle } from 'node:fs/promises';
+import { open, rename, unlink, type FileHandle } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 
 export class SecureLocalFilesUnavailable extends Error {
   constructor() { super('Secure local Lifecycle writes require Linux with procfs.'); }
@@ -11,6 +11,36 @@ const noFollow = constants.O_NOFOLLOW;
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | noFollow;
 const anchored = (directory: FileHandle, name: string) => '/proc/self/fd/' + directory.fd + '/' + name;
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+export type LifecycleRootIdentity = { dev: number; ino: number };
+
+async function openRoot(root: string) {
+  if (process.platform !== 'linux' || !noFollow || !constants.O_DIRECTORY) throw new SecureLocalFilesUnavailable();
+  let directory = await open('/', directoryFlags);
+  try {
+    for (const part of resolve(root).split('/').filter(Boolean)) {
+      const next = await open(anchored(directory, part), directoryFlags);
+      await directory.close();
+      directory = next;
+    }
+    return directory;
+  } catch (error) {
+    await directory.close();
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      const probe = await open('/proc/self/fd', constants.O_RDONLY | constants.O_DIRECTORY).catch(() => undefined);
+      if (!probe) throw new SecureLocalFilesUnavailable();
+      await probe.close();
+    }
+    throw error;
+  }
+}
+
+export async function lifecycleRootIdentity(root: string): Promise<LifecycleRootIdentity> {
+  const directory = await openRoot(root);
+  try {
+    const info = await directory.stat();
+    return { dev: info.dev, ino: info.ino };
+  } finally { await directory.close(); }
+}
 
 async function readFileAt(directory: FileHandle, name: string, durable = false) {
   const file = await open(anchored(directory, name), constants.O_RDONLY | noFollow | constants.O_NONBLOCK);
@@ -32,19 +62,20 @@ async function readFileAt(directory: FileHandle, name: string, durable = false) 
 
 /** Open each directory without following links. Linux procfs paths retain the
  * opened directory identity for subsequent operations, including rename. */
-export async function lifecycleFile(root: string, path: string, update?: { hash: string; text: string },
+export async function lifecycleFile(root: string, identity: LifecycleRootIdentity, path: string, update?: { hash: string; text: string },
   durable = false): Promise<Buffer> {
   if (process.platform !== 'linux' || !noFollow || !constants.O_DIRECTORY) throw new SecureLocalFilesUnavailable();
   if (!path || isAbsolute(path) || path.includes('\\') || path.includes('\0') ||
       path.split('/').some(part => !part || part === '.' || part === '..') || !/\.md$/i.test(path)) {
     throw new Error('Invalid local Lifecycle path.');
   }
-  const canonicalRoot = await realpath(root);
   const parts = path.split('/');
   const name = parts.pop()!;
-  let directory = await open('/', directoryFlags);
+  let directory = await openRoot(root);
   try {
-    for (const part of [...canonicalRoot.split('/').filter(Boolean), ...parts]) {
+    const rootInfo = await directory.stat();
+    if (rootInfo.dev !== identity.dev || rootInfo.ino !== identity.ino) throw new Error('Local Lifecycle workspace changed.');
+    for (const part of parts) {
       let next: FileHandle;
       try { next = await open(anchored(directory, part), directoryFlags); }
       catch (error) {

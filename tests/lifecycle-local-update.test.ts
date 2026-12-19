@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, rm, mkdir, symlink, link } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm, mkdir, symlink, link, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { contentHash } from '../src/core/artifacts.js';
@@ -57,5 +57,30 @@ test('local lifecycle access rejects symlinked ancestors and hardlinked document
     await assert.rejects(adapter.capability({ target: { itemId: '4', fieldId: 'criteria',
       destination: 'local', localPath }, before, after: { ...before, original: text.replace('30', '60') } }));
   }
+  assert.equal(await readFile(join(outside, 'spec.md'), 'utf8'), text);
+});
+
+test('local lifecycle access rejects a replaced workspace root', async t => {
+  if (process.platform !== 'linux') { t.skip('Secure local writes require Linux with procfs.'); return; }
+  const root = await mkdtemp(join(tmpdir(), 'spectorque-root-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const workspace = join(root, 'workspace'), outside = join(root, 'outside');
+  await mkdir(workspace); await mkdir(outside);
+  const text = 'FR-001: Hold for 30 minutes.';
+  await writeFile(join(workspace, 'spec.md'), text);
+  await writeFile(join(outside, 'spec.md'), text);
+  const before = { format: 'text' as const, original: text, firstLine: 1,
+    revision: { kind: 'sha256' as const, value: await contentHash(text) } };
+  const operation = { target: { itemId: '4', fieldId: 'criteria', destination: 'local', localPath: 'spec.md' },
+    before, after: { ...before, original: text.replace('30', '60') } };
+  const adapter = localLifecycleUpdates(workspace);
+  assert.equal(await adapter.capability(operation), 'direct');
+  await rename(workspace, join(root, 'original'));
+  await symlink(outside, workspace);
+  await assert.rejects(adapter.apply(operation));
+  await unlink(workspace);
+  await mkdir(workspace);
+  await writeFile(join(workspace, 'spec.md'), text);
+  await assert.rejects(adapter.apply(operation), /workspace changed/);
   assert.equal(await readFile(join(outside, 'spec.md'), 'utf8'), text);
 });
