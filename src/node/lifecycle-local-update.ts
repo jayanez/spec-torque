@@ -45,7 +45,7 @@ export function localLifecycleUpdates(workspace: string) {
     async verifyHash(operation: LocalUpdate, hash: string | undefined) {
       if (!hash || !/^[a-f0-9]{64}$/.test(hash) || !operation.target.localPath) return false;
       if (operation.before.revision.kind !== 'sha256') return false;
-      const text = await readText(operation.target.localPath);
+      const text = await readText(operation.target.localPath, true);
       if (await contentHash(text) !== hash) return false;
       const starts = [0];
       for (const match of text.matchAll(/\r\n|\n|\r/g)) starts.push(match.index! + match[0].length);
