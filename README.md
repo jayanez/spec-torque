@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.5.3-173f4f" alt="Stable version 0.5.3"></a>
+  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.5.4-173f4f" alt="Stable version 0.5.4"></a>
   <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.37-196d83" alt="Engine version 0.1.37"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83" alt="Rubric epic-heuristic-2"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
@@ -35,11 +35,11 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-053) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-054) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
-**0.5.3 stable** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md).
+**0.5.4 stable** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md).
 
 ## Try it in one command
 
@@ -63,7 +63,7 @@ Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a st
 
 ## Install
 
-SpecTorque 0.5.3 is the current **stable** release on every channel. Every route except the hosted server runs the same engine locally and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
+SpecTorque 0.5.4 is the current **stable** release on every channel. Every route except the hosted server runs the same engine locally and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
@@ -78,7 +78,7 @@ SpecTorque 0.5.3 is the current **stable** release on every channel. Every route
 | **Claude, ChatGPT and other remote MCP clients** | Add `https://mcp.spectorque.dev/mcp` as a custom connector or remote MCP server, no authentication ([hosted server](docs/hosted-mcp.md)). Runs on Cloudflare, not locally | Seven read-only tools on pasted text |
 | **Browser workbench / CLI** | `npx -y spectorque@latest serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [0.5.3 GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.5.3). ThinkRail's public gallery listing is still being prepared.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [0.5.4 GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.5.4). ThinkRail's public gallery listing is still being prepared.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -96,12 +96,11 @@ node dist/cli.js serve --root fixtures/en-draft
 
 Open the printed loopback URL. Select the finding for `FR-001`, jump to its source line, and review the suggested clarification. To use your own Markdown workspace, replace `fixtures/en-draft` with its path. The [EN/ES pilot walkthrough](docs/pilot.md) ([Spanish](docs/pilot.es.md)) covers review and export step by step.
 
-## What's new in 0.5.3
+## What's new in 0.5.4
 
-- **Hosted MCP server page.** A new [hosted MCP server](docs/hosted-mcp.md) page, also on the [website](https://jayanez.github.io/spec-torque/hosted-mcp/), says how to connect `https://mcp.spectorque.dev/mcp` in Claude, Claude Code, ChatGPT and other remote clients, with its seven tools, example prompts, limits, privacy and support. A README badge points to it.
-- **Ready for the Claude connectors directory.** Every hosted tool now has a human title; the tools stay read-only. [Privacy](docs/privacy.md) names the contact for the hosted server.
-- **Before and after, with the score.** [See the difference](#see-the-difference) shows the workbench on an early draft (16.4/30) and on the refined feature (22.2/30), with the score and its radar.
-- **CPU cap per request** on the hosted server (200 ms). The local engine, its findings and every package behave as in 0.5.2: engine 0.1.37 and rubric `epic-heuristic-2`. See the [changelog](CHANGELOG.md).
+- **The OpenAI plugin declares the hosted MCP server.** The OpenAI plugin directory ZIP, now named `spectorque`, connects to `https://mcp.spectorque.dev/mcp` without authentication, and its listing copy matches the Claude connector listing.
+- **Terms of service.** A plain-language [terms page](docs/terms.md), also on the [website](https://jayanez.github.io/spec-torque/terms/), covers the hosted MCP server however it is added.
+- **Stricter package checks.** The ZIP verifier enforces the directory's field, colour and secret rules. The local engine, its findings and every package behave as in 0.5.3: engine 0.1.37 and rubric `epic-heuristic-2`. See the [changelog](CHANGELOG.md).
 
 ## See the difference
 
