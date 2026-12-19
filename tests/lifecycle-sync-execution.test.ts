@@ -24,7 +24,7 @@ test('reconciles a lost response by reading the target, then verifies an assiste
   const result = await executeSyncBatch({
     ...execution,
     apply: async () => {
-      const [name] = await readdir(execution.journalDirectory);
+      const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
       const path = join(execution.journalDirectory, name);
       assert.match(await readFile(path, 'utf8'), /pending/);
       if (process.platform !== 'win32') assert.equal((await stat(path)).mode & 0o777, 0o600);
@@ -85,7 +85,7 @@ test('persists intent before checking permission and blocks without sending if i
   const result = await executeSyncBatch({
     ...execution,
     canProceed: async () => {
-      const [name] = await readdir(execution.journalDirectory);
+      const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
       observedPending = /pending/.test(await readFile(join(execution.journalDirectory, name), 'utf8'));
       return false;
     },
