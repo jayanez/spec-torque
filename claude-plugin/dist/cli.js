@@ -12939,7 +12939,7 @@ var init_package = __esm({
   "package.json"() {
     package_default = {
       name: "spectorque",
-      version: "0.5.2",
+      version: "0.5.3",
       description: "Create, inspect and refine agent-ready specifications for spec-driven development (SDD) with traceable evidence.",
       mcpName: "io.github.jayanez/spectorque",
       type: "module",
