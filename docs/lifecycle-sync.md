@@ -111,6 +111,15 @@ edit. After that edit, press Enter to request independent readback. A verified
 receipt requires the reread field to match the approved resulting criteria. Keep blocked, uncertain and
 unverified results pending.
 
+Before saving an assisted edit, compare the current complete field and revision
+with the approved original. If they differ, cancel and capture a fresh plan.
+Assisted verification checks the final ADF and a complete bounded changelog: one
+edit after the history IDs recorded in the approved capture, by the authenticated actor, affecting only the
+selected criteria field, followed by another unchanged read. Missing history,
+multiple intervening edits, missing baseline history IDs or more than 100 history entries
+leave the operation unverified. This detects interference; the provider UI does
+not offer the adapter an atomic revision guard.
+
 Inspect the new capture and confirm the complete criteria, including the billing
 negation, before restoring. A 60-minute number alone is insufficient evidence.
 
