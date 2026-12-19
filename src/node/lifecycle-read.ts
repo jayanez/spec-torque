@@ -1,0 +1,220 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { parseSourceSnapshot, snapshotJson, type LifecycleItemV1 } from '../core/lifecycle.js';
+import type { Language } from '../core/types.js';
+import { boundedJson } from './http.js';
+
+const webLabel = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/);
+const numericId = z.string().regex(/^[1-9][0-9]{0,14}$/);
+const projectGuid = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+const azureCriteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
+const fieldsObject = z.record(z.string(), z.unknown());
+const azureBatch = z.object({
+  value: z.array(z.object({
+    id: z.number().int().positive(),
+    rev: z.number().int().positive(),
+    fields: fieldsObject,
+    relations: z.array(z.object({ rel: z.string(), url: z.string() })).optional(),
+  })).max(200),
+});
+const jiraIssue = z.object({ id: numericId, key: z.string(), fields: fieldsObject });
+const linkedIssue = z.object({ id: numericId });
+const jiraLinks = z.array(z.object({
+  type: z.object({ name: z.string() }),
+  inwardIssue: linkedIssue.optional(),
+  outwardIssue: linkedIssue.optional(),
+}));
+
+interface CommonRead {
+  tenant: string;
+  project: string;
+  ids: string[];
+  language: Language;
+}
+
+export type LifecycleReadRequest = CommonRead & (
+  { provider: 'azure-devops'; area: string } |
+  { provider: 'jira-cloud'; criteriaField: string }
+);
+
+type Field = LifecycleItemV1['fields'][number];
+
+function field(id: string, value: unknown, revision: string, format: 'text' | 'html' | 'adf-json'): Field {
+  if (value === undefined) return { id, coverage: 'unknown' };
+  if (value === null || value === '') return { id, coverage: 'absent' };
+  const original = format === 'adf-json'
+    ? (z.object({ type: z.literal('doc'), version: z.literal(1), content: z.array(z.unknown()) }).safeParse(value).success
+      ? JSON.stringify(value) : undefined)
+    : (typeof value === 'string' ? value : undefined);
+  if (!original || original.length > 100_000) return { id, coverage: 'unsupported' };
+  return { id, coverage: 'observed', evidence: {
+    format, original, firstLine: 1, revision: { kind: 'provider', value: revision },
+  } };
+}
+
+function credentials(request: LifecycleReadRequest, env: NodeJS.ProcessEnv) {
+  if (request.provider === 'azure-devops') {
+    const bearer = env.SPECTORQUE_AZURE_ACCESS_TOKEN;
+    if (bearer) return 'Bearer ' + bearer;
+    if (env.AZURE_DEVOPS_PAT) return 'Basic ' + Buffer.from(':' + env.AZURE_DEVOPS_PAT).toString('base64');
+    throw new Error('Provide SPECTORQUE_AZURE_ACCESS_TOKEN or AZURE_DEVOPS_PAT in the local environment.');
+  }
+  if (env.SPECTORQUE_JIRA_EMAIL && env.SPECTORQUE_JIRA_API_TOKEN) {
+    return 'Basic ' + Buffer.from(env.SPECTORQUE_JIRA_EMAIL + ':' + env.SPECTORQUE_JIRA_API_TOKEN).toString('base64');
+  }
+  throw new Error('Provide SPECTORQUE_JIRA_EMAIL and SPECTORQUE_JIRA_API_TOKEN in the local environment.');
+}
+
+function transport(authorization: string, fetcher: typeof fetch) {
+  return async (url: string, body?: object): Promise<unknown> => {
+    let response: Response;
+    try {
+      response = await fetcher(url, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          Authorization: authorization, Accept: 'application/json',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body && JSON.stringify(body),
+        redirect: 'manual', signal: AbortSignal.timeout(15_000),
+      });
+    } catch { throw new Error('Lifecycle provider request failed.'); }
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return undefined;
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error('Lifecycle provider returned HTTP ' + response.status + '.');
+    }
+    try { return await boundedJson(response, 4_000_000); }
+    catch { throw new Error('Lifecycle provider response was invalid or exceeded the size limit.'); }
+  };
+}
+
+function itemCoverage(fields: Field[], linksKnown: boolean): LifecycleItemV1['coverage'] {
+  return linksKnown && fields.every(entry => entry.coverage === 'observed' || entry.coverage === 'absent')
+    ? 'observed' : 'partial';
+}
+
+async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azure-devops' }>,
+  get: ReturnType<typeof transport>) {
+  const org = 'https://dev.azure.com/' + request.tenant;
+  const project = z.object({ id: projectGuid, name: z.string() }).safeParse(
+    await get(org + '/_apis/projects/' + encodeURIComponent(request.project) + '?api-version=7.1'));
+  if (!project.success) throw new Error('Could not resolve the selected Azure project.');
+  if (request.area !== project.data.name && !request.area.startsWith(project.data.name + '\\')) {
+    throw new Error('Select an exact area within the Azure project.');
+  }
+  const items = new Map<string, LifecycleItemV1>();
+  for (let offset = 0; offset < request.ids.length; offset += 200) {
+    const ids = request.ids.slice(offset, offset + 200);
+    const result = azureBatch.safeParse(await get(org + '/' + project.data.id + '/_apis/wit/workitemsbatch?api-version=7.1',
+      { ids: ids.map(Number), $expand: 'Relations', errorPolicy: 'Omit' }));
+    if (!result.success) throw new Error('Could not read the selected Azure work items.');
+    for (const row of result.data.value) {
+      const id = String(row.id);
+      if (!ids.includes(id) || items.has(id)) throw new Error('Unexpected Azure work item identity.');
+      if (row.fields['System.TeamProject'] !== project.data.name || row.fields['System.AreaPath'] !== request.area) continue;
+      const revision = String(row.rev);
+      const type = row.fields['System.WorkItemType'];
+      const kind = type === 'Task' ? 'task' :
+        type === 'User Story' || type === 'Product Backlog Item' || type === 'Requirement' ? 'requirement' : undefined;
+      if (!kind) continue;
+      const fields = [
+        field('title', row.fields['System.Title'], revision, 'text'),
+        field('state', row.fields['System.State'], revision, 'text'),
+      ];
+      if (kind === 'requirement') fields.push(field(azureCriteria, row.fields[azureCriteria], revision, 'html'));
+      const dependencies = new Set<string>();
+      let linksKnown = true;
+      for (const link of row.relations ?? []) {
+        if (link.rel === 'System.LinkTypes.Hierarchy-Reverse') linksKnown = false;
+        if (link.rel !== 'System.LinkTypes.Dependency-Reverse') continue;
+        const target = /\/_apis\/wit\/workItems\/([1-9][0-9]*)$/i.exec(link.url)?.[1];
+        if (!target) { linksKnown = false; continue; }
+        dependencies.add(target);
+      }
+      items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, linksKnown), dependencies: [...dependencies] });
+    }
+  }
+  return { projectId: project.data.id, items };
+}
+
+async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira-cloud' }>,
+  get: ReturnType<typeof transport>) {
+  const base = 'https://' + request.tenant + '.atlassian.net/rest/api/3';
+  const project = z.object({ id: numericId }).safeParse(
+    await get(base + '/project/' + encodeURIComponent(request.project)));
+  if (!project.success) throw new Error('Could not resolve the selected Jira project.');
+  const fields = ['project', 'summary', 'status', 'issuetype', 'updated', 'parent', 'issuelinks', request.criteriaField];
+  const items = new Map<string, LifecycleItemV1>();
+  for (const requested of request.ids) {
+    const raw = await get(base + '/issue/' + encodeURIComponent(requested) + '?fields=' + fields.join(','));
+    if (raw === undefined) continue;
+    const row = jiraIssue.safeParse(raw);
+    if (!row.success) throw new Error('Invalid Jira issue response.');
+    const { id, key, fields: values } = row.data;
+    const projectRef = linkedIssue.safeParse(values.project);
+    if (!projectRef.success || projectRef.data.id !== project.data.id) continue;
+    if ((numericId.safeParse(requested).success ? id : key) !== requested || items.has(id)) {
+      throw new Error('Unexpected Jira issue identity. Read renamed issues by stable ID.');
+    }
+    const updated = z.string().min(1).max(64).safeParse(values.updated);
+    if (!updated.success) throw new Error('Missing Jira update timestamp.');
+    const issueType = z.object({ subtask: z.boolean(), name: z.string().min(1) }).safeParse(values.issuetype);
+    if (!issueType.success) continue;
+    const kind = issueType.data.subtask || issueType.data.name === 'Task' ? 'task' :
+      issueType.data.name === 'Story' ? 'requirement' : undefined;
+    if (!kind) continue;
+    const status = z.object({ name: z.string() }).safeParse(values.status);
+    const observed = [
+      field('title', values.summary, updated.data, 'text'),
+      field('state', status.success ? status.data.name : undefined, updated.data, 'text'),
+    ];
+    if (kind === 'requirement') observed.push(field(request.criteriaField, values[request.criteriaField], updated.data, 'adf-json'));
+    const links = jiraLinks.safeParse(values.issuelinks);
+    const dependencies = new Set<string>();
+    for (const link of links.success ? links.data : []) {
+      if (link.type.name === 'Blocks' && link.inwardIssue) dependencies.add(link.inwardIssue.id);
+    }
+    const linksKnown = links.success && !issueType.data.subtask && values.parent == null
+      && links.data.every(link => Boolean(link.inwardIssue || link.outwardIssue));
+    items.set(id, { id, key, kind, fields: observed, coverage: itemCoverage(observed, linksKnown),
+      dependencies: [...dependencies] });
+  }
+  return { projectId: project.data.id, items };
+}
+
+/** Explicit, bounded provider observation. No network activity is initiated by offline inspection. */
+export async function readLifecycleProvider(request: LifecycleReadRequest,
+  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch) {
+  const jiraKey = /^[A-Z][A-Z0-9_]{0,63}-[1-9][0-9]{0,14}$/;
+  if (!webLabel.safeParse(request.tenant).success || !request.project.trim() || request.project.length > 100 ||
+      request.project === '.' || request.project === '..' || /[\\/%\p{Cc}\p{Cf}]/u.test(request.project) ||
+      !request.ids.length || request.ids.length > 500 || new Set(request.ids).size !== request.ids.length ||
+      request.ids.some(id => request.provider === 'azure-devops' ? !numericId.safeParse(id).success || Number(id) > 2147483647
+        : !numericId.safeParse(id).success && !jiraKey.test(id))) {
+    throw new Error('Invalid Lifecycle tenant, project or item IDs.');
+  }
+  if (request.provider === 'jira-cloud' && !/^customfield_[1-9][0-9]{0,14}$/.test(request.criteriaField)) {
+    throw new Error('Select a Jira custom field ID.');
+  }
+  const get = transport(credentials(request, env), fetcher);
+  const { projectId, items } = request.provider === 'azure-devops' ? await readAzure(request, get) : await readJira(request, get);
+  // The tenant-specific Azure organization URL identifies the source. REST transport uses dev.azure.com/<tenant>.
+  const origin = request.provider === 'azure-devops' ? 'https://' + request.tenant + '.visualstudio.com'
+    : 'https://' + request.tenant + '.atlassian.net';
+  const entries = [...items.values()].sort((a, b) => a.id.localeCompare(b.id, 'en'));
+  const complete = entries.length === request.ids.length && entries.every(entry =>
+    entry.coverage === 'observed' && entry.dependencies.every(id => items.has(id)));
+  const revision = createHash('sha256').update(snapshotJson(entries)).digest('hex');
+  return parseSourceSnapshot(snapshotJson({
+    schemaVersion: '1.0', origin: 'export', source: { provider: request.provider, origin, projectId },
+    mode: 'external-only', language: request.language, capturedAt: new Date().toISOString(),
+    revision: { kind: 'sha256', value: revision },
+    scope: request.provider === 'azure-devops' ? request.area : projectId,
+    coverage: complete ? 'complete' : entries.length ? 'partial' : 'unknown',
+    items: entries,
+  }));
+}
