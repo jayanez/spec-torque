@@ -8,6 +8,7 @@ import { syncJournalDirectory, type SyncReceiptEntry } from './lifecycle-sync-ex
 
 const headerSchema = z.strictObject({ schemaVersion: z.literal('1.0'), batchDigest: z.string().regex(/^[a-f0-9]{64}$/) });
 const entrySchema = z.strictObject({
+  afterHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   index: z.number().int().min(0),
   outcome: z.enum(['pending', 'awaiting-manual', 'unverified', 'verified', 'uncertain', 'blocked']),
 });
@@ -17,7 +18,7 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
   directory: string,
   plan: { digest: string; operations: readonly T[] },
   selection: readonly string[] | undefined,
-  verify: (operation: T) => Promise<boolean>,
+  verify: (operation: T, afterHash?: string) => Promise<boolean>,
 ) {
   const { digest, ...body } = plan;
   if ((await sealSyncPlan(body)).digest !== digest) throw new Error('Recovery plan digest is invalid.');
@@ -41,6 +42,7 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
       if (parsed.batchDigest !== batch.digest) throw new Error('Recovery batch does not match the journal.');
       const entries = lines.map(line => entrySchema.parse(line));
       const latest = new Map<number, typeof entries[number]['outcome']>();
+      const hashes = new Map<number, string>();
       let previousIndex = -1;
       for (const entry of entries) {
         const prior = latest.get(entry.index);
@@ -54,6 +56,12 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
             !validTransition ||
             (entry.index > previousIndex && previousIndex >= 0 && latest.get(previousIndex) !== 'verified')) {
           throw new Error('Recovery journal has an invalid operation sequence.');
+        }
+        if (entry.afterHash) {
+          if (hashes.has(entry.index) && hashes.get(entry.index) !== entry.afterHash) {
+            throw new Error('Recovery journal changed the expected local file hash.');
+          }
+          hashes.set(entry.index, entry.afterHash);
         }
         latest.set(entry.index, entry.outcome);
         previousIndex = entry.index;
@@ -74,7 +82,7 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         // Unstarted and denied operations require a fresh reviewed plan before execution.
         if (recorded === undefined || recorded === 'blocked') break;
         let matched = false;
-        try { matched = await verify(operation); } catch { /* Keep unavailable observations uncertain. */ }
+        try { matched = await verify(operation, hashes.get(index)); } catch { /* Keep unavailable observations uncertain. */ }
         const outcome = matched ? 'verified' as const : 'uncertain' as const;
         receipts.push({ operationId: operation.id, outcome });
         if (index === previousIndex) {

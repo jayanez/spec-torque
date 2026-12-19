@@ -1,4 +1,4 @@
-import { lstat, mkdir, realpath } from 'node:fs/promises';
+import { lstat, mkdir, realpath, stat as statPath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -18,10 +18,11 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
   if (!recover && (!process.stdin.isTTY || !process.stderr.isTTY)) {
     throw new Error('Lifecycle sync requires an interactive terminal for approval.');
   }
+  const cwd = await statPath('.', { bigint: true });
   const workspace = await realpath(process.cwd());
+  const localUpdates = localLifecycleUpdates(workspace, { dev: cwd.dev, ino: cwd.ino });
   const expected = await planFieldUpdates(profile, local, external, common, { workspace, accountId });
   let provider = await connectLifecycleUpdates(request);
-  const localUpdates = localLifecycleUpdates(workspace);
   async function currentPlan() {
     if (provider.accountId !== accountId) throw new Error('Authenticated account does not match --plan-for.');
     const current = await planFieldUpdates(profile, local, provider.snapshot, common, { workspace, accountId });
@@ -73,8 +74,8 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         provider.snapshot.source.projectId !== plan.source.projectId || provider.snapshot.scope !== plan.scope) {
       throw new Error('Recovery source does not match the reviewed plan.');
     }
-    return recoverSyncBatch(directory, plan, selection, operation => operation.target.destination === 'local'
-      ? Promise.resolve(false) : provider.verify(operation));
+    return recoverSyncBatch(directory, plan, selection, (operation, afterHash) => operation.target.destination === 'local'
+      ? localUpdates.verifyHash(operation, afterHash) : provider.verify(operation));
   }
 
   const rl = createInterface({ input: process.stdin, output: process.stderr });
@@ -104,6 +105,8 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
           field.evidence.revision.value === operation.after.revision.value &&
           await localUpdates.capability(operation) === operation.mode;
       },
+      verificationHash: operation => operation.target.destination === 'local'
+        ? localUpdates.verificationHash(operation) : Promise.resolve(undefined),
       apply: operation => operation.target.destination === 'local' ? localUpdates.apply(operation) : provider.apply(operation),
       awaitManualAction: async operation => {
         const key = provider.snapshot.items.find(item => item.id === operation.target.itemId)?.key;
