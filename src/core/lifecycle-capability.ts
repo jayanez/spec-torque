@@ -26,6 +26,15 @@ export function assessLifecycleCapability(observation: CapabilityObservation): {
   mode: CapabilityMode; reason: string;
 } {
   const result = (mode: CapabilityMode, reason: string) => ({ mode, reason });
+  const nonblank = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
+  if (!observation || !Array.isArray(observation.permissions) || !Array.isArray(observation.requiredFields) ||
+      !Array.isArray(observation.sideEffects) || !observation.sideEffects.every(nonblank) ||
+      !observation.permissions.every(permission => permission && nonblank(permission.id)) ||
+      !observation.requiredFields.every(field => field && nonblank(field.id)) ||
+      ![observation.accountId, observation.projectId, observation.scope, observation.revision].every(nonblank) ||
+      (observation.workflow && ![observation.workflow.revision, observation.workflow.currentRevision, observation.workflow.transitionId].every(nonblank))) {
+    return result('unknown', 'invalid-observation');
+  }
   if (!lifecycleActions.includes(observation.action)) return result('unknown', 'action-not-supported');
   if (observation.permissions.some(permission => permission.state === 'denied')) return result('blocked', 'permission-denied');
   if (observation.requiredFields.some(field => field.state === 'missing')) return result('blocked', 'required-field-missing');

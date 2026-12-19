@@ -41,3 +41,10 @@ test('malformed runtime evidence cannot grant a capability', () => {
   assert.equal(assessLifecycleCapability(malformed as unknown as CapabilityObservation).mode, 'unknown');
   assert.equal(assessLifecycleCapability({ ...observed, directGuard: 'invalid' as CapabilityObservation['directGuard'] }).mode, 'unknown');
 });
+
+test('complete discovery requires actual inventories and nonblank evidence identifiers', () => {
+  assert.equal(assessLifecycleCapability({ ...observed, sideEffects: undefined } as unknown as CapabilityObservation).mode, 'unknown');
+  assert.equal(assessLifecycleCapability({ ...observed, sideEffects: [''] }).mode, 'unknown');
+  assert.equal(assessLifecycleCapability({ ...observed, permissions: [{ id: '', action: 'update', state: 'granted' }] }).mode, 'unknown');
+  assert.equal(assessLifecycleCapability({ ...observed, requiredFields: [{ id: '', state: 'present' }] }).mode, 'unknown');
+});
