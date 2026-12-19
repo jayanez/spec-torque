@@ -460,6 +460,7 @@ async function fakeRelease() {
   const normalized = async (path: string) => new Uint8Array(Buffer.from((await readFile(path, 'utf8')).replaceAll('\r\n', '\n')));
   const codex = Buffer.from(zipSync({
     '.codex-plugin/plugin.json': new Uint8Array(Buffer.from(JSON.stringify({ ...manifest, version: productVersion }, null, 2) + '\n')),
+    '.mcp.json': await normalized('integrations/codex-directory/.mcp.json'),
     LICENSE: await normalized('LICENSE'), NOTICE: await normalized('NOTICE'),
     'assets/icon.png': new Uint8Array(await readFile('docs/assets/brand/icon-256.png')),
     'skills/spec-author/SKILL.md': await normalized('skills/spec-author/SKILL.md'),

@@ -9,7 +9,7 @@ https://mcp.spectorque.dev/mcp
 - **Transport:** streamable HTTP.
 - **Authentication:** none. There is no account, API key or sign-in.
 - **Cost:** none.
-- **Data:** it receives only what each call carries (the tool arguments and any metadata the client attaches), answers from memory and stores nothing. Cloudflare, which runs it, sees the caller's network address. See [privacy](privacy.md#hosted-mcp-server-optional).
+- **Data:** it receives only what each call carries (the tool arguments and any metadata the client attaches), answers from memory and stores nothing. Cloudflare, which runs it, sees the caller's network address. See [privacy](privacy.md#hosted-mcp-server-optional) and the [terms of use](terms.md), one text for every client and directory.
 
 The hosted server is optional. Everything else in SpecTorque (the CLI, the workbench, the editor extensions, the agent plugins and the local `spectorque` MCP server over stdio) runs on your machine and never contacts it.
 
@@ -79,7 +79,7 @@ Also: "Draft a spec, plan and tasks for a room booking feature, and ask me about
 
 ## Privacy
 
-The server stores nothing: no database, cache, file, account or analytics of its own, and its code logs no arguments or results. It runs on Cloudflare Workers, which processes each request and keeps aggregate metrics without document text. The full statement, including what the network provider sees, is in [privacy](privacy.md#hosted-mcp-server-optional).
+The server stores nothing: no database, cache, file, account or analytics of its own, and its code logs no arguments or results. It runs on Cloudflare Workers, which processes each request and keeps aggregate metrics without document text. The full statement, including what the network provider sees, is in [privacy](privacy.md#hosted-mcp-server-optional); use of the server is under the [terms of use](terms.md).
 
 ## Support
 

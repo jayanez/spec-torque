@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.4 — 2026-12-19
+
+Product version 0.5.4, engine 0.1.37, rubric `epic-heuristic-2`. Patch release cut from 0.5.3 on `main` (develop's unreleased work is not included): the local engine, its findings and every package behave as in 0.5.3. Highlights: the OpenAI plugin directory ZIP now declares the hosted MCP server, and a terms of service page backs every directory listing.
+
+- OpenAI plugin directory ZIP: it ships `.mcp.json`, which declares only the hosted server `https://mcp.spectorque.dev/mcp` with auth type `none` (no headers, keys or environment), and the manifest points `mcpServers` to it. OpenAI refused the 0.5.1 skills-only ZIP on 2026-12-18. The plugin is renamed `spectorque`.
+- `verify-codex-skills-package.mjs` checks the portal rules: the exact `.mcp.json`, no secrets in it, name, description and interface field lengths, category, default prompts, brand colour contrast against white and the dark surface, keywords and the required `termsOfServiceURL`.
+- New [terms of service](docs/terms.md) for the hosted MCP server, also on the website (`/terms/`, `/es/terms/`) and linked from its footer. They are provider-neutral and cover every route to the server, so the Anthropic and OpenAI listings share them.
+- The OpenAI listing copy is unified with the Anthropic connector submission in the [listing kit](docs/listing-kit.md).
+- Release process: `qualification/surfaces.json` covers the directory package (`codex-directory`), gated by the package build and its verifier without an interactive row, and the [release runbook](docs/release-runbook.md) says to upload a directory artifact only after the release has merged into `main` and the website has deployed.
+
 ## 0.5.3 — 2026-12-19
 
 Product version 0.5.3, engine 0.1.37, rubric `epic-heuristic-2`. Patch release cut from 0.5.2 on `main` (develop's unreleased work is not included): the local engine, its findings and every package behave as in 0.5.2. Highlights: the hosted MCP server is ready for the Claude connectors directory, with a public page and refreshed captures.
