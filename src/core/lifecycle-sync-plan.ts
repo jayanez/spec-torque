@@ -48,11 +48,16 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
     ...(externalItems.get(itemId)?.dependencies ?? []),
   ])].sort();
   const dependencies = (itemId: string) => allDependencies(itemId).filter(id => bindings.has(id));
+  for (const operation of operations) {
+    if (operation.target.destination === 'local' && !operation.target.localPath) {
+      blockers.push({ itemId: operation.target.itemId, fieldId: operation.target.fieldId, reason: 'missing-local-path' });
+    }
+  }
   const blockedItems = new Set(blockers.map(blocker => blocker.itemId));
   const orderedIds = [...bindings.keys()].sort();
-  // An unmapped predecessor can be treated as existing only when the provider observed it.
+  // A predecessor must be observed at the provider even if it has no mapped fields.
   for (const itemId of orderedIds) {
-    if (allDependencies(itemId).some(id => !bindings.has(id) && externalItems.get(id)?.coverage !== 'observed')) {
+    if (allDependencies(itemId).some(id => externalItems.get(id)?.coverage !== 'observed')) {
       blockedItems.add(itemId);
       blockers.push({ itemId, reason: 'unobserved-predecessor' });
     }

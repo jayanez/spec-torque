@@ -56,7 +56,7 @@ test('field update plans retain the exact values, scope, and account and have de
   const context = { accountId: 'lab-operator', workspace: '/lab' };
   const blocked = await planFieldUpdates(profile, local, common, common, context);
   assert.ok(blocked.blockers.some(blocker => blocker.itemId === '10093' && blocker.reason === 'unknown'));
-  assert.ok(blocked.blockers.some(blocker => blocker.itemId === '10042' && blocker.reason === 'unresolved-predecessor'));
+  assert.ok(blocked.blockers.some(blocker => blocker.itemId === '10042' && blocker.reason === 'unobserved-predecessor'));
   assert.equal(blocked.operations.some(op => op.target.itemId === '10042'), false);
   profile.bindings = profile.bindings.filter(binding => binding.itemId === '10042');
   const unmapped = await planFieldUpdates(profile, local, common, common, context);
@@ -92,6 +92,21 @@ test('field update plans retain the exact values, scope, and account and have de
   const parentOps = full.operations.filter(operation => operation.target.itemId === 'parent');
   assert.ok(parentOps.length && updatedChild);
   assert.deepEqual(updatedChild.dependencies, parentOps.map(operation => operation.id));
+  const missingParent = withParent(common);
+  missingParent.items = missingParent.items.filter(item => item.id !== 'parent');
+  const withUnmappedParent = (snapshot: typeof common) => {
+    const capture = withParent(snapshot);
+    const parent = capture.items.find(item => item.id === 'parent')!;
+    parent.kind = 'decision';
+    return capture;
+  };
+  const absentPlan = await planFieldUpdates({ ...profile, bindings: [...profile.bindings, { itemId: 'parent' }] },
+    withUnmappedParent(local), missingParent, withUnmappedParent(common), context);
+  assert.equal(absentPlan.operations.length, 0);
+  assert.ok(absentPlan.blockers.some(blocker => blocker.itemId === '10042' && blocker.reason === 'unobserved-predecessor'));
+  const noLocalTarget = await planFieldUpdates(profile, { ...common, mode: 'hybrid' }, local, common, context);
+  assert.ok(noLocalTarget.blockers.some(blocker => blocker.reason === 'missing-local-path'));
+  assert.equal(noLocalTarget.operations.some(operation => operation.target.destination === 'local'), false);
   const cyclic = withParent(common);
   cyclic.items.find(item => item.id === 'parent')!.dependencies = ['10042'];
   const cyclePlan = await planFieldUpdates({ ...profile, bindings: [...profile.bindings, { itemId: 'parent' }] },
