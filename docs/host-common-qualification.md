@@ -258,6 +258,32 @@ project's settings still listed it as enabled; that disposable settings file
 was reset by hand. Windows Desktop and automated Desktop runs remain pending in
 [#4](https://github.com/jayanez/spec-torque/issues/4).
 
+### 0.5.2 walkthrough (2026-12-19)
+
+The 0.5.2 candidate passed every scenario in EN and ES on macOS 27.2.1 arm64,
+Claude 19.28495.1 with bundled Claude Code 2.1.352
+([evidence](https://github.com/jayanez/spec-torque/issues/376#issuecomment-7856484691)).
+`/spectorque` was sent as each session's first message and no model reply
+appeared, so no model turn was counted. Three host behaviors shape how the
+walkthrough is run:
+
+- Desktop refuses a repository whose `.git` lies in a session's scratch space
+  under `/private/tmp`; make the disposable folders under the home directory.
+- In worktree mode Desktop opens the session in a new worktree of the
+  disposable repository. Commit `.claude/settings.json` and ignore
+  `.claude/worktrees/` before the session, or the worktree has no project
+  install and a user-scope SpecTorque loads instead; check that the pane
+  header names the candidate version.
+- Before that worktree exists, `/spectorque` is not suggested; type it in full
+  and send it.
+
+Uninstalling behaved as in the earlier run above: `plugin uninstall
+spectorque@<marketplace> --scope project` in the first project removed the
+shared install record, and in the second project it then failed as not
+installed while its settings still enabled the plugin. Running
+`plugin marketplace remove <marketplace> --scope project` in that project
+cleared its settings, so no file needs resetting by hand.
+
 ## OpenCode installed package
 
 The OpenCode workflow tests the ZIP at each runner's checkout revision.

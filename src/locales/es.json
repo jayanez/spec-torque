@@ -26,7 +26,7 @@
     "summary": "Resumen del ámbito",
     "clear": "Quitar snapshot",
     "loaded": "Snapshot cargado",
-    "snapshot": "Snapshot de Lifecycle para el proyecto {{project}} de {{provider}}",
+    "snapshot": "Snapshot de Lifecycle para el proyecto {{project}} de {{provider}} · {{origin}}",
     "imported": "Observación importada. El acceso al proveedor y su estado actual están sin verificar.",
     "coverage": "El ámbito {{scope}} tiene cobertura {{coverage}}.",
     "captured": "Captura del {{at}} en la revisión {{revision}}.",
