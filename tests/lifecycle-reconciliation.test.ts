@@ -29,6 +29,8 @@ test('snapshot reconciliation uses stable IDs and never infers retirement from o
   const base = { ...parseSourceSnapshot(fixture('jira-cloud-base.json')), mode: 'hybrid' as const };
   const external = parseSourceSnapshot(fixture('jira-cloud-en.json'));
   const report = reconcileSnapshots(profile, base, external, base);
+  const ambiguous = { ...profile, bindings: ['10042', '10093'].map(itemId => ({ itemId, localPath: 'specs/booking.md' })) };
+  assert.throws(() => reconcileSnapshots(ambiguous, base, external, base), /unique local path bindings/);
   const booking = report.items.find(item => item.id === '10042');
   assert.equal(booking?.key, external.items.find(item => item.id === '10042')?.key);
   assert.equal(booking?.fields.find(field => field.fieldId === 'customfield_10032')?.state, 'external-change');
