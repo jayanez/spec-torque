@@ -10,8 +10,8 @@ interface LocalUpdate {
 
 /** Bind the reviewed excerpt to its whole-file hash before a local effect. */
 export function localLifecycleUpdates(workspace: string) {
-  const readText = async (path: string) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-    .decode(await lifecycleFile(workspace, path));
+  const readText = async (path: string, durable = false) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+    .decode(await lifecycleFile(workspace, path, undefined, durable));
   const expected = new Map<string, { beforeHash: string; after: string }>();
   const key = (operation: LocalUpdate) => JSON.stringify([operation.target.itemId, operation.target.fieldId]);
 
@@ -45,7 +45,7 @@ export function localLifecycleUpdates(workspace: string) {
     async verify(operation: LocalUpdate) {
       const value = expected.get(key(operation));
       return Boolean(value && operation.target.localPath &&
-        await readText(operation.target.localPath) === value.after);
+        await readText(operation.target.localPath, true) === value.after);
     },
   };
 }
