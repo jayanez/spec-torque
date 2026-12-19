@@ -23,7 +23,7 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
   const original = unzipSync(await readFile(archive));
   // The hosted MCP declaration, exactly: one server, the hosted URL, auth type none, nothing else.
   assert.deepEqual(JSON.parse(Buffer.from(original['.mcp.json']).toString('utf8')), { mcpServers: { spectorque: { url: 'https://mcp.spectorque.dev/mcp', extensions: { 'com.openai': { auth: { type: 'none' } } } } } });
-  assert.equal(Buffer.from(original['.mcp.json']).toString('utf8'), await readFile('integrations/codex-directory/.mcp.json', 'utf8'));
+  assert.equal(Buffer.from(original['.mcp.json']).toString('utf8'), (await readFile('integrations/codex-directory/.mcp.json', 'utf8')).replaceAll('\r\n', '\n'));
   const scratch = await mkdtemp(join(tmpdir(), 'spectorque-codex-skills-'));
   const broken = async (name: string, change: (entries: Record<string, Uint8Array>) => void, expected: RegExp) => {
     const entries = { ...original };
