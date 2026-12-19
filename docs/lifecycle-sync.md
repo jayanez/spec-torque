@@ -167,7 +167,7 @@ Hybrid local writes require explicit local paths, field excerpts and whole-file
 hashes. One local field per file can be selected in a batch. Recovery proves the
 approved replacement against the complete original-file hash as well as the
 recorded result hash. Legacy receipts without the result hash remain uncertain.
-Local writes require POSIX and Python 3; Windows reports the capability as
+Local writes require Linux with procfs; other hosts report the capability as
 unknown. Other editors do not honor the lock, so close them before writing.
 See [local write limits](lifecycle-local-writes.md).
 

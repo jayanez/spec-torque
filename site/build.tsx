@@ -1,12 +1,12 @@
-import { copyFile, cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { basePath, bookingReportPath, languagePath, languages, origin, outputDirectory, planningReportPath } from './config.js';
+import { basePath, bookingReportPath, hostedPath, languagePath, languages, origin, outputDirectory, planningReportPath } from './config.js';
 import { buildDemo } from './demo.js';
 import { galleryShots } from './copy.js';
-import { Page } from './page.js';
+import { HostedPage, Page } from './page.js';
 import { buildPlanning } from './planning.js';
 
 async function writeSite(directory: string) {
@@ -47,15 +47,24 @@ async function writeSite(directory: string) {
     await writeFile(join(directory, planningReportPath(language)), JSON.stringify(planning.report, null, 2) + '\n');
   }
 
+  // The hosted server's tools as clients see them: the reviewed tools/list snapshot that the hosted server's tests pin.
+  const { tools } = JSON.parse(await readFile(new URL('../tests/fixtures/remote/tools-list.json', import.meta.url), 'utf8')) as { tools: { name: string; title: string }[] };
+  for (const language of languages) {
+    const pageDirectory = join(directory, hostedPath[language].slice(basePath.length));
+    await mkdir(pageDirectory, { recursive: true });
+    await writeFile(join(pageDirectory, 'index.html'), '<!doctype html>\n' + renderToStaticMarkup(<HostedPage language={language} tools={tools} />) + '\n');
+  }
+
+  const pages = [languagePath, hostedPath];
   const sitemap = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
-    ...languages.map(language => [
-      '  <url><loc>' + origin + languagePath[language] + '</loc>',
-      ...languages.map(locale => '    <xhtml:link rel="alternate" hreflang="' + locale + '" href="' + origin + languagePath[locale] + '"/>'),
-      '    <xhtml:link rel="alternate" hreflang="x-default" href="' + origin + basePath + '"/>',
+    ...pages.flatMap(paths => languages.map(language => [
+      '  <url><loc>' + origin + paths[language] + '</loc>',
+      ...languages.map(locale => '    <xhtml:link rel="alternate" hreflang="' + locale + '" href="' + origin + paths[locale] + '"/>'),
+      '    <xhtml:link rel="alternate" hreflang="x-default" href="' + origin + paths.en + '"/>',
       '  </url>',
-    ].join('\n')),
+    ].join('\n'))),
     '</urlset>',
     '',
   ].join('\n');
