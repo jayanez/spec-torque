@@ -79,7 +79,7 @@ test('dimension, practice, status and role keys, and shared English text, match 
 
 test('every static locale key is used by a surface or shared presenter', async () => {
   const sources = await webSources();
-  for (const name of ['src/core/lifecycle.ts', 'src/core/lifecycle-profile.ts', 'src/core/lifecycle-inspection.ts', 'src/cli.ts']) sources.push({ name, text: await readFile(name, 'utf8') });
+  for (const name of ['src/core/lifecycle.ts', 'src/core/lifecycle-profile.ts', 'src/core/lifecycle-inspection.ts', 'src/core/lifecycle-review.ts', 'src/cli.ts']) sources.push({ name, text: await readFile(name, 'utf8') });
   const source = sources.map(f => f.text).join('\n');
   const unused = [...new Set([...leaves(en).keys()].map(base))]
     .filter(key => !DYNAMIC.some(prefix => key.startsWith(prefix)))

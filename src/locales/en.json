@@ -1,5 +1,11 @@
 {
   "lifecycle": {
+    "review-heading": "Wording review of mapped fields",
+    "field-reviewed": "reviewed text",
+    "field-empty": "no supported prose",
+    "review-no-fields": "No requirement or acceptance criteria fields are mapped for this item type.",
+    "review-no-findings": "The checks found no wording issues in the reviewed text.",
+    "review-usage": "--review-fields requires an exact --item and a --profile file.",
     "profile-invalid": "The file is not a valid Lifecycle source profile.",
     "profile-scope-mismatch": "The Lifecycle observations must share provider, origin, project, mode and scope. Compared snapshots also need the same language and observation type.",
     "profile-heading": "Portable mappings",

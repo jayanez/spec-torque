@@ -16,3 +16,4 @@ export type { LifecycleItemV1, SourceEvidenceV1, SourceSnapshotV1 } from './core
 export { checkSourceProfile, parseSourceProfile } from './core/lifecycle-profile.js';
 export type { SourceProfileV1 } from './core/lifecycle-profile.js';
 export { lifecycleImpact, type LifecycleImpactV1 } from './core/lifecycle-impact.js';
+export { reviewLifecycleItem, type LifecycleReviewV1 } from './core/lifecycle-review.js';

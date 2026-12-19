@@ -74,3 +74,7 @@ En el workbench, abre **Inspeccionar un snapshot de Lifecycle**, selecciona el a
 Añade `--profile <archivo>` para comprobar un perfil de fuente contra el snapshot seleccionado. El perfil identifica un proveedor, proyecto, ámbito y modo de almacenamiento. Usa IDs estables para resolver asociaciones. Las claves antiguas sirven como historial y pueden cambiar. El perfil puede declarar qué fuente tiene autoridad sobre un campo, sin otorgar permisos de acceso al proveedor.
 
 Añade `--base-snapshot <archivo>` para comparar dos capturas del mismo origen, modo, idioma y ámbito. Se distinguen cambios de contenido, revisión y presencia. Los elementos omitidos permanecen desconocidos. El impacto potencial sigue las dependencias observadas. Selecciona un ID exacto con `--item` y usa `--json` para consultar los fragmentos anterior y actual de ese elemento.
+
+### Revisar la redacción de campos seleccionados
+
+Añade `--review-fields` con un `--item` exacto y un archivo `--profile`. El motor revisa la redacción de los campos asociados a requisitos y criterios de aceptación. Las citas identifican el campo y su revisión, con líneas del original en Markdown, líneas y desplazamientos en HTML, o un JSON Pointer al párrafo en ADF. Las estructuras no compatibles reducen la cobertura. La revisión de fragmentos no calcula una puntuación EPIC externa.
