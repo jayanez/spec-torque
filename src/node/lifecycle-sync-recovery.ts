@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { open, unlink, writeFile } from 'node:fs/promises';
+import { open, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { sealSyncPlan, selectSyncBatch, type OperationDependencies } from '../core/lifecycle-sync-batch.js';
-import type { SyncReceiptEntry } from './lifecycle-sync-execution.js';
+import { syncJournalDirectory, type SyncReceiptEntry } from './lifecycle-sync-execution.js';
 
 const headerSchema = z.strictObject({ schemaVersion: z.literal('1.0'), batchDigest: z.string().regex(/^[a-f0-9]{64}$/) });
 const entrySchema = z.strictObject({
@@ -59,7 +59,12 @@ export async function recoverSyncBatch<T extends OperationDependencies>(
         previousIndex = entry.index;
       }
       if (prefix !== text) {
-        await writeFile(path + '.' + randomUUID() + '.torn', text.slice(boundary), { flag: 'wx', mode: 0o600 });
+        const sidecar = await open(path + '.' + randomUUID() + '.torn', 'wx', 0o600);
+        try {
+          await sidecar.writeFile(text.slice(boundary));
+          await sidecar.sync();
+        } finally { await sidecar.close(); }
+        await syncJournalDirectory(directory);
         await file.truncate(Buffer.byteLength(prefix));
         await file.sync();
       }
