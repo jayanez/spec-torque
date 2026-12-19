@@ -43,14 +43,15 @@ const expected = ['.codex-plugin/plugin.json', '.mcp.json', 'LICENSE', 'NOTICE',
 assert.deepEqual(Object.keys(entries).sort(), expected, 'The ZIP must hold exactly the manifest, the MCP declaration, notices, icon and three skills.');
 
 const CATEGORIES = ['Productivity', 'Creativity', 'Developer Tools', 'Business & Operations', 'Data & Analytics', 'Communication', 'Education & Research', 'Security', 'Finance', 'Healthcare', 'Travel', 'Entertainment', 'Other'];
-// WCAG relative luminance of a #RRGGBB colour against white.
-const contrastWithWhite = hex => {
+// WCAG relative luminance of a #RRGGBB colour, and the contrast ratio between two luminances.
+const luminance = hex => {
   const channel = at => { const v = parseInt(hex.slice(at, at + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-  return 1.05 / (luminance + 0.05);
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 };
-// The same ratio against the dark-mode surface #212121 (relative luminance about 0.0152).
-const contrastWithDark = hex => { const white = contrastWithWhite(hex); const luminance = 1.05 / white - 0.05; return (Math.max(luminance, 0.0152) + 0.05) / (Math.min(luminance, 0.0152) + 0.05); };
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+const contrastWithWhite = hex => contrast(luminance(hex), 1);
+// Against the dark-mode surface #212121.
+const contrastWithDark = hex => contrast(luminance(hex), luminance('#212121'));
 
 const manifest = JSON.parse(text(entries['.codex-plugin/plugin.json']));
 const openai = manifest.extensions?.['com.openai'] ?? {};
@@ -64,7 +65,7 @@ assert.equal(manifest.mcpServers, './.mcp.json', 'mcpServers must be "./.mcp.jso
 const HOSTED_MCP = { mcpServers: { spectorque: { url: 'https://mcp.spectorque.dev/mcp', extensions: { 'com.openai': { auth: { type: 'none' } } } } } };
 {
   const raw = text(entries['.mcp.json']);
-  assert.doesNotMatch(raw, /header|authorization|bearer|token|secret|api[_-]?key|password|"env"/iu, '.mcp.json must not carry headers, keys or secrets.');
+  assert.doesNotMatch(raw, /"(?:headers?|authorization|[a-z_-]*token|[a-z_-]*secret|api[_-]?key|password|env)"\s*:|\bbearer\s/iu, '.mcp.json must not carry headers, keys or secrets.');
   assert.deepEqual(JSON.parse(raw), HOSTED_MCP, '.mcp.json must declare only the spectorque server at https://mcp.spectorque.dev/mcp with auth type none.');
 }
 assert.ok(!openai.review?.test_credentials && !openai.review?.reviewer_instructions, 'Reviewer credentials stay out of the package.');
