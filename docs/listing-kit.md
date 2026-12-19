@@ -56,6 +56,7 @@ One set of values for every directory that lists the hosted MCP server (Anthropi
 | Terms of use | https://jayanez.github.io/spec-torque/terms/ ([source](terms.md)); one provider-neutral text | — |
 | Icon | `docs/assets/brand/icon-256.png` | — |
 | Server URL and auth | `https://mcp.spectorque.dev/mcp`, no authentication | — |
+| Review cases and release notes (OpenAI) | Five positive and three negative review test cases and `publication.release_notes` live in `extensions.com.openai` of `integrations/codex-directory/.codex-plugin/plugin.json`; prompts carry their spec text inline and `tools_triggered` names only hosted tools. The demo video URL, reviewer credentials and reviewer instructions are entered in the portal, never in the ZIP. | — |
 
 ## Requirements for each publication
 
