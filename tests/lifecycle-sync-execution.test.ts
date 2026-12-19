@@ -36,7 +36,7 @@ test('reconciles a lost response by reading the target, then verifies an assiste
   });
   assert.deepEqual(calls, ['sent', 'read private-a', 'manual', 'read private-b']);
   assert.deepEqual(result?.operations.map(entry => entry.outcome), ['verified', 'verified']);
-  const [name] = await readdir(execution.journalDirectory);
+  const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
   assert.doesNotMatch(await readFile(join(execution.journalDirectory, name), 'utf8'), /private-|dropped response/);
   await assert.rejects(executeSyncBatch(execution), /EEXIST/);
 });
@@ -50,7 +50,7 @@ test('stops after an unresolved effect and preserves its journal for recovery', 
     verify: async () => false,
   });
   assert.deepEqual(result?.operations.map(entry => entry.outcome), ['uncertain']);
-  const [name] = await readdir(execution.journalDirectory);
+  const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
   assert.match(await readFile(join(execution.journalDirectory, name), 'utf8'), /uncertain/);
 });
 
@@ -78,6 +78,24 @@ test('rechecks each operation immediately before its effect and pauses on a perm
   assert.deepEqual(result?.operations.map(entry => entry.outcome), ['verified', 'blocked']);
 });
 
+test('recovery cannot race an executor with a pending effect', async t => {
+  const { recoverSyncBatch } = await import('../src/node/lifecycle-sync-recovery.js');
+  const execution = await scenario(t);
+  let observations = 0;
+  await executeSyncBatch({
+    ...execution,
+    apply: async () => {
+      await assert.rejects(recoverSyncBatch(execution.journalDirectory, execution.plan, undefined, async () => {
+        observations++;
+        return true;
+      }), /EEXIST/);
+    },
+  });
+  assert.equal(observations, 0);
+  const recovered = await recoverSyncBatch(execution.journalDirectory, execution.plan, undefined, async () => true);
+  assert.deepEqual(recovered.operations.map(entry => entry.outcome), ['verified', 'verified']);
+});
+
 test('persists intent before checking permission and blocks without sending if it changed', async t => {
   const execution = await scenario(t);
   let writes = 0;
@@ -94,6 +112,6 @@ test('persists intent before checking permission and blocks without sending if i
   assert.equal(writes, 0);
   assert.equal(observedPending, true);
   assert.deepEqual(result?.operations.map(entry => entry.outcome), ['blocked']);
-  const [name] = await readdir(execution.journalDirectory);
+  const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
   assert.match(await readFile(join(execution.journalDirectory, name), 'utf8'), /blocked/);
 });
