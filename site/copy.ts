@@ -133,7 +133,7 @@ const en = {
     items: [
       {
         title: 'Local by default',
-        description: 'The engine runs locally without an account or telemetry; the optional hosted MCP server receives only the text of each call and stores nothing. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request.',
+        description: 'The engine runs locally without an account or telemetry; the optional hosted MCP server receives only what each call carries (the tool arguments and any metadata the client attaches) and stores nothing. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request.',
         link: 'Privacy and data flows',
         href: trustDocs.privacy,
       },
@@ -206,7 +206,7 @@ const en = {
       'Nothing is applied: proposals come back to the assistant, and writing a change is your decision.',
     ],
     privacyTitle: 'Privacy and support',
-    privacy: 'The server receives only the arguments of each call, answers from memory and stores nothing: no database, file, account or analytics of its own, and its code logs no arguments or results. It runs on Cloudflare Workers.',
+    privacy: 'The server receives only what each call carries (the tool arguments and any metadata the client attaches), answers from memory and stores nothing: no database, file, account or analytics of its own, and its code logs no arguments or results. It runs on Cloudflare Workers, which sees the caller’s network address.',
     privacyLink: 'Privacy statement for the hosted server',
     support: 'Questions and problems go to GitHub Issues. Do not paste private documents there.',
     supportLink: 'Open GitHub Issues',
@@ -344,7 +344,7 @@ const es: typeof en = {
     items: [
       {
         title: 'Local por defecto',
-        description: 'El motor se ejecuta en local sin cuenta ni telemetría; el servidor MCP alojado, opcional, solo recibe el texto de cada llamada y no guarda nada. Puedes pedir ayuda al modelo de tu agente, usar Ollama en local o configurar una petición explícita a OpenAI.',
+        description: 'El motor se ejecuta en local sin cuenta ni telemetría; el servidor MCP alojado, opcional, solo recibe lo que lleva cada llamada (los argumentos de la herramienta y los metadatos que añada el cliente) y no guarda nada. Puedes pedir ayuda al modelo de tu agente, usar Ollama en local o configurar una petición explícita a OpenAI.',
         link: 'Privacidad y flujos de datos',
         href: trustDocs.privacy,
       },
@@ -417,7 +417,7 @@ const es: typeof en = {
       'No aplica nada: las propuestas vuelven al asistente y escribir un cambio es decisión tuya.',
     ],
     privacyTitle: 'Privacidad y soporte',
-    privacy: 'El servidor solo recibe los argumentos de cada llamada, responde desde memoria y no guarda nada: sin base de datos, archivos, cuentas ni analítica propia, y su código no registra argumentos ni resultados. Se ejecuta en Cloudflare Workers.',
+    privacy: 'El servidor solo recibe lo que lleva cada llamada (los argumentos de la herramienta y los metadatos que añada el cliente), responde desde memoria y no guarda nada: sin base de datos, archivos, cuentas ni analítica propia, y su código no registra argumentos ni resultados. Se ejecuta en Cloudflare Workers, que ve la dirección de red de quien llama.',
     privacyLink: 'Declaración de privacidad del servidor alojado',
     support: 'Las preguntas y los problemas van a GitHub Issues. No pegues allí documentos privados.',
     supportLink: 'Abrir GitHub Issues',

@@ -9,11 +9,11 @@ https://mcp.spectorque.dev/mcp
 - **Transport:** streamable HTTP.
 - **Authentication:** none. There is no account, API key or sign-in.
 - **Cost:** none.
-- **Data:** it receives only the arguments of each tool call, answers from memory and stores nothing. See [privacy](privacy.md#hosted-mcp-server-optional).
+- **Data:** it receives only what each call carries (the tool arguments and any metadata the client attaches), answers from memory and stores nothing. Cloudflare, which runs it, sees the caller's network address. See [privacy](privacy.md#hosted-mcp-server-optional).
 
 The hosted server is optional. Everything else in SpecTorque (the CLI, the workbench, the editor extensions, the agent plugins and the local `spectorque` MCP server over stdio) runs on your machine and never contacts it.
 
-**Resumen en español.** SpecTorque ofrece un servidor MCP público y de solo lectura en `https://mcp.spectorque.dev/mcp`, sin cuenta ni autenticación. Añádelo como conector personalizado en Claude, o como servidor MCP remoto en ChatGPT u otro cliente, y pide al asistente que revise los documentos que pegues. Solo recibe el texto de cada llamada y no guarda nada. Las peticiones tienen un límite de 32 KB; la exploración de un árbol de trabajo, git y las vistas de impacto siguen siendo locales. Soporte: [GitHub Issues](https://github.com/jayanez/spec-torque/issues).
+**Resumen en español.** SpecTorque ofrece un servidor MCP público y de solo lectura en `https://mcp.spectorque.dev/mcp`, sin cuenta ni autenticación. Añádelo como conector personalizado en Claude, o como servidor MCP remoto en ChatGPT u otro cliente, y pide al asistente que revise los documentos que pegues. Solo recibe lo que lleva cada llamada (los argumentos y los metadatos que añada el cliente) y no guarda nada. Las peticiones tienen un límite de 32 KB; la exploración de un árbol de trabajo, git y las vistas de impacto siguen siendo locales. Soporte: [GitHub Issues](https://github.com/jayanez/spec-torque/issues).
 
 ## Connect
 
@@ -70,7 +70,7 @@ Also: "Draft a spec, plan and tasks for a room booking feature, and ask me about
 
 ## Limits
 
-- **No work tree and no git.** The server sees only the text sent in each call. Discovering specifications in a repository, comparing against a git revision, and the impact and changed-since views of status need the [local installation](../README.md#install).
+- **No work tree and no git.** The server sees only what each call carries, not your files. Discovering specifications in a repository, comparing against a git revision, and the impact and changed-since views of status need the [local installation](../README.md#install).
 - **32 KB per request.** Larger requests are refused with a message. Both document sets of `verify_changes` count toward the same limit. Analyze one feature at a time, or use the local tools for larger sets.
 - **Rate limit.** At most 10 requests per 10 seconds from one network address. Verified assistants that call from their own servers are exempt.
 - **Stateless.** Each request is answered on its own. There are no sessions, and stream subscriptions (`subscriptions/listen`) are refused.
