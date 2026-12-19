@@ -86,7 +86,9 @@ One row per directory and version. A cell holds the date and the result, `Not ob
 | Directory | Version | Artifact (file, SHA-256) | Ref / commit | Prepared | Verified | Submitted | Validation / review | Published | Evidence |
 |---|---|---|---|---|---|---|---|---|---|
 | Anthropic plugin directory | 0.5.1 | — | — | Not observed | Not observed | Not observed | Not observed | Not observed | Not submitted: 0.5.1 fails the current verifier; the first Anthropic version is 0.5.2 |
+| Anthropic plugin directory | 0.5.4 | `spectorque-claude-0.5.4.zip` `83243f0bba3f474c2e1aa3508bb3321dde3460b82f1484123991ac610e76409e` | `claude-plugin/v0.5.4` @ `6854b3817f4e` | 2026-12-19 created | 2026-12-19 passed | — | — | — | — |
 | OpenAI plugin directory | 0.5.1 | `spectorque-codex-skills-0.5.1.zip` `7f0eec9c966ca89fd9c954cfba20c6f53cf945ae88f84cce970238206c11ce23` | — | 2026-12-17 downloaded | 2026-12-17 passed | 2026-12-18 refused at upload | Not reached | Not published | Verified by hand from a `develop` checkout, not from tag v0.5.1. The portal refused the upload: "Skills-only plugins are not accepted". Ready to resubmit from 0.5.4, whose ZIP declares the hosted MCP server |
+| OpenAI plugin directory | 0.5.4 | `spectorque-codex-skills-0.5.4.zip` `9eab598da85aa7c62be80a42412238e547f642ca038abbdb184ec36bc4865c9c` | — | 2026-12-19 downloaded | 2026-12-19 passed | — | — | — | — |
 | OpenCode ecosystem | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |
 | Awesome OpenCode | 0.5.1 | — | — | — | — | Not observed | 2026-12-16: 2 of 25 stars required | Not observed | — |
 | opencode.cafe | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |
