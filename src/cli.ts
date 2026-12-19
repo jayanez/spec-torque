@@ -84,7 +84,7 @@ async function main() {
         : { ...request, provider: 'jira-cloud', criteriaField: criteriaField! },
       mapping, local, external, base, accountId, values['select-operation'], values.recover);
       console.log(snapshotJson(result ?? { outcome: 'declined' }, 2));
-      if (result?.operations.some(operation => operation.outcome !== 'verified')) process.exitCode = 2;
+      if (result && !result.complete) process.exitCode = 2;
       return;
     }
     if (accountId && base) {

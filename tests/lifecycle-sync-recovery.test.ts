@@ -24,6 +24,21 @@ test('recovery independently reads a pending effect and never executes unstarted
   assert.match(await readFile(path, 'utf8'), /verified/);
   assert.equal((await recoverSyncBatch(directory, plan, undefined, async () => false))
     .operations[0].outcome, 'uncertain');
+  assert.equal(result.complete, false);
+});
+
+test('a journal with no started operations is incomplete', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'spectorque-recovery-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const plan = await sealSyncPlan({ operations: [{ id: 'a', dependencies: [] }] });
+  const batch = await selectSyncBatch(plan);
+  await writeFile(join(directory, batch.digest + '.jsonl'),
+    JSON.stringify({ schemaVersion: '1.0', batchDigest: batch.digest }) + '\n', { mode: 0o600 });
+  const result = await recoverSyncBatch(directory, plan, undefined, async () => {
+    assert.fail('No operation has started.');
+  });
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.operations, []);
 });
 
 test('recovery refuses a truncated journal before reading any provider', async t => {
