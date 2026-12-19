@@ -169,6 +169,9 @@ Las escrituras locales híbridas necesitan rutas, fragmentos y hashes del archiv
 completo explícitos. Cada lote admite un campo local por archivo. La recuperación
 contrasta el reemplazo aprobado con el hash del archivo original completo y con
 el hash del resultado registrado. Los recibos antiguos sin ese hash quedan inciertos.
+Las escrituras requieren POSIX y Python 3; en Windows la capacidad es desconocida.
+Otros editores no respetan el bloqueo: ciérralos antes de escribir.
+Consulta los [límites de escritura local](lifecycle-local-writes.es.md).
 
 Consulta la [cobertura y límites de los proveedores](lifecycle-provider-feasibility.md)
 y la [reconciliación de campos](planning.md#reconcile-mapped-lifecycle-fields).
