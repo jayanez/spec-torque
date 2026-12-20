@@ -85,6 +85,8 @@ done
 spectorque lifecycle-round-trip raise baseline.json "$story_keys" raise
 ```
 
+La preparación exige el texto del ejemplo de reservas en inglés o español, incluida la prohibición de cobro. El plazo debe aparecer en un fragmento de texto continuo. Las capturas exportadas de Jira requieren historial completo y un máximo de 98 entradas para reservar dos de las 100 admitidas. Antes de ofrecer una escritura directa, Azure debe devolver el HTML exacto en la validación del parche.
+
 El comando conserva la línea base y crea una captura híbrida deseada y un perfil
 de campos en un directorio nuevo. Cambia exactamente un valor de 30 a 60 minutos
 en cada historia. La inspección y la preparación offline leen archivos locales.

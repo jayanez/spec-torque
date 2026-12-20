@@ -84,6 +84,8 @@ done
 spectorque lifecycle-round-trip raise baseline.json "$story_keys" raise
 ```
 
+Preparation requires the English or Spanish booking example, including the billing prohibition. The duration must appear as one contiguous text fragment. Exported Jira captures require complete history with at most 98 entries to leave two of the 100 slots for the change and restoration. Azure must return the exact proposed HTML during patch validation before a direct write is offered.
+
 The helper preserves the baseline and writes a hybrid desired snapshot and field
 profile under a new directory. It changes exactly one 30-minute value per selected
 story to 60 minutes. Offline inspection and preparation make local file reads.
