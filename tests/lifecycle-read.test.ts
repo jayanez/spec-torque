@@ -90,6 +90,7 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
   let revision = 7;
   let effectiveActor = actor;
+  let authorized = true;
   let editor: string | undefined = actor;
   let effectiveArea: string = azure.area;
   let criteria = '<p>30 minutes</p>';
@@ -97,7 +98,8 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   const patches: boolean[] = [];
   const fetcher: typeof fetch = async (input, options) => {
     const url = new URL(String(input));
-    if (url.pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: effectiveActor } });
+    if (url.pathname.endsWith('/connectionData')) return authorized
+      ? Response.json({ authenticatedUser: { id: effectiveActor } }) : new Response('private response', { status: 401 });
     if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
     if (options?.method === 'PATCH') {
       assert.equal(url.pathname, '/sandbox/' + projectId + '/_apis/wit/workitems/4');
@@ -138,6 +140,10 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   assert.equal(await provider.capability(op), 'blocked');
   preview = op.after.original;
   assert.equal(await provider.capability(op), 'direct');
+  authorized = false;
+  await assert.rejects(provider.apply(op), /^Error: Lifecycle provider returned HTTP 401\.$/);
+  assert.deepEqual(patches, [true, true, true]);
+  authorized = true;
   assert.equal(await provider.verify(op), false);
   await provider.apply(op);
   // A concurrent edit by this account can match even when our PATCH failed.
@@ -160,6 +166,7 @@ test('Jira requires edit metadata and independently reads the manually changed f
     content: [{ type: 'text', text }] }] });
   let text = '30 minutes';
   let editable = false;
+  let authorized = true;
   let historyActor = 'account-7';
   let extraChange = false;
   let sameTimestamp = false;
@@ -180,7 +187,8 @@ test('Jira requires edit metadata and independently reads the manually changed f
       ...(extraChange ? [{ id: 'old', created: sameTimestamp ? '2026-12-17T10:00:00.000+0000' : '2026-12-17T10:00:30.000+0000', author: { accountId: 'other' }, items: [{ fieldId: jira.criteriaField }] }] : []),
       { id: 'new', created: '2026-12-17T10:01:00.000+0000', author: { accountId: historyActor }, items: [{ fieldId: jira.criteriaField }] },
     ] });
-    if (url.pathname.endsWith('/myself')) return Response.json({ accountId: 'account-7' });
+    if (url.pathname.endsWith('/myself')) return authorized
+      ? Response.json({ accountId: 'account-7' }) : new Response('private response', { status: 401 });
     if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
     if (url.pathname.endsWith('/123/editmeta')) return Response.json({
       fields: editable ? { customfield_10042: { operations: ['set'] } } : {},
@@ -211,6 +219,9 @@ test('Jira requires edit metadata and independently reads the manually changed f
   assert.deepEqual(op.before.historyIds, ['baseline']);
   text = '60 minutes';
   assert.equal(await provider.verify(op), true);
+  authorized = false;
+  await assert.rejects(provider.verify(op), /^Error: Lifecycle provider returned HTTP 401\.$/);
+  authorized = true;
   const { historyIds: _historyIds, ...legacyBefore } = op.before;
   assert.equal(await provider.verify({ ...op, before: legacyBefore }), false);
   assert.equal(await provider.verify({ ...op, before: { ...op.before, historyIds: ['wrong-boundary'] } }), false);

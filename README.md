@@ -105,6 +105,7 @@ Development candidates also have an [installed Lifecycle CLI journey](docs/lifec
 Azure DevOps and Jira Cloud labs, with explicit approval, independent readback
 and restoration. This journey requires the reviewed development archive; it is
 not part of the published releases.
+Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/lifecycle-demo.es.md)).
 
 ## What's new in 0.5.5
 
