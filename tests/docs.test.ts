@@ -5,8 +5,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { ENGINE_VERSION, RUBRIC_VERSION, reachableTotal } from '../src/core/analyze.js';
 import { TOOLS } from '../scripts/mcp-routes.mjs';
+import { releasedVersion } from '../scripts/versions.mjs';
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+const { version: stableVersion } = await releasedVersion();
 const markdown = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', ...readdirSync('docs').filter(f => f.endsWith('.md')).map(f => 'docs/' + f), ...readdirSync('docs/design').filter(f => f.endsWith('.md')).map(f => 'docs/design/' + f),
   'docs/assets/README.md', ...['claude', 'codex', 'opencode', 'pi', 'vscode'].map(h => `integrations/${h}/README.md`)];
 // Documents that describe the current release; qualification records are historical and exempt.
@@ -33,20 +35,20 @@ test('relative links and images in the documentation resolve', () => {
   assert.deepEqual(broken, []);
 });
 
-test('current install documentation names only the current product version', () => {
+test('published install examples name only the latest dated release', () => {
   const stale: string[] = [];
   for (const file of CURRENT) {
     const text = readFileSync(file, 'utf8');
-    for (const m of text.matchAll(/(?:spectorque[\w-]*@|spectorque[\w-]*-)(\d+\.\d+\.\d+)/gu)) if (m[1] !== version) stale.push(`${file}: ${m[0]}`);
+    for (const m of text.matchAll(/(?:spectorque[\w-]*@|spectorque[\w-]*-)(\d+\.\d+\.\d+)/gu)) if (m[1] !== stableVersion) stale.push(`${file}: ${m[0]}`);
   }
-  assert.deepEqual(stale, [], `Expected ${version}; update the install docs (historical records belong elsewhere)`);
+  assert.deepEqual(stale, [], `Expected published version ${stableVersion}; update the install docs (historical records belong elsewhere)`);
 });
 
 test('the publication line links the current GitHub release', () => {
   for (const [file, label] of [['README.md', 'Where it is published'], ['docs/es.md', 'Dónde está publicado']]) {
     const line = readFileSync(file, 'utf8').split(/\r?\n/u).find(l => l.startsWith(`**${label}:**`));
     assert.ok(line, `${file}: publication line`);
-    assert.deepEqual([...line.matchAll(/releases\/tag\/v(\d+\.\d+\.\d+)/gu)].map(m => m[1]), [version], file);
+    assert.deepEqual([...line.matchAll(/releases\/tag\/v(\d+\.\d+\.\d+)/gu)].map(m => m[1]), [stableVersion], file);
   }
 });
 
