@@ -1,6 +1,6 @@
 # Integration logos
 
-The Integrations section shows each product's logo beside its name, to say which tool an integration is for. The "Where to find it" band and the connection page reuse the same files beside each listing: `claude.png` for the Claude directory, `codex.png` (the OpenAI mark) for ChatGPT plugins, `pi.svg` for Pi packages, `vscode.png` for the VS Code Marketplace and `modelcontextprotocol.svg` for the MCP Registry, `npm.svg` for npm and `openvsx.svg` for Open VSX. The logos are trademarks of their owners and appear here only to identify those products. The build copies these files to `assets/logos/`; SpecTorque's own icon comes from `docs/assets/brand/icon.svg`.
+The Integrations section shows each product's logo beside its name, to say which tool an integration is for. The "Where to find it" band and the connection page reuse the same files beside each listing: `claude.png` for the Claude directory, `codex.png` (the OpenAI mark) for ChatGPT plugins, `pi.svg` for Pi packages, `vscode.png` for the VS Code Marketplace, `modelcontextprotocol.svg` for the MCP Registry, `npm.svg` for npm and `openvsx.svg` for Open VSX. The logos are trademarks of their owners and appear here only to identify those products. The build copies these files to `assets/logos/`; SpecTorque's own icon comes from `docs/assets/brand/icon.svg`.
 
 | File | Product | Source |
 |---|---|---|
