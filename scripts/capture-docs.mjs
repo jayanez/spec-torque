@@ -3,6 +3,7 @@
 //   npm run package:integrations && npm run pack:hosts
 //   npm run docs:capture -- [--tools <dir>] [--only workbench,difference,planning,codex,claude,opencode,pi,vscode]
 //   npm run docs:capture -- --only workbench-video,pi-video   (listing videos; they also need ffmpeg)
+//   npm run docs:capture -- --only demo                       (hosted MCP demo video: real calls to mcp.spectorque.dev)
 //   npm run docs:capture -- --only difference                 (README "See the difference": draft and refined scores)
 //
 // The workbench and Codex viewer need only Playwright Chromium. Terminal hosts are driven in a
@@ -24,6 +25,8 @@ import { chromium } from '@playwright/test';
 import { startServer } from '../src/node/server.js';
 import { bindWorkspace } from '../src/node/scoped-review.js';
 import { writePlanningProject } from '../site/planning-project.js';
+import { runDemoCalls } from './capture-demo-calls.mjs';
+import { buildDemoPage } from './capture-demo-page.mjs';
 
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -433,6 +436,42 @@ async function encode(input, path) {
   done.push(path);
 }
 
+
+// ---------- Hosted MCP demo video: the OpenAI review test cases, called for real ----------
+// Calls https://mcp.spectorque.dev/mcp (paced under its rate limit), lays the responses out scene by
+// scene in a standalone page, records it in Chromium at 1280 × 720 and encodes MP4, WebM, a poster and an 8 s GIF.
+async function demo() {
+  const data = await runDemoCalls();
+  const { html, total } = buildDemoPage(data);
+  const dir = join(scratch, 'demo');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'index.html'), html);
+  const opened = Date.now();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir, size: { width: 1280, height: 720 } } });
+  const page = await context.newPage();
+  await page.goto('file://' + join(dir, 'index.html'));
+  await delay(1000);
+  const start = Date.now();
+  await page.evaluate(() => window.startDemo());
+  await page.waitForFunction(() => window.demoDone, null, { timeout: (total + 30) * 1000 });
+  await delay(500);
+  const lead = (Date.now() - start) / 1000;
+  const raw = await page.video().path();
+  await context.close();
+  // Trim the blank page before the demo starts; keep the scripted length.
+  const skip = ((start - opened) / 1000).toFixed(2);
+  const out = 'docs/assets/demo';
+  await mkdir(out, { recursive: true });
+  await encode(['-ss', String(skip), '-t', String(Math.min(lead, total + 0.5)), '-i', raw, '-filter_complex', '[0:v]fps=30,setsar=1,format=yuv420p[out]'], `${out}/connect.mp4`);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/connect.mp4`, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '40', '-row-mt', '1', '-an', '-map_metadata', '-1', `${out}/connect.webm`]);
+  // Poster: the analyze scene with its findings shown (title 4 s + connect 6 s + 9 s into case 1).
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '19', '-i', `${out}/connect.mp4`, '-frames:v', '1', '-q:v', '3', `${out}/connect-poster.jpg`]);
+  // README GIF: 8 s of case 1, 640 px wide, 10 fps, one shared palette.
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '11', '-t', '8', '-i', `${out}/connect.mp4`, '-vf', 'fps=10,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', `${out}/connect.gif`]);
+  await writeFile(`${out}/connect-calls.json`, JSON.stringify(data, null, 2) + '\n');
+  done.push(`${out}/connect.webm`, `${out}/connect-poster.jpg`, `${out}/connect.gif`, `${out}/connect-calls.json`);
+}
+
 // ---------- VS Code (real extension host; the test saves webview-docs.png) ----------
 async function vscode() {
   if (!process.env.VSCODE_EXECUTABLE) throw new Error('Set VSCODE_EXECUTABLE to capture VS Code.');
@@ -445,7 +484,7 @@ async function vscode() {
   done.push('docs/assets/panels/vscode.png');
 }
 
-const steps = { workbench, difference, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo };
+const steps = { workbench, difference, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo, demo };
 const failures = [];
 try {
   for (const [name, step] of Object.entries(steps)) {

@@ -45,6 +45,7 @@
     "NOTICE",
     "THIRD_PARTY_NOTICES",
     "docs",
+    "!docs/assets/demo",
     "CONSTITUTION.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
