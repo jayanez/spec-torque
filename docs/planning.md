@@ -62,3 +62,99 @@ The browser accepts up to 25,000 files in the folder selection, including ignore
 Run `node --import tsx scripts/check-planning-upstream.mjs` for pinned public examples. Add `--current` to check upstream default branches. These developer checks require network access. The weekly workflow runs both and fails when an example no longer reads as expected, which is how it reports format drift; it never repins data. It samples BMAD checkout, a Spec Kitty migration history, Spec Status supersession, OpenSpec tasks and the ZeeSpec layout. Kiro coverage uses original examples. No upstream implementation is bundled.
 
 For a voluntary pilot, use the same booking scenario in three groups. Compare the stable build with its current guide, the stable build with the improved guide, and this planning build with the improved guide. Record time to first correct finding, false blockers, unresolved items and whether the participant can locate the source. Keep synthetic runs separate. Use the existing [listing measurement log](listing-search-measurements.md) at publication and days 7, 30 and 90. Report search visibility, downloads and voluntary repeat use separately. Do not equate downloads with active users. No telemetry is collected.
+
+## Inspect an offline Lifecycle snapshot
+
+The initial Lifecycle read path accepts a versioned snapshot JSON file explicitly selected by the user. Run `spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json` for the scope, capture revision, coverage and item identities. Add `--item 10042` to see the field fragments with their original line ranges and revisions. Use `--language es` for Spanish presentation or `--json` for the same selected data as JSON. An unknown item is rejected without widening scope.
+
+In the workbench, open **Inspect a Lifecycle snapshot**, select the file and choose an item. The browser reads the file into memory. Clear the snapshot to discard it from the view. Original HTML and ADF fragments are displayed as text. Imported snapshots carry no live access or freshness guarantee and stay outside local Markdown assessment and planning. Treat snapshot files and any explicit exports as private when they contain provider data.
+
+See the [synthetic booking fixtures](../fixtures/lifecycle/README.md) for all three provider formats. See the [provider matrix](lifecycle-provider-feasibility.md) for live operation prerequisites.
+
+### Check mappings and compare revisions
+
+Pass `--profile <file>` to check a portable source profile against the selected snapshot. A profile identifies exactly one provider, project, scope and storage mode. It maps fields by item type and stable field ID. In hybrid mode technical design and planning default to local authority. Other mapped fields default to the external source. Override authority in the profile when needed. A binding can record former display keys and, in hybrid mode, a relative local path. Lookup uses the stable item ID. Ambiguous associations and omitted rows remain visible. This check parses no credentials, opens no mapped paths and establishes no provider consent.
+
+Pass `--base-snapshot <file>` to compare two captures of the same provider, origin, project, scope, mode, language and observation type. The report records observed content, revision and explicit presence changes. Omitted or unreadable data stays unknown. Potential impact follows observed dependency edges and their positions in the snapshot. A dependency link cannot establish implemented behavior. Select an exact `--item` with `--json` to include before and after original fragments for changed fields on that item.
+
+```sh
+spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json \
+  --profile fixtures/lifecycle/jira-profile.json \
+  --base-snapshot fixtures/lifecycle/jira-cloud-base.json \
+  --item 10042 --json
+```
+
+### Review wording in selected fields
+
+Add `--review-fields` with an exact `--item` and a `--profile`. The review applies the engine's line-local diagnostics to mapped requirement and acceptance criteria prose. It reports vague wording, pronoun subjects, missing identifiers and compound obligations. It keeps generated metadata outside the reviewed text and does not calculate an external EPIC score.
+
+Markdown and plain text citations use the original field line. HTML citations include the original source line range and UTF-16 offsets. ADF citations include a JSON Pointer to the relevant paragraph. Every citation records the provider field ID and its revision. Supported list and table contents are reviewed as separate prose blocks with their own locations. Code blocks and headings stay outside wording review. Unsupported or incomplete markup reduces the reported coverage.
+
+### Reconcile mapped lifecycle fields
+
+Use a hybrid source profile and three snapshots of the same provider, project and
+scope. Pass the snapshot of current local field values, the current provider
+snapshot and the last verified common snapshot. The local snapshot must use hybrid
+mode. A capture from `lifecycle-read` can serve as the provider snapshot. Values
+must use the same evidence
+format. The report compares original field values and includes the three capture
+revisions. It pairs items by stable ID even after their display keys change.
+
+```sh
+spectorque lifecycle-reconcile local.json provider.json --profile hybrid.json --base-snapshot common.json
+```
+
+For an explicit first binding, use `--first-binding` in place of
+`--base-snapshot`. Missing observations remain unknown. For a confirmed
+retirement, select the previously observed field with `--retire-item` and
+`--retire-field`. Reconciliation prints a report. A proposal destination indicates
+that an edit came from the side that does not own the field.
+
+Add `--plan-for <account-id>` to preview field updates against the common snapshot.
+The plan includes the selected account, current workspace, source and mapping
+revisions, original before and after evidence and a digest. The account identifies
+the intended reviewer context. The preview records the execution mode as unknown
+until the provider capability has been checked.
+
+Use one `--select-operation <id>` argument per operation to preview a selection
+from the plan. The selection includes its own digest and requires every
+predecessor of a selected operation.
+
+For a live acceptance-criteria update, obtain the stable actor ID with
+`lifecycle-read --account-id` and the same provider arguments. Add `--apply`,
+`--tenant`, `--project`, `--ids` and either `--area` or `--criteria-field` to the
+reconciliation plan command. The terminal shows the exact checked plan and asks
+for its batch digest. Azure validates the update and guards the write with the
+work item revision. Jira checks field editability and waits for the operator's
+manual edit. Both reread the target independently and record the outcome in
+the private Lifecycle receipt directory. For a compensation, use a fresh
+capture and approve a separate batch.
+
+Use `--recover` in place of `--apply` to independently reread the target of an
+interrupted batch. Supply the original local, provider and common captures,
+account and operation selection. Their revisions reconstruct the original batch
+digest, which must match the private receipt. Recovery reports each started
+operation's observed outcome. Unstarted successors require a fresh reviewed plan.
+
+Execution and recovery share an exclusive per-batch marker. A live executor
+therefore prevents recovery from modifying its journal concurrently. A marker
+left by a terminated process requires operator inspection of the original journal
+and confirmation that the executor has stopped before removal and recovery.
+
+Recovery reports `complete: false` until every selected operation is verified.
+A torn final journal record is preserved in a private `.torn` sidecar and the
+last complete prefix is used for independent readback. A journal without a
+complete header remains unavailable for automatic recovery.
+
+For a local destination, bind the item to a workspace Markdown path in the hybrid
+profile. The local field evidence carries the hash of the complete file and the
+first line and exact original excerpt. The reviewed update replaces that excerpt,
+preserves surrounding bytes, checks the file hash under the workspace write lock
+and independently rereads the complete result. Provider identity and field revision
+are refreshed immediately before the local effect. Before a local effect, the private receipt records the expected whole-file hash.
+Recovery after restart independently reads that file and compares the recorded
+hash. Older receipts that lack this evidence remain uncertain.
+
+Select one local field update per file in a batch. After each verified update,
+capture the file again before planning the next field, so its whole-file hash
+reflects the current content.

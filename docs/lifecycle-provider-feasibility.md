@@ -1,0 +1,80 @@
+# Lifecycle source trust and provider feasibility
+
+Documentation baseline dated 2026-12-17 for [#270–#273](https://github.com/jayanez/spec-torque/milestone/5). This matrix records expected API behavior and the evidence to collect. All live capabilities are **unknown** until observed with an authorized account in a disposable project. A documented method or successful synthetic replay does not qualify a direct write.
+
+## Source trust
+
+- A portable profile defines one provider and its proposed scope, mappings and field owners. Treat profiles, imported text, extension settings and URLs as untrusted data. A credential-free local process can inspect imported snapshots without establishing a trusted provider session.
+- Bind explicit consent to the resolved workspace, provider origin, stable project and account IDs, scope and reviewed mapping revision. Establish read and write authority separately. Opening a workspace, changing files or receiving an MCP request cannot initiate a provider refresh, sign-in or write. Revalidate effective authority on every remote operation and invalidate affected approvals on a scope, actor, origin, project or capability change.
+- Prefer provider-managed, delegated credentials. Keep access and refresh tokens in the provider's session or the OS credential store. Pass them only to the scoped client in Node. Browser and agent interfaces receive capability states and minimal selected context. Deep links must come from the trusted binding and target identity. Imported hyperlinks cannot establish a trusted destination.
+- Store private snapshots and journals in user-local storage outside the checkout, scoped by workspace, effective identity, provider origin and project. Provide explicit removal by binding. On logout, revocation or identity change, stop surfacing cached payloads to the new session and invalidate approvals. Do not remove pending receipt history before the user can reconcile or deliberately purge it. Show the data and scope before exports. Sanitize errors, logs and qualification artifacts, including provider responses and redirects. A previously exported copy remains under the user's control.
+- Require explicit selection before sharing private excerpts with a model. Keep provider payloads out of launch arguments, clipboard transfers, prompt context and screenshots by default. Application operations remain available through the bound local CLI or workbench.
+
+## Documented behavior and required observations
+
+| Operation | Azure DevOps Services | Jira Cloud | GitHub Projects v2 |
+|---|---|---|---|
+| Authenticate and scope | Delegated Entra identity scoped to organization and project. Check Area Path and Wiki permissions separately. | Bind OAuth or an authorized provider-managed session to the selected site and account. Check accessible resources and operation-specific scopes and rights. | Bind actor, Project and underlying repositories. Independently check Project and repository access. |
+| Discover and read | Use WIQL with bounded batches of up to 200 IDs. Retain revision, original HTML, relation direction and Wiki ETag. Report omitted items as incomplete coverage. | Use enhanced JQL with bounded page tokens. Bind stable issue and custom field IDs in their effective contexts. Preserve ADF structure and reread the actual issue before review. | Bound nested GraphQL pagination for items, fields and values. Distinguish Issue, DraftIssue, PullRequest, archive and redaction. Process partial errors with data. |
+| Create and edit | Read process metadata. Test revision-protected patches and Wiki If-Match, including a stale edit. A successful validation-only call is a separate observation. | Check create and edit metadata for the effective actor. Preserve untouched ADF nodes. Use assisted execution until lossless edits and conditional safety are demonstrated for each direct operation. | Model Issue creation, membership, draft conversion, fields and links as separate effects. A client mutation ID is not a concurrency or deduplication guarantee. |
+| Transition and consolidate | Discover effective states and rules. Verify closure and reopening and reread linked or consolidated Wiki/Epic content separately. | Discover valid transition IDs and screen fields. Check required resolution and its readback by stable issue ID. | Verify Project Status option and Issue state independently. Observe automation, archive effects and multi-Project membership where visible. |
+| Throttle and recover | Observe Retry-After, including on success. Reconcile a lost acknowledgement by reading the target before retry. | Observe 429 and delayed indexing. Verify by stable issue ID when known and record uncertainty when lookup cannot determine the result. | Check REST and GraphQL budgets and nested cursors. Recover an existing Issue before retrying an interrupted Project add. |
+| Restricted access | Test restricted Area Paths, custom processes and separate Boards/Wiki rights under #315. | Test issue security, scoped fields and distinct edit/transition rights under #316. Jira Free alone does not demonstrate these controls. | Test organization policies, restricted Projects and hidden repository content under #317. |
+
+Use [Microsoft Entra guidance](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/entra?view=azure-devops), the [Work Item Update contract](https://learn.microsoft.com/en-us/rest/api/azure/devops/wit/work-items/update?view=azure-devops-rest-7.1) and the [Wiki update contract](https://learn.microsoft.com/en-us/rest/api/azure/devops/wiki/pages/create-or-update?view=azure-devops-rest-7.1) for Azure DevOps. Use [Jira OAuth](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/), [Jira issue APIs](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/) and [enhanced search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) for Jira. Use [GitHub Projects automation](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects) and the [Projects GraphQL reference](https://docs.github.com/en/graphql/reference/projects) for GitHub.
+
+For each live check record provider, environment and actor aliases, effective permissions, client/API version, storage mode, source revision, action, expected and observed result, sanitized evidence, package digest and limitations. Classify the route as direct, assisted, blocked or unknown. Use separate outcome fields for pending, mismatched and verified execution. Missing permission blocks the route. An ambiguous observation leaves it unknown. Only a readback matching the approved values completes an assisted change.
+
+## Capture selected items from the CLI
+
+Run `spectorque lifecycle-read` explicitly with one tenant, one project and the IDs you
+want to read. The command prints a snapshot to standard output. Use a private
+directory if you save it. The snapshot can then be opened with `lifecycle-snapshot`.
+
+```sh
+spectorque lifecycle-read azure-devops --tenant sandbox --project Lab \
+  --area 'Lab\Booking' --ids 4,6,8 --language en
+spectorque lifecycle-read jira-cloud --tenant sandbox --project LAB \
+  --criteria-field customfield_10042 --ids LAB-1,LAB-3,LAB-5 --language en
+```
+
+For Azure DevOps, supply a delegated bearer token in `SPECTORQUE_AZURE_ACCESS_TOKEN`
+or a PAT in `AZURE_DEVOPS_PAT`. Use the token for the selected organization. For
+Jira use `SPECTORQUE_JIRA_EMAIL` and `SPECTORQUE_JIRA_API_TOKEN` from the local
+credential environment. This Jira route uses Basic authentication on the Jira site.
+Use numeric issue IDs to continue following an issue after a key change.
+Credentials and provider URLs are independent of any loaded file.
+
+The capture preserves HTML and ADF and reports incomplete coverage when requested
+records are omitted, excluded by scope or linked to an uncaptured dependency.
+Azure uses exact Area Path membership and native predecessor links. Jira uses inward Blocks links. Dependency coverage refers to functional predecessor links among the selected items. These captures do not inventory hierarchy. A parent relationship detected in the requested data leaves coverage partial. Unrecognized or missing work types are omitted from the capture, which leaves it incomplete. Azure source identity uses the tenant organization URL on visualstudio.com. Authenticated REST requests use dev.azure.com with the same tenant.
+This CLI path covers explicitly selected items. Saved queries, JQL, Wiki, OAuth
+3LO and synchronization have their own acceptance checks.
+
+## Prepare a laboratory round trip
+
+Keep the initial capture in private storage. For the booking lab, prepare the
+desired criteria from that capture with the installed CLI. The command
+requires exactly one 30-minute value per selected story and changes only that
+value. Jira uses the laboratory field `customfield_10042`.
+
+```sh
+spectorque lifecycle-round-trip raise baseline.json STLAB-1,STLAB-2 raise
+```
+
+Use the generated profile and desired snapshot with the installed CLI's
+`lifecycle-reconcile --apply` command, the baseline as both provider and common
+snapshot, and the explicit provider and account arguments. Preserve the receipt.
+Capture the provider again and verify both 60-minute criteria before preparing
+the restoration.
+
+```sh
+spectorque lifecycle-round-trip restore baseline.json STLAB-1,STLAB-2 restore observed.json
+```
+
+For Azure use the same commands with story keys `4,5`. For restoration, use the
+newly observed capture as both provider and common snapshot. This binds the
+compensating plan to its current revision. The command rejects a field that
+differs from both approved values. After applying restoration, capture the
+provider once more and compare the entire criteria fields to the baseline.
+Keep unknown and inaccessible observations pending.
