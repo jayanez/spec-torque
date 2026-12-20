@@ -1,7 +1,7 @@
 {
   "name": "spectorque",
   "displayName": "SpecTorque",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Review specs for spec-driven development (SDD) in Claude Code with a native pane, source-line evidence, status, roadmap and impact reports, three author, review and refinement skills, and eight read-only MCP tools. Analysis runs locally. The host assistant may provide optional model help.",
   "author": {
     "name": "jayanez",

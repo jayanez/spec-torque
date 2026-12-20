@@ -68,7 +68,25 @@ const HOSTED_MCP = { mcpServers: { spectorque: { url: 'https://mcp.spectorque.de
   assert.doesNotMatch(raw, /"(?:headers?|authorization|[a-z_-]*token|[a-z_-]*secret|api[_-]?key|password|env)"\s*:|\bbearer\s/iu, '.mcp.json must not carry headers, keys or secrets.');
   assert.deepEqual(JSON.parse(raw), HOSTED_MCP, '.mcp.json must declare only the spectorque server at https://mcp.spectorque.dev/mcp with auth type none.');
 }
-assert.ok(!openai.review?.test_credentials && !openai.review?.reviewer_instructions, 'Reviewer credentials stay out of the package.');
+for (const field of ['test_credentials', 'reviewer_instructions']) assert.ok(!(field in (openai.review ?? {})), `The ZIP must not carry review.${field}: OpenAI rejects it in ZIP metadata.`);
+// Review cases (https://developers.openai.com/plugins/deploy/submission, read on 2026-12-20): initial MCP review needs
+// exactly five positive and three negative cases. demo_recording_url may be absent: the owner enters it in the portal.
+{
+  const HOSTED_TOOLS = new Set(JSON.parse(await readFile(new URL('../tests/fixtures/remote/tools-list.json', import.meta.url), 'utf8')).tools.map(tool => tool.name));
+  const filled = value => typeof value === 'string' && value.trim().length > 0;
+  const cases = openai.review?.test_cases ?? {};
+  assert.ok(Array.isArray(cases.positive) && cases.positive.length === 5, 'review.test_cases.positive: exactly 5 cases.');
+  assert.ok(Array.isArray(cases.negative) && cases.negative.length === 3, 'review.test_cases.negative: exactly 3 cases.');
+  cases.positive.forEach((item, at) => {
+    for (const field of ['description', 'prompt', 'tools_triggered', 'expected_behavior']) assert.ok(filled(item?.[field]), `review.test_cases.positive[${at}].${field} is required.`);
+    assert.ok(item.description.length <= 4000, `review.test_cases.positive[${at}].description: at most 4000 characters.`);
+    const tools = item.tools_triggered.split(',').map(name => name.trim());
+    assert.ok(tools.every(name => HOSTED_TOOLS.has(name)), `review.test_cases.positive[${at}].tools_triggered must name only hosted tools: ${[...HOSTED_TOOLS].join(', ')}.`);
+  });
+  cases.negative.forEach((item, at) => { for (const field of ['description', 'prompt']) assert.ok(filled(item?.[field]), `review.test_cases.negative[${at}].${field} is required.`); });
+  assert.ok(filled(openai.publication?.release_notes), 'publication.release_notes is required.');
+}
+
 assert.ok(!openai.onboardingSkill, 'The onboarding skill belongs to the full integration.');
 for (const field of ['displayName', 'shortDescription', 'longDescription', 'developerName', 'category', 'websiteURL', 'supportURL', 'privacyPolicyURL', 'brandColor', 'logo', 'composerIcon'])
   assert.ok(typeof ui?.[field] === 'string' && ui[field].trim(), 'interface.' + field);
