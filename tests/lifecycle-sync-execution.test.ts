@@ -134,3 +134,21 @@ test('persists intent before checking permission and blocks without sending if i
   const [name] = (await readdir(execution.journalDirectory)).filter(name => name.endsWith('.jsonl'));
   assert.match(await readFile(join(execution.journalDirectory, name), 'utf8'), /blocked/);
 });
+
+test('recovery distinguishes acknowledged writes from matching edits after a lost response', async t => {
+  const { recoverSyncBatch } = await import('../src/node/lifecycle-sync-recovery.js');
+  for (const received of [false, true]) {
+    const execution = await scenario(t);
+    const result = await executeSyncBatch({
+      ...execution,
+      apply: async () => { if (!received) throw new Error('no reply'); },
+      verify: async () => false,
+    });
+    assert.equal(result?.complete, false);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const recovered = await recoverSyncBatch(execution.journalDirectory, execution.plan, undefined,
+        async (_operation, _hash, acknowledged) => acknowledged);
+      assert.equal(recovered.operations[0].outcome, received ? 'verified' : 'uncertain');
+    }
+  }
+});

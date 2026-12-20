@@ -105,6 +105,8 @@ for story_id in "${story_ids[@]}"; do
 done
 ```
 
+A direct Azure update also requires a successful PATCH response. If the response or its receipt is lost, recovery still reads the field but leaves the result uncertain, even for an identical edit by the same account.
+
 Azure verification and recovery require the exact HTML at the immediately following revision and the authenticated account as its editor. Missing editor evidence leaves the result unverified.
 
 Azure validates its criteria patch and guards the write with the current work

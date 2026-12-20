@@ -135,14 +135,16 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   assert.equal(await provider.capability(op), 'direct');
   assert.equal(await provider.verify(op), false);
   await provider.apply(op);
-  assert.equal(await provider.verify(op), true);
+  // A concurrent edit by this account can match even when our PATCH failed.
+  assert.equal(await provider.verify(op, false), false);
+  assert.equal(await provider.verify(op, true), true);
   editor = '51186335-61ee-46a1-b5af-6f7a244add04';
-  assert.equal(await provider.verify(op), false);
+  assert.equal(await provider.verify(op, true), false);
   editor = undefined;
-  assert.equal(await provider.verify(op), false);
+  assert.equal(await provider.verify(op, true), false);
   editor = actor;
   revision++;
-  assert.equal(await provider.verify(op), false);
+  assert.equal(await provider.verify(op, true), false);
   assert.equal(await provider.capability(op), 'blocked');
   await assert.rejects(provider.apply(op), /source changed/);
   assert.deepEqual(patches, [true, false]);

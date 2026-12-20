@@ -356,14 +356,14 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
       return edit.success && edit.data.operations.includes('set') ? 'assisted' : 'blocked';
     },
     async apply(operation: ProviderFieldUpdate) { await patch(operation, false); },
-    async verify(operation: ProviderFieldUpdate) {
+    async verify(operation: ProviderFieldUpdate, acknowledged = false) {
       if (await identity() !== accountId) return false;
       if (!supported(operation)) return false;
       const actual = await observe(operation, isAzure ? accountId : undefined);
       if (actual?.format !== operation.after.format) return false;
       if (isAzure) {
         const before = Number(operation.before.revision.value);
-        return Number.isSafeInteger(before) && before > 0 && String(before) === operation.before.revision.value &&
+        return acknowledged && Number.isSafeInteger(before) && before > 0 && String(before) === operation.before.revision.value &&
           actual.revision.value === String(before + 1) && actual.original === operation.after.original;
       }
       if (actual.original === operation.after.original) return assistedHistoryMatches(operation, actual);

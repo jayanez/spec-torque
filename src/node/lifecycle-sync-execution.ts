@@ -39,7 +39,7 @@ interface SyncExecution<P extends ExecutablePlan> {
   apply: (operation: P['operations'][number]) => Promise<void>;
   awaitManualAction: (operation: P['operations'][number]) => Promise<void>;
   /** Read the original target independently and confirm the exact intended postcondition. */
-  verify: (operation: P['operations'][number]) => Promise<boolean>;
+  verify: (operation: P['operations'][number], acknowledged: boolean) => Promise<boolean>;
 }
 
 /** Execute a reviewed batch once. Any unresolved receipt stops the batch. */
@@ -59,9 +59,9 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
       await syncJournalDirectory(execution.journalDirectory);
       for (const [index, operation] of batch.operations.entries()) {
         // Use the sequence number in persisted evidence. Operation IDs may contain private identifiers.
-        const record = async (outcome: SyncOutcome, afterHash?: string) => {
+        const record = async (outcome: SyncOutcome, afterHash?: string, acknowledged = false) => {
           if (afterHash !== undefined && !/^[a-f0-9]{64}$/.test(afterHash)) throw new Error('Invalid local verification hash.');
-          await file.writeFile(JSON.stringify({ index, outcome, ...(afterHash ? { afterHash } : {}) }) + '\n');
+          await file.writeFile(JSON.stringify({ index, outcome, ...(acknowledged ? { acknowledged } : {}), ...(afterHash ? { afterHash } : {}) }) + '\n');
           await file.sync();
         };
         const manual = operation.mode === 'assisted';
@@ -83,9 +83,9 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
         }
         let outcome: SyncOutcome;
         try {
-          outcome = await execution.verify(operation) ? 'verified' : acknowledged ? 'unverified' : 'uncertain';
+          outcome = await execution.verify(operation, acknowledged) ? 'verified' : acknowledged ? 'unverified' : 'uncertain';
         } catch { outcome = 'uncertain'; }
-        await record(outcome);
+        await record(outcome, undefined, acknowledged && !manual);
         receipts.push({ operationId: operation.id, outcome });
         if (outcome !== 'verified') break;
       }
