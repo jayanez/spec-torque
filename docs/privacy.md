@@ -6,6 +6,12 @@ Local discovery stays inside the current git work tree, or under the explicitly 
 
 Public GitHub import makes explicit unauthenticated requests to api.github.com, resolves a commit and downloads bounded text blobs. It does not execute repository code, install dependencies or use your GitHub credentials. Private repositories are outside this import flow.
 
+The explicit `lifecycle-read` CLI command reads selected work items or issues from
+`dev.azure.com` or the selected `<tenant>.atlassian.net` site. It uses the local
+credential environment and rejects HTTP redirects. The snapshot is written to
+standard output and can contain private text. This command makes no provider
+edits and is unavailable through MCP. See the [provider capture instructions](lifecycle-provider-feasibility.md#capture-selected-items-from-the-cli).
+
 Optional provider rewriting sends the selected source line and bounded supplied context to the chosen endpoint. Ollama uses loopback port 11434; OpenAI uses api.openai.com and the key supplied in that session. Keys are held in browser memory, passed only to the local server and never intentionally logged or saved. Host-model mode exports a prompt for the host; the host's own privacy settings govern processing. No provider is contacted until explicitly requested.
 
 The public directory skills use the host assistant to process the text the user supplies. The host’s data controls apply. The skills contain instructions and listing assets, without the SpecTorque engine or analytics code. From 0.5.4 the OpenAI plugin directory package also declares the hosted MCP server below: when the assistant calls one of its tools, the documents in that call go to `mcp.spectorque.dev`, as the [hosted section](#hosted-mcp-server-optional) describes; its [terms of use](terms.md) apply.

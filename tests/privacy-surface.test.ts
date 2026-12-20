@@ -7,12 +7,13 @@ import { CHILD_PROCESS, NETWORK } from '../scripts/network-patterns.mjs';
 // The documented outbound surface (integrations/claude/README.md, docs/privacy.md). Adding a module or a host here is a privacy change.
 const DOCUMENTED = [
   'src/node/github.ts',   // public GitHub import, no credentials
+  'src/node/lifecycle-read.ts', // explicit authenticated Lifecycle CLI capture
   'src/node/provider.ts', // optional rewrite, through an injected `fetcher` that defaults to `fetch`
   'src/web/api.ts',       // the workbench page calling its own loopback server
 ];
 // src/node/server.ts imports node:http to listen on 127.0.0.1: a listener, never a client.
 const LISTENER = 'src/node/server.ts';
-const HOSTS = ['127.0.0.1:11434', 'api.github.com', 'api.openai.com'];
+const HOSTS = ['127.0.0.1:11434', 'api.github.com', 'api.openai.com', 'dev.azure.com'];
 const PANE = 'integrations/claude/hooks/register.js';
 
 const sources = async () => (await readdir('src', { recursive: true })).filter(file => /\.[cm]?[jt]sx?$/u.test(file) && !/\.test\./u.test(file)).map(file => join('src', file).split('\\').join('/'));

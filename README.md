@@ -100,6 +100,12 @@ node dist/cli.js serve --root fixtures/en-draft
 
 Open the printed loopback URL. Select the finding for `FR-001`, jump to its source line, and review the suggested clarification. To use your own Markdown workspace, replace `fixtures/en-draft` with its path. The [EN/ES pilot walkthrough](docs/pilot.md) ([Spanish](docs/pilot.es.md)) covers review and export step by step.
 
+Development candidates also have an [installed Lifecycle CLI journey](docs/lifecycle-sync.md)
+([español](docs/lifecycle-sync.es.md)) for acceptance-criteria synchronization in
+Azure DevOps and Jira Cloud labs, with explicit approval, independent readback
+and restoration. This journey requires the reviewed development archive; it is
+not part of the published releases.
+
 ## What's new in 0.5.5
 
 - **Review test cases for the OpenAI directory.** The OpenAI plugin directory ZIP carries five positive and three negative review cases, each with its spec text inline and the hosted tools it triggers, and its release notes, as OpenAI's portal requires. The ZIP verifier requires them and keeps reviewer credentials out of the package.

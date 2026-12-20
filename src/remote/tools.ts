@@ -2,7 +2,15 @@
 // nothing is read from a work tree, nothing is written, and nothing is logged. Imports src/core and zod only, never src/node.
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { analyze, byCodePoint, compareChanges, createProposal, draftArtifacts, isPlanningFile, isSpecCandidate, markdownReport, PLANNING_VIEWS, planningFor, refinementPrompt, type ChangeReport } from '../core.js';
+import { analyze } from '../core/analyze.js';
+import { byCodePoint, isSpecCandidate } from '../core/artifacts.js';
+import { draftArtifacts } from '../core/builder.js';
+import { compareChanges } from '../core/changes.js';
+import { isPlanningFile } from '../core/planning.js';
+import { planningFor } from '../core/planning-native.js';
+import { createProposal, refinementPrompt } from '../core/refine.js';
+import { markdownReport } from '../core/report.js';
+import { PLANNING_VIEWS, type ChangeReport } from '../core/types.js';
 import { builderAnswersSchema, parseSet, setSchema } from '../tool-schemas.js';
 import { PRODUCT_VERSION } from '../version.js';
 

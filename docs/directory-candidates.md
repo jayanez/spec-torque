@@ -86,8 +86,14 @@ One row per directory and version. A cell holds the date and the result, `Not ob
 | Directory | Version | Artifact (file, SHA-256) | Ref / commit | Prepared | Verified | Submitted | Validation / review | Published | Evidence |
 |---|---|---|---|---|---|---|---|---|---|
 | Anthropic plugin directory | 0.5.1 | — | — | Not observed | Not observed | Not observed | Not observed | Not observed | Not submitted: 0.5.1 fails the current verifier; the first Anthropic version is 0.5.2 |
+| Anthropic plugin directory | 0.5.2 | `spectorque-claude-0.5.2.zip` `b05ab27423ee1644055a33236e8eac0f0ac270c8e4f8b874181370e468d59976` | `claude-plugin/v0.5.2` @ `2dd936a7f402` | 2026-12-19 created | 2026-12-19 passed | — | — | — | — |
+| Anthropic plugin directory | 0.5.3 | `spectorque-claude-0.5.3.zip` `7a7158fd7002f9ae59c51989cf2c44c5d57f7ea69fb06602a7de2b89753764ed` | `claude-plugin/v0.5.3` @ `fc3bb225dff8` | 2026-12-19 created | 2026-12-19 passed | — | — | — | — |
+| Anthropic plugin directory | 0.5.4 | `spectorque-claude-0.5.4.zip` `83243f0bba3f474c2e1aa3508bb3321dde3460b82f1484123991ac610e76409e` | `claude-plugin/v0.5.4` @ `6854b3817f4e` | 2026-12-19 created | 2026-12-19 passed | — | — | — | — |
 | Anthropic plugin directory | 0.5.5 | `spectorque-claude-0.5.5.zip` `9eca7ce11f01142b52cbd53427924ddc24afff7b8cda2b63db301d1c3717cb82` | `claude-plugin/v0.5.5` @ `0d5fbdf4cfe4` | 2026-12-20 created | 2026-12-20 passed | — | — | — | — |
 | OpenAI plugin directory | 0.5.1 | `spectorque-codex-skills-0.5.1.zip` `7f0eec9c966ca89fd9c954cfba20c6f53cf945ae88f84cce970238206c11ce23` | — | 2026-12-17 downloaded | 2026-12-17 passed | 2026-12-18 refused at upload | Not reached | Not published | Verified by hand from a `develop` checkout, not from tag v0.5.1. The portal refused the upload: "Skills-only plugins are not accepted". Ready to resubmit from 0.5.4, whose ZIP declares the hosted MCP server |
+| OpenAI plugin directory | 0.5.2 | `spectorque-codex-skills-0.5.2.zip` `c7f9c9c4861d86ea9554be32f13a8d74b485624aed58c76f7c61398aefdce97c` | — | 2026-12-19 downloaded | 2026-12-19 passed | — | — | — | — |
+| OpenAI plugin directory | 0.5.3 | `spectorque-codex-skills-0.5.3.zip` `e2c2300d9c282de2832e8c98f60a9445c3a4f728ca88e6591c0f10749b13a1f0` | — | 2026-12-19 downloaded | 2026-12-19 passed | — | — | — | — |
+| OpenAI plugin directory | 0.5.4 | `spectorque-codex-skills-0.5.4.zip` `9eab598da85aa7c62be80a42412238e547f642ca038abbdb184ec36bc4865c9c` | — | 2026-12-19 downloaded | 2026-12-19 passed | — | — | — | — |
 | OpenAI plugin directory | 0.5.5 | `spectorque-codex-skills-0.5.5.zip` `d79bdc1bb2402298ccbd7f83e4ff5ff4f02da8b851989a3aa34a24d57581f5bf` | — | 2026-12-20 downloaded | 2026-12-20 passed | — | — | — | — |
 | OpenCode ecosystem | 0.5.1 | — | — | — | — | Not observed | Not observed | Not observed | — |
 | Awesome OpenCode | 0.5.1 | — | — | — | — | Not observed | 2026-12-16: 2 of 25 stars required | Not observed | — |
