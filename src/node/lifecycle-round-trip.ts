@@ -1,8 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { lifecycleTextBlocks } from '../core/lifecycle-text.js';
 import { contentHash } from '../core/artifacts.js';
-import { snapshotJson, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { snapshotJson, type SourceEvidenceV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
 import { requireMatchingSource, type SourceProfileV1 } from '../core/lifecycle-profile.js';
 import { readSourceSnapshot } from './lifecycle-snapshot.js';
 
@@ -11,6 +12,26 @@ const criteriaFields = {
   'azure-devops': 'Microsoft.VSTS.Common.AcceptanceCriteria',
   'jira-cloud': 'customfield_10042',
 } as const;
+
+function bookingText(evidence: SourceEvidenceV1) {
+  const { blocks, partial } = lifecycleTextBlocks(evidence);
+  if (partial) throw new Error('Cannot inspect the complete booking criteria.');
+  return blocks.map(block => block.text).join(' ').replace(/\s+/gu, ' ').trim();
+}
+
+function raisedCriteria(evidence: SourceEvidenceV1) {
+  const text = bookingText(evidence);
+  const english = 'FR-001: The system MUST hold a booking for 30 minutes. The system MUST NOT charge an expired booking.';
+  const spanish = 'RF-001: El sistema DEBE mantener una reserva durante 30 minutos. El sistema NO DEBE cobrar una reserva caducada.';
+  if (text !== english && text !== spanish) throw new Error('Expected the English or Spanish lab booking criteria.');
+  const duration = text === english ? '30 minutes' : '30 minutos';
+  const original = evidence.original;
+  const changed = original.replace(duration, duration.replace('30', '60'));
+  if (original.split(duration).length !== 2 || bookingText({ ...evidence, original: changed }) !== text.replace('30', '60')) {
+    throw new Error('Cannot isolate the duration in the booking criteria.');
+  }
+  return changed;
+}
 
 export async function makeRoundTrip(baseline: Capture, keys: string[], captured?: Capture) {
   const { provider } = baseline.source;
@@ -33,11 +54,11 @@ export async function makeRoundTrip(baseline: Capture, keys: string[], captured?
       throw new Error('A selected story lacks an observed acceptance-criteria field.');
     }
     const original = criterion.evidence.original;
-    const tokens = [...original.matchAll(/\b30 (?:minutes|minutos)\b/g)];
-    if (tokens.length !== 1 || /\b60 (?:minutes|minutos)\b/.test(original)) {
-      throw new Error('Expected exactly one 30-minute criterion in each selected baseline.');
+    const changed = raisedCriteria(criterion.evidence);
+    if (!captured && provider === 'jira-cloud' && baseline.origin === 'export' &&
+        (!criterion.evidence.historyIds || criterion.evidence.historyIds.length > 98)) {
+      throw new Error('Jira history must have room for both the update and its restoration.');
     }
-    const changed = original.replace(/\b30 (?=minutes\b|minutos\b)/, '60 ');
     if (captured) {
       const current = captured.items.find(entry => entry.id === item.id)?.fields.find(field => field.id === fieldId);
       if (current?.coverage !== 'observed' || current.evidence.format !== format) {

@@ -13,6 +13,25 @@ for (const provider of ['azure-devops', 'jira-cloud']) {
       const baseline = parseSourceSnapshot(snapshotJson(fixture).replace(/60 (minutes|minutos)/g, '30 $1')
         .replaceAll('customfield_10032', 'customfield_10042'));
       const story = baseline.items.find(item => item.id === id)!;
+      const criteria = story.fields.find(field => field.coverage === 'observed' && field.evidence.format === (provider === 'azure-devops' ? 'html' : 'adf-json'));
+      assert.ok(criteria?.coverage === 'observed');
+      const original = criteria.evidence.original;
+      const duration = language === 'en' ? '30 minutes' : '30 minutos';
+      const other = original.replace(duration, '45');
+      const metadata = provider === 'azure-devops' ? '<div title="' + duration + '">' + other + '</div>'
+        : JSON.stringify({ ...JSON.parse(other), attrs: { label: duration } });
+      for (const invalid of [metadata, original.replace('30 ', '1.30 '),
+        original.replace('MUST NOT', 'MUST').replace('NO DEBE', 'DEBE')]) {
+        criteria.evidence.original = invalid;
+        await assert.rejects(makeRoundTrip(baseline, [story.key!]), /booking criteria/);
+      }
+      criteria.evidence.original = original;
+      if (provider === 'jira-cloud') {
+        baseline.origin = 'export';
+        criteria.evidence.historyIds = Array.from({ length: 99 }, (_, index) => String(index));
+        await assert.rejects(makeRoundTrip(baseline, [story.key!]), /history/);
+        criteria.evidence.historyIds.pop();
+      }
       const raised = await makeRoundTrip(baseline, [story.key!]);
       const guarded = await planFieldUpdates(raised.profile, raised.desired, baseline, baseline,
         { workspace: '/lab', accountId: 'operator' });
@@ -30,6 +49,7 @@ for (const provider of ['azure-devops', 'jira-cloud']) {
       const field = after.items.find(item => item.id === id)!.fields.find(entry => entry.id === op.target.fieldId)!;
       assert.ok(field.coverage === 'observed');
       field.evidence = { ...op.after, revision: { kind: 'provider', value: 'next' } };
+      if (provider === 'jira-cloud') field.evidence.historyIds = [...criteria.evidence.historyIds!, '99'];
       const restore = await makeRoundTrip(baseline, [story.key!], after);
       const recovery = (await planFieldUpdates(restore.profile, restore.desired, after, after,
         { workspace: '/lab', accountId: 'operator' })).operations[0];

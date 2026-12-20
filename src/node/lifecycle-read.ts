@@ -309,9 +309,11 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
       { op: 'test', path: '/rev', value: revision },
       { op: 'replace', path: '/fields/' + azureCriteria, value: operation.after.original },
     ], true);
-    if (z.object({ id: z.number() }).safeParse(result).data?.id !== Number(operation.target.itemId)) {
+    const response = z.object({ id: z.number(), fields: fieldsObject.optional() }).safeParse(result);
+    if (!response.success || response.data.id !== Number(operation.target.itemId)) {
       throw new Error('Azure did not return the expected work item identity.');
     }
+    return response.data.fields?.[azureCriteria];
   }
 
   async function assistedHistoryMatches(operation: ProviderFieldUpdate, actual: SourceEvidenceV1) {
@@ -345,8 +347,9 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
           current.revision.kind !== operation.before.revision.kind ||
           current.revision.value !== operation.before.revision.value) return 'blocked';
       if (isAzure) {
-        await patch(operation, true);
-        return 'direct';
+        const preview = await patch(operation, true);
+        if (typeof preview !== 'string') return 'unknown';
+        return preview === operation.after.original ? 'direct' : 'blocked';
       }
       if (!operation.before.historyIds || operation.before.historyIds.length >= 100 || !current.historyIds ||
           !isDeepStrictEqual(operation.before.historyIds, current.historyIds)) return 'unknown';

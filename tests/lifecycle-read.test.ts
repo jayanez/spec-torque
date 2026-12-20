@@ -93,6 +93,7 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   let editor: string | undefined = actor;
   let effectiveArea: string = azure.area;
   let criteria = '<p>30 minutes</p>';
+  let preview: string | undefined;
   const patches: boolean[] = [];
   const fetcher: typeof fetch = async (input, options) => {
     const url = new URL(String(input));
@@ -107,7 +108,7 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
       const validate = url.searchParams.get('validateOnly') === 'true';
       patches.push(validate);
       if (!validate) { criteria = edit.value; revision++; }
-      return Response.json({ id: 4 });
+      return Response.json({ id: 4, fields: { [criteriaField]: validate ? preview : criteria } });
     }
     return Response.json({ value: [{ id: 4, rev: revision, fields: {
       'System.TeamProject': 'Lab', 'System.AreaPath': effectiveArea, 'System.ChangedBy': { id: editor }, 'System.WorkItemType': 'User Story',
@@ -132,6 +133,10 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   await assert.rejects(provider.apply(op), /source changed/);
   effectiveArea = azure.area;
   assert.deepEqual(patches, []);
+  assert.equal(await provider.capability(op), 'unknown');
+  preview = '<p>60 minutes with extra content</p>';
+  assert.equal(await provider.capability(op), 'blocked');
+  preview = op.after.original;
   assert.equal(await provider.capability(op), 'direct');
   assert.equal(await provider.verify(op), false);
   await provider.apply(op);
@@ -147,7 +152,7 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   assert.equal(await provider.verify(op, true), false);
   assert.equal(await provider.capability(op), 'blocked');
   await assert.rejects(provider.apply(op), /source changed/);
-  assert.deepEqual(patches, [true, false]);
+  assert.deepEqual(patches, [true, true, true, false]);
 });
 
 test('Jira requires edit metadata and independently reads the manually changed field', async () => {
