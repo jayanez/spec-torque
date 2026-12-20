@@ -105,6 +105,8 @@ for story_id in "${story_ids[@]}"; do
 done
 ```
 
+Azure verification and recovery require the exact HTML at the immediately following revision and the authenticated account as its editor. Missing editor evidence leaves the result unverified.
+
 Azure validates its criteria patch and guards the write with the current work
 item revision. Jira checks field editability and pauses for the operator's manual
 edit. After that edit, press Enter to request independent readback. A verified

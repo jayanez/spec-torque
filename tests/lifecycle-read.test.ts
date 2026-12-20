@@ -90,6 +90,7 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
   let revision = 7;
   let effectiveActor = actor;
+  let editor: string | undefined = actor;
   let effectiveArea: string = azure.area;
   let criteria = '<p>30 minutes</p>';
   const patches: boolean[] = [];
@@ -109,7 +110,7 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
       return Response.json({ id: 4 });
     }
     return Response.json({ value: [{ id: 4, rev: revision, fields: {
-      'System.TeamProject': 'Lab', 'System.AreaPath': effectiveArea, 'System.WorkItemType': 'User Story',
+      'System.TeamProject': 'Lab', 'System.AreaPath': effectiveArea, 'System.ChangedBy': { id: editor }, 'System.WorkItemType': 'User Story',
       'System.Title': 'Booking', 'System.State': 'New', [criteriaField]: criteria,
     } }] });
   };
@@ -135,6 +136,13 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   assert.equal(await provider.verify(op), false);
   await provider.apply(op);
   assert.equal(await provider.verify(op), true);
+  editor = '51186335-61ee-46a1-b5af-6f7a244add04';
+  assert.equal(await provider.verify(op), false);
+  editor = undefined;
+  assert.equal(await provider.verify(op), false);
+  editor = actor;
+  revision++;
+  assert.equal(await provider.verify(op), false);
   assert.equal(await provider.capability(op), 'blocked');
   await assert.rejects(provider.apply(op), /source changed/);
   assert.deepEqual(patches, [true, false]);
