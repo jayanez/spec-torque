@@ -30,11 +30,18 @@
     {
       "id": "codex",
       "title": "Codex plugin, skills and viewer",
-      "paths": ["integrations/codex/**", "integrations/codex-directory/**", "skills/**", ".agents/plugins/**"],
+      "paths": ["integrations/codex/**", "skills/**", ".agents/plugins/**"],
       "workflows": ["qualify-mcp-routes.yml", "qualify-windows.yml"],
       "interactive": [
         { "id": "codex-desktop", "title": "Codex Desktop `$spec-view` walkthrough, English and Spanish", "record": "qualification/installed-desktop.jsonl via scripts/qualification-owner.mjs" }
       ]
+    },
+    {
+      "id": "codex-directory",
+      "title": "OpenAI plugin directory package, gated by npm run check and the portal scan",
+      "paths": ["integrations/codex-directory/**"],
+      "workflows": [],
+      "interactive": []
     },
     {
       "id": "opencode",

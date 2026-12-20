@@ -14,7 +14,7 @@ edits and is unavailable through MCP. See the [provider capture instructions](li
 
 Optional provider rewriting sends the selected source line and bounded supplied context to the chosen endpoint. Ollama uses loopback port 11434; OpenAI uses api.openai.com and the key supplied in that session. Keys are held in browser memory, passed only to the local server and never intentionally logged or saved. Host-model mode exports a prompt for the host; the host's own privacy settings govern processing. No provider is contacted until explicitly requested.
 
-The public directory skills use the host assistant to process the text the user supplies. The host’s data controls apply. The skills bundle contains instructions and listing assets. It ships without the SpecTorque engine, an MCP server or analytics code. The OpenAI plugin that includes the hosted server is a separate package, not yet published; this bundle is unchanged by it.
+The public directory skills use the host assistant to process the text the user supplies. The host’s data controls apply. The skills contain instructions and listing assets, without the SpecTorque engine or analytics code. From 0.5.4 the OpenAI plugin directory package also declares the hosted MCP server below: when the assistant calls one of its tools, the documents in that call go to `mcp.spectorque.dev`, as the [hosted section](#hosted-mcp-server-optional) describes; its [terms of use](terms.md) apply.
 
 Imported text is untrusted data. It may contain hostile instructions. Prompts label it as source data; no model output is executed. Numbers, identifiers and normative words are mechanically checked, but semantic preservation requires review.
 

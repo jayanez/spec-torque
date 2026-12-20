@@ -186,6 +186,11 @@ Use this when `develop` holds unreleased work that must not ship yet, and a smal
 
    Then run `npm run release:prepare -- <version> --resume --date <freeze date>`. It needs a clean working tree and a reachable `v*` tag (`git fetch --tags`), checks only the branch name and the commit subject, and uses `--date` (today when omitted) only in the pull request text. It pushes the branch, which starts `release-candidate.yml` with the new version already in place, and opens the tracking issue `release: v<version>` with the same body template, including the qualification plan against the last tag, and the pull request into `main`. Its phase line says the branch was cut from `develop`; correct that line in the issue body by hand. To see the plan first: `npm run release:qualification-plan -- v<last>`.
 4. **Candidate, tag and release.** `release-candidate.yml`, `release-tag.yml`, `release.yml` and `post-release.yml` need no change: they act on the release branch, its merge into `main` and the tag, whatever the branch was cut from.
+
+The `codex-directory` surface (`integrations/codex-directory/**`, the OpenAI plugin directory ZIP built by `scripts/package-codex-skills.mjs`) also lists no workflow and no interactive row: Codex Desktop never loads this ZIP, so the Codex Desktop walkthrough says nothing about it; its gate is the package build and `verify-codex-skills-package.mjs`, run by `tests/directory-packages.test.ts` in `npm run check` and by `release-build.yml`, and then OpenAI's own scan of the hosted MCP server in the portal.
+
+Upload a directory artifact (the OpenAI plugin directory ZIP or any other listing submission) only after the release pull request has merged into `main` and `pages.yml` has deployed, so the terms and privacy URLs it names are live.
+
 5. **Forward-port.** The `main` → `develop` pull request that `post-release.yml` opens brings the patch, the version and the CHANGELOG section into `develop`. Expect conflicts where `develop` changed the same files (CHANGELOG, README "What's new", version copies); resolve them in that pull request so `develop` keeps its unreleased work on top of the released version.
 
 ## Hosted MCP server deployment

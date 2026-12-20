@@ -489,6 +489,10 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 .hosted-list { display: grid; gap: .7rem; padding-inline-start: 1.2rem; color: var(--muted); }
 .hosted-trust p { color: var(--dark-muted); margin-bottom: .7rem; }
 .hosted-more { display: flex; flex-direction: column; align-items: flex-start; gap: .7rem; }
+.terms .wrap { max-width: 52rem; }
+.terms-section { margin-top: 2rem; }
+.terms-section h2 { font-size: 1.3rem; margin-bottom: .5rem; }
+.terms .hosted-more { margin-top: 2.4rem; }
 
 @media (max-width: 735px) {
   .hosted-intro, .hosted-columns { grid-template-columns: minmax(0, 1fr); }
