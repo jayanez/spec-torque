@@ -12494,7 +12494,7 @@ async function read(root2, view, options) {
 // package.json
 var package_default = {
   name: "spectorque",
-  version: "0.5.4",
+  version: "0.5.5",
   description: "Create, inspect and refine agent-ready specifications for spec-driven development (SDD) with traceable evidence.",
   mcpName: "io.github.jayanez/spectorque",
   type: "module",
@@ -12539,6 +12539,7 @@ var package_default = {
     "NOTICE",
     "THIRD_PARTY_NOTICES",
     "docs",
+    "!docs/assets/demo",
     "CONSTITUTION.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
