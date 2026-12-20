@@ -59,7 +59,8 @@ try {
         '--base-snapshot', 'common.json', '--json');
       const field = report.items.find(item => item.id === itemId)?.fields.find(field => field.fieldId === fieldId);
       assert.equal(field?.state, 'external-change');
-      assert.equal(field.authority, 'local');      assert.equal(field.proposalTo, 'local');
+      assert.equal(field.authority, 'local');
+      assert.equal(field.proposalTo, 'local');
 
       const plan = run('lifecycle-reconcile', 'local.json', 'provider.json', '--profile', 'profile.json',
         '--base-snapshot', 'common.json', '--plan-for', 'demo-reviewer');

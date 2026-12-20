@@ -12,7 +12,7 @@ node fixtures/lifecycle/replay.mjs /path/to/installed/spectorque/dist/cli.js
 
 The six output lines cover Azure DevOps, Jira Cloud and GitHub Projects in
 English and Spanish. The replay starts each CLI invocation with a network
-guard, supplies no provider credentials and removes its temporary files.
+guard scoped to the Node process, supplies no provider credentials and removes its temporary files.
 
 1. **Inspect an external-only capture.** The booking item shows the 60-minute
    rule and its separate prohibition on charging an expired booking. Azure

@@ -12,7 +12,7 @@ node fixtures/lifecycle/replay.mjs /ruta/a/spectorque/dist/cli.js
 
 Las seis líneas de salida cubren Azure DevOps, Jira Cloud y GitHub Projects en
 inglés y español. La demostración inicia cada ejecución de la CLI con un
-bloqueo de red, prescinde de credenciales y elimina sus archivos temporales.
+bloqueo de red aplicado al proceso de Node, prescinde de credenciales y elimina sus archivos temporales.
 
 1. **Inspecciona una captura solo externa.** La historia muestra la regla de
    60 minutos y la prohibición separada de cobrar una reserva caducada. Azure
