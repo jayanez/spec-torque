@@ -106,6 +106,10 @@ for story_id in "${story_ids[@]}"; do
 done
 ```
 
+La actualización directa también requiere una respuesta satisfactoria al PATCH de Azure. Si se pierde la respuesta o su registro, la recuperación relee el campo y mantiene el resultado incierto incluso ante una edición idéntica de la misma cuenta.
+
+En Azure, la verificación y la recuperación requieren el HTML exacto en la revisión inmediatamente posterior y la cuenta autenticada como autora de la edición. Sin evidencia de autoría el resultado queda sin verificar.
+
 Azure valida el parche y condiciona la escritura a la revisión del work item.
 Jira comprueba que el campo sea editable y espera a que el operador haga el cambio
 manual. Después pulsa Enter para pedir la relectura independiente. El recibo solo

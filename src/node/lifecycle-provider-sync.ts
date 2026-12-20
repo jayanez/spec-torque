@@ -74,8 +74,8 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         provider.snapshot.source.projectId !== plan.source.projectId || provider.snapshot.scope !== plan.scope) {
       throw new Error('Recovery source does not match the reviewed plan.');
     }
-    return recoverSyncBatch(directory, plan, selection, (operation, afterHash) => operation.target.destination === 'local'
-      ? localUpdates.verifyHash(operation, afterHash) : provider.verify(operation));
+    return recoverSyncBatch(directory, plan, selection, (operation, afterHash, acknowledged) => operation.target.destination === 'local'
+      ? localUpdates.verifyHash(operation, afterHash) : provider.verify(operation, acknowledged));
   }
 
   const rl = createInterface({ input: process.stdin, output: process.stderr });
@@ -118,7 +118,7 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         process.stderr.write('Apply the approved value in Jira: ' + target + '\n');
         await rl.question('Press Enter to reread the issue: ');
       },
-      verify: operation => operation.target.destination === 'local' ? localUpdates.verify(operation) : provider.verify(operation),
+      verify: (operation, acknowledged) => operation.target.destination === 'local' ? localUpdates.verify(operation) : provider.verify(operation, acknowledged),
     });
   } finally { rl.close(); }
 }

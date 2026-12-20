@@ -99,7 +99,7 @@ function itemCoverage(fields: Field[], linksKnown: boolean): LifecycleItemV1['co
 }
 
 async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azure-devops' }>,
-  get: ReturnType<typeof transport>) {
+  get: ReturnType<typeof transport>, expectedActor?: string) {
   const org = 'https://dev.azure.com/' + request.tenant;
   const project = z.object({ id: projectGuid, name: z.string() }).safeParse(
     await get(org + '/_apis/projects/' + encodeURIComponent(request.project) + '?api-version=7.1'));
@@ -117,6 +117,10 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
       const id = String(row.id);
       if (!ids.includes(id) || items.has(id)) throw new Error('Unexpected Azure work item identity.');
       if (row.fields['System.TeamProject'] !== project.data.name || row.fields['System.AreaPath'] !== request.area) continue;
+      if (expectedActor !== undefined) {
+        const editor = z.object({ id: projectGuid }).safeParse(row.fields['System.ChangedBy']);
+        if (!editor.success || editor.data.id !== expectedActor) continue;
+      }
       const revision = String(row.rev);
       const type = row.fields['System.WorkItemType'];
       const kind = type === 'Task' ? 'task' :
@@ -213,6 +217,11 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
 /** Explicit, bounded provider observation. No network activity is initiated by offline inspection. */
 export async function readLifecycleProvider(request: LifecycleReadRequest,
   env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch) {
+  return captureProvider(request, env, fetcher);
+}
+
+async function captureProvider(request: LifecycleReadRequest, env: NodeJS.ProcessEnv,
+  fetcher: typeof fetch, expectedAzureActor?: string) {
   const jiraKey = /^[A-Z][A-Z0-9_]{0,63}-[1-9][0-9]{0,14}$/;
   if (!webLabel.safeParse(request.tenant).success || !request.project.trim() || request.project.length > 100 ||
       request.project === '.' || request.project === '..' || /[\\/%\p{Cc}\p{Cf}]/u.test(request.project) ||
@@ -225,7 +234,7 @@ export async function readLifecycleProvider(request: LifecycleReadRequest,
     throw new Error('Select a Jira custom field ID.');
   }
   const get = transport(credentials(request, env), fetcher);
-  const { projectId, items } = request.provider === 'azure-devops' ? await readAzure(request, get) : await readJira(request, get);
+  const { projectId, items } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor) : await readJira(request, get);
   // The tenant-specific Azure organization URL identifies the source. REST transport uses dev.azure.com/<tenant>.
   const origin = request.provider === 'azure-devops' ? 'https://' + request.tenant + '.visualstudio.com'
     : 'https://' + request.tenant + '.atlassian.net';
@@ -269,9 +278,9 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
   const projectId = snapshot.source.projectId;
   const selectedIds = new Set(snapshot.items.map(item => item.id));
 
-  async function observe(operation: ProviderFieldUpdate) {
+  async function observe(operation: ProviderFieldUpdate, expectedAzureActor?: string) {
     if (!selectedIds.has(operation.target.itemId)) return undefined;
-    const capture = await readLifecycleProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher);
+    const capture = await captureProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher, expectedAzureActor);
     if (capture.source.projectId !== projectId || capture.scope !== snapshot.scope) return undefined;
     const field = capture.items.find(item => item.id === operation.target.itemId)?.fields
       .find(entry => entry.id === operation.target.fieldId);
@@ -347,11 +356,17 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
       return edit.success && edit.data.operations.includes('set') ? 'assisted' : 'blocked';
     },
     async apply(operation: ProviderFieldUpdate) { await patch(operation, false); },
-    async verify(operation: ProviderFieldUpdate) {
+    async verify(operation: ProviderFieldUpdate, acknowledged = false) {
       if (await identity() !== accountId) return false;
-      const actual = await observe(operation);
+      if (!supported(operation)) return false;
+      const actual = await observe(operation, isAzure ? accountId : undefined);
       if (actual?.format !== operation.after.format) return false;
-      if (actual.original === operation.after.original) return isAzure || await assistedHistoryMatches(operation, actual);
+      if (isAzure) {
+        const before = Number(operation.before.revision.value);
+        return acknowledged && Number.isSafeInteger(before) && before > 0 && String(before) === operation.before.revision.value &&
+          actual.revision.value === String(before + 1) && actual.original === operation.after.original;
+      }
+      if (actual.original === operation.after.original) return assistedHistoryMatches(operation, actual);
       if (actual.format !== 'adf-json') return false;
       try { return isDeepStrictEqual(JSON.parse(actual.original), JSON.parse(operation.after.original)) &&
         await assistedHistoryMatches(operation, actual); }
