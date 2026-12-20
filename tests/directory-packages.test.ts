@@ -72,6 +72,20 @@ test('the public Codex ZIP passes its validator and each portal rule fails it wh
     await broken('prompts', e => manifest(e, m => { m.interface.defaultPrompt = ['a', 'b', 'c', 'd']; }), /defaultPrompt/u);
     await broken('top-level-hooks', e => manifest(e, m => { m.hooks = './hooks/hooks.json'; }), /rejects hooks/u);
     await broken('credentials', e => manifest(e, m => { m.extensions['com.openai'].review = { test_credentials: 'x' }; }), /credentials/u);
+    const review = (m: any) => m.extensions['com.openai'].review;
+    await broken('reviewer-instructions', e => manifest(e, m => { review(m).reviewer_instructions = 'Sign in as admin.'; }), /reviewer_instructions/u);
+    await broken('four-positive', e => manifest(e, m => { review(m).test_cases.positive.pop(); }), /exactly 5 cases/u);
+    await broken('six-positive', e => manifest(e, m => { review(m).test_cases.positive.push(review(m).test_cases.positive[0]); }), /exactly 5 cases/u);
+    await broken('two-negative', e => manifest(e, m => { review(m).test_cases.negative.pop(); }), /exactly 3 cases/u);
+    await broken('no-cases', e => manifest(e, m => { delete review(m).test_cases; }), /exactly 5 cases/u);
+    for (const field of ['description', 'prompt', 'tools_triggered', 'expected_behavior'])
+      await broken('positive-no-' + field, e => manifest(e, m => { delete review(m).test_cases.positive[1][field]; }), new RegExp(`positive\\[1\\]\\.${field} is required`, 'u'));
+    for (const field of ['description', 'prompt'])
+      await broken('negative-no-' + field, e => manifest(e, m => { delete review(m).test_cases.negative[2][field]; }), new RegExp(`negative\\[2\\]\\.${field} is required`, 'u'));
+    await broken('long-case-description', e => manifest(e, m => { review(m).test_cases.positive[0].description = 'x'.repeat(4001); }), /at most 4000 characters/u);
+    await broken('unknown-tool', e => manifest(e, m => { review(m).test_cases.positive[3].tools_triggered = 'refinement_context, apply_refinement'; }), /only hosted tools/u);
+    await broken('tools-array', e => manifest(e, m => { review(m).test_cases.positive[0].tools_triggered = ['analyze_specs']; }), /tools_triggered is required/u);
+    await broken('no-release-notes', e => manifest(e, m => { delete m.extensions['com.openai'].publication.release_notes; }), /release_notes/u);
     await broken('onboarding', e => manifest(e, m => { m.extensions['com.openai'].onboardingSkill = './skills/spec-review/SKILL.md'; }), /onboarding skill/u);
     await broken('no-spanish', e => manifest(e, m => { delete m.extensions['com.openai'].publication.translations['es-ES']; }), /Spanish listing text/u);
     await broken('long-prompt', e => manifest(e, m => { m.interface.defaultPrompt = ['x'.repeat(129)]; }), /defaultPrompt/u);

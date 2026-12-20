@@ -68,3 +68,33 @@ for (const terminal of document.querySelectorAll<HTMLElement>('[data-copy-comman
     }
   });
 }
+
+// "Back to where you were": when the visitor came from another page of this site, return to it (and its scroll
+// position) instead of opening the link's own address. Nothing is stored. `data-back` is the site's base path;
+// `data-back-exclude` lists paths that do not count as a place to return to (this page in either language and its
+// earlier address, which only redirects here).
+type NavigationEntries = { currentEntry?: { index: number } | null };
+for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-back]')) {
+  let previous: URL | undefined;
+  try { previous = document.referrer ? new URL(document.referrer) : undefined; } catch { previous = undefined; }
+  let excluded: string[] = [];
+  try { excluded = JSON.parse(link.dataset.backExclude ?? '[]') as string[]; } catch { excluded = []; }
+  if (!previous || previous.origin !== location.origin || !previous.pathname.startsWith(link.dataset.back ?? '/') ||
+    excluded.includes(previous.pathname) || history.length < 2) continue;
+
+  // Jumps inside this page (the section index) add history entries; step back over all of them. With the Navigation
+  // API the count is exact; without it, any jump makes the count uncertain and the link keeps its own address.
+  const navigation = (window as Window & { navigation?: NavigationEntries }).navigation;
+  const start = navigation?.currentEntry?.index;
+  let jumped = false;
+  window.addEventListener('hashchange', () => { jumped = true; });
+  link.addEventListener('click', (event) => {
+    const now = navigation?.currentEntry?.index;
+    let steps: number | undefined;
+    if (typeof start === 'number' && typeof now === 'number' && now >= start) steps = now - start + 1;
+    else if (!jumped) steps = 1;
+    if (steps === undefined) return;
+    event.preventDefault();
+    history.go(-steps);
+  });
+}
