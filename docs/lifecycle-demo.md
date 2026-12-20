@@ -1,0 +1,40 @@
+# Replay the booking example offline
+
+[Guía en español](lifecycle-demo.es.md)
+
+Use Node.js 22.20 or later and the installed development CLI from the same
+candidate as these fixtures. From the repository root or the unpacked CLI
+package, run the replay with the absolute path to the installed CLI entry point.
+
+```sh
+node fixtures/lifecycle/replay.mjs /path/to/installed/spectorque/dist/cli.js
+```
+
+The six output lines cover Azure DevOps, Jira Cloud and GitHub Projects in
+English and Spanish. The replay starts each CLI invocation with a network
+guard, supplies no provider credentials and removes its temporary files.
+
+1. **Inspect an external-only capture.** The booking item shows the 60-minute
+   rule and its separate prohibition on charging an expired booking. Azure
+   preserves the HTML, Jira preserves ADF and GitHub preserves Markdown. An
+   unknown dependency remains visible in the capture.
+2. **Compare in hybrid mode.** The replay derives a synthetic 30-minute common
+   capture and a matching current local copy. The external capture still has
+   60 minutes. The profile assigns authority for this field to the local side.
+   The report identifies an external change and proposes a local update for
+   review. Field values and profiles use stable item IDs.
+3. **Inspect the proposed batch.** The unknown predecessor blocks the update.
+   The plan has zero operations and reports `unobserved-predecessor`. This
+   demonstrates how an incomplete capture affects planning.
+
+The fixtures and replay use synthetic data. To check a live lab, follow the
+[installed CLI journey](lifecycle-sync.md). In that journey, the terminal shows
+the selected operations and their digest. Azure can write directly with a
+revision guard. Jira waits for a manual edit and verifies it by reading the
+field and history. After an interruption, supply the original inputs to
+`--recover` and review any remaining operations against a fresh capture.
+See the [capability matrix](lifecycle-provider-feasibility.md#observed-candidate-capabilities)
+for the scope of the service evidence.
+
+To inspect the same snapshots visually, open **Inspect a Lifecycle snapshot**
+in the common workbench and select a fixture. See [offline inspection](planning.md#inspect-an-offline-lifecycle-snapshot).

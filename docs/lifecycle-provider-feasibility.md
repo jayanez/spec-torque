@@ -1,6 +1,6 @@
 # Lifecycle source trust and provider feasibility
 
-Documentation baseline dated 2026-12-17 for [#270–#273](https://github.com/jayanez/spec-torque/milestone/5). This matrix records expected API behavior and the evidence to collect. All live capabilities are **unknown** until observed with an authorized account in a disposable project. A documented method or successful synthetic replay does not qualify a direct write.
+Documentation baseline dated 2026-12-17 for [#270–#273](https://github.com/jayanez/spec-torque/milestone/5). The first matrix records expected API behavior. The [observed candidate capabilities](#observed-candidate-capabilities) record the narrower service evidence. Live routes without observations remain unknown.
 
 ## Source trust
 
@@ -24,6 +24,24 @@ Documentation baseline dated 2026-12-17 for [#270–#273](https://github.com/jay
 Use [Microsoft Entra guidance](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/entra?view=azure-devops), the [Work Item Update contract](https://learn.microsoft.com/en-us/rest/api/azure/devops/wit/work-items/update?view=azure-devops-rest-7.1) and the [Wiki update contract](https://learn.microsoft.com/en-us/rest/api/azure/devops/wiki/pages/create-or-update?view=azure-devops-rest-7.1) for Azure DevOps. Use [Jira OAuth](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/), [Jira issue APIs](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/) and [enhanced search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) for Jira. Use [GitHub Projects automation](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects) and the [Projects GraphQL reference](https://docs.github.com/en/graphql/reference/projects) for GitHub.
 
 For each live check record provider, environment and actor aliases, effective permissions, client/API version, storage mode, source revision, action, expected and observed result, sanitized evidence, package digest and limitations. Classify the route as direct, assisted, blocked or unknown. Use separate outcome fields for pending, mismatched and verified execution. Missing permission blocks the route. An ambiguous observation leaves it unknown. Only a readback matching the approved values completes an assisted change.
+
+## Observed candidate capabilities
+
+On 2026-12-20, the installed technical candidate 0.5.5 at
+`6b67baec8f8d14d521e6d10969f1dbdc615fe6b6` completed the bilingual
+external-only criteria round trip in disposable labs. The CLI reread all four
+changes and restorations. The final fields matched the initial HTML and ADF.
+The table reports effective permissions for the observed routes.
+
+| Route | Mode and evidence | Effective permissions | Remaining limits |
+|---|---|---|---|
+| Azure Boards criteria | Direct, two Agile stories, exact HTML and next-revision readback | Selected project and Area Path access, permission to read and update the selected work items | Wiki, restricted identity, other processes, transitions and hybrid live execution remain unqualified |
+| Jira Cloud criteria | Assisted, two team-managed stories, exact ADF plus matching history | Site and issue access, editable custom criteria field, readable issue history, signed-in UI account | The UI save is non-atomic. Company-managed, restricted identity, transitions and hybrid live execution remain unqualified |
+| GitHub Projects | Synthetic snapshot inspection and offline reconciliation | None for the replay | Live read, write and transitions for this candidate are unavailable through the Lifecycle CLI |
+| Local hybrid destination | Synthetic local write and recovery tests on Linux with procfs | Read and write access to the selected workspace file | Native host workflows and live hybrid end-to-end operation remain unqualified |
+
+Follow the [offline demo](lifecycle-demo.md) for all three formats and the
+[installed CLI journey](lifecycle-sync.md) for the two lab routes.
 
 ## Capture selected items from the CLI
 
