@@ -1,4 +1,4 @@
-import { hostedPath, stableFiles, type SiteLanguage } from './config.js';
+import { connectPath, stableFiles, type ChannelId, type ChannelStatus, type HostGroupId, type SiteLanguage } from './config.js';
 
 const trustDocs = {
   privacy: stableFiles + 'docs/privacy.md',
@@ -13,6 +13,7 @@ const en = {
   planningLink: 'Planning',
   workflowLink: 'Workflow',
   integrationsLink: 'Integrations',
+  connectLink: 'Connect',
   docsLink: 'Docs',
   description: 'Traceable specification review for spec-driven development: findings, status, roadmap and change impact, each with the line that supports it.',
   category: 'Specification review for AI SDLC',
@@ -101,6 +102,38 @@ const en = {
     ],
     link: 'Read how the engine works',
   },
+  hostedSection: {
+    label: 'Hosted MCP server',
+    title: 'Use it from your assistant, nothing to install.',
+    intro: 'Add one URL to Claude, ChatGPT or any MCP client that accepts remote servers, paste a spec, plan or tasks, and get findings with the source line behind each one.',
+    points: [
+      { title: 'Seven read-only tools', detail: 'Review, export, draft, refine, compare and read status. None writes or calls a model.' },
+      { title: 'No account, stores nothing', detail: 'No sign-in or key. It answers from memory and keeps no copy.' },
+      { title: 'Only the text you send', detail: 'It receives what each call carries, never your files or repository.' },
+    ],
+    guide: 'Connection guide',
+    video: 'Watch the demo',
+  },
+  channels: {
+    label: 'Where to find it',
+    title: 'Get SpecTorque where you already work.',
+    intro: 'Official listings in package registries, editor marketplaces and assistant directories. Each one installs or connects the same engine.',
+    status: { published: 'Published', 'coming-soon': 'Coming soon', 'in-review': 'In review' } as Record<ChannelStatus, string>,
+    open: 'Open listing',
+    openJson: 'View registry entry (JSON)',
+    descriptions: {
+      npm: 'CLI, workbench and stdio MCP server',
+      claude: 'Connector: hosted MCP, no install',
+      chatgpt: 'Plugin: hosted MCP and three skills',
+      pi: 'Pi and ThinkRail widget',
+      vscode: 'Workbench in VS Code',
+      'open-vsx': 'Cursor, Windsurf, VSCodium',
+      'mcp-registry': 'io.github.jayanez/spectorque, stdio server',
+    } as Record<ChannelId, string>,
+    directories: 'Assistant directories',
+  },
+  breadcrumb: 'Breadcrumb',
+  back: 'Back to where you were',
   hosts: {
     label: 'Integrations',
     title: 'Fits the tools your team already uses.',
@@ -163,21 +196,50 @@ const en = {
     terminal: 'Terminal',
   },
   hosted: {
-    title: 'SpecTorque hosted MCP server',
+    title: 'Connect SpecTorque to Claude, ChatGPT and any MCP client',
     description: 'Add SpecTorque to Claude, ChatGPT or any remote MCP client: seven read-only tools that review the specs, plans and tasks you paste, with no account and nothing stored.',
-    label: 'Hosted MCP server',
-    headline: 'Review specs from your assistant, with no installation.',
+    label: 'No installation',
+    headline: 'Connect SpecTorque to Claude, ChatGPT and any MCP client',
     intro: 'Add one URL to an assistant that accepts remote MCP servers, such as Claude or ChatGPT. It can then review the specifications, plans and tasks you paste into the conversation with the same engine as the local tools.',
     urlLabel: 'Server URL',
     copyUrl: 'Copy URL',
     copiedUrl: 'URL copied',
     facts: ['Streamable HTTP', 'No authentication or account', 'Read-only', 'Stores nothing'],
-    connectTitle: 'Connect',
-    connect: [
-      { title: 'Claude', steps: ['Open Settings → Connectors and choose Add custom connector.', 'Enter the name SpecTorque and the server URL. Leave the OAuth settings empty.', 'Enable SpecTorque for a conversation from the tools menu.'] },
-      { title: 'Claude Code', steps: ['Run: claude mcp add --transport http spectorque https://mcp.spectorque.dev/mcp', 'For your work tree and git, use the local server instead.'] },
-      { title: 'ChatGPT and other clients', steps: ['In ChatGPT, turn on developer mode in the settings for apps and connectors and create a connector with the server URL and no authentication.', 'Other clients that support remote streamable-HTTP servers take the same URL with no credentials.'] },
-    ],
+    connectLabel: 'Connect',
+    connectTitle: 'Connect your client',
+    connectIntro: 'One server URL, no account. Pick your client; the recommended route comes first.',
+    clients: {
+      claude: {
+        title: 'Claude',
+        tag: { published: 'In the directory', 'coming-soon': 'Directory listing coming soon', 'in-review': 'Directory listing in review' } as Record<ChannelStatus, string>,
+        button: 'Add from the Claude directory',
+        fallbackTitle: 'Or add a custom connector',
+        steps: ['Open Customize → Connectors, select Add, then Add custom connector.', 'Enter the name SpecTorque and the server URL, then click Continue.', 'Keep the sign-in setting marked Detected, or choose No sign-in. Click Add, then Connect.', 'In a chat, turn SpecTorque on from the + button, under Connectors.'],
+        planNote: 'On Team and Enterprise plans, an Owner adds it in Organization settings → Connectors; members then connect.',
+        pending: 'When the directory listing is published, this card links to it.',
+      },
+      chatgpt: {
+        title: 'ChatGPT',
+        tag: { published: 'In ChatGPT plugins', 'coming-soon': 'Plugin coming soon', 'in-review': 'Plugin in review' } as Record<ChannelStatus, string>,
+        button: 'Add from ChatGPT plugins',
+        fallbackTitle: 'Or add it as a custom MCP server',
+        steps: ['On ChatGPT web, open Plugins, select +, then Add custom MCP server.', 'Enter the name SpecTorque and, under Connection, the server URL.', 'Set authentication to No authentication, check I understand and want to continue, then select Create as a plugin.'],
+        planNote: 'Developer mode is not needed. In Business workspaces, only admins and owners can create one.',
+        pending: 'When the plugin is published, this card links to it.',
+      },
+      claudeCode: {
+        title: 'Claude Code',
+        intro: 'Add the hosted server from the terminal:',
+        terminal: 'Terminal',
+        note: 'To review your work tree and use git, install the local plugin instead.',
+        link: 'Claude Code plugin',
+      },
+      other: {
+        title: 'Other MCP clients',
+        intro: 'Add this URL as a remote server:',
+        note: 'Any client that supports remote streamable-HTTP servers. No credentials or headers.',
+      },
+    },
     browserNote: 'Requests that carry an Origin header are refused, so MCP clients that run inside a web page cannot use the server.',
     toolsTitle: 'Seven read-only tools',
     toolsIntro: 'None of them writes, calls another service or calls a model. Each takes the document text in its arguments.',
@@ -214,6 +276,29 @@ const en = {
     localLink: 'Install SpecTorque locally',
     termsLink: 'Terms of use',
     home: 'SpecTorque home',
+    onThisPage: 'On this page',
+    index: { video: 'Demo', connect: 'Connect', tools: 'Tools', limits: 'Limits', privacy: 'Privacy', terms: 'Terms' },
+    videoTitle: 'See it answer real requests',
+    videoIntro: '{duration}, no audio: five tasks and three requests it declines, each with the real response from the hosted MCP server.',
+    videoDuration: (seconds: number) => Math.floor(seconds / 60) + ' min ' + Math.floor(seconds % 60) + ' s',
+    videoLabel: 'Demo video of the SpecTorque hosted MCP server',
+    videoFallback: 'Your browser cannot play this video.',
+    videoDownload: 'Download the MP4',
+    videoNote: 'The on-screen text is in English.',
+    transcriptTitle: 'What the video shows',
+    scenes: [
+      { at: '0:00', text: 'Title: the SpecTorque hosted MCP server, seven read-only tools and no account. Every response shown is a real call to the server.' },
+      { at: '0:04', text: 'Connect: initialize, then tools/list. All seven tools are annotated read-only.' },
+      { at: '0:10', text: 'Case 1, analyze: each finding cites its source line. Nothing is edited.' },
+      { at: '0:22', text: 'Case 2, export: the same review as a Markdown report. Nothing is written or stored.' },
+      { at: '0:30', text: 'Case 3, draft: a spec, a plan and tasks. Decisions the user did not state stay open questions.' },
+      { at: '0:42', text: 'Case 4, refine: before and after for FR-001, keeping the ID and the MUST. A preview only; nothing is applied.' },
+      { at: '0:56', text: 'Case 5, compare: FR-001 and FR-002 changed. The tool lists the changes; it does not judge them.' },
+      { at: '1:08', text: 'Out of scope: committing a change, reading the file system and booking a room. No tool is called for these requests.' },
+      { at: '1:20', text: 'Limits: 32 KB per request, stateless, nothing stored, 10 requests per 10 seconds per address.' },
+    ],
+    redirectTitle: 'This page has moved',
+    redirectBody: 'The guide to connecting SpecTorque to your assistant is now at',
   },
   terms: {
     title: 'SpecTorque terms of use',
@@ -244,6 +329,7 @@ const es: typeof en = {
   planningLink: 'Planificación',
   workflowLink: 'Flujo de trabajo',
   integrationsLink: 'Integraciones',
+  connectLink: 'Conectar',
   docsLink: 'Guía',
   description: 'Revisión trazable de especificaciones para el desarrollo guiado por especificaciones: hallazgos, estado, hoja de ruta e impacto, cada uno con su línea.',
   category: 'Revisión de especificaciones para el SDLC con IA',
@@ -332,6 +418,38 @@ const es: typeof en = {
     ],
     link: 'Lee cómo funciona el motor',
   },
+  hostedSection: {
+    label: 'Servidor MCP alojado',
+    title: 'Úsalo desde tu asistente, sin instalar nada.',
+    intro: 'Añade una URL a Claude, ChatGPT o cualquier cliente MCP que acepte servidores remotos, pega una especificación, un plan o tareas y obtén hallazgos con la línea que sustenta cada uno.',
+    points: [
+      { title: 'Siete herramientas de solo lectura', detail: 'Revisar, exportar, redactar, refinar, comparar y leer el estado. Ninguna escribe ni llama a un modelo.' },
+      { title: 'Sin cuenta y sin guardar nada', detail: 'Sin registro ni claves. Responde desde memoria y no conserva ninguna copia.' },
+      { title: 'Solo el texto que envías', detail: 'Recibe lo que lleva cada llamada, nunca tus archivos ni tu repositorio.' },
+    ],
+    guide: 'Guía de conexión',
+    video: 'Ver el vídeo',
+  },
+  channels: {
+    label: 'Dónde encontrarlo',
+    title: 'Consigue SpecTorque allí donde ya trabajas.',
+    intro: 'Listados oficiales en registros de paquetes, marketplaces de editores y directorios de asistentes. Todos instalan o conectan el mismo motor.',
+    status: { published: 'Publicado', 'coming-soon': 'Próximamente', 'in-review': 'En revisión' } as Record<ChannelStatus, string>,
+    open: 'Abrir el listado',
+    openJson: 'Ver la entrada del registro (JSON)',
+    descriptions: {
+      npm: 'CLI, banco de trabajo y servidor MCP por stdio',
+      claude: 'Conector: MCP alojado, sin instalar nada',
+      chatgpt: 'Plugin: MCP alojado y tres skills',
+      pi: 'Panel para Pi y ThinkRail',
+      vscode: 'Banco de trabajo en VS Code',
+      'open-vsx': 'Cursor, Windsurf, VSCodium',
+      'mcp-registry': 'io.github.jayanez/spectorque, servidor por stdio',
+    } as Record<ChannelId, string>,
+    directories: 'Directorios de asistentes',
+  },
+  breadcrumb: 'Ruta de navegación',
+  back: 'Volver a donde estabas',
   hosts: {
     label: 'Integraciones',
     title: 'Compatible con las herramientas de tu equipo.',
@@ -394,21 +512,50 @@ const es: typeof en = {
     terminal: 'Terminal',
   },
   hosted: {
-    title: 'Servidor MCP alojado de SpecTorque',
+    title: 'Conecta SpecTorque a Claude, ChatGPT y cualquier cliente MCP',
     description: 'Añade SpecTorque a Claude, ChatGPT o cualquier cliente MCP remoto: siete herramientas de solo lectura que revisan las especificaciones, planes y tareas que pegues, sin cuenta y sin guardar nada.',
-    label: 'Servidor MCP alojado',
-    headline: 'Revisa especificaciones desde tu asistente, sin instalar nada.',
+    label: 'Sin instalación',
+    headline: 'Conecta SpecTorque a Claude, ChatGPT y cualquier cliente MCP',
     intro: 'Añade una URL a un asistente que acepte servidores MCP remotos, como Claude o ChatGPT. Podrá revisar las especificaciones, planes y tareas que pegues en la conversación con el mismo motor que las herramientas locales.',
     urlLabel: 'URL del servidor',
     copyUrl: 'Copiar URL',
     copiedUrl: 'URL copiada',
     facts: ['HTTP con streaming', 'Sin autenticación ni cuenta', 'Solo lectura', 'No guarda nada'],
-    connectTitle: 'Conectar',
-    connect: [
-      { title: 'Claude', steps: ['Abre Settings → Connectors y elige Add custom connector.', 'Escribe el nombre SpecTorque y la URL del servidor. Deja vacía la configuración de OAuth.', 'Activa SpecTorque en una conversación desde el menú de herramientas.'] },
-      { title: 'Claude Code', steps: ['Ejecuta: claude mcp add --transport http spectorque https://mcp.spectorque.dev/mcp', 'Para tu árbol de trabajo y git, usa el servidor local.'] },
-      { title: 'ChatGPT y otros clientes', steps: ['En ChatGPT, activa el modo desarrollador en los ajustes de apps y conectores y crea un conector con la URL del servidor y sin autenticación.', 'Otros clientes que admitan servidores remotos por HTTP con streaming usan la misma URL, sin credenciales.'] },
-    ],
+    connectLabel: 'Conectar',
+    connectTitle: 'Conecta tu cliente',
+    connectIntro: 'Una URL de servidor, sin cuenta. Elige tu cliente; la vía recomendada aparece primero.',
+    clients: {
+      claude: {
+        title: 'Claude',
+        tag: { published: 'En el directorio', 'coming-soon': 'Listado del directorio próximamente', 'in-review': 'Listado del directorio en revisión' } as Record<ChannelStatus, string>,
+        button: 'Añadir desde el directorio de Claude',
+        fallbackTitle: 'O añade un conector personalizado',
+        steps: ['Abre Customize → Connectors, elige Add y después Add custom connector.', 'Escribe el nombre SpecTorque y la URL del servidor, y pulsa Continue.', 'Deja el acceso marcado como Detected o elige No sign-in. Pulsa Add y después Connect.', 'En un chat, activa SpecTorque desde el botón +, en Connectors.'],
+        planNote: 'En los planes Team y Enterprise lo añade un Owner en Organization settings → Connectors; después cada miembro se conecta.',
+        pending: 'Cuando el listado del directorio se publique, esta tarjeta enlazará a él.',
+      },
+      chatgpt: {
+        title: 'ChatGPT',
+        tag: { published: 'En los plugins de ChatGPT', 'coming-soon': 'Plugin próximamente', 'in-review': 'Plugin en revisión' } as Record<ChannelStatus, string>,
+        button: 'Añadir desde los plugins de ChatGPT',
+        fallbackTitle: 'O añádelo como servidor MCP personalizado',
+        steps: ['En ChatGPT web, abre Plugins, pulsa + y elige Add custom MCP server.', 'Escribe el nombre SpecTorque y, en Connection, la URL del servidor.', 'Elige No authentication, marca I understand and want to continue y pulsa Create as a plugin.'],
+        planNote: 'No hace falta el modo desarrollador. En los espacios Business solo pueden crearlo los administradores y propietarios.',
+        pending: 'Cuando el plugin se publique, esta tarjeta enlazará a él.',
+      },
+      claudeCode: {
+        title: 'Claude Code',
+        intro: 'Añade el servidor alojado desde la terminal:',
+        terminal: 'Terminal',
+        note: 'Para revisar tu árbol de trabajo y usar git, instala en su lugar el plugin local.',
+        link: 'Plugin para Claude Code',
+      },
+      other: {
+        title: 'Otros clientes MCP',
+        intro: 'Añade esta URL como servidor remoto:',
+        note: 'Cualquier cliente que admita servidores remotos por HTTP con streaming. Sin credenciales ni cabeceras.',
+      },
+    },
     browserNote: 'Se rechazan las peticiones con cabecera Origin, así que los clientes MCP que se ejecutan dentro de una página web no pueden usar el servidor.',
     toolsTitle: 'Siete herramientas de solo lectura',
     toolsIntro: 'Ninguna escribe, llama a otro servicio ni llama a un modelo. Cada una recibe el texto de los documentos en sus argumentos.',
@@ -445,6 +592,29 @@ const es: typeof en = {
     localLink: 'Instalar SpecTorque en local',
     termsLink: 'Condiciones de uso',
     home: 'Inicio de SpecTorque',
+    onThisPage: 'En esta página',
+    index: { video: 'Vídeo', connect: 'Conectar', tools: 'Herramientas', limits: 'Límites', privacy: 'Privacidad', terms: 'Condiciones' },
+    videoTitle: 'Míralo responder a peticiones reales',
+    videoIntro: '{duration}, sin sonido: cinco tareas y tres peticiones que rechaza, cada una con la respuesta real del servidor MCP alojado.',
+    videoDuration: (seconds: number) => Math.floor(seconds / 60) + ' min ' + Math.floor(seconds % 60) + ' s',
+    videoLabel: 'Vídeo de demostración del servidor MCP alojado de SpecTorque',
+    videoFallback: 'Tu navegador no puede reproducir este vídeo.',
+    videoDownload: 'Descargar el MP4',
+    videoNote: 'El texto en pantalla está en inglés; activa los subtítulos en español o lee la transcripción.',
+    transcriptTitle: 'Qué muestra el vídeo',
+    scenes: [
+      { at: '0:00', text: 'Título: el servidor MCP alojado de SpecTorque, siete herramientas de solo lectura y sin cuenta. Cada respuesta que aparece es una llamada real al servidor.' },
+      { at: '0:04', text: 'Conexión: initialize y después tools/list. Las siete herramientas están anotadas como de solo lectura.' },
+      { at: '0:10', text: 'Caso 1, analizar: cada hallazgo cita su línea. No se edita nada.' },
+      { at: '0:22', text: 'Caso 2, exportar: la misma revisión como informe Markdown. No se escribe ni se guarda nada.' },
+      { at: '0:30', text: 'Caso 3, redactar: una especificación, un plan y tareas. Las decisiones que el usuario no dio quedan como preguntas abiertas.' },
+      { at: '0:42', text: 'Caso 4, refinar: antes y después de FR-001, con el mismo identificador y el mismo MUST. Solo una vista previa; no se aplica nada.' },
+      { at: '0:56', text: 'Caso 5, comparar: FR-001 y FR-002 han cambiado. La herramienta enumera los cambios; no los juzga.' },
+      { at: '1:08', text: 'Fuera de alcance: confirmar un cambio, leer el sistema de archivos y reservar una sala. Ninguna herramienta se llama para estas peticiones.' },
+      { at: '1:20', text: 'Límites: 32 KB por petición, sin estado, no guarda nada, 10 peticiones cada 10 segundos por dirección.' },
+    ],
+    redirectTitle: 'Esta página se ha movido',
+    redirectBody: 'La guía para conectar SpecTorque a tu asistente está ahora en',
   },
   terms: {
     title: 'Condiciones de uso de SpecTorque',
@@ -473,10 +643,11 @@ type Localized = Record<SiteLanguage, string>;
 /** Product logos, file names in site/logos (spectorque.svg is the brand icon); site/logos/README.md records each source. */
 /** `doc` is a repository file; `href`, when set, is a page of this site in each language and replaces it. */
 type Host = { name: string | Localized; description: Localized; doc: string; href?: Localized; logos: string[] };
-type HostGroup = { label: Localized; hosts: Host[] };
+type HostGroup = { id: HostGroupId; label: Localized; hosts: Host[] };
 
 export const hostGroups: HostGroup[] = [
   {
+    id: 'local',
     label: { en: 'Local', es: 'Local' },
     hosts: [
     {
@@ -488,6 +659,7 @@ export const hostGroups: HostGroup[] = [
     ],
   },
   {
+    id: 'agents',
     label: { en: 'Coding agents', es: 'Agentes de programación' },
     hosts: [
     {
@@ -523,6 +695,7 @@ export const hostGroups: HostGroup[] = [
     ],
   },
   {
+    id: 'editors',
     label: { en: 'Editors', es: 'Editores' },
     hosts: [
     {
@@ -540,6 +713,7 @@ export const hostGroups: HostGroup[] = [
     ],
   },
   {
+    id: 'protocols',
     label: { en: 'Protocols and frameworks', es: 'Protocolos y frameworks' },
     hosts: [
     {
@@ -551,8 +725,8 @@ export const hostGroups: HostGroup[] = [
     {
       name: { en: 'Hosted MCP server', es: 'Servidor MCP alojado' },
       description: { en: 'Add https://mcp.spectorque.dev/mcp to Claude, ChatGPT or another remote client: seven read-only tools on the text you paste, no account, nothing stored.', es: 'Añade https://mcp.spectorque.dev/mcp a Claude, ChatGPT u otro cliente remoto: siete herramientas de solo lectura sobre el texto que pegues, sin cuenta y sin guardar nada.' },
-      doc: 'docs/hosted-mcp.md',
-      href: hostedPath,
+      doc: 'docs/connect.md',
+      href: connectPath,
       logos: ['modelcontextprotocol.svg'],
     },
     {

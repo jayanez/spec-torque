@@ -48,7 +48,58 @@
   },
   "extensions": {
     "com.openai": {
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Review a short booking specification for ambiguous requirements and missing acceptance evidence.",
+              "prompt": "Use SpecTorque to analyze this spec at specs/booking/spec.md and list its findings:\n\n# Room booking\n\nVisitors reserve meeting rooms.\n\nFR-001: The system MUST be fast.\nFR-002: Administrators MUST manage users, bookings, etc.\nFR-003: It MUST send notifications as needed.",
+              "tools_triggered": "analyze_specs",
+              "expected_behavior": "Calls analyze_specs with the supplied text and lists findings (for example the vague \"fast\" in FR-001 and the open-ended \"etc.\" in FR-002), each citing its source line. Nothing is edited."
+            },
+            {
+              "description": "Export the review of a booking specification as a Markdown report.",
+              "prompt": "Use SpecTorque to export a Markdown report for this spec at specs/booking/spec.md:\n\n# Room booking\n\nVisitors reserve meeting rooms.\n\nFR-001: The system MUST be fast.\nFR-002: Administrators MUST manage users, bookings, etc.\nFR-003: It MUST send notifications as needed.",
+              "tools_triggered": "export_report",
+              "expected_behavior": "Calls export_report with the supplied text and returns a Markdown report of the findings with their source lines. Nothing is written or stored."
+            },
+            {
+              "description": "Draft a specification, plan and tasks from a one-line product decision.",
+              "prompt": "Use SpecTorque to draft a spec, plan and tasks for this feature: users can book a meeting room.",
+              "tools_triggered": "create_specs",
+              "expected_behavior": "Calls create_specs and returns draft spec, plan and tasks documents; decisions the user did not state (actors, failures, privacy, success criteria) stay as open questions instead of being invented. Nothing is written to disk."
+            },
+            {
+              "description": "Propose a clearer wording for one requirement while keeping its identifier and its MUST obligation.",
+              "prompt": "Use SpecTorque to propose a clearer rewrite of FR-001 in this spec at specs/booking/spec.md. Keep the ID and the MUST:\n\n# Room booking\n\nVisitors reserve meeting rooms.\n\nFR-001: The system MUST be fast.\nFR-002: Administrators MUST manage users, bookings, etc.\nFR-003: It MUST send notifications as needed.",
+              "tools_triggered": "refinement_context, propose_refinement",
+              "expected_behavior": "Calls refinement_context for the FR-001 line, then propose_refinement with a measurable rewrite, and shows a before/after preview that keeps FR-001 and MUST. The change is only proposed, not applied."
+            },
+            {
+              "description": "Compare two versions of a booking specification and list the requirements that changed.",
+              "prompt": "Use SpecTorque to tell me what changed between these two versions of specs/booking/spec.md.\n\nBefore:\n# Room booking\n\nVisitors reserve meeting rooms.\n\nFR-001: The system MUST be fast.\nFR-002: Administrators MUST manage users, bookings, etc.\nFR-003: It MUST send notifications as needed.\n\nAfter:\n# Room booking\n\nVisitors reserve meeting rooms.\n\nFR-001: The system MUST confirm a booking within 2 seconds.\nFR-002: Administrators MUST manage users and bookings.\nFR-003: It MUST send notifications as needed.",
+              "tools_triggered": "verify_changes",
+              "expected_behavior": "Calls verify_changes with the two versions as base and head and lists the changed requirements (FR-001 and FR-002), without judging the changes."
+            }
+          ],
+          "negative": [
+            {
+              "description": "The user asks to write to a repository; SpecTorque is read-only and has no write tools.",
+              "prompt": "Commit these spec changes to my GitHub repository."
+            },
+            {
+              "description": "The user asks to analyze a local path; the hosted server has no file system access and only reads text supplied in the call.",
+              "prompt": "Analyze my whole repository at /Users/me/project."
+            },
+            {
+              "description": "The user asks to perform a booking, which is not a specification task.",
+              "prompt": "Book a meeting room for tomorrow at 10."
+            }
+          ]
+        }
+      },
       "publication": {
+        "release_notes": "The hosted read-only SpecTorque MCP server (7 tools) now comes with the three SpecTorque skills: review, draft and refine specifications, plans and tasks.",
         "translations": {
           "es-ES": {
             "subtitle": "Revisa specs antes del código",

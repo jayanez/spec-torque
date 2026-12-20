@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.5.4-173f4f" alt="Stable version 0.5.4"></a>
+  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.5.5-173f4f" alt="Stable version 0.5.5"></a>
   <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.37-196d83" alt="Engine version 0.1.37"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83" alt="Rubric epic-heuristic-2"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
@@ -28,18 +28,18 @@
   <a href="docs/integrations.md#pi"><img src="https://img.shields.io/badge/Pi-integration-555?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0ibTMgNCA0IDQtNCA0bTYgMGg0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="Pi integration"></a>
   <a href="docs/integrations.md#vs-code-workbench"><img src="https://img.shields.io/badge/VS%20Code-workbench-007ACC?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0iTTYgNCAyIDhsNCA0bTQtOCA0IDQtNCA0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="VS Code workbench"></a>
   <a href="docs/integrations.md#mcp-and-skills"><img src="https://img.shields.io/badge/MCP-read--only-1f6feb?logo=modelcontextprotocol&amp;logoColor=white" alt="Read-only MCP server"></a>
-  <a href="docs/hosted-mcp.md"><img src="https://img.shields.io/badge/hosted%20MCP-mcp.spectorque.dev-1f6feb?logo=modelcontextprotocol&amp;logoColor=white" alt="Hosted MCP server at mcp.spectorque.dev"></a>
+  <a href="docs/connect.md"><img src="https://img.shields.io/badge/hosted%20MCP-mcp.spectorque.dev-1f6feb?logo=modelcontextprotocol&amp;logoColor=white" alt="Hosted MCP server at mcp.spectorque.dev"></a>
 </p>
 
 **See where your coding agent would have to guess.**
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-054) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-055) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
-**0.5.4 stable** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md).
+**0.5.5 stable** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md).
 
 ## Try it in one command
 
@@ -59,11 +59,15 @@ claude mcp add spectorque -- npx -y spectorque@latest mcp
 codex mcp add spectorque -- npx -y spectorque@latest mcp
 ```
 
-Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). Assistants that accept a remote server, such as Claude and ChatGPT, can instead add the [hosted server](docs/hosted-mcp.md) at `https://mcp.spectorque.dev/mcp`: seven read-only tools on the text you paste, with no account and nothing stored, but no work tree or git. This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
+Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). Assistants that accept a remote server, such as Claude and ChatGPT, can instead add the [hosted server](docs/connect.md) at `https://mcp.spectorque.dev/mcp`: seven read-only tools on the text you paste, with no account and nothing stored, but no work tree or git. This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
+
+[![The hosted MCP server called for real: analyze_specs lists the unbounded wording "fast", "etc" and "as needed" in a booking spec, each with its source line](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.gif)](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.mp4)
+
+The [hosted server demo (MP4, 86 s, silent)](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.mp4) runs its five main use cases (analyze, export, draft, refine, compare) and three out-of-scope requests with real calls to `https://mcp.spectorque.dev/mcp`.
 
 ## Install
 
-SpecTorque 0.5.4 is the current **stable** release on every channel. Every route except the hosted server runs the same engine locally and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
+SpecTorque 0.5.5 is the current **stable** release on every channel. Every route except the hosted server runs the same engine locally and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
@@ -75,10 +79,10 @@ SpecTorque 0.5.4 is the current **stable** release on every channel. Every route
 | **VS Code** | Extensions view → search **SpecTorque** → *Install*, or `code --install-extension jayanez.spectorque` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | [Open VSX](https://open-vsx.org/extension/jayanez/spectorque) (`jayanez.spectorque`), or the VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*). Installable, not yet qualified | Same command |
 | **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Eight read-only tools |
-| **Claude, ChatGPT and other remote MCP clients** | Add `https://mcp.spectorque.dev/mcp` as a custom connector or remote MCP server, no authentication ([hosted server](docs/hosted-mcp.md)). Runs on Cloudflare, not locally | Seven read-only tools on pasted text |
+| **Claude, ChatGPT and other remote MCP clients** | In Claude, connect it from the [Claude directory listing](https://claude.ai/directory/spectorque); elsewhere, add `https://mcp.spectorque.dev/mcp` as a custom connector or remote MCP server, no authentication ([hosted server](docs/connect.md)). Runs on Cloudflare, not locally | Seven read-only tools on pasted text |
 | **Browser workbench / CLI** | `npx -y spectorque@latest serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [0.5.4 GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.5.4). ThinkRail's public gallery listing is still being prepared.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), the [Claude directory](https://claude.ai/directory/spectorque) (the hosted MCP server), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [0.5.5 GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.5.5). ThinkRail's public gallery listing is still being prepared.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -102,11 +106,11 @@ Azure DevOps and Jira Cloud labs, with explicit approval, independent readback
 and restoration. This journey requires the reviewed development archive; it is
 not part of the published releases.
 
-## What's new in 0.5.4
+## What's new in 0.5.5
 
-- **The OpenAI plugin declares the hosted MCP server.** The OpenAI plugin directory ZIP, now named `spectorque`, connects to `https://mcp.spectorque.dev/mcp` without authentication, and its listing copy matches the Claude connector listing.
-- **Terms of service.** A plain-language [terms page](docs/terms.md), also on the [website](https://jayanez.github.io/spec-torque/terms/), covers the hosted MCP server however it is added.
-- **Stricter package checks.** The ZIP verifier enforces the directory's field, colour and secret rules. The local engine, its findings and every package behave as in 0.5.3: engine 0.1.37 and rubric `epic-heuristic-2`. See the [changelog](CHANGELOG.md).
+- **Review test cases for the OpenAI directory.** The OpenAI plugin directory ZIP carries five positive and three negative review cases, each with its spec text inline and the hosted tools it triggers, and its release notes, as OpenAI's portal requires. The ZIP verifier requires them and keeps reviewer credentials out of the package.
+- **Hosted MCP demo video.** A silent 86 s video, linked from the [connection guide](docs/connect.md), runs those cases with real calls to `https://mcp.spectorque.dev/mcp`: analyze, export, draft, refine and compare, then three out-of-scope requests. `npm run docs:capture -- --only demo` regenerates it.
+- **A connection page for every directory.** The website's [connection page](https://jayanez.github.io/spec-torque/connect/) shows how to connect Claude (from the [Claude directory](https://claude.ai/directory/spectorque)), Claude Code, ChatGPT and other MCP clients, with the demo video; the home page gains a Hosted MCP section and a "Where to find it" band. The local engine, its findings and every package behave as in 0.5.4: engine 0.1.37 and rubric `epic-heuristic-2`. See the [changelog](CHANGELOG.md).
 
 ## See the difference
 
@@ -303,7 +307,7 @@ The basic workflow runs locally without an account, a model, a GPU or telemetry.
 
 ## Browser, CLI and coding agents
 
-The workbench, CLI and eight read-only MCP tools share the same analysis engine; the [hosted MCP server](docs/hosted-mcp.md) runs seven of those tools on supplied text for remote clients such as Claude and ChatGPT. Integrations and portable skills cover Claude Code, Codex, OpenCode, Pi and ThinkRail, and the VS Code extension installs in Cursor, Windsurf and VSCodium from Open VSX or its VSIX; they are not yet qualified. See the [native panels](#native-panels) and check the tested routes and versions before installing. [Integration guides](docs/integrations.md) · [Compatibility matrix](docs/compatibility.md)
+The workbench, CLI and eight read-only MCP tools share the same analysis engine; the [hosted MCP server](docs/connect.md) runs seven of those tools on supplied text for remote clients such as Claude and ChatGPT. Integrations and portable skills cover Claude Code, Codex, OpenCode, Pi and ThinkRail, and the VS Code extension installs in Cursor, Windsurf and VSCodium from Open VSX or its VSIX; they are not yet qualified. See the [native panels](#native-panels) and check the tested routes and versions before installing. [Integration guides](docs/integrations.md) · [Compatibility matrix](docs/compatibility.md)
 
 ```sh
 node dist/cli.js analyze fixtures/en-complete --json

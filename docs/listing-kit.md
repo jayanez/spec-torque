@@ -1,6 +1,6 @@
 # SpecTorque listing kit
 
-Status for 0.5.4: copy and media aligned with the 0.5.0 features (status, roadmap and impact reports; Spec Kit extension) and the hosted MCP server, with 0.5.1 recordings, which still show the product (0.5.2 to 0.5.4 change no interface). The OpenAI directory refused the 0.5.1 skills-only ZIP on 2026-12-18; the 0.5.4 ZIP declares the hosted MCP server and shares the Anthropic listing copy and terms; see [directory candidates](directory-candidates.md). The 0.4.0 candidate was tracked in [#202](https://github.com/jayanez/spec-torque/issues/202). Check the released package and the target host before using any capability claim. See the [provider documentation](listing-platforms.md) for channel requirements.
+Status for 0.5.5: copy and media aligned with the 0.5.0 features (status, roadmap and impact reports; Spec Kit extension) and the hosted MCP server, with 0.5.1 recordings, which still show the product (0.5.2 to 0.5.5 change no interface of the local tools). The OpenAI directory refused the 0.5.1 skills-only ZIP on 2026-12-18; the 0.5.4 ZIP declares the hosted MCP server and shares the Anthropic listing copy and terms, and the 0.5.5 ZIP adds the review test cases and release notes, which the [hosted MCP demo video](assets/demo/connect.mp4) runs against the live server; see [directory candidates](directory-candidates.md). The 0.4.0 candidate was tracked in [#202](https://github.com/jayanez/spec-torque/issues/202). Check the released package and the target host before using any capability claim. See the [provider documentation](listing-platforms.md) for channel requirements.
 
 ## Shared copy
 
@@ -36,7 +36,7 @@ Use these keywords where a catalog supports them, in its documented format: `spe
 | Hosted MCP server (Claude connectors directory, ChatGPT and other remote clients) | Review specs, plans and tasks you paste into the conversation: find unclear requirements and missing acceptance evidence, follow each finding to its line and check a proposed rewrite. This hosted server is read-only, analyzes only the text sent in each call, stores nothing and needs no account. For work tree discovery and git-based change checks, install SpecTorque locally. | Revisa especificaciones, planes y tareas que pegues en la conversación: detecta requisitos ambiguos y criterios de aceptación sin evidencia, ve a la línea de cada hallazgo y comprueba una reescritura propuesta. Este servidor alojado es de solo lectura, analiza solo el texto de cada llamada, no guarda nada y no necesita cuenta. Para explorar un árbol de trabajo y comprobar cambios con git, instala SpecTorque en local. |
 | ThinkRail gallery candidate | Review specifications in the active workspace and get findings with file and line evidence. Review runs locally in read-only mode. | Revisa las especificaciones del espacio de trabajo activo y obtén hallazgos con archivo y línea. La revisión se ejecuta en local y es de solo lectura. |
 
-The shared description's sentence "The SpecTorque engine runs locally" ("El motor de SpecTorque se ejecuta en local") is not true of the hosted server: a hosted listing uses its route copy above instead, with the [hosted MCP server](hosted-mcp.md) page as documentation and the [hosted section of privacy](privacy.md#hosted-mcp-server-optional) as privacy policy and the [terms of use](terms.md) as terms of service. For a skills-only package, using the host assistant can involve the host's model. Claims about local engine checks apply to an integration that includes or invokes that engine. Scores and findings are advisory.
+The shared description's sentence "The SpecTorque engine runs locally" ("El motor de SpecTorque se ejecuta en local") is not true of the hosted server: a hosted listing uses its route copy above instead, with the [hosted MCP server](connect.md) page as documentation and the [hosted section of privacy](privacy.md#hosted-mcp-server-optional) as privacy policy and the [terms of use](terms.md) as terms of service. For a skills-only package, using the host assistant can involve the host's model. Claims about local engine checks apply to an integration that includes or invokes that engine. Scores and findings are advisory.
 
 ## Hosted connector listing
 
@@ -50,12 +50,13 @@ One set of values for every directory that lists the hosted MCP server (Anthropi
 | Use cases | Review a spec, plan and tasks for ambiguous requirements and missing acceptance evidence; draft a spec, plan and tasks from explicit decisions; compare two versions of a document set to see which requirement changes need re-checking; read the status or roadmap of a set of planning documents. | OpenAI starter prompts (3 × 128): the first three, one prompt each, in `integrations/codex-directory/.codex-plugin/plugin.json` |
 | Developer / company | SpecTorque | — |
 | Website | https://jayanez.github.io/spec-torque/ | — |
-| Documentation | https://jayanez.github.io/spec-torque/hosted-mcp/ | — |
+| Documentation | https://jayanez.github.io/spec-torque/connect/ (Spanish: `/es/connect/`). The earlier `/hosted-mcp/` address redirects there and is kept only for links already submitted. | — |
 | Support | https://github.com/jayanez/spec-torque/issues | — |
 | Privacy policy | https://github.com/jayanez/spec-torque/blob/main/docs/privacy.md#hosted-mcp-server-optional | — |
 | Terms of use | https://jayanez.github.io/spec-torque/terms/ ([source](terms.md)); one provider-neutral text | — |
 | Icon | `docs/assets/brand/icon-256.png` | — |
 | Server URL and auth | `https://mcp.spectorque.dev/mcp`, no authentication | — |
+| Review cases and release notes (OpenAI) | Five positive and three negative review test cases and `publication.release_notes` live in `extensions.com.openai` of `integrations/codex-directory/.codex-plugin/plugin.json`; prompts carry their spec text inline and `tools_triggered` names only hosted tools. The demo video URL, reviewer credentials and reviewer instructions are entered in the portal, never in the ZIP. | — |
 
 ## Requirements for each publication
 
