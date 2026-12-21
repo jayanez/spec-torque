@@ -11,7 +11,16 @@ const providers = {
   'github-projects': 'GitHub Projects',
 } as const;
 type Provider = keyof typeof providers;
-export type ProviderSource = Provider | 'repository';
+const localSources = {
+  repository: 'lifecycle.connection.repository',
+  'public-github': 'lifecycle.connection.publicGitHub',
+  files: 'lifecycle.connection.files',
+  draft: 'ui.source.reviewDraft',
+  snapshot: 'lifecycle.heading',
+  examples: 'ui.source.samples',
+} as const satisfies Record<string, MessageKey>;
+export type WorkbenchSource = Provider | keyof typeof localSources;
+export const isProvider = (source: WorkbenchSource): source is Provider => Object.hasOwn(providers, source);
 
 interface Connection {
   connectionId: string;
@@ -32,20 +41,20 @@ const errors: Record<string, MessageKey> = {
   'read-in-progress': 'lifecycle.connection.busy',
 };
 
-export function ProviderSelector({ language, source, onSource }: {
+export function SourceSelector({ language, source, onSource, local, providersEnabled }: {
   language: Language;
-  source: ProviderSource;
-  onSource: (source: ProviderSource) => void;
+  source: WorkbenchSource;
+  local: boolean;
+  providersEnabled: boolean;
+  onSource: (source: WorkbenchSource) => void;
 }) {
-  return <div className="provider-selector">
-    <label>{t(language, 'lifecycle.connection.source')} <select value={source} onChange={e => {
+  return <label>{t(language, 'lifecycle.connection.source')} <select value={source} onChange={e => {
       const value = e.currentTarget.value;
-      if (value === 'repository' || Object.hasOwn(providers, value)) onSource(value as ProviderSource);
+      if (Object.hasOwn(localSources, value) || Object.hasOwn(providers, value)) onSource(value as WorkbenchSource);
     }}>
-      <option value="repository">{t(language, 'lifecycle.connection.repository')}</option>
-      {Object.entries(providers).map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-    </select></label>
-  </div>;
+      {Object.entries(localSources).map(([id, name]) => <option disabled={id === 'public-github' && !local} value={id} key={id}>{t(language, name)}</option>)}
+      {providersEnabled && Object.entries(providers).map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+    </select></label>;
 }
 
 function disconnect(connectionId: string) {

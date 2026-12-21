@@ -4,6 +4,8 @@
       "empty": "La captura no contiene elementos visibles en el ámbito seleccionado.",
       "pagination": "La captura alcanzó un límite de paginación de GitHub. Pueden faltar tarjetas o campos.",
       "source": "Fuente de specs",
+      "publicGitHub": "Repositorio público de GitHub",
+      "files": "Archivos Markdown o carpeta",
       "repository": "Repositorio local",
       "readOnly": "Conexión de solo lectura. Las peticiones se realizan al conectar o leer.",
       "scope": "Ámbito y credenciales",

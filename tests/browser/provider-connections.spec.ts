@@ -65,6 +65,8 @@ for (const language of ['en', 'es'] as const) {
       await selector.selectOption('azure-devops');
       await expect(page.getByLabel(es ? 'Ruta de área exacta' : 'Exact Area Path')).toBeVisible();
       await selector.selectOption('repository');
+      await expect(page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace' })).toBeVisible();
+      await selector.selectOption('snapshot');
       await expect(page.locator('details.lifecycle-snapshot')).toBeVisible();
     } finally {
       releaseRead();
@@ -76,3 +78,34 @@ for (const language of ['en', 'es'] as const) {
     }
   });
 }
+
+test('the source selector groups the local reload and public GitHub search without duplicate controls', async ({ page }) => {
+  const { server, url } = await startServer(process.cwd(), 0, {}, { providerConnections: true });
+  const calls: string[] = [];
+  try {
+    await page.route('**/api/github', route => {
+      calls.push(route.request().postDataJSON().source);
+      return route.fulfill({ json: { name: 'Imported fixture', artifacts: [] } });
+    });
+    await page.goto(url);
+    const bar = page.locator('.source-bar');
+    const selector = bar.getByRole('combobox', { name: 'Spec source', exact: true });
+    await expect(bar.getByRole('button', { name: 'Reload local workspace' })).toBeVisible();
+    await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace' })).toHaveCount(0);
+    await selector.selectOption('public-github');
+    await expect(bar.getByRole('button', { name: 'Reload local workspace' })).toHaveCount(0);
+    const repository = bar.getByRole('textbox', { name: 'Public GitHub repository or folder' });
+    await repository.fill('fixture-owner/fixture-repo');
+    expect(calls).toEqual([]);
+    await repository.press('Enter');
+    await expect.poll(() => calls).toEqual(['fixture-owner/fixture-repo']);
+    await selector.selectOption('github-projects');
+    await expect(repository).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'GitHub Projects' })).toBeVisible();
+  } finally {
+    await new Promise<void>((done, reject) => {
+      server.close(error => error ? reject(error) : done());
+      server.closeAllConnections();
+    });
+  }
+});

@@ -7,7 +7,7 @@ import {
 } from '../core/lifecycle.js';
 import type { Language } from '../core/types.js';
 
-export function LifecycleSnapshot({ language }: { language: Language }) {
+export function LifecycleSnapshot({ language, open }: { language: Language; open?: boolean }) {
   const [snapshot, setSnapshot] = useState<SourceSnapshotV1>();
   const [failure, setFailure] = useState<LifecycleSnapshotError>();
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export function LifecycleSnapshot({ language }: { language: Language }) {
     } finally { setBusy(false); }
   }
 
-  return <details className="lifecycle-snapshot">
+  return <details className="lifecycle-snapshot" open={open}>
     <summary>{t(language, 'lifecycle.heading')}</summary>
     <LifecycleCaptureGuide key={language} language={language} />
     <p>{t(language, 'lifecycle.localImport')}</p>

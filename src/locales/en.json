@@ -4,6 +4,8 @@
       "empty": "This capture contains no visible items in the selected scope.",
       "pagination": "The capture reached a GitHub pagination limit. Some cards or fields may be missing.",
       "source": "Spec source",
+      "publicGitHub": "Public GitHub repository",
+      "files": "Markdown files or folder",
       "repository": "Local repository",
       "readOnly": "Read-only provider connection. Requests run when you connect or read.",
       "scope": "Scope and credentials",
