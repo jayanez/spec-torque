@@ -1,0 +1,144 @@
+# Pre-registered hypothesis H366: C1.3 is not `supported` while a requirement has an unrecognized identifier (#366)
+
+Tracking: [#366](https://github.com/jayanez/spec-torque/issues/366), follow-up to [H217a](precision-h217a.md) ([#217](https://github.com/jayanez/spec-torque/issues/217)).
+Method: [precision replay](precision-replay.md) (#39). Results go to [precision decisions](precision-decisions.md).
+
+**Status: frozen** on 2026-12-21, on baseline B366 below, before the candidate exists. Nothing above [Amendments](#amendments)
+changes after the candidate is built; later facts go in dated amendments, and a gate's row keeps the result of the frozen harness.
+
+Scope bounds: `develop` only. **No model call and no paid labelling is authorized for #366**, so no fresh set and no blind labels are run
+(see [Why no fresh set](#why-no-fresh-set-and-no-blind-labels)).
+
+## Baseline engine
+
+**B366 = `develop` at `081fa79edf42ea0e91452638f834c178b9d8afd9`** (merge of #417, engine 0.1.37, rubric `epic-heuristic-2`). The candidate
+takes the next patch version, 0.1.38, and keeps it only if every gate holds.
+
+## The gap
+
+H217a made C1.3 (*Traceable transition to implementation*) `supported` when every requirement the specification **defines** is reached by
+a resolving reference on a tasks line. The engine defines a requirement only with an ID of the recognized families (FR, NFR, REQ, R, RF, RNF).
+A requirement line with any other ID (`PERF-1`, `SEC-1`) is still a requirement line, but it is no unit of C1.3, so a feature whose recognized
+IDs are all cited reads `supported` while those requirements are untraced. A SpecMine pilot (#366: 18 feature roots, one ambiguous case not
+scored) found one such case on 0.4.0 (engine 0.1.37); renaming its two uncited IDs to recognized prefixes changed C1.3 to `partial`. This is a
+feasibility finding, not an estimated false-positive rate.
+
+The fixture of #366, which B366 reads as C1.3 `supported`:
+
+```markdown
+<!-- .kiro/specs/001-summary/requirements.md -->
+## Functional Requirements
+- [ ] REQ-1: The system MUST display the summary.
+
+## Non-Functional Requirements
+- [ ] PERF-1: The summary MUST render in less than two seconds.
+- [ ] SEC-1: The system MUST enforce the existing access checks.
+
+<!-- .kiro/specs/001-summary/tasks.md -->
+- [ ] TASK-1: Display the summary (REQ-1).
+```
+
+An unrecognized requirement is not a recognized requirement that no task reaches: its trace cannot be established at all. The check
+stays conservative there and says why.
+
+## Policy
+
+**H366.** Exactly:
+
+- **R1, unrecognized requirement.** A line of an active specification document, outside fenced blocks and fence lines, that the engine reads
+  for definitions (an admitted requirement line or a heading; the lines `definitionsOf` reads), that is not an indented continuation of the item
+  or paragraph above it, and whose defining position (after an optional heading marker, list marker, checkbox and bold or code markup, as H3a
+  reads it) starts with an ID-shaped token: an uppercase ASCII letter, then uppercase letters and digits, optional `-` groups of them, then `-` and
+  digits, with optional `.digits` groups (`PERF-1`, `SEC-1`, `NF-1.2`), followed by optional closing bold or code markup and then `:` or a dash
+  (`-`, `–`, `—`) followed by a space or tab; and whose family is none of FR, NFR, REQ, R, RF and RNF (in any case). Its ID, upper-cased, is an
+  *unrecognized ID* of the feature. An unindented line that continues a paragraph is read (one requirement per line, as the engine reads a
+  recognized ID there).
+- **R2, status.** C1.3 is `supported` when H217a R5 holds **and** the feature has no unrecognized ID. Where B366 reads C1.3 `supported` and the
+  feature has an unrecognized ID, the candidate reads it `partial`. Every other status is unchanged.
+- **R3, reason.** Where C1.3 is not `supported`, B366 reads it `partial` or `supported` (a signal exists) and the feature has an unrecognized ID,
+  its reason is the new public code `reason.unrecognized-requirements` with `count` (the number of distinct unrecognized IDs) and `ids` (the first
+  five, sorted by code point, joined with `, `), rendered in English and Spanish. A `missing` C1.3 keeps `reason.no-evidence`; otherwise the
+  reason is B366's (`reason.check-satisfied` for `supported`). Evidence, title and suggestion are unchanged.
+- **R4, independence.** C2.3, I1.2, I2.3 and every other practice, every finding, traceability entry and decision are unchanged: a task can cite a
+  recognized requirement correctly while other requirements stay unreached or unrecognized. The catalog does not change (C1.3 is already
+  `supportable`), and neither does `summary.reachable`.
+
+Out of scope (#366): a Kiro-native decimal reference syntax (`1.1`), and treating every uppercase token as a requirement.
+
+Recorded limits: a line led by an unrecognized ID with no normative modal (and no FR, NFR or REQ ID) is no requirement line, so it does not
+block; nor does a requirement line with no ID at all (I1.2 reports it); a token without the separator (`HTTP-2 MUST be used`), in lower case or
+outside the defining position does not count; an unrecognized ID in a plan or tasks document does not count; the reason lists at most five IDs.
+
+## Predictions
+
+Judged per scope by `scripts/precision/h366-judge.ts` (harness `scripts/precision/h217.ts`, with the check's own judge), which reads the
+unrecognized IDs with its own code from the documents and the B366 status:
+
+1. **P1, nothing else moves.** Artifacts and hashes, the assessment ID, findings, traceability, decisions, dimension shape and every practice
+   other than C1.3 are identical; for C1.3, evidence, title and suggestion are identical.
+2. **P2, the target.** C1.3 is `partial` exactly where B366 reads it `supported` and the judge finds an unrecognized ID, and otherwise keeps the
+   B366 status; the only move is `supported` → `partial`; the reason is as R3 says, with the judge's count and IDs.
+3. **P3, scores follow.** The judge's own copy of the `epic-heuristic-2` formula over the candidate statuses gives each dimension score and the
+   total; `summary.reachable` is the same formula with the eleven supportable practices (E1.2, E1.4, E2.1, I1.2, I2.2, C1.3, C2.3, C2.2, I1.1,
+   C1.1, C2.1) at `supported`; the summary counts follow the statuses. **Unlike #217, a score may go down**: the C1 dimension and the total only,
+   and only in a scope where C1.3 moved; every other dimension score is unchanged or higher (it cannot be higher: nothing else moves).
+4. **P4, history.** The 716 historical line predictions are unchanged (`corpus:report`: 0 observations changed, 0 metric groups), and
+   `precision:replay synthetic` changes no row.
+5. **P5, evidence.** Every evidence item of the candidate cites a line that exists at its path and starts with the cited text.
+
+## Twins
+
+`tests/precision-h366.test.ts` (22 constructs, each in English and Spanish, recognized notation REQ/NFR and RF/RNF): the #366 fixture in its Kiro
+layout and in a Spec Kit layout; the fully covered control; the same requirements in a recognized family, uncited (`partial` with
+`reason.signals-found`, not the new reason); an unrecognized ID cited by a task; bold markup; a dash separator; a heading; a dotted ID; one
+requirement per unmarked line; six unrecognized IDs (five listed); and as controls an ID only mentioned, no separator, lower case, a fenced line,
+an indented continuation, no modal, a Kiro decimal, a requirement with no ID, an ID in the plan only, a recognized dotted ID, and no citation
+(`missing` with `reason.no-evidence`). Each twin pins C1.3's status and reason and C2.3's status. On B366 the target cases fail and the controls
+pass (`SPECTORQUE_H366_BASELINE=1`); on the candidate all pass. The same file pins the judge's reader.
+
+## Gates (all must hold to land)
+
+| Gate | Holds when |
+|---|---|
+| 1. Twins and checks | the twins fail on B366 (targets) and pass on the candidate; the H217a twins still pass; `npm run check`, `npm run package:integrations` and `claude plugin test integrations/claude` pass |
+| 2. History | `npm run corpus:report -- --baseline <B366>`: 0 observations and 0 metric groups changed; `precision:replay synthetic --baseline <B366>`: 0 rows changed |
+| 3. Scopes | `h366-judge.ts --baseline <B366>`: **0 violations** of P1–P3 and P5 over every calibration root and feature, every golden set and the [earlier roots](precision-h217a.md#roots) (the same 30 public roots), and at least one scope judged |
+
+The number of scopes in which C1.3 moves, and of totals lowered, is the check's power: a measurement, not a gate. Zero moves on the
+earlier roots does not stop H366: the twins and the golden set carry the case of #366.
+
+## Why no fresh set and no blind labels
+
+The check reads positions and an ID's shape, not meaning, and its prediction is exact: the judge recomputes every unrecognized ID from the
+text. A blind label would measure whether `PERF-1` names a requirement, which R1 fixes by position and modal. No model is authorized for #366.
+
+## Candidate
+
+An `unrecognizedDefiningId` reader in `src/core/line-start.ts`; in `src/core/analyze.ts`, the unrecognized IDs per feature beside
+`definitionsOf`, read by the C1.3 branch of `traceHolds` and by the C1.3 reason; `reason.unrecognized-requirements` in `REASON_CODES` and both
+locales; a golden set with the #366 fixture so the golden outputs reach the new reason. `ENGINE_VERSION` 0.1.37 → 0.1.38 only if H366 lands
+(with the README engine badge, `npm run version:sync`, `docs/architecture.md`, `docs/rubric.md`, `docs/es.md` and `CHANGELOG.md`); the rubric
+stays `epic-heuristic-2` (the formula does not change). Otherwise the candidate is reverted and the engine stays 0.1.37.
+
+## Replay
+
+```sh
+SPECTORQUE_H366_BASELINE=1 npx tsx --test tests/precision-h366.test.ts          # on a B366 engine
+npx tsx --test tests/precision-h366.test.ts tests/precision-h217a.test.ts
+npm run corpus:report -- --baseline <B366>
+npm run precision:replay -- synthetic --baseline <B366> --candidate <candidate>
+npx tsx scripts/precision/h188-roots.ts
+npx tsx scripts/precision/h366-judge.ts --baseline <B366> --candidate <candidate> --roots .spec-torque/precision/h188-roots.json [--out <file>]
+npm run check
+npm run package:integrations
+claude plugin test integrations/claude
+```
+
+## Stop rules
+
+- A gate that fails stops H366: it is recorded in [precision decisions](precision-decisions.md), the candidate is reverted, `ENGINE_VERSION`
+  stays 0.1.37 and a docs-only change carries the stop record.
+- No rule, prediction or gate is changed after the candidate exists. A harness defect found after a gate has run is fixed in a dated
+  amendment that reports both runs.
+
+## Amendments
