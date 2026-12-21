@@ -1069,7 +1069,12 @@ for (const es of [false, true]) {
     await expect(overview.locator('.dimension-bars .track')).toHaveCount(assessed.dimensions.length);
     for (const part of ['signal', 'verified', 'missing'] as const) await expect(overview.locator('.bar-legend').getByText(view.segmentNames[part], { exact: true })).toBeVisible();
     await scope.selectOption('specs/002-draft');
-    await expect(overview.getByText(`—/${draft.maximum}`, { exact: true })).toBeVisible();
+    // #388: an incomplete assessment reads as a word, not a bar-like dash over a withheld total.
+    const score = overview.locator('.score-value');
+    await expect(score).toHaveText(es ? 'Incompleta' : 'Incomplete');
+    await expect(score).not.toContainText('—');
+    await expect(score).not.toContainText(`/${draft.maximum}`);
+    expect(await score.evaluate(node => getComputedStyle(node).letterSpacing)).toMatch(/^(normal|0px)$/);
     await expect(reachable).toHaveCount(0);
   });
 }
