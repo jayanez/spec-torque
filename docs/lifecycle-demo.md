@@ -59,3 +59,8 @@ The authenticated Project route is read-only and supports personal Projects on
 GitHub.com. The wider organization and relationship coverage is tracked in #281.
 
 A parent Issue is identified when it also appears in the capture. A sub-issue count does not imply full relationship coverage. Typed relationship traversal remains open in #281.
+
+For any of the three providers, open **Prepare a provider capture** in the
+Workbench Lifecycle inspector. Enter the provider scope and prepare the Bash
+or Zsh command. Set credentials in your terminal, run the command and import
+the resulting JSON. The generated command protects an existing output file.

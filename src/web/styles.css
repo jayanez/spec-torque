@@ -109,4 +109,6 @@
 .lifecycle-snapshot input, .lifecycle-snapshot select { max-inline-size: 100% }
 .lifecycle-snapshot-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .45rem; margin-block: .6rem }
 .lifecycle-snapshot-actions label { min-width: 0 }
+.lifecycle-capture-guide { margin-block: .6rem }
+.lifecycle-capture-guide textarea { display: block; inline-size: 100%; font-family: var(--mono, monospace) }
 .lifecycle-snapshot pre { white-space: pre-wrap; overflow-wrap: anywhere }

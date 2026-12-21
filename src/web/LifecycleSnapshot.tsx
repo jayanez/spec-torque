@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t } from '../core/i18n.js';
 import {
   inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parseSourceSnapshot,
@@ -32,6 +33,7 @@ export function LifecycleSnapshot({ language }: { language: Language }) {
 
   return <details className="lifecycle-snapshot">
     <summary>{t(language, 'lifecycle.heading')}</summary>
+    <LifecycleCaptureGuide key={language} language={language} />
     <p>{t(language, 'lifecycle.localImport')}</p>
     <label>{t(language, 'lifecycle.file')} <input
       type="file" accept=".json,application/json" disabled={busy}

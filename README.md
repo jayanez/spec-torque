@@ -111,7 +111,7 @@ Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/l
 
 - **Offline Lifecycle inspection.** Inspect Azure DevOps, Jira Cloud and GitHub Projects snapshots in English or Spanish with the CLI or common workbench. The [booking demo](docs/lifecycle-demo.md) includes offline hybrid comparison and shows how unknown dependencies block proposals.
 - **Reviewed criteria synchronization in the CLI.** The [installed journey](docs/lifecycle-sync.md) covers revision-guarded Azure Boards edits and assisted team-managed Jira edits, with exact batch approval, independent readback and separate restoration. The [capability matrix](docs/lifecycle-provider-feasibility.md#observed-candidate-capabilities) records which routes have service evidence.
-- **Candidate scope.** GitHub Projects is available for offline inspection and comparison. Live hybrid writes, provider transitions and Lifecycle-specific MCP or native host workflows remain outside this delivery. Engine 0.1.37 and rubric `epic-heuristic-2` remain unchanged.
+- **Candidate scope.** The CLI can read personal GitHub Projects on GitHub.com with an explicit credential. The Workbench guides terminal capture for Azure Boards, Jira Cloud and GitHub Projects and imports the resulting JSON locally. Live hybrid writes, provider transitions and Lifecycle-specific MCP or native host workflows remain outside this delivery. Engine 0.1.37 and rubric `epic-heuristic-2` remain unchanged.
 
 ## See the difference
 
