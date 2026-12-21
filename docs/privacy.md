@@ -6,6 +6,8 @@ Local discovery stays inside the current git work tree, or under the explicitly 
 
 Public GitHub import makes explicit unauthenticated requests to api.github.com, resolves a commit and downloads bounded text blobs. It does not execute repository code, install dependencies or use your GitHub credentials. Private repositories are outside this import flow.
 
+The explicit `lifecycle-read github-projects` CLI route sends GraphQL queries and the dedicated environment credential to `api.github.com`. This route reads personal Projects and authorized issue fields. The resulting capture is written to standard output for you to store locally. The Workbench imports the capture from a local file.
+
 The explicit `lifecycle-read` CLI command reads selected work items or issues from
 `dev.azure.com` or the selected `<tenant>.atlassian.net` site. It uses the local
 credential environment and rejects HTTP redirects. The snapshot is written to
