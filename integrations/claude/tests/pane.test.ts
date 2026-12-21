@@ -506,6 +506,47 @@ test('the replacement field is multiline beside the full current line, and a dra
   await ui.unmount();
 });
 
+test('unsent replacement drafts survive a remount of the pane, one per finding, and are dropped by a refresh', async ($, on) => {
+  let line = '- FR-001: The system MUST be fast.';
+  const calls = stubHost(on, args => {
+    if (args[0] === 'analyze') return ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, line), coded('E2.1', 'warning', 'specs/booking/spec.md', 6)] });
+    if (args[0] === 'refine') return ok({ applied: false, proposal: { id: 'p1', path: 'specs/booking/spec.md', line: 5, original: line, replacement: 'x', baseHash: 'a'.repeat(64) } });
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const first = await replacementField(ui);
+  await ui.input({ key: first!.key, text: 'first draft', kind: 'change' });
+  await ui.press({ key: 'next' });
+  await ui.input({ key: (await replacementField(ui))!.key, text: 'second draft', kind: 'change' });
+  await ui.unmount();
+  // Claude Desktop remounts the pane; module state survives, a field's own text does not.
+  const again = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  expect((await replacementField(again))?.props.value).toBe('second draft');
+  await again.press({ key: 'previous' });
+  const kept = await replacementField(again);
+  expect(kept?.key).toBe(first!.key);
+  expect(kept?.props.value).toBe('first draft');
+  await again.press({ key: 'next' });
+  expect((await replacementField(again))?.props.value).toBe('second draft');
+  await again.press({ key: 'previous' });
+  // Reviewing and rejecting a change leaves the unsent text in the field.
+  await propose(again, 'first draft');
+  await until(() => calls.some(args => args[0] === 'refine'));
+  await again.press({ key: 'reject' });
+  expect((await replacementField(again))?.props.value).toBe('first draft');
+  line = '- FR-002: Another requirement that is fast.';
+  await again.press({ key: 'refresh' });
+  // Wait for the refreshed assessment to be drawn, not only for the analysis to be asked.
+  for (let i = 0; i < 100 && (await replacementField(again))?.props.value !== line; i++) await new Promise(done => setTimeout(done, 5));
+  expect((await replacementField(again))?.props.value).toBe(line);
+  await again.press({ key: 'next' });
+  // The second finding starts again from its own evidence (the default text of `coded`), not from 'second draft'.
+  expect((await replacementField(again))?.props.value).not.toBe('second draft');
+  expect((await replacementField(again))?.props.value).toBe('FR-001: The system MUST be fast.');
+  await again.unmount();
+});
+
 test('a line longer than the 300-character evidence is read whole before the field opens', async ($, on) => {
   const whole = '- FR-001: ' + 'The system MUST keep each booking record readable and complete for the reviewer. '.repeat(4);
   expect(whole.length).toBeGreaterThan(300);

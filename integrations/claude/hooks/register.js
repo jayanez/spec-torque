@@ -15,6 +15,8 @@ let filter = '';
 let findingFilter = 'all';
 let selected = 0;
 let proposal;
+// Unsent replacement text per field key, kept here because Claude Desktop remounts the pane and a field's own text is lost with it (#387).
+const drafts = new Map();
 let error = '';
 const modulePath = decodeURIComponent(new URL('../dist/cli.js', import.meta.url).pathname);
 const cli = /^\/[A-Za-z]:/.test(modulePath) ? modulePath.slice(1) : modulePath;
@@ -103,7 +105,7 @@ async function defaultScope($) {
 // Returns the failure message when this refresh fails, so a caller can add what already happened.
 async function refresh($, requested) {
   const request = ++generation;
-  proposal = undefined;
+  proposal = undefined; drafts.clear();
   try {
     await checkNode($);
     const cwd = await $.session.cwd();
@@ -123,14 +125,14 @@ async function refresh($, requested) {
     const credited = await read('credit').catch(e => ({ automatic: null, total: null, confirmed: 0, dimensions: [], records: [], problem: message(e) }));
     const result = await read('analyze');
     if (request !== generation) return;
-    assessment = result; credit = credited; proposal = undefined; error = ''; sources.clear();
+    assessment = result; credit = credited; proposal = undefined; drafts.clear(); error = ''; sources.clear();
     // A filter that matches nothing would hide every finding, and with one finding its control is not shown.
     if (result.findings.length < 2 || !visible().length) findingFilter = 'all';
     selected = visible()[0] ?? 0;
     await $.store.set(storeKey(), target).catch(() => {});
   } catch (e) {
     if (request !== generation) return;
-    assessment = undefined; credit = undefined; proposal = undefined; error = 'Analysis failed: ' + message(e);
+    assessment = undefined; credit = undefined; proposal = undefined; drafts.clear(); error = 'Analysis failed: ' + message(e);
     $.ui.invalidate('ui.render');
     return error;
   }
@@ -263,8 +265,10 @@ export function register(on) {
       if (line?.text !== undefined) {
         // The terminal field is narrow and VS Code ignores rows, so the whole current line is shown wrapped above it.
         children.push(Text({ wrap: 'wrap', children: [view.currentLine(ev.line, line.text)] }));
-        // Keyed by assessment and finding, so a draft never carries over to another finding or a refreshed assessment.
-        children.push(Input({ key: 'replacement-' + generation + '-' + selected, label: view.replacementLabel(ev.line), value: line.text, rows: 4, submitLabel: view.LABELS.reviewChange, onSubmit: async replacement => {
+        // Keyed by assessment and finding, so a draft never carries over to another finding or a refreshed assessment;
+        // drafts live in module scope per finding, so they survive a remount of the pane and moving between findings.
+        const fieldKey = 'replacement-' + generation + '-' + selected;
+        children.push(Input({ key: fieldKey, label: view.replacementLabel(ev.line), value: drafts.get(fieldKey) ?? line.text, rows: 4, onInput: text => { drafts.set(fieldKey, text); }, submitLabel: view.LABELS.reviewChange, onSubmit: async replacement => {
           // Drop a proposal whose assessment or selected finding changed meanwhile.
           const request = generation, at = selected;
           const current = () => request === generation && at === selected;
