@@ -83,6 +83,16 @@ const stateClass = (value: string): string => {
 };
 const inState = (kind: StateClass, value: string) => stateClass(value) === kind;
 
+const specDirLabel = /^(?:[-*]\s+)?Spec dir:\s*/i;
+const lineTerminator = /[\n\r\u2028\u2029]/;
+/** The value of a `Spec dir:` line, or null. Same result as `/^(?:[-*]\s+)?Spec dir:\s*(.*)$/i`, which took quadratic time when the value held a lone `\r`. */
+export function specDirLine(line: string): [string, string] | null {
+  const label = specDirLabel.exec(line);
+  if (!label) return null;
+  const value = line.slice(label[0].length);
+  return lineTerminator.test(value) ? null : [line, value];
+}
+
 /** Markdown fields, in English and Spanish. `Dependencies:` is read from front matter only, never from prose. */
 const FIELDS: Record<string, 'status' | 'milestone' | 'requires' | 'replaces' | 'replaced-by' | 'upstream' | 'downstream'> = {
   status: 'status',
@@ -196,7 +206,7 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
     }
     const box = raw.match(/^(?:[-*+]|\d+\.)\s+\[([ xX~-])\]\s+/);
     if (box && (a.role === 'tasks' || taskSection)) current.tasks.push({ ...s, checked: /x/i.test(box[1]), phase });
-    const dir = roadmap ? line.match(/^(?:[-*]\s+)?Spec dir:\s*(.*)$/i) : null;
+    const dir = roadmap ? specDirLine(line) : null;
     if (dir) {
       const folder = specDir(dir[1]);
       // A malformed folder leaves its item unverified rather than silently unlinked.

@@ -24,3 +24,15 @@ test('trimTrailingSlashes matches the regex it replaces and stays linear', async
   trimTrailingSlashes('/'.repeat(1_000_000) + 'x');
   assert.ok(Date.now() - started < 1000);
 });
+
+test('the Spec dir line reader matches the regex it replaces and stays linear', async () => {
+  const { specDirLine } = await import('../src/core/planning.js');
+  const reference = (line: string) => line.match(/^(?:[-*]\s+)?Spec dir:\s*(.*)$/i);
+  const parts = ['', '- ', '* ', 'Spec dir:', 'spec DIR:', ' ', 'a', '/', '\r', '\n', ' ', ' ', ' x '];
+  const lines = [''];
+  for (let round = 0; round < 4; round++) for (const line of [...lines]) for (const part of parts) lines.push(line + part);
+  for (const line of new Set(lines)) assert.deepEqual(specDirLine(line)?.slice(1), reference(line)?.slice(1), JSON.stringify(line));
+  const started = Date.now();
+  specDirLine('Spec dir: ' + 'a\r'.repeat(500_000));
+  assert.ok(Date.now() - started < 1000);
+});
