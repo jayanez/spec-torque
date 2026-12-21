@@ -1819,10 +1819,10 @@ test('Lifecycle snapshot cites original fields locally and preserves an unknown 
   await expect(panel.getByRole('status')).toHaveText('Snapshot cargado');
   await expect(panel.locator('pre')).toContainText('cobertura parcial');
   await expect(panel.locator('pre')).not.toContainText('60 minutos');
-  await panel.getByLabel('Elemento').selectOption('10042');
+  await panel.getByRole('combobox', { name: /^Elemento/ }).selectOption('10042');
   await expect(panel.locator('pre')).toContainText('customfield_10032');
   await expect(panel.locator('pre')).toContainText('NO DEBE cobrar');
-  await panel.getByLabel('Elemento').selectOption('10093');
+  await panel.getByRole('combobox', { name: /^Elemento/ }).selectOption('10093');
   await expect(panel.locator('pre')).toContainText('desconocida');
   await expect(panel.locator('pre')).not.toContainText('NO DEBE cobrar');
   await panel.getByLabel('Archivo de snapshot').setInputFiles({
@@ -1830,7 +1830,60 @@ test('Lifecycle snapshot cites original fields locally and preserves an unknown 
   });
   await expect(panel.getByRole('alert')).toContainText('no es un snapshot');
   await expect(panel.locator('pre')).toHaveCount(0);
-  await expect(panel.getByLabel('Elemento')).toHaveCount(0);
+  await expect(panel.getByRole('combobox', { name: /^Elemento/ })).toHaveCount(0);
   await expect(panel.locator('pre')).toHaveCount(0);
   expect(requests).toEqual([]);
+});
+
+test('Lifecycle guides the three CLI captures offline and escapes shell arguments', async ({ page, workspace }) => {
+  await page.goto(workspace.url + '/?lang=es');
+  await page.waitForLoadState('networkidle');
+  const requests: string[] = [];
+  page.on('request', request => requests.push(request.url()));
+  const panel = page.locator('.lifecycle-snapshot');
+  await panel.getByText('Inspeccionar un snapshot de Lifecycle').press('Enter');
+  await panel.getByText('Preparar una captura del proveedor').press('Enter');
+  await panel.getByLabel('Organización').fill('booking-lab');
+  await panel.getByLabel('Proyecto', { exact: true }).fill("-Reservas 'EN'");
+  await panel.getByLabel('Ruta de área').fill("Reservas $(touch demo)");
+  await panel.getByLabel('IDs de elementos').fill('4, 5');
+  await panel.getByRole('button', { name: 'Preparar comando' }).click();
+  const command = panel.getByLabel('Comando de terminal');
+  await expect(command).toHaveValue(/--area='Reservas \$\(touch demo\)' --ids='4,5'/);
+  expect(await command.inputValue()).toContain("--project='-Reservas '\\''EN'\\'''");
+
+  await panel.getByRole('combobox', { name: 'Proveedor', exact: true }).selectOption('jira-cloud');
+  await expect(command).toHaveCount(0);
+  await panel.getByLabel('Subdominio del sitio').fill('booking-lab');
+  await panel.getByLabel('Proyecto', { exact: true }).fill('STLAB');
+  await panel.getByLabel('ID del campo de criterios').fill('customfield_10042');
+  await panel.getByLabel('Claves de incidencias').fill('STLAB-1,STLAB-2');
+  await panel.getByRole('button', { name: 'Preparar comando' }).click();
+  await expect(command).toHaveValue(/lifecycle-read jira-cloud .*--criteria-field='customfield_10042'/);
+
+  await panel.getByRole('combobox', { name: 'Proveedor', exact: true }).selectOption('github-projects');
+  await panel.getByLabel('Usuario de GitHub').fill('booking-lab');
+  await panel.getByLabel('Número de Project personal').fill('7');
+  await panel.getByRole('button', { name: 'Preparar comando' }).click();
+  await expect(command).toHaveValue(/lifecycle-read github-projects --tenant='booking-lab' --project='7' --language es/);
+  await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/github-projects-es.json');
+  await expect(panel.getByRole('status')).toHaveText('Snapshot cargado');
+  await expect(panel.locator('pre')).toContainText('cobertura parcial');
+  expect(requests).toEqual([]);
+});
+
+test('Lifecycle guide validates personal Project numbers and prepares an English capture', async ({ page, workspace }) => {
+  await page.goto(workspace.url + '/?lang=en');
+  const panel = page.locator('.lifecycle-snapshot');
+  await panel.locator(':scope > summary').press('Enter');
+  await panel.getByText('Prepare a provider capture').press('Enter');
+  await panel.getByRole('combobox', { name: 'Provider', exact: true }).selectOption('github-projects');
+  await panel.getByLabel('GitHub user').fill('booking-lab');
+  await panel.getByLabel('Personal Project number').fill('0');
+  await panel.getByRole('button', { name: 'Prepare command' }).click();
+  await expect(panel.getByRole('alert')).toContainText('Check the provider scope');
+  await expect(panel.getByLabel('Terminal command')).toHaveCount(0);
+  await panel.getByLabel('Personal Project number').fill('7');
+  await panel.getByRole('button', { name: 'Prepare command' }).click();
+  await expect(panel.getByLabel('Terminal command')).toHaveValue(/set -C; .*--language en > github-projects-capture.json/);
 });

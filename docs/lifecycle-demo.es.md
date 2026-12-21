@@ -62,3 +62,9 @@ la observación. La ruta autenticada es de lectura para Projects personales
 en GitHub.com. #281 conserva el alcance de organizaciones y relaciones.
 
 El Issue padre se identifica cuando también aparece en la captura. El recuento de subissues no acredita la cobertura de relaciones. El recorrido de relaciones tipadas sigue abierto en #281.
+
+Para cualquiera de los tres proveedores, abre **Preparar una captura del
+proveedor** en el inspector Lifecycle del Workbench. Configura el ámbito y
+prepara el comando de Bash o Zsh. Configura las credenciales en tu terminal,
+ejecuta el comando e importa el JSON. El comando generado protege los archivos
+de salida que ya existen.
