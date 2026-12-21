@@ -1,4 +1,5 @@
 import type { Artifact, DecisionConfig, Framework, Role } from './types.js';
+import { trimTrailingSlashes } from './linear-match.js';
 
 const kittyMission = /(?:^|\/)kitty-specs\/[^/]+\//i;
 /** A Spec Kitty work package file; the group is its ID. Planning reads work packages by the same rule. */
@@ -127,7 +128,7 @@ export const isFrameworkTemplate = (path: string) => isFrameworkCommand(path) ||
 const inFolder = (pattern: RegExp, path: string) => { const p = path.replaceAll('\\', '/'); return pattern.test(p.endsWith('/') ? p : p + '/'); };
 // A trailing slash on an explicit scope (`--path …/speckit.plan.md/`) still names the file. H176: so does a preset or
 // extension command folder, and any path in one.
-const isFrameworkCommand = (path: string) => frameworkCommand.test(path.replaceAll('\\', '/').replace(/\/+$/, '')) || inFolder(presetCommands, path);
+const isFrameworkCommand = (path: string) => frameworkCommand.test(trimTrailingSlashes(path.replaceAll('\\', '/'))) || inFolder(presetCommands, path);
 /** The reason shown when an explicit choice names only framework templates. */
 export const TEMPLATES_NOT_ANALYZED = 'Spec Kit and Spec Kitty templates are not analyzed.';
 /** The reason shown when an explicit choice names framework scaffolding. */

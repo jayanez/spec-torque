@@ -1,4 +1,4 @@
-import { choiceScope, findingMatches, languageFrom, presentation, scopeArgs, scopeLabel as labelScope, scopeValue, titleLine, workbenchScope,
+import { choiceScope, findingMatches, languageFrom, presentation, scopeArgs, scopeLabel as labelScope, scopeValue, titleLine, trimTrailingSlashes, workbenchScope,
   workbenchUrl } from '../dist/presentation.js';
 
 const PANE = 'spectorque';
@@ -88,7 +88,7 @@ function parseArgs(text) {
   const words = String(text || '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return undefined;
   if (words[0] === '--changed') return { kind: 'changed', ...(words[1] ? { base: words[1] } : {}) };
-  const target = words.join(' ').replace(/\/+$/, '');
+  const target = trimTrailingSlashes(words.join(' '));
   return index.features.some(f => f.id === target) ? { kind: 'feature', id: target } : { kind: 'path', path: target };
 }
 async function defaultScope($) {

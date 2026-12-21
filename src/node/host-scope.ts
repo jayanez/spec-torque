@@ -3,7 +3,7 @@ import type { ScopeRequest } from './workspace.js';
 import { presentation } from '../core/presentation.js';
 import type { Language } from '../core/types.js';
 import { fitsReadLimit, holdsDocuments } from '../core/artifacts.js';
-import { scopeLabel, scopeValue, type HostScope } from '../core/host-scope.js';
+import { scopeLabel, scopeValue, trimTrailingSlashes, type HostScope } from '../core/host-scope.js';
 export { READ_LIMIT, fitsReadLimit } from '../core/artifacts.js';
 export { choiceScope, scopeArgs, scopeLabel, scopeValue, workbenchScope, type HostScope } from '../core/host-scope.js';
 
@@ -19,7 +19,7 @@ export function parseScopeArgs(text: string | undefined, index: WorkspaceIndex):
   const words = String(text ?? '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return undefined;
   if (words[0] === '--changed') return { kind: 'changed', ...(words[1] ? { base: words[1] } : {}) };
-  const target = words.join(' ').replace(/\/+$/, '');
+  const target = trimTrailingSlashes(words.join(' '));
   return hasFeature(index.features, target) ? { kind: 'feature', id: target } : { kind: 'path', path: target };
 }
 

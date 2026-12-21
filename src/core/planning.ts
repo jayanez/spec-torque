@@ -12,6 +12,7 @@ import type {
 } from './types.js';
 import { byCodePoint, kittyWorkPackage } from './artifacts.js';
 import { fenceStep } from './changes.js';
+import { trimTrailingSlashes } from './linear-match.js';
 import { t, type MessageKey } from './i18n.js';
 
 /** The working unit the readers fill; the report publishes it as `PlanningUnit`, without `refinedAt`. */
@@ -242,12 +243,11 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
  * control or format characters. Any folder name is otherwise accepted; one that names no feature is reported unresolved.
  */
 export function specDir(value: string) {
-  const folder = value
+  const folder = trimTrailingSlashes(value
     .trim()
     .replace(/^(["'])(.*)\1$/, '$2')
     .replaceAll('\\', '/')
-    .replace(/^(?:\.\/)+/, '')
-    .replace(/\/+$/, '');
+    .replace(/^(?:\.\/)+/, ''));
   if (!folder || /^(?:\/|[a-z]:)/i.test(folder) || /[\p{Cc}\p{Cf}]/u.test(folder)) return undefined;
   return folder.split('/').every((x) => x && x !== '.' && x !== '..' && x === x.trim()) ? folder : undefined;
 }
