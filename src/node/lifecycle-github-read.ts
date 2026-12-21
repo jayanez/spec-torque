@@ -105,7 +105,7 @@ function nextCursor(page: z.infer<typeof pageInfo>, seen: Set<string>) {
   return page.endCursor;
 }
 
-async function captureCard(row: z.infer<typeof card>, revision: string, read: (document: string, variables: object) => ReturnType<typeof query>) {
+async function captureCard(row: z.infer<typeof card>, revision: string, read: (document: string, variables: object) => ReturnType<typeof query>, onLimit?: () => void) {
   const fields: Observation[] = [
     observation('project-item-type', row.type, revision),
     observation('project-archived', String(row.isArchived), revision),
@@ -137,7 +137,11 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
     }
     const after = nextCursor(page.pageInfo, seen);
     if (after === undefined) break;
-    if (after === null || pageNumber >= maxFieldPages) { partial = true; break; }
+    if (after === null || pageNumber >= maxFieldPages) {
+      if (after !== null) onLimit?.();
+      partial = true;
+      break;
+    }
     try {
       const next = await read(fieldQuery, { id: row.id, after });
       const parsed = z.object({ id: z.literal(row.id), fieldValues: valuesPage }).safeParse(next.data.node);
@@ -162,7 +166,7 @@ function checkPersonalProject(owner: string, number: string) {
 }
 
 export async function readPersonalGitHubProject(owner: string, number: string, language: Language,
-  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch) {
+  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch, onLimit?: () => void) {
   checkPersonalProject(owner, number);
   const token = env.SPECTORQUE_GITHUB_TOKEN;
   if (!token || /\s/.test(token)) throw new Error('Provide SPECTORQUE_GITHUB_TOKEN in the local environment.');
@@ -192,10 +196,14 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     for (const node of current.items.nodes) {
       const row = card.safeParse(node);
       if (!row.success || cards.has(row.data.id)) { partial = true; continue; }
-      cards.set(row.data.id, await captureCard(row.data, current.updatedAt, read));
+      cards.set(row.data.id, await captureCard(row.data, current.updatedAt, read, onLimit));
     }
     const next = nextCursor(current.items.pageInfo, seen);
-    if (next === null || (next && seen.size >= maxItems / pageSize)) { partial = true; break; }
+    if (next === null || (next && seen.size >= maxItems / pageSize)) {
+      if (next !== null) onLimit?.();
+      partial = true;
+      break;
+    }
     after = next;
   } while (after);
   if (!identity) throw new Error('Missing GitHub Project identity.');

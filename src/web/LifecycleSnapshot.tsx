@@ -9,13 +9,11 @@ import type { Language } from '../core/types.js';
 
 export function LifecycleSnapshot({ language }: { language: Language }) {
   const [snapshot, setSnapshot] = useState<SourceSnapshotV1>();
-  const [selected, setSelected] = useState('');
   const [failure, setFailure] = useState<LifecycleSnapshotError>();
   const [busy, setBusy] = useState(false);
 
   async function load(file: File) {
     setSnapshot(undefined);
-    setSelected('');
     setBusy(true);
     setFailure(undefined);
     try {
@@ -25,7 +23,6 @@ export function LifecycleSnapshot({ language }: { language: Language }) {
       try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
       catch { throw new LifecycleSnapshotError('snapshot-invalid'); }
       setSnapshot(parseSourceSnapshot(text));
-      setSelected('');
     } catch (error) {
       setFailure(error instanceof LifecycleSnapshotError ? error : new LifecycleSnapshotError('snapshot-unreadable'));
     } finally { setBusy(false); }
@@ -44,16 +41,27 @@ export function LifecycleSnapshot({ language }: { language: Language }) {
       }}
     /></label>
     {failure && <p role="alert">{t(language, failure.messageKey)}</p>}
-    {snapshot && <>
-      <div className="lifecycle-snapshot-actions">
-        <label>{t(language, 'lifecycle.selectItem')} <select value={selected} onChange={event => setSelected(event.target.value)} disabled={busy}>
-          <option value="">{t(language, 'lifecycle.summary')}</option>
-          {snapshot.items.map(item => <option key={item.id} value={item.id}>{item.key ? `${item.key} · ${item.id}` : item.id}</option>)}
-        </select></label>
-        <button disabled={busy} onClick={() => { setSnapshot(undefined); setSelected(''); setFailure(undefined); }}>{t(language, 'lifecycle.clear')}</button>
-      </div>
-      <p className="sr-only" role="status">{t(language, 'lifecycle.loaded')}</p>
-      <pre>{snapshotText(inspectSourceSnapshot(snapshot, selected || undefined), language)}</pre>
-    </>}
+    {snapshot && <SnapshotEvidence snapshot={snapshot} language={language}
+      onClear={() => { setSnapshot(undefined); setFailure(undefined); }} />}
   </details>;
+}
+
+
+export function SnapshotEvidence({ snapshot, language, onClear }: {
+  snapshot: SourceSnapshotV1;
+  language: Language;
+  onClear?: () => void;
+}) {
+  const [selected, setSelected] = useState('');
+  return <>
+    <div className="lifecycle-snapshot-actions">
+      <label>{t(language, 'lifecycle.selectItem')} <select value={selected} onChange={event => setSelected(event.target.value)}>
+        <option value="">{t(language, 'lifecycle.summary')}</option>
+        {snapshot.items.map(item => <option key={item.id} value={item.id}>{item.key ? `${item.key} · ${item.id}` : item.id}</option>)}
+      </select></label>
+      {onClear && <button onClick={onClear}>{t(language, 'lifecycle.clear')}</button>}
+    </div>
+    <p className="sr-only" role="status">{t(language, 'lifecycle.loaded')}</p>
+    <pre>{snapshotText(inspectSourceSnapshot(snapshot, selected || undefined), language, Boolean(onClear))}</pre>
+  </>;
 }

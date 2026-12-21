@@ -102,8 +102,10 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       const githubProbe = connecting && input.provider === 'github-projects'
         ? await checkGitHubLifecycleConnection(input.tenant, input.project, secret, guardedFetch)
         : undefined;
+      let paginationLimited = false;
       const snapshot = githubProbe ? undefined : input.provider === 'github-projects'
-        ? await readPersonalGitHubProject(input.tenant, input.project, input.language, env, guardedFetch)
+        ? await readPersonalGitHubProject(input.tenant, input.project, input.language, env, guardedFetch,
+          () => { paginationLimited = true; })
         : await readLifecycleProvider(input, env, guardedFetch);
       const projectId = githubProbe?.projectId ?? snapshot?.source.projectId;
       if (session.projectId && session.projectId !== projectId) {
@@ -124,7 +126,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       const value = connecting
         ? { connectionId: id, expiresAt: new Date(session.expiresAt).toISOString(),
           account, coverage: snapshot?.coverage ?? 'unknown', scope: githubProbe?.scope ?? snapshot?.scope }
-        : { connectionId: id, snapshot };
+        : { connectionId: id, snapshot, paginationLimited };
       const basic = input.provider === 'jira-cloud' ? Buffer.from(input.email + ':' + secret).toString('base64')
         : Buffer.from(':' + secret).toString('base64');
       const serialized = JSON.stringify(value);

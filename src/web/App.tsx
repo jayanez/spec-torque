@@ -1,4 +1,5 @@
 import { Planning } from './Planning.js';
+import { ProviderConnection, ProviderSelector, type ProviderSource } from './ProviderConnection.js';
 import { LifecycleSnapshot } from './LifecycleSnapshot.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { analyze, applyProposal, clarifyE12, markdownReport, presentation } from '../core.js';
@@ -7,7 +8,7 @@ import { hasConfirmations, showsCredit } from '../core/presentation.js';
 import { PracticeConfirm } from './Confirm.js';
 import type { Clarification } from '../core.js';
 import type { Artifact, ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
-import { api, connectLocal, download } from './api.js';
+import { api, canConnectProviders, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
 import { inFeatureScope, listFeatures, samePaths } from '../core/artifacts.js';
 import { selectFeature } from '../core/analyze.js';
@@ -38,6 +39,7 @@ function firstSource(artifacts: ArtifactSet['artifacts']): string {
 
 export function App() {
   // English unless the host that opened the workbench asked for its user's language (#166).
+  const [source, setSource] = useState<ProviderSource>('repository');
   const [language, setLanguage] = useState<Language>(() => languageParam(location.search) ?? 'en');
   // Engine messages from their codes (98b, #98); assessments and exports keep the canonical English.
   const messages = useMemo(() => presentation(language), [language]);
@@ -281,7 +283,9 @@ export function App() {
     <p className="sr-only" role="status">{assessment || awaitingFeature ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} feature={disk ? feature : null} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
     {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
-    <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
+    {local && canConnectProviders() && tab === 'analyze' && <ProviderSelector language={language} source={source} onSource={setSource}/>}
+    {tab === 'analyze' && source !== 'repository' && <main className="single"><ProviderConnection key={source} provider={source} language={language}/></main>}
+    <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || source !== 'repository'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 className="panel-title">{t(language, 'ui.app.heading')}</h1><button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button></div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
       <LifecycleSnapshot language={language}/>

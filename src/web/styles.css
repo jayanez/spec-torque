@@ -112,3 +112,9 @@
 .lifecycle-capture-guide { margin-block: .6rem }
 .lifecycle-capture-guide textarea { display: block; inline-size: 100%; font-family: var(--mono, monospace) }
 .lifecycle-snapshot pre { white-space: pre-wrap; overflow-wrap: anywhere }
+
+.provider-selector { padding: .65rem 1rem; border-bottom: 1px solid var(--line) }
+.provider-selector select { max-inline-size: 100% }
+.provider-connection fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; min-inline-size: 0 }
+.provider-connection fieldset label { display: grid; gap: .25rem; min-inline-size: 0 }
+.provider-connection fieldset button { align-self: end; justify-self: start }
