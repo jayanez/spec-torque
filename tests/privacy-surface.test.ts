@@ -7,6 +7,7 @@ import { CHILD_PROCESS, NETWORK } from '../scripts/network-patterns.mjs';
 // The documented outbound surface (integrations/claude/README.md, docs/privacy.md). Adding a module or a host here is a privacy change.
 const DOCUMENTED = [
   'src/node/github.ts',   // public GitHub import, no credentials
+  'src/node/lifecycle-github-read.ts', // explicit authenticated Projects CLI capture
   'src/node/lifecycle-read.ts', // explicit authenticated Lifecycle CLI capture
   'src/node/provider.ts', // optional rewrite, through an injected `fetcher` that defaults to `fetch`
   'src/web/api.ts',       // the workbench page calling its own loopback server
@@ -24,7 +25,16 @@ test('only the documented modules reach the network', async () => {
 });
 test('the documented modules name only the documented hosts', async () => {
   const hosts = new Set<string>();
-  for (const file of DOCUMENTED) for (const [, host] of (await readFile(file, 'utf8')).matchAll(/https?:\/\/([\w.:-]+)/gu)) hosts.add(host);
+  for (const file of DOCUMENTED) {
+    let source = await readFile(file, 'utf8');
+    if (file === 'src/node/lifecycle-github-read.ts') {
+      // The snapshot's source identity is metadata. The transport URL is checked below.
+      const identity = "source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id }";
+      assert.ok(source.includes(identity));
+      source = source.replace(identity, '');
+    }
+    for (const [, host] of source.matchAll(/https?:\/\/([\w.:-]+)/gu)) hosts.add(host);
+  }
   assert.deepEqual([...hosts].sort(), HOSTS);
 });
 // Calls of `$.process.run|spawn` in the pane. Every use of `$.process` must be one of these calls, with the program a literal 'node'; `argv` may sit at any key position.

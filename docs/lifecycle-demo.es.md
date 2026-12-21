@@ -41,3 +41,24 @@ para conocer el alcance de la evidencia de servicio.
 Para inspeccionar las mismas capturas visualmente, abre **Inspeccionar una
 captura de Lifecycle** en el workbench común y selecciona una fixture.
 Consulta la [guía de inspección](planning.md#inspect-an-offline-lifecycle-snapshot).
+
+## Capturar un Project personal de GitHub
+
+Configura `SPECTORQUE_GITHUB_TOKEN` en el entorno del proceso local. Un token
+personal clásico puede usar `read:project` para el Project personal. La
+credencial también necesita acceso a los Issues que quieras capturar. Usa una
+credencial dedicada con el menor acceso disponible para tu configuración.
+
+```sh
+spectorque lifecycle-read github-projects --tenant OWNER --project 7 --language es > github-capture.json
+spectorque lifecycle-snapshot github-capture.json
+```
+
+Abre el archivo en el inspector Lifecycle del Workbench. La captura conserva
+los IDs de las tarjetas y el contenido asociado, y distingue los campos del
+Project del estado del Issue. El contenido inaccesible y los valores de campos
+sin soporte producen cobertura parcial. Genera otra captura para actualizar
+la observación. La ruta autenticada es de lectura para Projects personales
+en GitHub.com. #281 conserva el alcance de organizaciones y relaciones.
+
+El Issue padre se identifica cuando también aparece en la captura. El recuento de subissues no acredita la cobertura de relaciones. El recorrido de relaciones tipadas sigue abierto en #281.
