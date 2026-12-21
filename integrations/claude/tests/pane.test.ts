@@ -650,7 +650,7 @@ for (const [name, locale] of [
     await $.command.run({ command: 'spectorque', args: '' });
     const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
     expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 marcadores de decisión reconocidos · motor 0.1.9' })).toBeDefined();
-    expect(await ui.find({ type: 'Text', text: 'Hallazgo 1 de 1 · E1.2 · warning\nspecs/booking/spec.md:5\nExpresión sin límite: «fast».\nEvidencia: «FR-001: The system MUST be fast.»\nCorrección: Especifica el comportamiento observable y sus condiciones. Pregunta por cualquier límite que falte.' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Hallazgo 1 de 1 · E1.2 · aviso\nspecs/booking/spec.md:5\nExpresión sin límite: «fast».\nEvidencia: «FR-001: The system MUST be fast.»\nCorrección: Especifica el comportamiento observable y sus condiciones. Pregunta por cualquier límite que falte.' })).toBeDefined();
     expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Selecciona el alcance');
     expect(await ui.find({ type: 'Text', text: 'Línea 5 actual: FR-001: The system MUST be fast.' })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: 'Evidencia heurística, no un certificado de corrección. No model is called by this pane.' })).toBeDefined();
