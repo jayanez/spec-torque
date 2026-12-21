@@ -8,6 +8,8 @@ Public GitHub import makes explicit unauthenticated requests to api.github.com, 
 
 The explicit `lifecycle-read github-projects` CLI route sends GraphQL queries and the dedicated environment credential to `api.github.com`. This route reads personal Projects and authorized issue fields. The resulting capture is written to standard output for you to store locally. The Workbench imports the capture from a local file.
 
+The standalone Workbench server can connect to Azure Boards, Jira Cloud or personal GitHub Projects on explicit request. The browser sends the credential in a JSON POST to the same loopback origin. The server retains it in memory for up to 30 minutes and clears it on disconnect. The Lifecycle readers send the credential only to the selected provider and refuse redirects. Requests initiated by starting the Workbench, opening a repository or importing a local capture do not contact these providers. The bundled host launchers and MCP do not enable these session routes.
+
 The explicit `lifecycle-read` CLI command reads selected work items or issues from
 `dev.azure.com` or the selected `<tenant>.atlassian.net` site. It uses the local
 credential environment and rejects HTTP redirects. The snapshot is written to

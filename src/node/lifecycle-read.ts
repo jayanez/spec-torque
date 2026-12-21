@@ -253,6 +253,21 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
 }
 
 
+async function lifecycleAccount(get: ReturnType<typeof transport>, base: string, azure: boolean) {
+  const raw = await get(base + (azure ? '/_apis/connectionData' : '/rest/api/3/myself'));
+  const id = azure
+    ? z.object({ authenticatedUser: z.object({ id: projectGuid }) }).safeParse(raw).data?.authenticatedUser.id
+    : z.object({ accountId: z.string().min(1) }).safeParse(raw).data?.accountId;
+  return id === '00000000-0000-0000-0000-000000000000' ? undefined : id;
+}
+
+export async function readLifecycleAccount(request: LifecycleReadRequest,
+  env: NodeJS.ProcessEnv, fetcher: typeof fetch) {
+  const azure = request.provider === 'azure-devops';
+  const base = azure ? 'https://dev.azure.com/' + request.tenant : 'https://' + request.tenant + '.atlassian.net';
+  return lifecycleAccount(transport(credentials(request, env), fetcher), base, azure);
+}
+
 export interface ProviderFieldUpdate {
   target: { itemId: string; fieldId: string; destination: 'local' | 'external' };
   before: SourceEvidenceV1;
@@ -267,12 +282,9 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
   const isAzure = request.provider === 'azure-devops';
   const base = isAzure ? 'https://dev.azure.com/' + request.tenant : snapshot.source.origin;
   const identity = async () => {
-    const raw = await get(base + (isAzure ? '/_apis/connectionData' : '/rest/api/3/myself'));
-    const schema = z.object({ authenticatedUser: z.object({ id: projectGuid }) });
-    const parsed = isAzure ? schema.safeParse(raw).data?.authenticatedUser.id
-      : z.object({ accountId: z.string().min(1) }).safeParse(raw).data?.accountId;
-    if (!parsed || parsed === '00000000-0000-0000-0000-000000000000') throw new Error('Could not establish the authenticated Lifecycle account.');
-    return parsed;
+    const id = await lifecycleAccount(get, base, isAzure);
+    if (!id) throw new Error('Could not establish the authenticated Lifecycle account.');
+    return id;
   };
   const accountId = await identity();
   const projectId = snapshot.source.projectId;
