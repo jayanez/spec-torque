@@ -156,7 +156,15 @@ export function SourcePanel({ source, controlsTarget, set, selected, language, l
     <button onClick={() => onLoad(sampleSet(false, language), 'sample')}>{t(language, 'ui.source.ambiguousDraft')}</button>
     <button onClick={() => onLoad(sampleSet(true), 'sample')}>{t(language, 'ui.source.fullSample')}</button>
   </>;
-  const controls = source === 'repository' ? reloadAction : source === 'public-github' ? publicRepository
+  const localControls = <>
+    {reloadAction}
+    {picker && <FeatureCombobox label={t(language, 'ui.source.feature')} placeholder={t(language, 'ui.source.featureSearch')}
+      empty={t(language, 'ui.source.featureEmpty')} value={localScope === null ? WHOLE_TREE : localScope ?? ''}
+      options={[...(fits ? [{ value: WHOLE_TREE, label: t(language, 'ui.common.allDocuments') }] : []), ...localInfo.features.map(f => ({ value: f.id, label: f.layout ? f.id : t(language, 'ui.source.otherFeature', { id: f.id }) }))]}
+      onChange={value => void loadLocal(value === WHOLE_TREE ? null : value)}/>}
+    {picker && localScope === undefined && !fits && <p className="fine">{t(language, 'ui.source.tooManyDocuments', { total: localInfo.total, limit: READ_LIMIT })}</p>}
+  </>;
+  const controls = source === 'repository' ? localControls : source === 'public-github' ? publicRepository
     : source === 'files' ? importAction : source === 'draft' ? draftPanel
       : source === 'examples' ? examples : null;
   return <aside ref={aside} className={'source-panel' + (collapsed ? ' collapsed' : '')}>
@@ -167,11 +175,6 @@ export function SourcePanel({ source, controlsTarget, set, selected, language, l
     <fieldset disabled={pending} className="panel-body mutation-controls" id="artifacts-panel-body" hidden={collapsed}><p className="muted">{loadedFeatures.length === 1 && loadedFeatures[0].id !== '(root)' ? loadedFeatures[0].id : t(language, 'ui.source.reviewOne')}</p>
     <input ref={input} type="file" accept=".md" multiple hidden onChange={e => { void importFiles(e.target.files, 'files'); e.target.value = ''; }}/>
     <input ref={node => { folderInput.current = node; if (node) node.webkitdirectory = true; }} type="file" hidden onChange={e => { void importFiles(e.target.files, 'folder'); e.target.value = ''; }}/>
-    {picker && <FeatureCombobox label={t(language, 'ui.source.feature')} placeholder={t(language, 'ui.source.featureSearch')}
-      empty={t(language, 'ui.source.featureEmpty')} value={localScope === null ? WHOLE_TREE : localScope ?? ''}
-      options={[...(fits ? [{ value: WHOLE_TREE, label: t(language, 'ui.common.allDocuments') }] : []), ...localInfo.features.map(f => ({ value: f.id, label: f.layout ? f.id : t(language, 'ui.source.otherFeature', { id: f.id }) }))]}
-      onChange={value => void loadLocal(value === WHOLE_TREE ? null : value)}/>}
-    {picker && localScope === undefined && !fits && <p className="fine">{t(language, 'ui.source.tooManyDocuments', { total: localInfo.total, limit: READ_LIMIT })}</p>}
     {!local && <p className="fine">{t(language, 'ui.source.startServer')}</p>}
     <div className="file-heading"><strong>{t(language, 'ui.source.files', { count: set.artifacts.length })}</strong><span>{t(language, 'ui.source.formats', { count: new Set(set.artifacts.map(a => a.framework)).size })}</span></div>
     <div className="file-list">{set.artifacts.map(a => <button key={a.path} title={a.path} aria-pressed={selected === a.path} className={selected === a.path ? 'selected' : ''} onClick={() => onSelect(a.path)}><span className="file-icon">{a.role === 'tasks' ? '☑' : a.role === 'plan' ? '◇' : '≡'}</span><span><strong>{a.path.split('/').at(-1)}</strong><small>{label(language, 'role', a.role)} · {a.framework}{a.archived && ' · ' + t(language, 'ui.source.archived')}</small></span></button>)}</div>

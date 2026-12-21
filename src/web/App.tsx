@@ -285,7 +285,7 @@ export function App() {
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} feature={disk ? feature : null} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
     {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
     <section className="source-bar" hidden={tab !== 'analyze'}>
-      <SourceSelector language={language} source={source} onSource={setSource} local={local} providersEnabled={local && canConnectProviders()}/>
+      <SourceSelector language={language} source={source} onSource={setSource} disabled={pending} local={local} providersEnabled={local && canConnectProviders()}/>
       <div className="source-bar-actions" ref={setSourceActions}/>
     </section>
     {tab === 'analyze' && isProvider(source) && <main className="single"><ProviderConnection key={source} provider={source} language={language}/></main>}

@@ -41,14 +41,15 @@ const errors: Record<string, MessageKey> = {
   'read-in-progress': 'lifecycle.connection.busy',
 };
 
-export function SourceSelector({ language, source, onSource, local, providersEnabled }: {
+export function SourceSelector({ language, source, onSource, local, providersEnabled, disabled }: {
   language: Language;
   source: WorkbenchSource;
   local: boolean;
   providersEnabled: boolean;
+  disabled: boolean;
   onSource: (source: WorkbenchSource) => void;
 }) {
-  return <label>{t(language, 'lifecycle.connection.source')} <select value={source} onChange={e => {
+  return <label>{t(language, 'lifecycle.connection.source')} <select disabled={disabled} value={source} onChange={e => {
       const value = e.currentTarget.value;
       if (Object.hasOwn(localSources, value) || Object.hasOwn(providers, value)) onSource(value as WorkbenchSource);
     }}>
