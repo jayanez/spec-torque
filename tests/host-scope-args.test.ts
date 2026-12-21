@@ -36,3 +36,35 @@ test('the Spec dir line reader matches the regex it replaces and stays linear', 
   specDirLine('Spec dir: ' + 'a\r'.repeat(500_000));
   assert.ok(Date.now() - started < 1000);
 });
+
+test('the roadmap heading reader matches its regex on generated input and stays linear', async () => {
+  const { roadmapHeading } = await import('../src/core/planning.js');
+  const reference = (line: string) => line.match(/^###\s+([\w.-]+)\s+[—–-]\s+(.+?)\s+\[(?:status|estado):\s*([^\]]+)\]$/i);
+  const parts = ['### ', '###', ' ', '  ', '\t', '\r', '\n', ' ', ' ', 'R1', 'a', '-', '—', '–', '[', ']', 'status', 'Estado', 'STATUS', ':', 'x', ' [status: ', '[estado:', '.'];
+  let seed = 7;
+  const random = () => { // mulberry32
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const next = (n: number) => Math.floor(random() * n);
+  const pieces = (count: number) => Array.from({ length: next(count) }, () => parts[next(parts.length)]).join('');
+  const cases = new Set<string>(['### R1 — Title [status: done]', '### R1 —   [status: x]', '### R1 —    [status: x]', '### R1 —\r  [status: x]', '### R1 — a [status: ] [status: x]']);
+  for (let i = 0; i < 300_000; i++) {
+    const head = next(4) ? '### R1 ' + '—–-'[next(3)] + [' ', '  ', '\t', ' \r '][next(4)] : '';
+    cases.add(head + pieces(5) + (next(3) ? [' [status:', '[estado:', ' [Status:  '][next(3)] + pieces(4) + ']' : pieces(3)));
+  }
+  let matched = 0;
+  for (const line of cases) {
+    const want = reference(line);
+    if (want) matched++;
+    assert.deepEqual(roadmapHeading(line)?.slice(1) ?? null, want ? [want[1], want[2], want[3]] : null, JSON.stringify(line));
+  }
+  assert.ok(matched > 1000, 'the generator must reach matching headings, got ' + matched);
+  for (const long of ['### R1 — ' + ' '.repeat(100_000) + 'x', '### R1 — x' + ' '.repeat(100_000) + '[status: ' + ' '.repeat(100_000), '### R1 —' + ' '.repeat(100_000) + '[status: x]']) {
+    const started = Date.now();
+    roadmapHeading(long);
+    assert.ok(Date.now() - started < 1000);
+  }
+});
