@@ -1,3 +1,4 @@
+import { lifecycleSessions } from './lifecycle-session.js';
 import { readPlanningEvidence } from './planning.js';
 import { PRODUCT_VERSION } from '../version.js';
 import { createServer, type IncomingMessage } from 'node:http';
@@ -50,7 +51,7 @@ export function errorBody(error: unknown): { error: string; reason?: string } {
   return { error: message, ...(reason ? { reason } : {}) };
 }
 
-export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}) {
+export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}, options: { providerConnections?: boolean } = {}) {
   checkScopeRequest(preselected);
   const changed = Boolean(preselected.changed);
   // Fail at start, not on the first browser read, for an unknown feature or without git or a usable
@@ -62,6 +63,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
   const webRoot = resolve(fileURLToPath(existsSync(new URL('index.html', builtWeb)) ? builtWeb : new URL('../../web-dist/', import.meta.url)));
   const index = resolve(webRoot, 'index.html');
   const undo = new Map<string, { path: string; before: string; afterHash: string }>();
+  const providers = options.providerConnections ? lifecycleSessions() : undefined;
   const server = createServer(async (req, res) => {
     const port = (server.address() as { port: number } | null)?.port ?? requestedPort;
     const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -70,14 +72,30 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self' vscode-webview: vscode-file://vscode-app; base-uri 'none'; object-src 'none'");
+    const frameAncestors = providers ? "'none'" : "'self' vscode-webview: vscode-file://vscode-app";
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors " + frameAncestors + "; base-uri 'none'; object-src 'none'");
     const send = (status: number, value: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
     if (!hosts.has(req.headers.host ?? '') || req.headers.origin && !origins.has(req.headers.origin)) { send(403, { error: 'Untrusted origin or host.' }); return; }
     const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
     try {
-      if (url.pathname === '/api/session' && req.method === 'GET') { send(200, { token, version: PRODUCT_VERSION }); return; }
+      if (url.pathname === '/api/session' && req.method === 'GET') { send(200, { token, version: PRODUCT_VERSION, providerConnections: Boolean(providers) }); return; }
       if (url.pathname.startsWith('/api/')) {
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
+        if (url.pathname.startsWith('/api/lifecycle/')) {
+          if (!providers) { send(404, { error: 'Unknown operation.' }); return; }
+          if (req.method !== 'POST') { send(405, { error: 'Method not allowed.' }); return; }
+          if (req.headers.origin !== 'http://' + req.headers.host) { send(403, { error: 'Untrusted origin.' }); return; }
+          if (url.search || req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+            send(400, { error: 'Expected JSON body.' }); return;
+          }
+          try {
+            const result = await providers.operation(url.pathname.slice('/api/lifecycle/'.length), await body(req));
+            send(result.status, result.value);
+          } catch (error) {
+            send(error instanceof RequestTooLarge ? 413 : 400, { error: 'Invalid connection request.', reason: 'invalid-request' });
+          }
+          return;
+        }
         if (req.method === 'GET' && url.pathname === '/api/planning') {
           const view = url.searchParams.get('view');
           if (!isPlanningView(view)) throw Error('Unknown view.');
@@ -182,6 +200,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       send(error instanceof RequestTooLarge ? 413 : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 404 : 400, errorBody(error));
     }
   });
+  server.once('close', () => providers?.close());
   await new Promise<void>((resolveListen, reject) => { server.once('error', reject); server.listen(requestedPort, '127.0.0.1', () => { server.off('error', reject); resolveListen(); }); });
   const address = server.address() as { port: number };
   return { server, url: `http://127.0.0.1:${address.port}`, token };

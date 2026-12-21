@@ -155,7 +155,7 @@ async function openWorkbench($) {
   if (workbench !== current) return;
   // The workbench opens on a feature or the changed set; a folder or everything opens the whole work tree.
   const opened = workbenchScope(scope);
-  const handle = $.process.spawn({ argv: ['node', cli, 'serve', '--root', root, '--port', '0', ...scopeArgs(opened)], cwd: root });
+  const handle = $.process.spawn({ argv: ['node', cli, 'serve', '--embedded', '--root', root, '--port', '0', ...scopeArgs(opened)], cwd: root });
   Object.assign(current, { handle, root, opensOn: opened.kind === 'all' ? null : scopeLabel(opened) });
   let output = '';
   try {

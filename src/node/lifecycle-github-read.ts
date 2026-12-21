@@ -213,3 +213,8 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     coverage: complete ? 'complete' : items.length ? 'partial' : 'unknown', items,
   }));
 }
+
+export async function readGitHubLifecycleAccount(token: string, fetcher: typeof fetch) {
+  const { data } = await query(fetcher, token, 'query { viewer { login } }', {});
+  return z.object({ login: z.string().min(1).max(39) }).safeParse(data.viewer).data?.login;
+}
