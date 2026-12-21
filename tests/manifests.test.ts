@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-// @ts-expect-error plain ESM script without declarations
 import { RELEASED_TARGETS, VERSION_TARGETS, productVersion, readTarget, releasedVersion } from '../scripts/versions.mjs';
 
 const json = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
@@ -16,7 +15,7 @@ test('every product manifest carries the root version', async () => {
 test('catalog pins and CITATION.cff name the latest released version, never an unpublished one', async () => {
   const released = await releasedVersion();
   for (const target of RELEASED_TARGETS)
-    assert.equal(await readTarget(target), released[target.field as 'version' | 'date'], `${target.path} ${target.field} (run npm run version:sync)`);
+    assert.equal(await readTarget(target), released[target.field], `${target.path} ${target.field} (run npm run version:sync)`);
   // The catalogs are read from the default branch: a pin ahead of the latest dated release would name a package npm does not have.
   const [major, minor, patch] = (await productVersion()).split('.').map(Number);
   const [rMajor, rMinor, rPatch] = released.version.split('.').map(Number);
