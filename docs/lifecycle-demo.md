@@ -38,3 +38,22 @@ for the scope of the service evidence.
 
 To inspect the same snapshots visually, open **Inspect a Lifecycle snapshot**
 in the common workbench and select a fixture. See [offline inspection](planning.md#inspect-an-offline-lifecycle-snapshot).
+
+## Capture a personal GitHub Project
+
+Set `SPECTORQUE_GITHUB_TOKEN` in the local process environment. A classic
+personal access token can use `read:project` for the personal Project. The
+token also needs access to any underlying issues you intend to capture.
+Use a dedicated credential with the least access available for your setup.
+
+```sh
+spectorque lifecycle-read github-projects --tenant OWNER --project 7 --language en > github-capture.json
+spectorque lifecycle-snapshot github-capture.json
+```
+
+Open the file in the Workbench Lifecycle inspector. The capture records the
+Project item IDs separately from linked content and keeps Project field values
+separate from Issue state. Inaccessible content and unsupported field values
+produce partial coverage. Generate another capture to refresh the observation.
+The authenticated Project route is read-only and supports personal Projects on
+GitHub.com. The wider organization and relationship coverage is tracked in #281.
