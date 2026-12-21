@@ -48,3 +48,15 @@ test('a held session request is answered 503 when released as unavailable', () =
   assert.equal(answer.status, 503);
   assert.deepEqual(seen, []);
 }));
+
+test('a held session request is forwarded to the backend once released to proceed', () => withProxy(async (proxy, port, seen) => {
+  const held = proxy.hold('s2');
+  const reply = raw(port, '/api/session/s2');
+  await held.arrived;
+  assert.deepEqual(seen, []); // nothing reached the backend while held
+  held.complete(true);
+  const answer = await reply;
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body, 'backend /api/session/s2');
+  assert.deepEqual(seen, ['/api/session/s2']);
+}));
