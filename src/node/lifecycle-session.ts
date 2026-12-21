@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { readLifecycleAccount, readLifecycleProvider } from './lifecycle-read.js';
-import { readGitHubLifecycleAccount, readPersonalGitHubProject } from './lifecycle-github-read.js';
+import { checkGitHubLifecycleConnection, readPersonalGitHubProject } from './lifecycle-github-read.js';
 
 const language = z.enum(['en', 'es']);
 const tenant = z.string().min(1).max(63);
@@ -99,34 +99,38 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       }
     };
     try {
-      const snapshot = input.provider === 'github-projects'
+      const githubProbe = connecting && input.provider === 'github-projects'
+        ? await checkGitHubLifecycleConnection(input.tenant, input.project, secret, guardedFetch)
+        : undefined;
+      const snapshot = githubProbe ? undefined : input.provider === 'github-projects'
         ? await readPersonalGitHubProject(input.tenant, input.project, input.language, env, guardedFetch)
         : await readLifecycleProvider(input, env, guardedFetch);
-      if (session.projectId && session.projectId !== snapshot.source.projectId) {
+      const projectId = githubProbe?.projectId ?? snapshot?.source.projectId;
+      if (session.projectId && session.projectId !== projectId) {
         remove(id);
         return failure(409, 'scope-changed');
       }
-      if (connecting) upstreamStatus = undefined;
-      const account = connecting ? await (input.provider === 'github-projects'
-        ? readGitHubLifecycleAccount(secret, guardedFetch)
-        : readLifecycleAccount(input, env, guardedFetch)).catch(() => undefined) : undefined;
-      if (connecting && upstreamStatus === 401) {
-        remove(id);
-        return failure(403, 'provider-access-denied');
+      let account = githubProbe?.account ?? null;
+      if (connecting && input.provider !== 'github-projects') {
+        if (snapshot?.coverage === 'unknown') throw new Error('No selected items could be verified.');
+        upstreamStatus = undefined;
+        account = await readLifecycleAccount(input, env, guardedFetch) ?? null;
       }
       if (!entries.has(id) || session.expiresAt <= Date.now()) {
         remove(id);
         return failure(410, 'session-expired');
       }
-      session.projectId = snapshot.source.projectId;
+      session.projectId = projectId;
       const value = connecting
         ? { connectionId: id, expiresAt: new Date(session.expiresAt).toISOString(),
-          account: account ?? null, coverage: snapshot.coverage, scope: snapshot.scope }
+          account, coverage: snapshot?.coverage ?? 'unknown', scope: githubProbe?.scope ?? snapshot?.scope }
         : { connectionId: id, snapshot };
       const basic = input.provider === 'jira-cloud' ? Buffer.from(input.email + ':' + secret).toString('base64')
         : Buffer.from(':' + secret).toString('base64');
       const serialized = JSON.stringify(value);
-      if (serialized.includes(JSON.stringify(secret).slice(1, -1)) || serialized.includes(basic)) {
+      const escapedSecret = JSON.stringify(secret).slice(1, -1);
+      const escapedEvidence = JSON.stringify(escapedSecret).slice(1, -1);
+      if ([escapedSecret, escapedEvidence, basic].some(candidate => serialized.includes(candidate))) {
         remove(id);
         return failure(502, 'unsafe-provider-response');
       }

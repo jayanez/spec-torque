@@ -24,12 +24,13 @@ function fixture(input: RequestInfo | URL, title = 'Reservas') {
 
 test('connection state is isolated and disconnect aborts an in-flight response', async t => {
   let block = false;
-  const started = Promise.withResolvers<void>();
+  let markStarted!: () => void;
+  const started = new Promise<void>(resolve => { markStarted = resolve; });
   const fetcher: typeof fetch = async (url, init) => {
     assert.equal(init?.redirect, 'manual');
     assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer ' + selection.token);
     if (block) {
-      started.resolve();
+      markStarted();
       await new Promise<void>(resolve => init?.signal?.addEventListener('abort', () => resolve(), { once: true }));
     }
     return fixture(url);
@@ -47,7 +48,7 @@ test('connection state is isolated and disconnect aborts an in-flight response',
   const second = { connectionId: b.value.connectionId };
   block = true;
   const pending = sessions.operation('read', first);
-  await started.promise;
+  await started;
   assert.equal((await sessions.operation('read', first)).status, 409);
   await sessions.operation('disconnect', first);
   assert.equal((await pending).status, 410);
@@ -55,7 +56,9 @@ test('connection state is isolated and disconnect aborts an in-flight response',
   const read = await sessions.operation('read', second);
   assert.equal(read.status, 200);
   assert.ok('snapshot' in read.value && read.value.snapshot);
-  assert.equal(read.value.snapshot.items[0].fields[2].evidence?.original, '<p>La reserva se mantiene durante 30 minutos.</p>');
+  const criteria = read.value.snapshot.items[0].fields[2];
+  assert.ok(criteria.coverage === 'observed');
+  assert.equal(criteria.evidence.original, '<p>La reserva se mantiene durante 30 minutos.</p>');
 });
 
 test('rejects invalid scope before egress and does not expose a credential reflected by the provider', async t => {
@@ -104,4 +107,78 @@ test('session routes require explicit capability, local session token and same-o
       assert.equal((await post(url.replace('127.0.0.1', 'localhost'))).status, 403);
     }
   }
+});
+
+test('Jira retains ADF and refuses credentials reflected through serialized evidence', async t => {
+  const credential = 'fixture-"quoted"\\secret';
+  let description = 'Keep the hold for 30 minutes.';
+  const sessions = lifecycleSessions(async (input, init) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, 'https://sandbox.atlassian.net');
+    assert.equal(new Headers(init?.headers).get('authorization'),
+      'Basic ' + Buffer.from('reader@example.invalid:' + credential).toString('base64'));
+    if (url.pathname.endsWith('/myself')) return Response.json({ accountId });
+    if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
+    if (url.pathname.endsWith('/changelog')) return Response.json({ startAt: 0, total: 0, isLast: true, values: [] });
+    assert.match(url.pathname, /\/issue\/LAB-1$/);
+    return Response.json({ id: '111', key: 'LAB-1', fields: {
+      project: { id: '10' }, issuetype: { subtask: false, name: 'Story' }, summary: 'Booking',
+      status: { name: 'To Do' }, updated: '2026-12-17T10:00:00.000+0000', issuelinks: [],
+      customfield_10042: { type: 'doc', version: 1, content: [{ type: 'paragraph',
+        content: [{ type: 'text', text: description }] }] },
+    } });
+  });
+  t.after(sessions.close);
+  const connected = await sessions.operation('connect', { provider: 'jira-cloud', tenant: 'sandbox',
+    project: 'LAB', language: 'en', ids: ['LAB-1'], criteriaField: 'customfield_10042',
+    email: 'reader@example.invalid', token: credential });
+  assert.equal(connected.status, 200);
+  assert.ok('connectionId' in connected.value);
+  const handle = { connectionId: connected.value.connectionId };
+  const read = await sessions.operation('read', handle);
+  assert.ok('snapshot' in read.value && read.value.snapshot);
+  const criteria = read.value.snapshot.items[0].fields[2];
+  assert.ok(criteria.coverage === 'observed');
+  assert.equal(criteria.evidence.format, 'adf-json');
+  description = credential;
+  const rejected = await sessions.operation('read', handle);
+  assert.deepEqual(rejected, { status: 502, value: {
+    error: 'Lifecycle connection request failed.', reason: 'unsafe-provider-response',
+  } });
+});
+
+test('GitHub verifies the authenticated viewer and personal project before reading cards', async t => {
+  const requests: string[] = [];
+  const sessions = lifecycleSessions(async (input, init) => {
+    assert.equal(String(input), 'https://api.github.com/graphql');
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer ' + selection.token);
+    const { query } = JSON.parse(String(init?.body)) as { query: string };
+    requests.push(query);
+    const projectV2 = { id: 'PVT_TEST', updatedAt: '2026-12-17T10:00:00Z', items: { totalCount: 1,
+      nodes: [{ id: 'PVTI_TEST', type: 'REDACTED', isArchived: false, content: null, fieldValues: null }],
+      pageInfo: { hasNextPage: false, endCursor: null } } };
+    return Response.json({ data: { viewer: { login: 'reader' }, user: { login: 'owner', projectV2 } } });
+  });
+  t.after(sessions.close);
+  const connected = await sessions.operation('connect', { provider: 'github-projects',
+    tenant: 'owner', project: '7', language: 'en', token: selection.token });
+  assert.equal(connected.status, 200);
+  assert.ok('connectionId' in connected.value);
+  assert.equal('account' in connected.value && connected.value.account, 'reader');
+  assert.equal(requests.length, 1);
+  assert.doesNotMatch(requests[0], /items\(/);
+  const capture = await sessions.operation('read', { connectionId: connected.value.connectionId });
+  assert.ok('snapshot' in capture.value && capture.value.snapshot);
+  assert.equal(capture.value.snapshot.coverage, 'partial');
+});
+
+test('expiry discards a connection and makes the ID unusable', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const sessions = lifecycleSessions(async url => fixture(url), 1000);
+  t.after(sessions.close);
+  const connected = await sessions.operation('connect', selection);
+  assert.equal(connected.status, 200);
+  assert.ok('connectionId' in connected.value);
+  t.mock.timers.tick(1001);
+  assert.equal((await sessions.operation('read', { connectionId: connected.value.connectionId })).status, 410);
 });

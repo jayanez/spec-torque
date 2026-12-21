@@ -9,6 +9,7 @@ const DOCUMENTED = [
   'src/node/github.ts',   // public GitHub import, no credentials
   'src/node/lifecycle-github-read.ts', // explicit authenticated Projects CLI capture
   'src/node/lifecycle-read.ts', // explicit authenticated Lifecycle CLI capture
+  'src/node/lifecycle-session.ts', // standalone local provider sessions reuse the CLI readers
   'src/node/provider.ts', // optional rewrite, through an injected `fetcher` that defaults to `fetch`
   'src/web/api.ts',       // the workbench page calling its own loopback server
 ];

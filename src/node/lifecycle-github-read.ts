@@ -156,10 +156,14 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
 }
 
 /** Read queries only. A capture preserves field coverage and never delegates credentials to another host. */
-export async function readPersonalGitHubProject(owner: string, number: string, language: Language,
-  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch) {
+function checkPersonalProject(owner: string, number: string) {
   if (!/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i.test(owner) || !/^[1-9][0-9]{0,9}$/.test(number) ||
     Number(number) > 2147483647) throw new Error('Provide a GitHub user login and a positive Project number.');
+}
+
+export async function readPersonalGitHubProject(owner: string, number: string, language: Language,
+  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch) {
+  checkPersonalProject(owner, number);
   const token = env.SPECTORQUE_GITHUB_TOKEN;
   if (!token || /\s/.test(token)) throw new Error('Provide SPECTORQUE_GITHUB_TOKEN in the local environment.');
   const read = (document: string, variables: object) => query(fetcher, token, document, variables);
@@ -214,7 +218,16 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   }));
 }
 
-export async function readGitHubLifecycleAccount(token: string, fetcher: typeof fetch) {
-  const { data } = await query(fetcher, token, 'query { viewer { login } }', {});
-  return z.object({ login: z.string().min(1).max(39) }).safeParse(data.viewer).data?.login;
+export async function checkGitHubLifecycleConnection(owner: string, number: string, token: string, fetcher: typeof fetch) {
+  checkPersonalProject(owner, number);
+  const { data } = await query(fetcher, token, `query($owner:String!,$number:Int!) {
+    viewer { login }
+    user(login:$owner) { login projectV2(number:$number) { id } }
+  }`, { owner, number: Number(number) });
+  const selected = z.object({ login: z.string(), projectV2: z.object({ id: sourceIdentifier }) }).safeParse(data.user);
+  if (!selected.success || selected.data.login.toLowerCase() !== owner.toLowerCase()) {
+    throw new Error('Could not read the selected personal GitHub Project.');
+  }
+  return { projectId: selected.data.projectV2.id, scope: owner.toLowerCase() + '#' + number,
+    account: z.object({ login: z.string().min(1).max(39) }).safeParse(data.viewer).data?.login ?? null };
 }
