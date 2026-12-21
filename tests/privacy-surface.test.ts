@@ -14,8 +14,7 @@ const DOCUMENTED = [
 ];
 // src/node/server.ts imports node:http to listen on 127.0.0.1: a listener, never a client.
 const LISTENER = 'src/node/server.ts';
-// github.com is a capture provenance identifier. Projects requests use api.github.com.
-const HOSTS = ['127.0.0.1:11434', 'api.github.com', 'api.openai.com', 'dev.azure.com', 'github.com'];
+const HOSTS = ['127.0.0.1:11434', 'api.github.com', 'api.openai.com', 'dev.azure.com'];
 const PANE = 'integrations/claude/hooks/register.js';
 
 const sources = async () => (await readdir('src', { recursive: true })).filter(file => /\.[cm]?[jt]sx?$/u.test(file) && !/\.test\./u.test(file)).map(file => join('src', file).split('\\').join('/'));
@@ -26,7 +25,16 @@ test('only the documented modules reach the network', async () => {
 });
 test('the documented modules name only the documented hosts', async () => {
   const hosts = new Set<string>();
-  for (const file of DOCUMENTED) for (const [, host] of (await readFile(file, 'utf8')).matchAll(/https?:\/\/([\w.:-]+)/gu)) hosts.add(host);
+  for (const file of DOCUMENTED) {
+    let source = await readFile(file, 'utf8');
+    if (file === 'src/node/lifecycle-github-read.ts') {
+      // The snapshot's source identity is metadata. The transport URL is checked below.
+      const identity = "source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id }";
+      assert.ok(source.includes(identity));
+      source = source.replace(identity, '');
+    }
+    for (const [, host] of source.matchAll(/https?:\/\/([\w.:-]+)/gu)) hosts.add(host);
+  }
   assert.deepEqual([...hosts].sort(), HOSTS);
 });
 // Calls of `$.process.run|spawn` in the pane. Every use of `$.process` must be one of these calls, with the program a literal 'node'; `argv` may sit at any key position.
