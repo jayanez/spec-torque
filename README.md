@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.5.5-173f4f" alt="Stable version 0.5.5"></a>
+  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.6.0-173f4f" alt="Product version 0.6.0"></a>
   <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.37-196d83" alt="Engine version 0.1.37"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83" alt="Rubric epic-heuristic-2"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
@@ -35,7 +35,7 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-055) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-060) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
@@ -107,11 +107,11 @@ and restoration. This journey requires the reviewed development archive; it is
 not part of the published releases.
 Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/lifecycle-demo.es.md)).
 
-## What's new in 0.5.5
+## What's new in 0.6.0
 
-- **Review test cases for the OpenAI directory.** The OpenAI plugin directory ZIP carries five positive and three negative review cases, each with its spec text inline and the hosted tools it triggers, and its release notes, as OpenAI's portal requires. The ZIP verifier requires them and keeps reviewer credentials out of the package.
-- **Hosted MCP demo video.** A silent 86 s video, linked from the [connection guide](docs/connect.md), runs those cases with real calls to `https://mcp.spectorque.dev/mcp`: analyze, export, draft, refine and compare, then three out-of-scope requests. `npm run docs:capture -- --only demo` regenerates it.
-- **A connection page for every directory.** The website's [connection page](https://jayanez.github.io/spec-torque/connect/) shows how to connect Claude (from the [Claude directory](https://claude.ai/directory/spectorque)), Claude Code, ChatGPT and other MCP clients, with the demo video; the home page gains a Hosted MCP section and a "Where to find it" band. The local engine, its findings and every package behave as in 0.5.4: engine 0.1.37 and rubric `epic-heuristic-2`. See the [changelog](CHANGELOG.md).
+- **Offline Lifecycle inspection.** Inspect Azure DevOps, Jira Cloud and GitHub Projects snapshots in English or Spanish with the CLI or common workbench. The [booking demo](docs/lifecycle-demo.md) includes offline hybrid comparison and shows how unknown dependencies block proposals.
+- **Reviewed criteria synchronization in the CLI.** The [installed journey](docs/lifecycle-sync.md) covers revision-guarded Azure Boards edits and assisted team-managed Jira edits, with exact batch approval, independent readback and separate restoration. The [capability matrix](docs/lifecycle-provider-feasibility.md#observed-candidate-capabilities) records which routes have service evidence.
+- **Candidate scope.** GitHub Projects is available for offline inspection and comparison. Live hybrid writes, provider transitions and Lifecycle-specific MCP or native host workflows remain outside this delivery. Engine 0.1.37 and rubric `epic-heuristic-2` remain unchanged.
 
 ## See the difference
 

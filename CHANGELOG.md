@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — Unreleased
+
+Product version 0.6.0, engine 0.1.37, rubric `epic-heuristic-2`.
+
+- Inspect versioned Azure DevOps, Jira Cloud and GitHub Projects captures in the CLI and common workbench in English and Spanish. The offline booking fixtures demonstrate field authority, hybrid comparison and incomplete coverage.
+- Review exact acceptance-criteria batches in the installed CLI. Azure Boards writes are revision-guarded. Team-managed Jira edits are assisted and verified against the field and the account's change history.
+- Keep recovery observation-only. The installed lab journey includes separate approval for restoration and verifies the entire original field.
+- GitHub Projects stays offline in this delivery. Live hybrid writes, provider transitions and Lifecycle-specific MCP and native host workflows stay outside the advertised scope.
+
 ## 0.5.5 — 2026-12-20
 
 Product version 0.5.5, engine 0.1.37, rubric `epic-heuristic-2`. Patch release cut from 0.5.4 on `main` (develop's unreleased work is not included): the local engine, its findings and every package behave as in 0.5.4. Highlights: the OpenAI plugin directory ZIP carries the review test cases and release notes that OpenAI's portal requires, a scripted demo video runs those cases against the hosted MCP server, and the website's connection page moves to `/connect/` with a redesign.
