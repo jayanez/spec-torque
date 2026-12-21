@@ -60,3 +60,5 @@ Project del estado del Issue. El contenido inaccesible y los valores de campos
 sin soporte producen cobertura parcial. Genera otra captura para actualizar
 la observación. La ruta autenticada es de lectura para Projects personales
 en GitHub.com. #281 conserva el alcance de organizaciones y relaciones.
+
+El Issue padre se identifica cuando también aparece en la captura. El recuento de subissues no acredita la cobertura de relaciones. El recorrido de relaciones tipadas sigue abierto en #281.

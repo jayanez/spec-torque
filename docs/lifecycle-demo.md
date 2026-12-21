@@ -57,3 +57,5 @@ separate from Issue state. Inaccessible content and unsupported field values
 produce partial coverage. Generate another capture to refresh the observation.
 The authenticated Project route is read-only and supports personal Projects on
 GitHub.com. The wider organization and relationship coverage is tracked in #281.
+
+A parent Issue is identified when it also appears in the capture. A sub-issue count does not imply full relationship coverage. Typed relationship traversal remains open in #281.
