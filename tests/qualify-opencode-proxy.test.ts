@@ -18,7 +18,7 @@ function raw(port: number, target: string, method = 'GET'): Promise<{ status: nu
 
 async function withProxy(run: (proxy: Awaited<ReturnType<typeof controlledConnection>>, port: number, seen: string[]) => Promise<void>) {
   const seen: string[] = [];
-  const backend = createServer((req, res) => { seen.push(req.url ?? ''); res.end('backend ' + req.url); });
+  const backend = createServer((req, res) => { seen.push(req.url ?? ''); res.end('backend'); }); // the forwarded path is recorded in `seen`, never echoed
   await new Promise<void>(done => backend.listen(0, '127.0.0.1', done));
   const proxy = await controlledConnection('http://127.0.0.1:' + (backend.address() as { port: number }).port);
   try { await run(proxy, Number(new URL(proxy.url).port), seen); }
@@ -28,7 +28,7 @@ async function withProxy(run: (proxy: Awaited<ReturnType<typeof controlledConnec
 test('an origin-form path and query reach the backend unchanged', () => withProxy(async (_proxy, port, seen) => {
   const reply = await raw(port, '/api/session/abc?x=1');
   assert.equal(reply.status, 200);
-  assert.equal(reply.body, 'backend /api/session/abc?x=1');
+  assert.equal(reply.body, 'backend');
   assert.deepEqual(seen, ['/api/session/abc?x=1']);
 }));
 
@@ -57,6 +57,6 @@ test('a held session request is forwarded to the backend once released to procee
   held.complete(true);
   const answer = await reply;
   assert.equal(answer.status, 200);
-  assert.equal(answer.body, 'backend /api/session/s2');
+  assert.equal(answer.body, 'backend');
   assert.deepEqual(seen, ['/api/session/s2']);
 }));
