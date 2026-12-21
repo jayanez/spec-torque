@@ -81,3 +81,20 @@ test('GitHub rate limits fail without retrying or exposing the response body', a
   });
   assert.equal(calls, 1);
 });
+
+test('a repeated continuation cursor preserves observed cards as partial', async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = async () => {
+    const id = 'draft-' + ++calls;
+    return Response.json({ data: { user: { login: 'fixture', projectV2: { ...head, items: {
+      totalCount: 3, pageInfo: { hasNextPage: true, endCursor: 'repeated' }, nodes: [{
+        id, type: 'DRAFT_ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo },
+        content: { id: id + '-content', title: 'Booking draft', __typename: 'DraftIssue' },
+      }],
+    } } } } });
+  };
+  const capture = await readPersonalGitHubProject('fixture', '7', 'en', env, fetcher);
+  assert.equal(capture.coverage, 'partial');
+  assert.equal(capture.items.length, 2);
+  assert.equal(calls, 2);
+});

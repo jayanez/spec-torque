@@ -100,7 +100,7 @@ async function query(fetcher: typeof fetch, token: string, document: string, var
 
 function nextCursor(page: z.infer<typeof pageInfo>, seen: Set<string>) {
   if (!page.hasNextPage) return undefined;
-  if (!page.endCursor || seen.has(page.endCursor)) throw new Error('Invalid GitHub Projects pagination cursor.');
+  if (!page.endCursor || seen.has(page.endCursor)) return null;
   seen.add(page.endCursor);
   return page.endCursor;
 }
@@ -136,8 +136,8 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
       fields.push(observation(id, JSON.stringify({ name: value.field.name, value: stored }), revision));
     }
     const after = nextCursor(page.pageInfo, seen);
-    if (!after) break;
-    if (pageNumber >= maxFieldPages) { partial = true; break; }
+    if (after === undefined) break;
+    if (after === null || pageNumber >= maxFieldPages) { partial = true; break; }
     try {
       const next = await read(fieldQuery, { id: row.id, after });
       const parsed = z.object({ id: z.literal(row.id), fieldValues: valuesPage }).safeParse(next.data.node);
@@ -190,8 +190,9 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
       if (!row.success || cards.has(row.data.id)) { partial = true; continue; }
       cards.set(row.data.id, await captureCard(row.data, current.updatedAt, read));
     }
-    after = nextCursor(current.items.pageInfo, seen);
-    if (after && seen.size >= maxItems / pageSize) { partial = true; break; }
+    const next = nextCursor(current.items.pageInfo, seen);
+    if (next === null || (next && seen.size >= maxItems / pageSize)) { partial = true; break; }
+    after = next;
   } while (after);
   if (!identity) throw new Error('Missing GitHub Project identity.');
   const byContent = new Map([...cards.values()].filter(row => row.contentId).map(row => [row.contentId, row.item.id]));
