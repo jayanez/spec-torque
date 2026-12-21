@@ -8,6 +8,7 @@ Product version 0.6.0, engine 0.1.37, rubric `epic-heuristic-2`.
 - Review exact acceptance-criteria batches in the installed CLI. Azure Boards writes are revision-guarded. Team-managed Jira edits are assisted and verified against the field and the account's change history.
 - Keep recovery observation-only. The installed lab journey includes separate approval for restoration and verifies the entire original field.
 - GitHub Projects stays offline in this delivery. Live hybrid writes, provider transitions and Lifecycle-specific MCP and native host workflows stay outside the advertised scope.
+- Website: the `/hosted-mcp/` and `/es/hosted-mcp/` redirect pages and the `docs/hosted-mcp.md` stub are removed; the Claude directory listing already points at `/connect/` (#402). Links to the old address now return 404.
 
 ## 0.5.5 — 2026-12-20
 

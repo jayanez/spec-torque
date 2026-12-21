@@ -14,8 +14,6 @@ export const bookingReportPath = (language: SiteLanguage, format: 'md' | 'json')
 export const planningReportPath = (language: SiteLanguage) => 'assets/examples/planning-' + language + '.json';
 /** The canonical page for connecting an assistant to the hosted MCP server, in each language: the documentation URL of every directory listing. */
 export const connectPath = { en: basePath + 'connect/', es: basePath + 'es/connect/' };
-/** The page's earlier address; it now only redirects to connectPath and stays out of the sitemap. */
-export const legacyHostedPath = { en: basePath + 'hosted-mcp/', es: basePath + 'es/hosted-mcp/' };
 /** The terms of use of the hosted MCP server, in each language. */
 export const termsPath = { en: basePath + 'terms/', es: basePath + 'es/terms/' };
 export const hostedServerUrl = 'https://mcp.spectorque.dev/mcp';

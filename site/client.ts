@@ -71,8 +71,7 @@ for (const terminal of document.querySelectorAll<HTMLElement>('[data-copy-comman
 
 // "Back to where you were": when the visitor came from another page of this site, return to it (and its scroll
 // position) instead of opening the link's own address. Nothing is stored. `data-back` is the site's base path;
-// `data-back-exclude` lists paths that do not count as a place to return to (this page in either language and its
-// earlier address, which only redirects here).
+// `data-back-exclude` lists paths that do not count as a place to return to (this page in either language).
 type NavigationEntries = { currentEntry?: { index: number } | null };
 for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-back]')) {
   let previous: URL | undefined;
