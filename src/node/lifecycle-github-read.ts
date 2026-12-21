@@ -7,7 +7,7 @@ import { boundedJson } from './http.js';
 const endpoint = 'https://api.github.com/graphql';
 const pageSize = 20;
 const maxItems = 500;
-const maxFieldValues = 80;
+const maxFieldPages = 4;
 const cursor = z.string().min(1).max(2048);
 const pageInfo = z.object({ hasNextPage: z.boolean(), endCursor: cursor.nullable() });
 const fieldValue = z.object({
@@ -39,7 +39,7 @@ const card = z.object({
 const project = z.object({
   id: sourceIdentifier, updatedAt: z.iso.datetime(),
   items: z.object({ totalCount: z.number().int().nonnegative(),
-    nodes: z.array(card.nullable()).max(pageSize), pageInfo }),
+    nodes: z.array(z.unknown()).max(pageSize), pageInfo }),
 });
 const fieldSelection = `nodes {
   __typename
@@ -126,7 +126,7 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
   let page = row.fieldValues;
   const seen = new Set<string>();
   const capturedFields = new Set<string>();
-  for (let count = 0; page; count += pageSize) {
+  for (let pageNumber = 1; page; pageNumber++) {
     for (const value of page.nodes) {
       const stored = value?.text ?? value?.name ?? value?.number ?? value?.date ?? value?.title;
       if (!value?.field || stored == null) { partial = true; continue; }
@@ -137,15 +137,20 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
     }
     const after = nextCursor(page.pageInfo, seen);
     if (!after) break;
-    if (count + pageSize >= maxFieldValues) { partial = true; break; }
-    const next = await read(fieldQuery, { id: row.id, after });
-    const parsed = z.object({ id: z.literal(row.id), fieldValues: valuesPage }).safeParse(next.data.node);
-    if (!parsed.success) { partial = true; break; }
-    partial ||= next.partial;
-    page = parsed.data.fieldValues;
+    if (pageNumber >= maxFieldPages) { partial = true; break; }
+    try {
+      const next = await read(fieldQuery, { id: row.id, after });
+      const parsed = z.object({ id: z.literal(row.id), fieldValues: valuesPage }).safeParse(next.data.node);
+      if (!parsed.success) { partial = true; break; }
+      partial ||= next.partial;
+      page = parsed.data.fieldValues;
+    } catch {
+      partial = true;
+      break;
+    }
   }
   const item: LifecycleItemV1 = { id: row.id, ...(key && key.success ? { key: key.data } : {}),
-    kind: content ? 'requirement' : 'task', coverage: partial || fields.some(field => field.coverage === 'unknown' ||
+    kind: content && !row.isArchived ? 'requirement' : 'task', coverage: partial || fields.some(field => field.coverage === 'unknown' ||
       field.coverage === 'unsupported') ? 'partial' : 'observed', fields, dependencies: [] };
   return { item, contentId: content?.id, parent: content?.parent?.id };
 }
@@ -164,7 +169,13 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   let identity: { id: string; updatedAt: string; totalCount: number } | undefined;
   let partial = false;
   do {
-    const response = await read(projectQuery, { owner, number: Number(number), after });
+    let response: Awaited<ReturnType<typeof read>>;
+    try { response = await read(projectQuery, { owner, number: Number(number), after }); }
+    catch (error) {
+      if (!identity) throw error;
+      partial = true;
+      break;
+    }
     const user = z.object({ login: z.string(), projectV2: project }).safeParse(response.data.user);
     if (!user.success || user.data.login.toLowerCase() !== owner.toLowerCase()) {
       if (identity && response.partial) { partial = true; break; }
@@ -174,9 +185,10 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     identity ??= { id: current.id, updatedAt: current.updatedAt, totalCount: current.items.totalCount };
     if (identity.id !== current.id) throw new Error('GitHub Project identity changed during capture.');
     partial ||= current.updatedAt !== identity.updatedAt || current.items.totalCount !== identity.totalCount || response.partial;
-    for (const row of current.items.nodes) {
-      if (!row || cards.has(row.id)) { partial = true; continue; }
-      cards.set(row.id, await captureCard(row, current.updatedAt, read));
+    for (const node of current.items.nodes) {
+      const row = card.safeParse(node);
+      if (!row.success || cards.has(row.data.id)) { partial = true; continue; }
+      cards.set(row.data.id, await captureCard(row.data, current.updatedAt, read));
     }
     after = nextCursor(current.items.pageInfo, seen);
     if (after && seen.size >= maxItems / pageSize) { partial = true; break; }

@@ -53,7 +53,8 @@ for (const language of ['en', 'es'] as const) {
     assert.equal(result.items.find(item => item.id === 'pr')?.kind, 'task');
     const capture = JSON.stringify(result);
     assert.doesNotMatch(capture, /synthetic-read-token|private upstream detail|Discard/);
-    const observed = result.items.filter(item => item.kind === 'requirement');
+    assert.equal(result.items.find(item => item.id === issues[1].id)?.kind, 'task');
+    const observed = result.items.filter(item => item.key?.endsWith('#42'));
     assert.deepEqual(new Set(observed.map(item => item.key)), new Set(['fixture/repo-0#42', 'fixture/repo-1#42']));
     for (const item of observed) {
       assert.ok(item.fields.some(field => field.id === 'state' && field.coverage === 'observed'));
