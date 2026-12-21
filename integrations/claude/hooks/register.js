@@ -269,6 +269,7 @@ export function register(on) {
         // drafts live in module scope per finding, so they survive a remount of the pane and moving between findings.
         const fieldKey = 'replacement-' + generation + '-' + selected;
         children.push(Input({ key: fieldKey, label: view.replacementLabel(ev.line), value: drafts.get(fieldKey) ?? line.text, rows: 4, onInput: text => { drafts.set(fieldKey, text); }, submitLabel: view.LABELS.reviewChange, onSubmit: async replacement => {
+          drafts.set(fieldKey, replacement);
           // Drop a proposal whose assessment or selected finding changed meanwhile.
           const request = generation, at = selected;
           const current = () => request === generation && at === selected;

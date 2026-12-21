@@ -290,6 +290,8 @@ try {
       await ui.see('Before: ' + evidenceLine.text);
       await ui.press('Reject proposal');
       await ui.absent('After: ' + replacement);
+      // The field keeps the unsent draft after Reject (#387); its start is unique on screen, where a narrow field may wrap the rest.
+      await ui.see(replacement.split(' [')[0].slice(0, 30));
       assert.deepEqual(await snapshot(workspace), before, 'Rejection must not change any file.');
       record(language + ': review and reject leaves every file byte-identical');
 

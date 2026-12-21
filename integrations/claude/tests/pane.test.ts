@@ -521,7 +521,7 @@ test('unsent replacement drafts survive a remount of the pane, one per finding, 
   await ui.input({ key: (await replacementField(ui))!.key, text: 'second draft', kind: 'change' });
   await ui.unmount();
   // Claude Desktop remounts the pane; module state survives, a field's own text does not.
-  const again = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const again = await $.ui.mount({ ...PANE, surface: 'desktop' });
   expect((await replacementField(again))?.props.value).toBe('second draft');
   await again.press({ key: 'previous' });
   const kept = await replacementField(again);
@@ -542,7 +542,6 @@ test('unsent replacement drafts survive a remount of the pane, one per finding, 
   expect((await replacementField(again))?.props.value).toBe(line);
   await again.press({ key: 'next' });
   // The second finding starts again from its own evidence (the default text of `coded`), not from 'second draft'.
-  expect((await replacementField(again))?.props.value).not.toBe('second draft');
   expect((await replacementField(again))?.props.value).toBe('FR-001: The system MUST be fast.');
   await again.unmount();
 });
