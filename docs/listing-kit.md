@@ -2,6 +2,15 @@
 
 Status for 0.5.5: copy and media aligned with the 0.5.0 features (status, roadmap and impact reports; Spec Kit extension) and the hosted MCP server, with 0.5.1 recordings, which still show the product (0.5.2 to 0.5.5 change no interface of the local tools). The OpenAI directory refused the 0.5.1 skills-only ZIP on 2026-12-18; the 0.5.4 ZIP declares the hosted MCP server and shares the Anthropic listing copy and terms, and the 0.5.5 ZIP adds the review test cases and release notes, which the [hosted MCP demo video](https://jayanez.github.io/spec-torque/assets/demo/connect.mp4) runs against the live server; see [directory candidates](directory-candidates.md). The 0.4.0 candidate was tracked in [#202](https://github.com/jayanez/spec-torque/issues/202). Check the released package and the target host before using any capability claim. See the [provider documentation](listing-platforms.md) for channel requirements.
 
+## Standalone Workbench 0.6.0 candidate
+
+Candidate copy for use after qualification and publication. Existing media
+continues to show the released versions named in the [image inventory](assets/README.md).
+
+| English | Español |
+|---|---|
+| In the standalone Workbench, choose a local repository, Azure Boards, Jira Cloud or personal GitHub Projects. Connect on demand and inspect read-only spec evidence. [Walkthrough](workbench-providers.md). | En el Workbench independiente, elige un repositorio local, Azure Boards, Jira Cloud o un proyecto personal de GitHub. Conecta bajo demanda y consulta la evidencia de las specs en modo de solo lectura. [Guía](workbench-providers.es.md). |
+
 ## Shared copy
 
 | | English | Español |

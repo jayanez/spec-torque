@@ -1,11 +1,9 @@
-import { test as base, expect, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { createInterface } from 'node:readline';
 import { unzipSync, strFromU8 } from 'fflate';
 import { startServer, type Preselection } from '../../src/node/server.js';
 import { bindWorkspace } from '../../src/node/scoped-review.js';
@@ -14,45 +12,7 @@ import { PRODUCT_VERSION } from '../../src/version.js';
 import { presentation } from '../../src/core/presentation.js';
 import { t } from '../../src/core/i18n.js';
 
-const test = base.extend<{ workspace: { root: string; url: string } }>({
-  workspace: async ({}, use) => {
-    const root = await mkdtemp(join(tmpdir(), 'spectorque-browser-'));
-    try {
-      const cli = process.env.SPECTORQUE_INSTALLED_CLI;
-      if (cli) {
-        const child = spawn(process.execPath, [cli, 'serve', '--root', root, '--port', '0'], { cwd: root });
-        const closed = once(child, 'close');
-        const output = createInterface({ input: child.stdout });
-        let stderr = '';
-        child.stderr.on('data', chunk => { stderr += String(chunk); });
-        try {
-          let url: string | undefined;
-          for await (const line of output) {
-            url = /^SpecTorque workbench: (http:\/\/127\.0\.0\.1:\d+)$/.exec(line)?.[1];
-            if (url) break;
-          }
-          if (!url) throw new Error(`Installed workbench did not start: ${stderr}`);
-          await use({ root, url });
-        } finally {
-          output.close();
-          child.kill();
-          await closed;
-        }
-      } else {
-        const { server, url } = await startServer(root, 0);
-        try { await use({ root, url }); }
-        finally {
-          await new Promise<void>((done, reject) => {
-            server.close(e => e ? reject(e) : done());
-            server.closeAllConnections();
-          });
-        }
-      }
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  },
-});
+import { test } from './workspace-fixture.js';
 
 for (const es of [false, true]) {
   test(`${es ? 'ES' : 'EN'} retains guided authoring across views and protects the generated draft`, async ({ page, workspace }) => {

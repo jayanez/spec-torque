@@ -2,6 +2,8 @@
 
 [Guía en español](lifecycle-demo.es.md)
 
+For direct read-only provider connections in the standalone 0.6.0 candidate, see the [Workbench walkthrough](workbench-providers.md).
+
 Use Node.js 22.20 or later and the installed development CLI from the same
 candidate as these fixtures. From the repository root or the unpacked CLI
 package, run the replay with the absolute path to the installed CLI entry point.
