@@ -2895,3 +2895,32 @@ prototype; the E3.1 random parts hold the acceptance and success phrases togethe
 minutes; a lost quadratic one, E1.3, E2.5, E3.3, P1.1 or P1.4, is caught by the 8× ratio), reports every failing shape together, and says when its 5 ms floor decided.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H366: C1.3 is not supported while a requirement has an unrecognized identifier — **holds every gate; engine 0.1.38**
+
+Tracking: [#366](https://github.com/jayanez/spec-torque/issues/366), follow-up to H217a ([#217](https://github.com/jayanez/spec-torque/issues/217)). Pre-registered in
+[docs/precision-h366.md](precision-h366.md), frozen in `b93aba4` against B366 = `develop` at `081fa79edf42ea0e91452638f834c178b9d8afd9` (merge of #417, engine 0.1.37),
+before the candidate. Candidate `3ec16c3` (engine 0.1.38): C1.3 is `supported` when H217a's rule holds and no specification requirement line or heading carries, in its
+defining position, an ID outside FR, NFR, REQ, R, RF and RNF followed by a separator (`PERF-1:`, `**SEC-1**:`, `NF-1.2 —`); where it does, a C1.3 with a signal reads
+`partial` with the new public reason `reason.unrecognized-requirements` (`count`, and the first five `ids`), in English and Spanish. The only move is C1.3 `supported` →
+`partial`; no finding, reference, decision, evidence item or other practice changes, and `summary.reachable` does not move.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds for H366: 44 twins (22 constructs, EN/ES): 18 fail on B366 (the nine targets) and all 44 pass on the candidate; the H217a twins and `package:integrations` pass. The same unrelated tests fail on B366 and on the candidate in the run's container (a git date format in `tests/directory-artifacts.test.ts`; two Spanish-pane tests of `claude plugin test`, 26/28), to be rerun on the owner's machine |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,226 scopes (96 calibration and golden, 1,130 features of the 30 earlier roots), 0 violations of P1–P3 and P5, 0 invalid evidence |
+
+Power: C1.3 `supported` → `partial` in 47 scopes (the golden set of #366 and 46 features of five earlier roots); 46 totals lowered, none raised; distinct totals 132 → 130,
+maximum 22.2 → 22.2. All 46 are decided by requirement lines with a modal: `TG-00n` governance requirements in one root (40) and Spec Kit success criteria `SC-00n` written
+with a modal (6); no heading alone moved a scope. No fresh set and no blind labels (no model call is authorized for #366; the check reads positions and an ID's shape, and its
+prediction is exact).
+
+**Decision.** H366 lands: engine 0.1.38, rubric `epic-heuristic-2` unchanged. Limits recorded: a line led by an unrecognized ID without a normative modal (or an FR, NFR or
+REQ ID) is no requirement line and does not block; nor does a requirement line with no ID (I1.2 reports it); a token without the separator, in lower case or outside the
+defining position does not count, nor does one in a plan or tasks document; a Kiro decimal reference (`1.1`) is out of scope. A success criterion written with a modal and an
+`SC-` ID now keeps C1.3 `partial` until tasks can reach it under a recognized ID, which the reason says; whether success criteria belong among the units of C1.3 is left to
+a later decision.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

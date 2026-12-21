@@ -142,3 +142,29 @@ claude plugin test integrations/claude
   amendment that reports both runs.
 
 ## Amendments
+
+### Amendment H366-1 (2026-12-21): final run
+
+**Status: recorded after the candidate and after every gate ran with the frozen harness.** It changes no rule, prediction or gate.
+
+Frozen in `b93aba4` against B366 = `081fa79` (engine 0.1.37); candidate `3ec16c3` (engine 0.1.38).
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds for H366: 44 twins (22 constructs × EN/ES): 18 fail on B366 (the nine target constructs, all read C1.3 `supported`) and all 44 pass on the candidate; the H217a twins pass; `npm run package:integrations` passes. `npm run check` and `claude plugin test integrations/claude` each fail the same tests on B366 and on the candidate, none of them about C1.3 (see below) |
+| 2. History | holds: `corpus:report` 0 of 36 observations and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,226 scopes (96 calibration and golden, 1,130 features of the 30 earlier roots, 0 over the limit, 0 unreadable), **0 violations** of P1–P3 and P5, 0 invalid evidence |
+
+**Failures outside H366, in this container.** `npm run check`: `git plumbing: a deterministic commit and annotated tag…` (`tests/directory-artifacts.test.ts`; the
+git here prints the commit date with `+00:00`, not `Z`) fails on B366 too. `claude plugin test integrations/claude` (Claude Code 2.1.353): 26 of 28 on B366 and on the
+candidate; the two Spanish-language pane tests fail in both, on a stubbed report that has no C1.3. Both need a run on the owner's machine before the merge.
+
+Power (a measurement, not a gate): C1.3 `supported` → `partial` in 47 scopes (the new golden set and 46 features of five earlier roots), 46 totals lowered, none raised;
+distinct totals 132 → 130, maximum 22.2 → 22.2; `summary.reachable` unchanged. Every one of the 46 is decided by a requirement line, none by a heading alone: `TG-00n`
+lines with a modal in the specifications of one root (40 features; `TG-001: Each user story MUST map to one or more functional requirements`), and Spec Kit success
+criteria written with a modal, `SC-00n`, in five roots (6 features). No task in those features cites them. Whether a success criterion is a requirement that tasks must
+reach is a product reading H366 does not settle; under R1 it is an explicit requirement whose trace cannot be established, so C1.3 stays `partial` and its reason names it.
+
+**What else changed.** With the frozen judge, `scripts/precision/h217.ts` lets a check bring its own judge and counts lowered totals (no earlier judge uses either). The golden
+set `unrecognized-requirements` (the fixture of #366) is pinned in `fixtures/golden/366.json` (`scripts/capture-golden-366.ts`); it is the only golden output that changed,
+and it makes the golden sets reach `reason.unrecognized-requirements`. `tests/i18n.test.ts` pins its English text.
