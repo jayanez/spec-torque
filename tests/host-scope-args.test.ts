@@ -33,7 +33,7 @@ test('the Spec dir line reader matches the regex it replaces and stays linear', 
   for (let round = 0; round < 4; round++) for (const line of [...lines]) for (const part of parts) lines.push(line + part);
   for (const line of new Set(lines)) assert.deepEqual(specDirLine(line)?.slice(1), reference(line)?.slice(1), JSON.stringify(line));
   const started = Date.now();
-  specDirLine('Spec dir: ' + 'a\r'.repeat(500_000));
+  specDirLine('Spec dir:' + ' '.repeat(500_000) + 'x\r'); // the old regex took quadratic time on this shape
   assert.ok(Date.now() - started < 1000);
 });
 
