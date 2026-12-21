@@ -50,7 +50,7 @@ One set of values for every directory that lists the hosted MCP server (Anthropi
 | Use cases | Review a spec, plan and tasks for ambiguous requirements and missing acceptance evidence; draft a spec, plan and tasks from explicit decisions; compare two versions of a document set to see which requirement changes need re-checking; read the status or roadmap of a set of planning documents. | OpenAI starter prompts (3 × 128): the first three, one prompt each, in `integrations/codex-directory/.codex-plugin/plugin.json` |
 | Developer / company | SpecTorque | — |
 | Website | https://jayanez.github.io/spec-torque/ | — |
-| Documentation | https://jayanez.github.io/spec-torque/connect/ (Spanish: `/es/connect/`). The earlier `/hosted-mcp/` address redirects there and is kept only for links already submitted. | — |
+| Documentation | https://jayanez.github.io/spec-torque/connect/ (Spanish: `/es/connect/`). | — |
 | Support | https://github.com/jayanez/spec-torque/issues | — |
 | Privacy policy | https://github.com/jayanez/spec-torque/blob/main/docs/privacy.md#hosted-mcp-server-optional | — |
 | Terms of use | https://jayanez.github.io/spec-torque/terms/ ([source](terms.md)); one provider-neutral text | — |

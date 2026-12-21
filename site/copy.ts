@@ -297,8 +297,6 @@ const en = {
       { at: '1:08', text: 'Out of scope: committing a change, reading the file system and booking a room. No tool is called for these requests.' },
       { at: '1:20', text: 'Limits: 32 KB per request, stateless, nothing stored, 10 requests per 10 seconds per address.' },
     ],
-    redirectTitle: 'This page has moved',
-    redirectBody: 'The guide to connecting SpecTorque to your assistant is now at',
   },
   terms: {
     title: 'SpecTorque terms of use',
@@ -613,8 +611,6 @@ const es: typeof en = {
       { at: '1:08', text: 'Fuera de alcance: confirmar un cambio, leer el sistema de archivos y reservar una sala. Ninguna herramienta se llama para estas peticiones.' },
       { at: '1:20', text: 'Límites: 32 KB por petición, sin estado, no guarda nada, 10 peticiones cada 10 segundos por dirección.' },
     ],
-    redirectTitle: 'Esta página se ha movido',
-    redirectBody: 'La guía para conectar SpecTorque a tu asistente está ahora en',
   },
   terms: {
     title: 'Condiciones de uso de SpecTorque',
