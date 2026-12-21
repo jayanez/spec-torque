@@ -501,7 +501,8 @@
     "missing-roles": "Not assessed: supply {{roles}} artifacts.",
     "check-satisfied": "The deterministic check is satisfied; semantic review may still find gaps.",
     "signals-found": "Textual signals found. Presence does not establish completeness or correctness.",
-    "no-evidence": "No evidence found by this check in the supplied artifacts."
+    "no-evidence": "No evidence found by this check in the supplied artifacts.",
+    "unrecognized-requirements": "Requirement identifiers outside the recognized families: {{count}} ({{ids}}). Whether tasks reach them is not established; use FR, NFR, REQ, R, RF or RNF IDs."
   },
   "fix": {
     "E1": {

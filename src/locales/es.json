@@ -501,7 +501,8 @@
     "missing-roles": "No evaluada: aporta artefactos de tipo {{roles}}.",
     "check-satisfied": "La comprobación determinista se cumple; una revisión semántica aún puede encontrar carencias.",
     "signals-found": "Se encontraron señales textuales. Su presencia no demuestra completitud ni corrección.",
-    "no-evidence": "Esta comprobación no encontró evidencia en los artefactos aportados."
+    "no-evidence": "Esta comprobación no encontró evidencia en los artefactos aportados.",
+    "unrecognized-requirements": "Identificadores de requisito fuera de las familias reconocidas: {{count}} ({{ids}}). No se establece si las tareas los alcanzan; usa identificadores FR, NFR, REQ, R, RF o RNF."
   },
   "fix": {
     "E1": {

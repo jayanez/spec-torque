@@ -65,8 +65,15 @@ export async function goldenSets(): Promise<ArtifactSet[]> {
   }));
   // Several features: companion practices are unknown with the select-one-feature reason.
   sets.push(set('multi-feature', { 'specs/001-a/spec.md': '# A\n\n- FR-001: The system MUST be fast.\n', 'specs/002-b/spec.md': '# B\n\n- FR-001: El sistema DEBE responder.\n' }));
+  // H366 (#366): the fixture of the issue; every recognized ID is cited, two requirements are in an unrecognized family.
+  sets.push(set(UNRECOGNIZED_SET, {
+    '.kiro/specs/001-summary/requirements.md': '## Functional Requirements\n- [ ] REQ-1: The system MUST display the summary.\n\n## Non-Functional Requirements\n- [ ] PERF-1: The summary MUST render in less than two seconds.\n- [ ] SEC-1: The system MUST enforce the existing access checks.\n',
+    '.kiro/specs/001-summary/tasks.md': '- [ ] TASK-1: Display the summary (REQ-1).\n',
+  }));
   return sets;
 }
+/** H366 (#366): a golden set added after the earlier pins; its outputs are captured last, in the order of fixtures/golden/366.json. */
+const UNRECOGNIZED_SET = 'unrecognized-requirements';
 
 export async function goldenAnswers(): Promise<BuilderAnswers[]> {
   const en = JSON.parse(await readFile(join(root, 'fixtures/builder-en.json'), 'utf8')) as BuilderAnswers;
@@ -107,5 +114,9 @@ export async function capture() {
   out.builder = (await goldenAnswers()).map(answers => buildArtifacts(answers).map(x => ({ path: x.path, content: x.content })));
   out.builderErrors = (['en', 'es'] as const).map(language => { try { buildArtifacts({ ...emptyAnswers, language }); return null; } catch (e) { return (e as Error).message; } });
   out.workbench = [workbenchLine('http://127.0.0.1:4317/'), workbenchLine('http://127.0.0.1:4317/', 'specs/001-a')];
+  // Sets added after the earlier pins come last, as their pin files add them to the golden outputs.
+  const later = out[UNRECOGNIZED_SET];
+  delete out[UNRECOGNIZED_SET];
+  out[UNRECOGNIZED_SET] = later;
   return out;
 }
