@@ -83,7 +83,7 @@ export function LifecycleCaptureGuide({ language }: { language: Language }) {
       ]));
       if (values.ids) values.ids = values.ids.split(',').map(id => id.trim()).join(',');
       if (!validScope(provider, values)) { setInvalid(true); setCommand(''); return; }
-      const args = channel.keys.flatMap(key => ['--' + key, shellArgument(values[key])]);
+      const args = channel.keys.map(key => '--' + key + '=' + shellArgument(values[key]));
       setCommand(['(set -C; spectorque lifecycle-read', provider, ...args, '--language', language,
         '> ' + provider + '-capture.json)'].join(' '));
       setInvalid(false);

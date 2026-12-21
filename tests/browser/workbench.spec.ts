@@ -1844,13 +1844,13 @@ test('Lifecycle guides the three CLI captures offline and escapes shell argument
   await panel.getByText('Inspeccionar un snapshot de Lifecycle').press('Enter');
   await panel.getByText('Preparar una captura del proveedor').press('Enter');
   await panel.getByLabel('Organización').fill('booking-lab');
-  await panel.getByLabel('Proyecto', { exact: true }).fill("Reservas 'EN'");
+  await panel.getByLabel('Proyecto', { exact: true }).fill("-Reservas 'EN'");
   await panel.getByLabel('Ruta de área').fill("Reservas $(touch demo)");
   await panel.getByLabel('IDs de elementos').fill('4, 5');
   await panel.getByRole('button', { name: 'Preparar comando' }).click();
   const command = panel.getByLabel('Comando de terminal');
-  await expect(command).toHaveValue(/--area 'Reservas \$\(touch demo\)' --ids '4,5'/);
-  expect(await command.inputValue()).toContain("'Reservas '\\''EN'\\'''");
+  await expect(command).toHaveValue(/--area='Reservas \$\(touch demo\)' --ids='4,5'/);
+  expect(await command.inputValue()).toContain("--project='-Reservas '\\''EN'\\'''");
 
   await panel.getByRole('combobox', { name: 'Proveedor', exact: true }).selectOption('jira-cloud');
   await expect(command).toHaveCount(0);
@@ -1859,13 +1859,13 @@ test('Lifecycle guides the three CLI captures offline and escapes shell argument
   await panel.getByLabel('ID del campo de criterios').fill('customfield_10042');
   await panel.getByLabel('Claves de incidencias').fill('STLAB-1,STLAB-2');
   await panel.getByRole('button', { name: 'Preparar comando' }).click();
-  await expect(command).toHaveValue(/lifecycle-read jira-cloud .*--criteria-field 'customfield_10042'/);
+  await expect(command).toHaveValue(/lifecycle-read jira-cloud .*--criteria-field='customfield_10042'/);
 
   await panel.getByRole('combobox', { name: 'Proveedor', exact: true }).selectOption('github-projects');
   await panel.getByLabel('Usuario de GitHub').fill('booking-lab');
   await panel.getByLabel('Número de Project personal').fill('7');
   await panel.getByRole('button', { name: 'Preparar comando' }).click();
-  await expect(command).toHaveValue(/lifecycle-read github-projects --tenant 'booking-lab' --project '7' --language es/);
+  await expect(command).toHaveValue(/lifecycle-read github-projects --tenant='booking-lab' --project='7' --language es/);
   await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/github-projects-es.json');
   await expect(panel.getByRole('status')).toHaveText('Snapshot cargado');
   await expect(panel.locator('pre')).toContainText('cobertura parcial');
