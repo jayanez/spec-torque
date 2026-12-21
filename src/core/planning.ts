@@ -12,6 +12,7 @@ import type {
 } from './types.js';
 import { byCodePoint, kittyWorkPackage } from './artifacts.js';
 import { fenceStep } from './changes.js';
+import { trimTrailingSlashes } from './linear-match.js';
 import { t, type MessageKey } from './i18n.js';
 
 /** The working unit the readers fill; the report publishes it as `PlanningUnit`, without `refinedAt`. */
@@ -81,6 +82,60 @@ const stateClass = (value: string): string => {
   return CLASSES.find((k) => STATES[k].has(v)) ?? v;
 };
 const inState = (kind: StateClass, value: string) => stateClass(value) === kind;
+
+const headingStart = /^###\s+([\w.-]+)\s+[—–-]/;
+const headingStatus = /(?:status|estado):/iy;
+const space = /\s/;
+const isSpace = (char: string) => space.test(char);
+const isTerminator = (char: string) => char === '\n' || char === '\r' || char === '\u2028' || char === '\u2029';
+/**
+ * A roadmap heading `### ID — Title [status: value]` as `[line, id, title, value]`, or null. The result is the one
+ * `/^###\s+([\w.-]+)\s+[—–-]\s+(.+?)\s+\[(?:status|estado):\s*([^\]]+)\]$/i` gives, found without its nested
+ * backtracking, which took cubic time on a long run of spaces (pinned against the regex in tests/host-scope-args.test.ts).
+ */
+export function roadmapHeading(line: string): [string, string, string, string] | null {
+  const head = headingStart.exec(line);
+  const last = line.length - 1;
+  if (!head || line[last] !== ']') return null;
+  const start = head[0].length;
+  let first = start; // the first character after the dash that is not whitespace
+  while (first < line.length && isSpace(line[first])) first++;
+  if (first === start) return null;
+  // The value holds no `]`, so the status opener lies after the last `]` before the final one.
+  const from = Math.max(line.lastIndexOf(']', last - 1) + 1, start);
+  const found = (opener: number, titleStart: number, titleEnd: number): [string, string, string, string] | null => {
+    headingStatus.lastIndex = opener + 1;
+    if (!headingStatus.test(line) || headingStatus.lastIndex >= last) return null;
+    const value = line.slice(headingStatus.lastIndex, last);
+    let lead = 0;
+    while (lead < value.length && isSpace(value[lead])) lead++;
+    return [line, head[1], line.slice(titleStart, titleEnd), value.slice(lead === value.length ? -1 : lead)];
+  };
+  for (let opener = line.indexOf('[', Math.max(from, first + 1)); opener !== -1 && opener < last; opener = line.indexOf('[', opener + 1)) {
+    if (!isSpace(line[opener - 1])) continue;
+    let end = opener; // the title ends where the whitespace before the opener begins
+    while (isSpace(line[end - 1])) end--;
+    if (!found(opener, first, end)) continue;
+    for (let i = first; i < end; i++) if (isTerminator(line[i])) return fallbackTitle();
+    return found(opener, first, end);
+  }
+  return fallbackTitle();
+  // When only whitespace lies between the dash and the opener, the title is a single character of that whitespace.
+  function fallbackTitle() {
+    if (line[first] !== '[' || from > first) return null;
+    for (let title = first - 2; title > start; title--) if (!isTerminator(line[title])) return found(first, title, title + 1);
+    return null;
+  }
+}
+const specDirLabel = /^(?:[-*]\s+)?Spec dir:\s*/i;
+const lineTerminator = /[\n\r\u2028\u2029]/;
+/** The value of a `Spec dir:` line, or null. Same result as `/^(?:[-*]\s+)?Spec dir:\s*(.*)$/i`, which took quadratic time when the value held a lone `\r`. */
+export function specDirLine(line: string): [string, string] | null {
+  const label = specDirLabel.exec(line);
+  if (!label) return null;
+  const value = line.slice(label[0].length);
+  return lineTerminator.test(value) ? null : [line, value];
+}
 
 /** Markdown fields, in English and Spanish. `Dependencies:` is read from front matter only, never from prose. */
 const FIELDS: Record<string, 'status' | 'milestone' | 'requires' | 'replaces' | 'replaced-by' | 'upstream' | 'downstream'> = {
@@ -166,7 +221,7 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
     if (/^\x60.*\x60$/.test(raw)) continue;
     const line = raw.replaceAll('**', '').replaceAll('\x60', '');
     if (roadmap && /^#{1,3} /.test(line)) {
-      const row = line.match(/^###\s+([\w.-]+)\s+[—–-]\s+(.+?)\s+\[(?:status|estado):\s*([^\]]+)\]$/i);
+      const row = roadmapHeading(line);
       current = undefined;
       if (!row) {
         if (line.startsWith('### ')) invalid(units, a, 'unrecognized-roadmap', s.line);
@@ -195,7 +250,7 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
     }
     const box = raw.match(/^(?:[-*+]|\d+\.)\s+\[([ xX~-])\]\s+/);
     if (box && (a.role === 'tasks' || taskSection)) current.tasks.push({ ...s, checked: /x/i.test(box[1]), phase });
-    const dir = roadmap ? line.match(/^(?:[-*]\s+)?Spec dir:\s*(.*)$/i) : null;
+    const dir = roadmap ? specDirLine(line) : null;
     if (dir) {
       const folder = specDir(dir[1]);
       // A malformed folder leaves its item unverified rather than silently unlinked.
@@ -242,12 +297,11 @@ function markdown(a: Artifact, units: Map<string, Unit>, roadmapRelative: Map<st
  * control or format characters. Any folder name is otherwise accepted; one that names no feature is reported unresolved.
  */
 export function specDir(value: string) {
-  const folder = value
+  const folder = trimTrailingSlashes(value
     .trim()
     .replace(/^(["'])(.*)\1$/, '$2')
     .replaceAll('\\', '/')
-    .replace(/^(?:\.\/)+/, '')
-    .replace(/\/+$/, '');
+    .replace(/^(?:\.\/)+/, ''));
   if (!folder || /^(?:\/|[a-z]:)/i.test(folder) || /[\p{Cc}\p{Cf}]/u.test(folder)) return undefined;
   return folder.split('/').every((x) => x && x !== '.' && x !== '..' && x === x.trim()) ? folder : undefined;
 }

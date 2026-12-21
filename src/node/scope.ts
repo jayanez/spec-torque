@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { byCodePoint, classifyArtifact, classifyPath, excludedNames, excludedPath, isReadablePath, isSpecCandidate, listFeatures, READ_LIMIT, scopePath, type DiscoveryOptions, type FeatureSummary, type PathClassification } from '../core/artifacts.js';
 import type { ArtifactSet, DecisionConfig, ScopeReason } from '../core/types.js';
 import { parseDecisionConfig } from '../core/decisions.js';
+import { trimTrailingSlashes } from '../core/linear-match.js';
 
 export { excludedPath } from '../core/artifacts.js';
 
@@ -57,7 +58,7 @@ export async function gitWorkTree(directory: string): Promise<{ toplevel: string
   try {
     const [toplevel = '', prefix = ''] = (await git(directory, ['rev-parse', '--show-toplevel', '--show-prefix'])).split(/\r?\n/);
     if (!toplevel) return null;
-    return { toplevel: await realpath(toplevel), prefix: prefix.replace(/\/+$/, '') };
+    return { toplevel: await realpath(toplevel), prefix: trimTrailingSlashes(prefix) };
   } catch { return null; }
 }
 

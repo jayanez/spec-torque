@@ -1,5 +1,6 @@
 import { presentation } from './presentation.js';
 import type { Language } from './types.js';
+export { trimTrailingSlashes } from './linear-match.js';
 
 // Pure host-scope helpers, with no Node: the Node hosts take them through src/node/host-scope.ts, and the Claude pane
 // through its browser-safe bundle (dist/presentation.js, built from src/core/host-text.ts).

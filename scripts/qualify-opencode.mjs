@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer, request as httpRequest } from 'node:http';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { release, tmpdir, version } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { unzipSync } from 'fflate';
 import { analyze, discoverWorkspace, selectFeature } from '../dist/integration.js';
+import { controlledConnection } from './qualify-opencode-proxy.mjs';
 import { runTerminal } from './qualify-opencode-terminal.mjs';
 
 const [binary, zipPath, toolsPath, variant, ...extra] = process.argv.slice(2);
@@ -101,42 +102,6 @@ async function api(service, workspace, env, operation, ...args) {
     cwd: workspace, env, timeout: 15_000, windowsHide: true,
   });
   return JSON.parse(stdout);
-}
-
-async function controlledConnection(url) {
-  let intercept;
-  const server = createServer(async (req, res) => {
-    if (req.method === 'GET' && req.url.split('?')[0] === intercept?.path) {
-      const action = intercept;
-      intercept = undefined;
-      action.arrived();
-      if (!await action.release) {
-        res.writeHead(503, { 'Content-Type': 'application/json' }).end('{"error":"Qualification service unavailable"}');
-        return;
-      }
-    }
-    const remote = httpRequest(url + req.url, { method: req.method, headers: req.headers }, incoming => {
-      res.writeHead(incoming.statusCode, incoming.headers);
-      incoming.pipe(res);
-    });
-    remote.on('error', () => res.destroy());
-    res.on('close', () => remote.destroy());
-    req.pipe(remote);
-  });
-  await new Promise(done => server.listen(0, '127.0.0.1', done));
-  return {
-    url: 'http://127.0.0.1:' + server.address().port,
-    hold(sessionID) {
-      let complete;
-      const release = new Promise(done => { complete = done; });
-      const arrived = new Promise(done => { intercept = { path: '/api/session/' + sessionID, arrived: done, release }; });
-      return { arrived, complete };
-    },
-    async stop() {
-      server.closeAllConnections();
-      await new Promise(done => server.close(done));
-    },
-  };
 }
 
 const scope = 'specs/booking';
