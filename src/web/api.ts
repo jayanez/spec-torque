@@ -2,8 +2,17 @@ import { ArchiveError, isArchiveErrorCode } from './archive.js';
 import { InterfaceError } from './errors.js';
 
 let session: string | undefined;
+let providerConnections = false;
+export function canConnectProviders() { return providerConnections; }
 export async function connectLocal(): Promise<boolean> {
-  try { const response = await fetch('./api/session'); if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return false; session = (await response.json()).token; return Boolean(session); } catch { return false; }
+  try {
+    const response = await fetch('./api/session');
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return false;
+    const value = await response.json();
+    session = value.token;
+    providerConnections = Boolean(session && value.providerConnections === true);
+    return Boolean(session);
+  } catch { return false; }
 }
 export class WorkbenchUnavailableError extends InterfaceError {
   constructor() {
@@ -15,11 +24,11 @@ export class WorkbenchUnavailableError extends InterfaceError {
 export class ApiError extends Error {
   constructor(message: string, readonly reason?: string) { super(message); }
 }
-export async function api<T>(path: string, input?: unknown): Promise<T> {
+export async function api<T>(path: string, input?: unknown, keepalive = false): Promise<T> {
   if (!session) throw new InterfaceError('ui.connection.notStarted');
   let response: Response;
   try {
-    response = await fetch('./api/' + path, { method: input === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', 'X-SpecTorque-Token': session }, ...(input === undefined ? {} : { body: JSON.stringify(input) }) });
+    response = await fetch('./api/' + path, { method: input === undefined ? 'GET' : 'POST', keepalive, headers: { 'Content-Type': 'application/json', 'X-SpecTorque-Token': session }, ...(input === undefined ? {} : { body: JSON.stringify(input) }) });
   } catch {
     throw new WorkbenchUnavailableError();
   }
