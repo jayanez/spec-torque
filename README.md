@@ -111,7 +111,8 @@ Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/l
 
 - **Offline Lifecycle inspection.** Inspect Azure DevOps, Jira Cloud and GitHub Projects snapshots in English or Spanish with the CLI or common workbench. The [booking demo](docs/lifecycle-demo.md) includes offline hybrid comparison and shows how unknown dependencies block proposals.
 - **Reviewed criteria synchronization in the CLI.** The [installed journey](docs/lifecycle-sync.md) covers revision-guarded Azure Boards edits and assisted team-managed Jira edits, with exact batch approval, independent readback and separate restoration. The [capability matrix](docs/lifecycle-provider-feasibility.md#observed-candidate-capabilities) records which routes have service evidence.
-- **Candidate scope.** The CLI can read personal GitHub Projects on GitHub.com with an explicit credential. The Workbench guides terminal capture for Azure Boards, Jira Cloud and GitHub Projects and imports the resulting JSON locally. Live hybrid writes, provider transitions and Lifecycle-specific MCP or native host workflows remain outside this delivery. This delivery leaves the engine and rubric `epic-heuristic-2` unchanged.
+- **Provider sources in the standalone Workbench.** Choose Azure Boards, team-managed Jira Cloud or a personal GitHub Project, connect with a session credential, and read the selected items from the browser. See the [candidate walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)).
+- **Engine 0.1.38: C1.3 is no longer verified past unrecognized requirement IDs.** A specification requirement line or heading led by an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`) keeps C1.3 `partial`, and its reason names those IDs, so the C1 score and the total can fall where C1.3 read `supported` ([H366](docs/precision-h366.md)). Rubric `epic-heuristic-2` is unchanged.
 
 ## See the difference
 

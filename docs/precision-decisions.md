@@ -2925,9 +2925,12 @@ defining position does not count, nor does one in a plan or tasks document; a Ki
 a later decision. From the independent review ([Amendment H366-2](precision-h366.md#amendment-h366-2-2026-12-22-independent-review)): the false credit of #366 survives when the
 modal of an unrecognized requirement is on a hard-wrapped continuation line (the first line is not admitted, the continuation is not read), followed up by [H366a](#h366a-the-modal-of-a-requirement-with-an-unrecognized-identifier-is-read-over-its-whole-unit--gates-23-hold-gate-1-holds-for-the-twins-its-suite-checks-pending-a-run-on-the-owners-machine-engine-0139) below; the rule also blocks on
 admitted lines that are not requirements: open-decision lines (R1 reads `admitted`, not `requirement`), assumptions and risks with a modal word (`A-1: … may …`), standards names
-(`TLS-1.3: … MUST …`) and headings with no modal (`### US-1: Login story`), always towards `partial`, never towards credit, and the reason now says "lines read as requirements";
+(`TLS-1.3: … MUST …`) and headings with no modal (`### US-1: Login story`), always towards `partial`, never towards credit, and the reason names them as IDs in no recognized form on requirement lines or headings;
 an FR, NFR or REQ mention admits an unrecognized-ID line, an RF or RNF mention does not (H171b admission, an EN/ES asymmetry); an ID's length is not capped, and `FR-2a:`,
-`PERF-1a:`, `PERF-1 -- text`, `PERF-1. text`, `*PERF-1*:`, `PERF-1—text` and a full-width colon neither define nor block.
+`PERF-1a:`, `PERF-1 -- text`, `PERF-1. text`, `*PERF-1*:`, `PERF-1—text` and a full-width colon neither define nor block. From the second review
+([Amendment H366-3](precision-h366.md#amendment-h366-3-2026-12-22-second-review-namespaced-ids-and-reason)): a namespaced recognized ID (`VPC-REQ-01`, `SRS-RF-01`) no
+longer blocks, as R1 reads "family"; an uncited one still earns credit, a follow-up. The builder's `SC-00n` success criteria block, and so does Spanish `puede`, where
+English *can* is no modal. Gates 2 and 3 hold again on the corrected candidate, with the stricter judge.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
 

@@ -205,3 +205,57 @@ That would surface as a false violation, never hide an engine error, so the resu
 
 Its `position` and `token` patterns are textual copies of the engine's, written at the same time by the same author. So "its own code" checks the wiring: line set, continuation,
 fences, roles, deduplication, order, reason precedence and scores. It does not independently check the regex design. The freeze is evidenced by commit order (`b93aba4` before `3ec16c3`).
+
+
+### Amendment H366-3 (2026-12-22): second review, namespaced IDs and reason
+
+**Status: recorded after a second review of `171901b`, with every changed gate rerun.** It corrects the candidate to R1 as written, and it changes no rule,
+prediction or gate.
+
+**The review.** Six independent finders checked the diff line by line, removed behavior, cross-file callers, language and regex pitfalls, the harness wiring and
+the project conventions. Each finding was then verified, and a seventh reviewer swept for gaps. Five finders found the same defect independently.
+
+**Candidate defect: namespaced recognized IDs.** R1 counts an ID as unrecognized when its *family* is none of FR, NFR, REQ, R, RF and RNF. The candidate
+tested only the start of the token, so a recognized family behind a hyphen-joined namespace (`VPC-REQ-01`, `SRS-RF-01`, `SPEC-12-FR-3`) counted as
+unrecognized. The engine itself reads these as their families everywhere else: references.ts resolves them (H9, H171a), and I1.2 calls them identified.
+- **Effect:** a fully cited feature read C1.3 `partial`, with advice to use the very families its IDs already used. The frozen judge carried a copy of the
+  same pattern, so gate 3 could not see it.
+- **Correction:** `unrecognizedDefiningId` (`src/core/line-start.ts`) and the judge's `recognized` pattern now also accept a recognized family after a
+  hyphen-joined namespace at the end of the token (`-(?:FR|NFR|REQ|R|RF|RNF)-\d+(?:\.\d+)*$`).
+- **Twins:** in `tests/precision-h366b.test.ts`, the twins of `b93aba4` stay unchanged in `tests/precision-h366.test.ts`.
+- **Earlier fixtures:** the H9, H52b and H171a precision fixtures read C1.3 as B366 does again.
+
+**Recorded limit: an uncited namespaced requirement.** Under R1 a namespaced recognized ID is no unrecognized ID. Under H217a R5 it is no C1.3 unit either,
+because `definitionsOf` defines only an ID in the defining position. So an uncited `VPC-REQ-02` reads C1.3 as on B366, and that is still the false credit
+of #366 for that form. A twin pins it. Making such IDs C1.3 units would be a new rule, so it is a follow-up.
+
+**Judge.** The judge now also judges the params and the English text of the C1.3 reason, as `judgeScope`'s P1 did. The H366 judge zeroed those fields and
+checked only the code. Its separator comment now matches its pattern ("a dash followed by a space or tab"). `tests/precision-h366b.test.ts` pins
+`judgeC13`, `predictC13`, `check.judge` and `summarize().totalsLowered`; no test exercised them before.
+
+**Reason text.** It said "Identifiers outside the recognized families on lines read as requirements". That was wrong for a heading with no modal, and for
+`FR-AUTH-001`, which starts with a recognized family. It now reads "Identifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement
+lines or headings: {{count}} (up to five shown: {{ids}}). Whether tasks reach them cannot be established; if they are requirements, use those IDs." The
+Spanish text says the same. The code, its params and every status are unchanged, and `fixtures/golden/366.json` and `tests/i18n.test.ts` are re-pinned.
+
+**Gates rerun on `b66ac08`** against B366 `081fa79`:
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | twins hold: the 44 twins of `b93aba4` and the 6 twins and judge tests of H366-3 pass; suite checks still pending on the owner's machine (H366-2) |
+| 2. History | holds: `corpus:report` 0 of 36 observations and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,226 scopes (96 calibration and golden, 1,130 features of the 30 earlier roots), **0 violations** with the stricter reason checks, 0 invalid evidence |
+
+**Power** is the same as in H366-1: C1.3 `supported` → `partial` in 47 scopes, 46 totals lowered, distinct totals 132 → 130. None of the earlier roots uses a
+namespaced ID. The replay counts status moves only. Measured separately, 35 features (in 7 roots) of the earlier roots that were already `partial` change only their
+reason, from `reason.signals-found` to `reason.unrecognized-requirements`.
+
+**Limits found by this review, recorded:**
+- *Success criteria and the builder.* The builder writes `- SC-00n: …` success criteria while its tasks cite FR IDs, so a draft with success criteria reads
+  C1.3 `partial`. The change report and the builder's `definedIds` count `SC-` as a recognized family; H366 does not. Whether success criteria are C1.3
+  units is the open product question of H366-1.
+- *Spanish `puede`.* Spanish *puede* and *pueden* are modals and English *can* is not. So `SC-001: Los usuarios pueden …` blocks, while `SC-001: Users can …`
+  does not. The H366-2 sentence "with *can* they do not" holds for English only.
+- *Reason precedence.* Where a recognized requirement is uncited and an unrecognized ID exists, the reason names only the unrecognized IDs (R3).
+- *B366 pin.* The B366 pin of `tests/precision-h366.test.ts` cannot fail for a target twin. B366 never emits the new reason, so a target "fails on B366"
+  whatever B366's status. That every target reads `supported` on B366 was checked by hand, by the first reviewer and in this review.

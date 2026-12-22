@@ -541,7 +541,7 @@
     "check-satisfied": "The deterministic check is satisfied; semantic review may still find gaps.",
     "signals-found": "Textual signals found. Presence does not establish completeness or correctness.",
     "no-evidence": "No evidence found by this check in the supplied artifacts.",
-    "unrecognized-requirements": "Identifiers outside the recognized families on lines read as requirements: {{count}} (up to five shown: {{ids}}). Whether tasks reach them cannot be established; if they are requirements, use FR, NFR, REQ, R, RF or RNF IDs."
+    "unrecognized-requirements": "Identifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement lines or headings: {{count}} (up to five shown: {{ids}}). Whether tasks reach them cannot be established; if they are requirements, use those IDs."
   },
   "fix": {
     "E1": {

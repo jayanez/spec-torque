@@ -11,11 +11,13 @@
  * Its reason: `reason.unrecognized-requirements` with `count` and `ids` (the first five, sorted) where the baseline had a signal
  * (`partial` or `supported`) and some ID is unrecognized; otherwise the baseline reason. Scores follow the formula and may fall, by
  * C1.3 only (harness: h217.ts). Besides the harness's report, the judge prints the power the harness does not count: the scopes
- * where only the reason changed, and the families of the newly read IDs.
+ * where only the reason changed, and the families of the newly read IDs. Amendment H366a-2 (after H366-3): a recognized family behind a
+ * hyphen-joined namespace (`VPC-REQ-01`) is recognized, and the English text of the reason is judged with its code and params.
  *
  *   node --import tsx scripts/precision/h366a-judge.ts --baseline <ref> [--candidate <ref>] [--roots <roots.json>] [--out <file>]
  */
 import { DIMENSIONS } from '../../src/core/catalog.js';
+import { render } from '../../src/core/i18n.js';
 import type { Assessment, Status } from '../../src/core/types.js';
 import { predictedTenths } from './h172-judge.js';
 import { isMain, runCheck, type Check, type Selection } from './h217.js';
@@ -120,7 +122,8 @@ export function leadingUnrecognizedId(text: string): string | undefined {
   if (t[end - 1] === '-' && isGap(t[end])) end--;
   const id = t.slice(0, end), parts = id.split('-'), number = parts.pop()!;
   if (!parts.length || !number.split('.').every(digits) || !isUpper(parts[0][0]) || parts.some(p => p === '' || p.includes('.'))) return undefined;
-  if (RECOGNIZED.has(parts[0]) && digits((parts[1] ?? number)[0])) return undefined;
+  // Recognized: the family comes first, or (Amendment H366a-2) last before the number, behind a namespace.
+  if ((RECOGNIZED.has(parts[0]) && digits((parts[1] ?? number)[0])) || RECOGNIZED.has(parts.at(-1)!)) return undefined;
   let rest = t.slice(end);
   if (rest.startsWith('**') || rest.startsWith('__')) rest = rest.slice(2);
   else if (rest[0] === '`') rest = rest.slice(1);
@@ -186,7 +189,7 @@ export function judgeH366a(engine: Engine, selection: Selection, before: Assessm
   const fell = q.status === 'supported' && p.status === 'partial';
   if (q.status !== p.status && !fell) v(`P2: C1.3 ${q.status} → ${p.status}`);
   if (signal && ids.length) {
-    if (p.reasonCode !== UNRECOGNIZED || !same(p.reasonParams, paramsOf(ids))) v(`P2: C1.3 reason ${p.reasonCode} ${JSON.stringify(p.reasonParams)} (predicted ${ids.length}: ${ids.slice(0, 5).join(', ')})`);
+    if (p.reasonCode !== UNRECOGNIZED || !same(p.reasonParams, paramsOf(ids)) || p.reason !== render('en', UNRECOGNIZED, paramsOf(ids))) v(`P2: C1.3 reason ${p.reasonCode} ${JSON.stringify(p.reasonParams)} (predicted ${ids.length}: ${ids.slice(0, 5).join(', ')})`);
   } else if (!same([p.reasonCode, p.reasonParams, p.reason], [q.reasonCode, q.reasonParams, q.reason])) v(`P2: C1.3 reason ${p.reasonCode}`);
   if (fell) power.statusMoved++;
   else if (p.reasonCode !== q.reasonCode) power.reasonOnly++;

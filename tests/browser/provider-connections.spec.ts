@@ -1,13 +1,11 @@
-import { test, expect } from '@playwright/test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { startServer } from '../../src/node/server.js';
+import { expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { test } from './workspace-fixture.js';
+
+test.use({ providerConnections: true });
 
 for (const language of ['en', 'es'] as const) {
-  test(`${language} selects a source, connects explicitly, reads and discards late results`, async ({ page }) => {
-    const root = await mkdtemp(join(tmpdir(), 'spectorque-read-browser-'));
-    const { server, url } = await startServer(root, 0, {}, { providerConnections: true });
+  test(`${language} selects a source, connects explicitly, reads and discards late results`, async ({ page, workspace: { url } }) => {
     const es = language === 'es';
     const calls: string[] = [];
     let secondRead = false;
@@ -70,42 +68,93 @@ for (const language of ['en', 'es'] as const) {
       await expect(page.locator('details.lifecycle-snapshot')).toBeVisible();
     } finally {
       releaseRead();
-      await new Promise<void>((done, reject) => {
-        server.close(error => error ? reject(error) : done());
-        server.closeAllConnections();
-      });
-      await rm(root, { recursive: true, force: true });
     }
   });
 }
 
-test('the source selector groups the local reload and public GitHub search without duplicate controls', async ({ page }) => {
-  const { server, url } = await startServer(process.cwd(), 0, {}, { providerConnections: true });
+test('the source selector groups the local reload and public GitHub search without duplicate controls', async ({ page, workspace: { url } }) => {
   const calls: string[] = [];
-  try {
-    await page.route('**/api/github', route => {
-      calls.push(route.request().postDataJSON().source);
-      return route.fulfill({ json: { name: 'Imported fixture', artifacts: [] } });
+  await page.route('**/api/github', route => {
+    calls.push(route.request().postDataJSON().source);
+    return route.fulfill({ json: { name: 'Imported fixture', artifacts: [] } });
+  });
+  await page.goto(url);
+  const bar = page.locator('.source-bar');
+  const selector = bar.getByRole('combobox', { name: 'Spec source', exact: true });
+  await expect(bar.getByRole('button', { name: 'Reload local workspace' })).toBeVisible();
+  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace' })).toHaveCount(0);
+  await selector.selectOption('public-github');
+  await expect(bar.getByRole('button', { name: 'Reload local workspace' })).toHaveCount(0);
+  const repository = bar.getByRole('textbox', { name: 'Public GitHub repository or folder' });
+  await repository.fill('fixture-owner/fixture-repo');
+  expect(calls).toEqual([]);
+  await repository.press('Enter');
+  await expect.poll(() => calls).toEqual(['fixture-owner/fixture-repo']);
+  await selector.selectOption('github-projects');
+  await expect(repository).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'GitHub Projects' })).toBeVisible();
+});
+
+for (const provider of ['azure-devops', 'jira-cloud'] as const) {
+  test(`${provider} validates form input, exposes denied and expired states, and imports offline`, async ({ page, workspace: { url } }) => {
+    const azure = provider === 'azure-devops';
+    const calls: string[] = [];
+    const external: string[] = [];
+    const credential = 'fixture-only-test-secret';
+    const selected = azure
+      ? { provider, language: 'en', tenant: 'sandbox', project: 'Lab', token: credential, ids: ['4', '5'], area: 'Lab\\Booking', auth: 'pat' }
+      : { provider, language: 'en', tenant: 'sandbox', project: 'LAB', token: credential, ids: ['LAB-1', 'LAB-2'],
+        email: 'reader@example.invalid', criteriaField: 'customfield_12345' };
+    await page.route('**/*', route => {
+      if (new URL(route.request().url()).origin === url) return route.fallback();
+      external.push(route.request().url());
+      return route.abort();
+    });
+    let connectAttempts = 0;
+    await page.route('**/api/lifecycle/*', route => {
+      const path = new URL(route.request().url()).pathname.split('/').at(-1)!;
+      calls.push(path);
+      if (path === 'connect') {
+        expect(route.request().postDataJSON()).toEqual(selected);
+        if (++connectAttempts === 1) return route.fulfill({ status: 403,
+          json: { error: 'Access denied.', reason: 'provider-access-denied' } });
+        return route.fulfill({ json: { connectionId: 'c'.repeat(64), account: 'fixture-reader',
+          scope: selected.project, expiresAt: new Date(Date.now() + 60_000).toISOString() } });
+      }
+      if (path === 'read') return route.fulfill({ status: 410,
+        json: { error: 'Session expired.', reason: 'session-expired' } });
+      return route.fulfill({ json: { disconnected: true } });
     });
     await page.goto(url);
-    const bar = page.locator('.source-bar');
-    const selector = bar.getByRole('combobox', { name: 'Spec source', exact: true });
-    await expect(bar.getByRole('button', { name: 'Reload local workspace' })).toBeVisible();
-    await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace' })).toHaveCount(0);
-    await selector.selectOption('public-github');
-    await expect(bar.getByRole('button', { name: 'Reload local workspace' })).toHaveCount(0);
-    const repository = bar.getByRole('textbox', { name: 'Public GitHub repository or folder' });
-    await repository.fill('fixture-owner/fixture-repo');
+    const selector = page.getByRole('combobox', { name: 'Spec source', exact: true });
+    await selector.selectOption(provider);
+    await page.getByLabel(azure ? 'Organization name' : 'Site name (before .atlassian.net)').fill(selected.tenant);
+    await page.getByLabel('Project name or ID').fill(selected.project);
+    await page.getByLabel('Item IDs, separated by commas').fill(selected.ids.join(', '));
+    if ('area' in selected) {
+      await page.getByLabel('Exact Area Path').fill(selected.area!);
+      await page.getByRole('combobox', { name: 'Credential type' }).selectOption('pat');
+    } else {
+      await page.getByLabel('Jira account email').fill(selected.email);
+      await page.getByLabel('Acceptance criteria field ID').fill(selected.criteriaField);
+    }
+    const token = page.getByLabel('Access token', { exact: true });
     expect(calls).toEqual([]);
-    await repository.press('Enter');
-    await expect.poll(() => calls).toEqual(['fixture-owner/fixture-repo']);
-    await selector.selectOption('github-projects');
-    await expect(repository).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'GitHub Projects' })).toBeVisible();
-  } finally {
-    await new Promise<void>((done, reject) => {
-      server.close(error => error ? reject(error) : done());
-      server.closeAllConnections();
-    });
-  }
-});
+    await token.fill(credential);
+    await token.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('provider denied access');
+    await expect(token).toHaveValue('');
+    await token.fill(credential);
+    await token.press('Enter');
+    await expect(page.getByText(/fixture-reader/)).toBeVisible();
+    await page.getByRole('button', { name: 'Read items' }).press('Enter');
+    await expect(page.getByRole('alert')).toContainText('session expired');
+    await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
+
+    await selector.selectOption('snapshot');
+    await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles(`fixtures/lifecycle/${provider}-en.json`);
+    await expect(page.locator('.lifecycle-snapshot pre')).toContainText('Imported observation');
+    expect(external).toEqual([]);
+    expect(calls).toEqual(['connect', 'connect', 'read', 'disconnect']);
+  });
+}
