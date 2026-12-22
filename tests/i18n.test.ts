@@ -70,6 +70,11 @@ test('dimension, practice, status and role keys, and shared English text, match 
   assert.deepEqual(group('practice.'), PRACTICES.map(p => p.id).sort());
   assert.deepEqual(group('status.'), ['missing', 'not_applicable', 'partial', 'supported', 'unknown']);
   assert.deepEqual(group('role.'), ['context', 'instructions', 'plan', 'spec', 'tasks']);
+  // The Workbench builds these from a source, an item kind and a source status.
+  assert.deepEqual(group('lifecycle.connection.about.'), ['azure-devops', 'draft', 'examples', 'files', 'folder',
+    'github-projects', 'jira-cloud', 'public-github', 'repository', 'snapshot']);
+  assert.deepEqual(group('lifecycle.connection.kind.'), ['decision', 'requirement', 'specification', 'task']);
+  assert.deepEqual(group('ui.source.status.'), ['demo', 'disk', 'memory', 'noToken', 'offline', 'readOnly', 'unsaved']);
   // English display names are the engine's canonical titles, so the two cannot drift.
   for (const [id, title] of DIMENSIONS) assert.equal(label('en', 'dimension', id), title);
   for (const p of PRACTICES) assert.equal(label('en', 'practice', p.id), p.title);

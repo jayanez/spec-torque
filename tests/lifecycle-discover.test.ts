@@ -7,11 +7,13 @@ const guid = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const otherGuid = '43eb1cf1-c610-497c-9441-e8b7132921a1';
 const credentials = {
   azure: { provider: 'azure-devops', tenant: 'sandbox', auth: 'pat', token: secret, language: 'en' },
-  jira: { provider: 'jira-cloud', tenant: 'sandbox', email: 'reader@example.invalid', token: secret, language: 'en' },
+  jira: { provider: 'jira-cloud', tenant: 'sandbox', auth: 'classic', email: 'reader@example.invalid', token: secret, language: 'en' },
+  jiraScoped: { provider: 'jira-cloud', tenant: 'sandbox', auth: 'scoped', email: 'reader@example.invalid', token: secret, language: 'en' },
   github: { provider: 'github-projects', token: secret, language: 'en' },
 };
 const site = 'https://sandbox.atlassian.net';
 const gateway = 'https://api.atlassian.com/ex/jira/' + guid;
+const jiraBasic = 'Basic ' + Buffer.from('reader@example.invalid:' + secret).toString('base64');
 
 interface Call { url: URL; authorization: string | null; body: any }
 type Route = unknown | ((call: Call) => unknown);
@@ -25,6 +27,11 @@ const azureRoutes: Routes = {
 const jiraRoutes: Routes = {
   [site + '/rest/api/3/myself']: { accountId: 'a1', displayName: 'Ada' },
   [site + '/rest/api/3/project/search']: { isLast: true, values: [{ key: 'LAB', name: 'Lab' }] },
+};
+const gatewayRoutes: Routes = {
+  [site + '/_edge/tenant_info']: { cloudId: guid.toUpperCase() },
+  [gateway + '/rest/api/3/myself']: { accountId: 'a1', displayName: 'Ada' },
+  [gateway + '/rest/api/3/project/search']: { isLast: true, values: [{ key: 'LAB', name: 'Lab' }] },
 };
 const viewer = (nodes: unknown[], totalCount = nodes.length) => ({ 'https://api.github.com/graphql':
   { data: { viewer: { login: 'reader', name: 'Ada', projectsV2: { totalCount, nodes } } } } });
@@ -78,8 +85,7 @@ test('every request goes to the fixed host of its provider with its credential',
   assert.equal((await jira.run('discover', { connectionId, kind: 'items', project: 'LAB' })).status, 200);
   assert.deepEqual(jira.calls.map(call => call.url.origin + call.url.pathname), [
     site + '/rest/api/3/myself', site + '/rest/api/3/project/search', site + '/rest/api/3/field', site + '/rest/api/3/search/jql']);
-  const basic = 'Basic ' + Buffer.from('reader@example.invalid:' + secret).toString('base64');
-  assert.ok(jira.calls.every(call => call.authorization === basic));
+  assert.ok(jira.calls.every(call => call.authorization === jiraBasic));
 
   const github = harness(t, viewer([]));
   await github.connect(credentials.github);
@@ -239,40 +245,47 @@ test('a Jira project that is not a key is rejected before egress', async t => {
   const connectionId = await connect(credentials.jira);
   calls.length = 0;
   for (const project of ['lab', 'LAB" OR project = "HR', '1LAB', 'LAB HR']) {
-    assert.deepEqual(await run('discover', { connectionId, kind: 'items', project }), refused(422, 'scope-unverified'), project);
+    assert.deepEqual(await run('discover', { connectionId, kind: 'items', project }), refused(400, 'invalid-scope', 'project'), project);
   }
   assert.equal(calls.length, 0);
 });
 
-test('a scoped Jira token falls back to the gateway without sending the credential to the lookup', async t => {
-  const { calls, run, connect } = harness(t, {
-    [site + '/rest/api/3/myself']: () => new Response(null, { status: 401 }),
-    [site + '/_edge/tenant_info']: { cloudId: guid.toUpperCase() },
-    [gateway + '/rest/api/3/myself']: { accountId: 'a1', displayName: 'Ada' },
-    [gateway + '/rest/api/3/project/search']: { isLast: true, values: [{ key: 'LAB', name: 'Lab' }] },
+test('a scoped Jira token goes only to the gateway and the site lookup carries no credential', async t => {
+  const { calls, run, connect } = harness(t, { ...jiraRoutes, ...gatewayRoutes,
     [gateway + '/rest/api/3/field']: [],
     [gateway + '/rest/api/3/project/LAB']: { id: '10' },
     [gateway + '/rest/api/3/issue/LAB-1']: { id: '111', key: 'LAB-1', fields: { project: { id: '10' }, summary: 'Booking',
       issuetype: { subtask: false, name: 'Task' }, status: { name: 'To Do' }, updated: '2026-12-17T10:00:00.000+0000', issuelinks: [] } },
   });
-  const connectionId = await connect(credentials.jira);
+  const connectionId = await connect(credentials.jiraScoped);
   assert.equal((await run('discover', { connectionId, kind: 'fields' })).status, 200);
   const read = await run('read', { connectionId, scope: { project: 'LAB', criteriaField: 'customfield_1', ids: ['LAB-1'] } });
   assert.equal(read.status, 200);
   // The evidence names the site the person selected, not the transport.
   assert.equal(read.value.snapshot.source.origin, site);
-  const basic = 'Basic ' + Buffer.from('reader@example.invalid:' + secret).toString('base64');
   assert.deepEqual(calls.map(call => [call.url.origin + call.url.pathname, call.authorization]), [
-    [site + '/rest/api/3/myself', basic], [site + '/_edge/tenant_info', null],
-    [gateway + '/rest/api/3/myself', basic], [gateway + '/rest/api/3/project/search', basic], [gateway + '/rest/api/3/field', basic],
-    [gateway + '/rest/api/3/project/LAB', basic], [gateway + '/rest/api/3/issue/LAB-1', basic]]);
+    [site + '/_edge/tenant_info', null],
+    [gateway + '/rest/api/3/myself', jiraBasic], [gateway + '/rest/api/3/project/search', jiraBasic], [gateway + '/rest/api/3/field', jiraBasic],
+    [gateway + '/rest/api/3/project/LAB', jiraBasic], [gateway + '/rest/api/3/issue/LAB-1', jiraBasic]]);
+});
+
+test('a refused Jira token is not tried on the other host', async t => {
+  const denied = () => new Response(null, { status: 401 });
+  // The other host would accept the token in both cases.
+  const classic = harness(t, { ...gatewayRoutes, [site + '/rest/api/3/myself']: denied });
+  assert.deepEqual(await classic.run('connect', credentials.jira), refused(403, 'provider-access-denied'));
+  assert.deepEqual(classic.calls.map(call => [call.url.href, call.authorization]), [[site + '/rest/api/3/myself', jiraBasic]]);
+  const scoped = harness(t, { ...jiraRoutes, ...gatewayRoutes, [gateway + '/rest/api/3/myself']: denied });
+  assert.deepEqual(await scoped.run('connect', credentials.jiraScoped), refused(403, 'provider-access-denied'));
+  assert.deepEqual(scoped.calls.map(call => [call.url.href, call.authorization]),
+    [[site + '/_edge/tenant_info', null], [gateway + '/rest/api/3/myself', jiraBasic]]);
 });
 
 test('an invalid cloud ID never becomes a gateway address', async t => {
-  for (const answer of [{ cloudId: '../../evil' }, { cloudId: guid + '@evil.com' }, {}, undefined]) {
+  for (const answer of [{ cloudId: '../../evil' }, { cloudId: guid + '@evil.com' }, {}]) {
     const { calls, run } = harness(t, { [site + '/_edge/tenant_info']: answer });
-    assert.deepEqual(await run('connect', credentials.jira), refused(403, 'provider-access-denied'));
-    assert.deepEqual(calls.map(call => call.url.href), [site + '/rest/api/3/myself', site + '/_edge/tenant_info']);
+    assert.deepEqual(await run('connect', credentials.jiraScoped), refused(403, 'provider-access-denied'));
+    assert.deepEqual(calls.map(call => [call.url.href, call.authorization]), [[site + '/_edge/tenant_info', null]]);
   }
 });
 
@@ -298,11 +311,12 @@ test('discover refuses a kind that does not apply to the provider or lacks its p
   for (const body of [
     { connectionId: azure, kind: 'fields', project: 'Lab' }, { connectionId: azure, kind: 'areas' },
     { connectionId: azure, kind: 'items', project: 'Lab' }, { connectionId: jira, kind: 'areas', project: 'LAB' },
-    { connectionId: jira, kind: 'items' }, { connectionId: github, kind: 'areas', project: '7' },
+    { connectionId: github, kind: 'areas', project: '7' },
     { connectionId: github, kind: 'fields', project: '7' }, { connectionId: github, kind: 'items', project: '7', area: 'x' },
   ]) {
     assert.deepEqual(await run('discover', body), refused(400, 'invalid-scope'), JSON.stringify(body));
   }
+  assert.deepEqual(await run('discover', { connectionId: jira, kind: 'items' }), refused(400, 'invalid-scope', 'project'));
   assert.deepEqual(await run('discover', { connectionId: azure, kind: 'projects' }), refused(400, 'invalid-scope', 'kind'));
   assert.equal(calls.length, 0);
 });
@@ -382,10 +396,125 @@ test('an operation named like an object property is unknown',
   assert.equal(calls.length, 0);
 });
 
-test('a rate-limited Jira site is reported as a rate limit',
+test('a rate limit on either Jira route is reported as a rate limit', async t => {
+  const limited = () => new Response(null, { status: 429 });
+  for (const [credential, url, requests] of [
+    [credentials.jira, site + '/rest/api/3/myself', 1],
+    [credentials.jiraScoped, site + '/_edge/tenant_info', 1],
+    [credentials.jiraScoped, gateway + '/rest/api/3/myself', 2],
+  ] as const) {
+    const { calls, run } = harness(t, { ...jiraRoutes, ...gatewayRoutes, [url]: limited });
+    assert.deepEqual(await run('connect', credential), refused(429, 'provider-rate-limited'), url);
+    assert.equal(calls.length, requests, url);
+  }
+});
+
+test('names and details are shortened for display and identifiers are not', async t => {
+  const long = 'n'.repeat(300);
+  const short = 'n'.repeat(199) + '…';
+  const exact = 'e'.repeat(200);
+  const azure = harness(t, { ...azureRoutes,
+    'https://dev.azure.com/sandbox/_apis/connectionData': { authenticatedUser: { id: otherGuid, providerDisplayName: long } },
+    'https://dev.azure.com/sandbox/_apis/projects': { value: [{ id: guid, name: long }, { id: otherGuid, name: exact }] },
+    [areasUrl]: { name: long } });
+  const connected = await azure.run('connect', credentials.azure);
+  assert.equal(connected.status, 200);
+  assert.equal(connected.value.account, short);
+  assert.deepEqual(connected.value.projects, { limited: false, options: [{ id: exact, name: exact }, { id: long, name: short }] });
+  const { connectionId } = connected.value;
+  assert.deepEqual((await azure.run('discover', { connectionId, kind: 'areas', project: 'Lab' })).value,
+    { connectionId, limited: false, options: [{ id: long, name: short }] });
+
+  const jira = harness(t, { ...jiraRoutes, [site + '/rest/api/3/search/jql']: { issues: [{ key: 'LAB-1',
+    fields: { summary: long, status: { name: long }, issuetype: { name: 'Story', subtask: false } } }] } });
+  const joined = await jira.connect(credentials.jira);
+  assert.deepEqual((await jira.run('discover', { connectionId: joined, kind: 'items', project: 'LAB' })).value.options,
+    [{ id: 'LAB-1', name: short, detail: 'LAB-1 · Story · ' + 'n'.repeat(183) + '…' }]);
+});
+
+test('an anonymous Azure account is not a connection', async t => {
+  const { calls, run } = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/connectionData':
+    { authenticatedUser: { id: '00000000-0000-0000-0000-000000000000', providerDisplayName: 'Anonymous' } } });
+  assert.deepEqual(await run('connect', credentials.azure), refused(403, 'provider-access-denied'));
+  assert.deepEqual(calls.map(call => call.url.pathname), ['/sandbox/_apis/connectionData']);
+});
+
+test('an organization or site that does not exist names the field to correct', async t => {
+  for (const [credential, routes] of [
+    [credentials.azure, {}], [credentials.jira, {}], [credentials.jiraScoped, {}],
+    [credentials.jiraScoped, { [site + '/_edge/tenant_info']: { cloudId: guid } }],
+  ] as const) {
+    const { run } = harness(t, routes);
+    assert.deepEqual(await run('connect', credential), refused(422, 'scope-unverified', 'tenant'), credential.provider);
+  }
+  // GitHub has no organization or site to correct.
+  const { run } = harness(t, {});
+  assert.deepEqual(await run('connect', credentials.github), refused(403, 'provider-access-denied'));
+});
+
+const signInPages: [string, () => Response][] = [
+  ...[301, 302, 303, 307, 308].map((status): [string, () => Response] =>
+    [String(status), () => new Response(null, { status, headers: { Location: 'https://login.example.invalid/' } })]),
+  ['203', () => new Response('<html>Sign in</html>', { status: 203, headers: { 'Content-Type': 'text/html' } })],
+];
+
+test('a redirect or a sign-in page during discover or read ends the connection', async t => {
+  const azureRead = { scope: { project: 'Lab', area: 'Lab', ids: ['4'] } };
+  const jiraRead = { scope: { project: 'LAB', criteriaField: 'customfield_1', ids: ['LAB-1'] } };
+  for (const [name, answer] of signInPages) {
+    for (const [credential, path, body, url] of [
+      [credentials.azure, 'discover', { kind: 'areas', project: 'Lab' }, areasUrl],
+      [credentials.azure, 'read', azureRead, 'https://dev.azure.com/sandbox/_apis/projects/Lab'],
+      [credentials.jira, 'discover', { kind: 'fields' }, site + '/rest/api/3/field'],
+      [credentials.jira, 'read', jiraRead, site + '/rest/api/3/project/LAB'],
+      [credentials.jiraScoped, 'read', jiraRead, gateway + '/rest/api/3/project/LAB'],
+      [credentials.github, 'read', { scope: { project: '7' } }, 'https://api.github.com/graphql'],
+    ] as const) {
+      const { calls, run, connect, routes } = harness(t, { ...azureRoutes, ...jiraRoutes, ...gatewayRoutes, ...viewer([]) });
+      const connectionId = await connect(credential);
+      routes[url] = answer;
+      calls.length = 0;
+      const label = [name, credential.provider, path].join(' ');
+      assert.deepEqual(await run(path, { connectionId, ...body }), refused(403, 'provider-access-denied'), label);
+      assert.deepEqual(await run(path, { connectionId, ...body }), refused(410, 'session-expired'), label);
+      // The redirect is not followed and the ended connection sends nothing.
+      assert.deepEqual(calls.map(call => call.url.origin + call.url.pathname), [url], label);
+    }
+  }
+});
+
+test('a 203 response is never read as data, even when its body is valid',
   async t => {
-  const { run } = harness(t, { [site + '/rest/api/3/myself']: () => new Response(null, { status: 429 }),
-    [site + '/_edge/tenant_info']: { cloudId: guid },
-    [gateway + '/rest/api/3/myself']: () => new Response(null, { status: 401 }) });
-  assert.deepEqual(await run('connect', credentials.jira), refused(429, 'provider-rate-limited'));
+  const { run, connect } = harness(t, { ...azureRoutes, [areasUrl]: () => Response.json({ name: 'Lab' }, { status: 203 }) });
+  const connectionId = await connect(credentials.azure);
+  assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(403, 'provider-access-denied'));
+  assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(410, 'session-expired'));
+});
+
+test('the first 24 characters of a long credential are refused, a shorter common part is not', async t => {
+  const token = 'github_pat_11ABCDEFG0hIjKlMnOpQrStUvWxYz';
+  const titled = (title: string) => harness(t, viewer([{ number: 7, title, closed: false }]));
+  assert.deepEqual(await titled('echo ' + token.slice(0, 24) + '...').run('connect', { ...credentials.github, token }),
+    refused(502, 'unsafe-provider-response'));
+  for (const [title, credential] of [
+    ['github_pat_ rotation', token], [token.slice(0, 23), token],
+    // A credential of 24 characters or fewer is only compared whole.
+    [secret.slice(0, 23), secret],
+  ]) {
+    const { status, value } = await titled(title).run('connect', { ...credentials.github, token: credential });
+    assert.equal(status, 200, title);
+    assert.equal(value.projects.options[0].name, title);
+  }
+});
+
+test('the start of a credential is refused inside serialized evidence too',
+  async t => {
+  const token = 'fixture-"quoted"\\secret-with-a-longer-tail';
+  const { run, connect } = harness(t, { ...jiraRoutes, [site + '/rest/api/3/project/LAB']: { id: '10' },
+    [site + '/rest/api/3/issue/LAB-1']: { id: '111', key: 'LAB-1', fields: { project: { id: '10' }, summary: 'Booking',
+      issuetype: { subtask: false, name: 'Story' }, status: { name: 'To Do' }, updated: '2026-12-17T10:00:00.000+0000', issuelinks: [],
+      customfield_1: { type: 'doc', version: 1, content: [{ type: 'text', text: token.slice(0, 24) }] } } } });
+  const connectionId = await connect({ ...credentials.jira, token });
+  assert.deepEqual(await run('read', { connectionId, scope: { project: 'LAB', criteriaField: 'customfield_1', ids: ['LAB-1'] } }),
+    refused(502, 'unsafe-provider-response'));
 });

@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { isProvider, type WorkbenchSource } from './ProviderConnection.js';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { isProvider, providerNames, type WorkbenchSource } from './ProviderConnection.js';
+import { Countdown } from './Countdown.js';
 import { SourceCard } from './SourceCard.js';
 import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t } from '../core/i18n.js';
@@ -89,7 +90,6 @@ function fieldLabel(field: Item['fields'][number]): { name: string; value?: stri
   return { name: field.id };
 }
 
-const providerNames: Record<string, string> = { 'azure-devops': 'Azure Boards', 'jira-cloud': 'Jira Cloud', 'github-projects': 'GitHub Projects' };
 function fieldKey(id: string) {
   return id === 'state' ? 'lifecycle.connection.fieldState' as const : id === 'body' ? 'lifecycle.connection.fieldBody' as const
     : id === 'Microsoft.VSTS.Common.AcceptanceCriteria' || id.startsWith('customfield_') ? 'lifecycle.connection.fieldCriteria' as const : undefined;
@@ -116,14 +116,7 @@ export function SnapshotEvidence({ snapshot, language, imported, paginationLimit
 }) {
   const [selected, setSelected] = useState('');
   const item = snapshot.items.find(entry => entry.id === selected);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!expiresAt) return;
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(tick);
-  }, [expiresAt]);
-  const left = expiresAt ? Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000)) : 0;
-  const provider = providerNames[snapshot.source.provider] ?? snapshot.source.provider;
+  const provider = (providerNames as Record<string, string>)[snapshot.source.provider] ?? snapshot.source.provider;
   const tenant = /^https:\/\/([^./]+)\.(?:visualstudio\.com|atlassian\.net)$/.exec(snapshot.source.origin)?.[1];
   const live = isProvider(source);
   const coverage = (value: 'complete' | 'partial' | 'observed' | 'absent' | 'unknown' | 'unsupported') =>
@@ -136,7 +129,7 @@ export function SnapshotEvidence({ snapshot, language, imported, paginationLimit
           { icon: 'scope', text: (live ? '' : provider + ' · ') + (tenant ? tenant + ' › ' : '') + snapshot.scope },
           !live && { icon: 'clock', text: t(language, 'ui.source.capturedOn', { at: new Date(snapshot.capturedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' }) }) },
           { icon: 'items', text: t(language, 'ui.source.itemsCoverage', { count: snapshot.items.length, coverage: t(language, `lifecycle.${snapshot.coverage}`) }) },
-          live && { icon: 'account', text: expiresAt ? (account ? account + ' · ' : '') + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+          live && { icon: 'account', text: expiresAt ? <>{account ? account + ' · ' : ''}<Countdown expiresAt={expiresAt}>{time => t(language, 'ui.source.sessionLeft', { time })}</Countdown></>
             : t(language, 'ui.source.sessionExpired') },
         ]}>
         {!live ? <button type="button" onClick={onClose}>{t(language, 'lifecycle.clear')}</button>
@@ -162,7 +155,7 @@ export function SnapshotEvidence({ snapshot, language, imported, paginationLimit
       <section className="provenance" aria-labelledby="provenance-heading">
         <h2 id="provenance-heading">{t(language, 'lifecycle.connection.provenance')}</h2>
         <dl>
-          <div><dt>{t(language, 'lifecycle.connection.provider')}</dt><dd>{providerNames[snapshot.source.provider] ?? snapshot.source.provider}<small>{snapshot.source.origin}</small></dd></div>
+          <div><dt>{t(language, 'lifecycle.connection.provider')}</dt><dd>{provider}<small>{snapshot.source.origin}</small></dd></div>
           <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{snapshot.scope}<small>{snapshot.source.projectId}</small></dd></div>
           {account && <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{account}</dd></div>}
           <div><dt>{t(language, 'lifecycle.connection.capturedAt')}</dt><dd>{new Date(snapshot.capturedAt).toLocaleString(language)}</dd></div>

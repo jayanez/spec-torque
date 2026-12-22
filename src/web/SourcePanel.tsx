@@ -21,7 +21,7 @@ interface LocalInfo { total: number; features: FeatureSummary[]; preselected: st
 const choosable = (info: LocalInfo) => info.features.length > 1;
 // `index`: an empty set standing in for a work tree too large to read at once, until a feature is chosen.
 export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample' | 'index';
-export function SourcePanel({ source, activeSource, sourcesOpen, controlsTarget, onChangeSource, set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onClearError, onPasteDraftChange }: { source: WorkbenchSource; activeSource: WorkbenchSource; sourcesOpen: boolean; onChangeSource: (target?: WorkbenchSource) => void; controlsTarget: HTMLDivElement | null; set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null, planningExtras?: Artifact[], origin?: WorkbenchSource) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void; onClearError: () => void }) {
+export function SourcePanel({ source, activeSource, displayName, sourcesOpen, controlsTarget, onChangeSource, set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onClearError, onPasteDraftChange }: { source: WorkbenchSource; activeSource: WorkbenchSource; displayName: string; sourcesOpen: boolean; onChangeSource: (target?: WorkbenchSource) => void; controlsTarget: HTMLDivElement | null; set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null, planningExtras?: Artifact[], origin?: WorkbenchSource) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void; onClearError: () => void }) {
   const input = useRef<HTMLInputElement>(null); const folderInput = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
   const collapsed = panels.layout.left.collapsed;
   const [repo, setRepo] = useState(''); const sourceRequest = useRef(0); const [busy, setBusy] = useState(false); const [text, setText] = useState('');
@@ -161,7 +161,7 @@ export function SourcePanel({ source, activeSource, sourcesOpen, controlsTarget,
     : activeSource === 'files' ? [count, kept]
       : activeSource === 'draft' ? [{ icon: 'files', text: t(language, 'ui.source.draftLines', { count: (set.artifacts[0]?.content ?? '').split('\n').length }) }, { icon: 'note', text: t(language, 'ui.source.notAFile') }]
         : activeSource === 'public-github' ? [{ icon: 'folder', text: loadedRepo || set.name }, count]
-          : [{ icon: 'files', text: set.name }, { icon: 'note', text: t(language, 'ui.source.notYours') }];
+          : [{ icon: 'files', text: displayName }, { icon: 'note', text: t(language, 'ui.source.notYours') }];
   return <aside ref={aside} className={'source-panel' + (collapsed ? ' collapsed' : '')}>
     {controlsTarget && controls && createPortal(
       <fieldset disabled={pending} className="source-toolbar-fields">{controls}</fieldset>, controlsTarget)}

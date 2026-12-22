@@ -107,7 +107,10 @@ test('rejects invalid input before egress and names the field to correct', async
     [{ ...azure, tenant: 'https://outside.invalid' }, 'tenant'],
     [{ ...azure, token: 'short' }, 'token'],
     [{ ...azure, auth: 'basic' }, 'auth'],
-    [{ provider: 'jira-cloud', tenant: 'sandbox', email: 'not-an-email', token: secret, language: 'en' }, 'email'],
+    [{ provider: 'jira-cloud', tenant: 'sandbox', auth: 'classic', email: 'not-an-email', token: secret, language: 'en' }, 'email'],
+    // The kind of Jira token decides which host receives it, so it is never assumed.
+    [{ provider: 'jira-cloud', tenant: 'sandbox', email: 'reader@example.invalid', token: secret, language: 'en' }, 'auth'],
+    [{ provider: 'jira-cloud', tenant: 'sandbox', auth: 'pat', email: 'reader@example.invalid', token: secret, language: 'en' }, 'auth'],
     [{ ...azure, project: 'Lab' }, undefined],
     [{}, 'provider'],
   ] as const) {
@@ -179,7 +182,7 @@ test('refuses redirects and reports upstream access and rate limits', async t =>
   const { connectionId } = await ok(sessions, 'connect', azure);
   const read = () => sessions.operation('read', { connectionId, scope: azureScope });
   for (const [answer, status, reason] of [
-    [redirect, 422, 'scope-unverified'],
+    [upstream(404), 422, 'scope-unverified'],
     [upstream(403), 403, 'provider-access-denied'],
     [upstream(429), 429, 'provider-rate-limited'],
     [upstream(503), 502, 'provider-unavailable'],
@@ -260,7 +263,7 @@ test('Jira retains ADF and refuses credentials reflected through serialized evid
     } });
   });
   t.after(sessions.close);
-  const connected = await ok(sessions, 'connect', { provider: 'jira-cloud', tenant: 'sandbox', language: 'en',
+  const connected = await ok(sessions, 'connect', { provider: 'jira-cloud', tenant: 'sandbox', auth: 'classic', language: 'en',
     email: 'reader@example.invalid', token: credential });
   assert.equal(connected.account, 'Ada Reader');
   const request = { connectionId: connected.connectionId,
@@ -334,4 +337,99 @@ test('bounds simultaneous connections and frees a place on disconnect', async t 
   assert.deepEqual(await sessions.operation('connect', azure), refused(429, 'connection-limit'));
   await sessions.operation('disconnect', { connectionId });
   await ok(sessions, 'connect', azure);
+});
+
+test('a failed connection frees its place', async t => {
+  let respond: (() => Response) | undefined;
+  const sessions = lifecycleSessions(async url => respond ? respond() : fixture(url));
+  t.after(sessions.close);
+  const failures = [
+    [() => new Response(null, { status: 401 }), refused(403, 'provider-access-denied')],
+    [() => new Response(null, { status: 404 }), refused(422, 'scope-unverified', 'tenant')],
+    [() => new Response(null, { status: 429 }), refused(429, 'provider-rate-limited')],
+    [() => { throw new TypeError('offline'); }, refused(502, 'provider-unavailable')],
+    [() => Response.json({}), refused(403, 'provider-access-denied')],
+  ] as const;
+  // Each kind of failure alone would fill the 12 places.
+  for (const [answer, expected] of failures) {
+    respond = answer;
+    for (let attempt = 1; attempt <= 13; attempt++) {
+      assert.deepEqual(await sessions.operation('connect', azure), expected, 'attempt ' + attempt);
+    }
+  }
+  respond = undefined;
+  for (let count = 0; count < 12; count++) await ok(sessions, 'connect', azure);
+  assert.deepEqual(await sessions.operation('connect', azure), refused(429, 'connection-limit'));
+});
+
+test('an operation past its deadline stops and reports the provider as unavailable', async t => {
+  // AbortSignal.timeout is not covered by the mock timers, so the signals are supplied here and fired by hand.
+  const deadlines: { ms: number; controller: AbortController }[] = [];
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    const controller = new AbortController();
+    // 15 s is the limit of one request; the longer ones belong to the operation.
+    if (ms !== 15_000) deadlines.push({ ms, controller });
+    return controller.signal;
+  });
+  let expire = false;
+  let calls = 0;
+  const sessions = lifecycleSessions(async url => {
+    calls++;
+    // The response still arrives: only the deadline itself can stop the operation before its next request.
+    if (expire) deadlines.at(-1)!.controller.abort();
+    return new URL(String(url)).pathname.endsWith('/wiql') ? Response.json({ workItems: [{ id: 4 }] }) : fixture(url);
+  });
+  t.after(sessions.close);
+  const { connectionId } = await ok(sessions, 'connect', azure);
+  for (const [path, body, ms] of [
+    ['connect', azure, 30_000],
+    ['discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' }, 30_000],
+    ['read', { connectionId, scope: azureScope }, 300_000],
+  ] as const) {
+    deadlines.length = 0;
+    calls = 0;
+    expire = true;
+    assert.deepEqual(await sessions.operation(path, body), refused(502, 'provider-unavailable'), path);
+    assert.equal(calls, 1, path);
+    assert.deepEqual(deadlines.map(entry => entry.ms), [ms], path);
+    // The connection itself is still good.
+    expire = false;
+    await ok(sessions, 'read', { connectionId, scope: azureScope });
+  }
+});
+
+test('a GitHub capture says when it stopped at a page limit', async t => {
+  let itemPages = 1;
+  let fieldPages = 1;
+  let calls = 0;
+  const page = (current: number, total: number) => ({ hasNextPage: current < total, endCursor: 'c' + current });
+  const position = (after?: string) => after ? Number(after.slice(1)) + 1 : 1;
+  const sessions = lifecycleSessions(async (_, init) => {
+    const { query, variables } = JSON.parse(String(init?.body));
+    if (query.includes('viewer')) {
+      return Response.json({ data: { viewer: { login: 'reader', name: null, projectsV2: { totalCount: 0, nodes: [] } } } });
+    }
+    calls++;
+    const current = position(variables.after);
+    if (query.includes('node(id:')) {
+      return Response.json({ data: { node: { id: variables.id, fieldValues: { nodes: [], pageInfo: page(current, fieldPages) } } } });
+    }
+    return Response.json({ data: { user: { login: 'reader', projectV2: { id: 'PVT_TEST', updatedAt: '2026-12-17T10:00:00Z',
+      items: { totalCount: itemPages, pageInfo: page(current, itemPages), nodes: [{ id: 'PVTI_' + current, type: 'DRAFT_ISSUE', isArchived: false,
+        content: { id: 'DI_' + current, title: 'Card', __typename: 'DraftIssue' },
+        fieldValues: { nodes: [], pageInfo: page(1, fieldPages) } }] } } } } });
+  });
+  t.after(sessions.close);
+  const { connectionId } = await ok(sessions, 'connect', { provider: 'github-projects', language: 'en', token: secret });
+  // 25 pages of cards and 4 pages of fields for each card are read; one more is the limit.
+  for (const [cards, fields, limited, items, requests] of [
+    [25, 1, false, 25, 25], [26, 1, true, 25, 25], [1, 4, false, 1, 4], [1, 5, true, 1, 4],
+  ] as const) {
+    [itemPages, fieldPages, calls] = [cards, fields, 0];
+    const read = await ok(sessions, 'read', { connectionId, scope: { project: '7' } });
+    assert.equal(read.paginationLimited, limited, cards + '/' + fields);
+    assert.equal(read.snapshot.items.length, items);
+    assert.equal(read.snapshot.coverage, limited ? 'partial' : 'complete');
+    assert.equal(calls, requests);
+  }
 });

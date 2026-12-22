@@ -15,24 +15,23 @@ export interface Account { id: string; name: string }
 type Get = ReturnType<typeof transport>;
 const listLimit = 200;
 const label = z.string().max(1000);
-const clip = (value: string, max = 200) => value.length > max ? value.slice(0, max - 1) + '…' : value;
+export const clip = (value: string, max = 200) => value.length > max ? value.slice(0, max - 1) + '…' : value;
 
 /**
- * Display length for provider text. Discovery returns the provider's text whole so the session can check it for a
- * reflected credential first: cutting a value before that check could let part of a credential through.
+ * Display length for provider text. Discovery returns the provider's text whole so the session checks it for a
+ * reflected credential before any of it is cut. Identifiers are never cut: they are sent back as the chosen scope.
  */
 export function presentable(listing: Discovery): Discovery {
   return { limited: listing.limited, options: listing.options.map(option => ({ ...option, name: clip(option.name),
     ...(option.detail === undefined ? {} : { detail: clip(option.detail) }) })) };
 }
-export const presentableName = (name: string) => clip(name);
-const jiraProjectKey = /^[A-Z][A-Z0-9_]{0,63}$/;
+export const jiraProjectKey = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 function list(options: DiscoveryOption[], limited = false): Discovery {
   return { options: options.slice(0, listLimit), limited: limited || options.length > listLimit };
 }
 
-export const azureBase = (tenant: string) => 'https://dev.azure.com/' + tenant;
+const azureBase = (tenant: string) => 'https://dev.azure.com/' + tenant;
 
 export async function azureAccount(get: Get, tenant: string): Promise<Account> {
   const user = z.object({ authenticatedUser: z.object({ id: projectGuid, providerDisplayName: label.optional() }) })
@@ -90,34 +89,27 @@ export async function azureItems(get: Get, tenant: string, project: string, area
 }
 
 /**
- * A classic API token authenticates on the site itself. A scoped (read-only) token is accepted only by the
- * Atlassian gateway, addressed by the site's cloud ID. The cloud ID lookup carries no credential.
+ * The person says which kind of API token they hold, so the credential goes to exactly one host: a token without
+ * scopes to the site itself, a token with scopes to the Atlassian gateway for that site's cloud ID. The cloud ID
+ * lookup carries no credential.
  */
-export async function jiraAccess(tenant: string, authorization: string, fetcher: typeof fetch) {
+export async function jiraAccess(tenant: string, scoped: boolean, authorization: string, fetcher: typeof fetch) {
   const get = transport(authorization, fetcher);
   const site = 'https://' + tenant + '.atlassian.net';
-  const myself = async (base: string): Promise<Account | undefined> => {
-    const user = z.object({ accountId: z.string().min(1).max(128), displayName: label.optional() })
-      .safeParse(await get(base + '/rest/api/3/myself')).data;
-    return user && { id: user.accountId, name: user.displayName?.trim() || user.accountId };
-  };
-  // Only a refused or unknown credential suggests a scoped token. A rate limit or an outage is reported as itself.
-  const direct = await myself(site).catch((error: unknown) => {
-    if (error instanceof Error && /HTTP 40[13]\./.test(error.message)) return undefined;
-    throw error;
-  });
-  if (direct) return { account: direct, base: site, get };
-  const info = await fetcher(site + '/_edge/tenant_info', {
-    headers: { Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(15_000) });
-  if (!info.ok) {
-    await info.body?.cancel();
-    throw new Error('Could not resolve the Jira site.');
+  let base = site;
+  if (scoped) {
+    const info = await fetcher(site + '/_edge/tenant_info', {
+      headers: { Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(15_000) });
+    if (!info.ok) {
+      await info.body?.cancel();
+      throw new Error('Could not resolve the Jira site.');
+    }
+    const { cloudId } = z.object({ cloudId: projectGuid }).parse(await boundedJson(info, 10_000));
+    base = 'https://api.atlassian.com/ex/jira/' + cloudId.toLowerCase();
   }
-  const { cloudId } = z.object({ cloudId: projectGuid }).parse(await boundedJson(info, 10_000));
-  const base = 'https://api.atlassian.com/ex/jira/' + cloudId.toLowerCase();
-  const scoped = await myself(base);
-  if (!scoped) throw new Error('Could not establish the Jira account.');
-  return { account: scoped, base, get };
+  const user = z.object({ accountId: z.string().min(1).max(128), displayName: label.optional() })
+    .parse(await get(base + '/rest/api/3/myself'));
+  return { account: { id: user.accountId, name: user.displayName?.trim() || user.accountId }, base, get };
 }
 
 export async function jiraProjects(get: Get, base: string): Promise<Discovery> {

@@ -43,11 +43,11 @@ export function App() {
   // English unless the host that opened the workbench asked for its user's language (#166).
   const [source, setSource] = useState<WorkbenchSource>('repository');
   const [localSource, setLocalSource] = useState<WorkbenchSource>('examples');
-  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; paginationLimited: boolean; account: string | null }>();
+  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; paginationLimited: boolean; account: string | null; scope?: object }>();
   const activeSource = capture?.source ?? localSource;
   const [session, setSession] = useState<{ source: WorkbenchSource; expiresAt: string }>();
   const connectedSource = session?.source;
-  const refreshCapture = useRef<() => void>(undefined);
+  const refreshCapture = useRef<(scope: object) => void>(undefined);
   const captureHeading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const focusOnReturn = useRef(false);
@@ -189,8 +189,8 @@ export function App() {
     focusOnReturn.current = false;
     (capture ? captureHeading : reviewHeading).current?.focus();
   }, [tab, capture]);
-  function openCapture(snapshot: SourceSnapshotV1, paginationLimited = false, account: string | null = null) {
-    setCapture({ snapshot, source, paginationLimited, account });
+  function openCapture(snapshot: SourceSnapshotV1, paginationLimited = false, account: string | null = null, scope?: object) {
+    setCapture({ snapshot, source, paginationLimited, account, scope });
     setError(undefined);
     returnToAnalysis();
   }
@@ -332,14 +332,14 @@ export function App() {
       {source === localSource && capture && <button onClick={() => { setCapture(undefined); returnToAnalysis(); }}>
         {t(language, 'lifecycle.connection.resumePrevious')}
       </button>}
-      {source === 'snapshot' && <LifecycleSnapshot language={language} onRead={openCapture}/>}
+      {source === 'snapshot' && <LifecycleSnapshot language={language} onRead={snapshot => openCapture(snapshot)}/>}
       <div ref={setSourceActions}/>
     </SourcesPage>}
     {tab === 'analyze' && capture && <SnapshotEvidence key={capture.snapshot.capturedAt} snapshot={capture.snapshot}
       imported={capture.source === 'snapshot'} paginationLimited={capture.paginationLimited} account={capture.account} language={language} source={capture.source}
-      expiresAt={session?.source === capture.source ? session.expiresAt : undefined} onRefresh={() => refreshCapture.current?.()}
+      expiresAt={session?.source === capture.source ? session.expiresAt : undefined} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
       onChangeSource={() => openSources()} onClose={() => { setCapture(undefined); returnToAnalysis(); }} headingRef={captureHeading}/>}
-    <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
+    <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} displayName={displayName} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 ref={reviewHeading} tabIndex={-1} className="panel-title">{t(language, emptyRepository ? 'lifecycle.connection.emptyRepository' : 'ui.app.heading')}</h1>{!emptyRepository && <button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button>}</div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
       {emptyRepository && <div className="empty-repository">

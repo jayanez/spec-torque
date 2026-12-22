@@ -12,7 +12,7 @@ Workbench at its loopback address. All provider steps take place in the browser.
 2. **Authenticate.** Enter a read credential for that provider. **Create token**
    opens the provider's own token page in a new tab and names the minimum
    permissions. Azure and Jira also ask for the organization or site, as a name
-   or a pasted URL. Choose **Connect**. The Workbench verifies the credential
+   or a pasted URL, and for the kind of credential. Choose **Connect**. The Workbench verifies the credential
    and shows the authenticated account and the time left in the session.
 3. **Choose the scope.** Pick the project from the list the credential can see.
    Azure then lists its area paths. Jira lists its paragraph custom fields and
@@ -31,11 +31,14 @@ Workbench at its loopback address. All provider steps take place in the browser.
 |---|---|---|---|
 | GitHub Projects | Token | Personal Project of the authenticated account | Classic token with `read:project`. Add `repo` for issues in private repositories. Fine-grained tokens cannot read personal Projects |
 | Azure Boards | Organization, token | Project, area path, work items | Organization PAT with Work Items (Read) and Project and Team (Read), or a Microsoft Entra access token |
-| Jira Cloud | Site, account email, token | Project, acceptance criteria field, issues | API token with scopes `read:jira-work` and `read:jira-user`, or an API token without scopes |
+| Jira Cloud | Site, account email, token type, token | Project, acceptance criteria field, issues | API token with scopes `read:jira-work` and `read:jira-user`, or an API token without scopes |
 
-Each list shows at most 200 entries and says when more exist. A Jira token with
-scopes is sent to `api.atlassian.com` for that site. A token without scopes is
-sent to the site itself.
+Lists are bounded: at most 200 projects, areas or items and 50 personal Projects.
+A list says when it is incomplete, and identifiers can still be added by hand.
+For Jira, select the token type: a token with scopes is sent only to
+`api.atlassian.com` for that site, and a token without scopes only to the site
+itself. Requests run when you connect, choose a scope or read. A session that
+ends keeps your choices for the next connection.
 
 For Jira, project and issue visibility can differ. For GitHub, a visible Project
 can contain redacted cards, and the capture can reach a pagination limit. The

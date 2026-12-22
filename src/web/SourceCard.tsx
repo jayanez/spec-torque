@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { t } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 import type { WorkbenchSource } from './ProviderConnection.js';
-import { sourceIcons } from './SourcesPage.js';
+import { sourceIcons, StrokeIcon as Icon } from './SourcesPage.js';
 
 const FACT_ICONS = {
   folder: 'M3 7V5h7l2 2h9v12H3z',
@@ -14,16 +14,11 @@ const FACT_ICONS = {
   account: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6',
   note: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18m0 8v5m0-8v.5',
 };
-export type SourceFact = { icon: keyof typeof FACT_ICONS; text: string };
+export type SourceFact = { icon: keyof typeof FACT_ICONS; text: ReactNode };
 export type SourceStatus = 'disk' | 'memory' | 'unsaved' | 'noToken' | 'readOnly' | 'offline' | 'demo';
 const tones: Record<SourceStatus, string> = {
   disk: 'ok', memory: 'plain', unsaved: 'warn', noToken: 'info', readOnly: 'info', offline: 'plain', demo: 'plain',
 };
-
-function Icon({ path, size }: { path: string; size: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
-    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>;
-}
 
 /** What is open and where it came from: one status word, up to three facts, and the source's own action. */
 export function SourceCard({ language, source, name, status, facts, disabled, onChange, children }: {
@@ -33,7 +28,7 @@ export function SourceCard({ language, source, name, status, facts, disabled, on
   return <section className="source-card" aria-label={t(language, 'lifecycle.connection.activeSource')}>
     <header><Icon path={sourceIcons[source]} size={18}/><strong>{name}</strong>
       <span className={'source-status ' + tones[status]}>{t(language, `ui.source.status.${status}`)}</span></header>
-    <ul>{facts.filter(fact => !!fact).slice(0, 3).map(fact => <li key={fact.icon}><Icon path={FACT_ICONS[fact.icon]} size={14}/><span>{fact.text}</span></li>)}</ul>
+    <ul>{facts.filter(fact => !!fact).map(fact => <li key={fact.icon}><Icon path={FACT_ICONS[fact.icon]} size={14}/><span>{fact.text}</span></li>)}</ul>
     <div className="source-card-actions">
       <button type="button" disabled={disabled} aria-label={t(language, 'lifecycle.connection.changeSource')} onClick={onChange}>{t(language, 'ui.source.change')}</button>
       {children}

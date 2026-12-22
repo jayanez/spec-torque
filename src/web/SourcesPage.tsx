@@ -16,6 +16,12 @@ const labels: Record<WorkbenchSource, MessageKey | 'Azure Boards' | 'Jira Cloud'
   examples: 'ui.source.samples',
 };
 
+/** A source or fact glyph: a single stroke path in a 24 × 24 box. */
+export function StrokeIcon({ path, size }: { path: string; size: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>;
+}
+
 export function sourceName(language: Language, source: WorkbenchSource) {
   const name = labels[source];
   return isProvider(source) ? name : t(language, name as MessageKey);
@@ -72,7 +78,7 @@ export function SourcesPage({ open, language, activeSource, connectedSource, sou
             type="button" aria-current={id === source ? 'true' : undefined}
             data-source-option={id} disabled={pending || (!local && (id === 'public-github' || id === 'repository'))}
             onClick={() => { onSource(id); if (window.matchMedia('(max-width: 640px)').matches) detail.current?.focus(); }}>
-            <span className="source-tile" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={sourceIcons[id]}/></svg></span>
+            <span className="source-tile"><StrokeIcon path={sourceIcons[id]} size={17}/></span>
             <span>{sourceName(language, id)}
               {id === 'public-github' && <small>{t(language, 'lifecycle.connection.publicHint')}</small>}
               {isProvider(id) && <small>{t(language, 'lifecycle.connection.readOnlyLabel')}</small>}
@@ -84,7 +90,7 @@ export function SourcesPage({ open, language, activeSource, connectedSource, sou
       </nav>
       <section className="sources-detail" aria-labelledby="selected-source-heading">
         <header className="sources-detail-heading">
-          <span className="source-emblem" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={sourceIcons[source]}/></svg></span>
+          <span className="source-emblem"><StrokeIcon path={sourceIcons[source]} size={22}/></span>
           <div><h2 ref={detail} tabIndex={-1} id="selected-source-heading">{sourceName(language, source)}</h2>
             <p>{t(language, `lifecycle.connection.about.${source}`)}</p></div>
           {isProvider(source) && <span className="pill">{t(language, 'lifecycle.connection.readOnlyLabel')}</span>}

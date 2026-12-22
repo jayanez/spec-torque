@@ -16,7 +16,7 @@ const DOCUMENTED = [
 ];
 // src/node/server.ts imports node:http to listen on 127.0.0.1: a listener, never a client.
 const LISTENER = 'src/node/server.ts';
-// api.atlassian.com: the gateway a scoped, read-only Jira API token is accepted on (Workbench sessions only).
+// api.atlassian.com: where a Jira API token with scopes is sent, when the person selects that token type (Workbench sessions only).
 const HOSTS = ['127.0.0.1:11434', 'api.atlassian.com', 'api.github.com', 'api.openai.com', 'dev.azure.com'];
 const PANE = 'integrations/claude/hooks/register.js';
 

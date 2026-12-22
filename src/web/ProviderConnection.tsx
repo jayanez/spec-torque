@@ -4,15 +4,16 @@ import type { Language } from '../core/types.js';
 import type { SourceSnapshotV1 } from '../core/lifecycle.js';
 import { api, ApiError } from './api.js';
 import { FeatureCombobox } from './FeatureCombobox.js';
+import { Countdown } from './Countdown.js';
 
-const providers = {
+export const providerNames = {
   'azure-devops': 'Azure Boards',
   'jira-cloud': 'Jira Cloud',
   'github-projects': 'GitHub Projects',
 } as const;
-type Provider = keyof typeof providers;
+type Provider = keyof typeof providerNames;
 export type WorkbenchSource = Provider | 'repository' | 'public-github' | 'folder' | 'files' | 'draft' | 'snapshot' | 'examples';
-export const isProvider = (source: WorkbenchSource): source is Provider => Object.hasOwn(providers, source);
+export const isProvider = (source: WorkbenchSource): source is Provider => Object.hasOwn(providerNames, source);
 
 interface Option { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean }
 interface Listing { options: Option[]; limited: boolean }
@@ -34,6 +35,8 @@ const fieldErrors: Record<string, MessageKey> = {
   email: 'lifecycle.connection.fieldEmail',
   token: 'lifecycle.connection.fieldToken',
 };
+const authKinds = { pat: 'lifecycle.connection.pat', entra: 'lifecycle.connection.entra',
+  scoped: 'lifecycle.connection.scoped', classic: 'lifecycle.connection.classic' } as const;
 const tenantName = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const entraCommand = 'az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv';
 
@@ -73,24 +76,25 @@ function Step({ index, title, state, done, heading, summary, children }: {
 
 export function ProviderConnection({ provider, language, active, hasCapture, onRead, onConnected, onRefresher, onAttention }: {
   provider: Provider; language: Language; active: boolean; hasCapture: boolean;
-  onRead: (snapshot: SourceSnapshotV1, paginationLimited: boolean, account: string | null) => void;
+  onRead: (snapshot: SourceSnapshotV1, paginationLimited: boolean, account: string | null, scope: object) => void;
   onConnected?: (expiresAt?: string) => void;
-  /** Hands the owner a way to read the same scope again while this assistant is out of view. */
-  onRefresher?: (refresh?: () => void) => void;
+  /** Hands the owner a way to read a capture's scope again while this assistant is out of view. */
+  onRefresher?: (refresh?: (scope: object) => void) => void;
   /** A refresh that fails out of view needs the assistant on screen to show why. */
   onAttention?: () => void;
 }) {
   const azure = provider === 'azure-devops';
   const github = provider === 'github-projects';
   const jira = provider === 'jira-cloud';
-  const name = providers[provider];
+  const name = providerNames[provider];
   const id = useId();
   const [connection, setConnection] = useState<Connection>();
   const [phase, setPhase] = useState<Phase>();
   const [notice, setNotice] = useState<MessageKey>();
   const [invalid, setInvalid] = useState<string>();
   const [tenant, setTenant] = useState('');
-  const [auth, setAuth] = useState<'pat' | 'entra'>('pat');
+  const [email, setEmail] = useState('');
+  const [auth, setAuth] = useState<'pat' | 'entra' | 'scoped' | 'classic'>(jira ? 'scoped' : 'pat');
   const [copied, setCopied] = useState(false);
   const [project, setProject] = useState('');
   const [area, setArea] = useState('');
@@ -101,7 +105,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const [selected, setSelected] = useState<string[]>([]);
   const [filter, setFilter] = useState('');
   const [manual, setManual] = useState('');
-  const [now, setNow] = useState(() => Date.now());
+  const [soon, setSoon] = useState(false);
   const current = useRef<Connection | undefined>(undefined);
   const revision = useRef(0);
   const tokenInput = useRef<HTMLInputElement>(null);
@@ -116,14 +120,14 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     if (open) void disconnect(open.connectionId).catch(() => undefined);
   }
 
-  function clear(message?: MessageKey) {
+  /** Ends the connection. `keep` leaves the choices in place, so a session that ran out does not cost the selection. */
+  function clear(message?: MessageKey, keep = false) {
     cancel();
     setConnection(undefined);
     setPhase(undefined);
     setNotice(message);
-    setProject(''); setArea(''); setCriteriaField('');
-    setAreas(undefined); setFields(undefined); setItems(undefined);
-    setSelected([]); setFilter(''); setManual('');
+    setAreas(undefined); setFields(undefined); setItems(undefined); setFilter('');
+    if (!keep) { setProject(''); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); }
     // The controls a person was on are gone: put keyboard focus where the assistant starts again.
     if (active) requestAnimationFrame(() => credentialHeading.current?.focus());
   }
@@ -147,31 +151,47 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   useEffect(() => {
     onConnected?.(connection?.expiresAt);
     if (!connection) return;
-    const expiry = Date.parse(connection.expiresAt);
-    setNow(Date.now());
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    const timer = window.setTimeout(() => clear('lifecycle.connection.expired'), Math.max(0, expiry - Date.now()));
-    return () => { window.clearInterval(tick); window.clearTimeout(timer); };
+    const left = Date.parse(connection.expiresAt) - Date.now();
+    // Said once, two minutes ahead, so the end of the session is not a surprise to someone who cannot see the clock.
+    const warn = window.setTimeout(() => setSoon(true), Math.max(0, left - 120_000));
+    const timer = window.setTimeout(() => clear('lifecycle.connection.expired', true), Math.max(0, left));
+    return () => { window.clearTimeout(warn); window.clearTimeout(timer); setSoon(false); };
   }, [connection]);
-  const refresh = useRef(() => {});
+  const refresh = useRef<(scope: object) => void>(() => {});
   useEffect(() => {
-    onRefresher?.(() => refresh.current());
+    onRefresher?.(scope => refresh.current(scope));
     return () => { onConnected?.(); onRefresher?.(); };
   }, []);
 
   function fail(error: unknown) {
     const reason = error instanceof ApiError ? error.reason : undefined;
     const field = error instanceof ApiError ? error.field : undefined;
-    if (reason === 'invalid-request' && field && Object.hasOwn(fieldErrors, field)) {
+    if (!current.current && field && Object.hasOwn(fieldErrors, field)) {
       setInvalid(field);
-      requestAnimationFrame(() => (form.current?.elements.namedItem(field) as HTMLElement | null)?.focus());
       return;
     }
-    const key = reason && Object.hasOwn(errors, reason) ? errors[reason] : 'lifecycle.connection.unavailable';
+    const key = reason === 'provider-access-denied' && current.current ? 'lifecycle.connection.refused'
+      : reason && Object.hasOwn(errors, reason) ? errors[reason] : 'lifecycle.connection.unavailable';
     if (!active) onAttention?.();
-    if (reason === 'session-expired' || reason === 'scope-changed' || reason === 'provider-access-denied') clear(key);
+    // The server has closed these sessions. A refusal on one project or area leaves the connection, and the choices, in place.
+    if (reason === 'session-expired') clear(key, true);
+    else if (reason === 'scope-changed' || reason === 'unsafe-provider-response') clear(key);
+    // A connection that did not open leaves what was chosen for the next attempt.
+    else if (!current.current) clear(key, true);
     else setNotice(key);
   }
+
+  // Once the form is enabled again, the refused field takes focus. If the control a person pressed is gone or was
+  // disabled meanwhile, focus returns to the step they are on and never falls to the page.
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (phase) { wasBusy.current = true; return; }
+    if (!wasBusy.current || !active) return;
+    wasBusy.current = false;
+    const field = invalid && form.current?.elements.namedItem(invalid);
+    if (field instanceof HTMLElement) field.focus();
+    else if (document.activeElement === document.body) (connection ? scopeHeading : credentialHeading).current?.focus();
+  }, [phase]);
 
   /** One provider operation at a time. A result that arrives after a change of source or scope is dropped. */
   async function run(next: Phase, task: (stale: () => boolean) => Promise<void>) {
@@ -199,7 +219,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     if (tokenInput.current) tokenInput.current.value = '';
     const request = github ? { provider, language, token }
       : azure ? { provider, language, tenant: tenantOf(provider, tenant), auth, token }
-        : { provider, language, tenant: tenantOf(provider, tenant), email: String(data.get('email') ?? '').trim(), token };
+        : { provider, language, tenant: tenantOf(provider, tenant), auth, email: email.trim(), token };
     void run('connecting', async stale => {
       const result = await api<Connection>('lifecycle/connect', request);
       if (stale()) {
@@ -209,69 +229,65 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       current.current = result;
       setConnection(result);
       const only = result.projects.options.length === 1 ? result.projects.options[0].id : '';
-      if (jira) {
-        const found = await lookup('fields');
-        if (stale()) return;
-        setFields(found);
-        setCriteriaField(found.options.find(option => option.suggested)?.id ?? (found.options.length === 1 ? found.options[0].id : ''));
-      }
+      if (jira && !await loadFields(stale)) return;
       scopeHeading.current?.focus();
-      if (only) await loadProject(only, stale);
+      // A session that ran out keeps the project that was chosen: its lists are loaded again for the new one.
+      const again = result.projects.options.some(option => option.id === project) ? project : only;
+      if (again) await loadProject(again, stale, again === project);
     });
   }
 
-  async function loadProject(next: string, stale: () => boolean) {
-    setProject(next); setArea(''); setAreas(undefined); setItems(undefined); setSelected([]); setFilter('');
+  async function loadFields(stale: () => boolean) {
+    const found = await lookup('fields');
+    if (stale()) return false;
+    setFields(found);
+    setCriteriaField(now => found.options.some(option => option.id === now) ? now
+      : found.options.find(option => option.suggested)?.id ?? (found.options.length === 1 ? found.options[0].id : ''));
+    return true;
+  }
+
+  async function loadItems(scope: { project: string; area?: string }, stale: () => boolean) {
+    const list = await lookup('items', scope);
+    if (!stale()) setItems(list);
+  }
+
+  async function loadProject(next: string, stale: () => boolean, keep = false) {
+    setProject(next); setAreas(undefined); setItems(undefined); setFilter('');
+    if (!keep) { setArea(''); setSelected([]); }
     if (github || !next) return;
-    if (azure) {
-      const found = await lookup('areas', { project: next });
-      if (stale()) return;
-      setAreas(found);
-      const root = found.options[0]?.id;
-      if (!root) return;
-      setArea(root);
-      const list = await lookup('items', { project: next, area: root });
-      if (!stale()) setItems(list);
-    } else {
-      const list = await lookup('items', { project: next });
-      if (!stale()) setItems(list);
-    }
+    if (!azure) return loadItems({ project: next }, stale);
+    const found = await lookup('areas', { project: next });
+    if (stale()) return;
+    setAreas(found);
+    const chosen = keep && found.options.some(option => option.id === area) ? area : found.options[0]?.id;
+    if (!chosen) return;
+    setArea(chosen);
+    await loadItems({ project: next, area: chosen }, stale);
   }
 
   /** Loads whatever list is still missing for the choices already made, after a provider failure. */
   function reload() {
     void run('loading', async stale => {
-      if (jira && !fields) {
-        const found = await lookup('fields');
-        if (stale()) return;
-        setFields(found);
-        setCriteriaField(found.options.find(option => option.suggested)?.id ?? (found.options.length === 1 ? found.options[0].id : ''));
-      }
+      if (jira && !fields && !await loadFields(stale)) return;
       if (!project || github) return;
-      if (azure && area) {
-        const list = await lookup('items', { project, area });
-        if (!stale()) setItems(list);
-      } else await loadProject(project, stale);
+      if (azure && area && areas) await loadItems({ project, area }, stale);
+      else await loadProject(project, stale, true);
     });
   }
 
   function chooseArea(next: string) {
     setArea(next); setItems(undefined); setSelected([]); setFilter('');
-    void run('loading', async stale => {
-      const list = await lookup('items', { project, area: next });
-      if (!stale()) setItems(list);
-    });
+    void run('loading', stale => loadItems({ project, area: next }, stale));
   }
 
-  function read() {
+  function read(scope: object = github ? { project } : azure ? { project, area, ids: selected } : { project, criteriaField, ids: selected }) {
     if (phase || !current.current) return;
     const { connectionId, account } = current.current;
-    const scope = github ? { project } : azure ? { project, area, ids: selected } : { project, criteriaField, ids: selected };
     void run('reading', async stale => {
       const result = await api<{ connectionId: string; snapshot: SourceSnapshotV1; paginationLimited: boolean }>('lifecycle/read', { connectionId, scope });
       if (stale() || result.connectionId !== connectionId) return;
       if (result.snapshot.items.length === 0) { setNotice('lifecycle.connection.empty'); if (!active) onAttention?.(); }
-      else onRead(result.snapshot, result.paginationLimited, account);
+      else onRead(result.snapshot, result.paginationLimited, account, scope);
     });
   }
 
@@ -292,8 +308,6 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const scopeDone = Boolean(project && (github || (azure ? area : criteriaField)));
   const itemsDone = github || selected.length > 0;
   const ready = scopeDone && itemsDone;
-  const remaining = connection ? Math.max(0, Math.ceil((Date.parse(connection.expiresAt) - now) / 1000)) : 0;
-  const clock = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
   const done = t(language, 'lifecycle.connection.stepDone');
   const page = tokenPage(provider, tenantOf(provider, tenant));
   const needle = filter.trim().toLowerCase();
@@ -309,44 +323,51 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
 
   return <section className="provider-connection">
     {notice && <p role="alert" className="refusal">{t(language, notice)}</p>}
-    <ol className="connect-steps" aria-label={t(language, 'lifecycle.connection.steps')}>
+    <ol className="connect-steps" role="list" aria-label={t(language, 'lifecycle.connection.steps')}>
       <Step index={1} title={t(language, 'lifecycle.connection.stepCredential')} done={done} heading={credentialHeading}
         state={connection ? 'done' : 'current'}
         summary={connection && <div className="connect-summary">
           <p><strong>{t(language, 'lifecycle.connection.connectedAs', { account: connection.account })}</strong>
-            <span className="fine"> · {t(language, 'lifecycle.connection.expiresIn', { time: clock })}</span></p>
+            <span className="fine"> · <Countdown expiresAt={connection.expiresAt}>{time => t(language, 'lifecycle.connection.expiresIn', { time })}</Countdown></span></p>
           <button type="button" onClick={() => clear()}>{t(language, 'lifecycle.connection.disconnect')}</button>
         </div>}>
         {!connection && <div className="connect-credential">
           <form ref={form} onSubmit={connect} autoComplete="off">
             <fieldset disabled={busy}>
-              {!github && <label>{t(language, azure ? 'lifecycle.connection.organization' : 'lifecycle.connection.site')}
-                <input name="tenant" required maxLength={200} autoCapitalize="off" spellCheck={false} value={tenant}
+              {!github && <div className="connect-field">
+                <label htmlFor={id + '-tenant'}>{t(language, azure ? 'lifecycle.connection.organization' : 'lifecycle.connection.site')}</label>
+                <input id={id + '-tenant'} name="tenant" required maxLength={200} autoCapitalize="off" spellCheck={false} value={tenant}
                   aria-invalid={invalid === 'tenant' || undefined} aria-describedby={described('tenant', id + '-tenant-hint')}
                   onChange={event => { setTenant(event.target.value); if (invalid === 'tenant') setInvalid(undefined); }}/>
                 <span className="fine" id={id + '-tenant-hint'}>{t(language, azure ? 'lifecycle.connection.organizationHint' : 'lifecycle.connection.siteHint')}</span>
                 {fieldError('tenant')}
-              </label>}
-              {jira && <label>{t(language, 'lifecycle.connection.email')}
-                <input name="email" type="email" required maxLength={254} aria-invalid={invalid === 'email' || undefined} aria-describedby={described('email')}/>
+              </div>}
+              {jira && <div className="connect-field">
+                <label htmlFor={id + '-email'}>{t(language, 'lifecycle.connection.email')}</label>
+                <input id={id + '-email'} name="email" type="email" autoComplete="email" required maxLength={254} value={email}
+                  onChange={event => { setEmail(event.target.value); if (invalid === 'email') setInvalid(undefined); }}
+                  aria-invalid={invalid === 'email' || undefined} aria-describedby={described('email')}/>
                 {fieldError('email')}
-              </label>}
-              {azure && <label>{t(language, 'lifecycle.connection.authentication')} <select name="auth" value={auth}
-                onChange={event => setAuth(event.target.value === 'entra' ? 'entra' : 'pat')}>
-                <option value="pat">{t(language, 'lifecycle.connection.pat')}</option>
-                <option value="entra">{t(language, 'lifecycle.connection.entra')}</option>
-              </select></label>}
-              <label>{t(language, 'lifecycle.connection.token')}
-                <input ref={tokenInput} name="token" type="password" autoComplete="off" required maxLength={8192}
+              </div>}
+              {!github && <div className="connect-field">
+                <label htmlFor={id + '-auth'}>{t(language, 'lifecycle.connection.authentication')}</label>
+                <select id={id + '-auth'} name="auth" value={auth} onChange={event => { setAuth(event.target.value as typeof auth); setCopied(false); }}>
+                  {(azure ? ['pat', 'entra'] as const : ['scoped', 'classic'] as const).map(kind =>
+                    <option key={kind} value={kind}>{t(language, authKinds[kind])}</option>)}
+                </select>
+              </div>}
+              <div className="connect-field">
+                <label htmlFor={id + '-token'}>{t(language, 'lifecycle.connection.token')}</label>
+                <input id={id + '-token'} ref={tokenInput} name="token" type="password" autoComplete="off" required maxLength={8192}
                   aria-invalid={invalid === 'token' || undefined} aria-describedby={described('token', id + '-memory')}/>
                 {fieldError('token')}
-              </label>
+              </div>
               <button className="primary-action" type="submit">{t(language, 'lifecycle.connection.connect')}</button>
               <p className="fine" id={id + '-memory'}>{t(language, 'lifecycle.connection.memory')}</p>
             </fieldset>
             {phase === 'connecting' && <button type="button" onClick={() => clear()}>{t(language, 'lifecycle.connection.cancel')}</button>}
           </form>
-          <aside className="token-help" aria-labelledby={id + '-help'}>
+          <div className="token-help" role="group" aria-labelledby={id + '-help'}>
             <h4 id={id + '-help'}>{t(language, 'lifecycle.connection.tokenHelp')}</h4>
             {azure && auth === 'entra' ? <>
               <p>{t(language, 'lifecycle.connection.entraCommand')}</p>
@@ -360,10 +381,10 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
                 <span aria-hidden="true"> ↗</span><span className="sr-only"> ({t(language, 'lifecycle.connection.newTab')})</span>
               </a> : <p className="fine">{t(language, 'lifecycle.connection.needOrganization')}</p>}
               <p><strong>{t(language, 'lifecycle.connection.permissions')}.</strong> {t(language, github ? 'lifecycle.connection.githubScopes'
-                : azure ? 'lifecycle.connection.azureScopes' : 'lifecycle.connection.jiraScopes')}</p>
+                : azure ? 'lifecycle.connection.azureScopes' : auth === 'classic' ? 'lifecycle.connection.jiraClassicHelp' : 'lifecycle.connection.jiraScopes')}</p>
               {github && <p className="fine">{t(language, 'lifecycle.connection.githubWhy')}</p>}
             </>}
-          </aside>
+          </div>
         </div>}
       </Step>
 
@@ -384,7 +405,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
               options={fields.options.map(option => ({ value: option.id, label: option.name + ' · ' + option.id +
                 (option.suggested ? ' · ' + t(language, 'lifecycle.connection.suggested') : '') }))}
               value={criteriaField} onChange={setCriteriaField}/>)}
-          {(connection.projects.limited || areas?.limited) && <p className="fine">{t(language, 'lifecycle.connection.listLimited', { count: 200 })}</p>}
+          {(connection.projects.limited || areas?.limited || fields?.limited) && <p className="fine">{t(language, 'lifecycle.connection.scopeLimited')}</p>}
           {github && <p className="fine">{t(language, 'lifecycle.connection.allCards')}</p>}
           {incomplete && <p><button type="button" onClick={reload}>{t(language, 'lifecycle.connection.retry')}</button></p>}
         </fieldset>}
@@ -392,7 +413,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
 
       {!github && <Step index={3} title={t(language, 'lifecycle.connection.stepItems')} done={done}
         state={!scopeDone || !items ? 'todo' : itemsDone ? 'done' : 'current'}>
-        {connection && project && items && <fieldset disabled={busy} className="item-picker">
+        {connection && scopeDone && items && <fieldset disabled={busy} className="item-picker">
           {listed.length === 0 && extra.length === 0 ? <p role="status">{t(language, 'lifecycle.connection.noItems')}</p> : <>
             <div className="item-picker-bar">
               <input type="search" value={filter} onChange={event => setFilter(event.target.value)}
@@ -413,7 +434,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
               </label></li>)}
             </ul>
           </>}
-          {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited', { count: 200 })}</p>}
+          {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited')}</p>}
           <details className="manual-ids">
             <summary>{t(language, 'lifecycle.connection.manualIds')}</summary>
             <div><label>{t(language, 'lifecycle.connection.ids')}
@@ -427,13 +448,13 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       <Step index={github ? 3 : 4} title={t(language, 'lifecycle.connection.stepRead')} done={done}
         state={ready ? 'current' : 'todo'}>
         {connection && ready && <>
-          {<dl className="connect-review">
+          <dl className="connect-review">
             <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{connection.account}</dd></div>
             <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{azure ? area : jira ? projectName + ' · ' + criteriaField : projectName}</dd></div>
             {!github && <div><dt>{t(language, 'lifecycle.connection.items')}</dt><dd>{selected.length}</dd></div>}
-          </dl>}
+          </dl>
           <p className="fine">{t(language, 'lifecycle.connection.readOnly')}</p>
-          <button className="primary-action" type="button" disabled={busy} onClick={read}>
+          <button className="primary-action" type="button" disabled={busy} onClick={() => read()}>
             {t(language, hasCapture ? 'lifecycle.connection.refreshOpen' : 'lifecycle.connection.readOpen')}
           </button>
         </>}
@@ -441,6 +462,6 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     </ol>
     <p role="status" className="connect-status">{phase === 'connecting' ? t(language, 'lifecycle.connection.connecting')
       : phase === 'loading' ? t(language, 'lifecycle.connection.loading', { provider: name })
-        : phase === 'reading' ? t(language, 'lifecycle.connection.reading') : ''}</p>
+        : phase === 'reading' ? t(language, 'lifecycle.connection.reading') : soon ? t(language, 'lifecycle.connection.expiresSoon') : ''}</p>
   </section>;
 }

@@ -51,8 +51,8 @@ the provider sessions described in the [Workbench guide](workbench-providers.md)
 
 | Route | Included in the candidate | Evidence boundary |
 |---|---|---|
-| Azure Boards | Read selected work item IDs from a single project and exact Area Path using Microsoft Entra or a read PAT | Live access and effective permissions must be observed in the installed candidate |
-| Jira Cloud | Read selected team-managed issues and one criteria field with a site-compatible API token | Live site permissions and ADF evidence must be verified in the installed candidate |
+| Azure Boards | Read selected work items from a single project and exact Area Path, chosen from lists in the Workbench, using Microsoft Entra or a read PAT | Live access, the project, area and item lists, and effective permissions must be observed in the installed candidate |
+| Jira Cloud | Read selected team-managed issues and one criteria field, chosen from lists in the Workbench, with an API token with scopes through `api.atlassian.com` or one without scopes on the site | Live site permissions, the gateway route, the lists and ADF evidence must be verified in the installed candidate; only injected responses have exercised them so far |
 | Personal GitHub Projects on GitHub.com | Read a selected personal project and visible linked Issues, preserving unknown and partial coverage | Access to private Projects and linked Issues varies by credential; organization Projects are tracked in #281 |
 | Local repository and capture files | Continue using repository specs or import a saved capture | A fixture or imported capture does not establish current provider access |
 
