@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.6.0-173f4f" alt="Product version 0.6.0"></a>
-  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.37-196d83" alt="Engine version 0.1.37"></a>
+  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.38-196d83" alt="Engine version 0.1.38"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83" alt="Rubric epic-heuristic-2"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
@@ -111,7 +111,8 @@ Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/l
 
 - **Offline Lifecycle inspection.** Inspect Azure DevOps, Jira Cloud and GitHub Projects snapshots in English or Spanish with the CLI or common workbench. The [booking demo](docs/lifecycle-demo.md) includes offline hybrid comparison and shows how unknown dependencies block proposals.
 - **Reviewed criteria synchronization in the CLI.** The [installed journey](docs/lifecycle-sync.md) covers revision-guarded Azure Boards edits and assisted team-managed Jira edits, with exact batch approval, independent readback and separate restoration. The [capability matrix](docs/lifecycle-provider-feasibility.md#observed-candidate-capabilities) records which routes have service evidence.
-- **Provider sources in the standalone Workbench.** Choose Azure Boards, team-managed Jira Cloud or a personal GitHub Project, connect with a session credential, and read the selected items from the browser. See the [candidate walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)). Engine 0.1.37 and rubric `epic-heuristic-2` remain unchanged.
+- **Provider sources in the standalone Workbench.** Choose Azure Boards, team-managed Jira Cloud or a personal GitHub Project, connect with a session credential, and read the selected items from the browser. See the [candidate walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)).
+- **Engine 0.1.38: C1.3 is no longer verified past unrecognized requirement IDs.** A specification requirement line or heading led by an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`) keeps C1.3 `partial`, and its reason names those IDs, so the C1 score and the total can fall where C1.3 read `supported` ([H366](docs/precision-h366.md)). Rubric `epic-heuristic-2` is unchanged.
 
 ## See the difference
 

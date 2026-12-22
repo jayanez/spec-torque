@@ -2895,3 +2895,44 @@ prototype; the E3.1 random parts hold the acceptance and success phrases togethe
 minutes; a lost quadratic one, E1.3, E2.5, E3.3, P1.1 or P1.4, is caught by the 8× ratio), reports every failing shape together, and says when its 5 ms floor decided.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H366: C1.3 is not supported while a requirement has an unrecognized identifier — **gates 1–3 hold (gate 1's suite checks on the merge with `develop`, [H366-5](precision-h366.md#amendment-h366-5-2026-12-22-gate-1-suite-checks-on-the-owners-machine)); engine 0.1.38**
+
+Tracking: [#366](https://github.com/jayanez/spec-torque/issues/366), follow-up to H217a ([#217](https://github.com/jayanez/spec-torque/issues/217)). Pre-registered in
+[docs/precision-h366.md](precision-h366.md), frozen in `b93aba4` against B366 = `develop` at `081fa79edf42ea0e91452638f834c178b9d8afd9` (merge of #417, engine 0.1.37),
+before the candidate. Candidate `3ec16c3` (engine 0.1.38): C1.3 is `supported` when H217a's rule holds and no specification requirement line or heading carries, in its
+defining position, an ID outside FR, NFR, REQ, R, RF and RNF followed by a separator (`PERF-1:`, `**SEC-1**:`, `NF-1.2 —`); where it does, a C1.3 with a signal reads
+`partial` with the new public reason `reason.unrecognized-requirements` (`count`, and the first five `ids`), in English and Spanish. The only move is C1.3 `supported` →
+`partial`; no finding, reference, decision, evidence item or other practice changes, and `summary.reachable` does not move.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds. Suite checks on the owner's machine ([Amendment H366-5](precision-h366.md#amendment-h366-5-2026-12-22-gate-1-suite-checks-on-the-owners-machine)), on `6fc2192` merged with `develop` `2dea8a8`: `npm run check` 1,299 tests, 1,246 pass, 0 fail; `claude plugin test integrations/claude` 31/31 after `npm run package:claude`. In the run's container, recorded before (H366-2): 44 twins (22 constructs, EN/ES): 18 fail on B366 (the nine targets) and all 44 pass on the candidate; the H217a twins and `package:integrations` pass. There, the same unrelated tests failed on B366 and on the candidate: a git date format in `tests/directory-artifacts.test.ts` (the environment) and two Spanish-pane tests of `claude plugin test`, 26/28 (a stale expectation, corrected by #418; [Amendment H366-6](precision-h366.md#amendment-h366-6-2026-12-22-why-the-pane-tests-failed-in-the-runs-container)) |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,226 scopes (96 calibration and golden, 1,130 features of the 30 earlier roots), 0 violations of P1–P3 and P5, 0 invalid evidence |
+
+Power: C1.3 `supported` → `partial` in 47 scopes (the golden set of #366 and 46 features of five earlier roots); 46 totals lowered, none raised; distinct totals 132 → 130,
+maximum 22.2 → 22.2. All 46 are decided by requirement lines with a modal: `TG-00n` governance requirements in one root (40) and Spec Kit success criteria `SC-00n` written
+with a modal (6); no heading alone moved a scope. No fresh set and no blind labels (no model call is authorized for #366; the check reads positions and an ID's shape, and its
+prediction is exact).
+
+**Decision.** H366 lands on condition that the suite checks of gate 1 (`npm run check`, `claude plugin test integrations/claude`) pass on the owner's machine before the merge,
+recorded as a dated amendment. They passed on the merge with `develop` (Amendment H366-5). Engine 0.1.38, rubric `epic-heuristic-2` unchanged. Limits recorded: a line led by an unrecognized ID without a normative modal (or an FR, NFR or
+REQ ID) is no requirement line and does not block; nor does a requirement line with no ID (I1.2 reports it); a token without the separator, in lower case or outside the
+defining position does not count, nor does one in a plan or tasks document; a Kiro decimal reference (`1.1`) is out of scope. A success criterion written with a modal and an
+`SC-` ID now keeps C1.3 `partial` until tasks can reach it under a recognized ID, which the reason says; whether success criteria belong among the units of C1.3 is left to
+a later decision. From the independent review ([Amendment H366-2](precision-h366.md#amendment-h366-2-2026-12-22-independent-review)): the false credit of #366 survives when the
+modal of an unrecognized requirement is on a hard-wrapped continuation line (the first line is not admitted, the continuation is not read), a follow-up; the rule also blocks on
+admitted lines that are not requirements: open-decision lines (R1 reads `admitted`, not `requirement`), assumptions and risks with a modal word (`A-1: … may …`), standards names
+(`TLS-1.3: … MUST …`) and headings with no modal (`### US-1: Login story`), always towards `partial`, never towards credit, and the reason names them as IDs in no recognized form on requirement lines or headings;
+an FR, NFR or REQ mention admits an unrecognized-ID line, an RF or RNF mention does not (H171b admission, an EN/ES asymmetry); an ID's length is not capped, and `FR-2a:`,
+`PERF-1a:`, `PERF-1 -- text`, `PERF-1. text`, `*PERF-1*:`, `PERF-1—text` and a full-width colon neither define nor block. From the second review
+([Amendment H366-3](precision-h366.md#amendment-h366-3-2026-12-22-second-review-namespaced-ids-and-reason)): a namespaced recognized ID (`VPC-REQ-01`, `SRS-RF-01`) no
+longer blocks, as R1 reads "family"; an uncited one still earns credit, a follow-up. The builder's `SC-00n` success criteria block, and so does Spanish `puede`, where
+English *can* is no modal. Gates 2 and 3 hold again on the corrected candidate, with the stricter judge. The independent review of that delta
+([Amendment H366-4](precision-h366.md#amendment-h366-4-2026-12-22-independent-review-of-h366-3)) approved it. It reran gates 2 and 3 on `8bbc403` with the same results.
+Its nits are resolved: the reason ends "use one of those forms", the judge's tests catch nine mutations, and the uncited-credit limit covers any hyphen-joined prefix
+(`SEC-R-1`, `US-1-R-2`).
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

@@ -148,7 +148,7 @@ test('the catalogs hold exactly the finding, reason, fix and clarification codes
 });
 
 // The English text of engine 0.1.22, copied: a catalog edit fails here before it reaches the corpus.
-const SAMPLE = { term: 'fast', id: 'FR-001', path: 'specs/a/spec.md', line: 4, reason: 'Not part of this release scope.', roles: ['plan', 'tasks'] } as const;
+const SAMPLE = { term: 'fast', id: 'FR-001', path: 'specs/a/spec.md', line: 4, reason: 'Not part of this release scope.', roles: ['plan', 'tasks'], count: 2, ids: 'PERF-1, SEC-1' } as const;
 const ENGLISH: Record<string, string> = {
   'finding.E1.2.unbounded-wording.message': 'Unbounded wording: “fast”.',
   'finding.E1.2.unbounded-wording.suggestion': 'Specify observable behavior and its conditions. Ask for any missing limit.',
@@ -174,9 +174,11 @@ const ENGLISH: Record<string, string> = {
   'reason.check-satisfied': 'The deterministic check is satisfied; semantic review may still find gaps.',
   'reason.signals-found': 'Textual signals found. Presence does not establish completeness or correctness.',
   'reason.no-evidence': 'No evidence found by this check in the supplied artifacts.',
+  // H366 (#366, engine 0.1.38).
+  'reason.unrecognized-requirements': 'Identifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement lines or headings: 2 (up to five shown: PERF-1, SEC-1). Whether tasks reach them cannot be established; if they are requirements, use one of those forms.',
 };
 
-test('every finding and reason code renders its 0.1.22 English text, and Spanish without placeholders', () => {
+test('every finding and reason code renders its English text (0.1.22, or the engine that added it), and Spanish without placeholders', () => {
   const keys = [...FINDING_CODES, 'P2.5.open-decision'].flatMap(c => [`finding.${c}.message`, `finding.${c}.suggestion`]).concat(REASON_CODES);
   assert.deepEqual(keys.sort(), Object.keys(ENGLISH).sort());
   for (const key of keys) {

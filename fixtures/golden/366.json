@@ -1,0 +1,685 @@
+{
+  "unrecognized-requirements": {
+    "assessment": {
+      "schemaVersion": "1.0",
+      "engineVersion": "0.1.22",
+      "rubricVersion": "epic-heuristic-2",
+      "id": "4ae37fc5d8944d41d656b645514df2141786adbb231782ff7d6f1e8b866866e7",
+      "name": "unrecognized-requirements",
+      "artifacts": [
+        {
+          "path": ".kiro/specs/001-summary/requirements.md",
+          "role": "spec",
+          "framework": "kiro",
+          "featureId": ".kiro/specs/001-summary",
+          "archived": false,
+          "hash": "8cca7c48136a07c5292f742bc8ee5bf43a8898a43047a81da08f3c40d401b067"
+        },
+        {
+          "path": ".kiro/specs/001-summary/tasks.md",
+          "role": "tasks",
+          "framework": "kiro",
+          "featureId": ".kiro/specs/001-summary",
+          "archived": false,
+          "hash": "dcf12b138104a605cc9b20ad2d16f4fbf6f18b27d0edbace5765babce8deb61c"
+        }
+      ],
+      "practices": [
+        {
+          "id": "E1.1",
+          "dimension": "E1",
+          "title": "Explicit clarification-seeking",
+          "suggestion": "Record unresolved decisions as specific questions, or explicitly state that none remain.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E1.2",
+          "dimension": "E1",
+          "title": "Quantified and measurable requirements",
+          "suggestion": "State the measurable outcome and operating conditions; ask for unknown values.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E1.3",
+          "dimension": "E1",
+          "title": "Bounded vocabulary and enumerations",
+          "suggestion": "Define domain terms and enumerate supported values.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E1.4",
+          "dimension": "E1",
+          "title": "Normative and structural consistency",
+          "suggestion": "Use intentional MUST, SHOULD or MAY wording consistently; preserve the chosen obligation.",
+          "status": "supported",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 2,
+              "text": "- [ ] REQ-1: The system MUST display the summary."
+            },
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 5,
+              "text": "- [ ] PERF-1: The summary MUST render in less than two seconds."
+            },
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 6,
+              "text": "- [ ] SEC-1: The system MUST enforce the existing access checks."
+            }
+          ],
+          "reason": "The deterministic check is satisfied; semantic review may still find gaps."
+        },
+        {
+          "id": "E1.5",
+          "dimension": "E1",
+          "title": "Scope and verification boundaries",
+          "suggestion": "State explicit exclusions and the boundaries of verification.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E2.1",
+          "dimension": "E2",
+          "title": "Atomic behavioral statements",
+          "suggestion": "Split independent obligations while keeping conditions of the same obligation together.",
+          "status": "supported",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 2,
+              "text": "- [ ] REQ-1: The system MUST display the summary."
+            },
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 5,
+              "text": "- [ ] PERF-1: The summary MUST render in less than two seconds."
+            },
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 6,
+              "text": "- [ ] SEC-1: The system MUST enforce the existing access checks."
+            }
+          ],
+          "reason": "The deterministic check is satisfied; semantic review may still find gaps."
+        },
+        {
+          "id": "E2.2",
+          "dimension": "E2",
+          "title": "Singular architecture and design facts",
+          "suggestion": "Record each design fact as a separate statement in the plan.",
+          "status": "unknown",
+          "evidence": [],
+          "reason": "Not assessed: supply plan artifacts."
+        },
+        {
+          "id": "E2.3",
+          "dimension": "E2",
+          "title": "Isolated risks, assumptions and edge cases",
+          "suggestion": "Give each risk, assumption or edge case its own entry.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E2.4",
+          "dimension": "E2",
+          "title": "Singular definitions and scenarios",
+          "suggestion": "Define one behavior per scenario and one concept per definition.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E2.5",
+          "dimension": "E2",
+          "title": "Singular security and privacy properties",
+          "suggestion": "State applicable security and privacy obligations as separate, testable requirements.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E3.1",
+          "dimension": "E3",
+          "title": "Verification criteria and outcomes",
+          "suggestion": "Connect each requirement to observable acceptance criteria.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E3.2",
+          "dimension": "E3",
+          "title": "Validation methods",
+          "suggestion": "Describe an executable or manual method for checking each outcome.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E3.3",
+          "dimension": "E3",
+          "title": "Verification coverage",
+          "suggestion": "Cover normal, exceptional and boundary scenarios.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "E3.4",
+          "dimension": "E3",
+          "title": "Verification completion and readiness",
+          "suggestion": "State what evidence is required to consider verification complete.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "P1.1",
+          "dimension": "P1",
+          "title": "Declared assumptions and dependencies",
+          "suggestion": "Declare dependencies and assumptions, including an explicit absence where applicable.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "P1.2",
+          "dimension": "P1",
+          "title": "Explicit constraints and scope",
+          "suggestion": "Document constraints that affect feasible solutions.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "P1.3",
+          "dimension": "P1",
+          "title": "Requirement-level dependency traceability",
+          "suggestion": "Link each dependency or risk to the requirement or task it affects.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "P1.4",
+          "dimension": "P1",
+          "title": "Dependency verification and failure handling",
+          "suggestion": "State how dependencies are checked and what happens when they fail.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "P2.1",
+          "dimension": "P2",
+          "title": "Functional and user requirement coverage",
+          "suggestion": "Identify intended actors, capabilities and scope; completeness still needs domain review.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "P2.2",
+          "dimension": "P2",
+          "title": "Exceptional behavior and scope definition",
+          "suggestion": "Describe relevant invalid input, failures, empty states and exclusions.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "P2.3",
+          "dimension": "P2",
+          "title": "Operational and quality constraints",
+          "suggestion": "Describe applicable operational and non-functional expectations.",
+          "status": "partial",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 4,
+              "text": "## Non-Functional Requirements"
+            }
+          ],
+          "reason": "Textual signals found. Presence does not establish completeness or correctness."
+        },
+        {
+          "id": "P2.4",
+          "dimension": "P2",
+          "title": "Dependency and delivery planning",
+          "suggestion": "Describe a delivery order and its prerequisites.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "P2.5",
+          "dimension": "P2",
+          "title": "Completeness management",
+          "suggestion": "Track unanswered questions until a decision and owner are recorded.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "I1.1",
+          "dimension": "I1",
+          "title": "Standardized document structure",
+          "suggestion": "Organize documents by purpose using recognizable headings.",
+          "status": "partial",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 1,
+              "text": "## Functional Requirements"
+            },
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 4,
+              "text": "## Non-Functional Requirements"
+            }
+          ],
+          "reason": "Textual signals found. Presence does not establish completeness or correctness."
+        },
+        {
+          "id": "I1.2",
+          "dimension": "I1",
+          "title": "Stable unique requirement identifiers",
+          "suggestion": "Give each requirement a stable, unique identifier.",
+          "status": "partial",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 2,
+              "text": "- [ ] REQ-1: The system MUST display the summary."
+            }
+          ],
+          "reason": "Textual signals found. Presence does not establish completeness or correctness."
+        },
+        {
+          "id": "I1.3",
+          "dimension": "I1",
+          "title": "Explicit template declaration",
+          "suggestion": "Declare the document convention and validate it.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "I2.1",
+          "dimension": "I2",
+          "title": "Shared terminology",
+          "suggestion": "Use a shared glossary and consistent domain names.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "I2.2",
+          "dimension": "I2",
+          "title": "Uniform identifiers and notation",
+          "suggestion": "Keep identifier syntax and references consistent.",
+          "status": "partial",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 2,
+              "text": "- [ ] REQ-1: The system MUST display the summary."
+            }
+          ],
+          "reason": "Textual signals found. Presence does not establish completeness or correctness."
+        },
+        {
+          "id": "I2.3",
+          "dimension": "I2",
+          "title": "Cross-artifact alignment",
+          "suggestion": "Reference requirement identifiers from plans and tasks, then inspect semantic agreement.",
+          "status": "unknown",
+          "evidence": [],
+          "reason": "Not assessed: supply plan artifacts."
+        },
+        {
+          "id": "I2.4",
+          "dimension": "I2",
+          "title": "Consistent organization",
+          "suggestion": "Use a predictable organization across related artifacts.",
+          "status": "unknown",
+          "evidence": [],
+          "reason": "Not assessed: supply plan artifacts."
+        },
+        {
+          "id": "I3.1",
+          "dimension": "I3",
+          "title": "Structured document organization",
+          "suggestion": "Group information in navigable sections with meaningful headings.",
+          "status": "partial",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 1,
+              "text": "## Functional Requirements"
+            },
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 4,
+              "text": "## Non-Functional Requirements"
+            }
+          ],
+          "reason": "Textual signals found. Presence does not establish completeness or correctness."
+        },
+        {
+          "id": "I3.2",
+          "dimension": "I3",
+          "title": "Cross-document navigation",
+          "suggestion": "Link related specifications, plans and tasks.",
+          "status": "unknown",
+          "evidence": [],
+          "reason": "Not assessed: supply plan artifacts."
+        },
+        {
+          "id": "I3.3",
+          "dimension": "I3",
+          "title": "Comprehension support",
+          "suggestion": "Explain the product purpose and include a concrete example.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "C1.1",
+          "dimension": "C1",
+          "title": "Behavioral product specification",
+          "suggestion": "State required behavior from the user or system perspective.",
+          "status": "missing",
+          "evidence": [],
+          "reason": "No evidence found by this check in the supplied artifacts."
+        },
+        {
+          "id": "C1.2",
+          "dimension": "C1",
+          "title": "Separation of product and project concerns",
+          "suggestion": "Keep behavior identifiable and place implementation choices in supporting artifacts.",
+          "status": "unknown",
+          "evidence": [],
+          "reason": "Not assessed: supply plan artifacts."
+        },
+        {
+          "id": "C1.3",
+          "dimension": "C1",
+          "title": "Traceable transition to implementation",
+          "suggestion": "Connect tasks to the requirements they implement.",
+          "status": "partial",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/tasks.md",
+              "line": 1,
+              "text": "- [ ] TASK-1: Display the summary (REQ-1)."
+            }
+          ],
+          "reason": "Identifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement lines or headings: 2 (up to five shown: PERF-1, SEC-1). Whether tasks reach them cannot be established; if they are requirements, use one of those forms."
+        },
+        {
+          "id": "C2.1",
+          "dimension": "C2",
+          "title": "Technical context and foundations",
+          "suggestion": "Document the technical context and required compatibility in the plan.",
+          "status": "unknown",
+          "evidence": [],
+          "reason": "Not assessed: supply plan artifacts."
+        },
+        {
+          "id": "C2.2",
+          "dimension": "C2",
+          "title": "Task organization",
+          "suggestion": "Break delivery into individually checkable tasks.",
+          "status": "supported",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/tasks.md",
+              "line": 1,
+              "text": "- [ ] TASK-1: Display the summary (REQ-1)."
+            }
+          ],
+          "reason": "The deterministic check is satisfied; semantic review may still find gaps."
+        },
+        {
+          "id": "C2.3",
+          "dimension": "C2",
+          "title": "Requirements-to-implementation traceability",
+          "suggestion": "Record the requirement IDs served by each task; links alone do not prove implementation.",
+          "status": "supported",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/tasks.md",
+              "line": 1,
+              "text": "- [ ] TASK-1: Display the summary (REQ-1)."
+            }
+          ],
+          "reason": "The deterministic check is satisfied; semantic review may still find gaps."
+        },
+        {
+          "id": "C2.4",
+          "dimension": "C2",
+          "title": "Data models and evolution",
+          "suggestion": "Describe relevant data or interface contracts and evolution requirements.",
+          "status": "unknown",
+          "evidence": [],
+          "reason": "Not assessed: supply plan artifacts."
+        }
+      ],
+      "findings": [
+        {
+          "id": "I1.2:.kiro/specs/001-summary/requirements.md:5:0",
+          "practiceId": "I1.2",
+          "dimension": "I1",
+          "severity": "warning",
+          "message": "Requirement has no stable identifier.",
+          "suggestion": "Assign a stable requirement ID and reference it from tasks.",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 5,
+              "text": "- [ ] PERF-1: The summary MUST render in less than two seconds."
+            }
+          ],
+          "source": "rule"
+        },
+        {
+          "id": "I1.2:.kiro/specs/001-summary/requirements.md:6:1",
+          "practiceId": "I1.2",
+          "dimension": "I1",
+          "severity": "warning",
+          "message": "Requirement has no stable identifier.",
+          "suggestion": "Assign a stable requirement ID and reference it from tasks.",
+          "evidence": [
+            {
+              "path": ".kiro/specs/001-summary/requirements.md",
+              "line": 6,
+              "text": "- [ ] SEC-1: The system MUST enforce the existing access checks."
+            }
+          ],
+          "source": "rule"
+        }
+      ],
+      "dimensions": [
+        {
+          "id": "E1",
+          "title": "Unambiguity",
+          "category": "Expressive",
+          "score": 0.4,
+          "evaluated": 5,
+          "applicable": 5
+        },
+        {
+          "id": "E2",
+          "title": "Singularity",
+          "category": "Expressive",
+          "score": null,
+          "evaluated": 4,
+          "applicable": 5
+        },
+        {
+          "id": "E3",
+          "title": "Verifiability",
+          "category": "Expressive",
+          "score": 0,
+          "evaluated": 4,
+          "applicable": 4
+        },
+        {
+          "id": "P1",
+          "title": "Dependency control",
+          "category": "Precise",
+          "score": 0,
+          "evaluated": 4,
+          "applicable": 4
+        },
+        {
+          "id": "P2",
+          "title": "Completeness",
+          "category": "Precise",
+          "score": 0.4,
+          "evaluated": 5,
+          "applicable": 5
+        },
+        {
+          "id": "I1",
+          "title": "Conformance",
+          "category": "Interpretable",
+          "score": 1.3,
+          "evaluated": 3,
+          "applicable": 3
+        },
+        {
+          "id": "I2",
+          "title": "Consistency",
+          "category": "Interpretable",
+          "score": null,
+          "evaluated": 2,
+          "applicable": 4
+        },
+        {
+          "id": "I3",
+          "title": "Comprehensibility",
+          "category": "Interpretable",
+          "score": null,
+          "evaluated": 2,
+          "applicable": 3
+        },
+        {
+          "id": "C1",
+          "title": "Scope discipline",
+          "category": "Compartmentalized",
+          "score": null,
+          "evaluated": 2,
+          "applicable": 3
+        },
+        {
+          "id": "C2",
+          "title": "Implementation planning",
+          "category": "Compartmentalized",
+          "score": null,
+          "evaluated": 2,
+          "applicable": 4
+        }
+      ],
+      "summary": {
+        "score": null,
+        "maximum": 30,
+        "reachable": 23.1,
+        "assessedDimensions": 5,
+        "supported": 4,
+        "partial": 6,
+        "missing": 23,
+        "unknown": 7,
+        "notApplicable": 0
+      },
+      "decisions": [],
+      "traceability": [
+        {
+          "from": ".kiro/specs/001-summary/tasks.md",
+          "to": "REQ-1",
+          "evidence": {
+            "path": ".kiro/specs/001-summary/tasks.md",
+            "line": 1,
+            "text": "- [ ] TASK-1: Display the summary (REQ-1)."
+          },
+          "resolved": true
+        }
+      ]
+    },
+    "report": "# SpecTorque report: unrecognized-requirements\n\nRevision: `4ae37fc5d8944d41d656b645514df2141786adbb231782ff7d6f1e8b866866e7`\nEngine: 0.1.22 · Rubric: epic-heuristic-2\n\nScore: incomplete (5/10 dimensions assessed)\n\nThis is an evidence-based heuristic, not an EPIC author score, ISO certification or a prediction of software correctness. Most practices reach partial at most, so the highest reachable total is below 30 and depends on which practices apply.\n\n## Dimensions\n\n- E1 Unambiguity: 0.4/3 `▓▓░░░░░░░░░░░░░` (signal 0.4 · verified 0.0 · missing 2.6)\n- E2 Singularity: not assessed\n- E3 Verifiability: 0/3 `░░░░░░░░░░░░░░░` (signal 0.0 · verified 0.0 · missing 3.0)\n- P1 Dependency control: 0/3 `░░░░░░░░░░░░░░░` (signal 0.0 · verified 0.0 · missing 3.0)\n- P2 Completeness: 0.4/3 `▓▓░░░░░░░░░░░░░` (signal 0.4 · verified 0.0 · missing 2.6)\n- I1 Conformance: 1.3/3 `▓▓▓▓▓▓▓░░░░░░░░` (signal 1.3 · verified 0.0 · missing 1.7)\n- I2 Consistency: not assessed\n- I3 Comprehensibility: not assessed\n- C1 Scope discipline: not assessed\n- C2 Implementation planning: not assessed\n\n▓ signal · █ verified · ░ missing\n\n## Practices\n\n### E1.1 Explicit clarification-seeking — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Record unresolved decisions as specific questions, or explicitly state that none remain.\n\n### E1.2 Quantified and measurable requirements — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State the measurable outcome and operating conditions; ask for unknown values.\n\n### E1.3 Bounded vocabulary and enumerations — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define domain terms and enumerate supported values.\n\n### E1.4 Normative and structural consistency — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- .kiro/specs/001-summary/requirements.md:2: - [ ] REQ-1: The system MUST display the summary.\n- .kiro/specs/001-summary/requirements.md:5: - [ ] PERF-1: The summary MUST render in less than two seconds.\n- .kiro/specs/001-summary/requirements.md:6: - [ ] SEC-1: The system MUST enforce the existing access checks.\nNext: Use intentional MUST, SHOULD or MAY wording consistently; preserve the chosen obligation.\n\n### E1.5 Scope and verification boundaries — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State explicit exclusions and the boundaries of verification.\n\n### E2.1 Atomic behavioral statements — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- .kiro/specs/001-summary/requirements.md:2: - [ ] REQ-1: The system MUST display the summary.\n- .kiro/specs/001-summary/requirements.md:5: - [ ] PERF-1: The summary MUST render in less than two seconds.\n- .kiro/specs/001-summary/requirements.md:6: - [ ] SEC-1: The system MUST enforce the existing access checks.\nNext: Split independent obligations while keeping conditions of the same obligation together.\n\n### E2.2 Singular architecture and design facts — unknown\nNot assessed: supply plan artifacts.\n\nNext: Record each design fact as a separate statement in the plan.\n\n### E2.3 Isolated risks, assumptions and edge cases — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Give each risk, assumption or edge case its own entry.\n\n### E2.4 Singular definitions and scenarios — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Define one behavior per scenario and one concept per definition.\n\n### E2.5 Singular security and privacy properties — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State applicable security and privacy obligations as separate, testable requirements.\n\n### E3.1 Verification criteria and outcomes — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Connect each requirement to observable acceptance criteria.\n\n### E3.2 Validation methods — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe an executable or manual method for checking each outcome.\n\n### E3.3 Verification coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Cover normal, exceptional and boundary scenarios.\n\n### E3.4 Verification completion and readiness — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State what evidence is required to consider verification complete.\n\n### P1.1 Declared assumptions and dependencies — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare dependencies and assumptions, including an explicit absence where applicable.\n\n### P1.2 Explicit constraints and scope — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Document constraints that affect feasible solutions.\n\n### P1.3 Requirement-level dependency traceability — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Link each dependency or risk to the requirement or task it affects.\n\n### P1.4 Dependency verification and failure handling — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State how dependencies are checked and what happens when they fail.\n\n### P2.1 Functional and user requirement coverage — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Identify intended actors, capabilities and scope; completeness still needs domain review.\n\n### P2.2 Exceptional behavior and scope definition — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe relevant invalid input, failures, empty states and exclusions.\n\n### P2.3 Operational and quality constraints — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- .kiro/specs/001-summary/requirements.md:4: ## Non-Functional Requirements\nNext: Describe applicable operational and non-functional expectations.\n\n### P2.4 Dependency and delivery planning — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Describe a delivery order and its prerequisites.\n\n### P2.5 Completeness management — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Track unanswered questions until a decision and owner are recorded.\n\n### I1.1 Standardized document structure — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- .kiro/specs/001-summary/requirements.md:1: ## Functional Requirements\n- .kiro/specs/001-summary/requirements.md:4: ## Non-Functional Requirements\nNext: Organize documents by purpose using recognizable headings.\n\n### I1.2 Stable unique requirement identifiers — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- .kiro/specs/001-summary/requirements.md:2: - [ ] REQ-1: The system MUST display the summary.\nNext: Give each requirement a stable, unique identifier.\n\n### I1.3 Explicit template declaration — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Declare the document convention and validate it.\n\n### I2.1 Shared terminology — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Use a shared glossary and consistent domain names.\n\n### I2.2 Uniform identifiers and notation — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- .kiro/specs/001-summary/requirements.md:2: - [ ] REQ-1: The system MUST display the summary.\nNext: Keep identifier syntax and references consistent.\n\n### I2.3 Cross-artifact alignment — unknown\nNot assessed: supply plan artifacts.\n\nNext: Reference requirement identifiers from plans and tasks, then inspect semantic agreement.\n\n### I2.4 Consistent organization — unknown\nNot assessed: supply plan artifacts.\n\nNext: Use a predictable organization across related artifacts.\n\n### I3.1 Structured document organization — partial\nTextual signals found. Presence does not establish completeness or correctness.\n- .kiro/specs/001-summary/requirements.md:1: ## Functional Requirements\n- .kiro/specs/001-summary/requirements.md:4: ## Non-Functional Requirements\nNext: Group information in navigable sections with meaningful headings.\n\n### I3.2 Cross-document navigation — unknown\nNot assessed: supply plan artifacts.\n\nNext: Link related specifications, plans and tasks.\n\n### I3.3 Comprehension support — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: Explain the product purpose and include a concrete example.\n\n### C1.1 Behavioral product specification — missing\nNo evidence found by this check in the supplied artifacts.\n\nNext: State required behavior from the user or system perspective.\n\n### C1.2 Separation of product and project concerns — unknown\nNot assessed: supply plan artifacts.\n\nNext: Keep behavior identifiable and place implementation choices in supporting artifacts.\n\n### C1.3 Traceable transition to implementation — partial\nIdentifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement lines or headings: 2 (up to five shown: PERF-1, SEC-1). Whether tasks reach them cannot be established; if they are requirements, use one of those forms.\n- .kiro/specs/001-summary/tasks.md:1: - [ ] TASK-1: Display the summary (REQ-1).\nNext: Connect tasks to the requirements they implement.\n\n### C2.1 Technical context and foundations — unknown\nNot assessed: supply plan artifacts.\n\nNext: Document the technical context and required compatibility in the plan.\n\n### C2.2 Task organization — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- .kiro/specs/001-summary/tasks.md:1: - [ ] TASK-1: Display the summary (REQ-1).\nNext: Break delivery into individually checkable tasks.\n\n### C2.3 Requirements-to-implementation traceability — supported\nThe deterministic check is satisfied; semantic review may still find gaps.\n- .kiro/specs/001-summary/tasks.md:1: - [ ] TASK-1: Display the summary (REQ-1).\nNext: Record the requirement IDs served by each task; links alone do not prove implementation.\n\n### C2.4 Data models and evolution — unknown\nNot assessed: supply plan artifacts.\n\nNext: Describe relevant data or interface contracts and evolution requirements.\n\n## Findings\n\n- **warning** Requirement has no stable identifier. (.kiro/specs/001-summary/requirements.md:5)\n  Assign a stable requirement ID and reference it from tasks.\n- **warning** Requirement has no stable identifier. (.kiro/specs/001-summary/requirements.md:6)\n  Assign a stable requirement ID and reference it from tasks.\n\n## Open decisions (recognized markers)\n\nNo recognized decision markers. Only lines of specifications, plans and tasks marked NEEDS CLARIFICATION or PENDIENTE DE ACLARAR, or matching the markers and headings in .spectorque.json (specs.decisions), are counted; decisions written another way are not, so this does not establish that none are open.\n",
+    "terminal": [
+      "SpecTorque 0.3.1 · unrecognized-requirements",
+      "Incomplete assessment · 2 findings · 0 recognized decision markers · engine 0.1.22",
+      "",
+      "E1  Unambiguity                ▓▓░░░░░░░░░░░░░ 0.4/3",
+      "E2  Singularity                not assessed",
+      "E3  Verifiability              ░░░░░░░░░░░░░░░ 0/3",
+      "P1  Dependency control         ░░░░░░░░░░░░░░░ 0/3",
+      "P2  Completeness               ▓▓░░░░░░░░░░░░░ 0.4/3",
+      "I1  Conformance                ▓▓▓▓▓▓▓░░░░░░░░ 1.3/3",
+      "I2  Consistency                not assessed",
+      "I3  Comprehensibility          not assessed",
+      "C1  Scope discipline           not assessed",
+      "C2  Implementation planning    not assessed",
+      "▓ signal · █ verified · ░ missing",
+      "",
+      "Finding 1 of 2 · I1.2 · warning · .kiro/specs/001-summary/requirements.md:5 · Requirement has no stable identifier.",
+      "Finding 2 of 2 · I1.2 · warning · .kiro/specs/001-summary/requirements.md:6 · Requirement has no stable identifier."
+    ],
+    "dimensions": [
+      "E1  Unambiguity                ▓▓░░░░░░░░░░░░░ 0.4/3",
+      "E2  Singularity                not assessed",
+      "E3  Verifiability              ░░░░░░░░░░░░░░░ 0/3",
+      "P1  Dependency control         ░░░░░░░░░░░░░░░ 0/3",
+      "P2  Completeness               ▓▓░░░░░░░░░░░░░ 0.4/3",
+      "I1  Conformance                ▓▓▓▓▓▓▓░░░░░░░░ 1.3/3",
+      "I2  Consistency                not assessed",
+      "I3  Comprehensibility          not assessed",
+      "C1  Scope discipline           not assessed",
+      "C2  Implementation planning    not assessed"
+    ],
+    "presentation": [
+      "SpecTorque 0.0.0 · unrecognized-requirements",
+      "Incomplete assessment",
+      "Incomplete assessment · 2 findings · 0 recognized decision markers · engine 0.1.22",
+      "E1 0.4/3   E2 —   E3 0/3   P1 0/3   P2 0.4/3   I1 1.3/3   I2 —   I3 —   C1 —   C2 —",
+      "Finding 1 of 2 · I1.2 · warning",
+      ".kiro/specs/001-summary/requirements.md:5",
+      "Requirement has no stable identifier.",
+      "Evidence: «- [ ] PERF-1: The summary MUST render in less than two seconds.»",
+      "Fix: Assign a stable requirement ID and reference it from tasks.",
+      "Finding 1 of 2 · I1.2 · warning · .kiro/specs/001-summary/requirements.md:5",
+      "Finding 2 of 2 · I1.2 · warning",
+      ".kiro/specs/001-summary/requirements.md:6",
+      "Requirement has no stable identifier.",
+      "Evidence: «- [ ] SEC-1: The system MUST enforce the existing access checks.»",
+      "Fix: Assign a stable requirement ID and reference it from tasks.",
+      "Finding 2 of 2 · I1.2 · warning · .kiro/specs/001-summary/requirements.md:6"
+    ],
+    "spanish": [
+      "Evaluación incompleta · 2 hallazgos · 0 marcadores de decisión reconocidos · motor 0.1.22",
+      "Hallazgo 1 de 2 · I1.2 · warning",
+      ".kiro/specs/001-summary/requirements.md:5",
+      "Requirement has no stable identifier.",
+      "Evidencia: «- [ ] PERF-1: The summary MUST render in less than two seconds.»",
+      "Corrección: Assign a stable requirement ID and reference it from tasks.",
+      "Hallazgo 2 de 2 · I1.2 · warning",
+      ".kiro/specs/001-summary/requirements.md:6",
+      "Requirement has no stable identifier.",
+      "Evidencia: «- [ ] SEC-1: The system MUST enforce the existing access checks.»",
+      "Corrección: Assign a stable requirement ID and reference it from tasks."
+    ],
+    "clarify": {}
+  }
+}

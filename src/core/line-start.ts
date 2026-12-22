@@ -41,6 +41,21 @@ export function definingId(text: string): string | undefined {
 /** The requirement ID a line defines, upper-cased. */
 export const definedId = (text: string) => definingId(text)?.toUpperCase();
 
+// H366 (#366): an ID-shaped token outside the recognized families (`PERF-1`, `SEC-1`, `NF-1.2`), with optional closing markup, then
+// `:` or a dash followed by a space or tab. Upper case only, and only with the separator, so that not every uppercase token is a requirement.
+const unrecognizedToken = /([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+(?:\.\d+)*)(?:\*\*|__|`)?[ \t]*(?::|[-–—][ \t])/y;
+const recognizedFamily = new RegExp(String.raw`^(?:${idFamilies})-\d`, 'i');
+// Amendment H366-3: a recognized ID behind a hyphen-joined namespace (`VPC-REQ-01`, `SRS-RF-01`, `SPEC-12-FR-3`) is in its family
+// too, as references.ts reads it (H9, H171a): the family is what follows the namespace.
+const namespacedFamily = new RegExp(String.raw`-(?:${idFamilies})-\d+(?:\.\d+)*$`, 'i');
+
+/** H366 (#366): the ID in a line's defining position when it is ID-shaped but in no recognized family, upper-cased, or undefined. */
+export function unrecognizedDefiningId(text: string): string | undefined {
+  unrecognizedToken.lastIndex = definingPosition(text).at;
+  const id = unrecognizedToken.exec(text)?.[1];
+  return id && !recognizedFamily.test(id) && !namespacedFamily.test(id) ? id.toUpperCase() : undefined;
+}
+
 /**
  * H171b (#171): the RF or RNF ID a line defines, upper-cased, when a word of three or more letters follows it once every
  * requirement ID is removed. A list of IDs (`RF-001, RF-002`), a trace (`RF-001 → T003`) or a bare label is no definition.

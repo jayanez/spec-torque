@@ -58,6 +58,7 @@ These are all seven `add(...)` sites in `analyze.ts`. The param values are exact
 | `reason.check-satisfied` | a special check returned `supported` | none | `The deterministic check is satisfied; semantic review may still find gaps.` |
 | `reason.signals-found` | otherwise, when the check returned any hits | none | `Textual signals found. Presence does not establish completeness or correctness.` |
 | `reason.no-evidence` | otherwise | none | `No evidence found by this check in the supplied artifacts.` |
+| `reason.unrecognized-requirements` | added by engine 0.1.38 ([H366](../precision-h366.md)): C1.3 has hits, is not `supported`, and specification requirement lines or headings carry, in their defining position, IDs in no recognized form | `count`: the number of distinct IDs; `ids`: the first five, sorted, joined with `, ` | `Identifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement lines or headings: {{count}} (up to five shown: {{ids}}). Whether tasks reach them cannot be established; if they are requirements, use one of those forms.` |
 
 The last three follow the hits, not the status, exactly as `analyze.ts` does today. C1.2, for example, returns `missing` with hits when there are no spec requirements, and its reason is `reason.signals-found`. The implementation must keep that selection rule and must not derive the code from the status.
 
@@ -128,7 +129,7 @@ The engine renders through `en.json` only. It is not allowed to fall back. Under
 
 Rendering through `t` is byte-safe for these templates:
 - `{{name}}` replacement uses a callback, so `$` sequences in values are inert. Values are not rescanned, so a value containing `{{x}}` stays literal.
-- No code uses a `count` param, so no plural lookup is triggered. Line numbers render with `String(n)`, as template literals do today.
+- No code uses a `count` param, so no plural lookup is triggered. Line numbers render with `String(n)`, as template literals do today. (Since engine 0.1.38, `reason.unrecognized-requirements` passes a numeric `count`; it has no plural forms, so the lookup falls back to its base key.)
 - The catalogs store the same code points as today's literals, including `“ ” « » — ·`. The equality tests below compare bytes.
 
 Each surface gets the same bytes:

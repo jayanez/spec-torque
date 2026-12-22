@@ -2,8 +2,13 @@
 
 ## 0.6.0 — Unreleased
 
-Product version 0.6.0, engine 0.1.37, rubric `epic-heuristic-2`.
+Product version 0.6.0, engine 0.1.38, rubric `epic-heuristic-2`.
 
+- Engine 0.1.38 ([#366](https://github.com/jayanez/spec-torque/issues/366), [H366](docs/precision-h366.md)): C1.3 is no longer `supported` while a specification requirement line or heading carries, in its defining position, an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`, `SEC-1:`); it reads `partial` with the new public reason code `reason.unrecognized-requirements` (`count`, and the first five `ids`), in English and Spanish. A recognized ID behind a namespace (`VPC-REQ-01`, `SRS-RF-01`) is recognized. Where no unrecognized ID exists, a recognized requirement that no task cites keeps `reason.signals-found`; where one exists, the new reason names only the unrecognized IDs, even when a recognized requirement is also uncited. C2.3 and every other practice, finding and reference are unchanged. A golden set pins the fixture of #366. Consequences:
+  - A Spec Kit success criterion written with a modal (`SC-001: … should …`) now keeps C1.3 `partial`, including the success criteria of a draft from SpecTorque's own builder when the repository already numbers its success criteria. Spanish `puede` is a modal where English *can* is not, so `SC-001: Los usuarios pueden …` blocks while `SC-001: Users can …` does not.
+  - So do open-decision, assumption and risk lines, and standards names led by such an ID (`TLS-1.3: … MUST …`). The reason names them as IDs in no recognized form on requirement lines or headings.
+
+  Known gaps: a requirement whose modal is on a hard-wrapped continuation line is still missed, and so is an uncited requirement whose ID ends in a recognized family and number behind any hyphen-joined prefix (`VPC-REQ-02`, `SEC-R-1`, `US-1-R-2`), which is no C1.3 unit.
 - Inspect versioned Azure DevOps, Jira Cloud and GitHub Projects captures in the CLI and common workbench in English and Spanish. The offline booking fixtures demonstrate field authority, hybrid comparison and incomplete coverage.
 - Review exact acceptance-criteria batches in the installed CLI. Azure Boards writes are revision-guarded. Team-managed Jira edits are assisted and verified against the field and the account's change history.
 - Keep recovery observation-only. The installed lab journey includes separate approval for restoration and verifies the entire original field.
