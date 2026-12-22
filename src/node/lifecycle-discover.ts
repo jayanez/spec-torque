@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { boundedJson } from './http.js';
-import { projectGuid, readableProject, transport } from './lifecycle-read.js';
+import { anonymousAzure, jiraCriteriaField, projectGuid, readableProject, transport } from './lifecycle-read.js';
 import { query } from './lifecycle-github-read.js';
 
 /**
@@ -36,7 +36,7 @@ const azureBase = (tenant: string) => 'https://dev.azure.com/' + tenant;
 export async function azureAccount(get: Get, tenant: string): Promise<Account> {
   const user = z.object({ authenticatedUser: z.object({ id: projectGuid, providerDisplayName: label.optional() }) })
     .safeParse(await get(azureBase(tenant) + '/_apis/connectionData')).data?.authenticatedUser;
-  if (!user || user.id === '00000000-0000-0000-0000-000000000000') throw new Error('Could not establish the Azure account.');
+  if (!user || anonymousAzure.has(user.id.toLowerCase())) throw new Error('Could not establish the Azure account.');
   return { id: user.id, name: user.providerDisplayName?.trim() || user.id };
 }
 
@@ -80,14 +80,16 @@ export async function azureItems(get: Get, tenant: string, project: string, area
       ' ORDER BY [System.Id]' }));
   const ids = found.workItems.slice(0, listLimit).map(item => item.id);
   if (!ids.length) return list([]);
-  const rows = z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) })).max(listLimit) })
+  const rows = z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) }).nullable()).max(listLimit) })
     .parse(await get(base + 'workitemsbatch?api-version=7.1',
       { ids, fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' }));
   const text = (value: unknown) => typeof value === 'string' ? value : '';
-  return list(rows.value.filter(row => ids.includes(row.id)).map(row => ({
+  // An item the provider leaves out of the batch is not offered, and the list says it is incomplete.
+  const readable = rows.value.filter(row => row !== null).filter(row => ids.includes(row.id));
+  return list(readable.map(row => ({
     id: String(row.id), name: text(row.fields['System.Title']) || String(row.id),
     detail: ['#' + row.id, text(row.fields['System.WorkItemType']), text(row.fields['System.State'])].filter(Boolean).join(' · '),
-  })), found.workItems.length > listLimit);
+  })), found.workItems.length > listLimit || readable.length < ids.length);
 }
 
 /**
@@ -125,7 +127,7 @@ export async function jiraFields(get: Get, base: string): Promise<Discovery> {
   const fields = z.array(z.object({ id: z.string().max(256), name: label, custom: z.boolean().optional(),
     schema: z.object({ custom: z.string().max(256).optional() }).optional() })).max(5000).parse(await get(base + '/rest/api/3/field'));
   // The reader preserves Atlassian Document Format, which Jira stores for paragraph (textarea) custom fields.
-  const options = fields.filter(field => /^customfield_[1-9][0-9]{0,14}$/.test(field.id) && field.schema?.custom?.endsWith(':textarea'))
+  const options = fields.filter(field => jiraCriteriaField.test(field.id) && field.schema?.custom?.endsWith(':textarea'))
     .map(field => ({ id: field.id, name: field.name, detail: field.id, suggested: /accept|criteri/i.test(field.name) }))
     .sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.name.localeCompare(b.name));
   return list(options);

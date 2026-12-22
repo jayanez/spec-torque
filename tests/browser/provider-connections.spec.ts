@@ -105,8 +105,8 @@ type Language = keyof typeof words;
 const source = (page: Page, id: string) => page.locator(`[data-source-option="${id}"]`);
 /**
  * By its name attribute, because a password field has no role. Not getByLabel: in Firefox 1572 the page process crashes
- * (signal 11) when axe scans a page after it, whatever the page shows. The states scanned below avoid it; the label of
- * each field has its own test.
+ * (signal 11) when axe then scans the credential form. The states scanned below avoid it; the label of each field has
+ * its own test.
  */
 const token = (page: Page) => page.locator('input[name=token]');
 const input = (page: Page, name: string) => page.locator(`.connect-credential input[name=${name}]`);
@@ -1170,8 +1170,8 @@ const states: Record<string, { provider: Provider; answer?: Answer; reach: (page
     reach: async (page, language) => {
       await authenticate(page, 'jira-cloud', language);
       await expect(page.locator('.item-list')).toBeVisible();
-      await page.locator('.manual-ids summary').click();
-      await expect(page.locator('.manual-ids input')).toBeVisible();
+      await page.getByText(words[language].manual).click();
+      await expect(page.getByRole('textbox', { name: words[language].ids })).toBeVisible();
     } },
   'read step': { provider: 'azure-devops', reach: async (page, language) => {
     await authenticate(page, 'azure-devops', language);
@@ -1213,7 +1213,7 @@ for (const language of ['en', 'es'] as const) {
       // With many labelled fields the page process of Firefox 1572 dies (signal 11) in about one scan of forty. Only that is
       // tried again, on a new page: a violation or any other error fails at once.
       const found = await scan(page).catch(async (error: Error) => {
-        if (browserName !== 'firefox' || !error.message.includes('Page crashed')) throw error;
+        if (browserName !== 'firefox' || !/(Page|Target) crashed/.test(error.message)) throw error;
         info.annotations.push({ type: 'firefox-crash', description: name });
         return scan(await page.context().newPage());
       });
@@ -1506,8 +1506,6 @@ test('an area that the project no longer has clears the selection', async ({ pag
   await expect(read).toHaveCount(0);
 });
 
-// Known problem: the kept project is only checked after the fields, so Read is offered for a project the new
-// connection does not list. Remove the mark with the fix.
 test('a project that the new Jira connection does not have cannot be read when the fields fail to load', async ({ page, workspace: { url } }) => {
   let connects = 0;
   await lifecycle(page, 'jira-cloud', (call, count) => {
@@ -1629,12 +1627,13 @@ test('a session that ends while another tab is open keeps the choices and says s
   await page.getByRole('button', { name: 'Sources', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Azure Boards' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('your choices are kept');
+  // The assistant says it now, so the notice for the other tabs is taken back.
+  const status = page.locator('.app > p[role=status]');
+  await expect(status).not.toContainText('The session ended.');
   await authenticate(page, 'azure-devops');
   await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
   await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
-  // The next session says so too: the notice was taken back on connecting.
-  const status = page.locator('.app > p[role=status]');
-  await expect(status).not.toContainText('The session ended.');
+  // The next session that runs out is announced too.
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await page.clock.runFor(40 * 60_000);
   await expect(status).toContainText('The session ended.');

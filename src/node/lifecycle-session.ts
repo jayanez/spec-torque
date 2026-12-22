@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { credentials, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
+import { LifecycleSnapshotError } from '../core/lifecycle.js';
+import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
 import { readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
   azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraFields, jiraItems, jiraProjects,
@@ -25,7 +26,7 @@ const discovery = z.strictObject({ connectionId, kind: z.enum(['areas', 'fields'
 const reading = z.strictObject({ connectionId, scope: z.unknown() });
 const scopes = {
   'azure-devops': z.strictObject({ project, area, ids }),
-  'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(/^customfield_[1-9][0-9]{0,14}$/), ids }),
+  'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField), ids }),
   'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/) }),
 };
 const lifetime = 30 * 60_000;
@@ -126,7 +127,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       }
       // A redirect or a 203 is how a provider answers a credential it no longer accepts: a sign-in page, never data.
       const signIn = response.status === 203 || (response.status >= 300 && response.status < 400);
-      upstreamStatus = response.headers.get('x-ratelimit-remaining') === '0' && !response.ok ? 429
+      // GitHub answers a spent GraphQL limit with a 200 and no data, so the header counts whatever the status.
+      upstreamStatus = response.headers.get('x-ratelimit-remaining') === '0' ? 429
         : signIn ? 401 : response.ok ? undefined : response.status;
       // Only GitHub's reader carries on after a refused page. A refused optional request elsewhere (the Jira history
       // of a token without that scope) costs that evidence, not the session.
@@ -225,7 +227,12 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         return failure(502, 'unsafe-provider-response');
       }
       return { status: 200, value: shown?.() ?? value };
-    } catch {
+    } catch (error) {
+      // Every answer arrived and the data is what cannot be used: an optional request refused on the way does not explain it.
+      if (error instanceof LifecycleSnapshotError) {
+        upstreamStatus = undefined;
+        networkFailed = false;
+      }
       const timedOut = deadline.aborted;
       const expired = controller.signal.aborted || session.expiresAt <= Date.now();
       const rejected = refused || upstreamStatus === 401;

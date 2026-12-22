@@ -176,12 +176,11 @@ export function App() {
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty, awaitingFeature, emptyRepository]);
-  // The notice of a session that ran out is said once, where the person was. The assistant in Sources repeats it.
-  function forgetExpiry() { setStatus(now => now === 'lifecycle.connection.expired' ? undefined : now); }
   // Sources opens where the last connection is: showing another source would end it.
   function openSources(target = visited === source ? source : activeSource) {
     if (pending) return;
-    forgetExpiry();
+    // The notice of a session that ran out was for the other tabs. The assistant shows its own, and the next one is said again.
+    setStatus(now => now === 'lifecycle.connection.expired' ? undefined : now);
     setSource(local && target === 'examples' && currentSet.current === initialSet.current ? 'repository' : target);
     setError(undefined);
     setTab('sources');
@@ -338,11 +337,7 @@ export function App() {
       {isProvider(source) && <ProviderConnection key={source} provider={source} language={language} active={showSources}
         hasCapture={capture?.source === source} onRead={openCapture}
         onConnected={expiresAt => {
-          if (expiresAt) {
-            setVisited(source);
-            // No longer true, and the next session that runs out must be announced again.
-            forgetExpiry();
-          }
+          if (expiresAt) setVisited(source);
           setSession(now => expiresAt ? { source, expiresAt } : now?.source === source ? undefined : now);
         }}
         onRefresher={refresh => { refreshCapture.current = refresh; }} onAttention={() => openSources()} onDisconnect={() => setVisited(undefined)}

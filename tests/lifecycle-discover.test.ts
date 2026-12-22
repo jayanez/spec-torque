@@ -146,6 +146,16 @@ test('Azure items double a single quote in the area literal and describe each it
     { id: '4', name: 'Booking', detail: '#4 · User Story · New' }, { id: '5', name: '5', detail: '#5' }] } });
 });
 
+test('Azure items left out of the batch mark the list incomplete', async t => {
+  const row = { id: 4, fields: { 'System.Title': 'Booking' } };
+  for (const value of [[row], [row, null]]) {
+    const { run, connect } = harness(t, { ...azureRoutes, [wiqlUrl]: { workItems: [{ id: 4 }, { id: 5 }] }, [batchUrl]: { value } });
+    const connectionId = await connect(credentials.azure);
+    assert.deepEqual(await run('discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' }),
+      { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }] } });
+  }
+});
+
 test('Azure areas flatten to backslash paths in tree order', async t => {
   const { run, connect } = harness(t, { ...azureRoutes, [areasUrl]: { name: 'Lab', children: [
     { name: 'Web', children: [{ name: 'Checkout' }] }, { name: 'API' }] } });
@@ -409,6 +419,18 @@ test('a rate limit on either Jira route is reported as a rate limit', async t =>
   }
 });
 
+test('a GitHub limit answered with HTTP 200 and no data is reported as a rate limit', async t => {
+  const spent = () => Response.json({ errors: [{ type: 'RATE_LIMITED' }] }, { headers: { 'x-ratelimit-remaining': '0' } });
+  const { run, connect, routes } = harness(t, { 'https://api.github.com/graphql': spent });
+  assert.deepEqual(await run('connect', credentials.github), refused(429, 'provider-rate-limited'));
+  // The last request the limit allows is an answer like any other.
+  const url = 'https://api.github.com/graphql';
+  routes[url] = () => Response.json(viewer([])[url], { headers: { 'x-ratelimit-remaining': '0' } });
+  const connectionId = await connect(credentials.github);
+  routes[url] = spent;
+  assert.deepEqual(await run('read', { connectionId, scope: { project: '7' } }), refused(429, 'provider-rate-limited'));
+});
+
 test('names and details are shortened for display and identifiers are not', async t => {
   const long = 'n'.repeat(300);
   const short = 'n'.repeat(199) + '…';
@@ -435,10 +457,13 @@ test('names and details are shortened for display and identifiers are not', asyn
 });
 
 test('an anonymous Azure account is not a connection', async t => {
-  const { calls, run } = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/connectionData':
-    { authenticatedUser: { id: '00000000-0000-0000-0000-000000000000', providerDisplayName: 'Anonymous' } } });
-  assert.deepEqual(await run('connect', credentials.azure), refused(403, 'provider-access-denied'));
-  assert.deepEqual(calls.map(call => call.url.pathname), ['/sandbox/_apis/connectionData']);
+  // The second is what a public organization answers without a credential.
+  for (const id of ['00000000-0000-0000-0000-000000000000', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa']) {
+    const { calls, run } = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/connectionData':
+      { authenticatedUser: { id, providerDisplayName: 'Anonymous' } } });
+    assert.deepEqual(await run('connect', credentials.azure), refused(403, 'provider-access-denied'), id);
+    assert.deepEqual(calls.map(call => call.url.pathname), ['/sandbox/_apis/connectionData'], id);
+  }
 });
 
 test('an organization or site that does not exist names the field to correct', async t => {
@@ -589,6 +614,18 @@ test('a refused Jira history followed by a network failure keeps the session', a
   assert.deepEqual(await run('read', { connectionId, scope }), refused(502, 'provider-unavailable'));
   offline = false;
   assert.equal((await run('read', { connectionId, scope })).status, 200);
+});
+
+test('a refused Jira history does not explain data that cannot be used', async t => {
+  const routes = jiraStory(() => new Response(null, { status: 401 }));
+  const url = site + '/rest/api/3/issue/111';
+  const issue = routes[url] as object;
+  const { run, connect } = harness(t, routes);
+  const connectionId = await connect(credentials.jira);
+  routes[url] = { ...issue, key: ' not a key ' };
+  assert.deepEqual(await run('read', { connectionId, scope: { ...jiraScope, ids: ['111'] } }), refused(422, 'scope-unverified'));
+  routes[url] = issue;
+  assert.equal((await run('read', { connectionId, scope: { ...jiraScope, ids: ['111'] } })).status, 200);
 });
 
 test('a sign-in page in place of the Jira history ends the connection', async t => {

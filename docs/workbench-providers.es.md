@@ -18,8 +18,10 @@ en el navegador.
 3. **Elegir el ámbito.** Elige el proyecto en la lista que ve la credencial.
    Azure muestra después sus rutas de área. Jira muestra sus campos personalizados
    de párrafo y preselecciona el que se llame como los criterios de aceptación.
-4. **Seleccionar elementos.** Azure y Jira listan las historias y tareas de ese
-   ámbito. Filtra la lista y marca los elementos que quieras leer, o añade
+4. **Seleccionar elementos.** Azure lista las historias y tareas de esa ruta de
+   área. Jira lista las 200 primeras incidencias del proyecto; solo se pueden
+   elegir las subtareas y las de tipo `Story` o `Task`, con esos nombres en
+   inglés. Filtra la lista y marca los elementos que quieras leer, o añade
    identificadores a mano. Un Project personal de GitHub se lee completo.
 5. Pulsa **Leer y abrir en Analizar**. Consulta el resumen de procedencia o elige
    un elemento para ver sus campos capturados, su revisión y cobertura.

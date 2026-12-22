@@ -17,7 +17,9 @@ Workbench at its loopback address. All provider steps take place in the browser.
 3. **Choose the scope.** Pick the project from the list the credential can see.
    Azure then lists its area paths. Jira lists its paragraph custom fields and
    preselects one named for acceptance criteria.
-4. **Select items.** Azure and Jira list the stories and tasks in that scope.
+4. **Select items.** Azure lists the stories and tasks of that area path. Jira
+   lists the first 200 issues of the project; only subtasks and issues of type
+   `Story` or `Task`, with those English names, can be selected.
    Filter the list and select the items to read, or add identifiers by hand. A
    personal GitHub Project is read whole.
 5. Choose **Read and open in Analyze**. Inspect the provenance summary or select

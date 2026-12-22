@@ -221,6 +221,10 @@ export async function readLifecycleProvider(request: LifecycleReadRequest,
   return captureProvider(request, env, fetcher);
 }
 
+/** Azure DevOps answers a caller it does not know with one of these accounts: a public organization names the second. */
+export const anonymousAzure = new Set(['00000000-0000-0000-0000-000000000000', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa']);
+export const jiraCriteriaField = /^customfield_[1-9][0-9]{0,14}$/;
+
 /** A project name or ID that can be placed in a provider address. */
 export const readableProject = (project: string) => Boolean(project.trim()) && project.length <= 100 && project !== '.' && project !== '..' &&
   !/[\\/%\p{Cc}\p{Cf}]/u.test(project);
@@ -234,7 +238,7 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
         : !numericId.safeParse(id).success && !jiraKey.test(id))) {
     throw new Error('Invalid Lifecycle tenant, project or item IDs.');
   }
-  if (request.provider === 'jira-cloud' && !/^customfield_[1-9][0-9]{0,14}$/.test(request.criteriaField)) {
+  if (request.provider === 'jira-cloud' && !jiraCriteriaField.test(request.criteriaField)) {
     throw new Error('Select a Jira custom field ID.');
   }
   const get = transport(credentials(request, env), fetcher);
@@ -262,7 +266,7 @@ async function lifecycleAccount(get: ReturnType<typeof transport>, base: string,
   const id = azure
     ? z.object({ authenticatedUser: z.object({ id: projectGuid }) }).safeParse(raw).data?.authenticatedUser.id
     : z.object({ accountId: z.string().min(1) }).safeParse(raw).data?.accountId;
-  return id === '00000000-0000-0000-0000-000000000000' ? undefined : id;
+  return azure && id && anonymousAzure.has(id.toLowerCase()) ? undefined : id;
 }
 
 export interface ProviderFieldUpdate {
