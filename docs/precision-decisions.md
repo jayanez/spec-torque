@@ -2908,7 +2908,7 @@ defining position, an ID outside FR, NFR, REQ, R, RF and RNF followed by a separ
 
 | Gate | Result |
 |---|---|
-| 1. Twins and checks | holds. Suite checks on the owner's machine ([Amendment H366-5](precision-h366.md#amendment-h366-5-2026-12-22-gate-1-suite-checks-on-the-owners-machine)), on `6fc2192` merged with `develop` `2dea8a8`: `npm run check` 1,299 tests, 1,246 pass, 0 fail; `claude plugin test integrations/claude` 31/31 after `npm run package:claude`. In the run's container, recorded before (H366-2): 44 twins (22 constructs, EN/ES): 18 fail on B366 (the nine targets) and all 44 pass on the candidate; the H217a twins and `package:integrations` pass. The same unrelated tests fail on B366 and on the candidate in the run's container (a git date format in `tests/directory-artifacts.test.ts`; two Spanish-pane tests of `claude plugin test`, 26/28), to be rerun on the owner's machine |
+| 1. Twins and checks | holds. Suite checks on the owner's machine ([Amendment H366-5](precision-h366.md#amendment-h366-5-2026-12-22-gate-1-suite-checks-on-the-owners-machine)), on `6fc2192` merged with `develop` `2dea8a8`: `npm run check` 1,299 tests, 1,246 pass, 0 fail; `claude plugin test integrations/claude` 31/31 after `npm run package:claude`. In the run's container, recorded before (H366-2): 44 twins (22 constructs, EN/ES): 18 fail on B366 (the nine targets) and all 44 pass on the candidate; the H217a twins and `package:integrations` pass. There, the same unrelated tests failed on B366 and on the candidate: a git date format in `tests/directory-artifacts.test.ts` (the environment) and two Spanish-pane tests of `claude plugin test`, 26/28 (a stale expectation, corrected by #418; [Amendment H366-6](precision-h366.md#amendment-h366-6-2026-12-22-why-the-pane-tests-failed-in-the-runs-container)) |
 | 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
 | 3. Scopes | holds: 1,226 scopes (96 calibration and golden, 1,130 features of the 30 earlier roots), 0 violations of P1–P3 and P5, 0 invalid evidence |
 
@@ -2918,7 +2918,7 @@ with a modal (6); no heading alone moved a scope. No fresh set and no blind labe
 prediction is exact).
 
 **Decision.** H366 lands on condition that the suite checks of gate 1 (`npm run check`, `claude plugin test integrations/claude`) pass on the owner's machine before the merge,
-recorded as a dated amendment; they passed on the merge with `develop` (Amendment H366-5): engine 0.1.38, rubric `epic-heuristic-2` unchanged. Limits recorded: a line led by an unrecognized ID without a normative modal (or an FR, NFR or
+recorded as a dated amendment. They passed on the merge with `develop` (Amendment H366-5). Engine 0.1.38, rubric `epic-heuristic-2` unchanged. Limits recorded: a line led by an unrecognized ID without a normative modal (or an FR, NFR or
 REQ ID) is no requirement line and does not block; nor does a requirement line with no ID (I1.2 reports it); a token without the separator, in lower case or outside the
 defining position does not count, nor does one in a plan or tasks document; a Kiro decimal reference (`1.1`) is out of scope. A success criterion written with a modal and an
 `SC-` ID now keeps C1.3 `partial` until tasks can reach it under a recognized ID, which the reason says; whether success criteria belong among the units of C1.3 is left to

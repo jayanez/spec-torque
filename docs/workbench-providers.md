@@ -7,17 +7,16 @@ package named in the [qualification record](https://github.com/jayanez/spec-torq
 Published 0.5.5 remains the stable version. Open the candidate's standalone
 Workbench at its loopback address. All provider steps take place in the browser.
 
-1. Open **Spec source**. **Local repository** is the default and works with the
+1. Open **Sources**. **Local repository** is the default and works with the
    current Markdown workspace. Choose a provider to enter its scope.
 2. Enter a read credential issued for that provider and scope. Use the narrowest
    available access and keep the credential in the local form.
 3. Choose **Connect**. The Workbench verifies the selected scope, displays the
    authenticated account when available and shows the session expiration time.
-4. Choose **Read items**. Inspect the capture summary or select an item to see
-   its original field evidence, revision and coverage. Choose **Refresh items**
+4. Choose **Read and open in Analyze**. Inspect the capture summary or select an item to see
+   its original field evidence, revision and coverage. Choose **Refresh and open in Analyze**
    for a new observation.
-5. Choose **Disconnect**, select another source, or return to **Local repository**.
-   Changing the provider clears the previous view and its connection.
+5. Use **Change source…** to reopen Sources. Refresh a connected capture, disconnect explicitly, or return to the previous review. Selecting a different provider closes the prior connection.
 
 | Provider | Scope | Credential |
 |---|---|---|
@@ -37,7 +36,7 @@ This interface reads provider data. The hosted and embedded Workbenches and
 MCP do not accept these provider credentials.
 
 To inspect a saved capture offline, choose **Inspect a Lifecycle snapshot** in
-**Spec source** and select the JSON file. The same source selector provides local
+**Sources** and select the JSON file. The same source selector provides local
 reload, public GitHub repository search, Markdown files or folders, pasted drafts
 and examples. The
 [booking demo](lifecycle-demo.md) uses synthetic captures in English and
