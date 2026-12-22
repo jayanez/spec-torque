@@ -113,6 +113,9 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
     // A reader may carry on after one refused request and return what it has. The credential is still no longer good.
     let refused = false;
     const guardedFetch: typeof fetch = async (url, init) => {
+      // What an earlier request met does not explain how this one ends: a reader may have tolerated it.
+      upstreamStatus = undefined;
+      networkFailed = false;
       deadline.throwIfAborted();
       let response: Response;
       try {
@@ -197,6 +200,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       }
       // A reader may return what it had when its requests were cut off. An answer nobody waited for, or one that ran out
       // of time, is not a capture.
+      upstreamStatus = undefined;
       deadline.throwIfAborted();
       if (!entries.has(id) || session.expiresAt <= Date.now()) {
         remove(id);
@@ -212,8 +216,10 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       const escapedSecret = JSON.stringify(secret).slice(1, -1);
       const escapedEvidence = JSON.stringify(escapedSecret).slice(1, -1);
       // The start of a long credential counts too: a provider may reflect it cut short.
-      // A JWT starts with its public header, which any other token shares: its start says nothing about this credential.
-      const head = secret.length > 24 && !secret.startsWith('eyJ') ? JSON.stringify(secret.slice(0, 24)).slice(1, -1) : undefined;
+      // A JWT starts with its public header and with claims that other tokens share, so the middle of its claims stands for it.
+      const claims = secret.startsWith('eyJ') ? secret.split('.')[1] ?? '' : undefined;
+      const sample = claims === undefined ? secret.slice(0, 24) : claims.slice(Math.floor(claims.length / 2)).slice(0, 24);
+      const head = secret.length > 24 && sample.length === 24 ? JSON.stringify(sample).slice(1, -1) : undefined;
       const start = head ? [head, JSON.stringify(head).slice(1, -1)] : [];
       if ([escapedSecret, escapedEvidence, basic, ...start].some(candidate => serialized.includes(candidate))) {
         remove(id);
@@ -223,13 +229,14 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
     } catch {
       const timedOut = deadline.aborted;
       const expired = controller.signal.aborted || session.expiresAt <= Date.now();
-      if (expired || connecting || upstreamStatus === 401) remove(id);
+      const rejected = refused || upstreamStatus === 401;
+      if (expired || connecting || rejected) remove(id);
       if (expired) return failure(410, 'session-expired');
+      // The session is gone after a 401, and the answer says so. A 403 on one project leaves it open.
+      if (rejected) return failure(403, connecting ? 'provider-access-denied' : 'credential-rejected');
       if (upstreamStatus === 429) return failure(429, 'provider-rate-limited');
       if (timedOut || networkFailed || (upstreamStatus !== undefined && upstreamStatus >= 500)) return failure(502, 'provider-unavailable');
-      // The session is gone after a 401, and the answer says so. A 403 on one project leaves it open.
-      if (upstreamStatus === 401 && !connecting) return failure(403, 'credential-rejected');
-      if (upstreamStatus === 401 || upstreamStatus === 403) return failure(403, 'provider-access-denied');
+      if (upstreamStatus === 403) return failure(403, 'provider-access-denied');
       // No such organization or site: the name is what a person can correct.
       if (connecting && upstreamStatus === 404 && input.provider !== 'github-projects') return failure(422, 'scope-unverified', 'tenant');
       // A provider answer that is not the account ends the connection attempt.

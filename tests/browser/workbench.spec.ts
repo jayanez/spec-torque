@@ -902,6 +902,15 @@ for (const language of ['en', 'es'] as const) {
     return page.locator('main:visible');
   };
 
+  test(`${language} a snippet that cannot be copied says so`, async ({ page, workspace }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+    const view = await openConnect(page, workspace.url);
+    const block = view.locator('.copy-block').first();
+    await block.getByRole('button').click();
+    await expect(block.getByRole('button')).toHaveAccessibleName(es ? 'No copiado' : 'Not copied');
+    await expect(block.getByRole('status')).toHaveText(es ? 'No copiado' : 'Not copied');
+  });
+
   test(`${language} every Connect snippet is copied as it is shown`, async ({ page, context, browserName, workspace }) => {
     if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const view = await openConnect(page, workspace.url);

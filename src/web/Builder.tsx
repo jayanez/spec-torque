@@ -57,8 +57,8 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
       return <li key={name} className={'connect-step ' + (open ? 'current' : answer ? 'done' : 'todo')} aria-current={open ? 'step' : undefined}>
         <span className="connect-step-mark" aria-hidden="true">{!open && answer ? '✓' : index + 1}</span>
         <div className="connect-step-body">
-          {open ? <h3 ref={stepHeading} tabIndex={-1}>{name}</h3>
-            : <h3><button type="button" className="step-title" aria-expanded={false} onClick={() => setStep(index)}>{name}{answer && <span className="sr-only"> ({t(language, 'lifecycle.connection.stepDone')})</span>}</button></h3>}
+          {open ? <h2 ref={stepHeading} tabIndex={-1}>{name}</h2>
+            : <h2><button type="button" className="step-title" aria-expanded={false} onClick={() => setStep(index)}>{name}{answer && <span className="sr-only"> ({t(language, 'lifecycle.connection.stepDone')})</span>}</button></h2>}
           {!open && answer && <p className="step-summary">{answer}</p>}
           {open && <>
             {index === 0 && feature !== null && <label className="check"><input type="checkbox" checked={against !== null} onChange={e => setAgainstFeature(e.target.checked ? feature : null)}/> {t(language, 'ui.builder.against', { feature })}</label>}

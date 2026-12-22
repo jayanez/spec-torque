@@ -56,9 +56,9 @@ export const belowFooter = (page: Page) => page.evaluate(() => Math.max(window.i
   - Math.round(document.querySelector('footer')!.getBoundingClientRect().bottom + window.scrollY));
 
 /** Moves focus with the keyboard only; fails when the target cannot be reached that way. */
-export async function tabTo(page: Page, target: Locator, browserName: string) {
+export async function tabTo(page: Page, target: Locator, browserName: string, back = false) {
   // WebKit on macOS uses Option+Tab for full keyboard access.
-  const key = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  const key = (back ? 'Shift+' : '') + (browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
   for (let presses = 0; presses < 60; presses++) {
     if (await target.evaluate(node => node === document.activeElement)) return;
     await page.keyboard.press(key);

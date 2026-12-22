@@ -392,7 +392,8 @@
       "noWrites": "Las propuestas no escriben archivos a través de MCP. Revisa y aplica en el banco de trabajo o con las herramientas de edición de tu agente.",
       "copy": "Copiar",
       "copied": "Copiado",
-      "copyFor": "Copiar el fragmento de {{name}}"
+      "copyFor": "Copiar el fragmento de {{name}}",
+      "copyFailed": "No copiado"
     },
     "scopedReview": {
       "unreachable": "No se puede conectar con el workbench local. Reinícialo, abre la dirección que muestra con ?review=1 y vuelve a pegar los datos de revisión. No se escribió ningún archivo.",

@@ -1443,6 +1443,21 @@ test('a project that the new connection does not have is cleared with its area a
   expect(last('discover')).toEqual({ connectionId, kind: 'items', project: 'Other', area: 'Lab' });
 });
 
+test('choices are not carried to another organization, even with a project of the same name', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops', endedByRead);
+  await chooseInAzure(page, url);
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await page.locator('input[name=tenant]').fill('another-organization');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('');
+  await expect(read).toHaveCount(0);
+  await pick(page, 'Project', 'Lab');
+  await expect(page.locator('.item-count')).toHaveText('0 selected');
+});
+
 test('a GitHub Project that the new connection does not have cannot be read', async ({ page, workspace: { url } }) => {
   await lifecycle(page, 'github-projects', (call, count) => call.path === 'connect' && count === 2
     ? connected('github-projects', undefined, list([{ id: '8', name: 'Billing', detail: '#8' }, { id: '9', name: 'Support', detail: '#9' }])) : endedByRead(call, count));

@@ -571,6 +571,17 @@ test('a Jira token without access to the history reads the item without that pro
   }
 });
 
+test('a refused Jira history followed by a network failure keeps the session', async t => {
+  let offline = true;
+  const { run, connect } = harness(t, { ...jiraStory(() => new Response(null, { status: 401 })),
+    [site + '/rest/api/3/issue/LAB-2']: () => { if (offline) throw new TypeError('fetch failed'); return new Response(null, { status: 404 }); } });
+  const connectionId = await connect(credentials.jira);
+  const scope = { ...jiraScope, ids: ['LAB-1', 'LAB-2'] };
+  assert.deepEqual(await run('read', { connectionId, scope }), refused(502, 'provider-unavailable'));
+  offline = false;
+  assert.equal((await run('read', { connectionId, scope })).status, 200);
+});
+
 test('a sign-in page in place of the Jira history ends the connection', async t => {
   const { run, connect } = harness(t, jiraStory(signInPages[0][1]));
   const connectionId = await connect(credentials.jira);
@@ -583,6 +594,7 @@ test('another JWT with the same header is provider text, the whole Entra token i
   const jwt = (subject: string) => [{ typ: 'JWT', alg: 'RS256', kid: 'fixture-signing-key' }, { sub: subject }, 'signature of ' + subject]
     .map(part => Buffer.from(typeof part === 'string' ? part : JSON.stringify(part)).toString('base64url')).join('.');
   const [token, other] = [jwt('reader'), jwt('someone else')];
+  const long = jwt('a reader whose claims are long enough to be told apart from those of anyone else');
   assert.notEqual(token, other);
   assert.equal(token.slice(0, 24), other.slice(0, 24));
   const { run, connect, routes } = harness(t, { ...azureRoutes, [wiqlUrl]: { workItems: [{ id: 4 }] } });
@@ -596,4 +608,8 @@ test('another JWT with the same header is provider text, the whole Entra token i
   assert.match(found.value.options[0].name, /^Decode eyJ/);
   assert.deepEqual(await items('Decode ' + token), refused(502, 'unsafe-provider-response'));
   assert.deepEqual(await items('Booking'), refused(410, 'session-expired'));
+  // Cut short inside its claims, the credential is still recognized.
+  const again = await connect({ ...credentials.azure, auth: 'entra', token: long });
+  routes[batchUrl] = { value: [{ id: 4, fields: { 'System.Title': 'Decode ' + long.slice(0, long.lastIndexOf('.') - 4) } }] };
+  assert.deepEqual(await run('discover', { connectionId: again, kind: 'items', project: 'Lab', area: 'Lab' }), refused(502, 'unsafe-provider-response'));
 });

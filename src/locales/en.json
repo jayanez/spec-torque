@@ -392,7 +392,8 @@
       "noWrites": "MCP proposals do not write files. Review and apply in the workbench or through your agent’s own editing tools.",
       "copy": "Copy",
       "copied": "Copied",
-      "copyFor": "Copy the {{name}} snippet"
+      "copyFor": "Copy the {{name}} snippet",
+      "copyFailed": "Not copied"
     },
     "scopedReview": {
       "unreachable": "The local workbench is not reachable. Restart it, open the address it prints with ?review=1 and paste the review data again. No file was written.",

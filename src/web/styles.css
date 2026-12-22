@@ -156,10 +156,10 @@
 .connect-step.current .connect-step-mark { border-color: var(--accent); background: var(--accent); color: white }
 .connect-step.done .connect-step-mark { border-color: #2f7763; background: #e8f4ee; color: #1e5a49 }
 .connect-step-body { min-inline-size: 0 }
-.connect-step h3 { font-size: .98rem; margin: .32rem 0 .6rem }
-.connect-step.todo h3 { color: var(--muted); font-weight: 600; margin-block-end: 0 }
+.connect-step :is(h2, h3) { font-size: .98rem; margin: .32rem 0 .6rem }
+.connect-step.todo :is(h2, h3) { color: var(--muted); font-weight: 600; margin-block-end: 0 }
 /* A step heading takes focus only so the next Tab starts inside its step. It is not a control and shows no ring. */
-.connect-step h3:focus { outline: none }
+.connect-step :is(h2, h3):focus { outline: none }
 .connect-step fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0 }
 .connect-credential { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start }
 .connect-credential form fieldset, .connect-scope { display: grid; gap: .8rem }
@@ -261,10 +261,10 @@
 .builder .section-heading { margin-block-end: 1.5rem }
 .builder .connect-step .field { margin: 0 0 1rem }
 .builder .connect-step .actions { justify-content: flex-start; margin-block-start: .25rem }
-.step-title { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: start; text-decoration: underline; text-decoration-color: #b8c9d2; text-underline-offset: .2em }
+.step-title { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: start; text-decoration: underline; text-decoration-color: #6d8793; text-underline-offset: .2em }
 .step-title:hover { background: none; text-decoration-color: currentColor }
 .step-summary { margin: .1rem 0 0; font-size: .82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.connect-step.done h3 { margin-block-end: .15rem }
+.connect-step.done :is(h2, h3) { margin-block-end: .15rem }
 /* Page titles share one size on every tab. */
 .single > h1, .builder .section-heading h1 { font-size: 24px; line-height: 1.25; letter-spacing: -.4px; margin-block-end: .4rem }
 

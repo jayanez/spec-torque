@@ -113,6 +113,8 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const scopeHeading = useRef<HTMLHeadingElement>(null);
   const credentialHeading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  // Whose choices are kept: the organization or site, and the account, of the last connection.
+  const owner = useRef('');
   const section = useRef<HTMLElement>(null);
 
   function cancel() {
@@ -232,14 +234,18 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       }
       current.current = result;
       setConnection(result);
+      const from = tenantOf(provider, tenant) + '\n' + result.account;
+      const same = owner.current === from;
+      owner.current = from;
       const only = result.projects.options.length === 1 ? result.projects.options[0].id : '';
       // A session that ran out keeps the project that was chosen: its lists are loaded again for the new one. If the new
-      // connection does not have it, it is forgotten before anything else can fail, so nothing of it is read by mistake.
-      const again = result.projects.options.some(option => option.id === project) ? project : only;
-      if (!again) { setProject(''); setArea(''); setSelected([]); }
+      // connection does not have it, or is another account or organization, it is forgotten before anything else can fail.
+      const kept = same && result.projects.options.some(option => option.id === project);
+      const again = kept ? project : only;
+      if (!kept) { setProject(''); setArea(''); setSelected([]); }
       if (jira && !await loadFields(stale)) return;
       scopeHeading.current?.focus();
-      if (again) await loadProject(again, stale, again === project);
+      if (again) await loadProject(again, stale, kept);
     });
   }
 

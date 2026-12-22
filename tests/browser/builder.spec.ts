@@ -35,7 +35,7 @@ async function openBuilder(page: Page, url: string, language: Language) {
     button: (name: string) => list.getByRole('button', { name, exact: true }),
     /** The title of a closed step. One that has an answer says so in its name. */
     title: (index: number, done = false) => list.getByRole('button', { name: w.steps[index] + (done ? ` (${w.done})` : ''), exact: true }),
-    heading: (index: number) => list.getByRole('heading', { level: 3, name: w.steps[index], exact: true }),
+    heading: (index: number) => list.getByRole('heading', { level: 2, name: w.steps[index], exact: true }),
   };
 }
 type Builder = Awaited<ReturnType<typeof openBuilder>>;
@@ -56,7 +56,7 @@ for (const language of ['en', 'es'] as const) {
     const { w, steps, field, button, title } = builder;
     await expect(page.locator('.builder').getByRole('heading', { level: 1 })).toHaveText(w.heading);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    await expect(steps.getByRole('heading', { level: 3 })).toHaveText([...w.steps]);
+    await expect(steps.getByRole('heading', { level: 2 })).toHaveText([...w.steps]);
     await expectSteps(builder, ['current', 'todo', 'todo', 'todo'], ['1', '2', '3', '4']);
     await expect(steps.nth(0).locator('.step-title')).toHaveCount(0);
     await expect(button(w.back)).toHaveCount(0);
@@ -112,8 +112,8 @@ for (const language of ['en', 'es'] as const) {
       await tabTo(page, field(name), browserName);
       await page.keyboard.type(text);
     };
-    const press = async (target: Locator) => {
-      await tabTo(page, target, browserName);
+    const press = async (target: Locator, back = false) => {
+      await tabTo(page, target, browserName, back);
       await page.keyboard.press('Enter');
     };
     await expect(heading(0)).toBeFocused();
@@ -129,7 +129,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(heading(2)).toBeFocused();
     await write(w.exclusions, 'EXCLUDED-TEXT');
     // A closed step is reached and opened from the keyboard too.
-    await press(title(0, true));
+    await press(title(0, true), true);
     await expect(heading(0)).toBeFocused();
     await expect(field(w.name)).toHaveValue(w.title);
     await press(title(3));

@@ -120,7 +120,10 @@ export function SnapshotEvidence({ snapshot, language, imported, paginationLimit
   const [soon, setSoon] = useState(false);
   useEffect(() => {
     if (!expiresAt) return;
-    const warn = window.setTimeout(() => setSoon(true), Math.max(0, Date.parse(expiresAt) - Date.now() - 120_000));
+    // Once per session: a view opened later than that shows the time left and does not repeat the notice.
+    const wait = Date.parse(expiresAt) - Date.now() - 120_000;
+    if (wait <= 0) return;
+    const warn = window.setTimeout(() => setSoon(true), wait);
     return () => { window.clearTimeout(warn); setSoon(false); };
   }, [expiresAt]);
   const provider = (providerNames as Record<string, string>)[snapshot.source.provider] ?? snapshot.source.provider;

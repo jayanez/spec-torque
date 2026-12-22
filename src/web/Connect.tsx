@@ -32,19 +32,24 @@ const mcp = (command: string, args: string[], env?: Record<string, string>) =>
 
 /** A block a person pastes into a terminal or a configuration file. `label` says what the button copies. */
 function CopyBlock({ text, label, language }: { text: string; label: string; language: Language }) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<'ui.connect.copied' | 'ui.connect.copyFailed'>();
   useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 2000);
+    if (!result) return;
+    const timer = window.setTimeout(() => setResult(undefined), 2000);
     return () => window.clearTimeout(timer);
-  }, [copied]);
+  }, [result]);
+  // An embedded page or a denied permission has no clipboard: say so, and the text can still be selected.
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setResult('ui.connect.copied'); }
+    catch { setResult('ui.connect.copyFailed'); }
+  }
+  const feedback = result && t(language, result);
   return <div className="copy-block">
     <pre>{text}</pre>
-    <button type="button" aria-label={t(language, 'ui.connect.copyFor', { name: label })}
-      onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => undefined)}>
-      {t(language, copied ? 'ui.connect.copied' : 'ui.connect.copy')}
+    <button type="button" aria-label={feedback ?? t(language, 'ui.connect.copyFor', { name: label })} onClick={() => void copy()}>
+      {feedback ?? t(language, 'ui.connect.copy')}
     </button>
-    <span className="sr-only" role="status">{copied ? t(language, 'ui.connect.copied') : ''}</span>
+    <span className="sr-only" role="status">{feedback ?? ''}</span>
   </div>;
 }
 
