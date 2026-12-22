@@ -80,12 +80,12 @@ export async function azureItems(get: Get, tenant: string, project: string, area
       ' ORDER BY [System.Id]' }));
   const ids = found.workItems.slice(0, listLimit).map(item => item.id);
   if (!ids.length) return list([]);
-  const rows = z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) }).nullable()).max(listLimit) })
+  const rows = z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) })).max(listLimit) })
     .parse(await get(base + 'workitemsbatch?api-version=7.1',
       { ids, fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' }));
   const text = (value: unknown) => typeof value === 'string' ? value : '';
   // An item the provider leaves out of the batch is not offered, and the list says it is incomplete.
-  const readable = rows.value.filter(row => row !== null).filter(row => ids.includes(row.id));
+  const readable = rows.value.filter(row => ids.includes(row.id));
   return list(readable.map(row => ({
     id: String(row.id), name: text(row.fields['System.Title']) || String(row.id),
     detail: ['#' + row.id, text(row.fields['System.WorkItemType']), text(row.fields['System.State'])].filter(Boolean).join(' · '),

@@ -127,9 +127,9 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       }
       // A redirect or a 203 is how a provider answers a credential it no longer accepts: a sign-in page, never data.
       const signIn = response.status === 203 || (response.status >= 300 && response.status < 400);
-      // GitHub answers a spent GraphQL limit with a 200 and no data, so the header counts whatever the status.
-      upstreamStatus = response.headers.get('x-ratelimit-remaining') === '0' ? 429
-        : signIn ? 401 : response.ok ? undefined : response.status;
+      // GitHub answers a spent GraphQL limit with a 200 and no data. Elsewhere a 200 is an answer, whatever limit it leaves.
+      const spent = response.headers.get('x-ratelimit-remaining') === '0' && (!response.ok || input.provider === 'github-projects');
+      upstreamStatus = signIn || response.status === 401 ? 401 : spent ? 429 : response.ok ? undefined : response.status;
       // Only GitHub's reader carries on after a refused page. A refused optional request elsewhere (the Jira history
       // of a token without that scope) costs that evidence, not the session.
       refused ||= signIn || (upstreamStatus === 401 && input.provider === 'github-projects');

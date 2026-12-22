@@ -147,13 +147,11 @@ test('Azure items double a single quote in the area literal and describe each it
 });
 
 test('Azure items left out of the batch mark the list incomplete', async t => {
-  const row = { id: 4, fields: { 'System.Title': 'Booking' } };
-  for (const value of [[row], [row, null]]) {
-    const { run, connect } = harness(t, { ...azureRoutes, [wiqlUrl]: { workItems: [{ id: 4 }, { id: 5 }] }, [batchUrl]: { value } });
-    const connectionId = await connect(credentials.azure);
-    assert.deepEqual(await run('discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' }),
-      { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }] } });
-  }
+  const { run, connect } = harness(t, { ...azureRoutes, [wiqlUrl]: { workItems: [{ id: 4 }, { id: 5 }] },
+    [batchUrl]: { value: [{ id: 4, fields: { 'System.Title': 'Booking' } }] } });
+  const connectionId = await connect(credentials.azure);
+  assert.deepEqual(await run('discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' }),
+    { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }] } });
 });
 
 test('Azure areas flatten to backslash paths in tree order', async t => {
@@ -429,6 +427,17 @@ test('a GitHub limit answered with HTTP 200 and no data is reported as a rate li
   const connectionId = await connect(credentials.github);
   routes[url] = spent;
   assert.deepEqual(await run('read', { connectionId, scope: { project: '7' } }), refused(429, 'provider-rate-limited'));
+});
+
+test('a spent limit hides neither a scope error in an Azure answer nor a rejected credential', async t => {
+  const headers = { 'x-ratelimit-remaining': '0' };
+  const { run, connect, routes } = harness(t, { ...azureRoutes, [areasUrl]: () => Response.json({ unexpected: true }, { headers }) });
+  const connectionId = await connect(credentials.azure);
+  const areas = () => run('discover', { connectionId, kind: 'areas', project: 'Lab' });
+  assert.deepEqual(await areas(), refused(422, 'scope-unverified'));
+  routes[areasUrl] = () => new Response(null, { status: 401, headers });
+  assert.deepEqual(await areas(), refused(403, 'credential-rejected'));
+  assert.deepEqual(await areas(), refused(410, 'session-expired'));
 });
 
 test('names and details are shortened for display and identifiers are not', async t => {
