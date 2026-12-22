@@ -188,3 +188,43 @@ The judge's reader and the engine again agree on 40,000 generated documents, now
 #418 is merged. The `npm run check` failure does belong to the container (the git date format above): the same command passes in CI on Linux, macOS and Windows for `8bbc403`.
 
 **Not done.** The suite checks on the owner's machine, and the independent review of the exact head commit.
+
+### Amendment H366a-3 (2026-12-22): independent review, and replay on the later heads of #425
+
+**Status: recorded after the independent review of `c704a1c` and after every gate ran again.** It changes no rule, prediction or gate, and the engine change is the one of `c13f7b9`.
+
+**Replays.** #425 moved twice more. `6fc2192` (Amendment H366-4) changes the end of the reason text; `6a338a7` (Amendment H366-5) changes records only. The gates ran on both:
+
+| Run | B366a | Candidate | Result |
+|---|---|---|---|
+| 1 (H366a-1) | `171901b` | `c13f7b9` | gates 2 and 3 hold |
+| 2 (H366a-2) | `8bbc403` | `e682fbf` | the same |
+| 3 | `6fc2192` | `cd0bacc` | the same |
+| 4 | `6a338a7` | `c9b28d5` | the same, with the stricter judge below |
+
+In runs 3 and 4: 0 of 716 line predictions, 0 of 36 observations and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions; 1,227 scopes, 30 of 30 roots read, 0 violations, 0 invalid evidence, J0
+checked in 387 scopes. The power is the one of H366a-1. `fixtures/golden/366a.json` was captured again for the reason text only. All 46 twins pass.
+
+**Review.** A reviewer on a different model from the author's reviewed `c704a1c` against `8bbc403`: approve with changes, no blocking finding and no defect in the engine change. It reran gates 2 and 3 with the results of H366a-2, and
+its own 60,000 generated documents gave 0 differences between the engine and the judge's reader. Findings and their resolution:
+
+1. **"Hard-wrapped" claimed too much.** Only an *indented* continuation is read. `PERF-1: Page load under 2s for the` / `dashboard MUST hold at p95.` with no indent, a common way to wrap a paragraph, still reads `supported`. That is a
+   limit of the frozen rule, but two sentences read as if the gap were closed. `CHANGELOG.md`, `docs/rubric.md` and `docs/es.md` now say "indented" and name the gap.
+2. **The lines that newly block were listed incompletely.** Any modal counts, not only *may* and *should*. Besides the frozen list, these now block when the modal is on an indented continuation: a user story with its
+   acceptance text (`- US-1: Login` / `  WHEN opened THEN it SHOULD load.`), and text in an HTML comment, whether the whole block is a comment or a trailing comment wraps. H366 already blocked the one-line forms. All move towards `partial`.
+3. **When the candidate was written.** Git shows the order of the commits (`bca9d7b`, then `c13f7b9` 69 seconds later), not when the code was written. The working log shows this order: the design, with the function to change and the
+   helpers to reuse, was settled in the plan approved before the freeze; the judge and the twins were written and run on B366a; the freeze was committed; and the engine change was written to a file about 30 seconds after that commit. No count was
+   measured on the earlier roots before the freeze. So "before the candidate exists" holds for the code, not for its design, and rests on that log, which is not in the repository.
+4. **Further shapes that are not read.** The unit also ends at an indented line that starts a block by its first characters: `>=` (quote), `<` (HTML), `|` (table) or `2027.` (ordered list). `- PERF-1: availability` / `  >= 99.9% MUST hold.`
+   stays `supported`. This follows R1.
+5. **The judge is less independent than its description says.** Its block starts, scenario steps and FR, NFR or REQ mentions follow the engine's closely, so it cannot show a line that both misread (points 2 and 4). It also did not compare
+   the rubric version or `summary.notApplicable`. P1 now judges the schema and rubric versions and P3 that count, with a test for each; run 4 used this judge.
+
+**Suite checks in the container**, on `c9b28d5` and on its merge with `develop` `2dea8a8`, which contains #418:
+
+| Tree | `npm run check` | `claude plugin test integrations/claude` |
+|---|---|---|
+| `c9b28d5` | 1,311 tests, 1,254 pass, 56 skipped, 1 fails (the git date format of H366a-1) | not run: the two stale tests of H366a-2 are still in this tree |
+| merged with `develop` | the same | 31 of 31 |
+
+**Not done.** The run of both suite checks on the owner's machine, which gate 1 still needs.
