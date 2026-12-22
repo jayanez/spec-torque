@@ -45,12 +45,15 @@ export const definedId = (text: string) => definingId(text)?.toUpperCase();
 // `:` or a dash followed by a space or tab. Upper case only, and only with the separator, so that not every uppercase token is a requirement.
 const unrecognizedToken = /([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+(?:\.\d+)*)(?:\*\*|__|`)?[ \t]*(?::|[-–—][ \t])/y;
 const recognizedFamily = new RegExp(String.raw`^(?:${idFamilies})-\d`, 'i');
+// Amendment H366-3: a recognized ID behind a hyphen-joined namespace (`VPC-REQ-01`, `SRS-RF-01`, `SPEC-12-FR-3`) is in its family
+// too, as references.ts reads it (H9, H171a): the family is what follows the namespace.
+const namespacedFamily = new RegExp(String.raw`-(?:${idFamilies})-\d+(?:\.\d+)*$`, 'i');
 
 /** H366 (#366): the ID in a line's defining position when it is ID-shaped but in no recognized family, upper-cased, or undefined. */
 export function unrecognizedDefiningId(text: string): string | undefined {
   unrecognizedToken.lastIndex = definingPosition(text).at;
   const id = unrecognizedToken.exec(text)?.[1];
-  return id && !recognizedFamily.test(id) ? id.toUpperCase() : undefined;
+  return id && !recognizedFamily.test(id) && !namespacedFamily.test(id) ? id.toUpperCase() : undefined;
 }
 
 /**
