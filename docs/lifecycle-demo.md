@@ -39,7 +39,7 @@ See the [capability matrix](lifecycle-provider-feasibility.md#observed-candidate
 for the scope of the service evidence.
 
 To inspect the same snapshots visually, choose **Inspect a Lifecycle snapshot**
-under **Spec source** in the Workbench and select a fixture. See [offline inspection](planning.md#inspect-an-offline-lifecycle-snapshot).
+under **Sources** in the Workbench and select a fixture. See [offline inspection](planning.md#inspect-an-offline-lifecycle-snapshot).
 
 ## Capture a personal GitHub Project
 

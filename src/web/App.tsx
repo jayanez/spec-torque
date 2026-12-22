@@ -158,8 +158,9 @@ export function App() {
   }
   // Read again on every load of a work tree (Reload included), since another person may have confirmed meanwhile.
   useEffect(() => { void refreshConfirmations(); }, [disk, reviewContext]);
+  const emptyRepository = localSource === 'repository' && disk && !awaitingFeature && set.artifacts.length === 0;
   useEffect(() => {
-    if (awaitingFeature) return;
+    if (awaitingFeature || emptyRepository) return;
     let cancelled = false;
     // Read now: a later load changes the ref before this analysis resolves.
     const local = localRead.current;
@@ -169,7 +170,7 @@ export function App() {
       setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, local, demo: sample && !artifactsDirty }]);
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
-  }, [scoped, feature, sample, artifactsDirty, awaitingFeature]);
+  }, [scoped, feature, sample, artifactsDirty, awaitingFeature, emptyRepository]);
   function openSources(target = activeSource) {
     if (pending) return;
     setSource(local && target === 'examples' && currentSet.current === initialSet.current ? 'repository' : target);
@@ -306,7 +307,6 @@ export function App() {
   const historyScope = ({ scope, local }: HistoryEntry) => scope ?? (local === CHANGED ? t(language, 'ui.app.historyChanged') : local);
   // Built-in samples are named in the view's language; the user's sets keep their own names.
   const displayName = awaitingFeature ? t(language, 'ui.app.localWorkTree') : sample ? sampleName(set.name, language) : set.name;
-  const emptyRepository = localSource === 'repository' && disk && !awaitingFeature && set.artifacts.length === 0;
   const showSources = tab === 'sources';
   const keepProvider = tab === 'analyze' && isProvider(source) && capture?.source === source;
   const version = assessment ? t(language, 'ui.app.versions', { engine: assessment.engineVersion, rubric: assessment.rubricVersion }) : t(language, 'ui.app.heuristic');

@@ -98,11 +98,6 @@
 .planning pre { max-height: 45vh; overflow: auto; font-size: .85rem }
 .planning button[aria-pressed=true] { outline: 2px solid currentColor }
 
-.source-import { min-width: 0 }
-.source-import-chevron { margin-inline-start: auto }
-.source-import-options { margin-top: .35rem; padding: .5rem; border: 1px solid var(--line); border-radius: .4rem; background: white }
-.source-import-options > div + div { margin-top: .45rem }
-.source-import-options p { margin: .25rem 0 0 }
 
 .lifecycle-snapshot { margin-block: .6rem; padding: .6rem; border: 1px solid var(--line); border-radius: .45rem }
 .lifecycle-snapshot summary { font-weight: 600; cursor: pointer }

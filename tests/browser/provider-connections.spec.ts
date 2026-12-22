@@ -70,6 +70,11 @@ for (const language of ['en', 'es'] as const) {
       await expect(evidence).toContainText('github-projects');
       await expect(evidence).toContainText(fixture.revision.value);
       await expect(page.locator('.capture-workspace h1')).toBeFocused();
+      await page.getByRole('button', { name: es ? 'Cambiar fuente…' : 'Change source…' }).click();
+      await expect(page.getByText(/fixture-viewer/)).toBeVisible();
+      await page.getByRole('button', { name: es ? 'Actualizar y abrir en Analizar' : 'Refresh and open in Analyze' }).click();
+      await expect(evidence).toContainText(fixture.revision.value);
+      expect(calls.filter(call => call === 'connect')).toHaveLength(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally {
       releaseRead();

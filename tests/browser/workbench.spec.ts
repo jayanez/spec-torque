@@ -48,11 +48,13 @@ for (const es of [false, true]) {
     await expect(editor).toHaveValue(new RegExp(obligation));
     await expect(editor).toHaveValue(/NEEDS CLARIFICATION/);
 
+    await chooseWorkbenchSource(page, 'repository');
     const load = page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace' });
     let confirmed = false;
     page.once('dialog', async dialog => { confirmed = dialog.type() === 'confirm'; await dialog.dismiss(); });
     await load.click();
     await expect.poll(() => confirmed).toBe(true);
+    await analyze.click();
     await expect(editor).toHaveValue(new RegExp(obligation));
 
     const download = page.waitForEvent('download');
@@ -72,6 +74,7 @@ for (const es of [false, true]) {
     await mkdir(other, { recursive: true });
     const otherSource = es ? 'FR-009: El sistema DEBE ser rápido.\n' : 'FR-009: The system MUST be fast.\n';
     await writeFile(join(other, 'spec.md'), otherSource);
+    await chooseWorkbenchSource(page, 'repository');
     page.once('dialog', dialog => dialog.accept());
     await load.click();
     const scope = page.getByRole('combobox', { name: es ? 'Conjunto de documentos' : 'Artifact set' });
@@ -694,7 +697,7 @@ test('the language toggle names the other language in the current one', async ({
 
 test('an error banner follows a language switch, and server text stays verbatim', async ({ page, workspace }) => {
   await page.goto(workspace.url);
-  await expect(page.getByText('Local workspace connected')).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'This repository has no specifications yet' })).toBeVisible();
   // An error the interface raises is re-rendered in the new language, both ways.
   await page.locator('input[type=file][accept=".md"]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
   const alert = page.getByRole('alert');
@@ -1149,6 +1152,7 @@ test('a preselected feature removed from disk is reported once, and Reload reads
     await rm(join(workspace.root, 'specs/002-second'), { recursive: true });
     await page.goto(url);
     await expect(page.getByRole('alert')).toContainText('specs/002-second is no longer in this work tree');
+    await chooseWorkbenchSource(page, 'repository');
     await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
     await expect(page.getByTitle('specs/001-first/spec.md')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -1165,6 +1169,7 @@ test('a failed read of the preselected feature keeps the preselection for Reload
       : reads === 2 ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Temporary failure.' }) }) : route.continue());
     await page.goto(url);
     await expect(page.getByRole('alert')).toContainText('not reachable');
+    await chooseWorkbenchSource(page, 'repository');
     const reload = page.getByRole('button', { name: 'Reload local workspace', exact: true });
     await reload.click();
     await expect(page.getByRole('alert')).toContainText('Temporary failure.');
@@ -1280,7 +1285,7 @@ for (const es of [false, true]) {
   });
 }
 
-test('a large work tree without features to choose keeps the sample instead of an empty state that cannot be left', async ({ page, workspace }) => {
+test('an indexed repository without reviewable documents offers starting actions', async ({ page, workspace }) => {
   await mkdir(join(workspace.root, 'notes'), { recursive: true });
   for (let i = 1; i <= 501; i++) await writeFile(join(workspace.root, 'notes', `note-${i}.md`), `# Note ${i}\n\nThe system MUST record note ${i}.\n`);
   const indexed = page.waitForResponse('**/api/features');
@@ -1288,7 +1293,8 @@ test('a large work tree without features to choose keeps the sample instead of a
   await indexed;
   await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toHaveCount(0);
   await expect(emptyState(page)).toHaveCount(0);
-  await expect(overviewRegion(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This repository has no specifications yet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open an example' })).toBeVisible();
 });
 
 test('a large work tree opens its preselected feature on connect, not the empty state', async ({ page, workspace }) => {
@@ -1330,10 +1336,13 @@ test('an edit made before a large work tree is indexed is kept, with no empty st
   await editor.press('End');
   await editor.pressSequentially(' edited');
   release();
-  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
   await expect(editor).toHaveValue(/ edited/);
   await expect(emptyState(page)).toHaveCount(0);
   await expect(overviewRegion(page)).toBeVisible();
+  await chooseWorkbenchSource(page, 'repository');
+  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Analyze' }).click();
+  await expect(editor).toHaveValue(/ edited/);
 });
 
 test('a large work tree recovers its preselected feature on Reload after a transient read failure', async ({ page, workspace }) => {
@@ -1345,6 +1354,7 @@ test('a large work tree recovers its preselected feature on Reload after a trans
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(emptyState(page)).toBeVisible();
     await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
+    await chooseWorkbenchSource(page, 'repository');
     await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
     await expect(page.getByTitle('specs/042-feature/spec.md')).toHaveAttribute('aria-pressed', 'true');
     await expect(overviewRegion(page)).toBeVisible();
@@ -1582,14 +1592,18 @@ for (const language of ['en', 'es'] as const) {
       const startup = page.waitForRequest('**/api/workspace');
       await page.goto(`${workspace.url}/?lang=${language}`);
       await startup;
+      await chooseWorkbenchSource(page, 'folder');
       await page.locator('input[webkitdirectory]').setInputFiles(dir);
       await expect(page.locator('html')).toHaveAttribute('data-import-reading', 'true');
+      const response = page.waitForResponse('**/api/workspace');
       releaseWorkspace();
+      await response;
       const picker = page.getByRole('combobox', { name: say('ui.source.feature') });
-      await expect(picker.or(page.getByTitle('specs/001-local/spec.md'))).toBeVisible();
+      await expect(page.locator('.sources-page')).toBeVisible();
       await page.evaluate(() => window.dispatchEvent(new Event('finish-folder-read')));
       await expect(page.getByRole('textbox', { name: say('ui.app.editor') })).toHaveValue(imported);
       await expect(page.getByTitle('specs/001-local/spec.md')).toHaveCount(0);
+      await chooseWorkbenchSource(page, 'repository');
       await expect(picker).toBeVisible();
       await expect(page.getByRole('alert')).toHaveCount(0);
     } finally { releaseWorkspace(); }
