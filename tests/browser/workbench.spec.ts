@@ -14,6 +14,13 @@ import { t } from '../../src/core/i18n.js';
 
 import { test } from './workspace-fixture.js';
 
+async function chooseWorkbenchSource(page: Page, source: string) {
+  const sources = page.locator('.sources-page');
+  if (!(await sources.isVisible())) await page.getByRole('navigation').first()
+    .getByRole('button', { name: /^(Sources|Fuentes)$/ }).click();
+  await sources.locator(`[data-source-option="${source}"]`).click();
+}
+
 for (const es of [false, true]) {
   test(`${es ? 'ES' : 'EN'} retains guided authoring across views and protects the generated draft`, async ({ page, workspace }) => {
     await page.goto(workspace.url);
@@ -289,22 +296,19 @@ test('connection failure preserves drafts and empty workspace remains unknown', 
   const indexed = page.waitForResponse('**/api/features');
   await page.goto(workspace.url);
   await indexed;
-  // An empty work tree keeps the sample on connect; a sample cannot be saved as new files.
-  await expect(page.getByText('Local workspace connected')).toBeAttached();
-  await expect(page.getByTitle('specs/booking/spec.md')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Save as new files' })).toHaveCount(0);
-  expect(reads).toEqual([]);
-  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('');
-  await expect(page.getByText('0/10 dimensions assessed', { exact: true })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Spec source', exact: true }).selectOption('draft');
+  await expect(page.getByRole('heading', { name: 'This repository has no specifications yet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open an example' })).toBeVisible();
+  await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
+  expect(reads).toHaveLength(1);
+  await chooseWorkbenchSource(page, 'draft');
   const source = 'FR-001: The system MUST be fast.';
   await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill(source);
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.route('**/api/workspace', route => route.abort('failed'));
-  await page.getByRole('combobox', { name: 'Spec source', exact: true }).selectOption('repository');
+  await chooseWorkbenchSource(page, 'repository');
   await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Analyze' }).click();
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
 });
 
@@ -354,7 +358,7 @@ test('pending application excludes repeated writes and workspace mutations', asy
 
 test('late provider response cannot replace the newly selected document', async ({ page, workspace }) => {
   await page.goto(workspace.url);
-  await page.getByRole('combobox', { name: 'Spec source', exact: true }).selectOption('draft');
+  await chooseWorkbenchSource(page, 'draft');
   await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill('FR-001: The system MUST be fast.');
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
@@ -368,7 +372,7 @@ test('late provider response cannot replace the newly selected document', async 
     await route.fulfill({ json: { id: 'late', path: 'spec.md', line: 1, original: 'FR-001: The system MUST be fast.', replacement: 'LATE RESPONSE', baseHash: '0'.repeat(64), reason: 'test', source: 'provider' } });
   });
   await page.getByRole('button', { name: 'Request proposal', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Spec source', exact: true }).selectOption('draft');
+  await chooseWorkbenchSource(page, 'draft');
   const next = 'FR-009: The service MUST be scalable.';
   await page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true }).fill(next);
   page.once('dialog', dialog => dialog.accept());
@@ -598,7 +602,7 @@ test('pasted text written before the workbench connects is not replaced', async 
   const reads: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/workspace')) reads.push(request.url()); });
   await page.goto(workspace.url);
-  await page.getByRole('combobox', { name: 'Spec source', exact: true }).selectOption('draft');
+  await chooseWorkbenchSource(page, 'draft');
   const draft = page.getByRole('textbox', { name: 'Paste the text you want to review', exact: true });
   await draft.fill('FR-901: My pasted draft MUST stay.');
   const indexed = page.waitForResponse('**/api/features');
@@ -1082,6 +1086,9 @@ test('the Source text heading shows a focus outline after an accepted change', a
 
 test('a sample is named in the view language, and its first edit compares with the unedited sample', async ({ page, workspace }) => {
   await page.goto(workspace.url);
+  await expect(page.getByRole('heading', { name: 'This repository has no specifications yet' })).toBeVisible();
+  await chooseWorkbenchSource(page, 'examples');
+  await page.getByRole('button', { name: 'Spec + plan + tasks', exact: true }).click();
   await expect(page.locator('.workspace-name strong')).toHaveText('Booking · artifact set');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(page.locator('.workspace-name strong')).toHaveText('Reservas · conjunto de documentos');
@@ -1350,7 +1357,7 @@ test('pasted text replaces the large work tree empty state and is analyzed', asy
   await page.goto(workspace.url);
   await expect(emptyState(page)).toBeVisible();
   await expect(page.locator('.detail-panel .panel-header .pill')).toHaveText('Workspace');
-  await page.getByRole('combobox', { name: 'Spec source', exact: true }).selectOption('draft');
+  await chooseWorkbenchSource(page, 'draft');
   await page.getByRole('textbox', { name: 'Paste the text you want to review' }).fill('The system MUST be fast.\n');
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await expect(overviewRegion(page)).toBeVisible();
@@ -1689,10 +1696,9 @@ for (const es of [false, true]) {
       await mkdir(join(dir, path, '..'), { recursive: true });
       await writeFile(join(dir, path), content);
     }
-    await page.getByRole('combobox', { name: t(es ? 'es' : 'en', 'lifecycle.connection.source'), exact: true }).selectOption('files');
-    await page.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importMenu'), exact: true }).click();
+    await chooseWorkbenchSource(page, 'folder');
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importFolder'), exact: true }).click();
+    await page.locator('.sources-detail').getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importFolder'), exact: true }).click();
     await (await chooser).setFiles(dir);
     const section = page.locator('.planning');
     await section.locator('summary').click();
@@ -1727,45 +1733,20 @@ for (const es of [false, true]) {
     await writeFile(file, source);
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-    const panel = page.locator('.source-bar');
-    const selector = panel.getByRole('combobox', { name: say('lifecycle.connection.source'), exact: true });
-    const reload = panel.getByRole('button', { name: say('ui.source.reload'), exact: true });
-    await expect(reload).toBeVisible();
-    await expect(reload.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-
-    await selector.selectOption('files');
-    const imports = panel.getByRole('button', { name: say('ui.source.importMenu'), exact: true });
-    const options = panel.locator('#source-import-options');
-    const files = options.getByRole('button', { name: say('ui.source.import'), exact: true });
-    const folder = options.getByRole('button', { name: say('ui.source.importFolder'), exact: true });
-    await expect(imports).toBeVisible();
-    await expect(imports.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-    await expect(imports).toHaveAttribute('aria-expanded', 'false');
-    await imports.focus();
-    await page.keyboard.press('Enter');
-    await expect(options.getByRole('button')).toHaveCount(2);
-    await expect(options.locator('button svg[aria-hidden="true"]')).toHaveCount(2);
-    await expect(folder).toHaveAccessibleDescription(say('ui.source.importFolderHint'));
-    await expect(files).toHaveAccessibleDescription(say('ui.source.importFilesHint'));
-    await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
-    await expect(folder).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(imports).toBeFocused();
-    await expect(options).toBeHidden();
-
-    await imports.click();
+    await chooseWorkbenchSource(page, 'files');
+    const panel = page.locator('.sources-detail');
     const chooser = page.waitForEvent('filechooser');
-    await files.click();
+    await panel.getByRole('button', { name: say('ui.source.import'), exact: true }).press('Enter');
     await (await chooser).setFiles(file);
-    await expect(options).toBeHidden();
     const editor = page.getByRole('textbox', { name: say('ui.app.editor') });
     await expect(editor).toHaveValue(source);
 
-    await selector.selectOption('draft');
+    await chooseWorkbenchSource(page, 'draft');
     const draftText = es ? 'RF-001: El sistema DEBE reservar una plaza.' : 'FR-001: The system MUST reserve a seat.';
     await panel.getByRole('textbox', { name: say('ui.source.specText') }).fill(draftText);
     await panel.getByRole('button', { name: say('ui.source.analyzeText') }).click();
     await expect(editor).toHaveValue(draftText);
+    await chooseWorkbenchSource(page, 'draft');
     await expect(panel.getByRole('textbox', { name: say('ui.source.specText') })).toHaveValue('');
     expect((await new AxeBuilder({ page }).include('.source-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   });
@@ -1776,18 +1757,19 @@ test('Lifecycle snapshot cites original fields locally and preserves an unknown 
   await page.waitForLoadState('networkidle');
   const requests: string[] = [];
   page.on('request', request => requests.push(request.method()));
-  await page.getByRole('combobox', { name: 'Fuente de specs', exact: true }).selectOption('snapshot');
+  await chooseWorkbenchSource(page, 'snapshot');
   const panel = page.locator('.lifecycle-snapshot');
   await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/jira-cloud-es.json');
   await expect(panel.getByRole('status')).toHaveText('Snapshot cargado');
-  await expect(panel.locator('pre')).toContainText('cobertura parcial');
-  await expect(panel.locator('pre')).not.toContainText('60 minutos');
+  await expect(panel.locator('main pre')).toContainText('cobertura parcial');
+  await expect(panel.locator('main pre')).not.toContainText('60 minutos');
   await panel.getByRole('combobox', { name: /^Elemento/ }).selectOption('10042');
-  await expect(panel.locator('pre')).toContainText('customfield_10032');
-  await expect(panel.locator('pre')).toContainText('NO DEBE cobrar');
+  await expect(panel.locator('.detail-panel pre')).toContainText('customfield_10032');
+  await expect(panel.locator('.detail-panel pre')).toContainText('NO DEBE cobrar');
   await panel.getByRole('combobox', { name: /^Elemento/ }).selectOption('10093');
-  await expect(panel.locator('pre')).toContainText('desconocida');
-  await expect(panel.locator('pre')).not.toContainText('NO DEBE cobrar');
+  await expect(panel.locator('.detail-panel pre')).toContainText('desconocida');
+  await expect(panel.locator('.detail-panel pre')).not.toContainText('NO DEBE cobrar');
+  await chooseWorkbenchSource(page, 'snapshot');
   await panel.getByLabel('Archivo de snapshot').setInputFiles({
     name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":"9.0"}'),
   });
@@ -1803,7 +1785,7 @@ test('Lifecycle guides the three CLI captures offline and escapes shell argument
   await page.waitForLoadState('networkidle');
   const requests: string[] = [];
   page.on('request', request => requests.push(request.url()));
-  await page.getByRole('combobox', { name: 'Fuente de specs', exact: true }).selectOption('snapshot');
+  await chooseWorkbenchSource(page, 'snapshot');
   const panel = page.locator('.lifecycle-snapshot');
   await panel.getByText('Preparar una captura del proveedor').press('Enter');
   await panel.getByLabel('Organización').fill('booking-lab');
@@ -1837,7 +1819,7 @@ test('Lifecycle guides the three CLI captures offline and escapes shell argument
 
 test('Lifecycle guide validates personal Project numbers and prepares an English capture', async ({ page, workspace }) => {
   await page.goto(workspace.url + '/?lang=en');
-  await page.getByRole('combobox', { name: 'Spec source', exact: true }).selectOption('snapshot');
+  await chooseWorkbenchSource(page, 'snapshot');
   const panel = page.locator('.lifecycle-snapshot');
   await panel.getByText('Prepare a provider capture').press('Enter');
   await panel.getByRole('combobox', { name: 'Provider', exact: true }).selectOption('github-projects');

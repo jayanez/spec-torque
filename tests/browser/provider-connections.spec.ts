@@ -8,7 +8,7 @@ for (const language of ['en', 'es'] as const) {
   test(`${language} selects a source, connects explicitly, reads and discards late results`, async ({ page, workspace: { url } }) => {
     const es = language === 'es';
     const calls: string[] = [];
-    let secondRead = false;
+    let readCount = 0;
     let releaseRead!: () => void;
     const waitForSwitch = new Promise<void>(resolve => { releaseRead = resolve; });
     const fixture = JSON.parse(await readFile(`fixtures/lifecycle/github-projects-${language}.json`, 'utf8'));
@@ -26,46 +26,51 @@ for (const language of ['en', 'es'] as const) {
         }
         expect(route.request().postDataJSON()).toEqual({ connectionId });
         if (path === 'read') {
-          if (secondRead) await waitForSwitch;
-          secondRead = true;
+          readCount++;
+          if (readCount === 1) return route.fulfill({ json: { connectionId, snapshot: { ...fixture, items: [] } } });
+          if (readCount === 2) await waitForSwitch;
           return route.fulfill({ json: { connectionId, snapshot: fixture } });
         }
         return route.fulfill({ json: { disconnected: true } });
       });
       await page.goto(url + '?lang=' + language);
-      const selector = page.getByRole('combobox', { name: es ? 'Fuente de specs' : 'Spec source', exact: true });
-      await expect(selector).toHaveValue('repository');
-      await selector.selectOption('github-projects');
+      await page.getByRole('button', { name: es ? 'Fuentes' : 'Sources', exact: true }).click();
+      const choose = (id: string) => page.locator(`[data-source-option="${id}"]`).click();
+      await choose('github-projects');
       await expect(page.getByRole('heading', { name: 'GitHub Projects' })).toBeVisible();
       expect(calls).toEqual([]);
 
-      await page.getByLabel(es ? 'Propietario del proyecto personal' : 'Personal Project owner').fill('sample-owner');
-      await page.getByLabel(es ? 'Número del proyecto personal' : 'Personal Project number').fill('7');
-      const token = page.getByLabel(es ? 'Token de acceso' : 'Access token', { exact: true });
-      await token.fill('fixture-only-test-secret');
-      await token.press('Enter');
-      await expect(page.getByText(/fixture-viewer/)).toBeVisible();
-      await expect(token).toHaveValue('');
-      expect(calls).toEqual(['connect']);
-
-      await page.getByRole('button', { name: es ? 'Leer elementos' : 'Read items' }).click();
-      const evidence = page.locator('.provider-connection pre');
-      await expect(evidence).toContainText('github-projects');
-      await expect(evidence).toContainText(fixture.revision.value);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await page.getByRole('button', { name: es ? 'Actualizar elementos' : 'Refresh items' }).click();
+      const connect = async () => {
+        await page.getByLabel(es ? 'Propietario del proyecto personal' : 'Personal Project owner').fill('sample-owner');
+        await page.getByLabel(es ? 'Número del proyecto personal' : 'Personal Project number').fill('7');
+        const token = page.getByLabel(es ? 'Token de acceso' : 'Access token', { exact: true });
+        await token.fill('fixture-only-test-secret');
+        await token.press('Enter');
+        await expect(page.getByText(/fixture-viewer/)).toBeVisible();
+        await expect(token).toHaveValue('');
+      };
+      const read = page.getByRole('button', { name: es ? 'Leer y abrir en Analizar' : 'Read and open in Analyze' });
+      await connect();
+      await read.click();
+      await expect(page.getByText(es ? /no contiene elementos visibles/ : /contains no visible items/)).toBeVisible();
+      await expect(page.locator('.sources-page')).toBeVisible();
+      await read.click();
       await expect.poll(() => calls).toEqual(['connect', 'read', 'read']);
-      await selector.selectOption('jira-cloud');
+      await choose('jira-cloud');
       releaseRead();
       await expect.poll(() => calls).toEqual(['connect', 'read', 'read', 'disconnect']);
       await expect(page.getByRole('heading', { name: 'Jira Cloud' })).toBeVisible();
-      await expect(page.locator('.provider-connection pre')).toHaveCount(0);
-      await selector.selectOption('azure-devops');
+      await expect(page.locator('.capture-workspace')).toHaveCount(0);
+      await choose('azure-devops');
       await expect(page.getByLabel(es ? 'Ruta de área exacta' : 'Exact Area Path')).toBeVisible();
-      await selector.selectOption('repository');
-      await expect(page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace' })).toBeVisible();
-      await selector.selectOption('snapshot');
-      await expect(page.locator('details.lifecycle-snapshot')).toBeVisible();
+      await choose('github-projects');
+      await connect();
+      await read.click();
+      const evidence = page.locator('.capture-workspace main pre');
+      await expect(evidence).toContainText('github-projects');
+      await expect(evidence).toContainText(fixture.revision.value);
+      await expect(page.locator('.capture-workspace h1')).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally {
       releaseRead();
     }
@@ -79,18 +84,17 @@ test('the source selector groups the local reload and public GitHub search witho
     return route.fulfill({ json: { name: 'Imported fixture', artifacts: [] } });
   });
   await page.goto(url);
-  const bar = page.locator('.source-bar');
-  const selector = bar.getByRole('combobox', { name: 'Spec source', exact: true });
-  await expect(bar.getByRole('button', { name: 'Reload local workspace' })).toBeVisible();
-  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace' })).toHaveCount(0);
-  await selector.selectOption('public-github');
-  await expect(bar.getByRole('button', { name: 'Reload local workspace' })).toHaveCount(0);
+  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change source…', exact: true }).click();
+  const bar = page.locator('.sources-page');
+  await expect(bar.getByRole('heading', { name: 'Sources', exact: true })).toBeFocused();
+  await bar.locator('[data-source-option="public-github"]').click();
   const repository = bar.getByRole('textbox', { name: 'Public GitHub repository or folder' });
   await repository.fill('fixture-owner/fixture-repo');
   expect(calls).toEqual([]);
   await repository.press('Enter');
   await expect.poll(() => calls).toEqual(['fixture-owner/fixture-repo']);
-  await selector.selectOption('github-projects');
+  await bar.locator('[data-source-option="github-projects"]').click();
   await expect(repository).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'GitHub Projects' })).toBeVisible();
 });
@@ -126,8 +130,8 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
       return route.fulfill({ json: { disconnected: true } });
     });
     await page.goto(url);
-    const selector = page.getByRole('combobox', { name: 'Spec source', exact: true });
-    await selector.selectOption(provider);
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await page.locator(`[data-source-option="${provider}"]`).click();
     await page.getByLabel(azure ? 'Organization name' : 'Site name (before .atlassian.net)').fill(selected.tenant);
     await page.getByLabel('Project name or ID').fill(selected.project);
     await page.getByLabel('Item IDs, separated by commas').fill(selected.ids.join(', '));
@@ -147,11 +151,11 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     await token.fill(credential);
     await token.press('Enter');
     await expect(page.getByText(/fixture-reader/)).toBeVisible();
-    await page.getByRole('button', { name: 'Read items' }).press('Enter');
+    await page.getByRole('button', { name: 'Read and open in Analyze' }).press('Enter');
     await expect(page.getByRole('alert')).toContainText('session expired');
     await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
 
-    await selector.selectOption('snapshot');
+    await page.locator('[data-source-option="snapshot"]').click();
     await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles(`fixtures/lifecycle/${provider}-en.json`);
     await expect(page.locator('.lifecycle-snapshot pre')).toContainText('Imported observation');
     expect(external).toEqual([]);
