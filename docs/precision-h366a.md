@@ -161,3 +161,30 @@ reading H366 left open.
 candidate. Both gave 0 differences. The generator is not kept in the repository.
 
 **Not done.** The independent review of the exact head commit that AGENTS.md asks for before a merge.
+
+### Amendment H366a-2 (2026-12-22): replay on the updated head of #425
+
+**Status: recorded after every gate ran again.** It changes no rule, prediction or gate. H366a-1 stands as the record of the first run.
+
+#425 moved from `171901b` to `8bbc403` before it merged. Its Amendment H366-3 changes the engine sources: a recognized family behind a hyphen-joined namespace (`VPC-REQ-01`, `SRS-RF-01`) is recognized, and
+the reason text is reworded. As registered above, the replay runs again on that head: B366a is now `8bbc403ddaa7ee17f3bd9e91575892e60712f651` (engine 0.1.38), and the candidate is `e682fbf` (engine 0.1.39), the
+merge of that head into this branch. H366a's change to `src/core/analyze.ts` is the same; it takes the correction through `unrecognizedDefiningId`.
+
+**Changed in the harness, before this run.** The judge's reader treats a recognized family directly before the number as recognized, behind a namespace too; otherwise it would have reported the baseline's own
+correction as a violation. P2 now also judges the English text of the reason, which the first version did not. `tests/precision-h366a-sync.test.ts` pins both, with four new twins (a wrapped namespaced ID, alone
+and beside a wrapped `PERF-1`, EN/ES) and the changes the judge must reject. The 42 frozen twins are unchanged. `fixtures/golden/366a.json` is captured again; only the reason text differs.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | twins hold; **suite checks still pending**: on B366a the frozen twins read as before (14 fail, the seven target constructs) and, of the four new ones, the two with a wrapped `PERF-1` fail; all 46 pass on the candidate, with the H366, H366-3 and H217a twins and `npm run package:integrations`. `npm run check`: 1,308 tests, 1,251 pass, 56 skipped, 1 fails. `claude plugin test integrations/claude` (Claude Code 2.1.355): 26 of 28 |
+| 2. History | holds: 0 of 716 line predictions, 0 of 36 observations and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,227 scopes, 30 of 30 roots read, **0 violations** of J0, P1–P3 and P5, 0 invalid evidence; J0 checked in 387 scopes |
+
+**Power** is the same as in H366a-1: 4 scopes `supported` → `partial`, 2 with only the reason changed, 6 with a longer list; the same families of new IDs (eight `SC-`, three `TG-`, one `PERF-`); 3 totals lowered, none raised.
+The judge's reader and the engine again agree on 40,000 generated documents, now with namespaced IDs among them.
+
+**Correction to H366a-1: the two plugin test failures do not come from the container.** The Spanish-pane tests expect the severity `warning`, and since `35c3647` the pane renders `aviso`, so they fail on any machine.
+#418 corrects those tests. With #418 merged onto this candidate in a throwaway worktree, `claude plugin test` passes 30 of 30. That is early evidence, not the gate: `claude plugin test` cannot pass here until
+#418 is merged. The `npm run check` failure does belong to the container (the git date format above): the same command passes in CI on Linux, macOS and Windows for `8bbc403`.
+
+**Not done.** The suite checks on the owner's machine, and the independent review of the exact head commit.

@@ -2945,16 +2945,20 @@ mention. What the engine admits as a requirement line does not change, nor does 
 
 | Gate | Result |
 |---|---|
-| 1. Twins and checks | twins hold; suite checks pending: 42 twins (21 constructs, EN/ES): 14 fail on B366a (the seven targets) and all 42 pass on the candidate; the H366 and H217a twins and `package:integrations` pass. The same three unrelated tests as for H366 fail on B366a and on the candidate in the run's container (a git date format in `tests/directory-artifacts.test.ts`; two Spanish-pane tests of `claude plugin test`, 26/28), to be rerun on the owner's machine |
+| 1. Twins and checks | twins hold; suite checks pending: 42 twins (21 constructs, EN/ES): 14 fail on B366a (the seven targets) and all 42 pass on the candidate; the H366 and H217a twins and `package:integrations` pass. The same three unrelated tests as for H366 fail on B366a and on the candidate: a git date format in `tests/directory-artifacts.test.ts`, only in the run's container, and two Spanish-pane tests of `claude plugin test` (26/28) that expect a severity word the pane no longer uses and fail anywhere until #418 merges |
 | 2. History | holds: 0 of 716 line predictions, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
 | 3. Scopes | holds: 1,227 scopes (97 calibration and golden, 1,130 features of the 30 earlier roots), 0 violations of J0, P1–P3 and P5, 0 invalid evidence |
+
+**Replayed on the updated #425** ([Amendment H366a-2](precision-h366a.md)). #425 moved to `8bbc403`, where a recognized ID behind a namespace (`VPC-REQ-01`) is recognized and the reason text is reworded. Against that
+head, the candidate `e682fbf` gives the same results on gates 2 and 3 and the same power. The judge was updated for the namespace and now also judges the reason's text; four twins were added. With #418 merged onto
+the candidate in a throwaway worktree, `claude plugin test` passes 30 of 30.
 
 Power: C1.3 `supported` → `partial` in 4 scopes (the new golden set and 3 features of two earlier roots); only its reason changes in 2 more, and its list of IDs grows in 6; 3 totals lowered by 0.3, none
 raised; distinct totals 130 → 130, maximum 22.2 → 22.2. Twelve IDs are newly read, one per scope: eight `SC-`, three `TG-` and the `PERF-1` of the golden set. **The three public features that lose
 credit are all decided by a Spec Kit success criterion whose `MUST` is in a wrapped side note** (`SC-004: … (regression coverage …, which this feature MUST NOT modify)`), not by a requirement in a family such
 as `PERF-`. The earlier roots therefore show the rule is safe and rarely moves anything; they do not show how often it corrects a false credit.
 
-**Decision.** H366a lands after H366 and on the same condition: the suite checks of gate 1 (`npm run check`, `claude plugin test integrations/claude`) pass on the owner's machine before the merge, recorded as a
+**Decision.** H366a lands after #418 and H366, and on H366's condition: the suite checks of gate 1 (`npm run check`, `claude plugin test integrations/claude`) pass on the owner's machine before the merge, recorded as a
 dated amendment. Engine 0.1.39, rubric `epic-heuristic-2` unchanged. Limits recorded: a modal on an unindented (lazy) continuation, after a blank line or in a nested list item is not read, nor is an ID on a
 continuation line; success criteria, assumptions, risks and open decisions led by such an ID now also block when the modal is on a continuation, always towards `partial`. Whether success criteria belong among
 the units of C1.3 stays open, as H366 left it, and now decides every public move of both hypotheses except the `TG-` ones.
