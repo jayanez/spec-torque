@@ -1546,11 +1546,11 @@ test('a capture view opened in the last two minutes announces it once', async ({
   await openProvider(page, url, 'github-projects');
   await readGitHub(page);
   const status = page.locator('.capture-workspace main > p[role=status]');
-  await page.clock.runFor(1000);
+  await page.clock.runFor(1500);
   await expect(status).toContainText('less than two minutes');
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await page.getByRole('button', { name: 'Analyze', exact: true }).click();
-  await page.clock.runFor(1000);
+  await page.clock.runFor(1500);
   await expect(status).toHaveText('Snapshot loaded');
 });
 

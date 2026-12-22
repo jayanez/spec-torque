@@ -123,9 +123,9 @@ export function SnapshotEvidence({ snapshot, language, imported, paginationLimit
   const [soon, setSoon] = useState(false);
   useEffect(() => {
     if (!expiresAt) return;
-    // Once per session, however often this view opens.
+    // Once per session, however often this view opens. Not at once: a status that changes as it appears may go unread.
     if (announcedExpiry === expiresAt) return;
-    const warn = window.setTimeout(() => { announcedExpiry = expiresAt; setSoon(true); }, Math.max(0, Date.parse(expiresAt) - Date.now() - 120_000));
+    const warn = window.setTimeout(() => { announcedExpiry = expiresAt; setSoon(true); }, Math.max(1000, Date.parse(expiresAt) - Date.now() - 120_000));
     return () => { window.clearTimeout(warn); setSoon(false); };
   }, [expiresAt]);
   const provider = (providerNames as Record<string, string>)[snapshot.source.provider] ?? snapshot.source.provider;

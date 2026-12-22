@@ -1070,7 +1070,8 @@ test('the Spanish view shows no English interface text on any tab', async ({ pag
   await writeFeature(workspace.root, 'specs/002-second', 'FR-001: The second system MUST respond as needed.\n');
   const isEnglish = await englishChrome();
   await page.goto(workspace.url);
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).not.toHaveValue('');
+  // The sample fills the editor first: a click before the work tree replaces it would lose its finding.
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/The first system MUST be fast/);
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   const seen = new Set<string>();
   const collect = async () => { for (const text of await chromeTexts(page)) seen.add(text); };

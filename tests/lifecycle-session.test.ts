@@ -11,7 +11,7 @@ const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const accountId = '43eb1cf1-c610-497c-9441-e8b7132921a1';
 
 type Sessions = ReturnType<typeof lifecycleSessions>;
-interface Success { connectionId: string; account: string; expiresAt: string; projects: unknown; snapshot: SourceSnapshotV1; paginationLimited: boolean }
+interface Success { connectionId: string; account: string; accountId: string; expiresAt: string; projects: unknown; snapshot: SourceSnapshotV1; paginationLimited: boolean }
 
 /** Runs an operation that must succeed and returns its value. */
 async function ok(sessions: Sessions, path: string, body: unknown): Promise<Success> {
@@ -53,6 +53,7 @@ test('connect verifies the account, lists projects and reads no item', async t =
   const connected = await ok(sessions, 'connect', { ...azure, auth: 'pat' });
   assert.match(connected.connectionId, /^[a-f0-9]{64}$/);
   assert.equal(connected.account, 'Ada Reader');
+  assert.equal(connected.accountId, accountId);
   assert.deepEqual(connected.projects, { options: [{ id: 'Lab', name: 'Lab' }], limited: false });
   const remaining = Date.parse(connected.expiresAt) - before;
   assert.ok(remaining >= 30 * 60_000 && remaining < 31 * 60_000, String(remaining));
