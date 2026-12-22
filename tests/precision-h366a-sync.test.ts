@@ -33,6 +33,7 @@ for (const [name, requirements, tasks, status, code, params] of twins) {
 
 test('the judge reads a namespaced recognized ID as recognized, as the engine does', () => {
   for (const [text, want] of [['- VPC-REQ-01: a', undefined], ['- **SRS-RF-02:** a', undefined], ['- SPEC-12-FR-3.1: a', undefined], ['- FR-AUTH-001: a', 'FR-AUTH-001'], ['- REQ-A-R2-1: a', 'REQ-A-R2-1'],
+    ['- VPC-REQ-01-A-2: a', 'VPC-REQ-01-A-2'],
     ['- XREQ-1: a', 'XREQ-1']] as const) assert.equal(leadingUnrecognizedId(text), want, text);
 });
 

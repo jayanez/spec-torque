@@ -2930,7 +2930,10 @@ an FR, NFR or REQ mention admits an unrecognized-ID line, an RF or RNF mention d
 `PERF-1a:`, `PERF-1 -- text`, `PERF-1. text`, `*PERF-1*:`, `PERF-1—text` and a full-width colon neither define nor block. From the second review
 ([Amendment H366-3](precision-h366.md#amendment-h366-3-2026-12-22-second-review-namespaced-ids-and-reason)): a namespaced recognized ID (`VPC-REQ-01`, `SRS-RF-01`) no
 longer blocks, as R1 reads "family"; an uncited one still earns credit, a follow-up. The builder's `SC-00n` success criteria block, and so does Spanish `puede`, where
-English *can* is no modal. Gates 2 and 3 hold again on the corrected candidate, with the stricter judge.
+English *can* is no modal. Gates 2 and 3 hold again on the corrected candidate, with the stricter judge. The independent review of that delta
+([Amendment H366-4](precision-h366.md#amendment-h366-4-2026-12-22-independent-review-of-h366-3)) approved it. It reran gates 2 and 3 on `8bbc403` with the same results.
+Its nits are resolved: the reason ends "use one of those forms", the judge's tests catch nine mutations, and the uncited-credit limit covers any hyphen-joined prefix
+(`SEC-R-1`, `US-1-R-2`).
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
 
