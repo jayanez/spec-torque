@@ -24,8 +24,9 @@ Workbench at its loopback address. All provider steps take place in the browser.
    an item to see its captured fields, revision and coverage.
 6. The source card at the top of the left panel shows the scope, coverage,
    account and time left. **Refresh** takes a new observation. **Change** reopens
-   Sources, where you can disconnect or return to the previous review. Selecting
-   a different provider closes the prior connection.
+   Sources, where you can disconnect or return to the previous review. The
+   connection stays open while you visit other tabs, and the navigation bar says
+   so. It ends when you disconnect, open another source or 30 minutes pass.
 
 | Provider | You enter | You choose from lists | Credential |
 |---|---|---|---|

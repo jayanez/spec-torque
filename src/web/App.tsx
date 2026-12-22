@@ -47,6 +47,8 @@ export function App() {
   const activeSource = capture?.source ?? localSource;
   const [session, setSession] = useState<{ source: WorkbenchSource; expiresAt: string }>();
   const connectedSource = session?.source;
+  // The provider last connected. Its assistant stays, with the choices and the reason, when the session ends out of view.
+  const [visited, setVisited] = useState<WorkbenchSource>();
   const refreshCapture = useRef<(scope: object) => void>(undefined);
   const captureHeading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -174,8 +176,8 @@ export function App() {
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty, awaitingFeature, emptyRepository]);
-  // Sources opens where a connection is waiting: showing another source would end it.
-  function openSources(target = session?.source ?? activeSource) {
+  // Sources opens where the last connection is: showing another source would end it.
+  function openSources(target = visited === source ? source : activeSource) {
     if (pending) return;
     setSource(local && target === 'examples' && currentSet.current === initialSet.current ? 'repository' : target);
     setError(undefined);
@@ -315,13 +317,13 @@ export function App() {
   const showSources = tab === 'sources';
   // An open connection, with what was chosen for it, outlives a visit to another tab. It ends on Disconnect, on choosing
   // another source or when its time is up.
-  const keepProvider = isProvider(source) && (session?.source === source || tab === 'analyze' && capture?.source === source);
+  const keepProvider = isProvider(source) && (visited === source || tab === 'analyze' && capture?.source === source);
   const version = assessment ? t(language, 'ui.app.versions', { engine: assessment.engineVersion, rubric: assessment.rubricVersion }) : t(language, 'ui.app.heuristic');
   const incomplete = t(language, 'ui.app.incomplete');
   const findingCount = (count: number) => t(language, 'ui.common.findings', { count });
   return <div className="app">
     <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={capture ? sourceName(language, activeSource) : displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{capture ? sourceName(language, activeSource) : displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
-    <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['sources', 'lifecycle.connection.sources'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <button disabled={pending && (id === 'build' || id === 'sources')} key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => { if (id === 'sources') openSources(); else if (id === 'analyze' && tab === 'sources') returnToAnalysis(); else setTab(id); }}>{t(language, key)}</button>)}<span className="version">{version}</span></nav>
+    <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['sources', 'lifecycle.connection.sources'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <button disabled={pending && (id === 'build' || id === 'sources')} key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => { if (id === 'sources') openSources(); else if (id === 'analyze' && tab === 'sources') returnToAnalysis(); else setTab(id); }}>{t(language, key)}</button>)}{connectedSource && !showSources && <span className="source-badge">{sourceName(language, connectedSource)} · {t(language, 'lifecycle.connection.connectedBadge')}</span>}<span className="version">{version}</span></nav>
     {error && <div className="notice error" role="alert">{errorText(language, error)}<button onClick={() => setError(undefined)}>{t(language, 'ui.app.dismiss')}</button></div>}
     <p className="sr-only" role="status">{emptyRepository ? t(language, 'lifecycle.connection.emptyRepository') : assessment || awaitingFeature ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} feature={disk ? feature : null} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
@@ -331,7 +333,10 @@ export function App() {
       local={local} providersEnabled={local && canConnectProviders()} pending={pending}>
       {isProvider(source) && <ProviderConnection key={source} provider={source} language={language} active={showSources}
         hasCapture={capture?.source === source} onRead={openCapture}
-        onConnected={expiresAt => setSession(now => expiresAt ? { source, expiresAt } : now?.source === source ? undefined : now)}
+        onConnected={expiresAt => {
+          if (expiresAt) setVisited(source);
+          setSession(now => expiresAt ? { source, expiresAt } : now?.source === source ? undefined : now);
+        }}
         onRefresher={refresh => { refreshCapture.current = refresh; }} onAttention={() => openSources()}/>}
       {source === localSource && capture && <button onClick={() => { setCapture(undefined); returnToAnalysis(); }}>
         {t(language, 'lifecycle.connection.resumePrevious')}

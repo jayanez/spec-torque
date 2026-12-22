@@ -415,15 +415,17 @@ test('names and details are shortened for display and identifiers are not', asyn
   const exact = 'e'.repeat(200);
   const azure = harness(t, { ...azureRoutes,
     'https://dev.azure.com/sandbox/_apis/connectionData': { authenticatedUser: { id: otherGuid, providerDisplayName: long } },
-    'https://dev.azure.com/sandbox/_apis/projects': { value: [{ id: guid, name: long }, { id: otherGuid, name: exact }] },
+    'https://dev.azure.com/sandbox/_apis/projects': { value: [{ id: guid, name: 'Lab' }] },
     [areasUrl]: { name: long } });
   const connected = await azure.run('connect', credentials.azure);
   assert.equal(connected.status, 200);
   assert.equal(connected.value.account, short);
-  assert.deepEqual(connected.value.projects, { limited: false, options: [{ id: exact, name: exact }, { id: long, name: short }] });
   const { connectionId } = connected.value;
   assert.deepEqual((await azure.run('discover', { connectionId, kind: 'areas', project: 'Lab' })).value,
     { connectionId, limited: false, options: [{ id: long, name: short }] });
+  // Exactly the limit is not cut.
+  azure.routes[areasUrl] = { name: exact };
+  assert.deepEqual((await azure.run('discover', { connectionId, kind: 'areas', project: 'Lab' })).value.options, [{ id: exact, name: exact }]);
 
   const jira = harness(t, { ...jiraRoutes, [site + '/rest/api/3/search/jql']: { issues: [{ key: 'LAB-1',
     fields: { summary: long, status: { name: long }, issuetype: { name: 'Story', subtask: false } } }] } });
@@ -572,7 +574,7 @@ test('a Jira token without access to the history reads the item without that pro
 });
 
 test('projects that cannot be offered mark the list as incomplete', async t => {
-  const azure = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/projects': { value: [{ id: guid, name: '100% Lab' }, { id: otherGuid, name: 'Shop' }] } });
+  const azure = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/projects': { value: [{ id: guid, name: '100% Lab' }, { id: guid, name: 'Zero\u200bwidth' }, { id: otherGuid, name: 'Shop' }] } });
   assert.deepEqual((await azure.run('connect', credentials.azure)).value.projects, { options: [{ id: 'Shop', name: 'Shop' }], limited: true });
   const github = harness(t, viewer([{ number: 7, title: 'Booking', closed: false }, null]));
   assert.equal((await github.run('connect', credentials.github)).value.projects.limited, true);

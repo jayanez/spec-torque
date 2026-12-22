@@ -221,11 +221,14 @@ export async function readLifecycleProvider(request: LifecycleReadRequest,
   return captureProvider(request, env, fetcher);
 }
 
+/** A project name or ID that can be placed in a provider address. */
+export const readableProject = (project: string) => Boolean(project.trim()) && project.length <= 100 && project !== '.' && project !== '..' &&
+  !/[\\/%\p{Cc}\p{Cf}]/u.test(project);
+
 async function captureProvider(request: LifecycleReadRequest, env: NodeJS.ProcessEnv,
   fetcher: typeof fetch, expectedAzureActor?: string) {
   const jiraKey = /^[A-Z][A-Z0-9_]{0,63}-[1-9][0-9]{0,14}$/;
-  if (!webLabel.safeParse(request.tenant).success || !request.project.trim() || request.project.length > 100 ||
-      request.project === '.' || request.project === '..' || /[\\/%\p{Cc}\p{Cf}]/u.test(request.project) ||
+  if (!webLabel.safeParse(request.tenant).success || !readableProject(request.project) ||
       !request.ids.length || request.ids.length > 500 || new Set(request.ids).size !== request.ids.length ||
       request.ids.some(id => request.provider === 'azure-devops' ? !numericId.safeParse(id).success || Number(id) > 2147483647
         : !numericId.safeParse(id).success && !jiraKey.test(id))) {

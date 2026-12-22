@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { boundedJson } from './http.js';
-import { projectGuid, transport } from './lifecycle-read.js';
+import { projectGuid, readableProject, transport } from './lifecycle-read.js';
 import { query } from './lifecycle-github-read.js';
 
 /**
@@ -43,8 +43,8 @@ export async function azureAccount(get: Get, tenant: string): Promise<Account> {
 export async function azureProjects(get: Get, tenant: string): Promise<Discovery> {
   const page = z.object({ value: z.array(z.object({ id: projectGuid, name: label.min(1) })).max(1000) })
     .parse(await get(azureBase(tenant) + '/_apis/projects?$top=' + (listLimit + 1) + '&api-version=7.1'));
-  // The reader does not accept these characters in an address: such a project cannot be read, and the list says it is incomplete.
-  const readable = page.value.filter(project => !/[\\/%]/.test(project.name));
+  // A project the reader does not accept is not offered, and the list says it is incomplete.
+  const readable = page.value.filter(project => readableProject(project.name));
   return list(readable.map(project => ({ id: project.name, name: project.name }))
     .sort((a, b) => a.name.localeCompare(b.name)), readable.length < page.value.length);
 }

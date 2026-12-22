@@ -452,8 +452,9 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
           {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited')}</p>}
         </fieldset>}
         {/* Also when the list could not be loaded: a person may know what to read. */}
-        {connection && scopeDone && !busy && <>
-          {!items && extra.length > 0 && <p className="fine">{extra.join(', ')} <button type="button" onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button></p>}
+        {connection && scopeDone && <fieldset disabled={busy}>
+          {incomplete && <p className="fine"><span role="status">{t(language, 'lifecycle.connection.selected', { count: selected.length })}{selected.length > 0 && ': ' + selected.join(', ')}</span>{' '}
+            <button type="button" disabled={!selected.length} onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button></p>}
           <details className="manual-ids">
             <summary>{t(language, 'lifecycle.connection.manualIds')}</summary>
             <div><label>{t(language, 'lifecycle.connection.ids')}
@@ -461,7 +462,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
                 onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addManual(); } }}/></label>
               <button type="button" disabled={!manual.trim()} onClick={addManual}>{t(language, 'lifecycle.connection.add')}</button></div>
           </details>
-        </>}
+        </fieldset>}
       </Step>}
 
       <Step index={github ? 3 : 4} title={t(language, 'lifecycle.connection.stepRead')} done={done}

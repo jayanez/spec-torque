@@ -1562,14 +1562,35 @@ for (const tab of ['Build a spec', 'History', 'Connect agents', 'Analyze']) {
     await chooseInAzure(page, url);
     await page.getByRole('button', { name: tab, exact: true }).click();
     await expect(page.locator('.sources-page')).toBeHidden();
+    // What a person cannot see, the navigation says: a credential is still in use.
+    const badge = page.locator('.main-tabs .source-badge');
+    await expect(badge).toHaveText('Azure Boards · Connected');
     await page.getByRole('button', { name: 'Sources', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
     await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
     expect(paths()).not.toContain('disconnect');
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect.poll(paths).toContain('disconnect');
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await expect(badge).toHaveCount(0);
   });
 }
+
+test('a session that ends while another tab is open keeps the choices and says so', async ({ page, workspace: { url } }) => {
+  await page.clock.install();
+  await lifecycle(page, 'azure-devops', ({ path }, count) => path === 'connect' && count === 1 ? connected('azure-devops', 5 * 60_000) : undefined);
+  await chooseInAzure(page, url);
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await page.clock.runFor(6 * 60_000);
+  await expect(page.locator('.main-tabs .source-badge')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Azure Boards' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('your choices are kept');
+  await authenticate(page, 'azure-devops');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+  await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+});
+
 
 test('items can be read by ID when their list does not load', async ({ page, workspace: { url } }) => {
   const { last } = await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? failure(403, 'provider-access-denied') : undefined);
@@ -1580,7 +1601,7 @@ test('items can be read by ID when their list does not load', async ({ page, wor
   await page.getByText('Add IDs manually').click();
   await page.getByLabel('Item IDs, separated by commas').fill('90, 91');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('90, 91')).toBeVisible();
+  await expect(page.locator('.connect-step').getByText('2 selected: 90, 91')).toBeVisible();
   await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
   await expect(page.locator('.capture-workspace')).toBeVisible();
   expect(last('read')!.scope).toEqual({ project: 'Lab', area: 'Lab', ids: ['90', '91'] });

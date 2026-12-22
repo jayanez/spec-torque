@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { credentials, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
+import { credentials, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
 import { readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
   azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraFields, jiraItems, jiraProjects,
@@ -11,8 +11,7 @@ import {
 const language = z.enum(['en', 'es']);
 const token = z.string().regex(/^[!-~]{8,8192}$/);
 // A project or area is placed in a provider URL path or query literal: no separators, escapes or control characters.
-const project = z.string().min(1).max(100).refine(value => value === value.trim() && value !== '.' && value !== '..' &&
-  !/[\\/%\p{Cc}\p{Cf}]/u.test(value));
+const project = z.string().refine(value => value === value.trim() && readableProject(value));
 const area = z.string().min(1).max(512).refine(value => !/[\p{Cc}\p{Cf}]/u.test(value));
 const ids = z.array(z.string().min(1).max(80)).min(1).max(500);
 const credential = z.discriminatedUnion('provider', [

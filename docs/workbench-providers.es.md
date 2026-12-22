@@ -26,7 +26,9 @@ en el navegador.
 6. La tarjeta de fuente, arriba en el panel izquierdo, muestra el ámbito, la
    cobertura, la cuenta y el tiempo restante. **Actualizar** toma una nueva
    captura. **Cambiar** vuelve a Fuentes, donde puedes desconectar o retomar la
-   revisión anterior. Elegir otro proveedor cierra la conexión previa.
+   revisión anterior. La conexión sigue abierta mientras visitas otras
+   pestañas, y la barra de navegación lo indica. Termina al desconectar, al abrir
+   otra fuente o al pasar 30 minutos.
 
 | Proveedor | Escribes | Eliges en listas | Credencial |
 |---|---|---|---|
