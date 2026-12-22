@@ -1,12 +1,12 @@
 import { byCodePoint, contentHash, inFeatureScope, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { decisionMatcher, type DecisionMatcher } from './decisions.js';
-import { afterMarkup, definedId, definingId, idFamilies, isSpanishId, requirementId, spanishDefinition, spanishFamilies, unrecognizedDefiningId } from './line-start.js';
+import { afterMarkup, criterionDefiningId, criterionId, definedId, definingId, idFamilies, isSpanishId, requirementId, spanishDefinition, spanishFamilies, unrecognizedDefiningId } from './line-start.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation, practiceSignals } from './linear-match.js';
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.38';
+export const ENGINE_VERSION = '0.1.40';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -125,18 +125,47 @@ function definitionsOf(lines: Line[]): Map<string, Line[]> {
   }
   return definitions;
 }
+const indentedContinuation = (line: Line | undefined) => Boolean(line?.continuation && /^\s/.test(line.text));
+/** H366a (#366): the line at `index` and the indented continuations directly after it, as one line of text. */
+function unitText(lines: Line[], index: number): string {
+  let end = index + 1;
+  while (indentedContinuation(lines[end])) end++;
+  return lines.slice(index, end).map(l => l.text.trim()).join(' ');
+}
 /**
  * H366 (#366): the unrecognized requirement IDs per feature: on the lines `definitionsOf` reads (an unindented continuation too, one
  * requirement per line), an ID-shaped token outside the recognized families in the defining position. Unique, sorted by code point.
+ * H366a: the line counts too when its only modal is on an indented continuation, as in a hard-wrapped requirement. This decides
+ * C1.3 alone: `admitted` and `requirement` stay per line.
  */
 function unrecognizedOf(lines: Line[]): Map<string, string[]> {
   const found = new Map<string, Set<string>>();
-  for (const line of lines) {
-    if (line.artifact.role !== 'spec' || !(line.admitted || line.heading) || (line.continuation && /^\s/.test(line.text))) continue;
+  for (const [index, line] of lines.entries()) {
+    if (line.artifact.role !== 'spec' || line.fenced || indentedContinuation(line)) continue;
     const id = unrecognizedDefiningId(line.text);
-    if (id) found.set(line.artifact.featureId, (found.get(line.artifact.featureId) ?? new Set()).add(id));
+    if (!id || !(line.admitted || line.heading || (line.scope === 'all' && hasNormativeModal(unitText(lines, index))))) continue;
+    found.set(line.artifact.featureId, (found.get(line.artifact.featureId) ?? new Set()).add(id));
   }
   return new Map([...found].map(([feature, ids]) => [feature, [...ids].sort(byCodePoint)]));
+}
+/**
+ * H429 (#429): the success criteria per feature that are requirements (`SC-<digits>` leading a line as above, with a normative modal
+ * in its unit) and that no tasks line of the feature cites. Unique, sorted by code point. Like the IDs above, they decide C1.3 alone:
+ * their citations are no references, so no finding, traceability entry or evidence comes from them.
+ */
+function uncitedCriteriaOf(lines: Line[]): Map<string, string[]> {
+  const uncited = new Map<string, Set<string>>();
+  for (const [index, line] of lines.entries()) {
+    if (line.artifact.role !== 'spec' || line.scope !== 'all' || line.fenced || indentedContinuation(line)) continue;
+    const id = criterionDefiningId(line.text);
+    if (!id || !hasNormativeModal(unitText(lines, index))) continue;
+    uncited.set(line.artifact.featureId, (uncited.get(line.artifact.featureId) ?? new Set()).add(id));
+  }
+  for (const line of lines) {
+    const criteria = line.artifact.role === 'tasks' ? uncited.get(line.artifact.featureId) : undefined;
+    if (criteria?.size) for (const { id } of citedIds(line.text, criterionId, criterionRange)) criteria.delete(id.toUpperCase());
+  }
+  return new Map([...uncited].filter(([, ids]) => ids.size).map(([feature, ids]) => [feature, [...ids].sort(byCodePoint)]));
 }
 /** In path (code-point) then line order: the first is the location an `I2.3.defined-outside-scope` finding names. */
 const byLocation = (a: OutsideDefinition, b: OutsideDefinition) => byCodePoint(a.path, b.path) || a.line - b.line;
@@ -161,15 +190,19 @@ export function selectFeature(set: ArtifactSet, feature: string | null): Artifac
 }
 // H173a (#173): the change report's range grammar (references.ts) over the analysis families, in any case, at word boundaries.
 const idRange = rangePattern(`(?:${idFamilies})-`, 'i', 'A-Za-z0-9_-');
+const criterionRange = rangePattern('SC-', 'i', 'A-Za-z0-9_-');
 /** At most this many IDs from all the ranges of one plan or tasks line (Amendment H173-2), so a line's citations stay linear in its length. */
 const RANGE_BUDGET = 200;
 /** An ID a plan or tasks line cites, at the index whose preceding text qualifies it. */
 interface Reference { id: string; index: number }
-/** The IDs a line cites: each expanded range stands for every ID it covers (H173a), in place of the IDs written inside it. */
-function citedIds(text: string): Reference[] {
-  const ranges = idRanges(text, idRange, RANGE_BUDGET).filter(range => range.covered.length);
+/**
+ * The IDs a line cites: each expanded range stands for every ID it covers (H173a), in place of the IDs written inside it.
+ * Requirement IDs, or (H429) the IDs `single` and `range` match, with a budget of their own.
+ */
+function citedIds(text: string, single: RegExp = requirementId, range: RegExp = idRange): Reference[] {
+  const ranges = idRanges(text, range, RANGE_BUDGET).filter(range => range.covered.length);
   const inRange = (index: number) => ranges.some(range => index >= range.index && index < range.end);
-  const direct = [...text.matchAll(requirementId)].filter(match => !inRange(match.index)).map(match => ({ id: match[0], index: match.index }));
+  const direct = [...text.matchAll(single)].filter(match => !inRange(match.index)).map(match => ({ id: match[0], index: match.index }));
   const expanded = ranges.flatMap(range => range.covered.map(id => ({ id, index: range.index })));
   return [...direct, ...expanded].sort((a, b) => a.index - b.index);
 }
@@ -292,10 +325,10 @@ function namesActor(line: Line): boolean {
 }
 
 /**
- * What the trace checks read: the defining positions per feature-qualified ID, every reference with its resolution, and (H366) the
- * unrecognized requirement IDs per feature.
+ * What the trace checks read: the defining positions per feature-qualified ID, every reference with its resolution, (H366) the
+ * unrecognized requirement IDs per feature and (H429) the success criteria with a normative modal that no task cites.
  */
-interface Trace { definitions: Map<string, Line[]>; resolutions: Resolution[]; unrecognized: Map<string, string[]> }
+interface Trace { definitions: Map<string, Line[]>; resolutions: Resolution[]; unrecognized: Map<string, string[]>; uncited: Map<string, string[]> }
 // H217a (#217): a task is a checkbox list item.
 const taskItem = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+\S/;
 /**
@@ -303,13 +336,14 @@ const taskItem = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+\S/;
  * its wrapped lines, outside fences) has a reference that resolves on one of its lines. C1.3: every requirement the specification
  * defines is named by a reference that resolves on a tasks line. A plan citation, a heading above a task and a sub-item below it
  * cover nothing; an unresolved or other-specification citation counts for neither. H366 (#366): a requirement with an unrecognized
- * ID cannot be reached, so C1.3 does not hold while one exists.
+ * ID cannot be reached, so C1.3 does not hold while one exists. H429 (#429): nor while a success criterion with a normative modal is
+ * cited by no task; criteria alone do not verify it, because at least one requirement must be defined.
  */
-function traceHolds(id: string, lines: Line[], { definitions, resolutions, unrecognized }: Trace): boolean {
+function traceHolds(id: string, lines: Line[], { definitions, resolutions, unrecognized, uncited }: Trace): boolean {
   const cited = resolutions.filter(r => r.resolved && r.line.artifact.role === 'tasks');
   if (id === 'C1.3') {
     const reached = new Set(cited.map(r => r.line.artifact.featureId + ':' + r.id));
-    return definitions.size > 0 && unrecognized.size === 0 && [...definitions.keys()].every(key => reached.has(key));
+    return definitions.size > 0 && unrecognized.size === 0 && uncited.size === 0 && [...definitions.keys()].every(key => reached.has(key));
   }
   const covered = new Set(cited.map(r => r.line.unit));
   const tasks = lines.filter(l => l.artifact.role === 'tasks' && !l.continuation && !l.fenced && taskItem.test(l.text));
@@ -382,8 +416,10 @@ function contextStated(lines: Line[]): boolean {
 /** The checks that raise a practice from `partial` to `supported`, by practice ID, over the lines of every active document. */
 const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard, 'C1.1': behaviorSpecified, 'C2.1': contextStated };
 
-/** A special practice's status and hits; `unrecognized` (H366, C1.3 only): the requirement IDs outside the recognized families. */
-interface Special { status: Status; hits: Line[]; unrecognized?: string[] }
+/** Why C1.3 cannot be verified, most fundamental first: the reason code and the IDs it names. */
+type Blocker = readonly ['reason.unrecognized-requirements' | 'reason.uncited-success-criteria', string[]];
+/** A special practice's status and hits; `blockers` (C1.3 only): the unrecognized requirement IDs (H366), then the uncited success criteria (H429). */
+interface Special { status: Status; hits: Line[]; blockers?: Blocker[] }
 function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>, trace: Trace): Special | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
   const ratio = (predicate: (l: Line) => boolean) => {
@@ -407,8 +443,10 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
   }
   if (['I2.3', 'C1.3', 'C2.3'].includes(id)) {
     const hits = lines.filter(l => references.get(l)?.length);
-    const unrecognized = id === 'C1.3' ? [...trace.unrecognized.values()].flat().sort(byCodePoint) : undefined;
-    return { status: !hits.length ? 'missing' : id !== 'I2.3' && traceHolds(id, lines, trace) ? 'supported' : 'partial', hits, unrecognized };
+    const named = (ids: Map<string, string[]>) => [...ids.values()].flat().sort(byCodePoint);
+    const blockers: Blocker[] | undefined = id === 'C1.3'
+      ? [['reason.unrecognized-requirements', named(trace.unrecognized)], ['reason.uncited-success-criteria', named(trace.uncited)]] : undefined;
+    return { status: !hits.length ? 'missing' : id !== 'I2.3' && traceHolds(id, lines, trace) ? 'supported' : 'partial', hits, blockers };
   }
   if (id === 'C1.2') {
     const hits = lines.filter(l => l.artifact.role !== 'spec' && !l.decision && !l.text.includes('[NEEDS CLARIFICATION:') && /architecture|component|technical|arquitectura|componente|técnico|^- \[[ x]\]/i.test(l.text));
@@ -445,7 +483,7 @@ export const FINDING_CODES = ['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 
   'I1.2.duplicate-identifier', 'I2.3.undefined-reference', 'I2.3.defined-outside-scope', 'I2.3.opposite-obligations'] as const satisfies readonly FindingCode[];
 /** Every practice reason code the engine can emit (98b, #98). */
 export const REASON_CODES = ['reason.not-applicable', 'reason.select-one-feature', 'reason.missing-roles', 'reason.check-satisfied',
-  'reason.signals-found', 'reason.no-evidence', 'reason.unrecognized-requirements'] as const satisfies readonly ReasonCode[];
+  'reason.signals-found', 'reason.no-evidence', 'reason.unrecognized-requirements', 'reason.uncited-success-criteria'] as const satisfies readonly ReasonCode[];
 /** The practice a finding code belongs to: its first two dot-separated parts (`I2.3.undefined-reference` → `I2.3`). */
 const practiceOf = (code: string) => code.split('.').slice(0, 2).join('.');
 /** Practices that compare companion documents of one feature. */
@@ -464,7 +502,7 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   const requirements = lines.filter(l => l.requirement);
   const references = referencesOf(lines);
   const definitions = definitionsOf(lines);
-  const trace: Trace = { definitions, resolutions: resolveReferences(lines, references, definitions), unrecognized: unrecognizedOf(lines) };
+  const trace: Trace = { definitions, resolutions: resolveReferences(lines, references, definitions), unrecognized: unrecognizedOf(lines), uncited: uncitedCriteriaOf(lines) };
   const roles = new Set(active.map(a => a.role));
   const multipleFeatures = new Set(active.filter(a => a.role === 'spec').map(a => a.featureId)).size > 1;
   const practices: PracticeResult[] = PRACTICES.map(def => {
@@ -503,9 +541,9 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);
     // The reason follows the hits, not the status: C1.2, for one, is `missing` with hits.
     const reasonCode = status === 'supported' ? 'reason.check-satisfied' : hits.length ? 'reason.signals-found' : 'reason.no-evidence';
-    // H366 (#366): a signal that cannot be verified because some requirement IDs are in no recognized family says which.
-    const unrecognized = reasonCode === 'reason.signals-found' ? special?.unrecognized ?? [] : [];
-    const why = unrecognized.length ? reasonOf('reason.unrecognized-requirements', { count: unrecognized.length, ids: unrecognized.slice(0, 5).join(', ') }) : reasonOf(reasonCode);
+    // H366 (#366), H429 (#429): a signal that cannot be verified because of some requirement IDs or success criteria says which.
+    const [blocker, ids] = (reasonCode === 'reason.signals-found' && special?.blockers?.find(([, named]) => named.length)) || [reasonCode, []];
+    const why = reasonOf(blocker, ids.length ? { count: ids.length, ids: ids.slice(0, 5).join(', ') } : {});
     return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), ...why };
   });
   const findings: Finding[] = [];

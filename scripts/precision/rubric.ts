@@ -55,8 +55,8 @@ export const SUPPORTABLE_0_1_32 = new Set([...SUPPORTABLE_0_1_31, 'C1.3', 'C2.3'
  */
 function asBefore(a: Assessment, lifted: readonly string[], supportable: ReadonlySet<string>): Assessment {
   if (a.rubricVersion !== RUBRIC_2) throw new Error(`The judges re-score epic-heuristic-2 here, not ${JSON.stringify(a.rubricVersion)}`);
-  // H366 (Amendment H366-3): a lifted C1.3 that is `partial` with the 0.1.38 reason read `reason.signals-found` before it too.
-  const practices = a.practices.map(p => lifted.includes(p.id) && (p.status === 'supported' || p.reasonCode === 'reason.unrecognized-requirements')
+  // H366 (Amendment H366-3), H429: a lifted C1.3 that is `partial` with the reason of 0.1.38 or 0.1.40 read `reason.signals-found` before it too.
+  const practices = a.practices.map(p => lifted.includes(p.id) && (p.status === 'supported' || p.reasonCode === 'reason.unrecognized-requirements' || p.reasonCode === 'reason.uncited-success-criteria')
     ? { ...p, status: 'partial' as const, reasonCode: 'reason.signals-found' as const, reasonParams: {}, reason: render('en', 'reason.signals-found') } : p);
   const applicable = practices.filter(p => p.status !== 'not_applicable');
   const dimensions = a.dimensions.map(d => {

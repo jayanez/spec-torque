@@ -15,9 +15,10 @@ const SMALL = 8 * 1024, LARGE = 32 * 1024, LIMIT = 8, FLOOR_MS = 5, ROUNDS = 5, 
 const fill = (unit: string, length: number) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
 const line = (unit: string) => (length: number) => `# Spec\n\n- ${fill(unit, length)}\n`;
 
-/** Fastest of five warm runs of `analyze` on each size, alternating the sizes: the test files run in parallel, so a slow run says little about growth. */
-async function fastestPair(small: string, large: string): Promise<[number, number, string?]> {
-  const sets = [small, large].map(text => ({ name: 'growth', artifacts: [classifyArtifact('specs/001-growth/spec.md', text)] }));
+/** Fastest of five warm runs of `analyze` on each size (a specification, or the tasks of `spec`), alternating the sizes: the test files run in parallel, so a slow run says little about growth. */
+async function fastestPair(small: string, large: string, spec?: string): Promise<[number, number, string?]> {
+  const sets = [small, large].map(text => ({ name: 'growth', artifacts: spec === undefined ? [classifyArtifact('specs/001-growth/spec.md', text)]
+    : [classifyArtifact('specs/001-growth/spec.md', spec), classifyArtifact('specs/001-growth/tasks.md', text)] }));
   const best = [Infinity, Infinity];
   // The small input runs alone first: if even that run is over the small threshold, the large input is not run in this attempt (a lost cubic evaluator takes about 40 s on it).
   const probeStart = performance.now();
@@ -44,10 +45,10 @@ async function fastestPair(small: string, large: string): Promise<[number, numbe
 }
 
 /** The failure of one shape, or undefined when it grows about linearly. */
-async function growthFailure(name: string, make: (length: number) => string, floored: string[]): Promise<string | undefined> {
+async function growthFailure(name: string, make: (length: number) => string, floored: string[], spec?: string): Promise<string | undefined> {
   const small = make(SMALL), large = make(LARGE), attempts: string[] = [];
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    const [fast, slow, aborted] = await fastestPair(small, large);
+    const [fast, slow, aborted] = await fastestPair(small, large, spec);
     if (aborted) {
       attempts.push(aborted);
       if (aborted.endsWith('[far over]')) break;
@@ -65,10 +66,10 @@ async function growthFailure(name: string, make: (length: number) => string, flo
 }
 
 /** Measures every shape and fails once with all the failures, so that one run shows which shapes grow. */
-async function assertLinear(t: TestContext, shapes: Record<string, (length: number) => string>) {
+async function assertLinear(t: TestContext, shapes: Record<string, (length: number) => string>, spec?: string) {
   const failures: string[] = [], floored: string[] = [];
   for (const [name, make] of Object.entries(shapes)) {
-    const failure = await growthFailure(name, make, floored);
+    const failure = await growthFailure(name, make, floored, spec);
     if (failure) failures.push(failure);
   }
   if (floored.length) t.diagnostic(`under the ${FLOOR_MS} ms floor at ${LARGE / 1024} KB, so the ratio was not judged: ${floored.join(', ')}`);
@@ -93,8 +94,17 @@ test('analyze grows linearly on generated documents of other shapes', { timeout:
     identifiers: length => Array.from({ length: length / 20 }, (_, i) => `- FR-${i}: MUST x`).join('\n'),
     references: length => '- FR-1: MUST x\n' + lines('- see FR-1\n')(length), table: length => '| a | b |\n|---|---|\n' + lines('| FR-1 | MUST x |\n')(length),
     stories: lines('As a user, I want x\n'), roles: lines('The developer MUST x\n'), tasks: lines('- [ ] T001 do FR-001\n'), carriageReturns: lines('- FR-1 MUST x\r'),
+    // H366a (#366): the modal of an unrecognized ID is read over its unit: one long unit, and many short ones.
+    wrappedUnit: length => '- PERF-1: x\n' + lines('  wrapped text\n')(length), wrappedUnits: lines('- PERF-1: x\n  wrapped\n  text\n'),
+    // H429 (#429): the same for success criteria, one long unit and many criteria.
+    criterionUnit: length => '- SC-1: x\n' + lines('  wrapped text\n')(length), criteria: length => Array.from({ length: length / 20 }, (_, i) => `- SC-${i}: MUST x`).join('\n'),
   };
   await assertLinear(t, shapes);
+  // H429 (#429): the citations of success criteria in a tasks document; the criterion is cited by none, so every line is read.
+  await assertLinear(t, {
+    criterionCitations: line('SC-2 '), criterionRanges: line('SC-3..SC-9, '), criterionRangeStarts: line('SC-3 to '), criterionDigits: length => `- SC-${'1'.repeat(length)}\n`,
+    criterionSpaces: length => `- SC-3${' '.repeat(length)}x\n`, criterionTasks: lines('- [ ] T001 do SC-3\n'),
+  }, '# Spec\n\n- FR-1: The system MUST log.\n- SC-1: It MUST take 1 s.\n');
   // Seeded random documents: lines of 1 to 6 words drawn from the vocabulary of the engine, so that the generated mix is repeatable.
   const words = ['MUST', 'SHALL', 'DEBE', 'and', 'y', ';', 'FR-001', 'NFR-2', 'T001', '- ', '## ', '| ', '```', '[NEEDS CLARIFICATION: x]', 'given', 'when', 'then', 'GIVEN', 'types:', 'test',
     'dependency', 'API', 'retry', 'the user', 'the system', 'within 5 seconds', 'privacy', 'x', '1', ':', '\r'];

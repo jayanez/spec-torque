@@ -2923,7 +2923,7 @@ REQ ID) is no requirement line and does not block; nor does a requirement line w
 defining position does not count, nor does one in a plan or tasks document; a Kiro decimal reference (`1.1`) is out of scope. A success criterion written with a modal and an
 `SC-` ID now keeps C1.3 `partial` until tasks can reach it under a recognized ID, which the reason says; whether success criteria belong among the units of C1.3 is left to
 a later decision. From the independent review ([Amendment H366-2](precision-h366.md#amendment-h366-2-2026-12-22-independent-review)): the false credit of #366 survives when the
-modal of an unrecognized requirement is on a hard-wrapped continuation line (the first line is not admitted, the continuation is not read), a follow-up; the rule also blocks on
+modal of an unrecognized requirement is on a hard-wrapped continuation line (the first line is not admitted, the continuation is not read), followed up by [H366a](#h366a-the-modal-of-a-requirement-with-an-unrecognized-identifier-is-read-over-its-whole-unit--gates-13-hold-engine-0139) below; the rule also blocks on
 admitted lines that are not requirements: open-decision lines (R1 reads `admitted`, not `requirement`), assumptions and risks with a modal word (`A-1: … may …`), standards names
 (`TLS-1.3: … MUST …`) and headings with no modal (`### US-1: Login story`), always towards `partial`, never towards credit, and the reason names them as IDs in no recognized form on requirement lines or headings;
 an FR, NFR or REQ mention admits an unrecognized-ID line, an RF or RNF mention does not (H171b admission, an EN/ES asymmetry); an ID's length is not capped, and `FR-2a:`,
@@ -2936,3 +2936,55 @@ Its nits are resolved: the reason ends "use one of those forms", the judge's tes
 (`SEC-R-1`, `US-1-R-2`).
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
+
+
+### H366a: the modal of a requirement with an unrecognized identifier is read over its whole unit — **gates 1–3 hold; engine 0.1.39**
+
+Tracking: [#366](https://github.com/jayanez/spec-torque/issues/366), follow-up to [H366](precision-h366.md) (finding S2 of its independent review). Pre-registered in
+[docs/precision-h366a.md](precision-h366a.md), frozen in `bca9d7b` against B366a = `171901b8365404aaa4ef360bdb8282825701a6fe` (the head of #425, engine 0.1.38), before the candidate.
+Candidate `c13f7b9` (engine 0.1.39): a line led by an unrecognized ID also counts for C1.3 when its only modal is on an indented continuation directly after it, so a hard-wrapped
+requirement (`PERF-1: Page load under 2s for the` / `  dashboard MUST hold at p95.`) blocks like the same requirement on one line. Only the modal is read over the unit, not an FR, NFR or REQ
+mention. What the engine admits as a requirement line does not change, nor does any finding, reference, evidence item, other practice, reason code or text.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds. Suite checks on the owner's machine ([Amendment H366a-6](precision-h366a.md#amendment-h366a-6-2026-12-22-gate-1-suite-checks-on-the-owners-machine)), on `553baa8`: `npm run check` 1,311 tests, 1,257 pass, 0 fail; `claude plugin test integrations/claude` 31/31 after `npm run package:claude`. In the run's container, recorded before (H366a-1): 42 twins (21 constructs, EN/ES): 14 fail on B366a (the seven targets) and all 42 pass on the candidate; the H366 and H217a twins and `package:integrations` pass. There, the same three unrelated tests as for H366 failed on B366a and on the candidate: a git date format in `tests/directory-artifacts.test.ts`, only in the run's container, and two Spanish-pane tests of `claude plugin test` (26/28) that expect a severity word the pane no longer uses, corrected by #418 |
+| 2. History | holds: 0 of 716 line predictions, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,227 scopes (97 calibration and golden, 1,130 features of the 30 earlier roots), 0 violations of J0, P1–P3 and P5, 0 invalid evidence |
+
+**Replayed on each later head of #425** ([Amendments H366a-2 and H366a-3](precision-h366a.md)): `8bbc403`, where a recognized ID behind a namespace (`VPC-REQ-01`) is recognized, `6fc2192` and `6a338a7`. The last candidate is
+`c9b28d5`. Gates 2 and 3 and the power are the same in all four runs. Four twins were added; the judge now also reads the namespace and judges the reason's text, the schema and rubric versions and `summary.notApplicable`.
+On the candidate merged with `develop` `2dea8a8`, which contains #418, `claude plugin test` passes 31 of 31. An independent review of `c704a1c` approved it with changes to the texts and records, all made (H366a-3). The branch now contains `develop` `5dff684`, with #425 merged and the same engine (H366a-4).
+
+Power: C1.3 `supported` → `partial` in 4 scopes (the new golden set and 3 features of two earlier roots); only its reason changes in 2 more, and its list of IDs grows in 6; 3 totals lowered by 0.3, none
+raised; distinct totals 130 → 130, maximum 22.2 → 22.2. Twelve IDs are newly read, one per scope: eight `SC-`, three `TG-` and the `PERF-1` of the golden set. **The three public features that lose
+credit are all decided by a Spec Kit success criterion whose `MUST` is in a wrapped side note** (`SC-004: … (regression coverage …, which this feature MUST NOT modify)`), not by a requirement in a family such
+as `PERF-`. The earlier roots therefore show that the rule moves only what it predicts, and rarely; they do not show how often it corrects a false credit, nor whether those three moves are right.
+
+**Decision.** H366a lands after #418 and H366, both now in `develop`, and on H366's condition: the suite checks of gate 1 (`npm run check`, `claude plugin test integrations/claude`) pass on the owner's machine before the merge, recorded as a
+dated amendment. They passed on `553baa8` (H366a-6). Engine 0.1.39, rubric `epic-heuristic-2` unchanged. Limits recorded: a modal on an unindented (lazy) continuation, a common way to wrap a paragraph, still leaves C1.3 `supported`; one after a blank line, in a nested list item or on an indented line that starts a block (`>=`, `<`, `|`, `2027.`) is not read, nor is an ID on a
+continuation line; success criteria, assumptions, risks, open decisions, user stories and standards names led by such an ID, and text in HTML comments, now also block when the modal is on an indented continuation, always towards `partial`. Whether success criteria belong among
+the units of C1.3 stays open, as H366 left it, and now decides every public move of both hypotheses except the `TG-` ones.
+
+### H429: a success criterion with a normative modal is a requirement that tasks must cite — **gates 1–3 hold; engine 0.1.40**
+
+Tracking: [#429](https://github.com/jayanez/spec-torque/issues/429), follow-up to [H366](precision-h366.md) and [H366a](precision-h366a.md), which left the question open. Pre-registered in
+[docs/precision-h429.md](precision-h429.md), frozen in `6d8f618` before the candidate `b7cd1f9`, against two baselines: `d4eafb3` (engine 0.1.39) and `081fa79` (engine 0.1.37, before H366). The owner decided the
+product reading (decision D, 2026-12-22): `SC-<digits>` with a normative modal in its unit counts, and a tasks line must cite it; without one it neither counts nor blocks.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 84 twins (42 constructs, EN/ES), 63 fail on 0.1.39 and all pass on the candidate; `npm run check` 1,316 tests, 1,261 pass, 0 fail; `package:integrations` passes; `claude plugin test integrations/claude` 31/31 |
+| 2. History | holds: 0 of 716 line predictions, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows |
+| 3. Scopes | holds: 1,228 scopes against each baseline, 30 of 30 roots read, 0 violations of J0 and P1–P5, 0 invalid evidence |
+
+Power: against 0.1.39, C1.3 rises to `supported` in 10 public features (5 with every criterion cited, 5 with no criterion that counts) and falls in none; against 0.1.37 it rises in none and falls in 42 scopes. The new reason
+`reason.uncited-success-criteria` is given in 4 scopes.
+
+**Decision.** Engine 0.1.40, rubric `epic-heuristic-2` unchanged. The gates show that the engine does what the owner decided, within the bounds of both baselines; they do not show that the 10 features that rose are well traced, nor that a cited criterion is
+met. Limits recorded: a heading whose modal is only in the text below it does not count; a modal in a side note, or a lower-case `may`, makes a criterion count; a citation qualified by another specification counts; a task that cites only a criterion
+leaves C2.3 `partial`; a draft of the builder with a modal in a criterion leaves C1.3 `partial` where the
+repository already numbers its criteria (elsewhere the builder gives them no ID); a criterion under a configured open-decision heading counts.
+
+**Independent review** of `dc77a1c` by a model other than the author: approve with changes, no blocker. It reran gates 2 and 3 with the same figures and found 0 violations on 36,900 generated scopes. Resolutions in
+[Amendment H429-2](precision-h429.md#amendment-h429-2-2026-12-22-independent-review).

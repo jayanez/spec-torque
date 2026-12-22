@@ -183,6 +183,8 @@ const ENGLISH: Record<string, string> = {
   'reason.no-evidence': 'No evidence found by this check in the supplied artifacts.',
   // H366 (#366, engine 0.1.38).
   'reason.unrecognized-requirements': 'Identifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement lines or headings: 2 (up to five shown: PERF-1, SEC-1). Whether tasks reach them cannot be established; if they are requirements, use one of those forms.',
+  // H429 (#429, engine 0.1.40).
+  'reason.uncited-success-criteria': 'Success criteria with a normative modal that no task cites: 2 (up to five shown: PERF-1, SEC-1). Cite them in the tasks that meet or verify them.',
 };
 
 test('every finding and reason code renders its English text (0.1.22, or the engine that added it), and Spanish without placeholders', () => {
