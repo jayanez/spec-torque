@@ -26,6 +26,7 @@ const errors: Record<string, MessageKey> = {
   'provider-access-denied': 'lifecycle.connection.denied',
   'provider-rate-limited': 'lifecycle.connection.rate',
   'session-expired': 'lifecycle.connection.expired',
+  'credential-rejected': 'lifecycle.connection.rejected',
   'scope-changed': 'lifecycle.connection.changed',
   'connection-limit': 'lifecycle.connection.limit',
   'read-in-progress': 'lifecycle.connection.busy',
@@ -112,6 +113,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const scopeHeading = useRef<HTMLHeadingElement>(null);
   const credentialHeading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const section = useRef<HTMLElement>(null);
 
   function cancel() {
     revision.current++;
@@ -129,7 +131,9 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     setAreas(undefined); setFields(undefined); setItems(undefined); setFilter('');
     if (!keep) { setProject(''); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); }
     // The controls a person was on are gone: put keyboard focus where the assistant starts again.
-    if (active) credentialHeading.current?.focus();
+    // Focus moves only when it was here or nowhere: a session that runs out must not pull a person from another control.
+    const here = document.activeElement;
+    if (active && (here === document.body || section.current?.contains(here))) credentialHeading.current?.focus();
   }
 
   useLayoutEffect(() => {
@@ -174,7 +178,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       : reason && Object.hasOwn(errors, reason) ? errors[reason] : 'lifecycle.connection.unavailable';
     if (!active) onAttention?.();
     // The server has closed these sessions. A refusal on one project or area leaves the connection, and the choices, in place.
-    if (reason === 'session-expired') clear(key, true);
+    if (reason === 'session-expired' || reason === 'credential-rejected') clear(key, true);
     else if (reason === 'scope-changed' || reason === 'unsafe-provider-response') clear(key);
     // A connection that did not open leaves what was chosen for the next attempt.
     else if (!current.current) clear(key, true);
@@ -229,10 +233,12 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       current.current = result;
       setConnection(result);
       const only = result.projects.options.length === 1 ? result.projects.options[0].id : '';
+      // A session that ran out keeps the project that was chosen: its lists are loaded again for the new one. If the new
+      // connection does not have it, it is forgotten before anything else can fail, so nothing of it is read by mistake.
+      const again = result.projects.options.some(option => option.id === project) ? project : only;
+      if (!again) { setProject(''); setArea(''); setSelected([]); }
       if (jira && !await loadFields(stale)) return;
       scopeHeading.current?.focus();
-      // A session that ran out keeps the project that was chosen: its lists are loaded again for the new one.
-      const again = result.projects.options.some(option => option.id === project) ? project : only;
       if (again) await loadProject(again, stale, again === project);
     });
   }
@@ -259,7 +265,9 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     const found = await lookup('areas', { project: next });
     if (stale()) return;
     setAreas(found);
-    const chosen = keep && found.options.some(option => option.id === area) ? area : found.options[0]?.id;
+    const kept = keep && found.options.some(option => option.id === area);
+    const chosen = kept ? area : found.options[0]?.id;
+    if (keep && !kept) setSelected([]);
     if (!chosen) return;
     setArea(chosen);
     await loadItems({ project: next, area: chosen }, stale);
@@ -307,7 +315,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const incomplete = Boolean(connection) && !busy && ((jira && !fields) || (!github && Boolean(project) && !items));
   const scopeDone = Boolean(project && (github || (azure ? area : criteriaField)));
   const itemsDone = github || selected.length > 0;
-  const ready = scopeDone && itemsDone;
+  const ready = Boolean(connection) && scopeDone && itemsDone;
   const done = t(language, 'lifecycle.connection.stepDone');
   const page = tokenPage(provider, tenantOf(provider, tenant));
   const needle = filter.trim().toLowerCase();
@@ -321,7 +329,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     ? <span className="field-error" id={id + '-' + field + '-error'}>{t(language, fieldErrors[field])}</span> : null;
   const described = (field: string, hint?: string) => [invalid === field && id + '-' + field + '-error', hint].filter(Boolean).join(' ') || undefined;
 
-  return <section className="provider-connection">
+  return <section className="provider-connection" ref={section}>
     {notice && <p role="alert" className="refusal">{t(language, notice)}</p>}
     <ol className="connect-steps" role="list" aria-label={t(language, 'lifecycle.connection.steps')}>
       <Step index={1} title={t(language, 'lifecycle.connection.stepCredential')} done={done} heading={credentialHeading}

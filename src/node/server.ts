@@ -89,7 +89,9 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
             send(400, { error: 'Expected JSON body.' }); return;
           }
           try {
-            const result = await providers.operation(url.pathname.slice('/api/lifecycle/'.length), await body(req));
+            const gone = new AbortController();
+            res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+            const result = await providers.operation(url.pathname.slice('/api/lifecycle/'.length), await body(req), gone.signal);
             send(result.status, result.value);
           } catch (error) {
             send(error instanceof RequestTooLarge ? 413 : 400, { error: 'Invalid connection request.', reason: 'invalid-request' });

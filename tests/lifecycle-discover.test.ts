@@ -475,7 +475,7 @@ test('a redirect or a sign-in page during discover or read ends the connection',
       routes[url] = answer;
       calls.length = 0;
       const label = [name, credential.provider, path].join(' ');
-      assert.deepEqual(await run(path, { connectionId, ...body }), refused(403, 'provider-access-denied'), label);
+      assert.deepEqual(await run(path, { connectionId, ...body }), refused(403, 'credential-rejected'), label);
       assert.deepEqual(await run(path, { connectionId, ...body }), refused(410, 'session-expired'), label);
       // The redirect is not followed and the ended connection sends nothing.
       assert.deepEqual(calls.map(call => call.url.origin + call.url.pathname), [url], label);
@@ -487,7 +487,7 @@ test('a 203 response is never read as data, even when its body is valid',
   async t => {
   const { run, connect } = harness(t, { ...azureRoutes, [areasUrl]: () => Response.json({ name: 'Lab' }, { status: 203 }) });
   const connectionId = await connect(credentials.azure);
-  assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(403, 'provider-access-denied'));
+  assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(403, 'credential-rejected'));
   assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(410, 'session-expired'));
 });
 
@@ -517,4 +517,83 @@ test('the start of a credential is refused inside serialized evidence too',
   const connectionId = await connect({ ...credentials.jira, token });
   assert.deepEqual(await run('read', { connectionId, scope: { project: 'LAB', criteriaField: 'customfield_1', ids: ['LAB-1'] } }),
     refused(502, 'unsafe-provider-response'));
+});
+
+test('a sign-in page while connecting is a denied credential, not a rejected one', async t => {
+  for (const [name, answer] of signInPages) {
+    const { run } = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/connectionData': answer });
+    assert.deepEqual(await run('connect', credentials.azure), refused(403, 'provider-access-denied'), name);
+  }
+});
+
+test('a 401 during discover ends the connection and a 403 does not', async t => {
+  const { run, connect, routes } = harness(t, { ...azureRoutes, [areasUrl]: () => new Response(null, { status: 403 }) });
+  const connectionId = await connect(credentials.azure);
+  const areas = () => run('discover', { connectionId, kind: 'areas', project: 'Lab' });
+  assert.deepEqual(await areas(), refused(403, 'provider-access-denied'));
+  routes[areasUrl] = { name: 'Lab' };
+  assert.equal((await areas()).status, 200);
+  routes[areasUrl] = () => new Response(null, { status: 401 });
+  assert.deepEqual(await areas(), refused(403, 'credential-rejected'));
+  assert.deepEqual(await areas(), refused(410, 'session-expired'));
+});
+
+/** A Jira story whose criteria are proven by its history unless one of the two optional requests is refused. */
+function jiraStory(changelog: Route, confirmation?: Route): Routes {
+  const issue = { id: '111', key: 'LAB-1', fields: { project: { id: '10' }, summary: 'Booking',
+    issuetype: { subtask: false, name: 'Story' }, status: { name: 'To Do' }, updated: '2026-12-17T10:00:00.000+0000', issuelinks: [],
+    customfield_1: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hold it.' }] }] } } };
+  return { ...jiraRoutes, [site + '/rest/api/3/project/LAB']: { id: '10' }, [site + '/rest/api/3/issue/LAB-1']: issue,
+    [site + '/rest/api/3/issue/111']: confirmation ?? issue, [site + '/rest/api/3/issue/111/changelog']: changelog };
+}
+const history = { startAt: 0, total: 1, isLast: true, values: [{ id: '900', created: '2026-12-17T09:00:00.000+0000',
+  author: { accountId: 'a1' }, items: [{ fieldId: 'summary' }] }] };
+const jiraScope = { project: 'LAB', criteriaField: 'customfield_1', ids: ['LAB-1'] };
+
+test('a Jira token without access to the history reads the item without that proof and keeps the session', async t => {
+  const denied = () => new Response(null, { status: 401 });
+  for (const [name, routes, historyIds] of [
+    ['both answer', jiraStory(history), ['900']],
+    ['changelog refused', jiraStory(denied), undefined],
+    ['confirmation refused', jiraStory(history, denied), undefined],
+  ] as const) {
+    const { calls, run, connect } = harness(t, routes);
+    const connectionId = await connect(credentials.jira);
+    // Twice: the connection is still good after the refused request.
+    for (let time = 0; time < 2; time++) {
+      const { status, value } = await run('read', { connectionId, scope: jiraScope });
+      assert.equal(status, 200, name + JSON.stringify(value));
+      const criteria = value.snapshot.items[0].fields[2];
+      assert.equal(criteria.coverage, 'observed', name);
+      assert.deepEqual(criteria.evidence.historyIds, historyIds, name);
+    }
+    assert.equal(calls.filter(call => call.url.pathname.endsWith('/changelog')).length, 2, name);
+  }
+});
+
+test('a sign-in page in place of the Jira history ends the connection', async t => {
+  const { run, connect } = harness(t, jiraStory(signInPages[0][1]));
+  const connectionId = await connect(credentials.jira);
+  assert.deepEqual(await run('read', { connectionId, scope: jiraScope }), refused(403, 'credential-rejected'));
+  assert.deepEqual(await run('read', { connectionId, scope: jiraScope }), refused(410, 'session-expired'));
+});
+
+test('another JWT with the same header is provider text, the whole Entra token is not', async t => {
+  // Two tokens of one issuer share their header, which is longer than the 24 characters compared for other credentials.
+  const jwt = (subject: string) => [{ typ: 'JWT', alg: 'RS256', kid: 'fixture-signing-key' }, { sub: subject }, 'signature of ' + subject]
+    .map(part => Buffer.from(typeof part === 'string' ? part : JSON.stringify(part)).toString('base64url')).join('.');
+  const [token, other] = [jwt('reader'), jwt('someone else')];
+  assert.notEqual(token, other);
+  assert.equal(token.slice(0, 24), other.slice(0, 24));
+  const { run, connect, routes } = harness(t, { ...azureRoutes, [wiqlUrl]: { workItems: [{ id: 4 }] } });
+  const connectionId = await connect({ ...credentials.azure, auth: 'entra', token });
+  const items = (title: string) => {
+    routes[batchUrl] = { value: [{ id: 4, fields: { 'System.Title': title } }] };
+    return run('discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' });
+  };
+  const found = await items('Decode ' + other);
+  assert.equal(found.status, 200, JSON.stringify(found.value));
+  assert.match(found.value.options[0].name, /^Decode eyJ/);
+  assert.deepEqual(await items('Decode ' + token), refused(502, 'unsafe-provider-response'));
+  assert.deepEqual(await items('Booking'), refused(410, 'session-expired'));
 });

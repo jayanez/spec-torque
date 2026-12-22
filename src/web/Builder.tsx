@@ -49,8 +49,8 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
       }
     } catch (e) { setError(errorMessage(e)); }
   }
-  const filled = (index: number) => fields[index].map(([key]) => String(form[key] ?? '').trim()).find(Boolean);
-  return <section className="builder"><div className="section-heading"><div><h2>{t(language, 'ui.builder.title')}</h2><p>{t(language, 'ui.builder.intro')}</p></div></div>
+  const filled = (index: number) => fields[index].map(([key]) => String(form[key] ?? '').trim()).find(Boolean)?.slice(0, 160);
+  return <section className="builder"><div className="section-heading"><div><h1>{t(language, 'ui.builder.title')}</h1><p>{t(language, 'ui.builder.intro')}</p></div></div>
     <ol className="connect-steps" role="list" aria-label={t(language, 'ui.builder.steps')}>{steps.map((name, index) => {
       const open = index === step;
       const answer = filled(index);
@@ -58,7 +58,7 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
         <span className="connect-step-mark" aria-hidden="true">{!open && answer ? '✓' : index + 1}</span>
         <div className="connect-step-body">
           {open ? <h3 ref={stepHeading} tabIndex={-1}>{name}</h3>
-            : <h3><button type="button" className="step-title" onClick={() => setStep(index)}>{name}</button></h3>}
+            : <h3><button type="button" className="step-title" aria-expanded={false} onClick={() => setStep(index)}>{name}{answer && <span className="sr-only"> ({t(language, 'lifecycle.connection.stepDone')})</span>}</button></h3>}
           {!open && answer && <p className="step-summary">{answer}</p>}
           {open && <>
             {index === 0 && feature !== null && <label className="check"><input type="checkbox" checked={against !== null} onChange={e => setAgainstFeature(e.target.checked ? feature : null)}/> {t(language, 'ui.builder.against', { feature })}</label>}

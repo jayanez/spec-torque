@@ -34,11 +34,11 @@ Workbench at its loopback address. All provider steps take place in the browser.
 | Jira Cloud | Site, account email, token type, token | Project, acceptance criteria field, issues | API token with scopes `read:jira-work` and `read:jira-user`, or an API token without scopes |
 
 Lists are bounded: at most 200 projects, areas or items and 50 personal Projects.
-A list says when it is incomplete, and identifiers can still be added by hand.
+A list says when it is incomplete. Item identifiers can still be added by hand.
 For Jira, select the token type: a token with scopes is sent only to
 `api.atlassian.com` for that site, and a token without scopes only to the site
 itself. Requests run when you connect, choose a scope or read. A session that
-ends keeps your choices for the next connection.
+expires keeps your choices for the next connection.
 
 For Jira, project and issue visibility can differ. For GitHub, a visible Project
 can contain redacted cards, and the capture can reach a pagination limit. The

@@ -665,9 +665,12 @@ test('side panels collapse, resize from the keyboard and remember their state', 
   await expect(leftResizer).toHaveAttribute('aria-valuenow', String(start));
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 60, box.y + 200, { steps: 6 });
+  await page.mouse.move(box.x + box.width / 2 + 20, box.y + 200, { steps: 4 });
+  await expect(leftResizer).toHaveAttribute('aria-valuenow', String(start + 20));
+  // It stops at its own share of the window (24vw).
+  await page.mouse.move(box.x + box.width / 2 + 200, box.y + 200, { steps: 6 });
   await page.mouse.up();
-  await expect.poll(async () => Number(await leftResizer.getAttribute('aria-valuenow'))).toBeGreaterThan(start + 40);
+  await expect(leftResizer).toHaveAttribute('aria-valuenow', String(Math.floor(1400 * 0.24)));
   // A narrower window never scrolls sideways, whatever width was saved.
   await page.setViewportSize({ width: 1280, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -877,6 +880,63 @@ test('the builder error follows a language switch', async ({ page, workspace }) 
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await expect(alert).toHaveCount(0);
 });
+
+/** The snippets of the Connect page in order: the name in its copy button and the exact text a person pastes. */
+const snippets: [string, string][] = [
+  ['Claude Code', 'claude plugin marketplace add jayanez/spec-torque\nclaude plugin install spectorque@spectorque'],
+  ['Codex', 'codex plugin marketplace add jayanez/spec-torque\ncodex plugin add spectorque@spectorque'],
+  ['OpenCode', `{"plugins":["opencode-spectorque@${PRODUCT_VERSION}"]}`],
+  ['Pi / ThinkRail', 'pi install npm:pi-spectorque@' + PRODUCT_VERSION],
+  ['VS Code', 'code --install-extension jayanez.spectorque'],
+  ['npm', JSON.stringify({ mcpServers: { spectorque: { command: 'npx', args: ['-y', `spectorque@${PRODUCT_VERSION}`, 'mcp'] } } }, null, 2)],
+  ['checkout', JSON.stringify({ mcpServers: { spectorque: { command: 'node', args: ['/absolute/path/to/spectorque/dist/mcp.js'],
+    env: { SPECTORQUE_ROOT: '/absolute/path/to/your/project' } } } }, null, 2)],
+];
+
+for (const language of ['en', 'es'] as const) {
+  const es = language === 'es';
+  const openConnect = async (page: Page, url: string) => {
+    await page.goto(url + '?lang=' + language);
+    await page.getByRole('button', { name: es ? 'Conectar agentes' : 'Connect agents', exact: true }).click();
+    await expect(page.locator('main:visible h1')).toHaveText(es ? 'El mismo motor, en tu entorno' : 'One engine, in your environment');
+    return page.locator('main:visible');
+  };
+
+  test(`${language} every Connect snippet is copied as it is shown`, async ({ page, context, browserName, workspace }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const view = await openConnect(page, workspace.url);
+    const blocks = view.locator('.copy-block');
+    await expect(blocks.locator('pre')).toHaveText(snippets.map(([, text]) => text), { useInnerText: true });
+    await expect(view.locator('pre')).toHaveCount(snippets.length);
+    for (const [index, [name, text]] of snippets.entries()) {
+      const block = blocks.nth(index);
+      const copy = block.getByRole('button');
+      await expect(copy).toHaveAccessibleName(es ? `Copiar el fragmento de ${name}` : `Copy the ${name} snippet`);
+      await expect(copy).toHaveText(es ? 'Copiar' : 'Copy');
+      await expect(block.getByRole('status')).toHaveText('');
+      await copy.click();
+      await expect(copy).toHaveText(es ? 'Copiado' : 'Copied');
+      await expect(block.getByRole('status')).toHaveText(es ? 'Copiado' : 'Copied');
+      // Only Chromium lets a test read the clipboard back.
+      if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    }
+    // The confirmation goes away on its own.
+    await expect(blocks.last().getByRole('button')).toHaveText(es ? 'Copiar' : 'Copy');
+    await expect(blocks.last().getByRole('status')).toHaveText('');
+  });
+
+  test(`${language} the Connect page has no detectable accessibility violations`, async ({ page, workspace }, info) => {
+    test.skip(info.project.name.endsWith('-768'), 'scanned at 375 and 1280 px');
+    await openConnect(page, workspace.url);
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(node => node.target.join(' ') + ': ' + node.failureSummary) }))).toEqual([]);
+  });
+
+  test(`${language} the Connect page does not scroll sideways`, async ({ page, workspace }) => {
+    await openConnect(page, workspace.url);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
 
 test('the local feature picker filters by keyboard and loads the chosen feature', async ({ page, workspace }) => {
   for (let i = 1; i <= 90; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);

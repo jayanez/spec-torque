@@ -75,7 +75,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
     session.input.token = '';
   }
 
-  async function operation(path: string, body: unknown) {
+  /** `gone` aborts the provider requests of an operation whose caller is no longer waiting for the answer. */
+  async function operation(path: string, body: unknown, gone?: AbortSignal) {
     const schemas = { connect: credential, discover: discovery, read: reading, disconnect: handle };
     if (!Object.hasOwn(schemas, path)) return failure(404, 'unknown-operation');
     const schema = schemas[path as keyof typeof schemas];
@@ -105,7 +106,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
     const env = credentialEnv(input);
     const secret = input.token;
     // A Jira read asks the provider about one issue at a time, so a large selection needs minutes, not seconds.
-    const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(path === 'read' ? 300_000 : 30_000)]);
+    const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(path === 'read' ? 300_000 : 30_000), ...(gone ? [gone] : [])]);
     // The status of the last provider response decides how a failure is reported.
     let upstreamStatus: number | undefined;
     let networkFailed = false;
@@ -125,7 +126,9 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       const signIn = response.status === 203 || (response.status >= 300 && response.status < 400);
       upstreamStatus = response.headers.get('x-ratelimit-remaining') === '0' && !response.ok ? 429
         : signIn ? 401 : response.ok ? undefined : response.status;
-      refused ||= upstreamStatus === 401;
+      // Only GitHub's reader carries on after a refused page. A refused optional request elsewhere (the Jira history
+      // of a token without that scope) costs that evidence, not the session.
+      refused ||= signIn || (upstreamStatus === 401 && input.provider === 'github-projects');
       if (signIn) {
         await response.body?.cancel();
         throw new Error('The provider answered with a sign-in page.');
@@ -192,13 +195,16 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         session.projects.set(scope.data.project, snapshot.source.projectId);
         value = { connectionId: id, snapshot, paginationLimited };
       }
+      // A reader may return what it had when its requests were cut off. An answer nobody waited for, or one that ran out
+      // of time, is not a capture.
+      deadline.throwIfAborted();
       if (!entries.has(id) || session.expiresAt <= Date.now()) {
         remove(id);
         return failure(410, 'session-expired');
       }
       if (refused) {
         remove(id);
-        return failure(403, 'provider-access-denied');
+        return failure(403, connecting ? 'provider-access-denied' : 'credential-rejected');
       }
       const basic = input.provider === 'jira-cloud' ? Buffer.from(input.email + ':' + secret).toString('base64')
         : Buffer.from(':' + secret).toString('base64');
@@ -206,7 +212,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       const escapedSecret = JSON.stringify(secret).slice(1, -1);
       const escapedEvidence = JSON.stringify(escapedSecret).slice(1, -1);
       // The start of a long credential counts too: a provider may reflect it cut short.
-      const head = secret.length > 24 ? JSON.stringify(secret.slice(0, 24)).slice(1, -1) : undefined;
+      // A JWT starts with its public header, which any other token shares: its start says nothing about this credential.
+      const head = secret.length > 24 && !secret.startsWith('eyJ') ? JSON.stringify(secret.slice(0, 24)).slice(1, -1) : undefined;
       const start = head ? [head, JSON.stringify(head).slice(1, -1)] : [];
       if ([escapedSecret, escapedEvidence, basic, ...start].some(candidate => serialized.includes(candidate))) {
         remove(id);
@@ -220,6 +227,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       if (expired) return failure(410, 'session-expired');
       if (upstreamStatus === 429) return failure(429, 'provider-rate-limited');
       if (timedOut || networkFailed || (upstreamStatus !== undefined && upstreamStatus >= 500)) return failure(502, 'provider-unavailable');
+      // The session is gone after a 401, and the answer says so. A 403 on one project leaves it open.
+      if (upstreamStatus === 401 && !connecting) return failure(403, 'credential-rejected');
       if (upstreamStatus === 401 || upstreamStatus === 403) return failure(403, 'provider-access-denied');
       // No such organization or site: the name is what a person can correct.
       if (connecting && upstreamStatus === 404 && input.provider !== 'github-projects') return failure(422, 'scope-unverified', 'tenant');

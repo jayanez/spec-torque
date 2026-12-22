@@ -51,6 +51,10 @@ export const test = base.extend<{ workspace: { root: string; url: string }; prov
 export const noOverflow = (page: Page) => expect.poll(() =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
+/** The space left under the footer, in pixels: 0 when it sits at the bottom of the window or of a longer page. */
+export const belowFooter = (page: Page) => page.evaluate(() => Math.max(window.innerHeight, document.documentElement.scrollHeight)
+  - Math.round(document.querySelector('footer')!.getBoundingClientRect().bottom + window.scrollY));
+
 /** Moves focus with the keyboard only; fails when the target cannot be reached that way. */
 export async function tabTo(page: Page, target: Locator, browserName: string) {
   // WebKit on macOS uses Option+Tab for full keyboard access.

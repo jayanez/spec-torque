@@ -193,7 +193,7 @@ test('refuses redirects and reports upstream access and rate limits', async t =>
   respond = undefined;
   assert.equal((await read()).status, 200);
   respond = upstream(401);
-  assert.deepEqual(await read(), refused(403, 'provider-access-denied'));
+  assert.deepEqual(await read(), refused(403, 'credential-rejected'));
   respond = undefined;
   assert.deepEqual(await read(), refused(410, 'session-expired'));
 });
@@ -432,4 +432,101 @@ test('a GitHub capture says when it stopped at a page limit', async t => {
     assert.equal(read.snapshot.coverage, limited ? 'partial' : 'complete');
     assert.equal(calls, requests);
   }
+});
+
+/** A GitHub Project of two pages. `second` answers the request for the second one. */
+const twoPages = (second: (init?: RequestInit) => Response | Promise<Response>): typeof fetch => async (_, init) => {
+  const { query, variables } = JSON.parse(String(init?.body));
+  if (query.includes('viewer')) {
+    return Response.json({ data: { viewer: { login: 'reader', name: null, projectsV2: { totalCount: 0, nodes: [] } } } });
+  }
+  if (variables.after) return second(init);
+  return Response.json({ data: { user: { login: 'reader', projectV2: { id: 'PVT_TEST', updatedAt: '2026-12-17T10:00:00Z',
+    items: { totalCount: 2, pageInfo: { hasNextPage: true, endCursor: 'c1' },
+      nodes: [{ id: 'PVTI_1', type: 'REDACTED', isArchived: false, content: null, fieldValues: null }] } } } } });
+};
+const github = { provider: 'github-projects', language: 'en', token: secret };
+
+test('a GitHub credential refused in the middle of a read ends the connection instead of returning a part', async t => {
+  const sessions = lifecycleSessions(twoPages(() => new Response(null, { status: 401 })));
+  t.after(sessions.close);
+  const { connectionId } = await ok(sessions, 'connect', github);
+  const read = () => sessions.operation('read', { connectionId, scope: { project: '7' } });
+  assert.deepEqual(await read(), refused(403, 'credential-rejected'));
+  assert.deepEqual(await read(), refused(410, 'session-expired'));
+});
+
+/** Never answers: it ends only when its request is aborted, as fetch does. */
+const untilAborted = (signal?: AbortSignal | null) => new Promise<never>((_, reject) => {
+  const stop = () => reject(signal!.reason);
+  if (signal!.aborted) stop();
+  else signal!.addEventListener('abort', stop, { once: true });
+});
+
+test('an operation whose caller has gone stops its request and leaves the connection free', { timeout: 10_000 }, async t => {
+  let hold = false;
+  let markStarted!: () => void;
+  const started = new Promise<void>(resolve => { markStarted = resolve; });
+  const sessions = lifecycleSessions(async (url, init) => {
+    if (!hold) return fixture(url);
+    markStarted();
+    return untilAborted(init?.signal);
+  });
+  t.after(sessions.close);
+  const { connectionId } = await ok(sessions, 'connect', azure);
+  const request = { connectionId, scope: azureScope };
+  hold = true;
+  const gone = new AbortController();
+  const pending = sessions.operation('read', request, gone.signal);
+  await started;
+  gone.abort();
+  assert.deepEqual(await pending, refused(502, 'provider-unavailable'));
+  hold = false;
+  assert.equal((await ok(sessions, 'read', request)).snapshot.items[0].id, '4');
+});
+
+test('a GitHub read whose caller has gone on a later page is not reported as a capture', { timeout: 10_000 }, async t => {
+  let markStarted!: () => void;
+  const started = new Promise<void>(resolve => { markStarted = resolve; });
+  const sessions = lifecycleSessions(twoPages(init => { markStarted(); return untilAborted(init?.signal); }));
+  t.after(sessions.close);
+  const { connectionId } = await ok(sessions, 'connect', github);
+  const gone = new AbortController();
+  const pending = sessions.operation('read', { connectionId, scope: { project: '7' } }, gone.signal);
+  await started;
+  gone.abort();
+  assert.deepEqual(await pending, refused(502, 'provider-unavailable'));
+});
+
+test('closing the client connection aborts the provider request and keeps the session', { timeout: 10_000 }, async t => {
+  let hold = true;
+  let markStarted!: () => void;
+  const started = new Promise<void>(resolve => { markStarted = resolve; });
+  let markAborted!: () => void;
+  const aborted = new Promise<void>(resolve => { markAborted = resolve; });
+  const { server, url, token } = await startServer(process.cwd(), 0, {}, { providerConnections: true,
+    providerFetch: async (input, init) => {
+      if (!new URL(String(input)).pathname.endsWith('/classificationnodes/areas')) return fixture(input);
+      if (!hold) return Response.json({ name: 'Lab' });
+      init!.signal!.addEventListener('abort', markAborted, { once: true });
+      markStarted();
+      return untilAborted(init!.signal);
+    } });
+  t.after(() => new Promise<void>(resolve => { server.close(() => resolve()); server.closeAllConnections(); }));
+  const post = (operation: string, body: object, signal?: AbortSignal) => fetch(url + '/api/lifecycle/' + operation, {
+    method: 'POST', body: JSON.stringify(body), signal,
+    headers: { 'Content-Type': 'application/json', 'X-SpecTorque-Token': token, Origin: url } });
+  const { connectionId } = await (await post('connect', azure)).json();
+  const request = { connectionId, kind: 'areas', project: 'Lab' };
+  const client = new AbortController();
+  const pending = post('discover', request, client.signal);
+  await started;
+  client.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+  // The request to the provider ends because the client left: nothing else would end it before 15 seconds.
+  await aborted;
+  hold = false;
+  const next = await post('discover', request);
+  assert.equal(next.status, 200);
+  assert.deepEqual((await next.json()).options, [{ id: 'Lab', name: 'Lab' }]);
 });

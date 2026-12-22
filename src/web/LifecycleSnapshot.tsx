@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isProvider, providerNames, type WorkbenchSource } from './ProviderConnection.js';
 import { Countdown } from './Countdown.js';
 import { SourceCard } from './SourceCard.js';
@@ -116,6 +116,13 @@ export function SnapshotEvidence({ snapshot, language, imported, paginationLimit
 }) {
   const [selected, setSelected] = useState('');
   const item = snapshot.items.find(entry => entry.id === selected);
+  // Said here too: this view, not Sources, is where a person spends the session.
+  const [soon, setSoon] = useState(false);
+  useEffect(() => {
+    if (!expiresAt) return;
+    const warn = window.setTimeout(() => setSoon(true), Math.max(0, Date.parse(expiresAt) - Date.now() - 120_000));
+    return () => { window.clearTimeout(warn); setSoon(false); };
+  }, [expiresAt]);
   const provider = (providerNames as Record<string, string>)[snapshot.source.provider] ?? snapshot.source.provider;
   const tenant = /^https:\/\/([^./]+)\.(?:visualstudio\.com|atlassian\.net)$/.exec(snapshot.source.origin)?.[1];
   const live = isProvider(source);
@@ -151,7 +158,7 @@ export function SnapshotEvidence({ snapshot, language, imported, paginationLimit
     <main className="analysis">
       <div className="page-heading"><h1 className="panel-title" tabIndex={-1} ref={headingRef}>{t(language, 'lifecycle.connection.captureEvidence')}</h1>
         <span className="pill">{t(language, 'lifecycle.connection.readOnlyLabel')}</span></div>
-      <p role="status" className="sr-only">{t(language, 'lifecycle.loaded')}</p>
+      <p role="status" className="sr-only">{soon ? t(language, 'lifecycle.connection.expiresSoon') : t(language, 'lifecycle.loaded')}</p>
       <section className="provenance" aria-labelledby="provenance-heading">
         <h2 id="provenance-heading">{t(language, 'lifecycle.connection.provenance')}</h2>
         <dl>

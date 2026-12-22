@@ -35,11 +35,11 @@ en el navegador.
 | Jira Cloud | Sitio, correo de la cuenta, tipo de token, token | Proyecto, campo de criterios de aceptación, incidencias | Token de API con los ámbitos `read:jira-work` y `read:jira-user`, o token de API sin ámbitos |
 
 Las listas están acotadas: como máximo 200 proyectos, áreas o elementos y 50
-Projects personales. Una lista indica cuándo está incompleta, y siempre puedes
-añadir identificadores a mano. En Jira, selecciona el tipo de token: un token
+Projects personales. Una lista indica cuándo está incompleta. Los identificadores de
+elementos se pueden añadir a mano. En Jira, selecciona el tipo de token: un token
 con ámbitos se envía solo a `api.atlassian.com` para ese sitio, y un token sin
 ámbitos solo al propio sitio. Las peticiones se realizan al conectar, elegir un
-ámbito o leer. Una sesión que termina conserva tus elecciones para la siguiente
+ámbito o leer. Una sesión que caduca conserva tus elecciones para la siguiente
 conexión.
 
 En Jira, los permisos del proyecto y de cada incidencia pueden ser distintos.

@@ -1,18 +1,18 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
-import { noOverflow, tabTo, test } from './workspace-fixture.js';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { belowFooter, noOverflow, tabTo, test } from './workspace-fixture.js';
 
 /** Interface text written out per language, so a wrong or missing translation fails here. */
 const words = {
   en: {
-    build: 'Build a spec', list: 'Builder steps', steps: ['Purpose', 'Behavior', 'Boundaries', 'Verification'],
+    build: 'Build a spec', heading: 'From intent to reviewable artifacts', done: 'done', list: 'Builder steps', steps: ['Purpose', 'Behavior', 'Boundaries', 'Verification'],
     name: 'Project name', purpose: 'What problem does it solve?', actors: 'Who uses it?', behavior: 'What must it do?',
     exclusions: 'What is outside the scope?', privacy: 'What data and security constraints apply?', success: 'How will it be verified?',
     back: 'Back', next: 'Continue', create: 'Create and analyze draft', editor: 'Source text editor',
     title: 'Bookings', goal: 'Book a room.', obligation: 'The system MUST record the booking.',
   },
   es: {
-    build: 'Crear una spec', list: 'Pasos del asistente', steps: ['Propósito', 'Comportamiento', 'Límites', 'Verificación'],
+    build: 'Crear una spec', heading: 'De una idea a documentos revisables', done: 'hecho', list: 'Pasos del asistente', steps: ['Propósito', 'Comportamiento', 'Límites', 'Verificación'],
     name: 'Nombre del proyecto', purpose: '¿Qué problema resuelve?', actors: '¿Quién lo utiliza?', behavior: '¿Qué debe hacer?',
     exclusions: '¿Qué queda fuera?', privacy: '¿Qué datos y restricciones de seguridad existen?', success: '¿Cómo se comprobará?',
     back: 'Anterior', next: 'Siguiente', create: 'Crear y analizar borrador', editor: 'Editor del texto fuente',
@@ -33,6 +33,8 @@ async function openBuilder(page: Page, url: string, language: Language) {
     steps: list.locator(':scope > li'),
     field: (name: string) => list.getByRole('textbox', { name, exact: true }),
     button: (name: string) => list.getByRole('button', { name, exact: true }),
+    /** The title of a closed step. One that has an answer says so in its name. */
+    title: (index: number, done = false) => list.getByRole('button', { name: w.steps[index] + (done ? ` (${w.done})` : ''), exact: true }),
     heading: (index: number) => list.getByRole('heading', { level: 3, name: w.steps[index], exact: true }),
   };
 }
@@ -51,7 +53,9 @@ async function expectSteps({ steps, heading }: Builder, states: ('current' | 'do
 for (const language of ['en', 'es'] as const) {
   test(`${language} the builder is a vertical assistant that marks and summarizes answered steps`, async ({ page, workspace: { url } }) => {
     const builder = await openBuilder(page, url, language);
-    const { w, steps, field, button } = builder;
+    const { w, steps, field, button, title } = builder;
+    await expect(page.locator('.builder').getByRole('heading', { level: 1 })).toHaveText(w.heading);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(steps.getByRole('heading', { level: 3 })).toHaveText([...w.steps]);
     await expectSteps(builder, ['current', 'todo', 'todo', 'todo'], ['1', '2', '3', '4']);
     await expect(steps.nth(0).locator('.step-title')).toHaveCount(0);
@@ -67,6 +71,18 @@ for (const language of ['en', 'es'] as const) {
     await button(w.next).click();
     await expectSteps(builder, ['done', 'current', 'todo', 'todo'], ['✓', '2', '3', '4']);
     await expect(steps.nth(0).locator('.step-summary')).toHaveText(w.title);
+    // Closed steps say that they open, and that they are done, without relying on the mark or on color.
+    await expect(title(0, true)).toHaveAttribute('aria-expanded', 'false');
+    await expect(title(2)).toHaveAttribute('aria-expanded', 'false');
+    await expect(steps.locator('.step-title')).toHaveCount(3);
+    for (const closed of [title(0, true), title(2)]) {
+      const { line, color } = await closed.evaluate(node => {
+        const { textDecorationLine, textDecorationColor } = getComputedStyle(node);
+        return { line: textDecorationLine, color: textDecorationColor };
+      });
+      expect(line).toBe('underline');
+      expect(color).not.toMatch(/transparent|, 0\)$/);
+    }
     await expect(field(w.name)).toHaveCount(0);
 
     // A step left without an answer is not marked as done.
@@ -78,12 +94,12 @@ for (const language of ['en', 'es'] as const) {
     await field(w.behavior).fill(w.obligation);
 
     // The title of any other step opens it, forwards and backwards, and keeps the answers.
-    await button(w.steps[3]).click();
+    await title(3).click();
     await expectSteps(builder, ['done', 'done', 'todo', 'current'], ['✓', '✓', '3', '4']);
     await expect(steps.locator('.step-summary')).toHaveText([w.title, w.obligation]);
     await expect(button(w.next)).toHaveCount(0);
     await expect(button(w.create)).toBeVisible();
-    await button(w.steps[0]).click();
+    await title(0, true).click();
     await expectSteps(builder, ['current', 'done', 'todo', 'todo'], ['1', '✓', '3', '4']);
     await expect(field(w.name)).toHaveValue(w.title);
     await expect(field(w.purpose)).toHaveValue(w.goal);
@@ -91,13 +107,13 @@ for (const language of ['en', 'es'] as const) {
 
   test(`${language} the builder is completed with the keyboard only`, async ({ page, browserName, workspace: { url } }) => {
     const builder = await openBuilder(page, url, language);
-    const { w, field, button, heading } = builder;
+    const { w, field, button, title, heading } = builder;
     const write = async (name: string, text: string) => {
       await tabTo(page, field(name), browserName);
       await page.keyboard.type(text);
     };
-    const press = async (name: string) => {
-      await tabTo(page, button(name), browserName);
+    const press = async (target: Locator) => {
+      await tabTo(page, target, browserName);
       await page.keyboard.press('Enter');
     };
     await expect(heading(0)).toBeFocused();
@@ -106,20 +122,20 @@ for (const language of ['en', 'es'] as const) {
     await expect(field(w.name)).toBeFocused();
     await page.keyboard.type(w.title);
     await write(w.purpose, w.goal);
-    await press(w.next);
+    await press(button(w.next));
     await expect(heading(1)).toBeFocused();
     await write(w.behavior, w.obligation);
-    await press(w.next);
+    await press(button(w.next));
     await expect(heading(2)).toBeFocused();
     await write(w.exclusions, 'EXCLUDED-TEXT');
     // A closed step is reached and opened from the keyboard too.
-    await press(w.steps[0]);
+    await press(title(0, true));
     await expect(heading(0)).toBeFocused();
     await expect(field(w.name)).toHaveValue(w.title);
-    await press(w.steps[3]);
+    await press(title(3));
     await expect(heading(3)).toBeFocused();
     await write(w.success, 'VERIFIED-TEXT');
-    await press(w.create);
+    await press(button(w.create));
     const editor = page.getByRole('textbox', { name: w.editor });
     await expect(editor).toHaveValue(new RegExp(w.obligation.replaceAll('.', '\\.')));
     await expect(editor).toHaveValue(/EXCLUDED-TEXT/);
@@ -200,12 +216,22 @@ test('focus rings mark controls, not the heading of the open step', async ({ pag
   expect(await ring(button(w.next))).toBe('solid 3px rgb(173, 118, 31)');
 });
 
-for (const name of ['Sources', 'Build a spec', 'History'] as const) {
-  test(`the footer sits at the bottom of the window on ${name}`, async ({ page, workspace: { url } }) => {
+test('the summary of an answered step is cut to 160 characters', async ({ page, workspace: { url } }) => {
+  const { w, steps, field, title } = await openBuilder(page, url, 'en');
+  await title(1).click();
+  await field(w.behavior).fill('x'.repeat(161));
+  await title(0).click();
+  await expect(steps.nth(1).locator('.step-summary')).toHaveText('x'.repeat(160));
+  // Only the summary is cut.
+  await title(1, true).click();
+  await expect(field(w.behavior)).toHaveValue('x'.repeat(161));
+});
+
+for (const name of ['Sources', 'Build a spec', 'History', 'Connect agents'] as const) for (const height of [900, 2400]) {
+  test(`the footer sits at the bottom of a window ${height} px tall on ${name}`, async ({ page, workspace: { url } }) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width, height });
     await page.goto(url);
     await page.locator('.main-tabs').getByRole('button', { name, exact: true }).click();
-    const gap = await page.evaluate(() => Math.max(window.innerHeight, document.documentElement.scrollHeight)
-      - Math.round(document.querySelector('footer')!.getBoundingClientRect().bottom + window.scrollY));
-    expect(gap).toBe(0);
+    expect(await belowFooter(page)).toBe(0);
   });
 }

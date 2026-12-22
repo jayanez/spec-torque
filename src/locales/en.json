@@ -41,7 +41,7 @@
       "disconnect": "Disconnect",
       "cancel": "Cancel connection",
       "invalid": "The provider could not verify this scope. Choose it again or check the item identifiers.",
-      "denied": "Could not connect. Check the organization or site, the token and its permissions.",
+      "denied": "Could not connect. Check the token and its permissions, and the organization or site if you entered one.",
       "rate": "The provider reached its request limit. Try again after the limit resets.",
       "expired": "The session ended. Connect again to continue; your choices are kept.",
       "changed": "The provider project changed. Verify the scope and connect again.",
@@ -78,7 +78,7 @@
       "suggested": "suggested",
       "loading": "Loading from {{provider}}…",
       "noProjects": "This credential sees no projects. Check its permissions.",
-      "listLimited": "Not everything is listed. Filter the list, or add IDs by hand.",
+      "listLimited": "Not everything is listed. Add the missing IDs by hand.",
       "filterItems": "Filter items",
       "selectAll": "Select all shown",
       "clearSelection": "Clear selection",
@@ -134,7 +134,8 @@
       "jiraClassicHelp": "A token without scopes carries the full access of your account. It is sent to the site itself.",
       "refused": "The provider refused this request. Check the permissions of the token for this project.",
       "expiresSoon": "The session ends in less than two minutes. Your choices are kept.",
-      "scopeLimited": "Not everything the provider holds is listed here."
+      "scopeLimited": "Not everything the provider holds is listed here.",
+      "rejected": "The provider no longer accepts this credential. Connect again; your choices are kept."
     },
     "review-heading": "Wording review of mapped fields",
     "field-reviewed": "reviewed text",
@@ -388,7 +389,10 @@
       "mcpTitle": "MCP server",
       "fromNpm": "From npm, in any MCP client:",
       "fromCheckout": "From a local checkout:",
-      "noWrites": "MCP proposals do not write files. Review and apply in the workbench or through your agent’s own editing tools."
+      "noWrites": "MCP proposals do not write files. Review and apply in the workbench or through your agent’s own editing tools.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFor": "Copy the {{name}} snippet"
     },
     "scopedReview": {
       "unreachable": "The local workbench is not reachable. Restart it, open the address it prints with ?review=1 and paste the review data again. No file was written.",
@@ -477,7 +481,7 @@
       "fullSample": "Spec + plan + tasks",
       "privacy": "Local analysis. No telemetry.",
       "change": "Change",
-      "readAt": "Read {{time}}",
+      "readAt": "Read at {{time}}",
       "notUploaded": "Nothing is uploaded",
       "draftLines_one": "spec.md · {{count}} line",
       "draftLines_other": "spec.md · {{count}} lines",

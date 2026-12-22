@@ -43,7 +43,7 @@ export function App() {
   // English unless the host that opened the workbench asked for its user's language (#166).
   const [source, setSource] = useState<WorkbenchSource>('repository');
   const [localSource, setLocalSource] = useState<WorkbenchSource>('examples');
-  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; paginationLimited: boolean; account: string | null; scope?: object }>();
+  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; paginationLimited: boolean; account: string | null; scope?: object; session?: string }>();
   const activeSource = capture?.source ?? localSource;
   const [session, setSession] = useState<{ source: WorkbenchSource; expiresAt: string }>();
   const connectedSource = session?.source;
@@ -190,7 +190,8 @@ export function App() {
     (capture ? captureHeading : reviewHeading).current?.focus();
   }, [tab, capture]);
   function openCapture(snapshot: SourceSnapshotV1, paginationLimited = false, account: string | null = null, scope?: object) {
-    setCapture({ snapshot, source, paginationLimited, account, scope });
+    // The connection that read it: a later connection of the same provider may be another account or organization.
+    setCapture({ snapshot, source, paginationLimited, account, scope, session: session?.source === source ? session.expiresAt : undefined });
     setError(undefined);
     returnToAnalysis();
   }
@@ -316,7 +317,7 @@ export function App() {
   const incomplete = t(language, 'ui.app.incomplete');
   const findingCount = (count: number) => t(language, 'ui.common.findings', { count });
   return <div className="app">
-    <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{capture ? sourceName(language, activeSource) : displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
+    <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={capture ? sourceName(language, activeSource) : displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{capture ? sourceName(language, activeSource) : displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
     <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['sources', 'lifecycle.connection.sources'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <button disabled={pending && (id === 'build' || id === 'sources')} key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => { if (id === 'sources') openSources(); else if (id === 'analyze' && tab === 'sources') returnToAnalysis(); else setTab(id); }}>{t(language, key)}</button>)}<span className="version">{version}</span></nav>
     {error && <div className="notice error" role="alert">{errorText(language, error)}<button onClick={() => setError(undefined)}>{t(language, 'ui.app.dismiss')}</button></div>}
     <p className="sr-only" role="status">{emptyRepository ? t(language, 'lifecycle.connection.emptyRepository') : assessment || awaitingFeature ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
@@ -337,7 +338,7 @@ export function App() {
     </SourcesPage>}
     {tab === 'analyze' && capture && <SnapshotEvidence key={capture.snapshot.capturedAt} snapshot={capture.snapshot}
       imported={capture.source === 'snapshot'} paginationLimited={capture.paginationLimited} account={capture.account} language={language} source={capture.source}
-      expiresAt={session?.source === capture.source ? session.expiresAt : undefined} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
+      expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
       onChangeSource={() => openSources()} onClose={() => { setCapture(undefined); returnToAnalysis(); }} headingRef={captureHeading}/>}
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} displayName={displayName} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 ref={reviewHeading} tabIndex={-1} className="panel-title">{t(language, emptyRepository ? 'lifecycle.connection.emptyRepository' : 'ui.app.heading')}</h1>{!emptyRepository && <button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button>}</div>

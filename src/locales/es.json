@@ -41,7 +41,7 @@
       "disconnect": "Desconectar",
       "cancel": "Cancelar conexión",
       "invalid": "El proveedor no pudo verificar este ámbito. Elígelo de nuevo o comprueba los identificadores.",
-      "denied": "No se pudo conectar. Comprueba la organización o el sitio, el token y sus permisos.",
+      "denied": "No se pudo conectar. Comprueba el token y sus permisos, y la organización o el sitio si lo indicaste.",
       "rate": "El proveedor alcanzó su límite de peticiones. Vuelve a intentarlo cuando se restablezca.",
       "expired": "La sesión terminó. Vuelve a conectar para continuar; tus elecciones se conservan.",
       "changed": "El proyecto cambió en el proveedor. Verifica el ámbito y vuelve a conectar.",
@@ -78,7 +78,7 @@
       "suggested": "sugerido",
       "loading": "Cargando desde {{provider}}…",
       "noProjects": "Esta credencial no ve ningún proyecto. Comprueba sus permisos.",
-      "listLimited": "No se muestra todo. Filtra la lista o añade IDs a mano.",
+      "listLimited": "No se muestra todo. Añade a mano los IDs que falten.",
       "filterItems": "Filtrar elementos",
       "selectAll": "Seleccionar los mostrados",
       "clearSelection": "Quitar la selección",
@@ -134,7 +134,8 @@
       "jiraClassicHelp": "Un token sin ámbitos lleva todo el acceso de tu cuenta. Se envía al propio sitio.",
       "refused": "El proveedor rechazó esta petición. Comprueba los permisos del token para este proyecto.",
       "expiresSoon": "La sesión termina en menos de dos minutos. Tus elecciones se conservan.",
-      "scopeLimited": "Aquí no se muestra todo lo que tiene el proveedor."
+      "scopeLimited": "Aquí no se muestra todo lo que tiene el proveedor.",
+      "rejected": "El proveedor ya no acepta esta credencial. Vuelve a conectar; tus elecciones se conservan."
     },
     "review-heading": "Revisión de redacción de los campos asociados",
     "field-reviewed": "texto revisado",
@@ -388,7 +389,10 @@
       "mcpTitle": "Servidor MCP",
       "fromNpm": "Desde npm, en cualquier cliente MCP:",
       "fromCheckout": "Desde una copia local del repositorio:",
-      "noWrites": "Las propuestas no escriben archivos a través de MCP. Revisa y aplica en el banco de trabajo o con las herramientas de edición de tu agente."
+      "noWrites": "Las propuestas no escriben archivos a través de MCP. Revisa y aplica en el banco de trabajo o con las herramientas de edición de tu agente.",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFor": "Copiar el fragmento de {{name}}"
     },
     "scopedReview": {
       "unreachable": "No se puede conectar con el workbench local. Reinícialo, abre la dirección que muestra con ?review=1 y vuelve a pegar los datos de revisión. No se escribió ningún archivo.",
