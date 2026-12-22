@@ -228,3 +228,18 @@ its own 60,000 generated documents gave 0 differences between the engine and the
 | merged with `develop` | the same | 31 of 31 |
 
 **Not done.** The run of both suite checks on the owner's machine, which gate 1 still needs.
+
+### Amendment H366a-4 (2026-12-22): the branch on `develop`, after #425
+
+**Status: recorded after the merge of #425 into `develop` (`5dff684`).** It changes no rule, prediction, gate, code or result.
+
+`c1b8714` merges `develop` `5dff684`, with #418, #425 and #428, into this branch, with no conflicts. `src/core`, `fixtures` and `scripts/precision` are byte for byte those of `c9b28d5`, the candidate of run 4 (H366a-3), and #425 added only
+records after `6a338a7`, the baseline of that run. So the replay is not run again. The other changes of `develop` are in the workbench, its texts, the Claude pane and CI.
+
+| Suite check in the container, on `c1b8714` | Result |
+|---|---|
+| `npm run check` | 1,311 tests, 1,254 pass, 56 skipped, 1 fails: the git date format of H366a-1 |
+| `claude plugin test integrations/claude`, after `npm run package:claude` | 31 of 31 |
+| `npm run package:integrations` | passes |
+
+**Not done.** The run of both suite checks on the owner's machine, which gate 1 still needs.
