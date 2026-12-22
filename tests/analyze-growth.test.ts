@@ -93,6 +93,8 @@ test('analyze grows linearly on generated documents of other shapes', { timeout:
     identifiers: length => Array.from({ length: length / 20 }, (_, i) => `- FR-${i}: MUST x`).join('\n'),
     references: length => '- FR-1: MUST x\n' + lines('- see FR-1\n')(length), table: length => '| a | b |\n|---|---|\n' + lines('| FR-1 | MUST x |\n')(length),
     stories: lines('As a user, I want x\n'), roles: lines('The developer MUST x\n'), tasks: lines('- [ ] T001 do FR-001\n'), carriageReturns: lines('- FR-1 MUST x\r'),
+    // H366a (#366): the modal of an unrecognized ID is read over its unit: one long unit, and many short ones.
+    wrappedUnit: length => '- PERF-1: x\n' + lines('  wrapped text\n')(length), wrappedUnits: lines('- PERF-1: x\n  wrapped\n  text\n'),
   };
   await assertLinear(t, shapes);
   // Seeded random documents: lines of 1 to 6 words drawn from the vocabulary of the engine, so that the generated mix is repeatable.

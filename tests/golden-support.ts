@@ -70,10 +70,15 @@ export async function goldenSets(): Promise<ArtifactSet[]> {
     '.kiro/specs/001-summary/requirements.md': '## Functional Requirements\n- [ ] REQ-1: The system MUST display the summary.\n\n## Non-Functional Requirements\n- [ ] PERF-1: The summary MUST render in less than two seconds.\n- [ ] SEC-1: The system MUST enforce the existing access checks.\n',
     '.kiro/specs/001-summary/tasks.md': '- [ ] TASK-1: Display the summary (REQ-1).\n',
   }));
+  // H366a (#366): the modal of an unrecognized requirement is on a hard-wrapped continuation line.
+  sets.push(set(WRAPPED_SET, {
+    '.kiro/specs/001-summary/requirements.md': '## Functional Requirements\n- [ ] REQ-1: The system MUST display the summary.\n\n## Non-Functional Requirements\nPERF-1: Page load under 2s for the\n  dashboard MUST hold at p95.\n',
+    '.kiro/specs/001-summary/tasks.md': '- [ ] TASK-1: Display the summary (REQ-1).\n',
+  }));
   return sets;
 }
-/** H366 (#366): a golden set added after the earlier pins; its outputs are captured last, in the order of fixtures/golden/366.json. */
-const UNRECOGNIZED_SET = 'unrecognized-requirements';
+/** H366 and H366a (#366): golden sets added after the earlier pins; their outputs are captured last, in the order of 366.json and 366a.json (fixtures/golden). */
+const UNRECOGNIZED_SET = 'unrecognized-requirements', WRAPPED_SET = 'unrecognized-wrapped';
 
 export async function goldenAnswers(): Promise<BuilderAnswers[]> {
   const en = JSON.parse(await readFile(join(root, 'fixtures/builder-en.json'), 'utf8')) as BuilderAnswers;
@@ -115,8 +120,10 @@ export async function capture() {
   out.builderErrors = (['en', 'es'] as const).map(language => { try { buildArtifacts({ ...emptyAnswers, language }); return null; } catch (e) { return (e as Error).message; } });
   out.workbench = [workbenchLine('http://127.0.0.1:4317/'), workbenchLine('http://127.0.0.1:4317/', 'specs/001-a')];
   // Sets added after the earlier pins come last, as their pin files add them to the golden outputs.
-  const later = out[UNRECOGNIZED_SET];
-  delete out[UNRECOGNIZED_SET];
-  out[UNRECOGNIZED_SET] = later;
+  for (const name of [UNRECOGNIZED_SET, WRAPPED_SET]) {
+    const later = out[name];
+    delete out[name];
+    out[name] = later;
+  }
   return out;
 }

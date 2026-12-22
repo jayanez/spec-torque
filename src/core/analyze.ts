@@ -6,7 +6,7 @@ import { boundedQuantity, compoundObligation, conjoinedObligation, practiceSigna
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.38';
+export const ENGINE_VERSION = '0.1.39';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -125,16 +125,26 @@ function definitionsOf(lines: Line[]): Map<string, Line[]> {
   }
   return definitions;
 }
+const indentedContinuation = (line: Line | undefined) => Boolean(line?.continuation && /^\s/.test(line.text));
+/** H366a (#366): the line at `index` and the indented continuations directly after it, as one line of text. */
+function unitText(lines: Line[], index: number): string {
+  let end = index + 1;
+  while (indentedContinuation(lines[end])) end++;
+  return lines.slice(index, end).map(l => l.text.trim()).join(' ');
+}
 /**
  * H366 (#366): the unrecognized requirement IDs per feature: on the lines `definitionsOf` reads (an unindented continuation too, one
  * requirement per line), an ID-shaped token outside the recognized families in the defining position. Unique, sorted by code point.
+ * H366a: the line counts too when its only modal is on an indented continuation, as in a hard-wrapped requirement. This decides
+ * C1.3 alone: `admitted` and `requirement` stay per line.
  */
 function unrecognizedOf(lines: Line[]): Map<string, string[]> {
   const found = new Map<string, Set<string>>();
-  for (const line of lines) {
-    if (line.artifact.role !== 'spec' || !(line.admitted || line.heading) || (line.continuation && /^\s/.test(line.text))) continue;
+  for (const [index, line] of lines.entries()) {
+    if (line.artifact.role !== 'spec' || line.fenced || indentedContinuation(line)) continue;
     const id = unrecognizedDefiningId(line.text);
-    if (id) found.set(line.artifact.featureId, (found.get(line.artifact.featureId) ?? new Set()).add(id));
+    if (!id || !(line.admitted || line.heading || (line.scope === 'all' && hasNormativeModal(unitText(lines, index))))) continue;
+    found.set(line.artifact.featureId, (found.get(line.artifact.featureId) ?? new Set()).add(id));
   }
   return new Map([...found].map(([feature, ids]) => [feature, [...ids].sort(byCodePoint)]));
 }
