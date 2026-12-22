@@ -506,6 +506,91 @@ test('the replacement field is multiline beside the full current line, and a dra
   await ui.unmount();
 });
 
+test('unsent replacement drafts survive a remount of the pane, one per finding, and are dropped by a refresh', async ($, on) => {
+  let line = '- FR-001: The system MUST be fast.';
+  const calls = stubHost(on, args => {
+    if (args[0] === 'analyze') return ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, line), coded('E2.1', 'warning', 'specs/booking/spec.md', 6)] });
+    if (args[0] === 'refine') return ok({ applied: false, proposal: { id: 'p1', path: 'specs/booking/spec.md', line: 5, original: line, replacement: 'x', baseHash: 'a'.repeat(64) } });
+    return fail('unexpected ' + args.join(' '));
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const first = await replacementField(ui);
+  await ui.input({ key: first!.key, text: 'first draft', kind: 'change' });
+  await ui.press({ key: 'next' });
+  await ui.input({ key: (await replacementField(ui))!.key, text: 'second draft', kind: 'change' });
+  await ui.unmount();
+  // Claude Desktop remounts the pane; module state survives, a field's own text does not.
+  const again = await $.ui.mount({ ...PANE, surface: 'desktop' });
+  expect((await replacementField(again))?.props.value).toBe('second draft');
+  await again.press({ key: 'previous' });
+  const kept = await replacementField(again);
+  expect(kept?.key).toBe(first!.key);
+  expect(kept?.props.value).toBe('first draft');
+  await again.press({ key: 'next' });
+  expect((await replacementField(again))?.props.value).toBe('second draft');
+  await again.press({ key: 'previous' });
+  // Reviewing and rejecting a change leaves the submitted text in the field, even where no change event came before it.
+  await propose(again, 'submitted text');
+  await until(() => calls.some(args => args[0] === 'refine'));
+  await again.press({ key: 'reject' });
+  expect((await replacementField(again))?.props.value).toBe('submitted text');
+  line = '- FR-002: Another requirement that is fast.';
+  await again.press({ key: 'refresh' });
+  // Wait for the refreshed assessment to be drawn, not only for the analysis to be asked.
+  for (let i = 0; i < 100 && (await replacementField(again))?.props.value !== line; i++) await new Promise(done => setTimeout(done, 5));
+  expect((await replacementField(again))?.props.value).toBe(line);
+  await again.press({ key: 'next' });
+  // The second finding starts again from its own evidence (the default text of `coded`), not from 'second draft'.
+  expect((await replacementField(again))?.props.value).toBe('FR-001: The system MUST be fast.');
+  await again.unmount();
+});
+
+test('a draft typed while a refresh is running never carries to the refreshed assessment', async ($, on) => {
+  let line = '- FR-001: The system MUST be fast.';
+  let analyses = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(done => { release = done; });
+  stubHost(on, async args => {
+    if (args[0] !== 'analyze') return fail('unexpected ' + args.join(' '));
+    if (++analyses === 2) await gate;
+    return ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, line), coded('E2.1', 'warning', 'specs/booking/spec.md', 6)] });
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const before = await replacementField(ui);
+  line = '- FR-002: Another requirement that is fast.';
+  const refreshing = ui.press({ key: 'refresh' });
+  await until(() => analyses === 2);
+  // Moving redraws the old assessment, whose field now has the key the refreshed one will use.
+  await ui.press({ key: 'next' });
+  await ui.press({ key: 'previous' });
+  const during = await replacementField(ui);
+  expect(during?.key).not.toBe(before!.key);
+  await ui.input({ key: during!.key, text: 'typed during the refresh', kind: 'change' });
+  release();
+  await refreshing;
+  for (let i = 0; i < 100 && !(await ui.find({ type: 'Text', text: 'Current line 5: ' + line })); i++) await new Promise(done => setTimeout(done, 5));
+  const after = await replacementField(ui);
+  expect(after?.key).toBe(during!.key);
+  expect(after?.props.value).toBe(line);
+  await ui.unmount();
+});
+
+test('a replacement field emptied on purpose stays empty after a remount of the pane', async ($, on) => {
+  const line = '- FR-001: The system MUST be fast.';
+  stubHost(on, args => args[0] === 'analyze' ? ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, line)] }) : fail('unexpected ' + args.join(' ')));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const field = await replacementField(ui);
+  expect(field?.props.value).toBe(line);
+  await ui.input({ key: field!.key, text: '', kind: 'change' });
+  await ui.unmount();
+  const again = await $.ui.mount({ ...PANE, surface: 'desktop' });
+  expect((await replacementField(again))?.props.value).toBe('');
+  await again.unmount();
+});
+
 test('a line longer than the 300-character evidence is read whole before the field opens', async ($, on) => {
   const whole = '- FR-001: ' + 'The system MUST keep each booking record readable and complete for the reviewer. '.repeat(4);
   expect(whole.length).toBeGreaterThan(300);
@@ -609,7 +694,7 @@ for (const [name, locale] of [
     await $.command.run({ command: 'spectorque', args: '' });
     const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
     expect(await ui.find({ type: 'Text', text: 'Evaluación incompleta · 1 hallazgo · 0 marcadores de decisión reconocidos · motor 0.1.9' })).toBeDefined();
-    expect(await ui.find({ type: 'Text', text: 'Hallazgo 1 de 1 · E1.2 · warning\nspecs/booking/spec.md:5\nExpresión sin límite: «fast».\nEvidencia: «FR-001: The system MUST be fast.»\nCorrección: Especifica el comportamiento observable y sus condiciones. Pregunta por cualquier límite que falte.' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: 'Hallazgo 1 de 1 · E1.2 · aviso\nspecs/booking/spec.md:5\nExpresión sin límite: «fast».\nEvidencia: «FR-001: The system MUST be fast.»\nCorrección: Especifica el comportamiento observable y sus condiciones. Pregunta por cualquier límite que falte.' })).toBeDefined();
     expect((await ui.find({ key: 'scope' }))!.props.label).toBe('Selecciona el alcance');
     expect(await ui.find({ type: 'Text', text: 'Línea 5 actual: FR-001: The system MUST be fast.' })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: 'Evidencia heurística, no un certificado de corrección. No model is called by this pane.' })).toBeDefined();
