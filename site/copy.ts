@@ -145,7 +145,7 @@ const en = {
   gallery: {
     label: 'In your tools',
     title: 'The same review, wherever you work.',
-    intro: 'Analyze, plan and hand off in the workbench, or review without leaving your coding agent.',
+    intro: 'Analyze, plan and hand off in the workbench, or review without leaving your coding agent. The Workbench screenshots show version 0.5.0.',
     open: 'Open full size',
     items: [
       { tab: 'Analyze', caption: 'Workbench · Analyze', description: 'Score a feature against EPIC and open each finding at its source line.', alt: 'SpecTorque workbench showing a booking specification, its EPIC score and findings with source lines.' },
@@ -459,7 +459,7 @@ const es: typeof en = {
   gallery: {
     label: 'En tus herramientas',
     title: 'La misma revisión, allí donde trabajes.',
-    intro: 'Analiza, planifica y entrega desde el banco de trabajo, o revisa sin salir de tu agente de programación.',
+    intro: 'Analiza, planifica y entrega desde el banco de trabajo, o revisa sin salir de tu agente de programación. Las capturas del banco de trabajo muestran la versión 0.5.0.',
     open: 'Abrir a tamaño completo',
     items: [
       { tab: 'Análisis', caption: 'Banco de trabajo · Análisis', description: 'Puntúa una feature con EPIC y abre cada hallazgo en su línea de origen.', alt: 'Banco de trabajo de SpecTorque con una especificación de reservas, su puntuación EPIC y los hallazgos con sus líneas. Interfaz en inglés.' },
