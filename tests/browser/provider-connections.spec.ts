@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { SourceSnapshotV1 } from '../../src/core/lifecycle.js';
-import { test } from './workspace-fixture.js';
+import { noOverflow, tabTo, test } from './workspace-fixture.js';
 
 test.use({ providerConnections: true });
 
@@ -105,7 +105,10 @@ type Language = keyof typeof words;
 const source = (page: Page, id: string) => page.locator(`[data-source-option="${id}"]`);
 const token = (page: Page, language: Language = 'en') => page.getByLabel(words[language].token, { exact: true });
 const input = (page: Page, name: string) => page.locator(`.connect-credential input[name=${name}]`);
-const step = (page: Page, name: string) => page.locator('.connect-step').filter({ has: page.getByRole('heading', { name }) });
+const step = (page: Page, name: string) => page.locator('.provider-connection .connect-step').filter({ has: page.getByRole('heading', { name }) });
+/** Sources has no button of its own to return: the main navigation does it. */
+const backToAnalyze = (page: Page, language: Language = 'en') =>
+  page.locator('.main-tabs').getByRole('button', { name: language === 'es' ? 'Analizar' : 'Analyze', exact: true });
 const captureCard = (page: Page) => page.locator('.capture-workspace .source-card');
 const localCard = (page: Page) => page.locator('.workspace .source-card');
 
@@ -129,6 +132,12 @@ async function authenticate(page: Page, provider: Provider, language: Language =
   await expect(page.getByText(w.connected)).toBeVisible();
 }
 
+/** Disconnects and waits for the focus to reach the credential step; it lands a frame later and would take a key typed before. */
+async function disconnect(page: Page) {
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await expect(page.locator('.provider-connection .connect-step').first().getByRole('heading', { level: 3 })).toBeFocused();
+}
+
 async function pick(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label, exact: true }).click();
   await page.getByRole('option', { name: option, exact: true }).click();
@@ -140,9 +149,6 @@ async function readGitHub(page: Page, language: Language = 'en') {
   await page.getByRole('button', { name: words[language].read }).click();
   await expect(page.locator('.capture-workspace')).toBeVisible();
 }
-
-const noOverflow = (page: Page) => expect.poll(() =>
-  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 for (const language of ['en', 'es'] as const) {
   test(`${language} selects a source, connects explicitly, reads and discards late results`, async ({ page, workspace: { url } }) => {
@@ -536,12 +542,12 @@ test('Jira sends the credential type that was chosen and explains it', async ({ 
   const kind = page.getByRole('combobox', { name: 'Credential type', exact: true });
   const help = page.locator('.token-help');
   await expect(kind).toHaveValue('scoped');
-  await expect(kind.locator('option')).toHaveText(['API token with scopes (recommended)', 'API token without scopes']);
+  await expect(kind.locator('option')).toHaveText(['Token with scopes (recommended)', 'Token without scopes']);
   await expect(help).toContainText('Scopes read:jira-work and read:jira-user.');
   await authenticate(page, 'jira-cloud');
   expect(last('connect')!.auth).toBe('scoped');
 
-  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await disconnect(page);
   await kind.selectOption('classic');
   await expect(help).toContainText('A token without scopes carries the full access of your account.');
   await expect(help).not.toContainText('read:jira-work');
@@ -794,7 +800,7 @@ test('a Jira session the server has ended keeps the project, criteria field and 
 test('disconnecting clears the choices', async ({ page, workspace: { url } }) => {
   await lifecycle(page, 'azure-devops');
   await chooseInAzure(page, url);
-  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await disconnect(page);
   await authenticate(page, 'azure-devops');
   await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('');
   await pick(page, 'Project', 'Lab');
@@ -808,7 +814,7 @@ test('Refresh reads the scope of the capture, not what the assistant shows since
   await captureCard(page).getByRole('button', { name: 'Change source…' }).click();
   await pick(page, 'Area path', 'Lab');
   await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
-  await page.getByRole('button', { name: 'Back to Analyze' }).click();
+  await backToAnalyze(page).click();
   await captureCard(page).getByRole('button', { name: 'Refresh', exact: true }).click();
   const scopes = () => calls.filter(({ path }) => path === 'read').map(({ body }) => body.scope);
   const captured = { project: 'Lab', area: 'Lab\\Booking', ids: ['5'] };
@@ -828,7 +834,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     await expect(token(page, 'es')).toHaveAccessibleName(w.token);
     const kind = page.getByRole('combobox', { name: w.kind, exact: true });
     await expect(kind.locator('option')).toHaveText(azure ? ['Token de acceso personal de Azure', 'Token de acceso de Microsoft Entra']
-      : ['Token de API con ámbitos (recomendado)', 'Token de API sin ámbitos']);
+      : ['Token con ámbitos (recomendado)', 'Token sin ámbitos']);
     await expect(page.locator('.token-help')).toHaveAccessibleName('¿Necesitas un token?');
     await input(page, 'tenant').fill('sandbox');
     if (!azure) {
@@ -877,7 +883,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     await card.getByRole('button', { name: 'Cambiar fuente…' }).click();
     await page.getByRole('button', { name: 'Desconectar', exact: true }).click();
     await expect(token(page, 'es')).toBeVisible();
-    await page.getByRole('button', { name: 'Volver a Analizar' }).click();
+    await backToAnalyze(page, 'es').click();
     await expect(card.getByRole('listitem').nth(2)).toHaveText('Sesión terminada');
     await expect(card.getByRole('button', { name: 'Reconectar', exact: true })).toBeVisible();
     expect(external).toEqual([]);
@@ -930,7 +936,7 @@ test('the source card of a capture shows scope, coverage and session, and refres
   await expect(page.locator('.sources-page')).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('reached its request limit');
   await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Analyze' }).click();
+  await backToAnalyze(page).click();
 
   // Once the session ends the evidence stays open, and the card offers to connect again.
   await page.clock.runFor(61_000);
@@ -1008,7 +1014,7 @@ test('the source card describes a pasted draft as not saved', async ({ page, wor
   await noOverflow(page);
 });
 
-test('the source card describes a public GitHub repository and refreshes it', async ({ page, workspace: { url } }) => {
+test('the source card describes a GitHub repository and refreshes it', async ({ page, workspace: { url } }) => {
   const calls: string[] = [];
   const artifact = (path: string) => ({ path, content: 'FR-001: The system MUST hold a booking.\n', role: 'spec', framework: 'Spec Kit' });
   await page.route('**/api/github', route => {
@@ -1022,7 +1028,7 @@ test('the source card describes a public GitHub repository and refreshes it', as
   await repository.press('Enter');
   const card = localCard(page);
   await expect(card).toBeVisible();
-  await expect(card.locator('header strong')).toHaveText('Public GitHub repository');
+  await expect(card.locator('header strong')).toHaveText('GitHub repository');
   await expect(card.locator('.source-status')).toHaveText('No token');
   await expect(card.getByRole('listitem')).toHaveText(['fixture-owner/fixture-repo', '1 file · 1 format']);
   await noOverflow(page);
@@ -1030,6 +1036,28 @@ test('the source card describes a public GitHub repository and refreshes it', as
   await expect(card.getByRole('listitem').nth(1)).toHaveText('2 files · 1 format');
   expect(calls).toEqual(['fixture-owner/fixture-repo', 'fixture-owner/fixture-repo']);
 });
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language} Sources has one unseen title, names the GitHub source and returns through the navigation`, async ({ page, workspace: { url } }) => {
+    const name = language === 'es' ? 'Repositorio de GitHub' : 'GitHub repository';
+    await openProvider(page, url, 'github-projects', language);
+    const titles = page.getByRole('heading', { level: 1 });
+    await expect(titles).toHaveText([words[language].sources]);
+    const box = await titles.boundingBox();
+    expect(box!.width * box!.height, 'the title is for assistive technology only').toBeLessThanOrEqual(1);
+    await expect(page.locator('.sources-page').getByRole('button', { name: /Back to Analyze|Volver a Analizar/ })).toHaveCount(0);
+
+    await expect(source(page, 'public-github')).toContainText(name);
+    await expect(page.locator('.sources-page')).not.toContainText(/Public GitHub repository(?! or folder)|Repositorio público de GitHub(?! o carpeta)/);
+    await source(page, 'public-github').click();
+    await expect(page.locator('.sources-detail').getByRole('heading', { level: 2 })).toHaveText(name);
+    await noOverflow(page);
+
+    await backToAnalyze(page, language).click();
+    await expect(page.locator('.sources-page')).toBeHidden();
+    await expect(localCard(page)).toBeVisible();
+  });
+}
 
 test('the source card marks an example as a demo and offers another', async ({ page, workspace: { url } }) => {
   await openProvider(page, url, 'github-projects');
@@ -1072,17 +1100,6 @@ test('the source card of an imported snapshot is offline, dated and can be clear
   await expect(localCard(page).locator('header strong')).toHaveText('Local repository');
   expect(paths()).toEqual([]);
 });
-
-/** Moves focus with the keyboard only; fails when the target cannot be reached that way. */
-async function tabTo(page: Page, target: Locator, browserName: string) {
-  // WebKit on macOS uses Option+Tab for full keyboard access.
-  const key = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
-  for (let presses = 0; presses < 60; presses++) {
-    if (await target.evaluate(node => node === document.activeElement)) return;
-    await page.keyboard.press(key);
-  }
-  await expect(target, 'reachable with the keyboard').toBeFocused();
-}
 
 test('the GitHub flow is completed with the keyboard only', async ({ page, browserName, workspace: { url } }) => {
   const { paths, last } = await lifecycle(page, 'github-projects');
@@ -1229,7 +1246,7 @@ test('disconnecting moves focus to the credential step', async ({ page, workspac
   await authenticate(page, 'github-projects');
   await page.getByRole('button', { name: 'Disconnect', exact: true }).press('Enter');
   await expect(token(page)).toBeVisible();
-  await expect(page.locator('.connect-step').first().locator(':focus')).toHaveCount(1);
+  await expect(page.locator('.provider-connection .connect-step').first().locator(':focus')).toHaveCount(1);
 });
 
 test('a list that failed to load can be requested again without disconnecting', async ({ page, workspace: { url } }) => {
@@ -1316,7 +1333,7 @@ test('Refresh reads the scope of the capture after visiting another source and c
   await source(page, 'jira-cloud').click();
   await source(page, 'azure-devops').click();
   await authenticate(page, 'azure-devops');
-  await page.getByRole('button', { name: 'Back to Analyze' }).click();
+  await backToAnalyze(page).click();
   const read = page.waitForRequest('**/api/lifecycle/read');
   await captureCard(page).getByRole('button', { name: 'Refresh', exact: true }).click();
   await read;

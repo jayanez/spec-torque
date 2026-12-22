@@ -322,7 +322,7 @@ test('connection failure preserves drafts and empty workspace remains unknown', 
   await chooseWorkbenchSource(page, 'repository');
   await reloadButton(page).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Analyze' }).click();
+  await page.locator('.main-tabs').getByRole('button', { name: 'Analyze', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
 });
 
@@ -866,12 +866,12 @@ test('the builder error follows a language switch', async ({ page, workspace }) 
   await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
   await expect(alert).toHaveText('Provide a name, purpose and at least one behavior.');
   // A complete draft is created and leaves no error behind on the builder.
-  await page.getByRole('button', { name: '1. Purpose', exact: true }).click();
+  await page.getByRole('button', { name: 'Purpose', exact: true }).click();
   await page.getByRole('textbox', { name: 'Project name' }).fill('Bookings');
   await page.getByRole('textbox', { name: 'What problem does it solve?' }).fill('Book a room.');
-  await page.getByRole('button', { name: '2. Behavior', exact: true }).click();
+  await page.getByRole('button', { name: 'Behavior', exact: true }).click();
   await page.getByRole('textbox', { name: 'What must it do?' }).fill('The system MUST record the booking.');
-  await page.getByRole('button', { name: '4. Verification', exact: true }).click();
+  await page.getByRole('button', { name: 'Verification', exact: true }).click();
   await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/record the booking/);
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
@@ -1352,7 +1352,7 @@ test('an edit made before a large work tree is indexed is kept, with no empty st
   await expect(overviewRegion(page)).toBeVisible();
   await chooseWorkbenchSource(page, 'repository');
   await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Analyze' }).click();
+  await page.locator('.main-tabs').getByRole('button', { name: 'Analyze', exact: true }).click();
   await expect(editor).toHaveValue(/ edited/);
 });
 

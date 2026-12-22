@@ -2,12 +2,10 @@
   "lifecycle": {
     "connection": {
       "sources": "Fuentes",
-      "chooseSource": "Elige de dónde abrir las specs.",
       "changeSource": "Cambiar fuente…",
       "activeSource": "Fuente activa",
       "availableSources": "Fuentes disponibles",
       "resumePrevious": "Retomar la revisión anterior",
-      "backAnalyze": "Volver a Analizar",
       "currentProject": "Proyecto actual",
       "online": "Fuentes en línea",
       "learn": "Aprende con ejemplos",
@@ -21,7 +19,7 @@
       "emptyRepository": "Todavía no hay specs en este repositorio",
       "empty": "La captura no contiene elementos visibles en el ámbito seleccionado.",
       "pagination": "La captura alcanzó un límite de paginación de GitHub. Pueden faltar tarjetas o campos.",
-      "publicGitHub": "Repositorio público de GitHub",
+      "publicGitHub": "Repositorio de GitHub",
       "files": "Archivos Markdown o carpeta",
       "repository": "Repositorio local",
       "readOnly": "Conexión de solo lectura. Las peticiones se realizan al conectar, elegir un ámbito o leer.",
@@ -131,8 +129,8 @@
         "specification": "Especificación"
       },
       "retry": "Volver a cargar",
-      "scoped": "Token de API con ámbitos (recomendado)",
-      "classic": "Token de API sin ámbitos",
+      "scoped": "Token con ámbitos (recomendado)",
+      "classic": "Token sin ámbitos",
       "jiraClassicHelp": "Un token sin ámbitos lleva todo el acceso de tu cuenta. Se envía al propio sitio.",
       "refused": "El proveedor rechazó esta petición. Comprueba los permisos del token para este proyecto.",
       "expiresSoon": "La sesión termina en menos de dos minutos. Tus elecciones se conservan.",

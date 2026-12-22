@@ -39,7 +39,7 @@ export const sourceIcons: Record<WorkbenchSource, string> = {
   repository: 'M3 7V5h7l2 2h9v12H3zM10 11l-2 2 2 2m4-4l2 2-2 2',
   folder: 'M3 19V5h6l2 2h8v3M3 19l3-9h16l-3 9z',
   files: 'M14 3H6v18h12V7zM14 3v4h4M9 12h6m-6 4h6',
-  draft: 'M9 4H6v17h12V4h-3M9 3h6v3H9zM9 11h6m-6 4h4',
+  draft: 'M9 4H6v17h5M15 4h3v6M9 3h6v3H9zM9 11h4M13 21l1-3 6-6 2 2-6 6z',
   snapshot: 'M14 3v4h4M14 3H7v9m7-9l4 4v14H7v-3M3 15h8m-3-3l3 3-3 3',
   'public-github': 'M21 11a9 9 0 1 0-10 9.9M3.6 9h16.8M3.6 15H12M11.5 3a17 17 0 0 0 0 18M12.5 3c1.6 2.6 2.4 5.4 2.5 8M17 16l-2 2 2 2m3-4l2 2-2 2',
   'github-projects': 'M3 4h18v16H3zM9 4v16M15 4v16M5 8h2m4 0h2m4 0h2M5 11h2m4 0h2',
@@ -48,14 +48,13 @@ export const sourceIcons: Record<WorkbenchSource, string> = {
   examples: 'M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9',
 };
 
-export function SourcesPage({ open, language, activeSource, connectedSource, source, onSource, onBack, local, providersEnabled, pending, children }: {
+export function SourcesPage({ open, language, activeSource, connectedSource, source, onSource, local, providersEnabled, pending, children }: {
   open: boolean;
   language: Language;
   activeSource: WorkbenchSource;
   connectedSource?: WorkbenchSource;
   source: WorkbenchSource;
   onSource: (source: WorkbenchSource) => void;
-  onBack: () => void;
   local: boolean;
   providersEnabled: boolean;
   pending: boolean;
@@ -65,11 +64,7 @@ export function SourcesPage({ open, language, activeSource, connectedSource, sou
   const detail = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { if (open) heading.current?.focus(); }, [open]);
   return <main className="sources-page" hidden={!open}>
-    <header className="sources-heading">
-      <div><h1 ref={heading} tabIndex={-1}>{t(language, 'lifecycle.connection.sources')}</h1>
-        <p>{t(language, 'lifecycle.connection.chooseSource')}</p></div>
-      <button onClick={onBack}>{t(language, 'lifecycle.connection.backAnalyze')}</button>
-    </header>
+    <h1 className="sr-only" ref={heading} tabIndex={-1}>{t(language, 'lifecycle.connection.sources')}</h1>
     <div className="sources-layout">
       <nav className="sources-list" aria-label={t(language, 'lifecycle.connection.availableSources')}>
         {groups.map(group => <section key={group.name}>

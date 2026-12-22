@@ -129,7 +129,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     setAreas(undefined); setFields(undefined); setItems(undefined); setFilter('');
     if (!keep) { setProject(''); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); }
     // The controls a person was on are gone: put keyboard focus where the assistant starts again.
-    if (active) requestAnimationFrame(() => credentialHeading.current?.focus());
+    if (active) credentialHeading.current?.focus();
   }
 
   useLayoutEffect(() => {
@@ -362,7 +362,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
                   aria-invalid={invalid === 'token' || undefined} aria-describedby={described('token', id + '-memory')}/>
                 {fieldError('token')}
               </div>
-              <button className="primary-action" type="submit">{t(language, 'lifecycle.connection.connect')}</button>
+              <button className="primary" type="submit">{t(language, 'lifecycle.connection.connect')}</button>
               <p className="fine" id={id + '-memory'}>{t(language, 'lifecycle.connection.memory')}</p>
             </fieldset>
             {phase === 'connecting' && <button type="button" onClick={() => clear()}>{t(language, 'lifecycle.connection.cancel')}</button>}
@@ -454,7 +454,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
             {!github && <div><dt>{t(language, 'lifecycle.connection.items')}</dt><dd>{selected.length}</dd></div>}
           </dl>
           <p className="fine">{t(language, 'lifecycle.connection.readOnly')}</p>
-          <button className="primary-action" type="button" disabled={busy} onClick={() => read()}>
+          <button className="primary" type="button" disabled={busy} onClick={() => read()}>
             {t(language, hasCapture ? 'lifecycle.connection.refreshOpen' : 'lifecycle.connection.readOpen')}
           </button>
         </>}

@@ -2,12 +2,10 @@
   "lifecycle": {
     "connection": {
       "sources": "Sources",
-      "chooseSource": "Choose where to open specifications from.",
       "changeSource": "Change source…",
       "activeSource": "Active source",
       "availableSources": "Available sources",
       "resumePrevious": "Resume previous review",
-      "backAnalyze": "Back to Analyze",
       "currentProject": "Current project",
       "online": "Online sources",
       "learn": "Learn with examples",
@@ -21,7 +19,7 @@
       "emptyRepository": "This repository has no specifications yet",
       "empty": "This capture contains no visible items in the selected scope.",
       "pagination": "The capture reached a GitHub pagination limit. Some cards or fields may be missing.",
-      "publicGitHub": "Public GitHub repository",
+      "publicGitHub": "GitHub repository",
       "files": "Markdown files or folder",
       "repository": "Local repository",
       "readOnly": "Read-only provider connection. Requests run when you connect, choose a scope or read.",
@@ -131,8 +129,8 @@
         "specification": "Specification"
       },
       "retry": "Load again",
-      "scoped": "API token with scopes (recommended)",
-      "classic": "API token without scopes",
+      "scoped": "Token with scopes (recommended)",
+      "classic": "Token without scopes",
       "jiraClassicHelp": "A token without scopes carries the full access of your account. It is sent to the site itself.",
       "refused": "The provider refused this request. Check the permissions of the token for this project.",
       "expiresSoon": "The session ends in less than two minutes. Your choices are kept.",
