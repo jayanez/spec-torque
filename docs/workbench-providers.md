@@ -26,7 +26,7 @@ Workbench at its loopback address. All provider steps take place in the browser.
    account and time left. **Refresh** takes a new observation. **Change** reopens
    Sources, where you can disconnect or return to the previous review. The
    connection stays open while you visit other tabs, and the navigation bar says
-   so. It ends when you disconnect, choose another source in Sources or 30
+   so. It ends when you disconnect, Sources shows another source, or 30
    minutes pass.
 
 | Provider | You enter | You choose from lists | Credential |

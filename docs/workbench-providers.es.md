@@ -27,8 +27,8 @@ en el navegador.
    cobertura, la cuenta y el tiempo restante. **Actualizar** toma una nueva
    captura. **Cambiar** vuelve a Fuentes, donde puedes desconectar o retomar la
    revisión anterior. La conexión sigue abierta mientras visitas otras
-   pestañas, y la barra de navegación lo indica. Termina al desconectar, al elegir
-   otra fuente en Fuentes o al pasar 30 minutos.
+   pestañas, y la barra de navegación lo indica. Termina al desconectar, cuando
+   Fuentes muestra otra fuente o al pasar 30 minutos.
 
 | Proveedor | Escribes | Eliges en listas | Credencial |
 |---|---|---|---|

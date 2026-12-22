@@ -335,7 +335,11 @@ export function App() {
       {isProvider(source) && <ProviderConnection key={source} provider={source} language={language} active={showSources}
         hasCapture={capture?.source === source} onRead={openCapture}
         onConnected={expiresAt => {
-          if (expiresAt) setVisited(source);
+          if (expiresAt) {
+            setVisited(source);
+            // No longer true, and the next session that runs out must be announced again.
+            setStatus(now => now === 'lifecycle.connection.expired' ? undefined : now);
+          }
           setSession(now => expiresAt ? { source, expiresAt } : now?.source === source ? undefined : now);
         }}
         onRefresher={refresh => { refreshCapture.current = refresh; }} onAttention={() => openSources()} onDisconnect={() => setVisited(undefined)}

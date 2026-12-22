@@ -1607,6 +1607,12 @@ test('a session that ends while another tab is open keeps the choices and says s
   await authenticate(page, 'azure-devops');
   await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
   await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+  // The next session says so too: the notice was taken back on connecting.
+  const status = page.locator('.app > p[role=status]');
+  await expect(status).not.toContainText('The session ended.');
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.clock.runFor(40 * 60_000);
+  await expect(status).toContainText('The session ended.');
 });
 
 
