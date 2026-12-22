@@ -64,6 +64,8 @@ test('the judge accepts the predicted moves and rejects every other change', asy
   violates('P1', changed(a => { a.findings = [{ ...a.findings[0], id: 'x' }]; }));
   violates('P3', changed(a => { a.dimensions.find(d => d.id === 'C1')!.score = 0.1; }));
   violates('P3', changed(a => { a.summary.partial += 1; }));
+  violates('P3', changed(a => { a.summary.notApplicable += 1; }));
+  violates('P1', changed(a => { a.rubricVersion = 'x'; }));
   // J0: a baseline that names an ID the reader does not see on the leading line alone.
   violates('J0', after, after);
 });

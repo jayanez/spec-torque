@@ -13,6 +13,8 @@
  * C1.3 only (harness: h217.ts). Besides the harness's report, the judge prints the power the harness does not count: the scopes
  * where only the reason changed, and the families of the newly read IDs. Amendment H366a-2 (after H366-3): a recognized family behind a
  * hyphen-joined namespace (`VPC-REQ-01`) is recognized, and the English text of the reason is judged with its code and params.
+ * Amendment H366a-3: P1 also judges the schema and rubric versions, and P3 `summary.notApplicable`. The reader's block starts, scenario steps and
+ * FR/NFR/REQ mentions follow the engine's closely, so it cannot show a line both misread (HTML comments, a line that starts with `>=`).
  *
  *   node --import tsx scripts/precision/h366a-judge.ts --baseline <ref> [--candidate <ref>] [--roots <roots.json>] [--out <file>]
  */
@@ -171,8 +173,8 @@ export function judgeH366a(engine: Engine, selection: Selection, before: Assessm
   const violations: string[] = [];
   const v = (text: string) => violations.push(text);
   const stable = (a: Assessment) => ({ artifacts: a.artifacts, findings: a.findings, traceability: a.traceability, decisions: a.decisions, id: a.id, name: a.name,
-    dimensions: a.dimensions.map(({ score: _s, ...d }) => d) });
-  if (!same(stable(before), stable(after))) v('P1: artifacts, findings, traceability, decisions or dimension shape changed');
+    schemaVersion: a.schemaVersion, rubricVersion: a.rubricVersion, dimensions: a.dimensions.map(({ score: _s, ...d }) => d) });
+  if (!same(stable(before), stable(after))) v('P1: schema, rubric, artifacts, findings, traceability, decisions or dimension shape changed');
   if (!same(before.practices.map(p => p.id), after.practices.map(p => p.id))) v('P1: the practices or their order changed');
   before.practices.forEach((p, i) => { if (p.id !== 'C1.3' && !same(p, after.practices[i])) v(`P1: practice ${p.id} changed`); });
   const [q, p] = [before, after].map(a => a.practices.find(x => x.id === 'C1.3')!);
@@ -212,7 +214,7 @@ export function judgeH366a(engine: Engine, selection: Selection, before: Assessm
   if (after.summary.score !== total) v(`P3: total ${after.summary.score} (predicted ${total})`);
   const [oldTotal, newTotal] = [before.summary.score, after.summary.score];
   if (newTotal !== oldTotal && !(fell && newTotal !== null && oldTotal !== null && newTotal < oldTotal)) v(`P3: total moved ${oldTotal} → ${newTotal}`);
-  for (const key of ['maximum', 'assessedDimensions', 'reachable'] as const) if (after.summary[key] !== before.summary[key]) v(`P3: summary.${key} ${after.summary[key]}`);
+  for (const key of ['maximum', 'assessedDimensions', 'reachable', 'notApplicable'] as const) if (after.summary[key] !== before.summary[key]) v(`P3: summary.${key} ${after.summary[key]}`);
   for (const status of ['supported', 'partial', 'missing', 'unknown'] as const) {
     if (after.summary[status] !== after.practices.filter(x => x.status === status).length) v(`P3: summary.${status} ${after.summary[status]}`);
   }
