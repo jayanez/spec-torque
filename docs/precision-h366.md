@@ -330,3 +330,16 @@ The other judge edits only tighten it.
   - judge: 1,226 scopes, 0 violations, 0 invalid evidence, 47 moves, 46 totals lowered;
   - `precision:replay synthetic`: no changed rows and no regressions;
   - `corpus:report`: 0 of 36 observations and 0 of 220 metric groups changed.
+
+### Amendment H366-6 (2026-12-22): why the pane tests failed in the run's container
+
+**Status: a correction of the record after the independent review of `6a338a7`, which did not approve that head because of the first point below.** It changes no status, code, params, rule, gate or result.
+
+**Corrections to H366-5:**
+- **"Both were environment-only" is wrong for the two Spanish-pane tests.** The two failures of the run's container (H366-2) have different causes:
+  - The git date format in `tests/directory-artifacts.test.ts` depends on the environment: the container's git 2.43.0 prints `+00:00` where the test expects `Z`.
+  - The two Spanish-pane tests failed because of a stale expectation. `35c3647`, an ancestor of B366, made the pane render the severity as `aviso`, but `integrations/claude/tests/pane.test.ts` still expected `warning`. #418 (`59cb505`) corrected
+    the test. So `6fc2192` alone fails these two on any machine, and they passed on the owner's machine because the merged tree contains #418. The reviewer changed only that word on the code of `6fc2192`: 28 pass, 0 fail.
+- **The merged tree.** `883a71f` is the tree that a merge of `6fc2192` into `develop` `2dea8a8` produces. The commits of this pull request after `6fc2192` change only this document and `docs/precision-decisions.md`.
+
+**Gate 1 still holds.** It was measured on the merge with `develop`, where both suites pass. H366-2 and the gate table called the pane failures unrelated to H366, which is right: they also fail on B366.
