@@ -172,4 +172,28 @@ R3; the range budget was not decided; thirteen constructs were added; J0 was res
 
 ## Amendments
 
-None yet.
+### Amendment H429-1 (2026-12-22): final run
+
+**Status: recorded after the candidate and after every gate ran with the frozen harness.** It changes no rule, prediction or gate.
+
+Frozen in `6d8f618` against B429 = `d4eafb3` (engine 0.1.39) and B366 = `081fa79` (engine 0.1.37); candidate `b7cd1f9` (engine 0.1.40). Run on the owner's machine (macOS, Node 22.20.0, Claude Code 2.1.311).
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: on B429 63 of the 84 cases fail and the pin of what B429 reads passes; on the candidate all 84 pass, with the H366, H366a and H217a twins. `npm run check`: 1,316 tests, 1,261 pass, 0 fail, 55 skipped, and the build passes. `npm run package:integrations` passes. `claude plugin test integrations/claude`, after `npm run package:claude`: 31 of 31 |
+| 2. History | holds: 0 of 716 line predictions, 0 of 36 observations and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,228 scopes against each baseline (98 calibration and golden, 1,130 features of the 30 earlier roots, all 30 read, 0 over the limit), **0 violations** of J0 and P1–P5, 0 invalid evidence. J0 checked the reader in the 388 scopes where C1.3 has a signal |
+
+**Power** (a measurement, not a gate).
+
+| Against | C1.3 moved | Totals | Only the reason changed |
+|---|---|---|---|
+| B429 (0.1.39) | 10 scopes `partial` → `supported`, all public features: 5 whose every unit is cited, 5 with no unit | 10 raised, 0 lowered | 25 |
+| B366 (0.1.37) | 42 scopes `supported` → `partial`: 39 features of one root (`alonf/specrew`) and 3 golden sets | 0 raised, 39 lowered | 16 |
+
+Twenty scopes with a signal have a unit (19 public features and the new golden set). The new reason is given in 4 of them, 3 public. Distinct totals 130 and maximum 22.2 are as on B429.
+
+The 3 public features with the new reason are too few to say how often a missing citation of a criterion is a real gap, and nobody judged the 10 features that rose. The built CLI on the example of #429 gives `partial` naming `SC-001`
+with one task and `supported` with the second; `SC-002` never appears.
+
+**Not done when this was recorded.** The independent review of the exact head commit that AGENTS.md asks for before a merge.
