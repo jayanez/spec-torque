@@ -170,7 +170,7 @@ export function SourcePanel({ source, activeSource, displayName, sourcesOpen, co
       <button disabled={pending} aria-label={t(language, 'lifecycle.connection.changeSource')} onClick={() => onChangeSource()}><ActionIcon name="switch"/></button>
     </div> : <SourceCard language={language} source={activeSource} name={sourceName(language, activeSource)} status={cardStatus[activeSource] ?? 'memory'}
       facts={cardFacts} disabled={pending} onChange={() => onChangeSource()}>
-      {activeSource === 'repository' && !sourcesOpen && <button disabled={!local || pending} type="button" onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reloadShort')}</button>}
+      {activeSource === 'repository' && !sourcesOpen && <button disabled={!local || pending} type="button" aria-label={t(language, 'ui.source.reload')} onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reloadShort')}</button>}
       {activeSource === 'folder' && <button disabled={pending} type="button" onClick={() => folderInput.current?.click()}>{t(language, 'ui.source.reimport')}</button>}
       {activeSource === 'files' && <button disabled={pending} type="button" onClick={() => input.current?.click()}>{t(language, 'ui.source.reimport')}</button>}
       {activeSource === 'public-github' && loadedRepo && <button disabled={pending || busy || !local} type="button" onClick={() => void remote(loadedRepo)}>{t(language, 'ui.source.refresh')}</button>}

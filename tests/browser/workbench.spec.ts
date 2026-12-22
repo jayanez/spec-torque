@@ -21,9 +21,9 @@ async function chooseWorkbenchSource(page: Page, source: string) {
   await sources.locator(`[data-source-option="${source}"]`).click();
 }
 
-/** Reload of the local work tree: "Reload" on the source card in Analyze, and its full name in Sources. */
+/** Reload of the local work tree. The source card shows a shorter text under the same name. */
 function reloadButton(page: Page, es = false) {
-  return page.getByRole('button', { name: es ? /^Recargar( proyecto local)?$/ : /^Reload( local workspace)?$/ });
+  return page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true });
 }
 
 for (const es of [false, true]) {

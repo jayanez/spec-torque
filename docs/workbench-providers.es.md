@@ -36,7 +36,7 @@ en el navegador.
 
 Las listas están acotadas: como máximo 200 proyectos, áreas o elementos y 50
 Projects personales. Una lista indica cuándo está incompleta. Los identificadores de
-elementos se pueden añadir a mano. En Jira, selecciona el tipo de token: un token
+elementos se pueden añadir a mano, también si la lista no carga. En Jira, selecciona el tipo de token: un token
 con ámbitos se envía solo a `api.atlassian.com` para ese sitio, y un token sin
 ámbitos solo al propio sitio. Las peticiones se realizan al conectar, elegir un
 ámbito o leer. Una sesión que caduca conserva tus elecciones para la siguiente

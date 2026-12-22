@@ -427,7 +427,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       </Step>
 
       {!github && <Step index={3} title={t(language, 'lifecycle.connection.stepItems')} done={done}
-        state={!scopeDone || !items ? 'todo' : itemsDone ? 'done' : 'current'}>
+        state={!connection || !scopeDone ? 'todo' : itemsDone ? 'done' : 'current'}>
         {connection && scopeDone && items && <fieldset disabled={busy} className="item-picker">
           {listed.length === 0 && extra.length === 0 ? <p role="status">{t(language, 'lifecycle.connection.noItems')}</p> : <>
             <div className="item-picker-bar">
@@ -450,6 +450,10 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
             </ul>
           </>}
           {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited')}</p>}
+        </fieldset>}
+        {/* Also when the list could not be loaded: a person may know what to read. */}
+        {connection && scopeDone && !busy && <>
+          {!items && extra.length > 0 && <p className="fine">{extra.join(', ')} <button type="button" onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button></p>}
           <details className="manual-ids">
             <summary>{t(language, 'lifecycle.connection.manualIds')}</summary>
             <div><label>{t(language, 'lifecycle.connection.ids')}
@@ -457,7 +461,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
                 onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addManual(); } }}/></label>
               <button type="button" disabled={!manual.trim()} onClick={addManual}>{t(language, 'lifecycle.connection.add')}</button></div>
           </details>
-        </fieldset>}
+        </>}
       </Step>}
 
       <Step index={github ? 3 : 4} title={t(language, 'lifecycle.connection.stepRead')} done={done}

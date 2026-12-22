@@ -290,10 +290,10 @@ test('an invalid cloud ID never becomes a gateway address', async t => {
 });
 
 test('GitHub projects omit closed projects and report the ones not listed', async t => {
-  const nodes = [{ number: 7, title: 'Roadmap', closed: false }, { number: 3, title: 'Old', closed: true }, null,
+  const nodes = [{ number: 7, title: 'Roadmap', closed: false }, { number: 3, title: 'Old', closed: true },
     { number: 9, title: '', closed: false }];
-  for (const [total, limited] of [[4, false], [5, true]] as const) {
-    const { run } = harness(t, viewer(nodes, total));
+  for (const [hidden, total, limited] of [[[], 3, false], [[], 4, true], [[null], 4, true]] as const) {
+    const { run } = harness(t, viewer([...nodes, ...hidden], total));
     const { status, value } = await run('connect', credentials.github);
     assert.equal(status, 200);
     assert.equal(value.account, 'Ada');
@@ -569,6 +569,13 @@ test('a Jira token without access to the history reads the item without that pro
     }
     assert.equal(calls.filter(call => call.url.pathname.endsWith('/changelog')).length, 2, name);
   }
+});
+
+test('projects that cannot be offered mark the list as incomplete', async t => {
+  const azure = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/projects': { value: [{ id: guid, name: '100% Lab' }, { id: otherGuid, name: 'Shop' }] } });
+  assert.deepEqual((await azure.run('connect', credentials.azure)).value.projects, { options: [{ id: 'Shop', name: 'Shop' }], limited: true });
+  const github = harness(t, viewer([{ number: 7, title: 'Booking', closed: false }, null]));
+  assert.equal((await github.run('connect', credentials.github)).value.projects.limited, true);
 });
 
 test('a refused Jira history followed by a network failure keeps the session', async t => {

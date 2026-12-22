@@ -43,8 +43,10 @@ export async function azureAccount(get: Get, tenant: string): Promise<Account> {
 export async function azureProjects(get: Get, tenant: string): Promise<Discovery> {
   const page = z.object({ value: z.array(z.object({ id: projectGuid, name: label.min(1) })).max(1000) })
     .parse(await get(azureBase(tenant) + '/_apis/projects?$top=' + (listLimit + 1) + '&api-version=7.1'));
-  return list(page.value.map(project => ({ id: project.name, name: project.name }))
-    .sort((a, b) => a.name.localeCompare(b.name)));
+  // The reader does not accept these characters in an address: such a project cannot be read, and the list says it is incomplete.
+  const readable = page.value.filter(project => !/[\\/%]/.test(project.name));
+  return list(readable.map(project => ({ id: project.name, name: project.name }))
+    .sort((a, b) => a.name.localeCompare(b.name)), readable.length < page.value.length);
 }
 
 interface AreaNode { name: string; hasChildren?: boolean; children?: AreaNode[] }
@@ -159,5 +161,5 @@ export async function githubAccess(token: string, fetcher: typeof fetch) {
   const projects = viewer.projectsV2.nodes.filter(project => project !== null && !project.closed);
   return { login: viewer.login, account: { id: viewer.login, name: viewer.name?.trim() || viewer.login },
     projects: list(projects.map(project => ({ id: String(project!.number), name: project!.title || '#' + project!.number,
-      detail: viewer.login + ' #' + project!.number })), viewer.projectsV2.totalCount > viewer.projectsV2.nodes.length) };
+      detail: viewer.login + ' #' + project!.number })), viewer.projectsV2.totalCount > viewer.projectsV2.nodes.filter(project => project !== null).length) };
 }

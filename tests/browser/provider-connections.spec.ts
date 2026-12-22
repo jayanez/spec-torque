@@ -262,7 +262,7 @@ test('the source selector groups the local reload and public GitHub search witho
     return route.fulfill({ json: { name: 'Imported fixture', artifacts: [] } });
   });
   await page.goto(url);
-  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload', exact: true })).toBeVisible();
+  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Change source…', exact: true }).click();
   const bar = page.locator('.sources-page');
   await expect(bar.getByRole('heading', { name: 'Sources', exact: true })).toBeFocused();
@@ -397,11 +397,11 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     await expect(count).toHaveText('2 selected');
     await expect(refused).not.toBeChecked();
 
-    await picker.getByText('Add IDs manually').click();
-    const manual = picker.getByLabel('Item IDs, separated by commas');
+    await page.getByText('Add IDs manually').click();
+    const manual = page.getByLabel('Item IDs, separated by commas');
     const [added, removed] = azure ? ['90', '91'] : ['LAB-90', 'LAB-91'];
     await manual.fill(`${added}, ${removed}, ${first}`);
-    await picker.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(manual).toHaveValue('');
     await expect(count).toHaveText('4 selected');
     await picker.getByRole('checkbox', { name: removed, exact: true }).click();
@@ -616,9 +616,9 @@ test('a scope without stories or tasks says so and still takes IDs by hand', asy
   await expect(picker.getByRole('status')).toHaveText('No stories or tasks in this scope.');
   await expect(picker.getByRole('checkbox')).toHaveCount(0);
   await expect(picker.getByRole('searchbox')).toHaveCount(0);
-  await picker.getByText('Add IDs manually').click();
-  await picker.getByLabel('Item IDs, separated by commas').fill('90');
-  await picker.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByText('Add IDs manually').click();
+  await page.getByLabel('Item IDs, separated by commas').fill('90');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(picker.getByRole('checkbox', { name: '90', exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
   await expect(page.locator('.capture-workspace')).toBeVisible();
@@ -900,7 +900,7 @@ test('the source card describes the local repository and reloads it', async ({ p
   await expect(card.locator('.source-status')).toHaveText('On disk');
   await expect(card.getByRole('listitem')).toHaveText(['specs/booking', '1 file · 1 format', /^Read at \d{1,2}:\d{2}/]);
   await writeFile(join(folder, 'plan.md'), '# Plan\n');
-  await card.getByRole('button', { name: 'Reload', exact: true }).click();
+  await card.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
   await expect(card.getByRole('listitem').nth(1)).toHaveText('2 files · 1 format');
   await noOverflow(page);
 });
@@ -1105,7 +1105,7 @@ test('the source card of an imported snapshot is offline, dated and can be clear
 test('the GitHub flow is completed with the keyboard only', async ({ page, browserName, workspace: { url } }) => {
   const { paths, last } = await lifecycle(page, 'github-projects');
   await page.goto(url);
-  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload', exact: true })).toBeEnabled();
+  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace', exact: true })).toBeEnabled();
   await tabTo(page, page.getByRole('button', { name: 'Sources', exact: true }), browserName);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Sources', exact: true })).toBeFocused();
@@ -1551,7 +1551,39 @@ test('a capture view opened in the last two minutes announces it once', async ({
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await page.getByRole('button', { name: 'Analyze', exact: true }).click();
   await page.clock.runFor(1500);
+  // The same session is still open: silence comes from having said it already.
+  await expect(captureCard(page).getByRole('listitem').nth(2)).toContainText('left');
   await expect(status).toHaveText('Snapshot loaded');
+});
+
+for (const tab of ['Build a spec', 'History', 'Connect agents', 'Analyze']) {
+  test(`a connection and its choices outlive a visit to ${tab}`, async ({ page, workspace: { url } }) => {
+    const { paths } = await lifecycle(page, 'azure-devops');
+    await chooseInAzure(page, url);
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await expect(page.locator('.sources-page')).toBeHidden();
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+    await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+    expect(paths()).not.toContain('disconnect');
+    await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await expect.poll(paths).toContain('disconnect');
+  });
+}
+
+test('items can be read by ID when their list does not load', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? failure(403, 'provider-access-denied') : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+  await page.getByText('Add IDs manually').click();
+  await page.getByLabel('Item IDs, separated by commas').fill('90, 91');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('90, 91')).toBeVisible();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  expect(last('read')!.scope).toEqual({ project: 'Lab', area: 'Lab', ids: ['90', '91'] });
 });
 
 test('the capture view announces that its session is about to end', async ({ page, workspace: { url } }) => {

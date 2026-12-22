@@ -174,7 +174,8 @@ export function App() {
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty, awaitingFeature, emptyRepository]);
-  function openSources(target = activeSource) {
+  // Sources opens where a connection is waiting: showing another source would end it.
+  function openSources(target = session?.source ?? activeSource) {
     if (pending) return;
     setSource(local && target === 'examples' && currentSet.current === initialSet.current ? 'repository' : target);
     setError(undefined);
@@ -312,7 +313,9 @@ export function App() {
   // Built-in samples are named in the view's language; the user's sets keep their own names.
   const displayName = awaitingFeature ? t(language, 'ui.app.localWorkTree') : sample ? sampleName(set.name, language) : set.name;
   const showSources = tab === 'sources';
-  const keepProvider = tab === 'analyze' && isProvider(source) && capture?.source === source;
+  // An open connection, with what was chosen for it, outlives a visit to another tab. It ends on Disconnect, on choosing
+  // another source or when its time is up.
+  const keepProvider = isProvider(source) && (session?.source === source || tab === 'analyze' && capture?.source === source);
   const version = assessment ? t(language, 'ui.app.versions', { engine: assessment.engineVersion, rubric: assessment.rubricVersion }) : t(language, 'ui.app.heuristic');
   const incomplete = t(language, 'ui.app.incomplete');
   const findingCount = (count: number) => t(language, 'ui.common.findings', { count });
