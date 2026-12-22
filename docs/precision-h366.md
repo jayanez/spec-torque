@@ -258,3 +258,39 @@ reason, from `reason.signals-found` to `reason.unrecognized-requirements`.
 - *Reason precedence.* Where a recognized requirement is uncited and an unrecognized ID exists, the reason names only the unrecognized IDs (R3).
 - *B366 pin.* The B366 pin of `tests/precision-h366.test.ts` cannot fail for a target twin. B366 never emits the new reason, so a target "fails on B366"
   whatever B366's status. That every target reads `supported` on B366 was checked by hand, by the first reviewer and in this review.
+
+
+### Amendment H366-4 (2026-12-22): independent review of H366-3
+
+**Status: recorded after the independent review of `8bbc403`.** It changes no status, code, params, rule or gate. The H366-3 record is corrected below rather than edited in place.
+
+**Review.** A reviewer on a different model from the author's reviewed `171901b..8bbc403` and approved it. There were no blocking findings and seven nits.
+- **Head run of gates 2 and 3.** The reviewer reran them on `8bbc403` against `081fa79`, because `8bbc403` changed the English text the stricter judge compares. The results were the same as on `b66ac08`:
+  - `corpus:report`: 0 of 36 observations and 0 of 220 metric groups changed.
+  - `precision:replay synthetic`: no changed rows.
+  - Judge: 1,226 scopes, 0 violations, 0 invalid evidence, 47 moves, 46 totals lowered, distinct totals 132 → 130.
+- **The 35 reason-only changes** were reproduced: 81 features carry the new reason, and 46 of them moved.
+- **The freeze holds.** `tests/precision-h366.test.ts` and the pre-registration above "Amendments" are unchanged.
+
+**Correction to H366-3's status line.** H366-3 says it "changes no rule, prediction or gate". The judge's `recognized` pattern is P2's operative prediction, and it changed together with the candidate. It could not have been tuned to pass the gate:
+- the frozen judge's run on `3ec16c3` and the reviewer's run on the head give identical per-scope results for all 1,226 scopes;
+- none of the 30 earlier roots has a namespaced defining token.
+
+The other judge edits only tighten it.
+
+**Nits and how each is resolved:**
+1. **Reason text.** The reason ended "use those IDs", which reads as the listed IDs. It now ends "use one of those forms" ("usa una de esas formas"). `fixtures/golden/366.json`, `tests/i18n.test.ts` and the message-code design are re-pinned.
+2. **`totalsLowered` test.** It could not tell lowered from raised. It now has two lowered rows and one raised row.
+3. **`check.judge`.** A no-op judge passed. A violating case must now reach `judgeC13` through the check.
+4. **Untested judge branches.** Each now has a test: the `supported` branch's code and text, the baseline-reason branch, the status against the prediction, and the five-ID cap.
+   - Each of these mutations now fails `tests/precision-h366b.test.ts`, and so do the three below (nine in all):
+     - removing the end anchor of the namespace pattern, in the engine or the judge;
+     - inverting `totalsLowered`.
+5. **The `$` anchor.** `VPC-REQ-01-A-2` (a suffix after the family number) is no recognized form, so it blocks, although `references.ts` reads `REQ-01` in it. A twin pins this reading, and it is a recorded shape.
+6. **The uncited-credit limit is wider than `VPC-REQ-02`.**
+   - Any token ending in a recognized family and number behind a hyphen-joined prefix earns the B366 credit when uncited. That includes the one-letter family R: `SEC-R-1`, `PERF-1-REQ-2`, `US-1-R-2`. At `171901b` these read `partial`.
+   - This is consistent with `references.ts`.
+   - The "Effect" in H366-3 holds only for a feature that mixes plain and namespaced IDs. A feature with only namespaced IDs has no definitions, so it reads `partial` with `reason.signals-found` on B366 and on the head.
+7. **The builder.** It writes `SC-` criteria only when the repository already numbers them. No builder golden output changed. The CHANGELOG now says so.
+
+**Gate 1 on the new head.** The twins and the focused tests pass (51 pass, 0 fail, 2 skipped on the baseline-only pins). The suite checks are still pending on the owner's machine, to be recorded as Amendment H366-5.

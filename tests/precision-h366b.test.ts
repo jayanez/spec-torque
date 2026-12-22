@@ -32,6 +32,10 @@ const twins: [string, string, string, string, string, Record<string, unknown>][]
   // A family name followed by a group is not a namespace: `FR-AUTH-001` is no recognized ID, and it still blocks.
   ['grouped-en', '## Requirements\n- FR-001: The system MUST display the summary.\n- FR-AUTH-001: The system MUST lock the account.\n',
     '- [ ] T1: Display (FR-001, FR-AUTH-001).\n', 'partial', 'reason.unrecognized-requirements', { count: 1, ids: 'FR-AUTH-001' }],
+  // The namespace pattern is anchored at the end of the token: a suffix after the family number is no recognized form, though
+  // references.ts reads `REQ-01` in it (recorded shape, second independent review).
+  ['namespaced-suffixed-en', '## Requirements\n- REQ-1: The system MUST display the summary.\n- VPC-REQ-01-A-2: The system MUST save the summary.\n',
+    '- [ ] T1: Display (REQ-1).\n- [ ] T2: Save (VPC-REQ-01-A-2).\n', 'partial', 'reason.unrecognized-requirements', { count: 1, ids: 'VPC-REQ-01-A-2' }],
 ];
 
 for (const [name, requirements, tasks, status, code, params] of twins) {
@@ -42,8 +46,9 @@ for (const [name, requirements, tasks, status, code, params] of twins) {
 }
 
 test('the judge reads a namespaced recognized ID as recognized, as the engine does', () => {
-  const lines = ['- VPC-REQ-01: It MUST revalidate.', '- **SRS-RF-02:** El servicio DEBE guardar.', '- SPEC-12-FR-3: It MUST link.', '- FR-AUTH-001: It MUST lock.', '- PERF-1: It MUST be fast.'];
-  assert.deepEqual(unrecognizedIds(lines.join('\n')), ['FR-AUTH-001', 'PERF-1']);
+  const lines = ['- VPC-REQ-01: It MUST revalidate.', '- **SRS-RF-02:** El servicio DEBE guardar.', '- SPEC-12-FR-3: It MUST link.', '- FR-AUTH-001: It MUST lock.', '- PERF-1: It MUST be fast.',
+    '- VPC-REQ-01-A-2: It MUST save.'];
+  assert.deepEqual(unrecognizedIds(lines.join('\n')), ['FR-AUTH-001', 'PERF-1', 'VPC-REQ-01-A-2']);
 });
 
 // ---- The judge's rules -------------------------------------------------------------------------------------------------
@@ -65,16 +70,47 @@ test('the judge accepts the predicted move and rejects every other change', asyn
   const violates = (changed: Assessment, rule: string) => assert.ok(judgeC13(engine, scope, before, changed, predicted).some(v => v.startsWith(rule)), rule);
   const wrongCount = structuredClone(after); c13(wrongCount).reasonParams = { count: 1, ids: 'PERF-1' }; violates(wrongCount, 'P2');
   const wrongCode = structuredClone(after); c13(wrongCode).reasonCode = 'reason.signals-found'; violates(wrongCode, 'P2');
+  assert.ok(check.judge!(engine, scope, before, wrongCode, predicted).some(v => v.startsWith('P2: C1.3 reason')), 'the check judges with judgeC13');
+  assert.ok(judgeC13(engine, scope, before, after, { 'C1.3': 'supported' }).some(v => v.startsWith('P2: C1.3 partial (predicted supported')), 'the status is judged against the prediction');
   const wrongText = structuredClone(after); c13(wrongText).reason = render('en', 'reason.signals-found'); violates(wrongText, 'P2');
   const moved = structuredClone(after); moved.practices.find(p => p.id === 'E1.1')!.status = 'supported'; violates(moved, 'P1');
   const scored = structuredClone(after); scored.dimensions.find(d => d.id === 'C1')!.score = 0.1; violates(scored, 'P3');
   // Where C1.3 stays `supported`, stray params or text are a violation (judgeScope's P1 compared them).
-  const kept = structuredClone(before); c13(kept).reasonParams = { count: 2 };
-  assert.ok(judgeC13(engine, scope, before, kept, { 'C1.3': 'supported' }).some(v => v.startsWith('P2: C1.3 reason')));
+  const keptWrong = (change: Partial<Assessment['practices'][number]>) => {
+    const kept = structuredClone(before); Object.assign(c13(kept), change);
+    return judgeC13(engine, scope, before, kept, { 'C1.3': 'supported' }).some(v => v.startsWith('P2: C1.3 reason'));
+  };
+  assert.ok(keptWrong({ reasonParams: { count: 2 } }), 'params');
+  assert.ok(keptWrong({ reasonCode: 'reason.signals-found' }), 'code');
+  assert.ok(keptWrong({ reason: render('en', 'reason.signals-found') }), 'text');
+});
+
+test('the judge keeps a baseline reason where no unrecognized ID exists', async () => {
+  const engine = await loadEngine(fileURLToPath(new URL('..', import.meta.url)));
+  const scope = selection('uncited', {
+    'requirements.md': '## Requirements\n- [ ] REQ-1: The system MUST display the summary.\n- [ ] REQ-2: The system MUST export the summary.\n',
+    'tasks.md': '- [ ] TASK-1: Display the summary (REQ-1).\n' });
+  const after = await analyze(scope);
+  assert.deepEqual([c13(after).status, c13(after).reasonCode], ['partial', 'reason.signals-found']);
+  const predicted = predictC13(engine, scope, after);
+  assert.deepEqual(judgeC13(engine, scope, after, after, predicted), []);
+  const changed = structuredClone(after); c13(changed).reasonCode = 'reason.unrecognized-requirements';
+  assert.ok(judgeC13(engine, scope, after, changed, predicted).some(v => v.startsWith('P2: C1.3 reason')));
+});
+
+test('the judge predicts at most five IDs in the reason', async () => {
+  const engine = await loadEngine(fileURLToPath(new URL('..', import.meta.url)));
+  const requirements = ['## Requirements', '- [ ] REQ-1: The system MUST display the summary.', ...[1, 2, 3, 4, 5, 6].map(n => `- [ ] PERF-${n}: The summary MUST render in ${n} seconds.`)].join('\n');
+  const scope = selection('six', { 'requirements.md': requirements + '\n', 'tasks.md': '- [ ] TASK-1: Display the summary (REQ-1).\n' });
+  const after = await analyze(scope);
+  assert.deepEqual(c13(after).reasonParams, { count: 6, ids: 'PERF-1, PERF-2, PERF-3, PERF-4, PERF-5' });
+  const before = structuredClone(after);
+  Object.assign(c13(before), { status: 'supported', reasonCode: 'reason.check-satisfied', reasonParams: {}, reason: render('en', 'reason.check-satisfied') });
+  assert.deepEqual(judgeC13(engine, scope, before, after, predictC13(engine, scope, before)), []);
 });
 
 test('summarize counts lowered totals', () => {
   const r = (scope: string, before: number | null, after: number | null) => ({ scope, before, after, changed: before === after ? [] : ['C1.3 supported→partial'], violations: [] });
-  const s = summarize([r('a', 7.3, 6.9), r('b', 5, 5), r('c', null, 4), r('d', 4, 4.2)]);
-  assert.equal(s.totalsLowered, 1); assert.equal(s.totalsRaised, 1); assert.equal(s.totalsFromNone, 1);
+  const s = summarize([r('a', 7.3, 6.9), r('e', 6, 5.6), r('b', 5, 5), r('c', null, 4), r('d', 4, 4.2)]);
+  assert.equal(s.totalsLowered, 2); assert.equal(s.totalsRaised, 1); assert.equal(s.totalsFromNone, 1);
 });

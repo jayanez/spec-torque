@@ -541,7 +541,7 @@
     "check-satisfied": "La comprobación determinista se cumple; una revisión semántica aún puede encontrar carencias.",
     "signals-found": "Se encontraron señales textuales. Su presencia no demuestra completitud ni corrección.",
     "no-evidence": "Esta comprobación no encontró evidencia en los artefactos aportados.",
-    "unrecognized-requirements": "Identificadores sin una forma reconocida (FR, NFR, REQ, R, RF o RNF y un número) en líneas de requisito o encabezados: {{count}} (se muestran hasta cinco: {{ids}}). No se puede establecer si las tareas los alcanzan; si son requisitos, usa esos identificadores."
+    "unrecognized-requirements": "Identificadores sin una forma reconocida (FR, NFR, REQ, R, RF o RNF y un número) en líneas de requisito o encabezados: {{count}} (se muestran hasta cinco: {{ids}}). No se puede establecer si las tareas los alcanzan; si son requisitos, usa una de esas formas."
   },
   "fix": {
     "E1": {
