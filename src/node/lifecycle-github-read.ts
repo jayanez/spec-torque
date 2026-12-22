@@ -77,7 +77,7 @@ function observation(id: string, value: string | undefined, revision: string, fo
     firstLine: 1, revision: { kind: 'provider', value: revision } } };
 }
 
-async function query(fetcher: typeof fetch, token: string, document: string, variables: object) {
+export async function query(fetcher: typeof fetch, token: string, document: string, variables: object) {
   let response: Response;
   try {
     response = await fetcher(endpoint, {
@@ -224,18 +224,4 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson(items)).digest('hex') },
     coverage: complete ? 'complete' : items.length ? 'partial' : 'unknown', items,
   }));
-}
-
-export async function checkGitHubLifecycleConnection(owner: string, number: string, token: string, fetcher: typeof fetch) {
-  checkPersonalProject(owner, number);
-  const { data } = await query(fetcher, token, `query($owner:String!,$number:Int!) {
-    viewer { login }
-    user(login:$owner) { login projectV2(number:$number) { id } }
-  }`, { owner, number: Number(number) });
-  const selected = z.object({ login: z.string(), projectV2: z.object({ id: sourceIdentifier }) }).safeParse(data.user);
-  if (!selected.success || selected.data.login.toLowerCase() !== owner.toLowerCase()) {
-    throw new Error('Could not read the selected personal GitHub Project.');
-  }
-  return { projectId: selected.data.projectV2.id, scope: owner.toLowerCase() + '#' + number,
-    account: z.object({ login: z.string().min(1).max(39) }).safeParse(data.viewer).data?.login ?? null };
 }

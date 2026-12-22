@@ -7,6 +7,7 @@ import { CHILD_PROCESS, NETWORK } from '../scripts/network-patterns.mjs';
 // The documented outbound surface (integrations/claude/README.md, docs/privacy.md). Adding a module or a host here is a privacy change.
 const DOCUMENTED = [
   'src/node/github.ts',   // public GitHub import, no credentials
+  'src/node/lifecycle-discover.ts', // bounded lists a person picks a scope from, after an explicit connection
   'src/node/lifecycle-github-read.ts', // explicit authenticated Projects CLI capture
   'src/node/lifecycle-read.ts', // explicit authenticated Lifecycle CLI capture
   'src/node/lifecycle-session.ts', // standalone local provider sessions reuse the CLI readers
@@ -15,7 +16,8 @@ const DOCUMENTED = [
 ];
 // src/node/server.ts imports node:http to listen on 127.0.0.1: a listener, never a client.
 const LISTENER = 'src/node/server.ts';
-const HOSTS = ['127.0.0.1:11434', 'api.github.com', 'api.openai.com', 'dev.azure.com'];
+// api.atlassian.com: the gateway a scoped, read-only Jira API token is accepted on (Workbench sessions only).
+const HOSTS = ['127.0.0.1:11434', 'api.atlassian.com', 'api.github.com', 'api.openai.com', 'dev.azure.com'];
 const PANE = 'integrations/claude/hooks/register.js';
 
 const sources = async () => (await readdir('src', { recursive: true })).filter(file => /\.[cm]?[jt]sx?$/u.test(file) && !/\.test\./u.test(file)).map(file => join('src', file).split('\\').join('/'));

@@ -5,9 +5,9 @@ import { parseSourceSnapshot, snapshotJson, type LifecycleItemV1, type SourceEvi
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
 
-const webLabel = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/);
+export const webLabel = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/);
 const numericId = z.string().regex(/^[1-9][0-9]{0,14}$/);
-const projectGuid = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+export const projectGuid = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
 const azureCriteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
 const fieldsObject = z.record(z.string(), z.unknown());
 const azureBatch = z.object({
@@ -35,7 +35,8 @@ interface CommonRead {
 
 export type LifecycleReadRequest = CommonRead & (
   { provider: 'azure-devops'; area: string } |
-  { provider: 'jira-cloud'; criteriaField: string }
+  // `apiBase` is set only by the local session after it verified the Atlassian gateway for a scoped token.
+  { provider: 'jira-cloud'; criteriaField: string; apiBase?: string }
 );
 
 type Field = LifecycleItemV1['fields'][number];
@@ -53,7 +54,7 @@ function field(id: string, value: unknown, revision: string, format: 'text' | 'h
   } };
 }
 
-function credentials(request: LifecycleReadRequest, env: NodeJS.ProcessEnv) {
+export function credentials(request: Pick<LifecycleReadRequest, 'provider'>, env: NodeJS.ProcessEnv) {
   if (request.provider === 'azure-devops') {
     const bearer = env.SPECTORQUE_AZURE_ACCESS_TOKEN;
     if (bearer) return 'Bearer ' + bearer;
@@ -66,7 +67,7 @@ function credentials(request: LifecycleReadRequest, env: NodeJS.ProcessEnv) {
   throw new Error('Provide SPECTORQUE_JIRA_EMAIL and SPECTORQUE_JIRA_API_TOKEN in the local environment.');
 }
 
-function transport(authorization: string, fetcher: typeof fetch) {
+export function transport(authorization: string, fetcher: typeof fetch) {
   return async (url: string, body?: object, patch = false): Promise<unknown> => {
     let response: Response;
     try {
@@ -156,7 +157,7 @@ const jiraHistory = z.object({ startAt: z.literal(0), total: z.number().int().mi
 
 async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira-cloud' }>,
   get: ReturnType<typeof transport>) {
-  const base = 'https://' + request.tenant + '.atlassian.net/rest/api/3';
+  const base = (request.apiBase ?? 'https://' + request.tenant + '.atlassian.net') + '/rest/api/3';
   const project = z.object({ id: numericId }).safeParse(
     await get(base + '/project/' + encodeURIComponent(request.project)));
   if (!project.success) throw new Error('Could not resolve the selected Jira project.');
@@ -259,13 +260,6 @@ async function lifecycleAccount(get: ReturnType<typeof transport>, base: string,
     ? z.object({ authenticatedUser: z.object({ id: projectGuid }) }).safeParse(raw).data?.authenticatedUser.id
     : z.object({ accountId: z.string().min(1) }).safeParse(raw).data?.accountId;
   return id === '00000000-0000-0000-0000-000000000000' ? undefined : id;
-}
-
-export async function readLifecycleAccount(request: LifecycleReadRequest,
-  env: NodeJS.ProcessEnv, fetcher: typeof fetch) {
-  const azure = request.provider === 'azure-devops';
-  const base = azure ? 'https://dev.azure.com/' + request.tenant : 'https://' + request.tenant + '.atlassian.net';
-  return lifecycleAccount(transport(credentials(request, env), fetcher), base, azure);
 }
 
 export interface ProviderFieldUpdate {

@@ -22,7 +22,7 @@ export class WorkbenchUnavailableError extends InterfaceError {
 }
 /** An error the server reported; `reason` is its scope-error cause when it names one (see ScopeError). */
 export class ApiError extends Error {
-  constructor(message: string, readonly reason?: string) { super(message); }
+  constructor(message: string, readonly reason?: string, readonly field?: string) { super(message); }
 }
 export async function api<T>(path: string, input?: unknown, keepalive = false): Promise<T> {
   if (!session) throw new InterfaceError('ui.connection.notStarted');
@@ -36,7 +36,7 @@ export async function api<T>(path: string, input?: unknown, keepalive = false): 
     // The server's own error text is canonical and shown verbatim, with its scope-error cause. Without it
     // (no text, or a body that is not JSON, such as a proxy page) the interface names the failure instead.
     // An archive refusal carries its code, which the interface translates.
-    const value = await response.json().catch(() => undefined) as { error?: unknown; reason?: unknown } | null | undefined;
+    const value = await response.json().catch(() => undefined) as { error?: unknown; reason?: unknown; field?: unknown } | null | undefined;
     const error = value?.error;
     const reason = typeof value?.reason === 'string' ? value.reason : undefined;
     if (typeof error !== 'string' || !error.trim()) {
@@ -44,7 +44,7 @@ export async function api<T>(path: string, input?: unknown, keepalive = false): 
       console.error(`SpecTorque: ${path} failed with ${response.status}`, value);
       throw new InterfaceError('ui.common.operationFailed');
     }
-    throw isArchiveErrorCode(reason) ? new ArchiveError(reason) : new ApiError(error, reason);
+    throw isArchiveErrorCode(reason) ? new ArchiveError(reason) : new ApiError(error, reason, typeof value?.field === 'string' ? value.field : undefined);
   }
   return await response.json() as T;
 }

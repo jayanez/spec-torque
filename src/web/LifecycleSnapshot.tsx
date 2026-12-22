@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isProvider, type WorkbenchSource } from './ProviderConnection.js';
+import { SourceCard } from './SourceCard.js';
 import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t } from '../core/i18n.js';
 import {
@@ -50,37 +52,153 @@ export function LifecycleSnapshot({ language, onRead }: { language: Language; on
 }
 
 
-export function SnapshotEvidence({ snapshot, language, imported, paginationLimited, account, onChangeSource, onClose, headingRef }: {
+type Item = SourceSnapshotV1['items'][number];
+type Evidence = Extract<Item['fields'][number], { coverage: 'observed' }>['evidence'];
+
+/** Plain text of a captured value, for reading. The original stays available beside it, unchanged. */
+function readable({ format, original }: Evidence): string {
+  try {
+    if (format === 'html') {
+      const marked = original.replace(/<\/(?:li|p|div|h[1-6]|tr)>|<br\s*\/?>/gi, '$&\n');
+      const text = new DOMParser().parseFromString(marked, 'text/html').body.textContent ?? '';
+      return text.split('\n').map(line => line.trim()).filter(Boolean).join('\n') || original;
+    }
+    if (format === 'adf-json') {
+      const lines: string[] = [];
+      const walk = (node: unknown): string => {
+        if (!node || typeof node !== 'object') return '';
+        const { type, text, content } = node as { type?: unknown; text?: unknown; content?: unknown };
+        const inner = (typeof text === 'string' ? text : '') + (Array.isArray(content) ? content.map(walk).join('') : '');
+        if (type === 'paragraph' || type === 'heading') { lines.push(inner); return ''; }
+        return inner;
+      };
+      const rest = walk(JSON.parse(original));
+      return [...lines, rest].filter(Boolean).join('\n') || original;
+    }
+  } catch { /* An unreadable value is shown as captured. */ }
+  return original;
+}
+
+function fieldLabel(field: Item['fields'][number]): { name: string; value?: string } {
+  if (field.id.startsWith('project-field:') && field.coverage === 'observed') {
+    try {
+      const { name, value } = JSON.parse(field.evidence.original) as { name?: unknown; value?: unknown };
+      if (typeof name === 'string') return { name, value: String(value) };
+    } catch { /* Shown by its identifier. */ }
+  }
+  return { name: field.id };
+}
+
+const providerNames: Record<string, string> = { 'azure-devops': 'Azure Boards', 'jira-cloud': 'Jira Cloud', 'github-projects': 'GitHub Projects' };
+function fieldKey(id: string) {
+  return id === 'state' ? 'lifecycle.connection.fieldState' as const : id === 'body' ? 'lifecycle.connection.fieldBody' as const
+    : id === 'Microsoft.VSTS.Common.AcceptanceCriteria' || id.startsWith('customfield_') ? 'lifecycle.connection.fieldCriteria' as const : undefined;
+}
+
+function itemTitle(item: Item) {
+  const title = item.fields.find(field => field.id === 'title');
+  return title?.coverage === 'observed' ? title.evidence.original : item.key ?? item.id;
+}
+
+export function SnapshotEvidence({ snapshot, language, imported, paginationLimited, account, source, expiresAt, onRefresh, onChangeSource, onClose, headingRef }: {
   snapshot: SourceSnapshotV1;
   language: Language;
   imported: boolean;
   paginationLimited: boolean;
   account: string | null;
+  source: WorkbenchSource;
+  /** When the provider session that read this capture ends; undefined once it has ended or for an imported file. */
+  expiresAt?: string;
+  onRefresh: () => void;
   onChangeSource: () => void;
   onClose: () => void;
   headingRef: React.Ref<HTMLHeadingElement>;
 }) {
   const [selected, setSelected] = useState('');
-  return <section className="capture-workspace lifecycle-snapshot">
-    <aside className="source-panel">
-      <h2>{t(language, 'lifecycle.connection.captureItems')}</h2>
-      <button onClick={onChangeSource}>{t(language, 'lifecycle.connection.changeSource')}</button>
-      <button onClick={onClose}>{t(language, imported ? 'lifecycle.clear' : 'lifecycle.connection.resumePrevious')}</button>
-      <label className="field">{t(language, 'lifecycle.selectItem')} <select value={selected} onChange={event => setSelected(event.target.value)}>
-        <option value="">{t(language, 'lifecycle.summary')}</option>
-        {snapshot.items.map(item => <option key={item.id} value={item.id}>{item.key ? `${item.key} · ${item.id}` : item.id}</option>)}
-      </select></label>
+  const item = snapshot.items.find(entry => entry.id === selected);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!expiresAt) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [expiresAt]);
+  const left = expiresAt ? Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000)) : 0;
+  const provider = providerNames[snapshot.source.provider] ?? snapshot.source.provider;
+  const tenant = /^https:\/\/([^./]+)\.(?:visualstudio\.com|atlassian\.net)$/.exec(snapshot.source.origin)?.[1];
+  const live = isProvider(source);
+  const coverage = (value: 'complete' | 'partial' | 'observed' | 'absent' | 'unknown' | 'unsupported') =>
+    <span className={'coverage ' + value}>{t(language, `lifecycle.${value}`)}</span>;
+  return <section className="capture-workspace">
+    <aside className="source-panel capture-items">
+      <h2 className="panel-title">{t(language, 'lifecycle.connection.captureItems')}</h2>
+      <SourceCard language={language} source={source} name={live ? provider : t(language, 'ui.source.importedSnapshot')}
+        status={live ? 'readOnly' : 'offline'} onChange={onChangeSource} facts={[
+          { icon: 'scope', text: (live ? '' : provider + ' · ') + (tenant ? tenant + ' › ' : '') + snapshot.scope },
+          !live && { icon: 'clock', text: t(language, 'ui.source.capturedOn', { at: new Date(snapshot.capturedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' }) }) },
+          { icon: 'items', text: t(language, 'ui.source.itemsCoverage', { count: snapshot.items.length, coverage: t(language, `lifecycle.${snapshot.coverage}`) }) },
+          live && { icon: 'account', text: expiresAt ? (account ? account + ' · ' : '') + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+            : t(language, 'ui.source.sessionExpired') },
+        ]}>
+        {!live ? <button type="button" onClick={onClose}>{t(language, 'lifecycle.clear')}</button>
+          : expiresAt ? <button type="button" onClick={onRefresh}>{t(language, 'ui.source.refresh')}</button>
+            : <button type="button" onClick={onChangeSource}>{t(language, 'ui.source.reconnect')}</button>}
+      </SourceCard>
+      {live && <button type="button" className="quiet-action" onClick={onClose}>{t(language, 'lifecycle.connection.resumePrevious')}</button>}
+      <div className="file-list">
+        <button aria-pressed={!item} className={item ? undefined : 'selected'} onClick={() => setSelected('')}>
+          <span><strong>{t(language, 'lifecycle.summary')}</strong><small>{snapshot.items.length} · {snapshot.scope}</small></span>
+        </button>
+        {snapshot.items.map(entry => <button key={entry.id} aria-pressed={entry.id === selected} title={entry.id}
+          className={entry.id === selected ? 'selected' : undefined} onClick={() => setSelected(entry.id)}>
+          <span><strong>{itemTitle(entry)}</strong>
+            <small>{entry.key ?? entry.id} · {t(language, `lifecycle.connection.kind.${entry.kind}`)} · {t(language, `lifecycle.${entry.coverage}`)}</small></span>
+        </button>)}
+      </div>
     </aside>
     <main className="analysis">
-      <h1 tabIndex={-1} ref={headingRef}>{t(language, 'lifecycle.connection.captureEvidence')}</h1>
-      <p role="status">{t(language, 'lifecycle.loaded')}</p>
-      {account && <p>{t(language, 'lifecycle.connection.verifiedAccount', { account })}</p>}
-      {paginationLimited && <p role="status">{t(language, 'lifecycle.connection.pagination')}</p>}
-      <pre>{snapshotText(inspectSourceSnapshot(snapshot), language, imported)}</pre>
+      <div className="page-heading"><h1 className="panel-title" tabIndex={-1} ref={headingRef}>{t(language, 'lifecycle.connection.captureEvidence')}</h1>
+        <span className="pill">{t(language, 'lifecycle.connection.readOnlyLabel')}</span></div>
+      <p role="status" className="sr-only">{t(language, 'lifecycle.loaded')}</p>
+      <section className="provenance" aria-labelledby="provenance-heading">
+        <h2 id="provenance-heading">{t(language, 'lifecycle.connection.provenance')}</h2>
+        <dl>
+          <div><dt>{t(language, 'lifecycle.connection.provider')}</dt><dd>{providerNames[snapshot.source.provider] ?? snapshot.source.provider}<small>{snapshot.source.origin}</small></dd></div>
+          <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{snapshot.scope}<small>{snapshot.source.projectId}</small></dd></div>
+          {account && <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{account}</dd></div>}
+          <div><dt>{t(language, 'lifecycle.connection.capturedAt')}</dt><dd>{new Date(snapshot.capturedAt).toLocaleString(language)}</dd></div>
+          <div><dt>{t(language, 'lifecycle.connection.revision')}</dt><dd><code title={snapshot.revision.value}>{snapshot.revision.value.slice(0, 12)}</code></dd></div>
+          <div className="wide"><dt>{t(language, 'lifecycle.connection.coverage')}</dt><dd>{coverage(snapshot.coverage)}
+            <small>{t(language, snapshot.coverage === 'complete' ? 'lifecycle.connection.coverageComplete'
+              : snapshot.coverage === 'partial' ? 'lifecycle.connection.coveragePartial' : 'lifecycle.connection.coverageUnknown')}</small></dd></div>
+        </dl>
+        {paginationLimited && <p role="status" className="callout">{t(language, 'lifecycle.connection.pagination')}</p>}
+      </section>
+      {item ? <section className="capture-item" aria-labelledby="capture-item-heading">
+        <h2 id="capture-item-heading">{itemTitle(item)}</h2>
+        <p className="fine">{item.key ?? item.id} · {t(language, `lifecycle.connection.kind.${item.kind}`)} · {coverage(item.coverage)}</p>
+        {item.dependencies.length > 0 && <p className="fine">{t(language, 'lifecycle.connection.dependsOn')} {item.dependencies.join(', ')}</p>}
+        <h3>{t(language, 'lifecycle.connection.fields')}</h3>
+        <ul className="capture-fields">{item.fields.filter(field => field.id !== 'title').map(field => {
+          const { name, value } = fieldLabel(field);
+          const known = fieldKey(field.id);
+          return <li key={field.id}>
+            <div><strong>{known ? t(language, known) : name}</strong>{known && <code className="fine">{field.id}</code>}{coverage(field.coverage)}</div>
+            {field.coverage === 'observed' && <blockquote>{value ?? readable(field.evidence)}</blockquote>}
+          </li>;
+        })}</ul>
+      </section> : <section aria-labelledby="capture-list-heading">
+        <h2 id="capture-list-heading">{t(language, 'lifecycle.connection.items')} <span className="fine">{snapshot.items.length}</span></h2>
+        <ul className="capture-overview">{snapshot.items.map(entry => <li key={entry.id}>
+          <button className="finding" onClick={() => setSelected(entry.id)}>
+            <span><strong>{itemTitle(entry)}</strong>
+              <span className="finding-meta">{entry.key ?? entry.id} · {t(language, `lifecycle.connection.kind.${entry.kind}`)}</span></span>
+            {coverage(entry.coverage)}<span className="open-arrow" aria-hidden="true">›</span>
+          </button></li>)}</ul>
+      </section>}
+      <details className="capture-raw">
+        <summary>{t(language, 'lifecycle.connection.rawEvidence')}</summary>
+        <pre>{snapshotText(inspectSourceSnapshot(snapshot, item?.id), language, imported)}</pre>
+      </details>
     </main>
-    <aside className="detail-panel">
-      <h2>{t(language, 'ui.common.sourceText')}</h2>
-      {selected && <pre>{snapshotText(inspectSourceSnapshot(snapshot, selected), language, imported)}</pre>}
-    </aside>
   </section>;
 }
