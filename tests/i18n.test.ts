@@ -175,7 +175,7 @@ const ENGLISH: Record<string, string> = {
   'reason.signals-found': 'Textual signals found. Presence does not establish completeness or correctness.',
   'reason.no-evidence': 'No evidence found by this check in the supplied artifacts.',
   // H366 (#366, engine 0.1.38).
-  'reason.unrecognized-requirements': 'Requirement identifiers outside the recognized families: 2 (PERF-1, SEC-1). Whether tasks reach them is not established; use FR, NFR, REQ, R, RF or RNF IDs.',
+  'reason.unrecognized-requirements': 'Identifiers outside the recognized families on lines read as requirements: 2 (up to five shown: PERF-1, SEC-1). Whether tasks reach them cannot be established; if they are requirements, use FR, NFR, REQ, R, RF or RNF IDs.',
 };
 
 test('every finding and reason code renders its English text (0.1.22, or the engine that added it), and Spanish without placeholders', () => {

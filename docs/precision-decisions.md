@@ -2897,7 +2897,7 @@ minutes; a lost quadratic one, E1.3, E2.5, E3.3, P1.1 or P1.4, is caught by the 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
 
 
-### H366: C1.3 is not supported while a requirement has an unrecognized identifier — **holds every gate; engine 0.1.38**
+### H366: C1.3 is not supported while a requirement has an unrecognized identifier — **gates 2–3 hold; gate 1 holds for the twins, its suite checks pending a run on the owner's machine; engine 0.1.38**
 
 Tracking: [#366](https://github.com/jayanez/spec-torque/issues/366), follow-up to H217a ([#217](https://github.com/jayanez/spec-torque/issues/217)). Pre-registered in
 [docs/precision-h366.md](precision-h366.md), frozen in `b93aba4` against B366 = `develop` at `081fa79edf42ea0e91452638f834c178b9d8afd9` (merge of #417, engine 0.1.37),
@@ -2908,7 +2908,7 @@ defining position, an ID outside FR, NFR, REQ, R, RF and RNF followed by a separ
 
 | Gate | Result |
 |---|---|
-| 1. Twins and checks | holds for H366: 44 twins (22 constructs, EN/ES): 18 fail on B366 (the nine targets) and all 44 pass on the candidate; the H217a twins and `package:integrations` pass. The same unrelated tests fail on B366 and on the candidate in the run's container (a git date format in `tests/directory-artifacts.test.ts`; two Spanish-pane tests of `claude plugin test`, 26/28), to be rerun on the owner's machine |
+| 1. Twins and checks | twins hold; suite checks pending ([Amendment H366-2](precision-h366.md#amendment-h366-2-2026-12-22-independent-review)): 44 twins (22 constructs, EN/ES): 18 fail on B366 (the nine targets) and all 44 pass on the candidate; the H217a twins and `package:integrations` pass. The same unrelated tests fail on B366 and on the candidate in the run's container (a git date format in `tests/directory-artifacts.test.ts`; two Spanish-pane tests of `claude plugin test`, 26/28), to be rerun on the owner's machine |
 | 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
 | 3. Scopes | holds: 1,226 scopes (96 calibration and golden, 1,130 features of the 30 earlier roots), 0 violations of P1–P3 and P5, 0 invalid evidence |
 
@@ -2917,10 +2917,16 @@ maximum 22.2 → 22.2. All 46 are decided by requirement lines with a modal: `TG
 with a modal (6); no heading alone moved a scope. No fresh set and no blind labels (no model call is authorized for #366; the check reads positions and an ID's shape, and its
 prediction is exact).
 
-**Decision.** H366 lands: engine 0.1.38, rubric `epic-heuristic-2` unchanged. Limits recorded: a line led by an unrecognized ID without a normative modal (or an FR, NFR or
+**Decision.** H366 lands on condition that the suite checks of gate 1 (`npm run check`, `claude plugin test integrations/claude`) pass on the owner's machine before the merge,
+recorded as a dated amendment: engine 0.1.38, rubric `epic-heuristic-2` unchanged. Limits recorded: a line led by an unrecognized ID without a normative modal (or an FR, NFR or
 REQ ID) is no requirement line and does not block; nor does a requirement line with no ID (I1.2 reports it); a token without the separator, in lower case or outside the
 defining position does not count, nor does one in a plan or tasks document; a Kiro decimal reference (`1.1`) is out of scope. A success criterion written with a modal and an
 `SC-` ID now keeps C1.3 `partial` until tasks can reach it under a recognized ID, which the reason says; whether success criteria belong among the units of C1.3 is left to
-a later decision.
+a later decision. From the independent review ([Amendment H366-2](precision-h366.md#amendment-h366-2-2026-12-22-independent-review)): the false credit of #366 survives when the
+modal of an unrecognized requirement is on a hard-wrapped continuation line (the first line is not admitted, the continuation is not read), a follow-up; the rule also blocks on
+admitted lines that are not requirements: open-decision lines (R1 reads `admitted`, not `requirement`), assumptions and risks with a modal word (`A-1: … may …`), standards names
+(`TLS-1.3: … MUST …`) and headings with no modal (`### US-1: Login story`), always towards `partial`, never towards credit, and the reason now says "lines read as requirements";
+an FR, NFR or REQ mention admits an unrecognized-ID line, an RF or RNF mention does not (H171b admission, an EN/ES asymmetry); an ID's length is not capped, and `FR-2a:`,
+`PERF-1a:`, `PERF-1 -- text`, `PERF-1. text`, `*PERF-1*:`, `PERF-1—text` and a full-width colon neither define nor block.
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

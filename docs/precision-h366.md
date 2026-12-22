@@ -151,7 +151,7 @@ Frozen in `b93aba4` against B366 = `081fa79` (engine 0.1.37); candidate `3ec16c3
 
 | Gate | Result |
 |---|---|
-| 1. Twins and checks | holds for H366: 44 twins (22 constructs × EN/ES): 18 fail on B366 (the nine target constructs, all read C1.3 `supported`) and all 44 pass on the candidate; the H217a twins pass; `npm run package:integrations` passes. `npm run check` and `claude plugin test integrations/claude` each fail the same tests on B366 and on the candidate, none of them about C1.3 (see below) |
+| 1. Twins and checks | twins hold; suite checks pending (Amendment H366-2): 44 twins (22 constructs × EN/ES): 18 fail on B366 (the nine target constructs, all read C1.3 `supported`) and all 44 pass on the candidate; the H217a twins pass; `npm run package:integrations` passes. `npm run check` and `claude plugin test integrations/claude` each fail the same tests on B366 and on the candidate, none of them about C1.3 (see below) |
 | 2. History | holds: `corpus:report` 0 of 36 observations and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
 | 3. Scopes | holds: 1,226 scopes (96 calibration and golden, 1,130 features of the 30 earlier roots, 0 over the limit, 0 unreadable), **0 violations** of P1–P3 and P5, 0 invalid evidence |
 
@@ -168,3 +168,39 @@ reach is a product reading H366 does not settle; under R1 it is an explicit requ
 **What else changed.** With the frozen judge, `scripts/precision/h217.ts` lets a check bring its own judge and counts lowered totals (no earlier judge uses either). The golden
 set `unrecognized-requirements` (the fixture of #366) is pinned in `fixtures/golden/366.json` (`scripts/capture-golden-366.ts`); it is the only golden output that changed,
 and it makes the golden sets reach `reason.unrecognized-requirements`. `tests/i18n.test.ts` pins its English text.
+
+
+### Amendment H366-2 (2026-12-22): independent review
+
+**Status: recorded after the independent review of `d97ebcd`.** It changes no rule, prediction or gate.
+
+Reviewer: a different model from the one that wrote the change. Verdict: approve with changes, nothing blocking. The reviewer reran the twins on an exported B366 (the 18
+targets read `supported` there) and on the head (all pass), and confirmed that the `tests/directory-artifacts.test.ts` failure also happens on B366 (git 2.43.0 prints the
+commit date with `+00:00`). The reviewer did not rerun gates 2 and 3 or the plugin test.
+
+**Gate 1 as frozen.** It requires `npm run check` and `claude plugin test integrations/claude` to pass. In the run's container they fail on tests that fail identically on B366,
+none of them about C1.3, so the twins hold but **the gate's suite checks are pending a run on the owner's machine**. H366 does not merge until that run passes, and it is
+recorded as a further dated amendment. The gate 1 rows and the decision heading say so (they said "holds" before this review).
+
+**Changed after the review: the reason text only.** It said that requirement IDs were outside the recognized families and told the reader to use FR, NFR, REQ, R, RF or RNF IDs.
+That is wrong advice for an open question, a risk or a standards name, all of which R1 also reads (below). It now reads "Identifiers outside the recognized families on lines read as
+requirements: {{count}} (up to five shown: {{ids}}). Whether tasks reach them cannot be established; if they are requirements, use FR, NFR, REQ, R, RF or RNF IDs." The Spanish text says
+the same ("No se puede establecer…", "si son requisitos"). The code, its params and every status are unchanged, and the judge does not read the text, so gates 2 and 3 are unaffected.
+`tests/i18n.test.ts` and `fixtures/golden/366.json` are re-pinned; only the two reason strings in that golden set move.
+
+**Limits the review found, now recorded** (none gives extra credit):
+- *Hard-wrapped requirement.* `- [ ] PERF-1: The summary, once requested by a signed-in user,` followed by `  MUST render in less than two seconds.` still reads C1.3
+  `supported`. The first line has no modal, so it is not admitted, and the indented continuation is not read. Both engine and judge agree, so gate 3 cannot see it.
+  This is a follow-up (read the modal over the whole unit), not a change to this frozen rule.
+- *Lines that are not requirements block too.* Open-decision lines (R1 reads `admitted`, not `requirement`), assumptions and risks with a modal word (`A-1: Users may …`), standards
+  names (`TLS-1.3: … MUST …`, `HTTP-2://…`) and headings with no modal (`### US-1: Login story`). Spec Kit success criteria written with *should* or *debe* block as well; with *can* they do not.
+- *EN/ES asymmetry.* An FR, NFR or REQ mention admits a line led by an unrecognized ID (`- PERF-1: see REQ-1`), and an RF or RNF mention does not. That is H171b's admission rule.
+- *Length.* An ID's length is not capped (a 200,000-character line gives a 199,999-character ID in `ids`). Time stays linear: 200,000-character adversarial lines take under 3 ms.
+- *Shapes that neither define nor block:* `FR-2a:`, `FR-2A:`, `PERF-1a:`, `PERF-1 -- text`, `PERF-1. text`, `*PERF-1*:`, `PERF-1—text` (no space) and a full-width colon.
+
+**On the judge.** Its comment says it admits "a modal or an FR, NFR or REQ ID anywhere on the line". The engine's admission is narrower: it strips a calendar *May*
+(`Released in May 2026`) and month enumerations, and a scenario step (`WHEN-1: the REQ-1 thing happens`) needs a modal. On those lines the judge reports an ID the engine does not.
+That would surface as a false violation, never hide an engine error, so the result of 0 violations stands, and the frozen file is not edited.
+
+Its `position` and `token` patterns are textual copies of the engine's, written at the same time by the same author. So "its own code" checks the wiring: line set, continuation,
+fences, roles, deduplication, order, reason precedence and scores. It does not independently check the regex design. The freeze is evidenced by commit order (`b93aba4` before `3ec16c3`).

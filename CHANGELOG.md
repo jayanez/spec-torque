@@ -4,7 +4,11 @@
 
 Product version 0.6.0, engine 0.1.38, rubric `epic-heuristic-2`.
 
-- Engine 0.1.38 ([#366](https://github.com/jayanez/spec-torque/issues/366), [H366](docs/precision-h366.md)): C1.3 is no longer `supported` while a specification requirement line or heading carries, in its defining position, an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`, `SEC-1:`); it reads `partial` with the new public reason code `reason.unrecognized-requirements` (`count`, and the first five `ids`), in English and Spanish. A recognized requirement that no task cites keeps `reason.signals-found`; C2.3 and every other practice, finding and reference are unchanged. A golden set pins the fixture of #366.
+- Engine 0.1.38 ([#366](https://github.com/jayanez/spec-torque/issues/366), [H366](docs/precision-h366.md)): C1.3 is no longer `supported` while a specification requirement line or heading carries, in its defining position, an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`, `SEC-1:`); it reads `partial` with the new public reason code `reason.unrecognized-requirements` (`count`, and the first five `ids`), in English and Spanish. A recognized requirement that no task cites keeps `reason.signals-found`; C2.3 and every other practice, finding and reference are unchanged. A golden set pins the fixture of #366. Consequences:
+  - A Spec Kit success criterion written with a modal (`SC-001: … should …`) now keeps C1.3 `partial`.
+  - So do open-decision, assumption and risk lines, and standards names led by such an ID (`TLS-1.3: … MUST …`). The reason speaks of "lines read as requirements".
+
+  Known gap: a requirement whose modal is on a hard-wrapped continuation line is still missed.
 - Inspect versioned Azure DevOps, Jira Cloud and GitHub Projects captures in the CLI and common workbench in English and Spanish. The offline booking fixtures demonstrate field authority, hybrid comparison and incomplete coverage.
 - Review exact acceptance-criteria batches in the installed CLI. Azure Boards writes are revision-guarded. Team-managed Jira edits are assisted and verified against the field and the account's change history.
 - Keep recovery observation-only. The installed lab journey includes separate approval for restoration and verifies the entire original field.
