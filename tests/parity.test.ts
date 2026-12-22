@@ -232,7 +232,7 @@ test('"Changed on this branch" reads the same documents in VS Code, Codex and ev
 
     // The Claude pane, VS Code and OpenCode open the workbench on the same part of a scope.
     for (const scope of [{ kind: 'all' }, { kind: 'feature', id: 'specs/001-booking' }, { kind: 'path', path: 'specs' }, { kind: 'changed' }, { kind: 'changed', base: 'main' }] as const) {
-      assert.deepEqual(['serve', '--root', root, '--port', '0', ...scopeArgs(workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
+      assert.deepEqual(['serve', '--embedded', '--root', root, '--port', '0', ...scopeArgs(workbenchScope(scope))], serveArgs(root, scopeValue(workbenchScope(scope))));
     }
 
     // The Claude pane starts the workbench process with the arguments for its changed scope.

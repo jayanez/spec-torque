@@ -1,4 +1,5 @@
 import { Planning } from './Planning.js';
+import { ProviderConnection, SourceSelector, isProvider, type WorkbenchSource } from './ProviderConnection.js';
 import { LifecycleSnapshot } from './LifecycleSnapshot.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { analyze, applyProposal, clarifyE12, markdownReport, presentation } from '../core.js';
@@ -7,7 +8,7 @@ import { hasConfirmations, showsCredit } from '../core/presentation.js';
 import { PracticeConfirm } from './Confirm.js';
 import type { Clarification } from '../core.js';
 import type { Artifact, ArtifactSet, Assessment, Finding, Language, PatchProposal } from '../core/types.js';
-import { api, connectLocal, download } from './api.js';
+import { api, canConnectProviders, connectLocal, download } from './api.js';
 import { sampleName, sampleSet } from './samples.js';
 import { inFeatureScope, listFeatures, samePaths } from '../core/artifacts.js';
 import { selectFeature } from '../core/analyze.js';
@@ -38,6 +39,8 @@ function firstSource(artifacts: ArtifactSet['artifacts']): string {
 
 export function App() {
   // English unless the host that opened the workbench asked for its user's language (#166).
+  const [source, setSource] = useState<WorkbenchSource>('repository');
+  const [sourceActions, setSourceActions] = useState<HTMLDivElement | null>(null);
   const [language, setLanguage] = useState<Language>(() => languageParam(location.search) ?? 'en');
   // Engine messages from their codes (98b, #98); assessments and exports keep the canonical English.
   const messages = useMemo(() => presentation(language), [language]);
@@ -281,10 +284,15 @@ export function App() {
     <p className="sr-only" role="status">{assessment || awaitingFeature ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} feature={disk ? feature : null} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
     {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
-    <div className="workspace" style={panels.style} hidden={tab !== 'analyze'}><SourcePanel set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
+    <section className="source-bar" hidden={tab !== 'analyze'}>
+      <SourceSelector language={language} source={source} onSource={setSource} disabled={pending} local={local} providersEnabled={local && canConnectProviders()}/>
+      <div className="source-bar-actions" ref={setSourceActions}/>
+    </section>
+    {tab === 'analyze' && isProvider(source) && <main className="single"><ProviderConnection key={source} provider={source} language={language}/></main>}
+    {tab === 'analyze' && source === 'snapshot' && <main className="single"><LifecycleSnapshot language={language} open /></main>}
+    <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || source === 'snapshot' || isProvider(source)}><SourcePanel source={source} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 className="panel-title">{t(language, 'ui.app.heading')}</h1><button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button></div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
-      <LifecycleSnapshot language={language}/>
       {!awaitingFeature && <Planning language={language} disk={disk} set={scoped} extras={planningExtras} feature={feature ?? (localRead.current === CHANGED ? null : localRead.current)} changed={!feature && localRead.current === CHANGED} select={selectSource}/>}
       {awaitingFeature && <p className="empty">{t(language, 'ui.app.chooseFeature')}</p>}
       {assessment && <><section className="overview" aria-label={t(language, 'ui.app.overview')}><div className="score"><span className="score-label">{t(language, 'ui.app.epicAssessment')}</span>{assessment.summary.score === null ? <div className="score-value incomplete">{incomplete}</div> : <div className="score-value">{hasConfirmations(credit) && credit.total !== null ? credit.total : assessment.summary.score}<span>/{assessment.summary.maximum}</span></div>}<span className="pill">{t(language, assessment.summary.score === null ? 'ui.app.partialAssessment' : 'ui.app.heuristicRubric')}</span><p>{t(language, 'ui.app.dimensionsAssessed', { assessed: assessment.summary.assessedDimensions })}</p>{hasConfirmations(credit) && assessment.summary.score !== null && <p>{t(language, 'ui.app.creditSplit', { automatic: assessment.summary.score.toFixed(1), confirmed: credit.confirmed.toFixed(1) })}</p>}{assessment.summary.score !== null && <p>{t(language, 'ui.app.reachable', { value: assessment.summary.reachable ?? '' })}</p>}<small>{t(language, 'ui.app.unknownsVisible')}</small></div><Radar assessment={assessment} language={language}/><div className="dimension-bars">{assessment.dimensions.map(d => { const share = messages.dimensionShare(d, credit); return <div key={d.id}><span><strong>{d.id}</strong> <span>{label(language, 'dimension', d.id)}</span></span><b>{d.score == null ? t(language, 'ui.app.unknown') : <>{share.score}<small>/3</small></>}</b><SegmentedTrack score={d.score} confirmed={share.confirmed} messages={messages}/></div>; })}<p className="bar-legend">{(hasConfirmations(credit) ? ['signal', 'verified', 'confirmed', 'missing'] as const : ['signal', 'verified', 'missing'] as const).map(part => <span key={part}><i className={part}/>{messages.segmentNames[part]}</span>)}</p></div></section>

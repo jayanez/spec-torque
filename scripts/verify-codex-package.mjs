@@ -299,7 +299,7 @@ async function checkMcp() {
 }
 
 async function checkWorkbench(actionCommand) {
-  const args = actionCommand ? ['-c', 'exec ' + actionCommand] : [join(install, 'runtime/workbench.mjs'), 'serve', '--root', worktree, '--port', '0'];
+  const args = actionCommand ? ['-c', 'exec ' + actionCommand] : [join(install, 'runtime/workbench.mjs'), 'serve', '--embedded', '--root', worktree, '--port', '0'];
   await withProcess(args, {}, async (_child, lines) => {
     const timeout = AbortSignal.timeout(8000);
     const output = lines[Symbol.asyncIterator]();

@@ -32,5 +32,5 @@ export function featureArgs(root: string, value?: string): string[] {
 
 /** `serve` arguments that open the workbench on a choice value: everything, one feature, or the changed set. */
 export function serveArgs(root: string, value: string): string[] {
-  return ['serve', '--root', root, '--port', '0', ...scopeArgs(choiceScope(value))];
+  return ['serve', '--embedded', '--root', root, '--port', '0', ...scopeArgs(choiceScope(value))];
 }

@@ -146,7 +146,7 @@ test('VS Code lists the remembered scope first, marked current, with the shared 
 
 test('VS Code starts the workbench on the chosen scope: everything, one feature, or the changed set', async () => {
   const { serveArgs } = await import('../integrations/vscode/src/scope-items.js');
-  const base = ['serve', '--root', '/r', '--port', '0'];
+  const base = ['serve', '--embedded', '--root', '/r', '--port', '0'];
   assert.deepEqual(serveArgs('/r', 'all'), base);
   assert.deepEqual(serveArgs('/r', 'f:specs/001-a'), [...base, '--feature', 'specs/001-a']);
   assert.deepEqual(serveArgs('/r', 'changed'), [...base, '--changed']);

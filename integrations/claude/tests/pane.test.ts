@@ -249,7 +249,7 @@ test('common workbench opens for the session workspace, copies its address and s
   expect(await ui.find({ type: 'Text', text: 'Opening the workbench also copies its address to the clipboard.' })).toBeDefined();
   await ui.press({ key: 'workbench' });
   expect(spawned).toHaveLength(1);
-  expect(spawned[0].argv.slice(2)).toEqual(['serve', '--root', '/sample', '--port', '0']);
+  expect(spawned[0].argv.slice(2)).toEqual(['serve', '--embedded', '--root', '/sample', '--port', '0']);
   expect(spawned[0].cwd).toBe('/sample');
   // One workbench line: the copied address is the link's, and nothing asks for a manual load.
   expect(copied).toEqual([{ text: 'http://localhost:4321/' }]);
@@ -360,7 +360,7 @@ test('the workbench line names the feature the workbench opens on', async ($, on
   await $.command.run({ command: 'spectorque', args: 'specs/payments' });
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
   await ui.press({ key: 'workbench' });
-  expect(spawned[0].slice(2)).toEqual(['serve', '--root', '/sample', '--port', '0', '--feature', 'specs/payments']);
+  expect(spawned[0].slice(2)).toEqual(['serve', '--embedded', '--root', '/sample', '--port', '0', '--feature', 'specs/payments']);
   expect((await ui.find({ type: 'Link' }))?.props.href).toBe('http://localhost:4321/');
   expect(await ui.find({ type: 'Text', text: 'Address copied to the clipboard · Opens on specs/payments' })).toBeDefined();
   expect(await ui.find({ type: 'Text', text: /copies the workbench address/ })).toBeUndefined();
@@ -376,7 +376,7 @@ test('the workbench opens on the changed scope the pane shows', async ($, on) =>
   await $.command.run({ command: 'spectorque', args: '--changed develop' });
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
   await ui.press({ key: 'workbench' });
-  expect(spawned[0].slice(2)).toEqual(['serve', '--root', '/sample', '--port', '0', '--changed', '--base', 'develop']);
+  expect(spawned[0].slice(2)).toEqual(['serve', '--embedded', '--root', '/sample', '--port', '0', '--changed', '--base', 'develop']);
   expect(await ui.find({ type: 'Text', text: 'Address copied to the clipboard · Opens on Changed on this branch (vs develop)' })).toBeDefined();
   await ui.press({ key: 'workbench' });
   await ui.unmount();
@@ -390,7 +390,7 @@ test('a folder scope opens the workbench on the whole work tree', async ($, on) 
   await $.command.run({ command: 'spectorque', args: 'docs/specs' });
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
   await ui.press({ key: 'workbench' });
-  expect(spawned[0].slice(2)).toEqual(['serve', '--root', '/sample', '--port', '0']);
+  expect(spawned[0].slice(2)).toEqual(['serve', '--embedded', '--root', '/sample', '--port', '0']);
   expect(await ui.find({ type: 'Text', text: 'Address copied to the clipboard' })).toBeDefined();
   await ui.press({ key: 'workbench' });
   await ui.unmount();
