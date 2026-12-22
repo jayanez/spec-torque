@@ -1565,6 +1565,8 @@ for (const tab of ['Build a spec', 'History', 'Connect agents', 'Analyze']) {
     // What a person cannot see, the navigation says: a credential is still in use.
     const badge = page.locator('.main-tabs .source-badge');
     await expect(badge).toHaveText('Azure Boards · Connected');
+    await expect(badge).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Sources', exact: true })).toHaveAccessibleDescription('Azure Boards · Connected');
     await page.getByRole('button', { name: 'Sources', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
     await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
@@ -1573,8 +1575,23 @@ for (const tab of ['Build a spec', 'History', 'Connect agents', 'Analyze']) {
     await expect.poll(paths).toContain('disconnect');
     await page.getByRole('button', { name: tab, exact: true }).click();
     await expect(badge).toHaveCount(0);
+    // Nothing is waiting there any more: Sources opens on the source in use.
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Local repository' })).toBeVisible();
   });
 }
+
+test('a token typed and not sent is not kept when Sources is left', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects', endedByRead);
+  await openProvider(page, url, 'github-projects');
+  await authenticate(page, 'github-projects');
+  await pick(page, 'Personal Project', 'Booking · #7');
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await token(page).fill(secret);
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await expect(page.locator('input[name=token]')).toHaveValue('');
+});
 
 test('a session that ends while another tab is open keeps the choices and says so', async ({ page, workspace: { url } }) => {
   await page.clock.install();
@@ -1583,6 +1600,7 @@ test('a session that ends while another tab is open keeps the choices and says s
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await page.clock.runFor(6 * 60_000);
   await expect(page.locator('.main-tabs .source-badge')).toHaveCount(0);
+  await expect(page.locator('.app > p[role=status]')).toContainText('The session ended.');
   await page.getByRole('button', { name: 'Sources', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Azure Boards' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('your choices are kept');

@@ -75,7 +75,7 @@ function Step({ index, title, state, done, heading, summary, children }: {
   </li>;
 }
 
-export function ProviderConnection({ provider, language, active, hasCapture, onRead, onConnected, onRefresher, onAttention }: {
+export function ProviderConnection({ provider, language, active, hasCapture, onRead, onConnected, onRefresher, onAttention, onDisconnect, onExpiredAway }: {
   provider: Provider; language: Language; active: boolean; hasCapture: boolean;
   onRead: (snapshot: SourceSnapshotV1, paginationLimited: boolean, account: string | null, scope: object) => void;
   onConnected?: (expiresAt?: string) => void;
@@ -83,6 +83,10 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   onRefresher?: (refresh?: (scope: object) => void) => void;
   /** A refresh that fails out of view needs the assistant on screen to show why. */
   onAttention?: () => void;
+  /** The person ended the connection, so nothing of it is waiting. */
+  onDisconnect?: () => void;
+  /** The session ran out while this assistant was out of view, where its own message is not read. */
+  onExpiredAway?: () => void;
 }) {
   const azure = provider === 'azure-devops';
   const github = provider === 'github-projects';
@@ -113,6 +117,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const scopeHeading = useRef<HTMLHeadingElement>(null);
   const credentialHeading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const inView = useRef(active);
   // Whose choices are kept: the organization or site, and the account, of the last connection.
   const owner = useRef('');
   const section = useRef<HTMLElement>(null);
@@ -148,7 +153,10 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   }, []);
 
   useLayoutEffect(() => {
+    inView.current = active;
     if (active) return;
+    // A token typed and not sent does not wait in a form that nobody sees.
+    if (tokenInput.current) tokenInput.current.value = '';
     revision.current++;
     setPhase(undefined);
     setNotice(undefined);
@@ -160,7 +168,10 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     const left = Date.parse(connection.expiresAt) - Date.now();
     // Said once, two minutes ahead, so the end of the session is not a surprise to someone who cannot see the clock.
     const warn = window.setTimeout(() => setSoon(true), Math.max(0, left - 120_000));
-    const timer = window.setTimeout(() => clear('lifecycle.connection.expired', true), Math.max(0, left));
+    const timer = window.setTimeout(() => {
+      clear('lifecycle.connection.expired', true);
+      if (!inView.current) onExpiredAway?.();
+    }, Math.max(0, left));
     return () => { window.clearTimeout(warn); window.clearTimeout(timer); setSoon(false); };
   }, [connection]);
   const refresh = useRef<(scope: object) => void>(() => {});
@@ -344,7 +355,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
         summary={connection && <div className="connect-summary">
           <p><strong>{t(language, 'lifecycle.connection.connectedAs', { account: connection.account })}</strong>
             <span className="fine"> · <Countdown expiresAt={connection.expiresAt}>{time => t(language, 'lifecycle.connection.expiresIn', { time })}</Countdown></span></p>
-          <button type="button" onClick={() => clear()}>{t(language, 'lifecycle.connection.disconnect')}</button>
+          <button type="button" onClick={() => { clear(); onDisconnect?.(); }}>{t(language, 'lifecycle.connection.disconnect')}</button>
         </div>}>
         {!connection && <div className="connect-credential">
           <form ref={form} onSubmit={connect} autoComplete="off">
