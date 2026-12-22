@@ -125,3 +125,39 @@ claude plugin test integrations/claude
   amendment that reports both runs.
 
 ## Amendments
+
+### Amendment H366a-1 (2026-12-22): final run
+
+**Status: recorded after the candidate and after every gate ran with the frozen harness.** It changes no rule, prediction or gate.
+
+Frozen in `bca9d7b` against B366a = `171901b` (engine 0.1.38); candidate `c13f7b9` (engine 0.1.39). The head of #425 was still `171901b` when this was recorded.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | twins hold; **suite checks pending a run on the owner's machine**: 42 twins (21 constructs × EN/ES): 14 fail on B366a (the seven target constructs) and all 42 pass on the candidate; the H366 and H217a twins pass; `npm run package:integrations` passes. `npm run check` and `claude plugin test integrations/claude` fail on tests that fail on B366a too (see below) |
+| 2. History | holds: `corpus:report` 0 of 716 line predictions, 0 of 36 observations and 0 of 220 metric groups changed; `precision:replay synthetic` 0 changed rows, 0 regressions |
+| 3. Scopes | holds: 1,227 scopes (97 calibration and golden, 1,130 features of the 30 earlier roots, 0 over the limit, 0 unreadable), **0 violations** of J0, P1–P3 and P5, 0 invalid evidence. J0 checked the reader against B366a in the 387 scopes where C1.3 has a signal |
+
+**Failures outside H366a, in this container.** `npm run check`: 1 of 1,293 tests fails, `git plumbing: a deterministic commit and annotated tag…` (`tests/directory-artifacts.test.ts`; the git here prints the
+commit date with `+00:00`, not `Z`), and that file fails the same test on B366a. The command stops there, so its build step did not run; `package:integrations` runs the same build and passes.
+`claude plugin test integrations/claude` (Claude Code 2.1.355): 26 of 28 on B366a and on the candidate; the same two Spanish-language pane tests fail in both. They are the failures H366 recorded.
+
+**Power** (a measurement, not a gate). C1.3 changes in 12 scopes, each with one newly read ID:
+
+| Change | Scopes |
+|---|---|
+| `supported` → `partial` | 4: the new golden set and 3 features of two earlier roots |
+| reason only (`reason.signals-found` → `reason.unrecognized-requirements`) | 2 |
+| a longer list of IDs | 6 |
+
+The new IDs are eight `SC-`, three `TG-` and the `PERF-1` of the golden set. Three totals are lowered, by 0.3 each, and none raised; distinct totals 130 → 130, maximum 22.2 → 22.2; `summary.reachable` unchanged.
+
+The three public features that lose credit are all decided by a Spec Kit success criterion whose `MUST` is in a wrapped side note: `SC-005: … Because enforcement is by guidance, this MUST be tested`,
+and `SC-004` twice (`… regression coverage …, which this feature MUST NOT modify`). None is a requirement in a family such as `PERF-`. So the earlier roots show that the rule is safe and rarely moves
+anything, and give no example of the false credit it was written for; the twins and the golden set carry that case. Whether a success criterion is a requirement that tasks must reach is the product
+reading H366 left open.
+
+**The judge's reader.** Besides J0, it was compared with the engine's own C1.3 reason on 40,000 generated documents: over the leading line alone on B366a, before the freeze, and over the unit on the
+candidate. Both gave 0 differences. The generator is not kept in the repository.
+
+**Not done.** The independent review of the exact head commit that AGENTS.md asks for before a merge.

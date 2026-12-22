@@ -191,7 +191,8 @@ the same ("No se puede establecer…", "si son requisitos"). The code, its param
 **Limits the review found, now recorded** (none gives extra credit):
 - *Hard-wrapped requirement.* `- [ ] PERF-1: The summary, once requested by a signed-in user,` followed by `  MUST render in less than two seconds.` still reads C1.3
   `supported`. The first line has no modal, so it is not admitted, and the indented continuation is not read. Both engine and judge agree, so gate 3 cannot see it.
-  This is a follow-up (read the modal over the whole unit), not a change to this frozen rule.
+  This is a follow-up (read the modal over the whole unit), not a change to this frozen rule. *Followed up by [H366a](precision-h366a.md), engine 0.1.39
+  ([decision](precision-decisions.md#h366a)).*
 - *Lines that are not requirements block too.* Open-decision lines (R1 reads `admitted`, not `requirement`), assumptions and risks with a modal word (`A-1: Users may …`), standards
   names (`TLS-1.3: … MUST …`, `HTTP-2://…`) and headings with no modal (`### US-1: Login story`). Spec Kit success criteria written with *should* or *debe* block as well; with *can* they do not.
 - *EN/ES asymmetry.* An FR, NFR or REQ mention admits a line led by an unrecognized ID (`- PERF-1: see REQ-1`), and an RF or RNF mention does not. That is H171b's admission rule.
