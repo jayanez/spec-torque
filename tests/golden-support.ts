@@ -75,10 +75,15 @@ export async function goldenSets(): Promise<ArtifactSet[]> {
     '.kiro/specs/001-summary/requirements.md': '## Functional Requirements\n- [ ] REQ-1: The system MUST display the summary.\n\n## Non-Functional Requirements\nPERF-1: Page load under 2s for the\n  dashboard MUST hold at p95.\n',
     '.kiro/specs/001-summary/tasks.md': '- [ ] TASK-1: Display the summary (REQ-1).\n',
   }));
+  // H429 (#429): the example of the issue; no task cites the success criterion with a modal, and the one without a modal does not count.
+  sets.push(set(CRITERIA_SET, {
+    'specs/001-summary/spec.md': '# Summary\n\n## Requirements\n\n- FR-001: The system MUST show the summary.\n\n## Success Criteria\n\n- SC-001: 95% of responses MUST arrive in under 2 seconds.\n- SC-002: Users complete sign-up in under 2 minutes.\n',
+    'specs/001-summary/tasks.md': '# Tasks\n\n- [ ] T001 Show the summary (FR-001)\n',
+  }));
   return sets;
 }
-/** H366 and H366a (#366): golden sets added after the earlier pins; their outputs are captured last, in the order of 366.json and 366a.json (fixtures/golden). */
-const UNRECOGNIZED_SET = 'unrecognized-requirements', WRAPPED_SET = 'unrecognized-wrapped';
+/** H366, H366a (#366) and H429 (#429): golden sets added after the earlier pins; their outputs are captured last, in the order of 366.json, 366a.json and 429.json (fixtures/golden). */
+const UNRECOGNIZED_SET = 'unrecognized-requirements', WRAPPED_SET = 'unrecognized-wrapped', CRITERIA_SET = 'success-criteria';
 
 export async function goldenAnswers(): Promise<BuilderAnswers[]> {
   const en = JSON.parse(await readFile(join(root, 'fixtures/builder-en.json'), 'utf8')) as BuilderAnswers;
@@ -120,7 +125,7 @@ export async function capture() {
   out.builderErrors = (['en', 'es'] as const).map(language => { try { buildArtifacts({ ...emptyAnswers, language }); return null; } catch (e) { return (e as Error).message; } });
   out.workbench = [workbenchLine('http://127.0.0.1:4317/'), workbenchLine('http://127.0.0.1:4317/', 'specs/001-a')];
   // Sets added after the earlier pins come last, as their pin files add them to the golden outputs.
-  for (const name of [UNRECOGNIZED_SET, WRAPPED_SET]) {
+  for (const name of [UNRECOGNIZED_SET, WRAPPED_SET, CRITERIA_SET]) {
     const later = out[name];
     delete out[name];
     out[name] = later;
