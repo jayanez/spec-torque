@@ -2923,7 +2923,7 @@ REQ ID) is no requirement line and does not block; nor does a requirement line w
 defining position does not count, nor does one in a plan or tasks document; a Kiro decimal reference (`1.1`) is out of scope. A success criterion written with a modal and an
 `SC-` ID now keeps C1.3 `partial` until tasks can reach it under a recognized ID, which the reason says; whether success criteria belong among the units of C1.3 is left to
 a later decision. From the independent review ([Amendment H366-2](precision-h366.md#amendment-h366-2-2026-12-22-independent-review)): the false credit of #366 survives when the
-modal of an unrecognized requirement is on a hard-wrapped continuation line (the first line is not admitted, the continuation is not read), followed up by [H366a](#h366a) below; the rule also blocks on
+modal of an unrecognized requirement is on a hard-wrapped continuation line (the first line is not admitted, the continuation is not read), followed up by [H366a](#h366a-the-modal-of-a-requirement-with-an-unrecognized-identifier-is-read-over-its-whole-unit--gates-23-hold-gate-1-holds-for-the-twins-its-suite-checks-pending-a-run-on-the-owners-machine-engine-0139) below; the rule also blocks on
 admitted lines that are not requirements: open-decision lines (R1 reads `admitted`, not `requirement`), assumptions and risks with a modal word (`A-1: … may …`), standards names
 (`TLS-1.3: … MUST …`) and headings with no modal (`### US-1: Login story`), always towards `partial`, never towards credit, and the reason now says "lines read as requirements";
 an FR, NFR or REQ mention admits an unrecognized-ID line, an RF or RNF mention does not (H171b admission, an EN/ES asymmetry); an ID's length is not capped, and `FR-2a:`,
@@ -2931,8 +2931,6 @@ an FR, NFR or REQ mention admits an unrecognized-ID line, an RF or RNF mention d
 
 **Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.
 
-
-<a id="h366a"></a>
 
 ### H366a: the modal of a requirement with an unrecognized identifier is read over its whole unit — **gates 2–3 hold; gate 1 holds for the twins, its suite checks pending a run on the owner's machine; engine 0.1.39**
 
