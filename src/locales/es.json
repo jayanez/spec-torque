@@ -27,7 +27,7 @@
       "files": "Archivos Markdown o carpeta",
       "repository": "Repositorio local",
       "readOnly": "Conexión de solo lectura. Las peticiones se realizan al conectar o leer.",
-      "scope": "Ámbito y credenciales",
+      "scope": "Ámbito",
       "owner": "Propietario del proyecto personal",
       "organization": "Nombre de la organización",
       "site": "Nombre del sitio (antes de .atlassian.net)",

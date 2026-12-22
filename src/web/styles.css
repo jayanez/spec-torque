@@ -140,6 +140,13 @@
   .sources-list { border-inline-end: 0; border-block-end: 1px solid var(--line) }
   .sources-detail { padding: .9rem }
 }
-.provider-connection fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; min-inline-size: 0 }
+.main-tabs button { white-space: nowrap; flex-shrink: 0 }
+.main-tabs { overflow-x: auto }
+.sources-detail > .provider-connection { border: 0; padding: 0; margin: .55rem 0 0 }
+.provider-connection fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; min-inline-size: 0; border: 0; border-block-end: 1px solid var(--line); padding: .3rem 0 1rem; margin: 0 0 .85rem }
+.provider-connection fieldset legend { font-weight: 650; padding: 0 }
 .provider-connection fieldset label { display: grid; gap: .25rem; min-inline-size: 0 }
 .provider-connection fieldset button { align-self: end; justify-self: start }
+
+.provider-connection .primary-action { background: #126887; color: white; border-color: #126887 }
+.provider-connection .primary-action:hover:enabled { background: #0d5069 }

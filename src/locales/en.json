@@ -27,7 +27,7 @@
       "files": "Markdown files or folder",
       "repository": "Local repository",
       "readOnly": "Read-only provider connection. Requests run when you connect or read.",
-      "scope": "Scope and credentials",
+      "scope": "Scope",
       "owner": "Personal Project owner",
       "organization": "Organization name",
       "site": "Site name (before .atlassian.net)",

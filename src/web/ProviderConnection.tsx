@@ -173,7 +173,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
         <label>{t(language, 'lifecycle.connection.token')}
           <input ref={tokenInput} name="token" type="password" autoComplete="off" required maxLength={8192} />
         </label>
-        {!connection && <button type="submit">{t(language, 'lifecycle.connection.connect')}</button>}
+        {!connection && <button className="primary-action" type="submit">{t(language, 'lifecycle.connection.connect')}</button>}
       </fieldset>
     </form>
     <p role="status">{phase === 'connecting' ? t(language, 'lifecycle.connection.connecting')
@@ -185,7 +185,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
         })}</p>
     {notice && <p role="alert">{t(language, notice)}</p>}
     {(phase === 'connecting' || connection) && <div className="lifecycle-snapshot-actions">
-      {connection && <button type="button" disabled={Boolean(phase)} onClick={() => void read()}>
+      {connection && <button className="primary-action" type="button" disabled={Boolean(phase)} onClick={() => void read()}>
         {t(language, hasCapture ? 'lifecycle.connection.refreshOpen' : 'lifecycle.connection.readOpen')}
       </button>}
       <button type="button" onClick={() => clear()}>
