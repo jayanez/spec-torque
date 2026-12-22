@@ -530,11 +530,11 @@ test('unsent replacement drafts survive a remount of the pane, one per finding, 
   await again.press({ key: 'next' });
   expect((await replacementField(again))?.props.value).toBe('second draft');
   await again.press({ key: 'previous' });
-  // Reviewing and rejecting a change leaves the unsent text in the field.
-  await propose(again, 'first draft');
+  // Reviewing and rejecting a change leaves the submitted text in the field, even where no change event came before it.
+  await propose(again, 'submitted text');
   await until(() => calls.some(args => args[0] === 'refine'));
   await again.press({ key: 'reject' });
-  expect((await replacementField(again))?.props.value).toBe('first draft');
+  expect((await replacementField(again))?.props.value).toBe('submitted text');
   line = '- FR-002: Another requirement that is fast.';
   await again.press({ key: 'refresh' });
   // Wait for the refreshed assessment to be drawn, not only for the analysis to be asked.
@@ -543,6 +543,20 @@ test('unsent replacement drafts survive a remount of the pane, one per finding, 
   await again.press({ key: 'next' });
   // The second finding starts again from its own evidence (the default text of `coded`), not from 'second draft'.
   expect((await replacementField(again))?.props.value).toBe('FR-001: The system MUST be fast.');
+  await again.unmount();
+});
+
+test('a replacement field emptied on purpose stays empty after a remount of the pane', async ($, on) => {
+  const line = '- FR-001: The system MUST be fast.';
+  stubHost(on, args => args[0] === 'analyze' ? ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, line)] }) : fail('unexpected ' + args.join(' ')));
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const field = await replacementField(ui);
+  expect(field?.props.value).toBe(line);
+  await ui.input({ key: field!.key, text: '', kind: 'change' });
+  await ui.unmount();
+  const again = await $.ui.mount({ ...PANE, surface: 'desktop' });
+  expect((await replacementField(again))?.props.value).toBe('');
   await again.unmount();
 });
 
