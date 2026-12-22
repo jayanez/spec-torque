@@ -1,0 +1,127 @@
+# Pre-registered hypothesis H366a: the modal of a requirement with an unrecognized identifier is read over its whole unit (#366)
+
+Tracking: [#366](https://github.com/jayanez/spec-torque/issues/366), follow-up to [H366](precision-h366.md), whose independent review found the gap (finding S2,
+[Amendment H366-2](precision-h366.md#amendment-h366-2-2026-12-22-independent-review)).
+Method: [precision replay](precision-replay.md) (#39). Results go to [precision decisions](precision-decisions.md).
+
+**Status: frozen** on 2026-12-22, on baseline B366a below, before the candidate exists. Nothing above [Amendments](#amendments)
+changes after the candidate is built; later facts go in dated amendments, and a gate's row keeps the result of the frozen harness.
+
+Scope bounds: `develop` only, after H366. **No model call and no paid labelling is authorized for #366**, so no fresh set and no blind labels are run
+(see [Why no fresh set](#why-no-fresh-set-and-no-blind-labels)).
+
+## Baseline engine
+
+**B366a = `171901b8365404aaa4ef360bdb8282825701a6fe`** (the head of pull request [#425](https://github.com/jayanez/spec-torque/pull/425), engine 0.1.38, rubric
+`epic-heuristic-2`). H366 is not merged when this is frozen: H366a is stacked on it and cannot merge before it. If the engine sources of #425 change before
+it merges, the replay is run again on the new head and reported in an amendment. The candidate takes the next patch version, 0.1.39, and keeps it only if every
+gate holds.
+
+## The gap
+
+H366 keeps C1.3 (*Traceable transition to implementation*) from reading `supported` while a requirement line carries an ID outside FR, NFR, REQ, R, RF and RNF. A line counts
+only when the engine already admits it, and admission reads one physical line. When a requirement is hard-wrapped, its modal can sit only on an indented continuation:
+
+```markdown
+PERF-1: Page load under 2s for the
+  dashboard MUST hold at p95.
+```
+
+The first line has the ID and no modal, so it is not admitted; the second has the modal and no ID in a defining position. B366a reads neither as a requirement with an
+unrecognized ID, and C1.3 stays `supported` when every recognized ID is cited: the false credit of #366, decided by where a line is wrapped.
+
+## Policy
+
+**H366a.** Exactly:
+
+- **R1, unit.** A *leading line* is a line H366 R1 can read for an ID: a line of an active specification document, outside fenced blocks and fence lines, that is not an
+  indented continuation of the item or paragraph above it. Its *unit* is the line and the indented continuation lines directly after it. A continuation is what the
+  engine already calls one (H5a): a line with text, after a list item or a line of text, that starts no block (heading, list item, table row, quote, HTML, fence, thematic break).
+  The unit ends at the first line that is not an indented continuation: a blank line, a nested list item, any other block start, or an unindented line.
+- **R2, admission.** The ID in the defining position of a leading line, with the shape, separator and families of H366 R1, is an *unrecognized ID* of the feature when H366 reads it
+  (the leading line is admitted or is a heading), **or** when the document's lines count for requirements and the text of the unit has a normative modal. The text of the unit is its
+  lines, each trimmed, joined with one space, and its modal is read as on one line: whole words, with the month of May left out (`Released in` / `May 2026` is a date).
+  Only the modal is read over the unit: an FR, NFR or REQ ID on a continuation does not admit it, so the asymmetry of H171b does not widen.
+- **R3, status and reason.** H366 R2 and R3 apply to the larger set of unrecognized IDs. Against B366a, three things can happen, and nothing else:
+  C1.3 `supported` → `partial`; a `partial` C1.3 whose reason goes from `reason.signals-found` to `reason.unrecognized-requirements`; a longer `count` and `ids`.
+  The public code, its params and its text are unchanged.
+- **R4, independence.** What the engine admits as a requirement line does not change, for these lines or any other. Definitions, references, findings, decisions, evidence,
+  every other practice and `summary.reachable` are unchanged.
+
+Recorded limits: an unindented (lazy) continuation is not in the unit, because H366 reads an unindented line as its own requirement; a modal after a blank line, in a nested
+list item or in a table is not read; an ID on a continuation line is not read. The lines H366 blocks on without their being requirements (success criteria, assumptions,
+risks, open decisions and standards names led by such an ID) now also block when their modal, in any case (`may`, `should`), is on a continuation: always towards
+`partial`, never towards credit. The other limits of H366 are unchanged.
+
+## Predictions
+
+Judged per scope by `scripts/precision/h366a-judge.ts` (harness `scripts/precision/h217.ts`, with the check's own judge):
+
+0. **J0, the reader.** Without the unit rule, the judge's reader names exactly what B366a names in its reason, in every scope where C1.3 has a signal.
+   The review of H366 noted that its judge copied the engine's patterns; this reader does not (it splits units first, scans the ID by hand and looks modals up word by word).
+1. **P1, nothing else moves.** Artifacts and hashes, the assessment ID, findings, traceability, decisions, dimension shape and every practice other than C1.3 are identical; for C1.3,
+   evidence, title and suggestion are identical.
+2. **P2, the target.** C1.3 is `partial` exactly where B366a reads it `supported` and the judge finds an unrecognized ID, and otherwise keeps the B366a status; the reason is as R3
+   says, with the judge's count and IDs.
+3. **P3, scores follow.** The judge's copy of the `epic-heuristic-2` formula over the candidate statuses gives each dimension score and the total. Only C1 and the total may move, only
+   down, and only in a scope where C1.3 moved; `summary.reachable` is unchanged; the summary counts follow the statuses.
+4. **P4, history.** The 716 historical line predictions are unchanged (`corpus:report`: 0 observations changed, 0 metric groups), and `precision:replay synthetic` changes no row.
+5. **P5, evidence.** Every evidence item of the candidate cites a line that exists at its path and starts with the cited text.
+
+## Twins
+
+`tests/precision-h366a.test.ts` (21 constructs, each in English and Spanish, recognized notation REQ/NFR and RF/RNF). Seven targets: a wrapped item in a Kiro and in a Spec Kit layout; a
+wrapped unmarked paragraph (the example above); the modal on the third line; a bold ID; a C1.3 already `partial`, whose reason alone moves; and a wrapped requirement that joins one
+H366 already names. Fourteen controls: no modal in the unit; an FR, NFR or REQ (RF in Spanish) mention on the continuation; a date split between the lines; the modal in a nested item, after
+a blank line, on an unindented line, after an unindented line, or in the next item; a fenced unit; the ID on the continuation; no separator; a plan only; a wrapped recognized requirement,
+cited; and no citation (`missing` with `reason.no-evidence`). Each twin pins C1.3's status and reason and C2.3's status. On B366a the targets fail and the controls pass
+(`SPECTORQUE_H366A_BASELINE=1`); on the candidate all pass. The same file pins the judge's reader.
+
+## Gates (all must hold to land)
+
+| Gate | Holds when |
+|---|---|
+| 1. Twins and checks | the twins fail on B366a (targets) and pass on the candidate; the H366 and H217a twins still pass; `npm run check`, `npm run package:integrations` and `claude plugin test integrations/claude` pass |
+| 2. History | `npm run corpus:report -- --baseline <B366a>`: 0 observations and 0 metric groups changed; `precision:replay synthetic --baseline <B366a>`: 0 rows changed |
+| 3. Scopes | `h366a-judge.ts --baseline <B366a>`: **0 violations** of J0, P1–P3 and P5 over every calibration root and feature, every golden set and the [earlier roots](precision-h217a.md#roots) (the same 30 public roots), and at least one scope judged |
+
+Where a suite check of gate 1 fails in the run's container on a test that fails identically on B366a, the gate does not hold yet: it is recorded as *pending a run on the owner's
+machine*, as for H366, and H366a does not merge until that run passes.
+
+Power is a measurement, not a gate: the scopes where C1.3 moves, where only its reason moves and where its list grows, the totals lowered, and the families of the newly read IDs. Zero moves
+on the earlier roots does not stop H366a: the twins and the golden set carry the case. No count was measured on the earlier roots before this freeze.
+
+## Why no fresh set and no blind labels
+
+As for H366: the check reads positions, an ID's shape and a closed list of modal words, not meaning, and its prediction is exact, because the judge recomputes every unrecognized ID from the
+text. No model is authorized for #366.
+
+## Candidate
+
+`unrecognizedOf` in `src/core/analyze.ts` reads the modal over the unit; `unrecognizedDefiningId` in `src/core/line-start.ts`, the reason code and both locales are unchanged. Each
+continuation is read for one leading line only, so the time stays linear, and `tests/analyze-growth.test.ts` gets a shape for it. A golden set with a wrapped requirement is pinned in
+`fixtures/golden/366a.json`; no earlier golden output changes. `ENGINE_VERSION` 0.1.38 → 0.1.39 only if H366a lands (with the README engine badge, `docs/architecture.md`,
+`docs/rubric.md`, `docs/es.md` and `CHANGELOG.md`); the rubric stays `epic-heuristic-2`. Otherwise the candidate is reverted and the engine stays 0.1.38.
+
+## Replay
+
+```sh
+SPECTORQUE_H366A_BASELINE=1 npx tsx --test tests/precision-h366a.test.ts          # on a B366a engine
+npx tsx --test tests/precision-h366a.test.ts tests/precision-h366.test.ts tests/precision-h217a.test.ts
+npm run corpus:report -- --baseline <B366a>
+npm run precision:replay -- synthetic --baseline <B366a> --candidate <candidate>
+npx tsx scripts/precision/h188-roots.ts
+npx tsx scripts/precision/h366a-judge.ts --baseline <B366a> --candidate <candidate> --roots .spec-torque/precision/h188-roots.json [--out <file>]
+npm run check
+npm run package:integrations
+claude plugin test integrations/claude
+```
+
+## Stop rules
+
+- A gate that fails stops H366a: it is recorded in [precision decisions](precision-decisions.md), the candidate is reverted, `ENGINE_VERSION`
+  stays 0.1.38 and a docs-only change carries the stop record.
+- No rule, prediction or gate is changed after the candidate exists. A harness defect found after a gate has run is fixed in a dated
+  amendment that reports both runs.
+
+## Amendments
