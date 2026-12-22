@@ -290,3 +290,10 @@
 .copy-block { position: relative; margin: 12px 0 }
 .copy-block pre { margin: 0; padding-inline-end: 5.5rem; white-space: pre-wrap; overflow-wrap: anywhere }
 .copy-block button { position: absolute; inset-block-start: .45rem; inset-inline-end: .45rem; font-size: 11px; padding: 4px 9px }
+
+/* On a phone the project name has a line of its own under the brand and the controls. */
+@media (max-width: 480px) {
+  .topbar { flex-wrap: wrap; row-gap: .5rem }
+  .topbar .workspace-name { order: 1; flex: 0 0 100% }
+  .header-right { margin-inline-start: auto }
+}

@@ -103,7 +103,12 @@ const words = {
 type Language = keyof typeof words;
 
 const source = (page: Page, id: string) => page.locator(`[data-source-option="${id}"]`);
-const token = (page: Page, language: Language = 'en') => page.getByLabel(words[language].token, { exact: true });
+/**
+ * By its name attribute, because a password field has no role. Not getByLabel: in Firefox 1572 the page process crashes
+ * (signal 11) when axe scans a page after it, whatever the page shows. The states scanned below avoid it; the label of
+ * each field has its own test.
+ */
+const token = (page: Page) => page.locator('input[name=token]');
 const input = (page: Page, name: string) => page.locator(`.connect-credential input[name=${name}]`);
 const step = (page: Page, name: string) => page.locator('.provider-connection .connect-step').filter({ has: page.getByRole('heading', { name }) });
 /** Sources has no button of its own to return: the main navigation does it. */
@@ -122,13 +127,13 @@ async function openProvider(page: Page, url: string, provider: Provider, languag
 
 async function authenticate(page: Page, provider: Provider, language: Language = 'en') {
   const w = words[language];
-  if (provider === 'azure-devops') await page.getByLabel(w.organization).fill('sandbox');
+  if (provider === 'azure-devops') await input(page, 'tenant').fill('sandbox');
   if (provider === 'jira-cloud') {
-    await page.getByLabel(w.site).fill('sandbox');
-    await page.getByLabel(w.email).fill('reader@example.invalid');
+    await input(page, 'tenant').fill('sandbox');
+    await input(page, 'email').fill('reader@example.invalid');
   }
-  await token(page, language).fill(secret);
-  await token(page, language).press('Enter');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
   await expect(page.getByText(w.connected)).toBeVisible();
 }
 
@@ -830,7 +835,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
       path === 'connect' && count === 1 ? failure(422, 'scope-unverified', 'tenant') : undefined, 'es');
     await openProvider(page, url, provider, 'es');
     await expect(input(page, 'tenant')).toHaveAccessibleName(azure ? w.organization : w.site);
-    await expect(token(page, 'es')).toHaveAccessibleName(w.token);
+    await expect(token(page)).toHaveAccessibleName(w.token);
     const kind = page.getByRole('combobox', { name: w.kind, exact: true });
     await expect(kind.locator('option')).toHaveText(azure ? ['Token de acceso personal de Azure', 'Token de acceso de Microsoft Entra']
       : ['Token con ámbitos (recomendado)', 'Token sin ámbitos']);
@@ -840,7 +845,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
       await expect(input(page, 'email')).toHaveAccessibleName(w.email);
       await input(page, 'email').fill('reader@example.invalid');
     }
-    await token(page, 'es').fill(secret);
+    await token(page).fill(secret);
     await page.getByRole('button', { name: w.connect, exact: true }).click();
     await expect(page.locator('.field-error')).toHaveText('No hay organización ni sitio con este nombre. Usa el nombre o pega su URL.');
 
@@ -881,7 +886,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
 
     await card.getByRole('button', { name: 'Cambiar fuente…' }).click();
     await page.getByRole('button', { name: 'Desconectar', exact: true }).click();
-    await expect(token(page, 'es')).toBeVisible();
+    await expect(token(page)).toBeVisible();
     await backToAnalyze(page, 'es').click();
     await expect(card.getByRole('listitem').nth(2)).toHaveText('Sesión terminada');
     await expect(card.getByRole('button', { name: 'Reconectar', exact: true })).toBeVisible();
@@ -1131,24 +1136,24 @@ test('the GitHub flow is completed with the keyboard only', async ({ page, brows
 
 /** Every state of the assistant and of the capture view, each reached from a fresh page and scanned on its own. */
 const states: Record<string, { provider: Provider; answer?: Answer; reach: (page: Page, language: Language) => Promise<unknown> }> = {
-  'GitHub credential step': { provider: 'github-projects', reach: (page, language) => expect(token(page, language)).toBeVisible() },
-  'Azure credential step without an organization': { provider: 'azure-devops', reach: (page, language) => expect(token(page, language)).toBeVisible() },
+  'GitHub credential step': { provider: 'github-projects', reach: (page, language) => expect(token(page)).toBeVisible() },
+  'Azure credential step without an organization': { provider: 'azure-devops', reach: (page, language) => expect(token(page)).toBeVisible() },
   'Azure credential step with the Entra command': { provider: 'azure-devops', reach: async (page, language) => {
     await page.getByRole('combobox', { name: words[language].kind }).selectOption('entra');
     await expect(page.locator('.token-help code')).toBeVisible();
   } },
-  'Jira credential step': { provider: 'jira-cloud', reach: (page, language) => expect(token(page, language)).toBeVisible() },
+  'Jira credential step': { provider: 'jira-cloud', reach: (page, language) => expect(token(page)).toBeVisible() },
   'credential step with a refused field': { provider: 'azure-devops', answer: ({ path }) => path === 'connect' ? failure(422, 'scope-unverified', 'tenant') : undefined,
     reach: async (page, language) => {
       await input(page, 'tenant').fill('sandbox');
-      await token(page, language).fill(secret);
-      await token(page, language).press('Enter');
+      await token(page).fill(secret);
+      await token(page).press('Enter');
       await expect(page.locator('.field-error')).toBeVisible();
     } },
   'credential step after a denied credential': { provider: 'github-projects', answer: ({ path }) => path === 'connect' ? failure(403, 'provider-access-denied') : undefined,
     reach: async (page, language) => {
-      await token(page, language).fill(secret);
-      await token(page, language).press('Enter');
+      await token(page).fill(secret);
+      await token(page).press('Enter');
       await expect(page.getByRole('alert')).toBeVisible();
     } },
   'scope step with the project list open': { provider: 'github-projects', reach: async (page, language) => {
@@ -1165,8 +1170,8 @@ const states: Record<string, { provider: Provider; answer?: Answer; reach: (page
     reach: async (page, language) => {
       await authenticate(page, 'jira-cloud', language);
       await expect(page.locator('.item-list')).toBeVisible();
-      await page.getByText(words[language].manual).click();
-      await expect(page.getByLabel(words[language].ids)).toBeVisible();
+      await page.locator('.manual-ids summary').click();
+      await expect(page.locator('.manual-ids input')).toBeVisible();
     } },
   'read step': { provider: 'azure-devops', reach: async (page, language) => {
     await authenticate(page, 'azure-devops', language);
@@ -1195,14 +1200,24 @@ const states: Record<string, { provider: Provider; answer?: Answer; reach: (page
 
 for (const language of ['en', 'es'] as const) {
   for (const [name, { provider, answer, reach }] of Object.entries(states)) {
-    test(`${language} ${name} has no detectable accessibility violations or overflow`, async ({ page, workspace: { url } }, info) => {
+    test(`${language} ${name} has no detectable accessibility violations or overflow`, async ({ page, browserName, workspace: { url } }, info) => {
       test.skip(info.project.name.endsWith('-768'), 'scanned at 375 and 1280 px');
-      await lifecycle(page, provider, answer, language);
-      await openProvider(page, url, provider, language);
-      await reach(page, language);
-      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
-      expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(node => node.target.join(' ') + ': ' + node.failureSummary) }))).toEqual([]);
-      await noOverflow(page);
+      const scan = async (view: Page) => {
+        await lifecycle(view, provider, answer, language);
+        await openProvider(view, url, provider, language);
+        await reach(view, language);
+        const { violations } = await new AxeBuilder({ page: view }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        await noOverflow(view);
+        return violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(node => node.target.join(' ') + ': ' + node.failureSummary) }));
+      };
+      // With many labelled fields the page process of Firefox 1572 dies (signal 11) in about one scan of forty. Only that is
+      // tried again, on a new page: a violation or any other error fails at once.
+      const found = await scan(page).catch(async (error: Error) => {
+        if (browserName !== 'firefox' || !error.message.includes('Page crashed')) throw error;
+        info.annotations.push({ type: 'firefox-crash', description: name });
+        return scan(await page.context().newPage());
+      });
+      expect(found).toEqual([]);
     });
   }
 }
@@ -1409,7 +1424,7 @@ for (const language of ['en', 'es'] as const) {
     const card = captureCard(page);
     await card.getByRole('button', { name: language === 'es' ? 'Actualizar' : 'Refresh', exact: true }).click();
     await expect(page.getByRole('alert')).toHaveText(rejected[language]);
-    await expect(token(page, language)).toBeVisible();
+    await expect(token(page)).toBeVisible();
     await backToAnalyze(page, language).click();
     await expect(card.getByRole('listitem').nth(2)).toHaveText(language === 'es' ? 'Sesión terminada' : 'Session ended');
     await card.getByRole('button', { name: language === 'es' ? 'Reconectar' : 'Reconnect', exact: true }).click();
@@ -1580,6 +1595,16 @@ for (const tab of ['Build a spec', 'History', 'Connect agents', 'Analyze']) {
     await expect(page.getByRole('heading', { name: 'Local repository' })).toBeVisible();
   });
 }
+
+test('a provider that was left for another source is not waiting in Sources', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops');
+  await chooseInAzure(page, url);
+  await source(page, 'github-projects').click();
+  await source(page, 'azure-devops').click();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Local repository' })).toBeVisible();
+});
 
 test('a token typed and not sent is not kept when Sources is left', async ({ page, workspace: { url } }) => {
   await lifecycle(page, 'github-projects', endedByRead);

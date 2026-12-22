@@ -176,9 +176,12 @@ export function App() {
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty, awaitingFeature, emptyRepository]);
+  // The notice of a session that ran out is said once, where the person was. The assistant in Sources repeats it.
+  function forgetExpiry() { setStatus(now => now === 'lifecycle.connection.expired' ? undefined : now); }
   // Sources opens where the last connection is: showing another source would end it.
   function openSources(target = visited === source ? source : activeSource) {
     if (pending) return;
+    forgetExpiry();
     setSource(local && target === 'examples' && currentSet.current === initialSet.current ? 'repository' : target);
     setError(undefined);
     setTab('sources');
@@ -330,7 +333,7 @@ export function App() {
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} feature={disk ? feature : null} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
     {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
     {(showSources || keepProvider) && <SourcesPage open={showSources} language={language} activeSource={activeSource} connectedSource={connectedSource} source={source}
-      onSource={next => { setError(undefined); setSource(next); }}
+      onSource={next => { setError(undefined); if (next !== source) setVisited(undefined); setSource(next); }}
       local={local} providersEnabled={local && canConnectProviders()} pending={pending}>
       {isProvider(source) && <ProviderConnection key={source} provider={source} language={language} active={showSources}
         hasCapture={capture?.source === source} onRead={openCapture}
@@ -338,7 +341,7 @@ export function App() {
           if (expiresAt) {
             setVisited(source);
             // No longer true, and the next session that runs out must be announced again.
-            setStatus(now => now === 'lifecycle.connection.expired' ? undefined : now);
+            forgetExpiry();
           }
           setSession(now => expiresAt ? { source, expiresAt } : now?.source === source ? undefined : now);
         }}

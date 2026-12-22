@@ -61,7 +61,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(steps.nth(0).locator('.step-title')).toHaveCount(0);
     await expect(button(w.back)).toHaveCount(0);
     const tops = await steps.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
-    for (let index = 1; index < 4; index++) expect(tops[index].top).toBeGreaterThanOrEqual(tops[index - 1].bottom);
+    for (let index = 1; index < 4; index++) expect(Math.round(tops[index].top)).toBeGreaterThanOrEqual(Math.round(tops[index - 1].bottom));
 
     await field(w.name).fill(w.title);
     await field(w.purpose).fill(w.goal);
@@ -179,7 +179,7 @@ for (const language of ['en', 'es'] as const) {
     const toggle = page.locator('.topbar').getByRole('button');
     await expect(toggle).toBeVisible();
     const control = (await toggle.boundingBox())!;
-    expect((await name.boundingBox())!.width, 'some of the name is visible').toBeGreaterThan(20);
+    expect((await name.boundingBox())!.width, 'the start of the name can be read').toBeGreaterThan(100);
     // The label beside the name counts too; it is hidden on narrow screens.
     for (const part of await page.locator('.workspace-name > *:visible').all()) {
       const box = (await part.boundingBox())!;
