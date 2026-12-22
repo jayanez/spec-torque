@@ -261,3 +261,26 @@ the suite results of H366a-4. Findings and their resolution:
    that shows the freeze.
 
 **Not done.** The run of both suite checks on the owner's machine, which gate 1 still needs.
+
+### Amendment H366a-6 (2026-12-22): gate 1 suite checks on the owner's machine
+
+**Status: recorded after the owner's run.** It only records results. It changes no rule, prediction, gate or code.
+
+**Environment:** macOS 27.2.1 (26B131) arm64, Node.js v22.20.0, git 2.54.0 (Apple Git-157), Claude Code 2.1.311.
+
+**What was run.** `553baa8` (tree `0872e1a`), the head of #427 at the time, on a detached checkout. It contains `develop` `5dff684`, with #418, #425 and #428.
+
+| Command | Result |
+|---|---|
+| `npm run check` | 1,311 tests, 1,257 pass, 0 fail, 54 skipped; type check and build without errors |
+| `npm run package:claude` | passes: `spectorque-claude-0.6.0.zip`, SHA-256 `ec26dcd9999da789d79c03183b8c806a95949fd9f1f0e315d14ac97bc20e9eb7` |
+| `claude plugin test integrations/claude`, after `npm run package:claude` | 31 pass, 0 fail |
+
+**Gate 1 holds**, and with it the three gates. The git date test that fails in the run's container (H366a-1) passes here, and so do the two Spanish-pane tests that #418 corrected (H366a-2).
+
+**Limits of this record:**
+- The results were read from the terminal. The exit codes were not printed, so "passes" rests on the totals and on the absence of errors. The start of `npm run check` was outside the captured lines; the run is identified by its totals and
+  by the build that follows it.
+- The revision was identified from the checkout and its reflog, not from the output of the commands.
+- The results are for `553baa8`. The commit that adds this amendment changes only this document, `docs/precision-decisions.md` and a link in `docs/precision-h366.md`.
+- They do not cover interactive host acceptance.
