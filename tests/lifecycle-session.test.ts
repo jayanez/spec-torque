@@ -56,7 +56,7 @@ test('connect verifies the account, lists projects and reads no item', async t =
   assert.deepEqual(connected.projects, { options: [{ id: 'Lab', name: 'Lab' }], limited: false });
   const remaining = Date.parse(connected.expiresAt) - before;
   assert.ok(remaining >= 30 * 60_000 && remaining < 31 * 60_000, String(remaining));
-  assert.deepEqual(Object.keys(connected).sort(), ['account', 'connectionId', 'expiresAt', 'projects']);
+  assert.deepEqual(Object.keys(connected).sort(), ['account', 'accountId', 'connectionId', 'expiresAt', 'projects']);
   assert.deepEqual(paths, ['/sandbox/_apis/connectionData', '/sandbox/_apis/projects']);
 });
 

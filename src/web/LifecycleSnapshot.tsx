@@ -100,6 +100,9 @@ function itemTitle(item: Item) {
   return title?.coverage === 'observed' ? title.evidence.original : item.key ?? item.id;
 }
 
+/** The session whose end this view has already announced. */
+let announcedExpiry: string | undefined;
+
 export function SnapshotEvidence({ snapshot, language, imported, paginationLimited, account, source, expiresAt, onRefresh, onChangeSource, onClose, headingRef }: {
   snapshot: SourceSnapshotV1;
   language: Language;
@@ -120,10 +123,9 @@ export function SnapshotEvidence({ snapshot, language, imported, paginationLimit
   const [soon, setSoon] = useState(false);
   useEffect(() => {
     if (!expiresAt) return;
-    // Once per session: a view opened later than that shows the time left and does not repeat the notice.
-    const wait = Date.parse(expiresAt) - Date.now() - 120_000;
-    if (wait <= 0) return;
-    const warn = window.setTimeout(() => setSoon(true), wait);
+    // Once per session, however often this view opens.
+    if (announcedExpiry === expiresAt) return;
+    const warn = window.setTimeout(() => { announcedExpiry = expiresAt; setSoon(true); }, Math.max(0, Date.parse(expiresAt) - Date.now() - 120_000));
     return () => { window.clearTimeout(warn); setSoon(false); };
   }, [expiresAt]);
   const provider = (providerNames as Record<string, string>)[snapshot.source.provider] ?? snapshot.source.provider;

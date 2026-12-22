@@ -159,7 +159,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
           account = access.account;
           projects = await jiraProjects(access.get, access.base);
         }
-        value = { connectionId: id, expiresAt: new Date(session.expiresAt).toISOString(), account: account.name, projects };
+        value = { connectionId: id, expiresAt: new Date(session.expiresAt).toISOString(), account: account.name, accountId: account.id, projects };
         shown = () => ({ ...value, account: clip(account.name), projects: presentable(projects) });
       } else if (path === 'discover') {
         const { kind, project: selected, area: selectedArea } = request.data as z.infer<typeof discovery>;

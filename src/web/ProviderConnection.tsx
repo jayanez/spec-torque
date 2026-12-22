@@ -17,7 +17,7 @@ export const isProvider = (source: WorkbenchSource): source is Provider => Objec
 
 interface Option { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean }
 interface Listing { options: Option[]; limited: boolean }
-interface Connection { connectionId: string; expiresAt: string; account: string; projects: Listing }
+interface Connection { connectionId: string; expiresAt: string; account: string; accountId: string; projects: Listing }
 type Phase = 'connecting' | 'loading' | 'reading';
 
 const errors: Record<string, MessageKey> = {
@@ -234,7 +234,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       }
       current.current = result;
       setConnection(result);
-      const from = tenantOf(provider, tenant) + '\n' + result.account;
+      const from = tenantOf(provider, tenant) + '\n' + result.accountId;
       const same = owner.current === from;
       owner.current = from;
       const only = result.projects.options.length === 1 ? result.projects.options[0].id : '';
@@ -243,6 +243,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       const kept = same && result.projects.options.some(option => option.id === project);
       const again = kept ? project : only;
       if (!kept) { setProject(''); setArea(''); setSelected([]); }
+      if (!same) setCriteriaField('');
       if (jira && !await loadFields(stale)) return;
       scopeHeading.current?.focus();
       if (again) await loadProject(again, stale, kept);

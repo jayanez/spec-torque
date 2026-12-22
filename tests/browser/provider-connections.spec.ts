@@ -47,8 +47,8 @@ async function snapshotOf(provider: Provider, language = 'en'): Promise<SourceSn
 }
 
 /** The answer to a successful connection. The session lasts as long as a real one unless a test shortens it. */
-const connected = (provider: Provider, lasts = 30 * 60_000, listing: object = list(projects[provider])) =>
-  ({ json: { connectionId, account: 'fixture-viewer', expiresAt: new Date(Date.now() + lasts).toISOString(), projects: listing } });
+const connected = (provider: Provider, lasts = 30 * 60_000, listing: object = list(projects[provider]), accountId = 'viewer-1') =>
+  ({ json: { connectionId, account: 'fixture-viewer', accountId, expiresAt: new Date(Date.now() + lasts).toISOString(), projects: listing } });
 
 /** Stands in for the local lifecycle API and records every request in order. */
 async function lifecycle(page: Page, provider: Provider, answer: Answer = () => undefined, language = 'en') {
@@ -1510,6 +1510,48 @@ test('a project that the new Jira connection does not have cannot be read when t
   await authenticate(page, 'jira-cloud');
   await expect(page.getByRole('alert')).toContainText('Try again');
   await expect(read).toHaveCount(0);
+});
+
+test('another account with the same display name does not inherit the choices', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects', (call, count) => call.path === 'connect' && count === 2
+    ? connected('github-projects', undefined, undefined, 'viewer-2') : endedByRead(call, count));
+  await openProvider(page, url, 'github-projects');
+  await authenticate(page, 'github-projects');
+  await pick(page, 'Personal Project', 'Booking · #7');
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await authenticate(page, 'github-projects');
+  await expect(page.getByRole('combobox', { name: 'Personal Project' })).toHaveValue('');
+  await expect(read).toHaveCount(0);
+});
+
+test('the criteria field chosen for one Jira site is not carried to another', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'jira-cloud', endedByRead);
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await pick(page, 'Acceptance criteria field', 'Notes · customfield_10001');
+  await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await page.locator('input[name=tenant]').fill('another-site');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue(/^Acceptance criteria · customfield_12345/);
+});
+
+test('a capture view opened in the last two minutes announces it once', async ({ page, workspace: { url } }) => {
+  await page.clock.install();
+  await lifecycle(page, 'github-projects', ({ path }) => path === 'connect' ? connected('github-projects', 90_000) : undefined);
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  const status = page.locator('.capture-workspace main > p[role=status]');
+  await page.clock.runFor(1000);
+  await expect(status).toContainText('less than two minutes');
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await page.clock.runFor(1000);
+  await expect(status).toHaveText('Snapshot loaded');
 });
 
 test('the capture view announces that its session is about to end', async ({ page, workspace: { url } }) => {
