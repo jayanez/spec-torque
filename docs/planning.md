@@ -67,7 +67,7 @@ For a voluntary pilot, use the same booking scenario in three groups. Compare th
 
 The initial Lifecycle read path accepts a versioned snapshot JSON file explicitly selected by the user. Run `spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json` for the scope, capture revision, coverage and item identities. Add `--item 10042` to see the field fragments with their original line ranges and revisions. Use `--language es` for Spanish presentation or `--json` for the same selected data as JSON. An unknown item is rejected without widening scope.
 
-In the Workbench, choose **Inspect a Lifecycle snapshot** under **Spec source**, select the file and choose an item. The browser reads the file into memory. Clear the snapshot to discard it from the view. Original HTML and ADF fragments are displayed as text. Imported snapshots carry no live access or freshness guarantee and stay outside local Markdown assessment and planning. Treat snapshot files and any explicit exports as private when they contain provider data.
+In the Workbench, choose **Inspect a Lifecycle snapshot** under **Sources**, select the file and choose an item. The browser reads the file into memory. Clear the snapshot to discard it from the view. Original HTML and ADF fragments are displayed as text. Imported snapshots carry no live access or freshness guarantee and stay outside local Markdown assessment and planning. Treat snapshot files and any explicit exports as private when they contain provider data.
 
 See the [synthetic booking fixtures](../fixtures/lifecycle/README.md) for all three provider formats. See the [provider matrix](lifecycle-provider-feasibility.md) for live operation prerequisites.
 

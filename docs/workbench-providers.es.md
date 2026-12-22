@@ -8,17 +8,16 @@ La versión estable publicada sigue siendo 0.5.5. Abre el Workbench independient
 del candidato en su dirección local. Los pasos de conexión y lectura se realizan
 en el navegador.
 
-1. Abre **Fuente de specs**. **Repositorio local** es la opción inicial y usa los
+1. Abre **Fuentes**. **Repositorio local** es la opción inicial y usa los
    archivos Markdown del espacio de trabajo. Elige un proveedor para indicar su ámbito.
 2. Introduce una credencial de lectura emitida para ese proveedor y ámbito.
    Usa los permisos mínimos disponibles e introduce la credencial en el formulario local.
 3. Pulsa **Conectar**. El Workbench comprueba el ámbito seleccionado y muestra la
    cuenta autenticada cuando está disponible, junto con la hora de caducidad.
-4. Pulsa **Leer elementos**. Consulta el resumen o elige un elemento para ver sus
-   campos originales, su revisión y cobertura. **Actualizar elementos** toma una
+4. Pulsa **Leer y abrir en Analizar**. Consulta el resumen o elige un elemento para ver sus
+   campos originales, su revisión y cobertura. **Actualizar y abrir en Analizar** toma una
    nueva captura.
-5. Pulsa **Desconectar**, elige otra fuente o vuelve a **Repositorio local**.
-   Cambiar de proveedor borra la vista anterior y cierra su conexión.
+5. Usa **Cambiar fuente…** para volver a Fuentes. Actualiza la captura si la sesión sigue abierta, desconecta o retoma la revisión anterior. Elegir otro proveedor cierra la conexión previa.
 
 | Proveedor | Ámbito | Credencial |
 |---|---|---|
@@ -39,7 +38,7 @@ credencial antes de volver a conectar. El Workbench alojado, los hosts integrado
 y MCP quedan fuera de esta ruta de lectura.
 
 Para inspeccionar una captura sin conexión, elige **Inspeccionar un snapshot de
-Lifecycle** en **Fuente de specs** y selecciona el JSON. El mismo selector reúne
+Lifecycle** en **Fuentes** y selecciona el JSON. El mismo selector reúne
 la recarga local, la búsqueda en repositorios públicos de GitHub, los archivos y
 carpetas Markdown, los borradores pegados y los ejemplos. La
 [demostración de reservas](lifecycle-demo.es.md) usa capturas sintéticas en inglés

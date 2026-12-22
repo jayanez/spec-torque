@@ -98,11 +98,6 @@
 .planning pre { max-height: 45vh; overflow: auto; font-size: .85rem }
 .planning button[aria-pressed=true] { outline: 2px solid currentColor }
 
-.source-import { min-width: 0 }
-.source-import-chevron { margin-inline-start: auto }
-.source-import-options { margin-top: .35rem; padding: .5rem; border: 1px solid var(--line); border-radius: .4rem; background: white }
-.source-import-options > div + div { margin-top: .45rem }
-.source-import-options p { margin: .25rem 0 0 }
 
 .lifecycle-snapshot { margin-block: .6rem; padding: .6rem; border: 1px solid var(--line); border-radius: .45rem }
 .lifecycle-snapshot summary { font-weight: 600; cursor: pointer }
@@ -113,17 +108,45 @@
 .lifecycle-capture-guide textarea { display: block; inline-size: 100%; font-family: var(--mono, monospace) }
 .lifecycle-snapshot pre { white-space: pre-wrap; overflow-wrap: anywhere }
 
-.source-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1rem; padding: .65rem 1rem; border-bottom: 1px solid var(--line) }
-.source-bar[hidden] { display: none }
-.source-bar > label { display: grid; gap: .2rem; min-inline-size: 0 }
-.source-bar select { max-inline-size: 100% }
-.source-bar-actions { min-inline-size: 0; max-inline-size: 100% }
-.source-toolbar-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; border: 0; padding: 0; margin: 0; min-inline-size: 0 }
-.source-toolbar-fields .public-repo { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; max-inline-size: 100% }
-.source-toolbar-fields .repo-field { margin: 0; min-inline-size: 0 }
-.source-toolbar-fields .repo-field input { max-inline-size: 100% }
-.source-toolbar-fields .paste { flex-basis: 100% }
-.source-toolbar-fields button { display: inline-flex; align-items: center; gap: .45rem }
-.provider-connection fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; min-inline-size: 0 }
+.active-source { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-block: .6rem }
+.active-source strong { flex-basis: 100%; font-size: .82rem }
+.active-source button { display: inline-flex; gap: .35rem; align-items: center; font-size: .78rem; padding: .4rem }
+.sources-page { width: min(1120px, 100%); margin-inline: auto; padding: 1.65rem 1rem 2rem }
+.sources-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .65rem; margin-block-end: 1rem }
+.sources-heading h1 { margin: 0 }
+.sources-heading p { margin: .35rem 0 0; color: var(--muted) }
+.sources-layout { display: grid; grid-template-columns: minmax(210px, 26%) minmax(0, 1fr); border: 1px solid var(--line); border-radius: .65rem; overflow: hidden; background: white }
+.sources-list { background: #edf3f6; border-inline-end: 1px solid var(--line); padding-block: .35rem }
+.sources-list section { padding-block: .45rem; border-block-end: 1px solid var(--line) }
+.sources-list section:last-child { border: 0 }
+.sources-list h2 { font-size: .76rem; margin: .35rem .85rem; text-transform: uppercase; letter-spacing: .04em }
+.sources-list button { display: flex; width: 100%; align-items: center; gap: .65rem; text-align: start; border: 0; border-inline-start: 3px solid transparent; border-radius: 0; background: transparent; padding: .48rem .7rem }
+.sources-list button:hover:not(:disabled), .sources-list button[aria-current] { background: white }
+.sources-list button[aria-current] { border-inline-start-color: #126887; font-weight: 650 }
+.sources-list button:focus-visible { outline-offset: -3px }
+.sources-list svg { flex: none }
+.sources-list small { display: block; font-size: .75rem; font-weight: 400; color: var(--muted) }
+.sources-detail { min-inline-size: 0; padding: 1rem 1.3rem }
+.source-toolbar-fields { min-inline-size: 0; margin: 0; padding: 0; border: 0 }
+.source-toolbar-fields button { display: inline-flex; gap: .45rem; align-items: center; margin-inline-end: .4rem }
+.empty-repository { background: white; border: 1px solid var(--line); border-radius: .45rem; padding: 1rem }
+.empty-repository button { margin: .25rem .4rem .25rem 0 }
+.capture-workspace { display: grid; grid-template-columns: minmax(180px, 21%) minmax(0, 1fr) minmax(230px, 30%); padding: 0; margin: 0; border: 0 }
+.capture-workspace > * { min-inline-size: 0 }
+.capture-workspace .detail-panel { display: block }
+@media (max-width: 760px) { .capture-workspace { display: block } }
+@media (max-width: 640px) {
+  .sources-layout { display: block }
+  .sources-list { border-inline-end: 0; border-block-end: 1px solid var(--line) }
+  .sources-detail { padding: .9rem }
+}
+.main-tabs button { white-space: nowrap; flex-shrink: 0 }
+.main-tabs { overflow-x: auto }
+.sources-detail > .provider-connection { border: 0; padding: 0; margin: .55rem 0 0 }
+.provider-connection fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; min-inline-size: 0; border: 0; border-block-end: 1px solid var(--line); padding: .3rem 0 1rem; margin: 0 0 .85rem }
+.provider-connection fieldset legend { font-weight: 650; padding: 0 }
 .provider-connection fieldset label { display: grid; gap: .25rem; min-inline-size: 0 }
 .provider-connection fieldset button { align-self: end; justify-self: start }
+
+.provider-connection .primary-action { background: #126887; color: white; border-color: #126887 }
+.provider-connection .primary-action:hover:enabled { background: #0d5069 }
