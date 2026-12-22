@@ -2983,4 +2983,8 @@ Power: against 0.1.39, C1.3 rises to `supported` in 10 public features (5 with e
 
 **Decision.** Engine 0.1.40, rubric `epic-heuristic-2` unchanged. The gates show that the engine does what the owner decided, within the bounds of both baselines; they do not show that the 10 features that rose are well traced, nor that a cited criterion is
 met. Limits recorded: a heading whose modal is only in the text below it does not count; a modal in a side note, or a lower-case `may`, makes a criterion count; a citation qualified by another specification counts; a task that cites only a criterion
-leaves C2.3 `partial`; a draft of the builder with a modal in a criterion leaves C1.3 `partial`.
+leaves C2.3 `partial`; a draft of the builder with a modal in a criterion leaves C1.3 `partial` where the
+repository already numbers its criteria (elsewhere the builder gives them no ID); a criterion under a configured open-decision heading counts.
+
+**Independent review** of `dc77a1c` by a model other than the author: approve with changes, no blocker. It reran gates 2 and 3 with the same figures and found 0 violations on 36,900 generated scopes. Resolutions in
+[Amendment H429-2](precision-h429.md#amendment-h429-2-2026-12-22-independent-review).

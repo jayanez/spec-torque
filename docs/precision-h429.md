@@ -197,3 +197,23 @@ The 3 public features with the new reason are too few to say how often a missing
 with one task and `supported` with the second; `SC-002` never appears.
 
 **Not done when this was recorded.** The independent review of the exact head commit that AGENTS.md asks for before a merge.
+
+### Amendment H429-2 (2026-12-22): independent review
+
+**Status: recorded after the review of `dc77a1c`.** It changes no rule, prediction, gate, engine source or judge.
+
+A model other than the author (Fable 5.2) reviewed `dc77a1cf2d117176216330d3c5949fcd25053192` and approved it with changes, with no blocker. It reran the twins on both engines, `npm run check`, gate 2 and gate 3 against both
+baselines, and got the figures of H429-1. On 12,300 generated document sets (36,900 scopes) the frozen judge found 0 violations against either baseline, and the inclusion of the Policy section held in every one.
+The generator is not kept in the repository.
+
+| Finding | Resolution |
+|---|---|
+| 1. The history shows the freeze commit two minutes before the candidate commit, so it cannot show that no candidate existed | What can be checked: `6d8f618` changes no engine source, and it precedes the candidate commit and every gate run. The implementation was already planned, as the Candidate section says; the engine files were edited after the freeze. Only the first part can be verified from the repository |
+| 2. `scripts/precision/rubric.ts`, shared by older judges, changed in the candidate and was not listed | `asBefore` also lifts the new reason code, as it does for that of H366, so that the twins and judges of earlier hypotheses still compare with this engine. The H429 judge does not use it |
+| 3. No twin pins that an ID on an indented continuation is not read (R1), nor the word boundaries of a citation (R3) | Pinned in `tests/precision-h429b.test.ts`; each engine mutant the review reported now fails there. The engine was already right |
+| 4. The reason repeats a very long ID in full, as 0.1.39 does for unrecognized IDs | Not changed here: it is not new, it holds only `SC-` and digits, and a cap belongs to both codes at once |
+| 5. A criterion under a configured open-decision heading is a unit, and the limits did not say so | A recorded limit from now on, pinned in the same file. H366 reads such a line the same way |
+| 6. `npm run check` failed once on an older growth shape (`newlines`) while other heavy runs shared the machine; four of the six new citation shapes fall under the 5 ms floor, so their ratio is not judged | It passes when the machine is idle. The review's own timings of hostile input up to 128 KB grow linearly |
+
+**Correction to the recorded limits.** They say that a builder draft with a modal in a criterion leaves C1.3 `partial`. That holds only where the draft follows a repository that already numbers its success criteria. Elsewhere the
+builder writes the criterion without an ID, so it is no unit and C1.3 is `supported`. Writing the case for finding 3 showed it; both readings are pinned.
