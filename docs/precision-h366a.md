@@ -243,3 +243,21 @@ records after `6a338a7`, the baseline of that run. So the replay is not run agai
 | `npm run package:integrations` | passes |
 
 **Not done.** The run of both suite checks on the owner's machine, which gate 1 still needs.
+
+### Amendment H366a-5 (2026-12-22): independent review of `44b2d50`
+
+**Status: recorded after the independent review of `44b2d50` against `develop` `5dff684`.** It changes no rule, prediction, gate or engine code.
+
+**Review.** A second reviewer, also on a different model from the author's, approved `44b2d50` with changes: no blocking finding and no defect in the engine change. It reran gates 2 and 3 on `5dff684` and `44b2d50`, with the results of
+H366a-3: 0 of 36 observations, 0 of 220 metric groups and 0 synthetic rows changed; 1,227 scopes, 30 roots, 0 violations, 0 invalid evidence, 4 status moves, 2 reason-only moves, 6 longer lists and 3 totals lowered. In the container it got
+the suite results of H366a-4. Findings and their resolution:
+
+1. **The CHANGELOG still claimed too much.** Its 0.1.38 entry said that a modal on an indented continuation line is read, without the shapes of H366a-3, point 4. `- PERF-1: availability` / `  >= 99.9% MUST hold.` and `- PERF-1: Page load` /
+   `under 2s` / `  MUST hold.` (indented, but after an unindented line) still read `supported`. The CHANGELOG and the limits of the decision entry now name them.
+2. **H366a-3, point 5, said "with a test for each", but the schema version had none.** `tests/precision-h366a-sync.test.ts` now has that case.
+3. **"The rule is safe" (H366a-1) claims more than the gates show.** They show that the candidate moves only what the rule predicts, and rarely. All three public moves are on success criteria, and whether those should block is open.
+   The decision entry says so now.
+4. **The history carries a stray gitlink.** `4e2bb80` added a reviewer's worktree by mistake and `cd0bacc` removed it. No tree after `cd0bacc` has it. It stays in the history, because rewriting or squashing the branch would lose the commit order
+   that shows the freeze.
+
+**Not done.** The run of both suite checks on the owner's machine, which gate 1 still needs.

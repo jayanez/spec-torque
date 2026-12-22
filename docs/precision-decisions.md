@@ -2959,9 +2959,9 @@ On the candidate merged with `develop` `2dea8a8`, which contains #418, `claude p
 Power: C1.3 `supported` → `partial` in 4 scopes (the new golden set and 3 features of two earlier roots); only its reason changes in 2 more, and its list of IDs grows in 6; 3 totals lowered by 0.3, none
 raised; distinct totals 130 → 130, maximum 22.2 → 22.2. Twelve IDs are newly read, one per scope: eight `SC-`, three `TG-` and the `PERF-1` of the golden set. **The three public features that lose
 credit are all decided by a Spec Kit success criterion whose `MUST` is in a wrapped side note** (`SC-004: … (regression coverage …, which this feature MUST NOT modify)`), not by a requirement in a family such
-as `PERF-`. The earlier roots therefore show the rule is safe and rarely moves anything; they do not show how often it corrects a false credit.
+as `PERF-`. The earlier roots therefore show that the rule moves only what it predicts, and rarely; they do not show how often it corrects a false credit, nor whether those three moves are right.
 
 **Decision.** H366a lands after #418 and H366, both now in `develop`, and on H366's condition: the suite checks of gate 1 (`npm run check`, `claude plugin test integrations/claude`) pass on the owner's machine before the merge, recorded as a
-dated amendment. Engine 0.1.39, rubric `epic-heuristic-2` unchanged. Limits recorded: a modal on an unindented (lazy) continuation, a common way to wrap a paragraph, still leaves C1.3 `supported`; one after a blank line or in a nested list item is not read, nor is an ID on a
+dated amendment. Engine 0.1.39, rubric `epic-heuristic-2` unchanged. Limits recorded: a modal on an unindented (lazy) continuation, a common way to wrap a paragraph, still leaves C1.3 `supported`; one after a blank line, in a nested list item or on an indented line that starts a block (`>=`, `<`, `|`, `2027.`) is not read, nor is an ID on a
 continuation line; success criteria, assumptions, risks, open decisions, user stories and standards names led by such an ID, and text in HTML comments, now also block when the modal is on an indented continuation, always towards `partial`. Whether success criteria belong among
 the units of C1.3 stays open, as H366 left it, and now decides every public move of both hypotheses except the `TG-` ones.
