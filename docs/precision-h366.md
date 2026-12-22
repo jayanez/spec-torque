@@ -294,3 +294,39 @@ The other judge edits only tighten it.
 7. **The builder.** It writes `SC-` criteria only when the repository already numbers them. No builder golden output changed. The CHANGELOG now says so.
 
 **Gate 1 on the new head.** The twins and the focused tests pass (51 pass, 0 fail, 2 skipped on the baseline-only pins). The suite checks are still pending on the owner's machine, to be recorded as Amendment H366-5.
+
+
+### Amendment H366-5 (2026-12-22): gate 1 suite checks on the owner's machine
+
+**Status: recorded after the owner's run.** It only records results and corrects the wording of H366-4. It changes no status, code, params, rule or gate.
+
+**Environment:** macOS 27.2.1 arm64, Node.js v22.20.0, git 2.54.0 (Apple Git-157), Claude Code 2.1.311.
+
+**What was run.** The head `6fc2192` does not contain `develop` `2dea8a8` (which includes #418). So the owner merged it locally with `develop`, with no conflicts. That merge, `883a71f`, was not pushed. `develop` alone was run as the reference.
+
+| Tree | `npm run check` | `claude plugin test integrations/claude` |
+|---|---|---|
+| `develop` `2dea8a8` | exit 0: 1,282 tests, 1,230 pass, 0 fail, 52 skipped | exit 0: 31 pass, 0 fail |
+| `6fc2192` + `develop` (`883a71f`) | exit 0: 1,299 tests, 1,246 pass, 0 fail, 53 skipped | exit 0: 31 pass, 0 fail |
+
+**Gate 1 holds.** The two failures of the run's container (H366-2) do not occur on this machine. Both were environment-only:
+- the git date format in `tests/directory-artifacts.test.ts`;
+- the two Spanish-pane tests.
+
+**The `dist` precondition.** The first run of `claude plugin test` failed on every tree (exit 1, 0 of 31). The hooks module did not load because `integrations/claude/dist` was missing (on the PR's tree) or stale (on `develop`), and `npm run check` does not build it. After `npm run package:claude`, all 31 tests passed on each tree. This is a gap in the procedure, not in H366, and the same happens on `develop`.
+
+**Limits of this record:**
+- The results are for the local merge with `develop`, not for the tree of `6fc2192` alone. That merge is the tree a merge of the PR into `develop` `2dea8a8` produces.
+- It does not cover interactive host acceptance.
+
+**Corrections to H366-4** (after the independent review of `6fc2192`, which approved it):
+- **The mutation count in item 4.** "Each of these mutations …, and so do the three below (nine in all)" counts eight. The nine are:
+  - the five branches of item 4;
+  - the no-op `check.judge` of item 3;
+  - the end anchor of the namespace pattern, in the engine and in the judge;
+  - inverted `totalsLowered`.
+  The reviewer verified all nine on an exported copy of `6fc2192`. All 22 mutations of its own set fail a test.
+- **The head run.** The reviewer also reran gates 2 and 3 on `6fc2192` against `081fa79`, because `6fc2192` changed the English text again. The results were the same:
+  - judge: 1,226 scopes, 0 violations, 0 invalid evidence, 47 moves, 46 totals lowered;
+  - `precision:replay synthetic`: no changed rows and no regressions;
+  - `corpus:report`: 0 of 36 observations and 0 of 220 metric groups changed.
