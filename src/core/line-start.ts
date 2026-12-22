@@ -49,11 +49,28 @@ const recognizedFamily = new RegExp(String.raw`^(?:${idFamilies})-\d`, 'i');
 // too, as references.ts reads it (H9, H171a): the family is what follows the namespace.
 const namespacedFamily = new RegExp(String.raw`-(?:${idFamilies})-\d+(?:\.\d+)*$`, 'i');
 
-/** H366 (#366): the ID in a line's defining position when it is ID-shaped but in no recognized family, upper-cased, or undefined. */
-export function unrecognizedDefiningId(text: string): string | undefined {
+// H429 (#429): a success criterion is `SC-` and digits only; `SC-1.2`, `SC-AUTH-001` and `APP-SC-001` stay unrecognized.
+const criterion = /^SC-\d+$/;
+/** A success criterion's ID wherever it stands on a line: the citations C1.3 reads. */
+export const criterionId = /\bSC-\d+\b/gi;
+
+/** The ID-shaped token outside the recognized families in a line's defining position, or undefined. */
+function definingToken(text: string): string | undefined {
   unrecognizedToken.lastIndex = definingPosition(text).at;
   const id = unrecognizedToken.exec(text)?.[1];
-  return id && !recognizedFamily.test(id) && !namespacedFamily.test(id) ? id.toUpperCase() : undefined;
+  return id && !recognizedFamily.test(id) && !namespacedFamily.test(id) ? id : undefined;
+}
+
+/** H366 (#366): the ID in a line's defining position when it is ID-shaped but in no recognized family and (H429) no success criterion. */
+export function unrecognizedDefiningId(text: string): string | undefined {
+  const id = definingToken(text);
+  return id && !criterion.test(id) ? id : undefined;
+}
+
+/** H429 (#429): the success criterion in a line's defining position, with the shape and separator of H366. */
+export function criterionDefiningId(text: string): string | undefined {
+  const id = definingToken(text);
+  return id && criterion.test(id) ? id : undefined;
 }
 
 /**

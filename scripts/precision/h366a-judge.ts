@@ -50,9 +50,9 @@ function kindOf(text: string): Kind {
   return n && (n === t.length || isGap(t[n])) ? 'item' : 'text';
 }
 /** A leading line and the indented lines that continue it. */
-interface Unit { kind: Kind; lines: string[] }
+export interface Unit { kind: Kind; lines: string[] }
 /** Every line outside fences leads a unit, unless it is an indented text line right after an item or a text line. */
-function unitsOf(content: string): Unit[] {
+export function unitsOf(content: string): Unit[] {
   const units: Unit[] = [];
   let fenced = false, previous: Kind = 'blank';
   for (const text of content.split('\n').map(l => l.endsWith('\r') ? l.slice(0, -1) : l)) {
@@ -97,7 +97,7 @@ function isMonth(text: string, at: number): boolean {
   return false;
 }
 /** Whether a text has a normative modal as a whole word, the month of May aside. */
-function hasModal(raw: string): boolean {
+export function hasModal(raw: string): boolean {
   const text = raw.normalize('NFC');
   for (const word of text.matchAll(/[\p{L}\p{N}\p{M}_]+/gu)) {
     const name = word[0].toLowerCase();

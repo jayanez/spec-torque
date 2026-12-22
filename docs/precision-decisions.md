@@ -2965,3 +2965,26 @@ as `PERF-`. The earlier roots therefore show that the rule moves only what it pr
 dated amendment. They passed on `553baa8` (H366a-6). Engine 0.1.39, rubric `epic-heuristic-2` unchanged. Limits recorded: a modal on an unindented (lazy) continuation, a common way to wrap a paragraph, still leaves C1.3 `supported`; one after a blank line, in a nested list item or on an indented line that starts a block (`>=`, `<`, `|`, `2027.`) is not read, nor is an ID on a
 continuation line; success criteria, assumptions, risks, open decisions, user stories and standards names led by such an ID, and text in HTML comments, now also block when the modal is on an indented continuation, always towards `partial`. Whether success criteria belong among
 the units of C1.3 stays open, as H366 left it, and now decides every public move of both hypotheses except the `TG-` ones.
+
+### H429: a success criterion with a normative modal is a requirement that tasks must cite — **gates 1–3 hold; engine 0.1.40**
+
+Tracking: [#429](https://github.com/jayanez/spec-torque/issues/429), follow-up to [H366](precision-h366.md) and [H366a](precision-h366a.md), which left the question open. Pre-registered in
+[docs/precision-h429.md](precision-h429.md), frozen in `6d8f618` before the candidate `b7cd1f9`, against two baselines: `d4eafb3` (engine 0.1.39) and `081fa79` (engine 0.1.37, before H366). The owner decided the
+product reading (decision D, 2026-12-22): `SC-<digits>` with a normative modal in its unit counts, and a tasks line must cite it; without one it neither counts nor blocks.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 84 twins (42 constructs, EN/ES), 63 fail on 0.1.39 and all pass on the candidate; `npm run check` 1,316 tests, 1,261 pass, 0 fail; `package:integrations` passes; `claude plugin test integrations/claude` 31/31 |
+| 2. History | holds: 0 of 716 line predictions, 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows |
+| 3. Scopes | holds: 1,228 scopes against each baseline, 30 of 30 roots read, 0 violations of J0 and P1–P5, 0 invalid evidence |
+
+Power: against 0.1.39, C1.3 rises to `supported` in 10 public features (5 with every criterion cited, 5 with no criterion that counts) and falls in none; against 0.1.37 it rises in none and falls in 42 scopes. The new reason
+`reason.uncited-success-criteria` is given in 4 scopes.
+
+**Decision.** Engine 0.1.40, rubric `epic-heuristic-2` unchanged. The gates show that the engine does what the owner decided, within the bounds of both baselines; they do not show that the 10 features that rose are well traced, nor that a cited criterion is
+met. Limits recorded: a heading whose modal is only in the text below it does not count; a modal in a side note, or a lower-case `may`, makes a criterion count; a citation qualified by another specification counts; a task that cites only a criterion
+leaves C2.3 `partial`; a draft of the builder with a modal in a criterion leaves C1.3 `partial` where the
+repository already numbers its criteria (elsewhere the builder gives them no ID); a criterion under a configured open-decision heading counts.
+
+**Independent review** of `dc77a1c` by a model other than the author: approve with changes, no blocker. It reran gates 2 and 3 with the same figures and found 0 violations on 36,900 generated scopes. Resolutions in
+[Amendment H429-2](precision-h429.md#amendment-h429-2-2026-12-22-independent-review).
