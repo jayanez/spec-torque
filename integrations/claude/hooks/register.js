@@ -16,7 +16,8 @@ let findingFilter = 'all';
 let selected = 0;
 let proposal;
 // Unsent replacement text per field key, kept here because Claude Desktop remounts the pane and a field's own text is lost with it (#387).
-// The key carries `generation`, so a refresh already orphans every entry; `drafts.clear()` there only frees them.
+// `generation` changes when a refresh starts, while the old assessment is still shown: text typed until it ends is stored
+// under the new key, so a refresh also clears the drafts when it ends.
 const drafts = new Map();
 let error = '';
 const modulePath = decodeURIComponent(new URL('../dist/cli.js', import.meta.url).pathname);

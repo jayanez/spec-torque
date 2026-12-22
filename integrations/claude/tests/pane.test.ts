@@ -546,6 +546,37 @@ test('unsent replacement drafts survive a remount of the pane, one per finding, 
   await again.unmount();
 });
 
+test('a draft typed while a refresh is running never carries to the refreshed assessment', async ($, on) => {
+  let line = '- FR-001: The system MUST be fast.';
+  let analyses = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(done => { release = done; });
+  stubHost(on, async args => {
+    if (args[0] !== 'analyze') return fail('unexpected ' + args.join(' '));
+    if (++analyses === 2) await gate;
+    return ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, line), coded('E2.1', 'warning', 'specs/booking/spec.md', 6)] });
+  });
+  await $.command.run({ command: 'spectorque', args: '' });
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' });
+  const before = await replacementField(ui);
+  line = '- FR-002: Another requirement that is fast.';
+  const refreshing = ui.press({ key: 'refresh' });
+  await until(() => analyses === 2);
+  // Moving redraws the old assessment, whose field now has the key the refreshed one will use.
+  await ui.press({ key: 'next' });
+  await ui.press({ key: 'previous' });
+  const during = await replacementField(ui);
+  expect(during?.key).not.toBe(before!.key);
+  await ui.input({ key: during!.key, text: 'typed during the refresh', kind: 'change' });
+  release();
+  await refreshing;
+  for (let i = 0; i < 100 && !(await ui.find({ type: 'Text', text: 'Current line 5: ' + line })); i++) await new Promise(done => setTimeout(done, 5));
+  const after = await replacementField(ui);
+  expect(after?.key).toBe(during!.key);
+  expect(after?.props.value).toBe(line);
+  await ui.unmount();
+});
+
 test('a replacement field emptied on purpose stays empty after a remount of the pane', async ($, on) => {
   const line = '- FR-001: The system MUST be fast.';
   stubHost(on, args => args[0] === 'analyze' ? ok({ ...report(null), findings: [coded('I1.2', 'warning', 'specs/booking/spec.md', 5, line)] }) : fail('unexpected ' + args.join(' ')));
