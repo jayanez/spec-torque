@@ -1,7 +1,7 @@
 // Regenerates the documentation screenshots in docs/assets from the built product and real hosts.
 //
 //   npm run package:integrations && npm run pack:hosts
-//   npm run docs:capture -- [--tools <dir>] [--only workbench,difference,planning,codex,claude,opencode,pi,vscode]
+//   npm run docs:capture -- [--tools <dir>] [--only workbench,sources,difference,planning,codex,claude,opencode,pi,vscode]
 //   npm run docs:capture -- --only workbench-video,pi-video   (listing videos; they also need ffmpeg)
 //   npm run docs:capture -- --only demo                       (hosted MCP demo video: real calls to mcp.spectorque.dev)
 //   npm run docs:capture -- --only difference                 (README "See the difference": draft and refined scores)
@@ -31,7 +31,7 @@ import { buildDemoPage } from './capture-demo-page.mjs';
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const tools = resolve(option('--tools') ?? '.spec-torque/capture-tools');
-const only = new Set((option('--only') ?? 'workbench,difference,planning,codex,claude,opencode,pi,vscode').split(','));
+const only = new Set((option('--only') ?? 'workbench,sources,difference,planning,codex,claude,opencode,pi,vscode').split(','));
 const version = JSON.parse(await readFile('package.json', 'utf8')).version;
 const scratch = await mkdtemp(join(tmpdir(), 'spectorque-capture-'));
 const browser = await chromium.launch();
@@ -65,6 +65,35 @@ async function workbench() {
     await shot('history');
     await page.getByRole('button', { name: 'Connect agents', exact: true }).click();
     await shot('connect');
+  } finally {
+    await page.close();
+    server.closeAllConnections();
+    await new Promise(r => server.close(r));
+  }
+}
+
+// ---------- Sources and provider evidence ----------
+// No provider is contacted: the evidence view opens a synthetic snapshot from fixtures/lifecycle.
+async function sources() {
+  const { server, url } = await startServer(await fixture('sources', 'en-complete'), 0, {}, {
+    providerConnections: true, providerFetch: () => { throw new Error('A documentation capture must not contact a provider.'); },
+  });
+  const page = await browser.newPage({ viewport: { width: 1360, height: 930 }, deviceScaleFactor: 1.5 });
+  const shot = async (name) => { await delay(400); const path = `docs/assets/workbench/${name}.jpg`; await page.screenshot({ path, type: 'jpeg', quality: 82 }); done.push(path); };
+  const blur = () => page.evaluate(() => document.activeElement?.blur());
+  try {
+    await page.goto(url);
+    // The sample shown first has the same paths; leaving this view before the repository is read cancels the read.
+    await page.locator('.source-panel').getByText('Local repository').first().waitFor();
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await page.locator('[data-source-option="azure-devops"]').click();
+    await blur();
+    await shot('sources');
+    await page.locator('[data-source-option="snapshot"]').click();
+    await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles('fixtures/lifecycle/azure-devops-en.json');
+    await page.locator('.capture-items button').filter({ hasText: '42 ·' }).click();
+    await blur();
+    await shot('evidence');
   } finally {
     await page.close();
     server.closeAllConnections();
@@ -484,7 +513,7 @@ async function vscode() {
   done.push('docs/assets/panels/vscode.png');
 }
 
-const steps = { workbench, difference, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo, demo };
+const steps = { workbench, sources, difference, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo, demo };
 const failures = [];
 try {
   for (const [name, step] of Object.entries(steps)) {

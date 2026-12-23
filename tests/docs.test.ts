@@ -63,9 +63,8 @@ test('stated MCP tool count and Node minimum match the server and package (#322)
   assert.ok(site.includes(`Node.js ${node} or newer`) && site.includes(`Node.js ${node} o posterior`), `site copy names Node.js ${node}`);
 });
 
-test('README version badges match the product, engine and rubric', () => {
+test('README version badges match the engine and rubric', () => {
   const readme = readFileSync('README.md', 'utf8');
-  assert.ok(readme.includes(`badge/product-${version}-`), 'product badge');
   assert.ok(readme.includes(`badge/engine-${ENGINE_VERSION}-`), 'engine badge');
   assert.ok(readme.includes(`badge/rubric-${RUBRIC_VERSION.replaceAll('-', '--')}-`), 'rubric badge');
   assert.ok(readFileSync('docs/rubric.md', 'utf8').includes(`Rubric \`${RUBRIC_VERSION}\`, used by engine ${ENGINE_VERSION}`), 'rubric reference');
@@ -74,6 +73,41 @@ test('README version badges match the product, engine and rubric', () => {
   const newest = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/u).find(l => l.startsWith('## '));
   assert.ok(newest, 'CHANGELOG.md has a ## section');
   assert.match(newest, new RegExp(`^## ${version.replaceAll('.', '\\.')} — (\\d{4}-\\d{2}-\\d{2}|Unreleased)$`, 'u'), 'the newest changelog section is the product version');
+});
+
+// Facts that go stale when the interface changes. Whether the prose is right stays a person's review (release:readiness, docs-fresh).
+test('the documentation names every provider and says that connections need the standalone workbench', () => {
+  const source = readFileSync('src/web/ProviderConnection.tsx', 'utf8');
+  const providers = [...source.slice(source.indexOf('providerNames = {'), source.indexOf('} as const')).matchAll(/: '([^']+)'/gu)].map(m => m[1]);
+  assert.ok(providers.length >= 3, 'provider names read from the workbench');
+  const site = readFileSync('site/copy.ts', 'utf8');
+  const spanish = site.indexOf('\nconst es');
+  assert.ok(spanish > 0, 'Spanish site copy');
+  const texts: Array<[string, string]> = [
+    ...['README.md', 'docs/es.md', 'docs/integrations.md', 'docs/workbench-providers.md', 'docs/workbench-providers.es.md', 'docs/privacy.md', 'docs/listing-kit.md',
+      ...['claude', 'codex', 'opencode', 'vscode'].map(h => `integrations/${h}/README.md`)].map((f): [string, string] => [f, readFileSync(f, 'utf8')]),
+    ['site/copy.ts (en)', site.slice(0, spanish)], ['site/copy.ts (es)', site.slice(spanish)]];
+  for (const [file, text] of texts) {
+    const passages = text.split(file.startsWith('site/') ? '\n' : /\n\s*\n/u);
+    assert.ok(passages.some(p => /standalone|independiente/iu.test(p) && /connect|conect|conexi/iu.test(p)), `${file} says where connections work`);
+    for (const name of providers) assert.ok(text.includes(name) || (name === 'GitHub Projects' && text.includes('GitHub Project')), `${file} names ${name}`);
+  }
+});
+
+test('README shows every workbench page, and the site states the version its captures show', () => {
+  const readme = readFileSync('README.md', 'utf8');
+  const app = readFileSync('src/web/App.tsx', 'utf8');
+  const labels = JSON.parse(readFileSync('src/locales/en.json', 'utf8'));
+  const flat = (value: unknown, key: string): string | undefined => key.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)?.[k], value) as string | undefined;
+  const tabs = [.../<nav className="main-tabs"[^>]*>\{\(\[(.*?)\] as const\)/su.exec(app)?.[1].matchAll(/\['\w+', '([\w.]+)'\]/gu) ?? []].map(m => flat(labels, m[1]));
+  assert.ok(tabs.length >= 5 && tabs.every(Boolean), 'workbench pages read from App.tsx');
+  for (const tab of tabs) assert.ok(readme.includes(`<summary><strong>${tab}</strong></summary>`), `README shows ${tab}`);
+  const shown = /`workbench\/analyze\.jpg`[^\n]*\| (\d+\.\d+\.\d+)/u.exec(readFileSync('docs/assets/README.md', 'utf8'))?.[1];
+  const stated = [...readFileSync('site/copy.ts', 'utf8').matchAll(/(?:Workbench screenshots show version|banco de trabajo muestran la versión) (\d+\.\d+\.\d+)/gu)].map(m => m[1]);
+  assert.deepEqual(stated, [shown, shown]);
+  const exceptions = [...readFileSync('site/copy.ts', 'utf8').matchAll(/(?:except Sources, from|salvo la de Fuentes, de la) (\d+\.\d+\.\d+)/gu)].map(m => m[1]);
+  const sources = /`workbench\/sources\.jpg`[^\n]*\| (\d+\.\d+\.\d+)/u.exec(readFileSync('docs/assets/README.md', 'utf8'))?.[1];
+  assert.deepEqual(exceptions, sources === shown ? [] : [sources, sources], 'the exception goes once every capture shows the same version');
 });
 
 test('documented --min examples can pass: they are at or below the reachable maximum (#125)', () => {

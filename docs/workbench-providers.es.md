@@ -6,7 +6,8 @@ Esta guía corresponde al candidato instalado de 0.6.0. Usa el paquete revisado
 que indique el [registro de cualificación](https://github.com/jayanez/spec-torque/issues/421).
 La versión estable publicada sigue siendo 0.5.5. Abre el Workbench independiente
 del candidato en su dirección local. Los pasos de conexión y lectura se realizan
-en el navegador.
+en el navegador. Las conexiones requieren este Workbench independiente: el que
+abren Claude Code, Codex, OpenCode o VS Code no las admite.
 
 1. Abre **Fuentes**. **Repositorio local** es la opción inicial y usa los
    archivos Markdown del espacio de trabajo. Elige un proveedor para abrir su asistente.

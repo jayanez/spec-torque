@@ -6,6 +6,10 @@ Review local software specifications in OpenCode. The `/spectorque` TUI shows fi
 
 **Español:** Revisa especificaciones de software locales en OpenCode. El panel TUI `/spectorque` muestra hallazgos con archivo y línea; consulta la mejora propuesta antes de decidir si la aplicas. El análisis se ejecuta en local y no necesita un turno de modelo. El banco de trabajo local que inicia el panel (**w**) añade informes de estado, hoja de ruta e impacto.
 
+Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the standalone workbench (`npx -y spectorque@latest serve --root .`), not in the one this plugin opens.
+
+**Español:** La conexión con Azure Boards, Jira Cloud o GitHub Projects solo está disponible en el Workbench independiente (`npx -y spectorque@latest serve --root .`), no en el que abre este plugin.
+
 ![SpecTorque panel in OpenCode's terminal UI, showing the summary and findings, captured from the 0.5.0 package in OpenCode 2.1.4](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/panels/opencode.png)
 
 ## Install

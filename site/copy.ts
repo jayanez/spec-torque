@@ -80,9 +80,9 @@ const en = {
     intro: 'Use a repeatable workflow for spec-driven development (SDD) that aligns product, engineering and coding agents.',
     items: [
       {
-        title: 'Create or import',
-        description: 'Draft a spec, plan and tasks from guided questions. Start with Markdown, a local workspace, a project folder or an explicit import from a public GitHub repository.',
-        detail: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec and generic Markdown.',
+        title: 'Choose a source',
+        description: 'Draft a spec, plan and tasks from guided questions. Start with Markdown, a local workspace, a project folder or an explicit import from a public GitHub repository. Connect Azure Boards, Jira Cloud or a personal GitHub Project to read its items as separate evidence.',
+        detail: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec and generic Markdown. Provider connections are read-only and need the standalone workbench.',
       },
       {
         title: 'Assess the scope',
@@ -145,11 +145,12 @@ const en = {
   gallery: {
     label: 'In your tools',
     title: 'The same review, wherever you work.',
-    intro: 'Analyze, plan and hand off in the workbench, or review without leaving your coding agent. The Workbench screenshots show version 0.5.0.',
+    intro: 'Analyze, plan and hand off in the workbench, or review without leaving your coding agent. The Workbench screenshots show version 0.5.0, except Sources, from 0.6.0.',
     open: 'Open full size',
     items: [
       { tab: 'Analyze', caption: 'Workbench · Analyze', description: 'Score a feature against EPIC and open each finding at its source line.', alt: 'SpecTorque workbench showing a booking specification, its EPIC score and findings with source lines.' },
       { tab: 'Planning', caption: 'Workbench · Status and planning', description: 'Read declared status, dependency order and change impact from your planning files.', alt: 'Workbench roadmap view with dependency levels and the cited roadmap lines for each item.' },
+      { tab: 'Sources', caption: 'Workbench · Sources', description: 'Choose what to read. In the standalone workbench, connect Azure Boards, Jira Cloud or a personal GitHub Project, read-only.', alt: 'Workbench Sources page with local and online sources and the steps to connect Azure Boards.' },
       { tab: 'Build', caption: 'Workbench · Build a spec', description: 'Draft a new specification step by step with a guided form.', alt: 'Workbench guided form for drafting a new specification.' },
       { tab: 'Connect', caption: 'Workbench · Connect agents', description: 'Copy the command that connects your coding agent to the same engine.', alt: 'Workbench page with the commands to connect coding agents.' },
       { tab: 'Claude Code', caption: 'Claude Code', description: 'Review findings in a pane next to the conversation, without leaving the terminal.', alt: 'SpecTorque review pane inside Claude Code in a terminal.' },
@@ -166,7 +167,7 @@ const en = {
     items: [
       {
         title: 'Local by default',
-        description: 'The engine runs locally without an account or telemetry; the optional hosted MCP server receives only what each call carries (the tool arguments and any metadata the client attaches) and stores nothing. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request.',
+        description: 'The engine runs locally without an account or telemetry; the optional hosted MCP server receives only what each call carries (the tool arguments and any metadata the client attaches) and stores nothing. If you connect a provider, the local server contacts only that provider and keeps the credential in memory for up to 30 minutes. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request.',
         link: 'Privacy and data flows',
         href: trustDocs.privacy,
       },
@@ -394,9 +395,9 @@ const es: typeof en = {
     intro: 'Aplica un flujo repetible de desarrollo guiado por especificaciones (SDD) para alinear a producto, ingeniería y los agentes de programación.',
     items: [
       {
-        title: 'Crea o importa',
-        description: 'Genera un borrador de especificación, plan y tareas con preguntas guiadas. Parte de Markdown, un proyecto local, la carpeta de un proyecto o una importación explícita desde un repositorio público de GitHub.',
-        detail: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec y Markdown genérico.',
+        title: 'Elige una fuente',
+        description: 'Genera un borrador de especificación, plan y tareas con preguntas guiadas. Parte de Markdown, un proyecto local, la carpeta de un proyecto o una importación explícita desde un repositorio público de GitHub. Conecta Azure Boards, Jira Cloud o un proyecto personal de GitHub Projects para leer sus elementos como evidencia aparte.',
+        detail: 'Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec y Markdown genérico. Las conexiones con proveedores son de solo lectura y requieren el banco de trabajo independiente.',
       },
       {
         title: 'Evalúa el alcance',
@@ -459,11 +460,12 @@ const es: typeof en = {
   gallery: {
     label: 'En tus herramientas',
     title: 'La misma revisión, allí donde trabajes.',
-    intro: 'Analiza, planifica y entrega desde el banco de trabajo, o revisa sin salir de tu agente de programación. Las capturas del banco de trabajo muestran la versión 0.5.0.',
+    intro: 'Analiza, planifica y entrega desde el banco de trabajo, o revisa sin salir de tu agente de programación. Las capturas del banco de trabajo muestran la versión 0.5.0, salvo la de Fuentes, de la 0.6.0.',
     open: 'Abrir a tamaño completo',
     items: [
       { tab: 'Análisis', caption: 'Banco de trabajo · Análisis', description: 'Puntúa una feature con EPIC y abre cada hallazgo en su línea de origen.', alt: 'Banco de trabajo de SpecTorque con una especificación de reservas, su puntuación EPIC y los hallazgos con sus líneas. Interfaz en inglés.' },
       { tab: 'Planificación', caption: 'Banco de trabajo · Estado y planificación', description: 'Lee el estado declarado, el orden de dependencias y el impacto de un cambio en tus archivos de planificación.', alt: 'Vista de hoja de ruta del banco de trabajo con niveles de dependencia y las líneas citadas de cada elemento. Interfaz en inglés.' },
+      { tab: 'Fuentes', caption: 'Banco de trabajo · Fuentes', description: 'Elige qué se lee. En el banco de trabajo independiente, conecta Azure Boards, Jira Cloud o un proyecto personal de GitHub Projects en modo de solo lectura.', alt: 'Página de fuentes del banco de trabajo con las fuentes locales y en línea y los pasos para conectar Azure Boards. Interfaz en inglés.' },
       { tab: 'Crear', caption: 'Banco de trabajo · Crear una especificación', description: 'Redacta una especificación nueva paso a paso con un formulario guiado.', alt: 'Formulario guiado del banco de trabajo para redactar una especificación nueva. Interfaz en inglés.' },
       { tab: 'Conectar', caption: 'Banco de trabajo · Conectar agentes', description: 'Copia el comando que conecta tu agente de programación con el mismo motor.', alt: 'Página del banco de trabajo con los comandos para conectar agentes de programación. Interfaz en inglés.' },
       { tab: 'Claude Code', caption: 'Claude Code', description: 'Revisa los hallazgos en un panel junto a la conversación, sin salir de la terminal.', alt: 'Panel de revisión de SpecTorque dentro de Claude Code en una terminal. Interfaz en inglés.' },
@@ -480,7 +482,7 @@ const es: typeof en = {
     items: [
       {
         title: 'Local por defecto',
-        description: 'El motor se ejecuta en local sin cuenta ni telemetría; el servidor MCP alojado, opcional, solo recibe lo que lleva cada llamada (los argumentos de la herramienta y los metadatos que añada el cliente) y no guarda nada. Puedes pedir ayuda al modelo de tu agente, usar Ollama en local o configurar una petición explícita a OpenAI.',
+        description: 'El motor se ejecuta en local sin cuenta ni telemetría; el servidor MCP alojado, opcional, solo recibe lo que lleva cada llamada (los argumentos de la herramienta y los metadatos que añada el cliente) y no guarda nada. Si conectas un proveedor, el servidor local solo contacta con ese proveedor y mantiene la credencial en memoria durante 30 minutos como máximo. Puedes pedir ayuda al modelo de tu agente, usar Ollama en local o configurar una petición explícita a OpenAI.',
         link: 'Privacidad y flujos de datos',
         href: trustDocs.privacy,
       },
@@ -740,6 +742,7 @@ export const hostGroups: HostGroup[] = [
 export const galleryShots = [
   { image: 'workbench/analyze.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
   { image: 'workbench/planning.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
+  { image: 'workbench/sources.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
   { image: 'workbench/build.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
   { image: 'workbench/connect.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
   { image: 'panels/claude.png', width: 2404, height: 1484, logo: 'claude.png' },

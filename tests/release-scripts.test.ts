@@ -11,7 +11,7 @@ import { escapeRegExp, parseArgs } from '../scripts/release/cli.mjs';
 import { artifactKey, delta, isRuntimePath } from '../scripts/release/delta.mjs';
 import { dateChangelog, isDate, issueBody } from '../scripts/release/prepare.mjs';
 import { globToRegExp, loadSurfaces, planFor, versionOnly } from '../scripts/release/qualification-plan.mjs';
-import { evaluate, type ReadinessInput } from '../scripts/release/readiness.mjs';
+import { CAPTURES, DESCRIBED, evaluate, type ReadinessInput } from '../scripts/release/readiness.mjs';
 import { directoryRows, isNotFound, openRows, phase } from '../scripts/release/status.mjs';
 import { addDays, formatTime, measurementRows, parseSums, verify, writeRows } from '../scripts/release/verify-published.mjs';
 
@@ -142,7 +142,8 @@ const ready: ReadinessInput = {
   versionCopies: [{ path: 'server.json', value: '0.6.0' }],
   releasedCopies: [{ path: 'CITATION.cff', field: 'version', value: '0.6.0' }, { path: 'CITATION.cff', field: 'date', value: '2027-01-10' }],
   pins: [{ file: 'README.md', sha: 'a'.repeat(40), path: 'docs/assets/x.png', exists: true, current: true as boolean | null }],
-  captures: { stale: false, uiDate: '2027-01-01', captureDate: '2027-01-05' },
+  docs: { stale: [], texts: [{ path: 'docs/a.md', content: 'The 0.5.0 candidate. ThinkRail gallery candidate.' }] },
+  captures: { stale: [] },
 };
 const failing = (input: ReadinessInput) => evaluate(input).filter(c => !c.ok).map(c => `${c.level}:${c.id}`);
 
@@ -162,7 +163,24 @@ test('readiness reproduces each late fix of 0.5.0', () => {
   assert.deepEqual(failing({ ...ready, pins: [{ ...ready.pins[0], exists: false, current: null }] }), ['error:pinned-images-exist']);
   assert.deepEqual(failing({ ...ready, pins: [{ ...ready.pins[0], current: false }] }), ['warning:pinned-images-current']);
   assert.deepEqual(failing({ ...ready, pins: [{ ...ready.pins[0], file: 'docs/compatibility.md', current: false }] }), [], 'qualification records keep their pins');
-  assert.deepEqual(failing({ ...ready, captures: { stale: true, uiDate: '2027-01-08', captureDate: '2027-01-05' } }), ['warning:captures-fresh']);
+  assert.deepEqual(failing({ ...ready, captures: { stale: ['docs/assets/workbench/analyze.jpg'] } }), ['warning:captures-fresh']);
+});
+
+test('readiness asks for a review of texts older than the product, and for pinned README images', () => {
+  assert.deepEqual(failing({ ...ready, docs: { ...ready.docs, stale: [{ path: 'README.md', commits: ['abc1234'] }] } }), ['warning:docs-fresh']);
+  assert.deepEqual(failing({ ...ready, readme: `${ready.readme}[![Analyze](docs/assets/workbench/analyze.jpg)](docs/assets/workbench/analyze.jpg)\n` }), ['error:readme-images-pinned']);
+  assert.deepEqual(failing({ ...ready, readme: `${ready.readme}<img src="docs/assets/brand/icon-128.png" width="72">\n` }), ['error:readme-images-pinned']);
+  for (const content of ['## Workbench 0.6.0 candidate', 'the installed 0.6.0\ncandidate', 'the candidate for 0.6.0', 'Esta guía corresponde al candidato\ninstalado de 0.6.0.', 'la versión candidata 0.6.0'])
+    assert.deepEqual(failing({ ...ready, docs: { stale: [], texts: [{ path: 'docs/a.md', content }] } }), ['error:candidate-wording']);
+  assert.deepEqual(failing({ ...ready, docs: { stale: [], texts: [{ path: 'docs/a.md', content: 'The 10.6.0 candidate. Another candidate. 0.6.0 adds sources.' }] } }), []);
+  // A renamed file would silence its text or capture for good.
+  const assets = execFileSync('git', ['ls-files', '--', 'docs/assets'], { encoding: 'utf8' }).split('\n');
+  for (const [pattern, sources] of CAPTURES) {
+    assert.ok(assets.some(path => pattern.test(path)), `${pattern} matches a capture`);
+    assert.deepEqual(sources.filter(path => !existsSync(path)), []);
+  }
+  const paths = Object.entries(DESCRIBED).flatMap(([path, sources]) => [path, ...sources]).filter(path => !path.startsWith(':(') && !path.includes('*'));
+  assert.deepEqual(paths.filter(path => !existsSync(path)), []);
 });
 
 test('publication checks compare every asset and tarball with SHA256SUMS', async () => {
