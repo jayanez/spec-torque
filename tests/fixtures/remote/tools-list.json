@@ -69,12 +69,14 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 120
+            "maxLength": 120,
+            "description": "Name of the feature or project: it titles the documents and names their folder."
           },
           "purpose": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 5000
+            "maxLength": 5000,
+            "description": "What the feature is for, as the user or the supplied documents state it. Required: ask the user when it is unknown."
           },
           "actors": {
             "type": "string",
@@ -130,7 +132,8 @@
             "enum": [
               "en",
               "es"
-            ]
+            ],
+            "description": "Language of the headings and fixed text of the draft. The answers are not translated."
           },
           "questions": {
             "description": "The user's own open questions, one per line. They stay open in the draft, apart from template prompts.",
@@ -243,7 +246,8 @@
           },
           "replacement": {
             "type": "string",
-            "description": "The whole new line, as a single line. Keep every identifier, quantity, label (such as SHA256) and obligation word, and copy each negative clause (not, never, without, unless...) verbatim. Adding a quantity, obligation or negative clause is refused, and so is an identifier the document does not define, except one new requirement ID that starts a line without one. Put an unknown value in [NEEDS CLARIFICATION: ...], whose text is exempt except for identifiers. The error names the token or clause."
+            "maxLength": 20000,
+            "description": "The whole new line, as a single line of at most 20,000 characters. Keep every identifier, quantity, label (such as SHA256) and obligation word, and copy each negative clause (not, never, without, unless...) verbatim. Adding a quantity, obligation or negative clause is refused, and so is an identifier the document does not define, except one new requirement ID that starts a line without one. Put an unknown value in [NEEDS CLARIFICATION: ...], whose text is exempt except for identifiers. The error names the token or clause."
           },
           "reason": {
             "type": "string",
@@ -285,6 +289,7 @@
           },
           "language": {
             "default": "en",
+            "description": "Language to write the rewrite in, normally that of the document.",
             "type": "string",
             "enum": [
               "en",
@@ -351,6 +356,7 @@
           },
           "view": {
             "default": "status",
+            "description": "status and roadmap return the same data: units with their state, dependencies and next step, and groups in dependency order. impact is local only: refused here.",
             "type": "string",
             "enum": [
               "status",
