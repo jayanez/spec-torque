@@ -138,9 +138,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (url.pathname === '/api/github') { send(200, await importGitHub(z.object({ source: z.string().max(1000) }).parse(input).source)); return; }
         if (url.pathname === '/api/rewrite') {
           const value = rewriteSchema.parse(input);
-          const original = value.document.content.split(/\r?\n/)[value.line - 1];
-          if (original === undefined) throw new Error('Invalid source line.');
-          const suggestion = await requestRewrite(value.provider, original, value.context, value.language);
+          const suggestion = await requestRewrite(value.provider, value.document.content, value.line, value.language);
           send(200, await createProposal(value.document.path, value.document.content, value.line, suggestion.replacement, suggestion.reason, 'provider')); return;
         }
         if (url.pathname === '/api/confirm') { const { approved: _, ...request } = confirmRequestSchema.parse(input); send(200, await confirmPractice(root, request)); return; }

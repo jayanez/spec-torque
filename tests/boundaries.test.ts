@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startServer } from '../src/node/server.js';
-import { createProposal } from '../src/core/refine.js';
+import { createProposal, refinementRequest } from '../src/core/refine.js';
 import { parseGitHubSource } from '../src/node/github.js';
 import { requestRewrite } from '../src/node/provider.js';
 import { boundedJson } from '../src/node/http.js';
@@ -16,11 +16,19 @@ test('GitHub importer rejects unrelated hosts and invalid traversal', () => {
 });
 test('provider failures and malformed output never produce an edit', async () => {
   const config = { kind: 'ollama' as const, model: 'test' };
-  await assert.rejects(requestRewrite(config, 'original', '', 'en', async () => { throw new Error('private upstream error'); }), /connection failed/);
-  await assert.rejects(requestRewrite(config, 'original', '', 'en', async () => new Response('bad', { status: 401 })), /401/);
-  await assert.rejects(requestRewrite(config, 'original', '', 'en', async () => Response.json({ message: { content: 'not json' } })), /invalid proposal/);
-  const valid = await requestRewrite(config, 'original', '', 'en', async () => Response.json({ message: { content: JSON.stringify({ replacement: 'text', reason: 'reason' }) } }));
+  await assert.rejects(requestRewrite(config, 'original', 1, 'en', async () => { throw new Error('private upstream error'); }), /connection failed/);
+  await assert.rejects(requestRewrite(config, 'original', 1, 'en', async () => new Response('bad', { status: 401 })), /401/);
+  await assert.rejects(requestRewrite(config, 'original', 1, 'en', async () => Response.json({ message: { content: 'not json' } })), /invalid proposal/);
+  const valid = await requestRewrite(config, 'original', 1, 'en', async () => Response.json({ message: { content: JSON.stringify({ replacement: 'text', reason: 'reason' }) } }));
   assert.equal(valid.replacement, 'text');
+  let sent = '';
+  await requestRewrite(config, 'first line\nchosen line', 2, 'en', async (_, init) => { sent = JSON.parse(String(init?.body)).messages[0].content; return Response.json({ message: { content: JSON.stringify({ replacement: 'text', reason: 'reason' }) } }); });
+  assert.match(sent, /"original":"chosen line","context":"first line\\nchosen line"/);
+  // A document over the context limit: the text around the line is sent, not the start of the file.
+  const long = Array.from({ length: 1000 }, (_, i) => `- FR-${i + 1}: The system MUST keep record ${i + 1}.`).join('\n');
+  await requestRewrite(config, long, 700, 'en', async (_, init) => { sent = JSON.parse(String(init?.body)).messages[0].content; return Response.json({ message: { content: JSON.stringify({ replacement: 'text', reason: 'reason' }) } }); });
+  assert.equal(sent, refinementRequest(long, 700).prompt);
+  assert.ok(sent.includes('FR-699:') && !sent.includes('FR-1:'));
 });
 test('response size limits abort streams before unbounded buffering', async () => {
   let cancelled = false;

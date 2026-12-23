@@ -3,7 +3,15 @@ import { z } from 'zod';
 import { classifyArtifact } from './core/artifacts.js';
 export const documentSchema = z.object({ path: z.string().min(1).max(500), content: z.string().max(1_000_000) });
 export const setSchema = z.object({ name: z.string().min(1).max(200), artifacts: z.array(documentSchema).max(500) });
-const builderShape = { name: z.string().min(1).max(120), purpose: z.string().min(1).max(5000), actors: z.string().max(5000), behavior: z.union([z.string().min(1).max(20000), z.array(z.string().max(5000)).min(1).max(200)]).describe('One behavior per line or per array item; each becomes its own requirement.'), success: z.string().max(10000), exclusions: z.string().max(5000), dependencies: z.string().max(5000), failures: z.string().max(5000), privacy: z.string().max(5000), language: z.enum(['en', 'es']),
+/** An answer the user may leave open: `draftArtifacts` turns an empty one into an open question. */
+const decision = (max: number) => z.string().max(max).describe('Only what the user or the supplied documents state. Send an empty string when it is undecided: the draft then keeps it as an open question.');
+/** The refinement arguments both servers share; they mirror what `checkPreservation` refuses. */
+export const refinementLine = z.number().int().positive().describe('1-based line number in the document.');
+export const refinementAnswer = {
+  replacement: z.string().describe('The whole new line, as a single line. Keep every identifier, quantity, label (such as SHA256) and obligation word, and copy each negative clause (not, never, without, unless...) verbatim. Adding a quantity, obligation or negative clause is refused, and so is an identifier the document does not define, except one new requirement ID that starts a line without one. Put an unknown value in [NEEDS CLARIFICATION: ...], whose text is exempt except for identifiers. The error names the token or clause.'),
+  reason: z.string().describe('Why the wording changes; returned in the proposal.'),
+};
+const builderShape = { name: z.string().min(1).max(120), purpose: z.string().min(1).max(5000), actors: decision(5000), behavior: z.union([z.string().min(1).max(20000), z.array(z.string().max(5000)).min(1).max(200)]).describe('One behavior per line or per array item; each becomes its own requirement.'), success: decision(10000), exclusions: decision(5000), dependencies: decision(5000), failures: decision(5000), privacy: decision(5000), language: z.enum(['en', 'es']),
   questions: z.string().max(5000).optional().describe('The user\'s own open questions, one per line. They stay open in the draft, apart from template prompts.'),
 };
 /** The guided builder's answers; the stdio server adds `feature`, the hosted one has no work tree to read it from. */

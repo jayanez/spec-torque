@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createRemoteHandler, MAX_BODY_BYTES, type RemoteEnv } from '../src/remote/server.js';
 import worker from '../src/remote/worker.js';
 import { compareChanges, classifyArtifact } from '../src/core.js';
+import { refinementRequest } from '../src/core/refine.js';
 import { readPlanning } from '../src/node/planning.js';
 
 // The same handler a Cloudflare Worker runs, driven here by Node with plain Request objects: the portability guard of the design.
@@ -108,6 +109,12 @@ test('spectorque_status refuses impact and changed as local only, and both tools
   const by = (name: string) => result.tools.find((t: { name: string }) => t.name === name).inputSchema;
   assert.deepEqual([...by('verify_changes').required].sort(), ['base', 'head']);
   assert.ok(by('spectorque_status').required.includes('set'));
+});
+test('refinement_context carries the text around the line of a document over the limit', async () => {
+  const content = Array.from({ length: 500 }, (_, i) => `- FR-${i + 1}: The system MUST keep record ${i + 1}.`).join('\n');
+  const { prompt } = (await tool('refinement_context', { content, line: 400 })).structuredContent.result;
+  assert.equal(prompt, refinementRequest(content, 400).prompt);
+  assert.ok(prompt.includes('FR-399:') && !prompt.includes('FR-1:'));
 });
 test('refusals come back as tool errors, not as faults', async () => {
   assert.equal((await tool('refinement_context', { content: 'one line', line: 9 })).isError, true);

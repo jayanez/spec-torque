@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { FRAMEWORKS, PLANNING_ARTIFACT_STATUSES, PLANNING_ISSUES, PLANNING_NEXT, PLANNING_RELATIONS, PLANNING_REVIEW, PLANNING_VIEWS } from '../core/types.js';
 import { documentSchema } from '../tool-schemas.js';
-export { documentSchema, setSchema, builderSchema, parseSet } from '../tool-schemas.js';
+export { documentSchema, setSchema, builderSchema, parseSet, refinementAnswer, refinementLine } from '../tool-schemas.js';
 export const proposalSchema = z.object({ id: z.string().min(1), path: z.string().min(1).max(500), baseHash: z.string().regex(/^[a-f0-9]{64}$/), line: z.number().int().positive(), original: z.string().max(1_000_000), replacement: z.string().min(1).max(20000), reason: z.string().max(5000), source: z.enum(['human', 'host', 'provider', 'rule']) });
-export const rewriteSchema = z.object({ document: documentSchema, line: z.number().int().positive(), context: z.string().max(12000).default(''), language: z.enum(['en', 'es']).default('en'), provider: z.object({ kind: z.enum(['ollama', 'openai']), model: z.string().min(1).max(200), apiKey: z.string().max(1000).optional() }) });
+export const rewriteSchema = z.object({ document: documentSchema, line: z.number().int().positive(), language: z.enum(['en', 'es']).default('en'), provider: z.object({ kind: z.enum(['ollama', 'openai']), model: z.string().min(1).max(200), apiKey: z.string().max(1000).optional() }) });
 /** The changed set and its base revision, as MCP scopes and Codex viewer packets name them. */
 export const scopedSelection = { changed: z.boolean().optional(), base: z.string().max(200).optional() };
 export const scopedExportSchema = z.object({

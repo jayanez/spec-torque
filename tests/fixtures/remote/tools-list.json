@@ -78,7 +78,8 @@
           },
           "actors": {
             "type": "string",
-            "maxLength": 5000
+            "maxLength": 5000,
+            "description": "Only what the user or the supplied documents state. Send an empty string when it is undecided: the draft then keeps it as an open question."
           },
           "behavior": {
             "anyOf": [
@@ -101,23 +102,28 @@
           },
           "success": {
             "type": "string",
-            "maxLength": 10000
+            "maxLength": 10000,
+            "description": "Only what the user or the supplied documents state. Send an empty string when it is undecided: the draft then keeps it as an open question."
           },
           "exclusions": {
             "type": "string",
-            "maxLength": 5000
+            "maxLength": 5000,
+            "description": "Only what the user or the supplied documents state. Send an empty string when it is undecided: the draft then keeps it as an open question."
           },
           "dependencies": {
             "type": "string",
-            "maxLength": 5000
+            "maxLength": 5000,
+            "description": "Only what the user or the supplied documents state. Send an empty string when it is undecided: the draft then keeps it as an open question."
           },
           "failures": {
             "type": "string",
-            "maxLength": 5000
+            "maxLength": 5000,
+            "description": "Only what the user or the supplied documents state. Send an empty string when it is undecided: the draft then keeps it as an open question."
           },
           "privacy": {
             "type": "string",
-            "maxLength": 5000
+            "maxLength": 5000,
+            "description": "Only what the user or the supplied documents state. Send an empty string when it is undecided: the draft then keeps it as an open question."
           },
           "language": {
             "type": "string",
@@ -219,7 +225,8 @@
         "properties": {
           "content": {
             "type": "string",
-            "maxLength": 1000000
+            "maxLength": 1000000,
+            "description": "The full text of the document."
           },
           "path": {
             "default": "document.md",
@@ -231,13 +238,16 @@
           "line": {
             "type": "integer",
             "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "1-based line number in the document."
           },
           "replacement": {
-            "type": "string"
+            "type": "string",
+            "description": "The whole new line, as a single line. Keep every identifier, quantity, label (such as SHA256) and obligation word, and copy each negative clause (not, never, without, unless...) verbatim. Adding a quantity, obligation or negative clause is refused, and so is an identifier the document does not define, except one new requirement ID that starts a line without one. Put an unknown value in [NEEDS CLARIFICATION: ...], whose text is exempt except for identifiers. The error names the token or clause."
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "description": "Why the wording changes; returned in the proposal."
           }
         },
         "required": [
@@ -264,12 +274,14 @@
         "properties": {
           "content": {
             "type": "string",
-            "maxLength": 1000000
+            "maxLength": 1000000,
+            "description": "The full text of the document."
           },
           "line": {
             "type": "integer",
             "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "1-based line number in the document."
           },
           "language": {
             "default": "en",
