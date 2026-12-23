@@ -40,6 +40,9 @@ The table reports effective permissions for the observed routes.
 | GitHub Projects | Synthetic snapshot inspection and offline reconciliation | None for the replay | Live read, write and transitions for this candidate are unavailable through the Lifecycle CLI |
 | Local hybrid destination | Synthetic local write and recovery tests on Linux with procfs | Read and write access to the selected workspace file | Native host workflows and live hybrid end-to-end operation remain unqualified |
 
+The CLI has read personal GitHub Projects since [#415](https://github.com/jayanez/spec-torque/pull/415), after this
+candidate.
+
 Follow the [offline demo](lifecycle-demo.md) for all three formats and the
 [installed CLI journey](lifecycle-sync.md) for the two lab routes.
 
@@ -52,7 +55,7 @@ the provider sessions described in the [Workbench guide](workbench-providers.md)
 | Route | Included in the candidate | Evidence boundary |
 |---|---|---|
 | Azure Boards | Read selected work items from a single project and exact Area Path, chosen from lists in the Workbench, using Microsoft Entra or a read PAT | Live access, the project, area and item lists, and effective permissions must be observed in the installed candidate |
-| Jira Cloud | Read selected team-managed issues and one criteria field, chosen from lists in the Workbench, with an API token with scopes through `api.atlassian.com` or one without scopes on the site | Live site permissions, the gateway route, the lists and ADF evidence must be verified in the installed candidate; only injected responses have exercised them so far |
+| Jira Cloud | Read selected stories, tasks and subtasks and one criteria field, chosen from lists in the Workbench, with an API token with scopes through `api.atlassian.com` or one without scopes on the site | Live site permissions, the gateway route, the lists and ADF evidence must be verified in the installed candidate; only injected responses have exercised them so far. The project style is not checked, and the labs used team-managed projects only |
 | Personal GitHub Projects on GitHub.com | Read a selected personal project and visible linked Issues, preserving unknown and partial coverage | Access to private Projects and linked Issues varies by credential; organization Projects are tracked in #281 |
 | Local repository and capture files | Continue using repository specs or import a saved capture | A fixture or imported capture does not establish current provider access |
 

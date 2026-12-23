@@ -82,7 +82,7 @@ The [requirements](../docs/requirements.md#universal-specification-lifecycle) an
 | 4 | #275–#277, #279–#281 | Bindings, analysis, planning and three read adapters |
 | 5 | #278, #282, #283 | Offline and explicit remote CLI reads, field comparison and workflow capabilities |
 | 6 | #284, #295 | Deterministic sync plan and workbench source selector |
-| 7 | #285, #296, #298 | Approval binding, evidence comparison and inspect/propose MCP surface |
+| 7 | #285, #296, #298 | Approval binding, evidence comparison and inspect/propose MCP surface (#298 comes after 0.6.0) |
 | 8 | #286 | Durable receipts and reconciliation after ambiguous outcomes |
 | 9 | #287, #289, #291, #293 | Verified local application and provider write routes |
 | 10 | #288, #290, #292, #294 | CLI execution and provider transitions |

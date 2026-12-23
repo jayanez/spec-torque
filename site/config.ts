@@ -41,7 +41,7 @@ const same = (name: string): Localized => ({ en: name, es: name });
 export const channels: Channel[] = [
   { id: 'npm', group: 'local', logo: 'npm.svg', name: same('npm'), status: 'published', href: 'https://www.npmjs.com/package/spectorque' },
   { id: 'claude', group: 'agents', connector: true, logo: 'claude.png', name: { en: 'Claude directory', es: 'Directorio de Claude' }, status: 'published', href: 'https://claude.ai/directory/spectorque' },
-  { id: 'chatgpt', group: 'agents', connector: true, logo: 'codex.png', name: { en: 'ChatGPT plugins', es: 'Plugins de ChatGPT' }, status: 'coming-soon' },
+  { id: 'chatgpt', group: 'agents', connector: true, logo: 'codex.png', name: { en: 'ChatGPT plugins', es: 'Plugins de ChatGPT' }, status: 'in-review' },
   { id: 'pi', group: 'agents', logo: 'pi.svg', name: { en: 'Pi packages', es: 'Paquetes de Pi' }, status: 'published', href: 'https://pi.dev/packages/pi-spectorque' },
   { id: 'vscode', group: 'editors', logo: 'vscode.png', name: same('VS Code Marketplace'), status: 'published', href: 'https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque' },
   { id: 'open-vsx', group: 'editors', logo: 'openvsx.svg', name: same('Open VSX'), status: 'published', href: 'https://open-vsx.org/extension/jayanez/spectorque' },

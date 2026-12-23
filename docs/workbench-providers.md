@@ -19,7 +19,9 @@ does not accept them.
 3. **Choose the scope.** Pick the project from the list the credential can see.
    Azure then lists its area paths. Jira lists its paragraph custom fields and
    preselects one named for acceptance criteria.
-4. **Select items.** Azure lists the stories and tasks of that area path. Jira
+4. **Select items.** Azure lists the items of that area path of type
+   `User Story`, `Product Backlog Item`, `Requirement` or `Task`. It does not
+   list the `Issue` items of the Basic process. Jira
    lists the first 200 issues of the project; only subtasks and issues of type
    `Story` or `Task`, with those English names, can be selected.
    Filter the list and select the items to read, or add identifiers by hand. A

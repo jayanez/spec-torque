@@ -19,8 +19,9 @@ abren Claude Code, Codex, OpenCode o VS Code no las admite.
 3. **Elegir el ámbito.** Elige el proyecto en la lista que ve la credencial.
    Azure muestra después sus rutas de área. Jira muestra sus campos personalizados
    de párrafo y preselecciona el que se llame como los criterios de aceptación.
-4. **Seleccionar elementos.** Azure lista las historias y tareas de esa ruta de
-   área. Jira lista las 200 primeras incidencias del proyecto; solo se pueden
+4. **Seleccionar elementos.** Azure lista los elementos de esa ruta de área de
+   tipo `User Story`, `Product Backlog Item`, `Requirement` o `Task`. No lista
+   los elementos `Issue` del proceso Basic. Jira lista las 200 primeras incidencias del proyecto; solo se pueden
    elegir las subtareas y las de tipo `Story` o `Task`, con esos nombres en
    inglés. Filtra la lista y marca los elementos que quieras leer, o añade
    identificadores a mano. Un Project personal de GitHub se lee completo.
