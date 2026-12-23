@@ -29,7 +29,9 @@ export function SourcePanel({ source, activeSource, displayName, sourcesOpen, co
   useLayoutEffect(() => {
     if (previous.current.source === source && previous.current.sourcesOpen === sourcesOpen) return;
     previous.current = { source, sourcesOpen };
-    sourceRequest.current++;
+    // Leaving a source cancels the read it asked for. The startup read (request 0) was asked for by none, so it goes on:
+    // only another read or load supersedes it.
+    if (sourceRequest.current) sourceRequest.current++;
     setBusy(false);
   }, [source, sourcesOpen]);
   const [localInfo, setLocalInfo] = useState<LocalInfo>();

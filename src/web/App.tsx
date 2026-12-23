@@ -210,7 +210,8 @@ export function App() {
     const current = loadState.current;
     if ((current.artifactsDirty || current.proposalDirty) && !window.confirm(t(current.language, 'ui.app.confirmDiscardLoad'))) return false;
     localRead.current = localScope;
-    setCapture(undefined);
+    // The startup read lands behind a capture that was opened meanwhile.
+    if (!auto) setCapture(undefined);
     setLocalSource(origin ?? (kind === 'workspace' || kind === 'index' ? 'repository'
       : kind === 'draft' ? 'draft' : kind === 'sample' ? 'examples' : 'files'));
     setUndo([]); replaceSet(next); setPlanningExtras(extras); setSaved(kind === 'draft' ? undefined : next);
