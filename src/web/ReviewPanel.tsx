@@ -65,7 +65,7 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
     if (!artifact || provider === 'host') return;
     const requestEpoch = epoch.current;
     setBusy(true); setRefusal(undefined);
-    try { const p = await api<PatchProposal>('rewrite', { document: { path: artifact.path, content: artifact.content }, line, context: artifact.content.slice(0, 12000), language, provider: { kind: provider, model, ...(provider === 'openai' ? { apiKey: key } : {}) } }); if (requestEpoch === epoch.current) { setReplacement(p.replacement); setPersist(false); setProposal(p); onDraftChange(p.replacement !== original); } } catch (e) { if (requestEpoch === epoch.current) onError(e); } finally { if (requestEpoch === epoch.current) setBusy(false); }
+    try { const p = await api<PatchProposal>('rewrite', { document: { path: artifact.path, content: artifact.content }, line, language, provider: { kind: provider, model, ...(provider === 'openai' ? { apiKey: key } : {}) } }); if (requestEpoch === epoch.current) { setReplacement(p.replacement); setPersist(false); setProposal(p); onDraftChange(p.replacement !== original); } } catch (e) { if (requestEpoch === epoch.current) onError(e); } finally { if (requestEpoch === epoch.current) setBusy(false); }
   }
   return <section className="review-panel"><div className="section-heading"><h2>{t(language, 'ui.review.title')}</h2><span className="pill">{t(language, 'ui.review.humanReview')}</span></div>
     {!finding || !artifact ? <p>{t(language, 'ui.review.selectFinding')}</p> : <>

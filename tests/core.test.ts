@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { classifyArtifact, contentHash, samePaths } from '../src/core/artifacts.js';
 import { analyze, reachableTotal } from '../src/core/analyze.js';
 import { PRACTICES } from '../src/core/catalog.js';
-import { createProposal, applyProposal } from '../src/core/refine.js';
+import { createProposal, applyProposal, refinementPrompt, refinementRequest } from '../src/core/refine.js';
 import { buildArtifacts } from '../src/core/builder.js';
 
 test('framework and feature detection keeps archives and agent instructions distinct', () => {
@@ -79,6 +79,23 @@ test('Spanish plural obligations and words containing MAY remain protected corre
   const text = 'FR-001: Los usuarios DEBEN recibir el resumen mayor.';
   await assert.rejects(createProposal('spec.md', text, 1, 'FR-001: Los usuarios PUEDEN recibir el resumen mayor.', 'changed'), /obligation/);
   await createProposal('spec.md', text, 1, 'FR-001: Los usuarios DEBEN recibir un resumen de mayor detalle.', 'clarify');
+});
+
+test('a refinement prompt carries the text around the line, within its limit', () => {
+  const lines = Array.from({ length: 1000 }, (_, i) => `- FR-${i + 1}: The system MUST do ${'x'.repeat(20)}.`);
+  const context = (content: string, line: number): string => JSON.parse(refinementRequest(content, line).prompt.split('SOURCE DATA:\n')[1]).context;
+  for (const line of [1, 700, 1000]) {
+    const found = context(lines.join('\r\n'), line);
+    assert.ok(found.length <= 12_000 && found.length > 11_000, String(found.length));
+    for (const near of [line - 5, line, line + 5]) if (lines[near - 1]) assert.ok(found.split('\n').includes(lines[near - 1]), `${line}: ${near}`);
+  }
+  // A neighbour too long to fit ends its own side only.
+  assert.equal(context(['y'.repeat(12_000), 'a', 'b', 'c'].join('\n'), 2), 'a\nb\nc');
+  assert.equal(context('a\r\nb', 2), 'a\r\nb');
+  assert.equal(context(`a\n${'y'.repeat(20_000)}`, 2).length, 12_000);
+  // The package exports refinementPrompt: the line and its context in, the prompt text out.
+  assert.equal(refinementPrompt('b', 'a\nb', 'es'), refinementRequest('a\nb', 2, 'es').prompt);
+  assert.throws(() => refinementRequest('one line', 2), /Invalid source line/);
 });
 
 test('accented normative words cannot disappear during refinement', async () => {
