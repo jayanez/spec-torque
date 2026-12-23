@@ -2,7 +2,7 @@
 
 Status: **draft, not frozen.** This document pre-registers a third, separately identified calibration run for the rehearsal in [clarification actionability](clarification-actionability.md), under issue [#65](https://github.com/jayanez/spec-torque/issues/65). It is frozen by the last commit of the pull request that adds it. That commit's SHA-256 values for this file and `tests/fixtures/e12/calibration-run3.json` are posted in #65 with the maintainer's confirmation before any run-3 reviewer call. After the freeze, changes need a dated amendment below.
 
-**Note, 2026-12-23. Not started.** Issue [#65](https://github.com/jayanez/spec-torque/issues/65) was closed as not planned on 2026-12-09. Run 3 was never frozen and made no reviewer calls, so no second reviewer is calibrated. The plans below are kept as written. Resuming needs a dated amendment here and the maintainer's confirmation.
+**Note, 2026-12-23. Not started.** Issue [#65](https://github.com/jayanez/spec-torque/issues/65) was closed as not planned on 2026-12-09. Run 3 was never frozen and made no reviewer calls; only the exploratory screening below ran. No second reviewer is calibrated. The plans below are kept as written. Resuming needs a dated amendment here and the maintainer's confirmation.
 
 ## Why a third run
 
