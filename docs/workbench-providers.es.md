@@ -21,10 +21,11 @@ abren Claude Code, Codex, OpenCode o VS Code no las admite.
    de párrafo y preselecciona el que se llame como los criterios de aceptación.
 4. **Seleccionar elementos.** Azure lista los elementos de esa ruta de área de
    tipo `User Story`, `Product Backlog Item`, `Requirement` o `Task`. No lista
-   los elementos `Issue` del proceso Basic. Jira lista las 200 primeras incidencias del proyecto; solo se pueden
-   elegir las subtareas y las de tipo `Story` o `Task`, con esos nombres en
-   inglés. Filtra la lista y marca los elementos que quieras leer, o añade
-   identificadores a mano. Un Project personal de GitHub se lee completo.
+   los elementos `Issue` del proceso Basic. Jira lista las 200 primeras
+   incidencias del proyecto; solo se pueden elegir las subtareas y las de tipo
+   `Story` o `Task`, con esos nombres en inglés. Filtra la lista y marca los
+   elementos que quieras leer, o añade identificadores a mano. Un Project
+   personal de GitHub se lee completo.
 5. Pulsa **Leer y abrir en Analizar**. Consulta el resumen de procedencia o elige
    un elemento para ver sus campos capturados, su revisión y cobertura.
 6. La tarjeta de fuente, arriba en el panel izquierdo, muestra el ámbito, la
