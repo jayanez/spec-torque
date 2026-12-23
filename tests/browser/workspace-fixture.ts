@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -47,3 +47,21 @@ export const test = base.extend<{ workspace: { root: string; url: string }; prov
     }
   },
 });
+
+export const noOverflow = (page: Page) => expect.poll(() =>
+  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+/** The space left under the footer, in pixels: 0 when it sits at the bottom of the window or of a longer page. */
+export const belowFooter = (page: Page) => page.evaluate(() => Math.max(window.innerHeight, document.documentElement.scrollHeight)
+  - Math.round(document.querySelector('footer')!.getBoundingClientRect().bottom + window.scrollY));
+
+/** Moves focus with the keyboard only; fails when the target cannot be reached that way. */
+export async function tabTo(page: Page, target: Locator, browserName: string, back = false) {
+  // WebKit on macOS uses Option+Tab for full keyboard access.
+  const key = (back ? 'Shift+' : '') + (browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+  for (let presses = 0; presses < 60; presses++) {
+    if (await target.evaluate(node => node === document.activeElement)) return;
+    await page.keyboard.press(key);
+  }
+  await expect(target, 'reachable with the keyboard').toBeFocused();
+}

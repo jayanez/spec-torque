@@ -51,7 +51,7 @@ export function errorBody(error: unknown): { error: string; reason?: string } {
   return { error: message, ...(reason ? { reason } : {}) };
 }
 
-export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}, options: { providerConnections?: boolean } = {}) {
+export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}, options: { providerConnections?: boolean; providerFetch?: typeof fetch } = {}) {
   checkScopeRequest(preselected);
   const changed = Boolean(preselected.changed);
   // Fail at start, not on the first browser read, for an unknown feature or without git or a usable
@@ -63,7 +63,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
   const webRoot = resolve(fileURLToPath(existsSync(new URL('index.html', builtWeb)) ? builtWeb : new URL('../../web-dist/', import.meta.url)));
   const index = resolve(webRoot, 'index.html');
   const undo = new Map<string, { path: string; before: string; afterHash: string }>();
-  const providers = options.providerConnections ? lifecycleSessions() : undefined;
+  const providers = options.providerConnections ? lifecycleSessions(options.providerFetch) : undefined;
   const server = createServer(async (req, res) => {
     const port = (server.address() as { port: number } | null)?.port ?? requestedPort;
     const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -89,7 +89,9 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
             send(400, { error: 'Expected JSON body.' }); return;
           }
           try {
-            const result = await providers.operation(url.pathname.slice('/api/lifecycle/'.length), await body(req));
+            const gone = new AbortController();
+            res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+            const result = await providers.operation(url.pathname.slice('/api/lifecycle/'.length), await body(req), gone.signal);
             send(result.status, result.value);
           } catch (error) {
             send(error instanceof RequestTooLarge ? 413 : 400, { error: 'Invalid connection request.', reason: 'invalid-request' });

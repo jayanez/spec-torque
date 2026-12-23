@@ -49,13 +49,26 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
       }
     } catch (e) { setError(errorMessage(e)); }
   }
-  return <section className="builder"><div className="section-heading"><div><h2>{t(language, 'ui.builder.title')}</h2><p>{t(language, 'ui.builder.intro')}</p></div><span className="pill">{step + 1} / 4</span></div>
-    <nav className="steps" aria-label={t(language, 'ui.builder.steps')}>{steps.map((s, i) => <button key={s} aria-current={step === i ? 'step' : undefined} className={step === i ? 'active' : ''} onClick={() => setStep(i)}>{i + 1}. {s}</button>)}</nav>
-    <h3 ref={stepHeading} tabIndex={-1}>{steps[step]}</h3>
-    {step === 0 && feature !== null && <label className="check"><input type="checkbox" checked={against !== null} onChange={e => setAgainstFeature(e.target.checked ? feature : null)}/> {t(language, 'ui.builder.against', { feature })}</label>}
-    {fields[step].map(([key, label, placeholder]) => <label className="field" key={key}><span>{t(language, label)}</span>{key === 'name' ? <input value={form[key] as string} placeholder={t(language, placeholder)} maxLength={120} onChange={e => changeField(key, e.target.value)}/> : <textarea value={form[key] as string} placeholder={t(language, placeholder)} rows={key === 'behavior' ? 8 : 3} maxLength={20000} onChange={e => changeField(key, e.target.value)}/>}</label>)}
-    {step === 3 && /api|service|servicio|network|red\b/i.test(form.behavior + form.purpose) && <p className="callout">{t(language, 'ui.builder.timeoutHint')}</p>}
-    {error && <p role="alert" className="error">{errorText(language, error)}</p>}
-    <div className="actions"><button disabled={!step} onClick={() => setStep(step - 1)}>{t(language, 'ui.builder.back')}</button>{step < 3 ? <button className="primary" onClick={() => setStep(step + 1)}>{t(language, 'ui.builder.continue')}</button> : <button className="primary" onClick={create}>{t(language, 'ui.builder.create')}</button>}</div>
+  const filled = (index: number) => fields[index].map(([key]) => String(form[key] ?? '').trim()).find(Boolean)?.slice(0, 160);
+  return <section className="builder"><div className="section-heading"><div><h1>{t(language, 'ui.builder.title')}</h1><p>{t(language, 'ui.builder.intro')}</p></div></div>
+    <ol className="connect-steps" role="list" aria-label={t(language, 'ui.builder.steps')}>{steps.map((name, index) => {
+      const open = index === step;
+      const answer = filled(index);
+      return <li key={name} className={'connect-step ' + (open ? 'current' : answer ? 'done' : 'todo')} aria-current={open ? 'step' : undefined}>
+        <span className="connect-step-mark" aria-hidden="true">{!open && answer ? '✓' : index + 1}</span>
+        <div className="connect-step-body">
+          {open ? <h2 ref={stepHeading} tabIndex={-1}>{name}</h2>
+            : <h2><button type="button" className="step-title" aria-expanded={false} onClick={() => setStep(index)}>{name}{answer && <span className="sr-only"> ({t(language, 'lifecycle.connection.stepDone')})</span>}</button></h2>}
+          {!open && answer && <p className="step-summary">{answer}</p>}
+          {open && <>
+            {index === 0 && feature !== null && <label className="check"><input type="checkbox" checked={against !== null} onChange={e => setAgainstFeature(e.target.checked ? feature : null)}/> {t(language, 'ui.builder.against', { feature })}</label>}
+            {fields[index].map(([key, label, placeholder]) => <label className="field" key={key}><span>{t(language, label)}</span>{key === 'name' ? <input value={form[key] as string} placeholder={t(language, placeholder)} maxLength={120} onChange={e => changeField(key, e.target.value)}/> : <textarea value={form[key] as string} placeholder={t(language, placeholder)} rows={key === 'behavior' ? 8 : 3} maxLength={20000} onChange={e => changeField(key, e.target.value)}/>}</label>)}
+            {index === 3 && /api|service|servicio|network|red\b/i.test(form.behavior + form.purpose) && <p className="callout">{t(language, 'ui.builder.timeoutHint')}</p>}
+            {error && <p role="alert" className="error">{errorText(language, error)}</p>}
+            <div className="actions">{index > 0 && <button onClick={() => setStep(index - 1)}>{t(language, 'ui.builder.back')}</button>}{index < 3 ? <button className="primary" onClick={() => setStep(index + 1)}>{t(language, 'ui.builder.continue')}</button> : <button className="primary" onClick={create}>{t(language, 'ui.builder.create')}</button>}</div>
+          </>}
+        </div>
+      </li>;
+    })}</ol>
   </section>;
 }

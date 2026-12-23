@@ -7,15 +7,15 @@ interface PanelState { width?: number; collapsed: boolean }
 type Layout = Record<Side, PanelState>;
 const KEY = 'spectorque.layout';
 export const LIMITS: Record<Side, { min: number; max: number; initial: number }> = {
-  left: { min: 180, max: 480, initial: 240 },
+  left: { min: 180, max: 480, initial: 300 },
   right: { min: 260, max: 640, initial: 340 },
 };
 const COLLAPSED = 52;
 const STEP = 16;
-// The same share of the window that the CSS grid allows. Together the two panels take at most half
-// of a wide window (22vw + 28vw), leaving the analysis column its minimum width; below 1250 px the
+// The same share of the window that the CSS grid allows. Together the two panels take at most
+// about half of a wide window (24vw + 28vw), leaving the analysis column its minimum width; below 1250 px the
 // Source text panel moves under the analysis and the left panel may take 30vw.
-const share = (side: Side) => side === 'right' ? .28 : innerWidth <= 1250 ? .30 : .22;
+const share = (side: Side) => side === 'right' ? .28 : innerWidth <= 1250 ? .30 : .24;
 export const maxWidth = (side: Side) => Math.max(LIMITS[side].min, Math.min(LIMITS[side].max, Math.floor(innerWidth * share(side))));
 const clamp = (side: Side, width: number) => Math.round(Math.min(maxWidth(side), Math.max(LIMITS[side].min, width)));
 // A saved preference keeps its value on a smaller window; the drawn width is capped there.

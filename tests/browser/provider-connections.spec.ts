@@ -1,86 +1,264 @@
-import { expect } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
-import { test } from './workspace-fixture.js';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import type { SourceSnapshotV1 } from '../../src/core/lifecycle.js';
+import { belowFooter, noOverflow, tabTo, test } from './workspace-fixture.js';
 
 test.use({ providerConnections: true });
+
+type Provider = 'github-projects' | 'azure-devops' | 'jira-cloud';
+type Body = Record<string, unknown> & { kind?: string; scope?: Record<string, unknown> };
+type Call = { path: string; body: Body };
+/** Answers one request, or returns undefined to let the default answer below apply. */
+type Answer = (call: Call, count: number) => object | undefined | Promise<object | undefined>;
+
+const secret = 'fixture-only-test-secret';
+const connectionId = 'c'.repeat(64);
+const list = (options: object[], limited = false) => ({ options, limited });
+const failure = (status: number, reason: string, field?: string) =>
+  ({ status, json: { error: 'Lifecycle connection request failed.', reason, ...(field ? { field } : {}) } });
+
+const projects: Record<Provider, object[]> = {
+  'github-projects': [{ id: '7', name: 'Booking', detail: '#7' }, { id: '8', name: 'Billing', detail: '#8' }],
+  'azure-devops': [{ id: 'Lab', name: 'Lab' }, { id: 'Other', name: 'Other' }],
+  // A single project, so the assistant selects it without asking.
+  'jira-cloud': [{ id: 'LAB', name: 'Laboratory', detail: 'LAB' }],
+};
+const items: Record<'azure-devops' | 'jira-cloud', object[]> = {
+  'azure-devops': [
+    { id: '4', name: 'Hold a booking', detail: '#4 · User Story · Active' },
+    { id: '5', name: 'Charge a booking', detail: '#5 · Task · New' },
+    { id: '6', name: 'Release plan', detail: '#6 · Feature · New', disabled: true },
+  ],
+  'jira-cloud': [
+    { id: 'LAB-1', name: 'Hold a booking', detail: 'LAB-1 · Story · Done' },
+    { id: 'LAB-2', name: 'Charge a booking', detail: 'LAB-2 · Task · To Do' },
+    { id: 'LAB-3', name: 'Release plan', detail: 'LAB-3 · Epic · To Do', disabled: true },
+  ],
+};
+const fields = [
+  { id: 'customfield_10001', name: 'Notes' },
+  { id: 'customfield_12345', name: 'Acceptance criteria', suggested: true },
+];
+
+async function snapshotOf(provider: Provider, language = 'en'): Promise<SourceSnapshotV1> {
+  return JSON.parse(await readFile(`fixtures/lifecycle/${provider}-${language}.json`, 'utf8'));
+}
+
+/** The answer to a successful connection. The session lasts as long as a real one unless a test shortens it. */
+const connected = (provider: Provider, lasts = 30 * 60_000, listing: object = list(projects[provider]), accountId = 'viewer-1') =>
+  ({ json: { connectionId, account: 'fixture-viewer', accountId, expiresAt: new Date(Date.now() + lasts).toISOString(), projects: listing } });
+
+/** Stands in for the local lifecycle API and records every request in order. */
+async function lifecycle(page: Page, provider: Provider, answer: Answer = () => undefined, language = 'en') {
+  const calls: Call[] = [];
+  const snapshot = await snapshotOf(provider, language);
+  await page.route('**/api/lifecycle/*', async (route: Route) => {
+    const path = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    const call = { path, body: route.request().postDataJSON() as Body };
+    calls.push(call);
+    const custom = await answer(call, calls.filter(entry => entry.path === path).length);
+    if (custom) return route.fulfill(custom);
+    if (path !== 'connect') expect(call.body.connectionId).toBe(connectionId);
+    if (path === 'connect') return route.fulfill(connected(provider));
+    if (path === 'read') return route.fulfill({ json: { connectionId, snapshot, paginationLimited: false } });
+    if (path === 'disconnect') return route.fulfill({ json: { disconnected: true } });
+    if (call.body.kind === 'areas') return route.fulfill({ json: list([{ id: 'Lab', name: 'Lab' }, { id: 'Lab\\Booking', name: 'Lab\\Booking' }]) });
+    if (call.body.kind === 'fields') return route.fulfill({ json: list(fields) });
+    return route.fulfill({ json: list(items[provider as 'azure-devops' | 'jira-cloud']) });
+  });
+  /** `connect`, `read`, `disconnect`, or `discover:<kind>`, in the order requested. */
+  const paths = () => calls.map(({ path, body }) => path === 'discover' ? path + ':' + body.kind : path);
+  const last = (path: string) => calls.filter(call => call.path === path).at(-1)?.body;
+  return { calls, paths, last, snapshot };
+}
+
+/** Records and blocks every request that would leave the local Workbench. */
+async function refuseExternal(page: Page, url: string) {
+  const external: string[] = [];
+  await page.route('**/*', route => {
+    if (new URL(route.request().url()).origin === url) return route.fallback();
+    external.push(route.request().url());
+    return route.abort();
+  });
+  return external;
+}
+
+/** Interface text written out per language, so a wrong or missing translation fails here. */
+const words = {
+  en: {
+    repository: 'Local repository', sources: 'Sources', token: 'Access token', connect: 'Connect', connected: 'Connected as fixture-viewer',
+    organization: 'Azure DevOps organization', site: 'Jira site', email: 'Jira account email', kind: 'Credential type',
+    githubProject: 'Personal Project', project: 'Project', area: 'Area path', criteria: 'Acceptance criteria field',
+    manual: 'Add IDs manually', ids: 'Item IDs, separated by commas', read: 'Read and open in Analyze',
+  },
+  es: {
+    repository: 'Repositorio local', sources: 'Fuentes', token: 'Token de acceso', connect: 'Conectar', connected: 'Conectado como fixture-viewer',
+    organization: 'Organización de Azure DevOps', site: 'Sitio de Jira', email: 'Correo de la cuenta de Jira', kind: 'Tipo de credencial',
+    githubProject: 'Project personal', project: 'Proyecto', area: 'Ruta de área', criteria: 'Campo de criterios de aceptación',
+    manual: 'Añadir IDs a mano', ids: 'IDs de elementos, separados por comas', read: 'Leer y abrir en Analizar',
+  },
+} as const;
+type Language = keyof typeof words;
+
+const source = (page: Page, id: string) => page.locator(`[data-source-option="${id}"]`);
+/**
+ * By its name attribute, because a password field has no role. Not getByLabel: in Firefox 1572 the page process crashes
+ * (signal 11) when axe then scans the credential form. The states scanned below avoid it; the label of each field has
+ * its own test.
+ */
+const token = (page: Page) => page.locator('input[name=token]');
+const input = (page: Page, name: string) => page.locator(`.connect-credential input[name=${name}]`);
+const step = (page: Page, name: string) => page.locator('.provider-connection .connect-step').filter({ has: page.getByRole('heading', { name }) });
+/** Sources has no button of its own to return: the main navigation does it. */
+const backToAnalyze = (page: Page, language: Language = 'en') =>
+  page.locator('.main-tabs').getByRole('button', { name: language === 'es' ? 'Analizar' : 'Analyze', exact: true });
+const captureCard = (page: Page) => page.locator('.capture-workspace .source-card');
+const localCard = (page: Page) => page.locator('.workspace .source-card');
+
+async function openProvider(page: Page, url: string, provider: Provider, language: Language = 'en') {
+  await page.goto(url + '?lang=' + language);
+  // Opening Sources before the startup read ends cancels it: see the known issue at the end of this file.
+  await expect(page.locator('.source-card header strong')).toHaveText(words[language].repository);
+  await page.getByRole('button', { name: words[language].sources, exact: true }).click();
+  await source(page, provider).click();
+}
+
+async function authenticate(page: Page, provider: Provider, language: Language = 'en') {
+  const w = words[language];
+  if (provider === 'azure-devops') await input(page, 'tenant').fill('sandbox');
+  if (provider === 'jira-cloud') {
+    await input(page, 'tenant').fill('sandbox');
+    await input(page, 'email').fill('reader@example.invalid');
+  }
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByText(w.connected)).toBeVisible();
+}
+
+/** Disconnects; the keyboard focus goes to the heading of the credential step. */
+async function disconnect(page: Page) {
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await expect(page.locator('.provider-connection .connect-step').first().getByRole('heading', { level: 3 })).toBeFocused();
+}
+
+async function pick(page: Page, label: string, option: string) {
+  await page.getByRole('combobox', { name: label, exact: true }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+async function readGitHub(page: Page, language: Language = 'en') {
+  await authenticate(page, 'github-projects', language);
+  await pick(page, words[language].githubProject, 'Booking · #7');
+  await page.getByRole('button', { name: words[language].read }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+}
 
 for (const language of ['en', 'es'] as const) {
   test(`${language} selects a source, connects explicitly, reads and discards late results`, async ({ page, workspace: { url } }) => {
     const es = language === 'es';
-    const calls: string[] = [];
-    let readCount = 0;
     let releaseRead!: () => void;
     const waitForSwitch = new Promise<void>(resolve => { releaseRead = resolve; });
-    const fixture = JSON.parse(await readFile(`fixtures/lifecycle/github-projects-${language}.json`, 'utf8'));
-    const connectionId = 'c'.repeat(64);
+    const revised = 'fixture-refreshed';
+    const { paths, last, snapshot } = await lifecycle(page, 'github-projects', async ({ path }, count) => {
+      if (path !== 'read') return undefined;
+      if (count === 1) return { json: { connectionId, snapshot: { ...snapshot, items: [] }, paginationLimited: false } };
+      if (count === 2) await waitForSwitch;
+      if (count === 4) return { json: { connectionId, snapshot: { ...snapshot, revision: { ...snapshot.revision, value: revised } }, paginationLimited: false } };
+      return undefined;
+    }, language);
     try {
-      await page.route('**/api/lifecycle/*', async route => {
-        const path = new URL(route.request().url()).pathname.split('/').at(-1)!;
-        calls.push(path);
-        if (path === 'connect') {
-          expect(route.request().postDataJSON()).toEqual({
-            provider: 'github-projects', language, tenant: 'sample-owner', project: '7', token: 'fixture-only-test-secret',
-          });
-          return route.fulfill({ json: { connectionId, expiresAt: new Date(Date.now() + 60_000).toISOString(),
-            account: 'fixture-viewer', scope: 'sample-owner#7' } });
-        }
-        expect(route.request().postDataJSON()).toEqual({ connectionId });
-        if (path === 'read') {
-          readCount++;
-          if (readCount === 1) return route.fulfill({ json: { connectionId, snapshot: { ...fixture, items: [] } } });
-          if (readCount === 2) await waitForSwitch;
-          return route.fulfill({ json: { connectionId, snapshot: fixture } });
-        }
-        return route.fulfill({ json: { disconnected: true } });
-      });
       await page.goto(url + '?lang=' + language);
       await page.getByRole('button', { name: es ? 'Fuentes' : 'Sources', exact: true }).click();
-      const choose = (id: string) => page.locator(`[data-source-option="${id}"]`).click();
-      await choose('github-projects');
+      await source(page, 'github-projects').click();
       await expect(page.getByRole('heading', { name: 'GitHub Projects' })).toBeVisible();
-      expect(calls).toEqual([]);
+      expect(paths()).toEqual([]);
 
-      const connect = async () => {
-        await page.getByLabel(es ? 'Propietario del proyecto personal' : 'Personal Project owner').fill('sample-owner');
-        await page.getByLabel(es ? 'Número del proyecto personal' : 'Personal Project number').fill('7');
-        const token = page.getByLabel(es ? 'Token de acceso' : 'Access token', { exact: true });
-        await token.fill('fixture-only-test-secret');
-        await token.press('Enter');
-        await expect(page.getByText(/fixture-viewer/)).toBeVisible();
-        await expect(token).toHaveValue('');
-      };
       const read = page.getByRole('button', { name: es ? 'Leer y abrir en Analizar' : 'Read and open in Analyze' });
+      const project = page.getByRole('combobox', { name: es ? 'Project personal' : 'Personal Project' });
+      let connects = 0;
+      const connect = async () => {
+        const field = page.getByLabel(es ? 'Token de acceso' : 'Access token', { exact: true });
+        await field.fill(secret);
+        expect(paths().filter(path => path === 'connect')).toHaveLength(connects);
+        await field.press('Enter');
+        connects++;
+        await expect(page.getByText(es ? 'Conectado como fixture-viewer' : 'Connected as fixture-viewer')).toBeVisible();
+        await expect(page.getByRole('heading', { name: es ? 'Elegir el ámbito' : 'Choose the scope' })).toBeFocused();
+        await expect(read).toHaveCount(0);
+        await project.click();
+        await page.getByRole('option', { name: 'Booking · #7' }).click();
+        await expect(project).toHaveValue('Booking · #7');
+      };
       await connect();
+      expect(last('connect')).toEqual({ provider: 'github-projects', language, token: secret });
       await read.click();
-      await expect(page.getByText(es ? /no contiene elementos visibles/ : /contains no visible items/)).toBeVisible();
+      await expect(page.getByRole('alert')).toContainText(es ? 'no contiene elementos visibles' : 'contains no visible items');
+      expect(last('read')).toEqual({ connectionId, scope: { project: '7' } });
       await expect(page.locator('.sources-page')).toBeVisible();
+      await expect(page.locator('.capture-workspace')).toHaveCount(0);
+
+      // The second read is still in flight when the source changes: its result is dropped, its session ended.
       await read.click();
-      await expect.poll(() => calls).toEqual(['connect', 'read', 'read']);
-      await choose('jira-cloud');
+      await expect.poll(paths).toEqual(['connect', 'read', 'read']);
+      await source(page, 'jira-cloud').click();
       releaseRead();
-      await expect.poll(() => calls).toEqual(['connect', 'read', 'read', 'disconnect']);
+      await expect.poll(paths).toEqual(['connect', 'read', 'read', 'disconnect']);
       await expect(page.getByRole('heading', { name: 'Jira Cloud' })).toBeVisible();
       await expect(page.locator('.capture-workspace')).toHaveCount(0);
-      await choose('azure-devops');
-      await expect(page.getByLabel(es ? 'Ruta de área exacta' : 'Exact Area Path')).toBeVisible();
-      await choose('github-projects');
+      await source(page, 'azure-devops').click();
+      await expect(page.getByLabel(es ? 'Organización de Azure DevOps' : 'Azure DevOps organization')).toBeVisible();
+
+      await source(page, 'github-projects').click();
       await connect();
       await read.click();
-      const evidence = page.locator('.capture-workspace main pre');
-      await expect(evidence).toContainText('github-projects');
-      await expect(evidence).toContainText(fixture.revision.value);
+      const provenance = page.locator('.provenance');
+      await expect(provenance).toContainText('GitHub Projects');
+      await expect(provenance).toContainText(snapshot.revision.value);
+      await expect(provenance).toContainText('fixture-viewer');
       await expect(page.locator('.capture-workspace h1')).toBeFocused();
-      await page.getByRole('button', { name: es ? 'Cambiar fuente…' : 'Change source…' }).click();
-      await expect(page.getByText(/fixture-viewer/)).toBeVisible();
+      const raw = page.locator('.capture-raw');
+      await expect(raw.locator('pre')).toBeHidden();
+      await raw.locator('summary').click();
+      await expect(raw.locator('pre')).toBeVisible();
+      await expect(raw.locator('pre')).toContainText('github-projects');
+      await expect(raw.locator('pre')).toContainText(snapshot.revision.value);
+
+      await captureCard(page).getByRole('button', { name: es ? 'Cambiar fuente…' : 'Change source…' }).click();
+      await expect(page.getByText(es ? 'Conectado como fixture-viewer' : 'Connected as fixture-viewer')).toBeVisible();
+      await expect(project).toHaveValue('Booking · #7');
+      await noOverflow(page);
       await page.getByRole('button', { name: es ? 'Actualizar y abrir en Analizar' : 'Refresh and open in Analyze' }).click();
-      await expect(evidence).toContainText(fixture.revision.value);
-      expect(calls.filter(call => call === 'connect')).toHaveLength(2);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await expect(provenance.locator(`code[title="${revised}"]`)).toBeVisible();
+      expect(paths()).toEqual(['connect', 'read', 'read', 'disconnect', 'connect', 'read', 'read']);
+      await noOverflow(page);
     } finally {
       releaseRead();
     }
   });
 }
+
+test('the token field is emptied as soon as it is submitted, before the provider answers', async ({ page, workspace: { url } }) => {
+  let answer!: () => void;
+  const held = new Promise<void>(resolve => { answer = resolve; });
+  const { paths } = await lifecycle(page, 'github-projects', async ({ path }) => {
+    if (path === 'connect') await held;
+    return undefined;
+  });
+  try {
+    await openProvider(page, url, 'github-projects');
+    await token(page).fill(secret);
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect.poll(paths).toEqual(['connect']);
+    await expect(token(page)).toHaveValue('');
+    await expect(page.locator('.connect-status')).toHaveText('Verifying the credential…');
+    expect(await page.evaluate(value => document.documentElement.outerHTML.includes(value), secret)).toBe(false);
+  } finally {
+    answer();
+  }
+  await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+});
 
 test('the source selector groups the local reload and public GitHub search without duplicate controls', async ({ page, workspace: { url } }) => {
   const calls: string[] = [];
@@ -89,81 +267,1498 @@ test('the source selector groups the local reload and public GitHub search witho
     return route.fulfill({ json: { name: 'Imported fixture', artifacts: [] } });
   });
   await page.goto(url);
-  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace' })).toBeVisible();
+  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Change source…', exact: true }).click();
   const bar = page.locator('.sources-page');
   await expect(bar.getByRole('heading', { name: 'Sources', exact: true })).toBeFocused();
-  await bar.locator('[data-source-option="public-github"]').click();
+  await expect(page.getByRole('button', { name: 'Reload local workspace' })).toHaveCount(1);
+  await source(page, 'public-github').click();
   const repository = bar.getByRole('textbox', { name: 'Public GitHub repository or folder' });
   await repository.fill('fixture-owner/fixture-repo');
   expect(calls).toEqual([]);
   await repository.press('Enter');
   await expect.poll(() => calls).toEqual(['fixture-owner/fixture-repo']);
-  await bar.locator('[data-source-option="github-projects"]').click();
+  await source(page, 'github-projects').click();
   await expect(repository).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'GitHub Projects' })).toBeVisible();
 });
 
-for (const provider of ['azure-devops', 'jira-cloud'] as const) {
-  test(`${provider} validates form input, exposes denied and expired states, and imports offline`, async ({ page, workspace: { url } }) => {
-    const azure = provider === 'azure-devops';
-    const calls: string[] = [];
-    const external: string[] = [];
-    const credential = 'fixture-only-test-secret';
-    const selected = azure
-      ? { provider, language: 'en', tenant: 'sandbox', project: 'Lab', token: credential, ids: ['4', '5'], area: 'Lab\\Booking', auth: 'pat' }
-      : { provider, language: 'en', tenant: 'sandbox', project: 'LAB', token: credential, ids: ['LAB-1', 'LAB-2'],
-        email: 'reader@example.invalid', criteriaField: 'customfield_12345' };
-    await page.route('**/*', route => {
-      if (new URL(route.request().url()).origin === url) return route.fallback();
-      external.push(route.request().url());
-      return route.abort();
-    });
-    let connectAttempts = 0;
-    await page.route('**/api/lifecycle/*', route => {
-      const path = new URL(route.request().url()).pathname.split('/').at(-1)!;
-      calls.push(path);
-      if (path === 'connect') {
-        expect(route.request().postDataJSON()).toEqual(selected);
-        if (++connectAttempts === 1) return route.fulfill({ status: 403,
-          json: { error: 'Access denied.', reason: 'provider-access-denied' } });
-        return route.fulfill({ json: { connectionId: 'c'.repeat(64), account: 'fixture-reader',
-          scope: selected.project, expiresAt: new Date(Date.now() + 60_000).toISOString() } });
-      }
-      if (path === 'read') return route.fulfill({ status: 410,
-        json: { error: 'Session expired.', reason: 'session-expired' } });
-      return route.fulfill({ json: { disconnected: true } });
-    });
-    await page.goto(url);
-    await page.getByRole('button', { name: 'Sources', exact: true }).click();
-    await page.locator(`[data-source-option="${provider}"]`).click();
-    await page.getByLabel(azure ? 'Organization name' : 'Site name (before .atlassian.net)').fill(selected.tenant);
-    await page.getByLabel('Project name or ID').fill(selected.project);
-    await page.getByLabel('Item IDs, separated by commas').fill(selected.ids.join(', '));
-    if ('area' in selected) {
-      await page.getByLabel('Exact Area Path').fill(selected.area!);
-      await page.getByRole('combobox', { name: 'Credential type' }).selectOption('pat');
-    } else {
-      await page.getByLabel('Jira account email').fill(selected.email);
-      await page.getByLabel('Acceptance criteria field ID').fill(selected.criteriaField);
-    }
-    const token = page.getByLabel('Access token', { exact: true });
-    expect(calls).toEqual([]);
-    await token.fill(credential);
-    await token.press('Enter');
-    await expect(page.getByRole('alert')).toContainText('provider denied access');
-    await expect(token).toHaveValue('');
-    await token.fill(credential);
-    await token.press('Enter');
-    await expect(page.getByText(/fixture-reader/)).toBeVisible();
-    await page.getByRole('button', { name: 'Read and open in Analyze' }).press('Enter');
-    await expect(page.getByRole('alert')).toContainText('session expired');
-    await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
+test('online sources keep their order and badges name the source in use and the connected one', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects');
+  await openProvider(page, url, 'github-projects');
+  const online = page.locator('.sources-list section').filter({ has: page.getByRole('heading', { name: 'Online sources' }) });
+  expect(await online.locator('[data-source-option]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-source-option'))))
+    .toEqual(['public-github', 'github-projects', 'azure-devops', 'jira-cloud']);
+  const badges = page.locator('.source-badge');
+  await expect(badges).toHaveText(['In use']);
+  await expect(source(page, 'repository').locator('.source-badge')).toHaveText('In use');
 
-    await page.locator('[data-source-option="snapshot"]').click();
+  await authenticate(page, 'github-projects');
+  await expect(badges).toHaveText(['In use', 'Connected']);
+  await expect(source(page, 'github-projects').locator('.source-badge')).toHaveText('Connected');
+  await pick(page, 'Personal Project', 'Booking · #7');
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await captureCard(page).getByRole('button', { name: 'Change source…' }).click();
+  await expect(badges).toHaveText(['In use']);
+  await expect(source(page, 'github-projects').locator('.source-badge')).toHaveText('In use');
+
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await expect(token(page)).toBeVisible();
+  await expect(source(page, 'github-projects').locator('.source-badge')).toHaveText('In use');
+});
+
+for (const provider of ['azure-devops', 'jira-cloud'] as const) {
+  const azure = provider === 'azure-devops';
+  test(`${provider} selects a scope, exposes denied and expired states, and imports offline`, async ({ page, workspace: { url } }) => {
+    const external = await refuseExternal(page, url);
+    const { paths, last } = await lifecycle(page, provider, ({ path }, count) => {
+      if (path === 'connect' && count === 1) return failure(403, 'provider-access-denied');
+      if (path === 'read') return failure(410, 'session-expired');
+      return undefined;
+    });
+    await openProvider(page, url, provider);
+    await page.getByLabel(azure ? 'Azure DevOps organization' : 'Jira site').fill(azure ? 'sandbox' : 'https://Sandbox.atlassian.net/jira');
+    if (azure) await expect(page.getByRole('combobox', { name: 'Credential type' })).toHaveValue('pat');
+    else await page.getByLabel('Jira account email').fill('reader@example.invalid');
+    await token(page).fill(secret);
+    expect(paths()).toEqual([]);
+    await token(page).press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Could not connect. Check the token and its permissions, and the organization or site if you entered one.');
+    await expect(page.getByRole('heading', { name: 'Authenticate' })).toBeFocused();
+    await expect(token(page)).toHaveValue('');
+    const credential = azure ? { provider, language: 'en', tenant: 'sandbox', auth: 'pat', token: secret }
+      : { provider, language: 'en', tenant: 'sandbox', auth: 'scoped', email: 'reader@example.invalid', token: secret };
+    expect(last('connect')).toEqual(credential);
+
+    // What was typed besides the token is kept for the next attempt.
+    await token(page).fill(secret);
+    await token(page).press('Enter');
+    await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(last('connect')).toEqual(credential);
+    if (azure) {
+      await pick(page, 'Project', 'Lab');
+      await expect(page.getByRole('combobox', { name: 'Area path' })).toHaveValue('Lab');
+      await expect(page.locator('.item-list')).toBeVisible();
+      await pick(page, 'Area path', 'Lab\\Booking');
+    } else {
+      await expect(page.getByRole('combobox', { name: 'Project' })).toHaveValue('Laboratory · LAB');
+      await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue(/customfield_12345 · suggested$/);
+    }
+    const discovered = azure ? ['discover:areas', 'discover:items', 'discover:items'] : ['discover:fields', 'discover:items'];
+    await expect.poll(paths).toEqual(['connect', 'connect', ...discovered]);
+    expect(last('discover')).toEqual(azure ? { connectionId, kind: 'items', project: 'Lab', area: 'Lab\\Booking' }
+      : { connectionId, kind: 'items', project: 'LAB' });
+    const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+    await expect(read).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+    await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+    await noOverflow(page);
+    await read.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('The session ended.');
+    expect(last('read')).toEqual({ connectionId, scope: azure ? { project: 'Lab', area: 'Lab\\Booking', ids: ['4', '5'] }
+      : { project: 'LAB', criteriaField: 'customfield_12345', ids: ['LAB-1', 'LAB-2'] } });
+    await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
+    await expect(page.locator('.item-list')).toHaveCount(0);
+
+    await source(page, 'snapshot').click();
     await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles(`fixtures/lifecycle/${provider}-en.json`);
-    await expect(page.locator('.lifecycle-snapshot pre')).toContainText('Imported observation');
+    await expect(page.locator('.capture-raw pre')).toContainText('Imported observation');
+    await expect(captureCard(page)).toContainText('Imported snapshot');
+    await expect(captureCard(page)).toContainText('Offline');
     expect(external).toEqual([]);
-    expect(calls).toEqual(['connect', 'connect', 'read', 'disconnect']);
+    expect(paths()).toEqual(['connect', 'connect', ...discovered, 'read', 'disconnect']);
+  });
+
+  test(`${provider} item checklist filters, selects what is shown, refuses unsupported items and adds manual IDs`, async ({ page, workspace: { url } }) => {
+    const { last } = await lifecycle(page, provider);
+    await openProvider(page, url, provider);
+    await authenticate(page, provider);
+    if (azure) await pick(page, 'Project', 'Lab');
+    const [first, second, unsupported] = azure ? ['4', '5', '6'] : ['LAB-1', 'LAB-2', 'LAB-3'];
+    const picker = page.locator('.item-picker');
+    const checkboxes = picker.getByRole('checkbox');
+    const count = picker.getByRole('status');
+    await expect(checkboxes).toHaveCount(3);
+    await expect(count).toHaveText('0 selected');
+
+    const refused = picker.getByRole('checkbox', { name: 'Release plan' });
+    await expect(refused).toBeDisabled();
+    await expect(picker.locator('label.unavailable')).toContainText('This item type is not read.');
+    await refused.click({ force: true });
+    await expect(refused).not.toBeChecked();
+
+    const filter = picker.getByRole('searchbox', { name: 'Filter items' });
+    await filter.fill('CHARGE');
+    await expect(checkboxes).toHaveCount(1);
+    await picker.getByRole('button', { name: 'Select all shown' }).click();
+    await expect(count).toHaveText('1 selected');
+    await filter.fill('');
+    await expect(picker.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+    await expect(picker.getByRole('checkbox', { name: 'Hold a booking' })).not.toBeChecked();
+
+    // Everything shown includes the unsupported item, which stays out of the selection.
+    await picker.getByRole('button', { name: 'Select all shown' }).click();
+    await expect(count).toHaveText('2 selected');
+    await expect(refused).not.toBeChecked();
+
+    await page.getByText('Add IDs manually').click();
+    const manual = page.getByLabel('Item IDs, separated by commas');
+    const [added, removed] = azure ? ['90', '91'] : ['LAB-90', 'LAB-91'];
+    await manual.fill(`${added}, ${removed}, ${first}`);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(manual).toHaveValue('');
+    await expect(count).toHaveText('4 selected');
+    await picker.getByRole('checkbox', { name: removed, exact: true }).click();
+    await expect(count).toHaveText('3 selected');
+    await noOverflow(page);
+    await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+    await expect(page.locator('.capture-workspace')).toBeVisible();
+    expect(last('read')!.scope!.ids).toEqual([second, first, added]);
+    expect(last('read')!.scope!.ids).not.toContain(unsupported);
   });
 }
+
+test('each provider links to its own token page in a new tab', async ({ page, workspace: { url } }) => {
+  const external = await refuseExternal(page, url);
+  const { last } = await lifecycle(page, 'azure-devops');
+  const link = page.locator('.token-help a');
+  const opensSafely = async (name: string, href: string) => {
+    await expect(link).toHaveAccessibleName(new RegExp(`^Create token in ${name}.*opens in a new tab`));
+    await expect(link).toHaveAttribute('href', href);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', /\bnoopener\b/);
+  };
+  await openProvider(page, url, 'github-projects');
+  await opensSafely('GitHub', 'https://github.com/settings/tokens/new?scopes=read:project&description=SpecTorque+read-only');
+  await source(page, 'jira-cloud').click();
+  await opensSafely('Atlassian', 'https://id.atlassian.com/manage-profile/security/api-tokens');
+
+  await source(page, 'azure-devops').click();
+  const organization = page.getByLabel('Azure DevOps organization');
+  await expect(link).toHaveCount(0);
+  await expect(page.getByText('Enter the organization to open its token page.')).toBeVisible();
+  await organization.fill('not a name');
+  await expect(link).toHaveCount(0);
+  await organization.fill('https://dev.azure.com/sandbox/x');
+  await opensSafely('Azure DevOps', 'https://dev.azure.com/sandbox/_usersSettings/tokens');
+
+  // An Entra token comes from the Azure CLI, so the page link gives way to the command.
+  await page.getByRole('combobox', { name: 'Credential type' }).selectOption('entra');
+  await expect(link).toHaveCount(0);
+  await expect(page.locator('.token-help code')).toContainText('az account get-access-token');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+  expect(last('connect')).toEqual({ provider: 'azure-devops', language: 'en', tenant: 'sandbox', auth: 'entra', token: secret });
+  expect(external).toEqual([]);
+});
+
+const refusals = [
+  ['github-projects', 'token', 'Access token', 'Paste the whole token, without spaces.', failure(400, 'invalid-request', 'token')],
+  ['azure-devops', 'tenant', 'Azure DevOps organization', 'No organization or site with this name. Use the name, or paste its URL.', failure(422, 'scope-unverified', 'tenant')],
+  ['jira-cloud', 'tenant', 'Jira site', 'No organization or site with this name. Use the name, or paste its URL.', failure(422, 'scope-unverified', 'tenant')],
+  ['jira-cloud', 'email', 'Jira account email', 'Enter the email of the Atlassian account.', failure(400, 'invalid-request', 'email')],
+] as const;
+
+/** Submits a credential that the first connection attempt refuses with `answer`. */
+async function submitRefused(page: Page, url: string, provider: Provider, answer: object) {
+  await lifecycle(page, provider, ({ path }, count) => path === 'connect' && count === 1 ? answer : undefined);
+  await openProvider(page, url, provider);
+  await expect(page.locator('.connect-credential [aria-invalid]')).toHaveCount(0);
+  if (provider !== 'github-projects') await input(page, 'tenant').fill('sandbox');
+  if (provider === 'jira-cloud') await input(page, 'email').fill('reader@example.invalid');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+}
+
+for (const [provider, field, label, message, answer] of refusals) {
+  test(`${provider} marks a refused ${field} and explains it, and the next attempt clears it`, async ({ page, workspace: { url } }) => {
+    await submitRefused(page, url, provider, answer);
+    const refused = input(page, field);
+    const error = page.locator('.field-error');
+    await expect(error).toHaveText(message);
+    await expect(error).toBeVisible();
+    await expect(refused).toHaveAttribute('aria-invalid', 'true');
+    // The message describes the field; its name stays the label a person reads.
+    await expect(refused).toHaveAccessibleName(label);
+    expect(await refused.evaluate(node => (node.getAttribute('aria-describedby') ?? '').split(' ')
+      .map(id => document.getElementById(id)?.textContent))).toContain(message);
+    await expect(page.locator('.connect-credential [aria-invalid]')).toHaveCount(1);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await noOverflow(page);
+    await token(page).fill(secret);
+    await token(page).press('Enter');
+    await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+    await expect(error).toHaveCount(0);
+  });
+}
+
+for (const [provider, field, , , answer] of refusals) {
+  test(`${provider} moves keyboard focus to a refused ${field}`, async ({ page, workspace: { url } }) => {
+    await submitRefused(page, url, provider, answer);
+    await expect(page.locator('.field-error')).toBeVisible();
+    await expect(input(page, field)).toBeFocused();
+  });
+}
+
+test('each credential field is named by its label alone', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects');
+  await openProvider(page, url, 'github-projects');
+  const controls = page.locator('.connect-credential').locator('input, select');
+  const named = async (names: string[]) => {
+    await expect(controls).toHaveCount(names.length);
+    for (const [index, name] of names.entries()) await expect(controls.nth(index)).toHaveAccessibleName(name);
+  };
+  await named(['Access token']);
+  await expect(token(page)).toHaveAccessibleDescription(/^The token stays in this local server's memory/);
+  await source(page, 'azure-devops').click();
+  await named(['Azure DevOps organization', 'Credential type', 'Access token']);
+  await expect(input(page, 'tenant')).toHaveAccessibleDescription('Name or URL, such as dev.azure.com/contoso.');
+  await source(page, 'jira-cloud').click();
+  await named(['Jira site', 'Jira account email', 'Credential type', 'Access token']);
+  await expect(input(page, 'tenant')).toHaveAccessibleDescription('Name or URL, such as contoso.atlassian.net.');
+  await expect(input(page, 'email')).toHaveAttribute('autocomplete', 'email');
+  await expect(page.locator('.token-help')).toHaveRole('group');
+  await expect(page.locator('.token-help')).toHaveAccessibleName('Need a token?');
+});
+
+for (const [provider, typed] of [
+  ['azure-devops', 'https://sandbox.visualstudio.com/x'],
+  ['azure-devops', 'dev.azure.com/Sandbox'],
+  ['jira-cloud', 'https://sandbox.atlassian.net/jira'],
+] as const) {
+  test(`${provider} takes the name from the pasted address ${typed}`, async ({ page, workspace: { url } }) => {
+    const { last } = await lifecycle(page, provider);
+    await openProvider(page, url, provider);
+    await input(page, 'tenant').fill(typed);
+    if (provider === 'jira-cloud') await input(page, 'email').fill('reader@example.invalid');
+    await token(page).fill(secret);
+    await token(page).press('Enter');
+    await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+    expect(last('connect')!.tenant).toBe('sandbox');
+  });
+}
+
+test('Jira sends the credential type that was chosen and explains it', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'jira-cloud');
+  await openProvider(page, url, 'jira-cloud');
+  const kind = page.getByRole('combobox', { name: 'Credential type', exact: true });
+  const help = page.locator('.token-help');
+  await expect(kind).toHaveValue('scoped');
+  await expect(kind.locator('option')).toHaveText(['Token with scopes (recommended)', 'Token without scopes']);
+  await expect(help).toContainText('Scopes read:jira-work and read:jira-user.');
+  await authenticate(page, 'jira-cloud');
+  expect(last('connect')!.auth).toBe('scoped');
+
+  await disconnect(page);
+  await kind.selectOption('classic');
+  await expect(help).toContainText('A token without scopes carries the full access of your account.');
+  await expect(help).not.toContainText('read:jira-work');
+  await authenticate(page, 'jira-cloud');
+  expect(last('connect')!.auth).toBe('classic');
+});
+
+test('the Entra command is copied and the button says so', async ({ page, context, browserName, workspace: { url } }) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await lifecycle(page, 'azure-devops');
+  await openProvider(page, url, 'azure-devops');
+  const kind = page.getByRole('combobox', { name: 'Credential type', exact: true });
+  await kind.selectOption('entra');
+  await page.getByRole('button', { name: 'Copy command', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  // Only Chromium lets a test read the clipboard back.
+  if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(await page.locator('.token-help code').textContent());
+  await kind.selectOption('pat');
+  await kind.selectOption('entra');
+  await expect(page.getByRole('button', { name: 'Copy command', exact: true })).toBeVisible();
+});
+
+test('a credential that sees no projects is told so', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops', ({ path }) => path === 'connect' ? connected('azure-devops', undefined, list([])) : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  const scope = step(page, 'Choose the scope');
+  await expect(scope.getByRole('status')).toHaveText('This credential sees no projects. Check its permissions.');
+  await expect(scope.getByRole('combobox')).toHaveCount(0);
+  await expect(page.locator('.item-picker')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Read and open in Analyze' })).toHaveCount(0);
+});
+
+test('a Jira site without a criteria field explains it and offers no items', async ({ page, workspace: { url } }) => {
+  const { paths } = await lifecycle(page, 'jira-cloud', ({ body }) => body.kind === 'fields' ? { json: list([]) } : undefined);
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Laboratory · LAB');
+  await expect(step(page, 'Choose the scope').getByRole('status')).toContainText('This site has no paragraph custom field.');
+  // The items were listed, so their absence is a decision of the assistant and not a list still on its way.
+  await expect.poll(paths).toEqual(['connect', 'discover:fields', 'discover:items']);
+  await expect(page.locator('.connect-status')).toHaveText('');
+  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveCount(0);
+  await expect(page.locator('.item-picker')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Read and open in Analyze' })).toHaveCount(0);
+});
+
+test('a Jira site without a suggested criteria field lists items once one is chosen', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'jira-cloud', ({ body }) => body.kind === 'fields'
+    ? { json: list([{ id: 'customfield_10001', name: 'Notes' }, { id: 'customfield_10002', name: 'Details' }]) } : undefined);
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Laboratory · LAB');
+  await expect(page.locator('.connect-status')).toHaveText('');
+  await expect(page.locator('.item-picker')).toHaveCount(0);
+  await pick(page, 'Acceptance criteria field', 'Notes · customfield_10001');
+  await expect(page.locator('.item-list')).toBeVisible();
+});
+
+test('a scope without stories or tasks says so and still takes IDs by hand', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? { json: list([]) } : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  const picker = page.locator('.item-picker');
+  await expect(picker.getByRole('status')).toHaveText('No stories or tasks in this scope.');
+  await expect(picker.getByRole('checkbox')).toHaveCount(0);
+  await expect(picker.getByRole('searchbox')).toHaveCount(0);
+  await page.getByText('Add IDs manually').click();
+  await page.getByLabel('Item IDs, separated by commas').fill('90');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(picker.getByRole('checkbox', { name: '90', exact: true })).toBeChecked();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  expect(last('read')!.scope!.ids).toEqual(['90']);
+});
+
+for (const cut of ['projects', 'areas', 'items'] as const) {
+  test(`a shortened list of ${cut} says that not everything is listed`, async ({ page, workspace: { url } }) => {
+    await lifecycle(page, 'azure-devops', ({ path, body }) => {
+      if (path === 'connect') return connected('azure-devops', undefined, list(projects['azure-devops'], cut === 'projects'));
+      if (body.kind === 'areas') return { json: list([{ id: 'Lab', name: 'Lab' }], cut === 'areas') };
+      if (body.kind === 'items') return { json: list(items['azure-devops'], cut === 'items') };
+      return undefined;
+    });
+    await openProvider(page, url, 'azure-devops');
+    await authenticate(page, 'azure-devops');
+    const scope = step(page, 'Choose the scope');
+    await expect(page.getByText(/^Not everything /)).toHaveCount(cut === 'projects' ? 1 : 0);
+    await pick(page, 'Project', 'Lab');
+    await expect(page.locator('.item-list')).toBeVisible();
+    const notice = page.getByText(/^Not everything /);
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toBeVisible();
+    // Only the items can be added by hand. No number: the limit differs between lists.
+    await expect(notice).toHaveText(cut === 'items' ? 'Not everything is listed. Add the missing IDs by hand.'
+      : 'Not everything the provider holds is listed here.');
+    await expect((cut === 'items' ? page.locator('.item-picker') : scope).getByText(/^Not everything /)).toHaveCount(1);
+  });
+}
+
+test('a capture that reached the GitHub pagination limit says so', async ({ page, workspace: { url } }) => {
+  const { snapshot } = await lifecycle(page, 'github-projects', ({ path }, count) =>
+    path === 'read' && count === 1 ? { json: { connectionId, snapshot, paginationLimited: true } } : undefined);
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  const callout = page.locator('.provenance .callout');
+  await expect(callout).toHaveText('The capture reached a GitHub pagination limit. Some cards or fields may be missing.');
+  await noOverflow(page);
+  await captureCard(page).getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(callout).toHaveCount(0);
+});
+
+for (const refused of ['items', 'read'] as const) {
+  test(`a refusal of the ${refused} request after connecting keeps the session and the choices`, async ({ page, workspace: { url } }) => {
+    let denied = false;
+    const { paths, last } = await lifecycle(page, 'azure-devops', ({ path, body }) => {
+      if (denied || (refused === 'read' ? path !== 'read' : body.area !== 'Lab\\Booking')) return undefined;
+      denied = true;
+      return failure(403, 'provider-access-denied');
+    });
+    await openProvider(page, url, 'azure-devops');
+    await authenticate(page, 'azure-devops');
+    await pick(page, 'Project', 'Lab');
+    await expect(page.locator('.item-list')).toBeVisible();
+    await pick(page, 'Area path', 'Lab\\Booking');
+    const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+    if (refused === 'read') {
+      await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+      await read.click();
+    }
+    await expect(page.getByRole('alert')).toHaveText('The provider refused this request. Check the permissions of the token for this project.');
+    await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+    await expect(source(page, 'azure-devops').locator('.source-badge')).toHaveText('Connected');
+    await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+    await expect(page.getByRole('combobox', { name: 'Area path' })).toHaveValue('Lab\\Booking');
+    if (refused === 'items') {
+      await page.getByRole('button', { name: 'Load again' }).click();
+      await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+    }
+    await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+    await read.click();
+    await expect(page.locator('.capture-workspace')).toBeVisible();
+    expect(last('read')!.scope).toEqual({ project: 'Lab', area: 'Lab\\Booking', ids: ['5'] });
+    expect(paths().filter(path => path === 'connect' || path === 'disconnect')).toEqual(['connect']);
+  });
+}
+
+for (const [reason, status, message] of [
+  ['scope-changed', 409, 'The provider project changed. Verify the scope and connect again.'],
+  ['unsafe-provider-response', 502, 'The provider connection could not complete. Try again.'],
+] as const) {
+  test(`${reason} ends the connection and clears the choices`, async ({ page, workspace: { url } }) => {
+    await lifecycle(page, 'azure-devops', ({ path }) => path === 'read' ? failure(status, reason) : undefined);
+    await openProvider(page, url, 'azure-devops');
+    await authenticate(page, 'azure-devops');
+    await pick(page, 'Project', 'Lab');
+    await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+    await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+    await expect(page.getByRole('alert')).toHaveText(message);
+    await expect(token(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Authenticate' })).toBeFocused();
+    await expect(page.getByText('Connected as fixture-viewer')).toHaveCount(0);
+    await expect(source(page, 'azure-devops').locator('.source-badge')).toHaveCount(0);
+    await authenticate(page, 'azure-devops');
+    await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('');
+    await expect(page.locator('.item-picker')).toHaveCount(0);
+  });
+}
+
+test('reaching the connection limit is explained and leaves the form ready', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops', ({ path }, count) => path === 'connect' && count === 1 ? failure(429, 'connection-limit') : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await input(page, 'tenant').fill('sandbox');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('This Workbench has reached its connection limit. Disconnect another session or wait for it to expire.');
+  await expect(input(page, 'tenant')).toHaveValue('sandbox');
+  await expect(page.locator('.connect-credential [aria-invalid]')).toHaveCount(0);
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+/** Connects to Azure for ten minutes and makes choices that differ from every default. */
+async function chooseInAzure(page: Page, url: string) {
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await expect(page.locator('.item-list')).toBeVisible();
+  await pick(page, 'Area path', 'Lab\\Booking');
+  await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+}
+
+test('the end of an Azure session is announced, and reconnecting restores the lists and the selection', async ({ page, workspace: { url } }) => {
+  await page.clock.install();
+  // The page clock runs ahead of this process, so the second session is given a later end.
+  const { paths, last } = await lifecycle(page, 'azure-devops', ({ path }, count) =>
+    path === 'connect' ? connected('azure-devops', count * 10 * 60_000) : undefined);
+  await chooseInAzure(page, url);
+  const status = page.locator('.connect-status');
+  await expect(status).toHaveText('');
+  await expect(page.locator('.connect-summary p')).toHaveText(/ · Session expires in (9:\d{2}|10:00)$/);
+  await page.clock.runFor(7 * 60_000);
+  await expect(status).toHaveText('');
+  await page.clock.runFor(70_000);
+  await expect(status).toHaveText('The session ends in less than two minutes. Your choices are kept.');
+  await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+
+  await page.clock.runFor(2 * 60_000);
+  await expect(page.getByRole('alert')).toHaveText('The session ended. Connect again to continue; your choices are kept.');
+  await expect(status).toHaveText('');
+  await expect(page.getByRole('heading', { name: 'Authenticate' })).toBeFocused();
+  await expect(input(page, 'tenant')).toHaveValue('sandbox');
+  await expect(page.locator('.item-picker')).toHaveCount(0);
+
+  await authenticate(page, 'azure-devops');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+  await expect(page.getByRole('combobox', { name: 'Area path' })).toHaveValue('Lab\\Booking');
+  await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Hold a booking' })).not.toBeChecked();
+  expect(paths()).toEqual(['connect', 'discover:areas', 'discover:items', 'discover:items', 'disconnect', 'connect', 'discover:areas', 'discover:items']);
+  expect(last('discover')).toEqual({ connectionId, kind: 'items', project: 'Lab', area: 'Lab\\Booking' });
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  expect(last('read')!.scope).toEqual({ project: 'Lab', area: 'Lab\\Booking', ids: ['5'] });
+});
+
+test('a Jira session the server has ended keeps the project, criteria field and items', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'jira-cloud', ({ path }, count) => path === 'read' && count === 1 ? failure(410, 'session-expired') : undefined);
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  // Not the suggested field, so keeping it cannot be mistaken for choosing the default again.
+  await pick(page, 'Acceptance criteria field', 'Notes · customfield_10001');
+  await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('your choices are kept');
+  await authenticate(page, 'jira-cloud');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Laboratory · LAB');
+  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue('Notes · customfield_10001');
+  await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+  await read.click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  expect(last('read')!.scope).toEqual({ project: 'LAB', criteriaField: 'customfield_10001', ids: ['LAB-2'] });
+});
+
+test('disconnecting clears the choices', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops');
+  await chooseInAzure(page, url);
+  await disconnect(page);
+  await authenticate(page, 'azure-devops');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('');
+  await pick(page, 'Project', 'Lab');
+  await expect(page.locator('.item-count')).toHaveText('0 selected');
+});
+
+test('Refresh reads the scope of the capture, not what the assistant shows since', async ({ page, workspace: { url } }) => {
+  const { calls } = await lifecycle(page, 'azure-devops');
+  await chooseInAzure(page, url);
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await captureCard(page).getByRole('button', { name: 'Change source…' }).click();
+  await pick(page, 'Area path', 'Lab');
+  await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+  await backToAnalyze(page).click();
+  await captureCard(page).getByRole('button', { name: 'Refresh', exact: true }).click();
+  const scopes = () => calls.filter(({ path }) => path === 'read').map(({ body }) => body.scope);
+  const captured = { project: 'Lab', area: 'Lab\\Booking', ids: ['5'] };
+  await expect.poll(scopes).toEqual([captured, captured]);
+  await expect(page.locator('.capture-workspace h1')).toBeFocused();
+});
+
+for (const provider of ['azure-devops', 'jira-cloud'] as const) {
+  test(`${provider} is completed in Spanish from the credential to the capture`, async ({ page, workspace: { url } }) => {
+    const azure = provider === 'azure-devops';
+    const w = words.es;
+    const external = await refuseExternal(page, url);
+    const { last, snapshot } = await lifecycle(page, provider, ({ path }, count) =>
+      path === 'connect' && count === 1 ? failure(422, 'scope-unverified', 'tenant') : undefined, 'es');
+    await openProvider(page, url, provider, 'es');
+    await expect(input(page, 'tenant')).toHaveAccessibleName(azure ? w.organization : w.site);
+    await expect(token(page)).toHaveAccessibleName(w.token);
+    const kind = page.getByRole('combobox', { name: w.kind, exact: true });
+    await expect(kind.locator('option')).toHaveText(azure ? ['Token de acceso personal de Azure', 'Token de acceso de Microsoft Entra']
+      : ['Token con ámbitos (recomendado)', 'Token sin ámbitos']);
+    await expect(page.locator('.token-help')).toHaveAccessibleName('¿Necesitas un token?');
+    await input(page, 'tenant').fill('sandbox');
+    if (!azure) {
+      await expect(input(page, 'email')).toHaveAccessibleName(w.email);
+      await input(page, 'email').fill('reader@example.invalid');
+    }
+    await token(page).fill(secret);
+    await page.getByRole('button', { name: w.connect, exact: true }).click();
+    await expect(page.locator('.field-error')).toHaveText('No hay organización ni sitio con este nombre. Usa el nombre o pega su URL.');
+
+    await authenticate(page, provider, 'es');
+    expect(last('connect')).toMatchObject({ provider, language: 'es', tenant: 'sandbox', auth: azure ? 'pat' : 'scoped' });
+    await expect(page.locator('.connect-summary p')).toHaveText(/ · La sesión caduca en \d{1,2}:\d{2}$/);
+    if (azure) {
+      await pick(page, w.project, 'Lab');
+      await expect(page.locator('.item-list')).toBeVisible();
+      await pick(page, w.area, 'Lab\\Booking');
+    } else {
+      await expect(page.getByRole('combobox', { name: w.project, exact: true })).toHaveValue('Laboratory · LAB');
+      await expect(page.getByRole('combobox', { name: w.criteria })).toHaveValue(/customfield_12345 · sugerido$/);
+    }
+    const picker = page.locator('.item-picker');
+    await expect(picker.locator('label.unavailable')).toContainText('Este tipo de elemento no se lee.');
+    await picker.getByRole('checkbox', { name: 'Hold a booking' }).check();
+    await expect(picker.getByRole('status')).toHaveText('1 seleccionado');
+    await picker.getByRole('button', { name: 'Seleccionar los mostrados' }).click();
+    await expect(picker.getByRole('status')).toHaveText('2 seleccionados');
+    await expect(page.locator('.connect-review dt')).toHaveText(['Cuenta', 'Ámbito', 'Elementos']);
+    await noOverflow(page);
+    await page.getByRole('button', { name: w.read }).click();
+
+    await expect(page.locator('.capture-workspace h1')).toHaveText('Evidencia de la captura');
+    await expect(page.locator('.capture-workspace h1')).toBeFocused();
+    expect(last('read')).toEqual({ connectionId, scope: azure ? { project: 'Lab', area: 'Lab\\Booking', ids: ['4', '5'] }
+      : { project: 'LAB', criteriaField: 'customfield_12345', ids: ['LAB-1', 'LAB-2'] } });
+    const card = captureCard(page);
+    await expect(card).toHaveAccessibleName('Fuente activa');
+    await expect(card.locator('.source-status')).toHaveText('Solo lectura');
+    await expect(card.getByRole('listitem')).toHaveText([(azure ? '' : 'example › ') + 'booking-and-billing',
+      `${snapshot.items.length} elementos · parcial`, /^fixture-viewer · quedan \d{1,2}:\d{2}$/]);
+    await expect(card.getByRole('button')).toHaveText(['Cambiar', 'Actualizar']);
+    await page.locator('.capture-overview button').first().click();
+    await expect(page.locator('.capture-fields')).toContainText('Criterios de aceptación');
+    await noOverflow(page);
+
+    await card.getByRole('button', { name: 'Cambiar fuente…' }).click();
+    await page.getByRole('button', { name: 'Desconectar', exact: true }).click();
+    await expect(token(page)).toBeVisible();
+    await backToAnalyze(page, 'es').click();
+    await expect(card.getByRole('listitem').nth(2)).toHaveText('Sesión terminada');
+    await expect(card.getByRole('button', { name: 'Reconectar', exact: true })).toBeVisible();
+    expect(external).toEqual([]);
+  });
+}
+
+test('the source card describes the local repository and reloads it', async ({ page, workspace: { root, url } }) => {
+  const folder = join(root, 'specs', 'booking');
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, 'spec.md'), 'FR-001: The system MUST hold a booking.\n');
+  await page.goto(url);
+  const card = page.locator('.source-card');
+  await expect(card).toHaveAccessibleName('Active source');
+  await expect(card.locator('header strong')).toHaveText('Local repository');
+  await expect(card.locator('.source-status')).toHaveText('On disk');
+  await expect(card.getByRole('listitem')).toHaveText(['specs/booking', '1 file · 1 format', /^Read at \d{1,2}:\d{2}/]);
+  await writeFile(join(folder, 'plan.md'), '# Plan\n');
+  await card.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await expect(card.getByRole('listitem').nth(1)).toHaveText('2 files · 1 format');
+  await noOverflow(page);
+});
+
+test('the source card of a capture shows scope, coverage and session, and refreshes without another connection', async ({ page, workspace: { url } }) => {
+  await page.clock.install();
+  const { paths, snapshot } = await lifecycle(page, 'github-projects', ({ path }, count) => {
+    if (path === 'connect') return connected('github-projects', 60_000);
+    if (path === 'read' && count === 2) return { json: { connectionId, paginationLimited: false,
+      snapshot: { ...snapshot, revision: { ...snapshot.revision, value: 'fixture-3' } } } };
+    if (path === 'read' && count === 3) return failure(429, 'provider-rate-limited');
+    return undefined;
+  });
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  const card = captureCard(page);
+  await expect(card.locator('header strong')).toHaveText('GitHub Projects');
+  // The header names the source of the capture, and its tooltip says the same.
+  await expect(page.locator('.workspace-name strong')).toHaveText('GitHub Projects');
+  await expect(page.locator('.workspace-name')).toHaveAttribute('title', 'GitHub Projects');
+  await expect(card.locator('.source-status')).toHaveText('Read-only');
+  await expect(card.getByRole('listitem')).toHaveText(['booking-and-billing', '5 items · partial', /^fixture-viewer · [01]:\d{2} left$/]);
+  const session = card.getByRole('listitem').nth(2);
+  const before = await session.textContent();
+  await page.clock.runFor(5_000);
+  await expect(session).not.toHaveText(before!);
+
+  await card.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.locator('.provenance code')).toHaveText('fixture-3');
+  expect(paths()).toEqual(['connect', 'read', 'read']);
+  await expect(page.locator('.capture-workspace h1')).toBeFocused();
+
+  // A refresh that fails out of view brings the assistant forward with the reason.
+  await card.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.locator('.sources-page')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('reached its request limit');
+  await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+  await backToAnalyze(page).click();
+
+  // Once the session ends the evidence stays open, and the card offers to connect again.
+  await page.clock.runFor(61_000);
+  await expect(session).toHaveText('Session ended');
+  await expect(page.locator('.provenance code')).toHaveText('fixture-3');
+  await card.getByRole('button', { name: 'Reconnect', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await expect(token(page)).toBeVisible();
+  expect(paths().filter(path => path === 'connect')).toHaveLength(1);
+});
+
+test('a captured item shows its fields as readable text with their identifiers', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops');
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await page.locator('.capture-overview button').first().click();
+  const criteria = page.locator('.capture-fields li').filter({ hasText: 'Acceptance criteria' });
+  await expect(criteria.locator('code')).toHaveText('Microsoft.VSTS.Common.AcceptanceCriteria');
+  await expect(criteria.locator('blockquote')).toHaveText(
+    'FR-001: The system MUST hold a booking for 60 minutes.\nThe system MUST NOT charge an expired booking.', { useInnerText: true });
+  // The markup captured from the provider stays available, unchanged.
+  await expect(page.locator('.capture-raw pre')).toContainText('<li>FR-001');
+  await noOverflow(page);
+});
+
+test('the source card describes an imported folder and imports it again', async ({ page, workspace: { url } }, info) => {
+  const folder = info.outputPath('booking-project');
+  await mkdir(join(folder, 'specs', 'booking'), { recursive: true });
+  await writeFile(join(folder, 'specs', 'booking', 'spec.md'), 'FR-001: The system MUST hold a booking.\n');
+  await page.goto(url);
+  const card = localCard(page);
+  await expect(card.locator('header strong')).toHaveText('Local repository');
+  await page.locator('input[webkitdirectory]').setInputFiles(folder);
+  await expect(card.locator('header strong')).toHaveText('Import project folder');
+  await expect(card.locator('.source-status')).toHaveText('In memory');
+  await expect(card.getByRole('listitem')).toHaveText([basename(folder), '1 file · 1 format', 'Nothing is uploaded']);
+  await noOverflow(page);
+  await writeFile(join(folder, 'specs', 'booking', 'plan.md'), '# Plan\n');
+  const chooser = page.waitForEvent('filechooser');
+  await card.getByRole('button', { name: 'Import again', exact: true }).click();
+  await (await chooser).setFiles(folder);
+  await expect(card.getByRole('listitem').nth(1)).toHaveText(/^2 files/);
+});
+
+test('the source card describes imported files and imports others', async ({ page, workspace: { url } }) => {
+  const file = (name: string) => ({ name, mimeType: 'text/markdown', buffer: Buffer.from('FR-001: The system MUST hold a booking.\n') });
+  await page.goto(url);
+  const card = localCard(page);
+  await expect(card.locator('header strong')).toHaveText('Local repository');
+  await page.locator('input[type=file][accept=".md"]').setInputFiles(file('spec.md'));
+  await expect(card.locator('header strong')).toHaveText('Import files');
+  await expect(card.locator('.source-status')).toHaveText('In memory');
+  await expect(card.getByRole('listitem')).toHaveText(['1 file · 1 format', 'Nothing is uploaded']);
+  await noOverflow(page);
+  const chooser = page.waitForEvent('filechooser');
+  await card.getByRole('button', { name: 'Import again', exact: true }).click();
+  expect((await chooser).isMultiple()).toBe(true);
+  await (await chooser).setFiles([file('spec.md'), file('plan.md')]);
+  await expect(card.getByRole('listitem').first()).toHaveText(/^2 files/);
+});
+
+test('the source card describes a pasted draft as not saved', async ({ page, workspace: { url } }) => {
+  await openProvider(page, url, 'github-projects');
+  await source(page, 'draft').click();
+  await page.getByLabel('Paste the text you want to review').fill('FR-001: The system MUST hold a booking.\nFR-002: The system MUST release it.');
+  await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
+  const card = localCard(page);
+  await expect(card.locator('header strong')).toHaveText('Review draft');
+  await expect(card.locator('.source-status')).toHaveText('Not saved');
+  await expect(card.getByRole('listitem')).toHaveText(['spec.md · 2 lines', 'Not a file yet']);
+  await expect(card.getByRole('button')).toHaveText(['Change']);
+  await noOverflow(page);
+});
+
+test('the source card describes a GitHub repository and refreshes it', async ({ page, workspace: { url } }) => {
+  const calls: string[] = [];
+  const artifact = (path: string) => ({ path, content: 'FR-001: The system MUST hold a booking.\n', role: 'spec', framework: 'Spec Kit' });
+  await page.route('**/api/github', route => {
+    calls.push(route.request().postDataJSON().source);
+    return route.fulfill({ json: { name: 'fixture', artifacts: ['spec.md', 'plan.md'].slice(0, calls.length).map(name => artifact('specs/booking/' + name)) } });
+  });
+  await openProvider(page, url, 'github-projects');
+  await source(page, 'public-github').click();
+  const repository = page.getByRole('textbox', { name: 'Public GitHub repository or folder' });
+  await repository.fill('fixture-owner/fixture-repo');
+  await repository.press('Enter');
+  const card = localCard(page);
+  await expect(card).toBeVisible();
+  await expect(card.locator('header strong')).toHaveText('GitHub repository');
+  await expect(card.locator('.source-status')).toHaveText('No token');
+  await expect(card.getByRole('listitem')).toHaveText(['fixture-owner/fixture-repo', '1 file · 1 format']);
+  await noOverflow(page);
+  await card.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(card.getByRole('listitem').nth(1)).toHaveText('2 files · 1 format');
+  expect(calls).toEqual(['fixture-owner/fixture-repo', 'fixture-owner/fixture-repo']);
+});
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language} Sources has one unseen title, names the GitHub source and returns through the navigation`, async ({ page, workspace: { url } }) => {
+    const name = language === 'es' ? 'Repositorio de GitHub' : 'GitHub repository';
+    await openProvider(page, url, 'github-projects', language);
+    const titles = page.getByRole('heading', { level: 1 });
+    await expect(titles).toHaveText([words[language].sources]);
+    const box = await titles.boundingBox();
+    expect(box!.width * box!.height, 'the title is for assistive technology only').toBeLessThanOrEqual(1);
+    await expect(page.locator('.sources-page').getByRole('button', { name: /Back to Analyze|Volver a Analizar/ })).toHaveCount(0);
+
+    await expect(source(page, 'public-github')).toContainText(name);
+    await expect(page.locator('.sources-page')).not.toContainText(/Public GitHub repository(?! or folder)|Repositorio público de GitHub(?! o carpeta)/);
+    await source(page, 'public-github').click();
+    await expect(page.locator('.sources-detail').getByRole('heading', { level: 2 })).toHaveText(name);
+    await noOverflow(page);
+
+    await backToAnalyze(page, language).click();
+    await expect(page.locator('.sources-page')).toBeHidden();
+    await expect(localCard(page)).toBeVisible();
+  });
+}
+
+test('the source card marks an example as a demo and offers another', async ({ page, workspace: { url } }) => {
+  await openProvider(page, url, 'github-projects');
+  await source(page, 'examples').click();
+  await page.getByRole('button', { name: 'Ambiguous draft', exact: true }).click();
+  const card = localCard(page);
+  await expect(card.locator('header strong')).toHaveText('Explore samples');
+  await expect(card.locator('.source-status')).toHaveText('Demo');
+  await expect(card.getByRole('listitem')).toHaveText(['Booking · first draft', 'Not your project']);
+  await noOverflow(page);
+  await card.getByRole('button', { name: 'Another example', exact: true }).click();
+  await expect(page.locator('.sources-page')).toBeVisible();
+  await expect(source(page, 'examples')).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('button', { name: 'Spec + plan + tasks', exact: true }).click();
+  await expect(card.getByRole('listitem').first()).toHaveText('Booking · artifact set');
+});
+
+test('the source card names an example in Spanish', async ({ page, workspace: { url } }) => {
+  await openProvider(page, url, 'github-projects', 'es');
+  await source(page, 'examples').click();
+  await page.getByRole('button', { name: 'Spec + plan + tareas', exact: true }).click();
+  await expect(localCard(page).getByRole('listitem')).toHaveText(['Reservas · conjunto de documentos', 'No es tu proyecto']);
+});
+
+test('the source card of an imported snapshot is offline, dated and can be cleared', async ({ page, workspace: { url } }) => {
+  const { paths } = await lifecycle(page, 'jira-cloud');
+  await openProvider(page, url, 'jira-cloud');
+  await source(page, 'snapshot').click();
+  await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles('fixtures/lifecycle/jira-cloud-en.json');
+  const card = captureCard(page);
+  await expect(card.locator('header strong')).toHaveText('Imported snapshot');
+  await expect(card.locator('.source-status')).toHaveText('Offline');
+  // The day depends on the time zone of the machine.
+  await expect(card.getByRole('listitem')).toHaveText(['Jira Cloud · example › booking-and-billing', /^Captured Dec 1[678], 2026(,| at) \d{1,2}:\d{2}/, '5 items · partial']);
+  await expect(card.getByRole('button')).toHaveText(['Change', 'Clear snapshot']);
+  await noOverflow(page);
+  await card.getByRole('button', { name: 'Clear snapshot', exact: true }).click();
+  await expect(page.locator('.capture-workspace')).toHaveCount(0);
+  await expect(localCard(page).locator('header strong')).toHaveText('Local repository');
+  expect(paths()).toEqual([]);
+});
+
+test('the GitHub flow is completed with the keyboard only', async ({ page, browserName, workspace: { url } }) => {
+  const { paths, last } = await lifecycle(page, 'github-projects');
+  await page.goto(url);
+  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace', exact: true })).toBeEnabled();
+  await tabTo(page, page.getByRole('button', { name: 'Sources', exact: true }), browserName);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Sources', exact: true })).toBeFocused();
+  await tabTo(page, source(page, 'github-projects'), browserName);
+  await page.keyboard.press('Enter');
+  await tabTo(page, token(page), browserName);
+  await page.keyboard.type(secret);
+  await tabTo(page, page.getByRole('button', { name: 'Connect', exact: true }), browserName);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Choose the scope' })).toBeFocused();
+  const project = page.getByRole('combobox', { name: 'Personal Project' });
+  await tabTo(page, project, browserName);
+  await page.keyboard.type('bill');
+  await expect(page.getByRole('option')).toHaveText(['Billing · #8']);
+  await page.keyboard.press('Enter');
+  await expect(project).toHaveValue('Billing · #8');
+  await tabTo(page, page.getByRole('button', { name: 'Read and open in Analyze' }), browserName);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.capture-workspace h1')).toBeFocused();
+  expect(paths()).toEqual(['connect', 'read']);
+  expect(last('read')).toEqual({ connectionId, scope: { project: '8' } });
+});
+
+/** Every state of the assistant and of the capture view, each reached from a fresh page and scanned on its own. */
+const states: Record<string, { provider: Provider; answer?: Answer; reach: (page: Page, language: Language) => Promise<unknown> }> = {
+  'GitHub credential step': { provider: 'github-projects', reach: (page, language) => expect(token(page)).toBeVisible() },
+  'Azure credential step without an organization': { provider: 'azure-devops', reach: (page, language) => expect(token(page)).toBeVisible() },
+  'Azure credential step with the Entra command': { provider: 'azure-devops', reach: async (page, language) => {
+    await page.getByRole('combobox', { name: words[language].kind }).selectOption('entra');
+    await expect(page.locator('.token-help code')).toBeVisible();
+  } },
+  'Jira credential step': { provider: 'jira-cloud', reach: (page, language) => expect(token(page)).toBeVisible() },
+  'credential step with a refused field': { provider: 'azure-devops', answer: ({ path }) => path === 'connect' ? failure(422, 'scope-unverified', 'tenant') : undefined,
+    reach: async (page, language) => {
+      await input(page, 'tenant').fill('sandbox');
+      await token(page).fill(secret);
+      await token(page).press('Enter');
+      await expect(page.locator('.field-error')).toBeVisible();
+    } },
+  'credential step after a denied credential': { provider: 'github-projects', answer: ({ path }) => path === 'connect' ? failure(403, 'provider-access-denied') : undefined,
+    reach: async (page, language) => {
+      await token(page).fill(secret);
+      await token(page).press('Enter');
+      await expect(page.getByRole('alert')).toBeVisible();
+    } },
+  'scope step with the project list open': { provider: 'github-projects', reach: async (page, language) => {
+    await authenticate(page, 'github-projects', language);
+    await page.getByRole('combobox', { name: words[language].githubProject }).click();
+    await expect(page.getByRole('listbox')).toBeVisible();
+  } },
+  'scope step without a criteria field': { provider: 'jira-cloud', answer: ({ body }) => body.kind === 'fields' ? { json: list([]) } : undefined,
+    reach: async (page, language) => {
+      await authenticate(page, 'jira-cloud', language);
+      await expect(page.locator('.connect-scope').getByRole('status')).toBeVisible();
+    } },
+  'item step': { provider: 'jira-cloud', answer: ({ body }) => body.kind === 'items' ? { json: list(items['jira-cloud'], true) } : undefined,
+    reach: async (page, language) => {
+      await authenticate(page, 'jira-cloud', language);
+      await expect(page.locator('.item-list')).toBeVisible();
+      await page.getByText(words[language].manual).click();
+      await expect(page.getByRole('textbox', { name: words[language].ids })).toBeVisible();
+    } },
+  'read step': { provider: 'azure-devops', reach: async (page, language) => {
+    await authenticate(page, 'azure-devops', language);
+    await pick(page, words[language].project, 'Lab');
+    await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+    await expect(page.getByRole('button', { name: words[language].read })).toBeVisible();
+  } },
+  'capture summary': { provider: 'github-projects', answer: async ({ path }) => path === 'read'
+    ? { json: { connectionId, snapshot: await snapshotOf('github-projects'), paginationLimited: true } } : undefined,
+    reach: async (page, language) => {
+      await readGitHub(page, language);
+      await expect(page.locator('.provenance .callout')).toBeVisible();
+      await page.locator('.capture-raw summary').click();
+    } },
+  'captured item': { provider: 'github-projects', reach: async (page, language) => {
+    await readGitHub(page, language);
+    await page.locator('.capture-overview button').first().click();
+    await expect(page.locator('.capture-fields')).toBeVisible();
+  } },
+  'imported snapshot': { provider: 'jira-cloud', reach: async page => {
+    await source(page, 'snapshot').click();
+    await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles('fixtures/lifecycle/jira-cloud-es.json');
+    await expect(captureCard(page)).toBeVisible();
+  } },
+};
+
+for (const language of ['en', 'es'] as const) {
+  for (const [name, { provider, answer, reach }] of Object.entries(states)) {
+    test(`${language} ${name} has no detectable accessibility violations or overflow`, async ({ page, browserName, workspace: { url } }, info) => {
+      test.skip(info.project.name.endsWith('-768'), 'scanned at 375 and 1280 px');
+      const scan = async (view: Page) => {
+        await lifecycle(view, provider, answer, language);
+        await openProvider(view, url, provider, language);
+        await reach(view, language);
+        const { violations } = await new AxeBuilder({ page: view }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        await noOverflow(view);
+        return violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(node => node.target.join(' ') + ': ' + node.failureSummary) }));
+      };
+      // With many labelled fields the page process of Firefox 1572 dies (signal 11) in about one scan of forty. Only that is
+      // tried again, on a new page: a violation or any other error fails at once.
+      const found = await scan(page).catch(async (error: Error) => {
+        if (browserName !== 'firefox' || !/(Page|Target) crashed/.test(error.message)) throw error;
+        info.annotations.push({ type: 'firefox-crash', description: name });
+        return scan(await page.context().newPage());
+      });
+      expect(found).toEqual([]);
+    });
+  }
+}
+
+test('choosing a project keeps keyboard focus on its field', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops');
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  const project = page.getByRole('combobox', { name: 'Project' });
+  await project.focus();
+  await page.keyboard.type('lab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.item-list')).toBeVisible();
+  await expect(project).toBeFocused();
+});
+
+test('a connection attempt can be cancelled while the provider is answering', async ({ page, workspace: { url } }) => {
+  let answer!: () => void;
+  const held = new Promise<void>(resolve => { answer = resolve; });
+  const { paths } = await lifecycle(page, 'github-projects', async ({ path }) => {
+    if (path === 'connect') await held;
+    return undefined;
+  });
+  try {
+    await openProvider(page, url, 'github-projects');
+    await token(page).fill(secret);
+    await token(page).press('Enter');
+    const cancel = page.getByRole('button', { name: 'Cancel connection' });
+    await expect(cancel).toBeVisible();
+    await expect(cancel).toBeEnabled();
+    await cancel.click();
+    await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
+  } finally {
+    answer();
+  }
+  await expect.poll(paths).toEqual(['connect', 'disconnect']);
+});
+
+test('disconnecting moves focus to the credential step', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects');
+  await openProvider(page, url, 'github-projects');
+  await authenticate(page, 'github-projects');
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).press('Enter');
+  await expect(token(page)).toBeVisible();
+  await expect(page.locator('.provider-connection .connect-step').first().locator(':focus')).toHaveCount(1);
+});
+
+test('a list that failed to load can be requested again without disconnecting', async ({ page, workspace: { url } }) => {
+  let failed = false;
+  await lifecycle(page, 'azure-devops', ({ body }) => {
+    if (body.kind !== 'items' || failed) return undefined;
+    failed = true;
+    return failure(502, 'provider-unavailable');
+  });
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await expect(page.getByRole('alert')).toContainText('Try again');
+  await page.getByRole('button', { name: 'Load again' }).click();
+  await expect(page.locator('.item-list')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load again' })).toHaveCount(0);
+});
+
+/** Focus is somewhere in the assistant, not dropped on the page body. */
+const keepsFocus = (page: Page) => expect.poll(() => page.evaluate(() =>
+  document.activeElement?.closest('.provider-connection') ? 'assistant' : document.activeElement?.tagName)).toBe('assistant');
+
+// The pressed button is removed while loading, so focus moves to the step it belonged to.
+test('loading a list again keeps keyboard focus in the assistant', async ({ page, workspace: { url } }) => {
+  let failed = false;
+  await lifecycle(page, 'azure-devops', ({ body }) => {
+    if (body.kind !== 'items' || failed) return undefined;
+    failed = true;
+    return failure(502, 'provider-unavailable');
+  });
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await page.getByRole('button', { name: 'Load again' }).press('Enter');
+  await expect(page.locator('.item-list')).toBeVisible();
+  await keepsFocus(page);
+});
+
+// The pressed button is disabled while reading, so focus returns to the assistant when the answer arrives.
+test('a refused read keeps keyboard focus in the assistant', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects', ({ path }) => path === 'read' ? failure(403, 'provider-access-denied') : undefined);
+  await openProvider(page, url, 'github-projects');
+  await authenticate(page, 'github-projects');
+  await pick(page, 'Personal Project', 'Booking · #7');
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).press('Enter');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await keepsFocus(page);
+});
+
+// The form is removed once connected, so focus moves to the scope step even if its first list cannot be loaded.
+test('connecting keeps keyboard focus in the assistant when the first list fails', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'jira-cloud', ({ body }) => body.kind === 'fields' ? failure(502, 'provider-unavailable') : undefined);
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await keepsFocus(page);
+});
+
+// The message said that the choices are kept: a refused attempt in between does not clear them.
+test('a refused reconnection still keeps the choices of the session that ended', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops', ({ path }, count) => {
+    if (path === 'read') return failure(410, 'session-expired');
+    return path === 'connect' && count === 2 ? failure(403, 'provider-access-denied') : undefined;
+  });
+  await chooseInAzure(page, url);
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.getByRole('alert')).toContainText('your choices are kept');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Could not connect.');
+  await authenticate(page, 'azure-devops');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+  await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+});
+
+// The new connection may be of another account or organization, so it does not refresh a capture it did not read.
+for (const visited of [false, true]) {
+  test(`a capture is not refreshed through a later connection${visited ? ' made after visiting another source' : ''}`, async ({ page, workspace: { url } }) => {
+    const { last, paths } = await lifecycle(page, 'azure-devops');
+    await chooseInAzure(page, url);
+    await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+    const card = captureCard(page);
+    const refresh = card.getByRole('button', { name: 'Refresh', exact: true });
+    await expect(refresh).toBeVisible();
+    await card.getByRole('button', { name: 'Change source…' }).click();
+    if (visited) {
+      await source(page, 'jira-cloud').click();
+      await source(page, 'azure-devops').click();
+    } else await disconnect(page);
+    await authenticate(page, 'azure-devops');
+    await backToAnalyze(page).click();
+    await expect(card.getByRole('listitem').nth(2)).toHaveText('Session ended');
+    await expect(refresh).toHaveCount(0);
+    await card.getByRole('button', { name: 'Reconnect', exact: true }).click();
+    await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
+    expect(paths().filter(path => path === 'read')).toHaveLength(1);
+
+    // What the new connection reads is its own, and can be refreshed.
+    await pick(page, 'Project', 'Lab');
+    await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+    await page.getByRole('button', { name: 'Refresh and open in Analyze' }).click();
+    await expect(card.getByRole('listitem').nth(2)).toHaveText(/^fixture-viewer · /);
+    await refresh.click();
+    await expect.poll(() => paths().filter(path => path === 'read')).toHaveLength(3);
+    expect(last('read')!.scope).toEqual({ project: 'Lab', area: 'Lab', ids: ['4'] });
+  });
+}
+
+const rejected = {
+  en: 'The provider no longer accepts this credential. Connect again; your choices are kept.',
+  es: 'El proveedor ya no acepta esta credencial. Vuelve a conectar; tus elecciones se conservan.',
+};
+
+for (const operation of ['items', 'read'] as const) {
+  test(`a credential rejected by the ${operation} request ends the connection and keeps the choices`, async ({ page, workspace: { url } }) => {
+    let answered = false;
+    const { last, paths } = await lifecycle(page, 'azure-devops', ({ path, body }) => {
+      if (answered || (operation === 'read' ? path !== 'read' : body.area !== 'Lab\\Booking')) return undefined;
+      answered = true;
+      return failure(403, 'credential-rejected');
+    });
+    await openProvider(page, url, 'azure-devops');
+    await authenticate(page, 'azure-devops');
+    await pick(page, 'Project', 'Lab');
+    await expect(page.locator('.item-list')).toBeVisible();
+    await pick(page, 'Area path', 'Lab\\Booking');
+    const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+    if (operation === 'read') {
+      await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+      await read.click();
+    }
+    await expect(page.getByRole('alert')).toHaveText(rejected.en);
+    await expect(page.getByText('Connected as fixture-viewer')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Authenticate' })).toBeFocused();
+    await expect(source(page, 'azure-devops').locator('.source-badge')).toHaveCount(0);
+    // Nothing can be read without a connection, whatever was chosen: the first step is the one to do.
+    await expect(read).toHaveCount(0);
+    await expect(page.locator('.provider-connection .connect-step')).toHaveClass(['connect-step current', ...Array(3).fill('connect-step todo')]);
+    await expect.poll(() => paths().at(-1)).toBe('disconnect');
+
+    await expect(input(page, 'tenant')).toHaveValue('sandbox');
+    await authenticate(page, 'azure-devops');
+    await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+    await expect(page.getByRole('combobox', { name: 'Area path' })).toHaveValue('Lab\\Booking');
+    if (operation === 'items') await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+    await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+    await read.click();
+    await expect(page.locator('.capture-workspace')).toBeVisible();
+    expect(last('read')!.scope).toEqual({ project: 'Lab', area: 'Lab\\Booking', ids: ['5'] });
+  });
+}
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language} a credential rejected by a refresh out of view is explained in Sources`, async ({ page, workspace: { url } }) => {
+    const w = words[language];
+    await lifecycle(page, 'github-projects', ({ path }, count) => path === 'read' && count === 2 ? failure(403, 'credential-rejected') : undefined, language);
+    await openProvider(page, url, 'github-projects', language);
+    await readGitHub(page, language);
+    const card = captureCard(page);
+    await card.getByRole('button', { name: language === 'es' ? 'Actualizar' : 'Refresh', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText(rejected[language]);
+    await expect(token(page)).toBeVisible();
+    await backToAnalyze(page, language).click();
+    await expect(card.getByRole('listitem').nth(2)).toHaveText(language === 'es' ? 'Sesión terminada' : 'Session ended');
+    await card.getByRole('button', { name: language === 'es' ? 'Reconectar' : 'Reconnect', exact: true }).click();
+    await authenticate(page, 'github-projects', language);
+    await expect(page.getByRole('combobox', { name: w.githubProject })).toHaveValue('Booking · #7');
+  });
+}
+
+/** Ends the first session at its first read, so the next connection starts with the choices that were kept. */
+const endedByRead: Answer = ({ path }, count) => path === 'read' && count === 1 ? failure(410, 'session-expired') : undefined;
+
+test('a project that the new connection does not have is cleared with its area and selection', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'azure-devops', (call, count) => call.path === 'connect' && count === 2
+    ? connected('azure-devops', undefined, list([{ id: 'Other', name: 'Other' }, { id: 'Third', name: 'Third' }])) : endedByRead(call, count));
+  await chooseInAzure(page, url);
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await authenticate(page, 'azure-devops');
+  const project = page.getByRole('combobox', { name: 'Project', exact: true });
+  await expect(project).toHaveValue('');
+  await expect(page.locator('.connect-status')).toHaveText('');
+  await expect(page.getByRole('combobox', { name: 'Area path' })).toHaveCount(0);
+  await expect(page.locator('.item-picker')).toHaveCount(0);
+  await expect(read).toHaveCount(0);
+  // The area and the items of the other project do not come back with the next one.
+  await pick(page, 'Project', 'Other');
+  await expect(page.getByRole('combobox', { name: 'Area path' })).toHaveValue('Lab');
+  await expect(page.locator('.item-count')).toHaveText('0 selected');
+  await expect(read).toHaveCount(0);
+  expect(last('discover')).toEqual({ connectionId, kind: 'items', project: 'Other', area: 'Lab' });
+});
+
+test('choices are not carried to another organization, even with a project of the same name', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops', endedByRead);
+  await chooseInAzure(page, url);
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await page.locator('input[name=tenant]').fill('another-organization');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('');
+  await expect(read).toHaveCount(0);
+  await pick(page, 'Project', 'Lab');
+  await expect(page.locator('.item-count')).toHaveText('0 selected');
+});
+
+test('a GitHub Project that the new connection does not have cannot be read', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects', (call, count) => call.path === 'connect' && count === 2
+    ? connected('github-projects', undefined, list([{ id: '8', name: 'Billing', detail: '#8' }, { id: '9', name: 'Support', detail: '#9' }])) : endedByRead(call, count));
+  await openProvider(page, url, 'github-projects');
+  await authenticate(page, 'github-projects');
+  await pick(page, 'Personal Project', 'Booking · #7');
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await authenticate(page, 'github-projects');
+  await expect(page.getByRole('combobox', { name: 'Personal Project' })).toHaveValue('');
+  await expect(read).toHaveCount(0);
+});
+
+test('an area that the project no longer has clears the selection', async ({ page, workspace: { url } }) => {
+  let renamed = false;
+  await lifecycle(page, 'azure-devops', (call, count) => {
+    if (call.path === 'connect' && count === 2) renamed = true;
+    return renamed && call.body.kind === 'areas' ? { json: list([{ id: 'Lab', name: 'Lab' }, { id: 'Lab\\Renamed', name: 'Lab\\Renamed' }]) }
+      : endedByRead(call, count);
+  });
+  await chooseInAzure(page, url);
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await authenticate(page, 'azure-devops');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+  await expect(page.getByRole('combobox', { name: 'Area path' })).toHaveValue('Lab');
+  await expect(page.locator('.item-count')).toHaveText('0 selected');
+  await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).not.toBeChecked();
+  await expect(read).toHaveCount(0);
+});
+
+test('a project that the new Jira connection does not have cannot be read when the fields fail to load', async ({ page, workspace: { url } }) => {
+  let connects = 0;
+  await lifecycle(page, 'jira-cloud', (call, count) => {
+    if (call.path === 'connect') connects = count;
+    if (call.path === 'connect' && count === 2) return connected('jira-cloud', undefined, list([{ id: 'OPS', name: 'Operations' }, { id: 'WEB', name: 'Website' }]));
+    if (connects === 2 && call.body.kind === 'fields') return failure(502, 'provider-unavailable');
+    return endedByRead(call, count);
+  });
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await authenticate(page, 'jira-cloud');
+  await expect(page.getByRole('alert')).toContainText('Try again');
+  await expect(read).toHaveCount(0);
+});
+
+test('another account with the same display name does not inherit the choices', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects', (call, count) => call.path === 'connect' && count === 2
+    ? connected('github-projects', undefined, undefined, 'viewer-2') : endedByRead(call, count));
+  await openProvider(page, url, 'github-projects');
+  await authenticate(page, 'github-projects');
+  await pick(page, 'Personal Project', 'Booking · #7');
+  const read = page.getByRole('button', { name: 'Read and open in Analyze' });
+  await read.click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await authenticate(page, 'github-projects');
+  await expect(page.getByRole('combobox', { name: 'Personal Project' })).toHaveValue('');
+  await expect(read).toHaveCount(0);
+});
+
+test('the criteria field chosen for one Jira site is not carried to another', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'jira-cloud', endedByRead);
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await pick(page, 'Acceptance criteria field', 'Notes · customfield_10001');
+  await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await page.locator('input[name=tenant]').fill('another-site');
+  await token(page).fill(secret);
+  await token(page).press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue(/^Acceptance criteria · customfield_12345/);
+});
+
+test('a capture view opened in the last two minutes announces it once', async ({ page, workspace: { url } }) => {
+  await page.clock.install();
+  await lifecycle(page, 'github-projects', ({ path }) => path === 'connect' ? connected('github-projects', 90_000) : undefined);
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  const status = page.locator('.capture-workspace main > p[role=status]');
+  await page.clock.runFor(1500);
+  await expect(status).toContainText('less than two minutes');
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await page.clock.runFor(1500);
+  // The same session is still open: silence comes from having said it already.
+  await expect(captureCard(page).getByRole('listitem').nth(2)).toContainText('left');
+  await expect(status).toHaveText('Snapshot loaded');
+});
+
+for (const tab of ['Build a spec', 'History', 'Connect agents', 'Analyze']) {
+  test(`a connection and its choices outlive a visit to ${tab}`, async ({ page, workspace: { url } }) => {
+    const { paths } = await lifecycle(page, 'azure-devops');
+    await chooseInAzure(page, url);
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await expect(page.locator('.sources-page')).toBeHidden();
+    // What a person cannot see, the navigation says: a credential is still in use.
+    const badge = page.locator('.main-tabs .source-badge');
+    await expect(badge).toHaveText('Azure Boards · Connected');
+    await expect(badge).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Sources', exact: true })).toHaveAccessibleDescription('Azure Boards · Connected');
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+    await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+    expect(paths()).not.toContain('disconnect');
+    await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await expect.poll(paths).toContain('disconnect');
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await expect(badge).toHaveCount(0);
+    // Nothing is waiting there any more: Sources opens on the source in use.
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Local repository' })).toBeVisible();
+  });
+}
+
+test('a provider that was left for another source is not waiting in Sources', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'azure-devops');
+  await chooseInAzure(page, url);
+  await source(page, 'github-projects').click();
+  await source(page, 'azure-devops').click();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Local repository' })).toBeVisible();
+});
+
+test('a token typed and not sent is not kept when Sources is left', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects', endedByRead);
+  await openProvider(page, url, 'github-projects');
+  await authenticate(page, 'github-projects');
+  await pick(page, 'Personal Project', 'Booking · #7');
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await token(page).fill(secret);
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await expect(page.locator('input[name=token]')).toHaveValue('');
+});
+
+test('a session that ends while another tab is open keeps the choices and says so', async ({ page, workspace: { url } }) => {
+  await page.clock.install();
+  await lifecycle(page, 'azure-devops', ({ path }, count) => path === 'connect' && count === 1 ? connected('azure-devops', 5 * 60_000) : undefined);
+  await chooseInAzure(page, url);
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await page.clock.runFor(6 * 60_000);
+  await expect(page.locator('.main-tabs .source-badge')).toHaveCount(0);
+  await expect(page.locator('.app > p[role=status]')).toContainText('The session ended.');
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Azure Boards' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('your choices are kept');
+  // The assistant says it now, so the notice for the other tabs is taken back.
+  const status = page.locator('.app > p[role=status]');
+  await expect(status).not.toContainText('The session ended.');
+  await authenticate(page, 'azure-devops');
+  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
+  await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+  // The next session that runs out is announced too.
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.clock.runFor(40 * 60_000);
+  await expect(status).toContainText('The session ended.');
+});
+
+
+test('items can be read by ID when their list does not load', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? failure(403, 'provider-access-denied') : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+  await page.getByText('Add IDs manually').click();
+  await page.getByLabel('Item IDs, separated by commas').fill('90, 91');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('.connect-step').getByText('2 selected: 90, 91')).toBeVisible();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  expect(last('read')!.scope).toEqual({ project: 'Lab', area: 'Lab', ids: ['90', '91'] });
+});
+
+test('the capture view announces that its session is about to end', async ({ page, workspace: { url } }) => {
+  await page.clock.install();
+  await lifecycle(page, 'github-projects', ({ path }) => path === 'connect' ? connected('github-projects', 10 * 60_000) : undefined);
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  const status = page.locator('.capture-workspace main > p[role=status]');
+  await expect(status).toHaveText('Snapshot loaded');
+  await page.clock.runFor(7 * 60_000);
+  await expect(status).toHaveText('Snapshot loaded');
+  await page.clock.runFor(70_000);
+  await expect(status).toHaveText('The session ends in less than two minutes. Your choices are kept.');
+  await expect(captureCard(page).getByRole('button', { name: 'Refresh', exact: true })).toBeVisible();
+  // Once it has ended, the warning is no longer true.
+  await page.clock.runFor(2 * 60_000);
+  await expect(captureCard(page).getByRole('listitem').nth(2)).toHaveText('Session ended');
+  await expect(status).not.toContainText('two minutes');
+});
+
+test('the end of a session does not take the focus from a control outside the assistant', async ({ page, workspace: { url } }) => {
+  await page.clock.install();
+  await lifecycle(page, 'azure-devops', ({ path }) => path === 'connect' ? connected('azure-devops', 10 * 60_000) : undefined);
+  await chooseInAzure(page, url);
+  const outside = source(page, 'jira-cloud');
+  await outside.focus();
+  await page.clock.runFor(10 * 60_000 + 1_000);
+  await expect(page.getByRole('alert')).toContainText('The session ended.');
+  await expect(token(page)).toBeVisible();
+  await expect(outside).toBeFocused();
+});
+
+/** The rows of text that an element takes, whatever its padding or icons. Only text counts: the box of a wrapped element spans all its rows. */
+const rows = (target: Locator) => target.evaluate(node => {
+  const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const boxes: DOMRect[] = [];
+  while (texts.nextNode()) {
+    range.selectNodeContents(texts.currentNode);
+    boxes.push(...[...range.getClientRects()].filter(box => box.width > 0 && box.height > 0));
+  }
+  boxes.sort((a, b) => a.top - b.top);
+  let count = 0;
+  let bottom = -Infinity;
+  for (const box of boxes) {
+    if (box.top >= bottom - 1) count++;
+    bottom = Math.max(bottom, box.bottom);
+  }
+  return count;
+});
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language} the source card takes one line for its header and for each fact on a desktop`, async ({ page, workspace: { root, url } }, info) => {
+    test.skip(!info.project.name.endsWith('-1280'), 'the left panel has this width on a desktop only');
+    const folder = join(root, 'specs', 'booking');
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, 'spec.md'), 'FR-001: The system MUST hold a booking.\n');
+    await lifecycle(page, 'azure-devops', undefined, language);
+    const oneLine = async (card: Locator, facts: number) => {
+      // The status is centered beside the name, so each is measured on its own.
+      const parts = [card.locator('header strong'), card.locator('.source-status'), ...await card.getByRole('listitem').all()];
+      expect(parts).toHaveLength(facts + 2);
+      for (const part of parts) {
+        expect(await rows(part), (await part.textContent())!).toBe(1);
+        expect(await part.evaluate(node => node.scrollWidth - node.clientWidth), 'nothing is cut').toBeLessThanOrEqual(0);
+      }
+    };
+    await openProvider(page, url, 'azure-devops', language);
+    await backToAnalyze(page, language).click();
+    await expect(localCard(page).getByRole('listitem')).toHaveCount(3);
+    await oneLine(localCard(page), 3);
+
+    await page.getByRole('button', { name: words[language].sources, exact: true }).click();
+    await source(page, 'azure-devops').click();
+    await authenticate(page, 'azure-devops', language);
+    await pick(page, words[language].project, 'Lab');
+    await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+    await page.getByRole('button', { name: words[language].read }).click();
+    await expect(captureCard(page).locator('header strong')).toHaveText('Azure Boards');
+    await oneLine(captureCard(page), 3);
+  });
+}
+
+for (const height of [900, 2400]) {
+  test(`the footer sits at the bottom of a capture in a window ${height} px tall`, async ({ page, workspace: { url } }) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width, height });
+    await lifecycle(page, 'github-projects');
+    await openProvider(page, url, 'github-projects');
+    await readGitHub(page);
+    expect(await belowFooter(page)).toBe(0);
+  });
+}
+
+// Known problem: opening Sources supersedes the startup request, so the work tree is never
+// loaded and the sample stays in use. Remove the mark with the fix.
+test.fixme('opening Sources during the startup read still loads the local repository', async ({ page, workspace: { url } }) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/workspace', async route => { await held; await route.continue(); });
+  try {
+    const requested = page.waitForRequest('**/api/workspace');
+    await page.goto(url);
+    await requested;
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  } finally {
+    release();
+  }
+  await expect(source(page, 'repository').locator('.source-badge')).toHaveText('In use');
+});

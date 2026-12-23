@@ -3,7 +3,7 @@ import { ProviderConnection, isProvider, type WorkbenchSource } from './Provider
 import { SourcesPage, sourceName } from './SourcesPage.js';
 import type { SourceSnapshotV1 } from '../core/lifecycle.js';
 import { LifecycleSnapshot, SnapshotEvidence } from './LifecycleSnapshot.js';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { analyze, applyProposal, clarifyE12, markdownReport, presentation } from '../core.js';
 import { creditFor, type Confirmation, type Credit } from '../core/confirmation.js';
 import { hasConfirmations, showsCredit } from '../core/presentation.js';
@@ -43,8 +43,13 @@ export function App() {
   // English unless the host that opened the workbench asked for its user's language (#166).
   const [source, setSource] = useState<WorkbenchSource>('repository');
   const [localSource, setLocalSource] = useState<WorkbenchSource>('examples');
-  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; paginationLimited: boolean; account: string | null }>();
+  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; paginationLimited: boolean; account: string | null; scope?: object; session?: string }>();
   const activeSource = capture?.source ?? localSource;
+  const [session, setSession] = useState<{ source: WorkbenchSource; expiresAt: string }>();
+  const connectedSource = session?.source;
+  // The provider last connected. Its assistant stays, with the choices and the reason, when the session ends out of view.
+  const [visited, setVisited] = useState<WorkbenchSource>();
+  const refreshCapture = useRef<(scope: object) => void>(undefined);
   const captureHeading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const focusOnReturn = useRef(false);
@@ -171,8 +176,11 @@ export function App() {
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty, awaitingFeature, emptyRepository]);
-  function openSources(target = activeSource) {
+  // Sources opens where the last connection is: showing another source would end it.
+  function openSources(target = visited === source ? source : activeSource) {
     if (pending) return;
+    // The notice of a session that ran out was for the other tabs. The assistant shows its own, and the next one is said again.
+    setStatus(now => now === 'lifecycle.connection.expired' ? undefined : now);
     setSource(local && target === 'examples' && currentSet.current === initialSet.current ? 'repository' : target);
     setError(undefined);
     setTab('sources');
@@ -186,8 +194,9 @@ export function App() {
     focusOnReturn.current = false;
     (capture ? captureHeading : reviewHeading).current?.focus();
   }, [tab, capture]);
-  function openCapture(snapshot: SourceSnapshotV1, paginationLimited = false, account: string | null = null) {
-    setCapture({ snapshot, source, paginationLimited, account });
+  function openCapture(snapshot: SourceSnapshotV1, paginationLimited = false, account: string | null = null, scope?: object) {
+    // The connection that read it: a later connection of the same provider may be another account or organization.
+    setCapture({ snapshot, source, paginationLimited, account, scope, session: session?.source === source ? session.expiresAt : undefined });
     setError(undefined);
     returnToAnalysis();
   }
@@ -308,32 +317,42 @@ export function App() {
   // Built-in samples are named in the view's language; the user's sets keep their own names.
   const displayName = awaitingFeature ? t(language, 'ui.app.localWorkTree') : sample ? sampleName(set.name, language) : set.name;
   const showSources = tab === 'sources';
-  const keepProvider = tab === 'analyze' && isProvider(source) && capture?.source === source;
+  // An open connection, with what was chosen for it, outlives a visit to another tab. It ends on Disconnect, on choosing
+  // another source or when its time is up.
+  const keepProvider = isProvider(source) && (visited === source || tab === 'analyze' && capture?.source === source);
   const version = assessment ? t(language, 'ui.app.versions', { engine: assessment.engineVersion, rubric: assessment.rubricVersion }) : t(language, 'ui.app.heuristic');
   const incomplete = t(language, 'ui.app.incomplete');
   const findingCount = (count: number) => t(language, 'ui.common.findings', { count });
   return <div className="app">
-    <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{capture ? sourceName(language, activeSource) : displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
-    <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['sources', 'lifecycle.connection.sources'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <button disabled={pending && (id === 'build' || id === 'sources')} key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => { if (id === 'sources') openSources(); else if (id === 'analyze' && tab === 'sources') returnToAnalysis(); else setTab(id); }}>{t(language, key)}</button>)}<span className="version">{version}</span></nav>
+    <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={capture ? sourceName(language, activeSource) : displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{capture ? sourceName(language, activeSource) : displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
+    <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['sources', 'lifecycle.connection.sources'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <Fragment key={id}><button disabled={pending && (id === 'build' || id === 'sources')} aria-describedby={id === 'sources' && connectedSource && !showSources ? 'open-connection' : undefined} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => { if (id === 'sources') openSources(); else if (id === 'analyze' && tab === 'sources') returnToAnalysis(); else setTab(id); }}>{t(language, key)}</button>
+      {id === 'sources' && connectedSource && !showSources && <span className="source-badge" id="open-connection">{sourceName(language, connectedSource)} · {t(language, 'lifecycle.connection.connectedBadge')}</span>}</Fragment>)}<span className="version">{version}</span></nav>
     {error && <div className="notice error" role="alert">{errorText(language, error)}<button onClick={() => setError(undefined)}>{t(language, 'ui.app.dismiss')}</button></div>}
-    <p className="sr-only" role="status">{emptyRepository ? t(language, 'lifecycle.connection.emptyRepository') : assessment || awaitingFeature ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
+    <p className="sr-only" role="status">{status === 'lifecycle.connection.expired' ? t(language, status) : emptyRepository ? t(language, 'lifecycle.connection.emptyRepository') : assessment || awaitingFeature ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} feature={disk ? feature : null} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
     {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
-    {(showSources || keepProvider) && <SourcesPage open={showSources} language={language} activeSource={activeSource} source={source}
-      onSource={next => { setError(undefined); setSource(next); }} onBack={returnToAnalysis}
+    {(showSources || keepProvider) && <SourcesPage open={showSources} language={language} activeSource={activeSource} connectedSource={connectedSource} source={source}
+      onSource={next => { setError(undefined); if (next !== source) setVisited(undefined); setSource(next); }}
       local={local} providersEnabled={local && canConnectProviders()} pending={pending}>
       {isProvider(source) && <ProviderConnection key={source} provider={source} language={language} active={showSources}
-        hasCapture={capture?.source === source} onRead={openCapture}/>}
+        hasCapture={capture?.source === source} onRead={openCapture}
+        onConnected={expiresAt => {
+          if (expiresAt) setVisited(source);
+          setSession(now => expiresAt ? { source, expiresAt } : now?.source === source ? undefined : now);
+        }}
+        onRefresher={refresh => { refreshCapture.current = refresh; }} onAttention={() => openSources()} onDisconnect={() => setVisited(undefined)}
+        onExpiredAway={() => setStatus('lifecycle.connection.expired')}/>}
       {source === localSource && capture && <button onClick={() => { setCapture(undefined); returnToAnalysis(); }}>
         {t(language, 'lifecycle.connection.resumePrevious')}
       </button>}
-      {source === 'snapshot' && <LifecycleSnapshot language={language} onRead={openCapture}/>}
+      {source === 'snapshot' && <LifecycleSnapshot language={language} onRead={snapshot => openCapture(snapshot)}/>}
       <div ref={setSourceActions}/>
     </SourcesPage>}
     {tab === 'analyze' && capture && <SnapshotEvidence key={capture.snapshot.capturedAt} snapshot={capture.snapshot}
-      imported={capture.source === 'snapshot'} paginationLimited={capture.paginationLimited} account={capture.account} language={language}
+      imported={capture.source === 'snapshot'} paginationLimited={capture.paginationLimited} account={capture.account} language={language} source={capture.source}
+      expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
       onChangeSource={() => openSources()} onClose={() => { setCapture(undefined); returnToAnalysis(); }} headingRef={captureHeading}/>}
-    <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={() => openSources()} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
+    <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} displayName={displayName} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 ref={reviewHeading} tabIndex={-1} className="panel-title">{t(language, emptyRepository ? 'lifecycle.connection.emptyRepository' : 'ui.app.heading')}</h1>{!emptyRepository && <button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button>}</div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
       {emptyRepository && <div className="empty-repository">

@@ -21,6 +21,11 @@ async function chooseWorkbenchSource(page: Page, source: string) {
   await sources.locator(`[data-source-option="${source}"]`).click();
 }
 
+/** Reload of the local work tree. The source card shows a shorter text under the same name. */
+function reloadButton(page: Page, es = false) {
+  return page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true });
+}
+
 for (const es of [false, true]) {
   test(`${es ? 'ES' : 'EN'} retains guided authoring across views and protects the generated draft`, async ({ page, workspace }) => {
     await page.goto(workspace.url);
@@ -49,7 +54,7 @@ for (const es of [false, true]) {
     await expect(editor).toHaveValue(/NEEDS CLARIFICATION/);
 
     await chooseWorkbenchSource(page, 'repository');
-    const load = page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace' });
+    const load = reloadButton(page, es);
     let confirmed = false;
     page.once('dialog', async dialog => { confirmed = dialog.type() === 'confirm'; await dialog.dismiss(); });
     await load.click();
@@ -243,7 +248,7 @@ test('reviewed disk writes reject stale sources and undo preserves external chan
   expect(await readFile(path, 'utf8')).toBe(source + 'External edit.\n');
   await expect(page.getByRole('textbox', { name: 'Proposed replacement' })).toHaveValue(replacement);
   page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await reloadButton(page).click();
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source + 'External edit.\n');
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   await page.getByRole('textbox', { name: 'Proposed replacement' }).fill(replacement);
@@ -315,9 +320,9 @@ test('connection failure preserves drafts and empty workspace remains unknown', 
   await page.getByRole('button', { name: 'Analyze text', exact: true }).click();
   await page.route('**/api/workspace', route => route.abort('failed'));
   await chooseWorkbenchSource(page, 'repository');
-  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await reloadButton(page).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Analyze' }).click();
+  await page.locator('.main-tabs').getByRole('button', { name: 'Analyze', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
 });
 
@@ -334,7 +339,7 @@ test('pending application excludes repeated writes and workspace mutations', asy
   let loadStarted!: () => void;
   const loadEntered = new Promise<void>(done => { loadStarted = done; });
   await page.route('**/api/workspace', async route => { loadStarted(); await loadHold; await route.continue(); });
-  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await reloadButton(page).click();
   await loadEntered;
   let release!: () => void;
   const hold = new Promise<void>(done => { release = done; });
@@ -342,7 +347,7 @@ test('pending application excludes repeated writes and workspace mutations', asy
   await page.route('**/api/apply', async route => { calls++; await hold; await route.continue(); });
   try {
     await page.getByRole('button', { name: 'Accept change', exact: true }).evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
-    await expect(page.getByRole('button', { name: 'Reload local workspace', exact: true })).toBeDisabled();
+    await expect(reloadButton(page)).toBeDisabled();
     await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Accept change', exact: true })).toBeDisabled();
     expect(calls).toBe(1);
@@ -351,18 +356,18 @@ test('pending application excludes repeated writes and workspace mutations', asy
     await expect(page.getByRole('button', { name: 'Accept change', exact: true })).toBeDisabled();
   } finally { releaseLoad(); release(); }
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
-  await expect(page.getByRole('button', { name: 'Reload local workspace', exact: true })).toBeEnabled();
+  await expect(reloadButton(page)).toBeEnabled();
   let releaseUndo!: () => void;
   const undoHold = new Promise<void>(done => { releaseUndo = done; });
   await page.route('**/api/undo', async route => { await undoHold; await route.fulfill({ status: 400, json: { error: 'Source changed: this edit is stale.' } }); });
   try {
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Reload local workspace', exact: true })).toBeDisabled();
+    await expect(reloadButton(page)).toBeDisabled();
   } finally { releaseUndo(); }
   await expect(page.getByRole('alert')).toContainText('stale');
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
-  await expect(page.getByRole('button', { name: 'Reload local workspace', exact: true })).toBeEnabled();
+  await expect(reloadButton(page)).toBeEnabled();
 });
 
 test('late provider response cannot replace the newly selected document', async ({ page, workspace }) => {
@@ -557,7 +562,7 @@ test('serve --changed opens every changed feature together and Reload reads the 
     const listed = ['specs/002-second/spec.md', 'specs/003-third/spec.md'];
     await expect(files).toHaveCount(2);
     expect(await files.evaluateAll(buttons => buttons.map(b => b.getAttribute('title')))).toEqual(listed);
-    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await reloadButton(page).click();
     await expect(page.getByRole('status').filter({ hasText: 'Artifacts loaded.' })).toBeAttached();
     expect(await files.evaluateAll(buttons => buttons.map(b => b.getAttribute('title')))).toEqual(listed);
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -575,7 +580,7 @@ test('the artifact set selector appears only when the loaded set has several fea
   // H92 (#92): a Spec Kit template is never listed; the set opens on the first feature's spec.
   await mkdir(join(workspace.root, '.specify', 'templates'), { recursive: true });
   await writeFile(join(workspace.root, '.specify', 'templates', 'spec-template.md'), '# Feature Specification: [FEATURE NAME]\n');
-  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await reloadButton(page).click();
   const scope = page.getByRole('combobox', { name: 'Artifact set' });
   await expect(scope).toBeVisible();
   await expect(scope.locator('option')).toHaveText(['All documents', 'specs/001-first', 'specs/002-second']);
@@ -660,9 +665,12 @@ test('side panels collapse, resize from the keyboard and remember their state', 
   await expect(leftResizer).toHaveAttribute('aria-valuenow', String(start));
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 60, box.y + 200, { steps: 6 });
+  await page.mouse.move(box.x + box.width / 2 + 20, box.y + 200, { steps: 4 });
+  await expect(leftResizer).toHaveAttribute('aria-valuenow', String(start + 20));
+  // It stops at its own share of the window (24vw).
+  await page.mouse.move(box.x + box.width / 2 + 200, box.y + 200, { steps: 6 });
   await page.mouse.up();
-  await expect.poll(async () => Number(await leftResizer.getAttribute('aria-valuenow'))).toBeGreaterThan(start + 40);
+  await expect(leftResizer).toHaveAttribute('aria-valuenow', String(Math.floor(1400 * 0.24)));
   // A narrower window never scrolls sideways, whatever width was saved.
   await page.setViewportSize({ width: 1280, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -714,7 +722,7 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await expect(alert).toHaveText('Use Markdown files smaller than 1 MB.Dismiss');
   // So is a connection failure the interface detects itself.
   await page.route('**/api/workspace', route => route.abort('connectionrefused'));
-  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await reloadButton(page).click();
   await expect(alert).toContainText('The local workbench is not reachable.');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(alert).toContainText('No se puede conectar con el workbench local.');
@@ -722,7 +730,7 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await page.unroute('**/api/workspace');
   // Text the server sends is canonical: only the interface around it changes language.
   await page.route('**/api/workspace', route => route.fulfill({ status: 500, json: { error: 'Workspace read failed on the server.' } }));
-  await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+  await reloadButton(page).click();
   await expect(alert).toHaveText('Workspace read failed on the server.Dismiss');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(alert).toHaveText('Workspace read failed on the server.Cerrar');
@@ -730,7 +738,7 @@ test('an error banner follows a language switch, and server text stays verbatim'
   await page.unroute('**/api/workspace');
   const invalid = 'Invalid .spectorque.json: root: expected an object';
   await page.route('**/api/workspace', route => route.fulfill({ status: 400, json: { error: invalid, reason: 'config' } }));
-  await page.getByRole('button', { name: 'Recargar proyecto local', exact: true }).click();
+  await reloadButton(page, true).click();
   await expect(alert).toHaveText(t('es', 'ui.scope.config', { detail: invalid }) + 'Cerrar');
   await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
   await expect(alert).toHaveText(invalid + 'Dismiss');
@@ -740,7 +748,7 @@ test('an error banner follows a language switch, and server text stays verbatim'
   // A failure without usable server text, even a body that is not JSON, names a generic failure.
   await page.unroute('**/api/workspace');
   await page.route('**/api/workspace', route => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }));
-  await page.getByRole('button', { name: 'Recargar proyecto local', exact: true }).click();
+  await reloadButton(page, true).click();
   await expect(alert).toHaveText('La operación falló.Cerrar');
   await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
   await expect(alert).toHaveText('Operation failed.Dismiss');
@@ -861,17 +869,83 @@ test('the builder error follows a language switch', async ({ page, workspace }) 
   await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
   await expect(alert).toHaveText('Provide a name, purpose and at least one behavior.');
   // A complete draft is created and leaves no error behind on the builder.
-  await page.getByRole('button', { name: '1. Purpose', exact: true }).click();
+  await page.getByRole('button', { name: 'Purpose', exact: true }).click();
   await page.getByRole('textbox', { name: 'Project name' }).fill('Bookings');
   await page.getByRole('textbox', { name: 'What problem does it solve?' }).fill('Book a room.');
-  await page.getByRole('button', { name: '2. Behavior', exact: true }).click();
+  await page.getByRole('button', { name: 'Behavior', exact: true }).click();
   await page.getByRole('textbox', { name: 'What must it do?' }).fill('The system MUST record the booking.');
-  await page.getByRole('button', { name: '4. Verification', exact: true }).click();
+  await page.getByRole('button', { name: 'Verification', exact: true }).click();
   await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/record the booking/);
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await expect(alert).toHaveCount(0);
 });
+
+/** The snippets of the Connect page in order: the name in its copy button and the exact text a person pastes. */
+const snippets: [string, string][] = [
+  ['Claude Code', 'claude plugin marketplace add jayanez/spec-torque\nclaude plugin install spectorque@spectorque'],
+  ['Codex', 'codex plugin marketplace add jayanez/spec-torque\ncodex plugin add spectorque@spectorque'],
+  ['OpenCode', `{"plugins":["opencode-spectorque@${PRODUCT_VERSION}"]}`],
+  ['Pi / ThinkRail', 'pi install npm:pi-spectorque@' + PRODUCT_VERSION],
+  ['VS Code', 'code --install-extension jayanez.spectorque'],
+  ['npm', JSON.stringify({ mcpServers: { spectorque: { command: 'npx', args: ['-y', `spectorque@${PRODUCT_VERSION}`, 'mcp'] } } }, null, 2)],
+  ['checkout', JSON.stringify({ mcpServers: { spectorque: { command: 'node', args: ['/absolute/path/to/spectorque/dist/mcp.js'],
+    env: { SPECTORQUE_ROOT: '/absolute/path/to/your/project' } } } }, null, 2)],
+];
+
+for (const language of ['en', 'es'] as const) {
+  const es = language === 'es';
+  const openConnect = async (page: Page, url: string) => {
+    await page.goto(url + '?lang=' + language);
+    await page.getByRole('button', { name: es ? 'Conectar agentes' : 'Connect agents', exact: true }).click();
+    await expect(page.locator('main:visible h1')).toHaveText(es ? 'El mismo motor, en tu entorno' : 'One engine, in your environment');
+    return page.locator('main:visible');
+  };
+
+  test(`${language} a snippet that cannot be copied says so`, async ({ page, workspace }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+    const view = await openConnect(page, workspace.url);
+    const block = view.locator('.copy-block').first();
+    await block.getByRole('button').click();
+    await expect(block.getByRole('button')).toHaveAccessibleName(es ? 'No copiado' : 'Not copied');
+    await expect(block.getByRole('status')).toHaveText(es ? 'No copiado' : 'Not copied');
+  });
+
+  test(`${language} every Connect snippet is copied as it is shown`, async ({ page, context, browserName, workspace }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const view = await openConnect(page, workspace.url);
+    const blocks = view.locator('.copy-block');
+    await expect(blocks.locator('pre')).toHaveText(snippets.map(([, text]) => text), { useInnerText: true });
+    await expect(view.locator('pre')).toHaveCount(snippets.length);
+    for (const [index, [name, text]] of snippets.entries()) {
+      const block = blocks.nth(index);
+      const copy = block.getByRole('button');
+      await expect(copy).toHaveAccessibleName(es ? `Copiar el fragmento de ${name}` : `Copy the ${name} snippet`);
+      await expect(copy).toHaveText(es ? 'Copiar' : 'Copy');
+      await expect(block.getByRole('status')).toHaveText('');
+      await copy.click();
+      await expect(copy).toHaveText(es ? 'Copiado' : 'Copied');
+      await expect(block.getByRole('status')).toHaveText(es ? 'Copiado' : 'Copied');
+      // Only Chromium lets a test read the clipboard back.
+      if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    }
+    // The confirmation goes away on its own.
+    await expect(blocks.last().getByRole('button')).toHaveText(es ? 'Copiar' : 'Copy');
+    await expect(blocks.last().getByRole('status')).toHaveText('');
+  });
+
+  test(`${language} the Connect page has no detectable accessibility violations`, async ({ page, workspace }, info) => {
+    test.skip(info.project.name.endsWith('-768'), 'scanned at 375 and 1280 px');
+    await openConnect(page, workspace.url);
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(node => node.target.join(' ') + ': ' + node.failureSummary) }))).toEqual([]);
+  });
+
+  test(`${language} the Connect page does not scroll sideways`, async ({ page, workspace }) => {
+    await openConnect(page, workspace.url);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
 
 test('the local feature picker filters by keyboard and loads the chosen feature', async ({ page, workspace }) => {
   for (let i = 1; i <= 90; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);
@@ -996,7 +1070,8 @@ test('the Spanish view shows no English interface text on any tab', async ({ pag
   await writeFeature(workspace.root, 'specs/002-second', 'FR-001: The second system MUST respond as needed.\n');
   const isEnglish = await englishChrome();
   await page.goto(workspace.url);
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).not.toHaveValue('');
+  // The sample fills the editor first: a click before the work tree replaces it would lose its finding.
+  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/The first system MUST be fast/);
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   const seen = new Set<string>();
   const collect = async () => { for (const text of await chromeTexts(page)) seen.add(text); };
@@ -1124,7 +1199,7 @@ test('the previous assessment comes from the same documents, never from another 
     await expect(page.getByText(/^Previous assessment:/)).toHaveCount(0);
     // The same feature read again after an edit on disk compares with its own earlier assessment.
     await writeFile(join(workspace.root, 'specs/002-second/spec.md'), 'FR-002: The second system MUST respond within 2 seconds.\n');
-    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await reloadButton(page).click();
     await expect(page.getByText(/^Previous assessment:/)).toBeVisible();
   });
 });
@@ -1159,7 +1234,7 @@ test('a preselected feature removed from disk is reported once, and Reload reads
     await page.goto(url);
     await expect(page.getByRole('alert')).toContainText('specs/002-second is no longer in this work tree');
     await chooseWorkbenchSource(page, 'repository');
-    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await reloadButton(page).click();
     await expect(page.getByTitle('specs/001-first/spec.md')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
@@ -1176,7 +1251,7 @@ test('a failed read of the preselected feature keeps the preselection for Reload
     await page.goto(url);
     await expect(page.getByRole('alert')).toContainText('not reachable');
     await chooseWorkbenchSource(page, 'repository');
-    const reload = page.getByRole('button', { name: 'Reload local workspace', exact: true });
+    const reload = reloadButton(page);
     await reload.click();
     await expect(page.getByRole('alert')).toContainText('Temporary failure.');
     await reload.click();
@@ -1278,7 +1353,7 @@ for (const es of [false, true]) {
     await expect(page.getByRole('status')).toContainText(es ? 'Aún no hay documentos cargados.' : 'No documents loaded yet.');
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
     // Reload reads nothing more: the empty state and the picker stay until a feature is chosen.
-    await page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true }).click();
+    await reloadButton(page, es).click();
     await expect(picker).toBeVisible();
     await expect(empty).toBeVisible();
     // Choosing a feature replaces the empty state with its assessment; the sample is not in History.
@@ -1325,7 +1400,7 @@ test('a large work tree whose preselected feature is gone shows the empty state,
     await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
     // Reload reads the index again: the earlier failure is cleared, and the empty state and the picker stay.
-    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await reloadButton(page).click();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
     await expect(emptyState(page)).toBeVisible();
@@ -1347,7 +1422,7 @@ test('an edit made before a large work tree is indexed is kept, with no empty st
   await expect(overviewRegion(page)).toBeVisible();
   await chooseWorkbenchSource(page, 'repository');
   await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Analyze' }).click();
+  await page.locator('.main-tabs').getByRole('button', { name: 'Analyze', exact: true }).click();
   await expect(editor).toHaveValue(/ edited/);
 });
 
@@ -1361,7 +1436,7 @@ test('a large work tree recovers its preselected feature on Reload after a trans
     await expect(emptyState(page)).toBeVisible();
     await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
     await chooseWorkbenchSource(page, 'repository');
-    await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+    await reloadButton(page).click();
     await expect(page.getByTitle('specs/042-feature/spec.md')).toHaveAttribute('aria-pressed', 'true');
     await expect(overviewRegion(page)).toBeVisible();
     await expect(emptyState(page)).toHaveCount(0);
@@ -1463,7 +1538,7 @@ for (const es of [false, true]) {
     // An edit to the cited document on disk: after a reload the confirmation is stale and gives no credit.
     await writeFile(join(dir, 'plan.md'), '# Plan\n\nImplements FR-001 with a queue.\nImplements FR-002 with a log.\n');
     page.once('dialog', dialog => dialog.accept());
-    await page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true }).click();
+    await reloadButton(page, es).click();
     const after = (await (await bindWorkspace(workspace.root)).assess(null)).assessment!;
     await expect(overview.getByText(`${after.summary.score}/30`, { exact: true })).toBeVisible();
     // The stale confirmation is still named, and gives nothing: the confirmed share is zero.
@@ -1526,7 +1601,7 @@ for (const es of [false, true]) {
     await expect(section.getByRole('alert')).toHaveText(say('ui.scope.git', { detail }));
     await expect(report).toHaveAttribute('aria-busy', 'false');
     // The error belongs to the source it was read from: reloading the workspace hides it.
-    await page.getByRole('button', { name: say('ui.source.reload'), exact: true }).click();
+    await reloadButton(page, es).click();
     await expect(section.getByRole('alert')).toHaveCount(0);
     await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
     await expect(section.getByRole('alert')).toBeVisible();
@@ -1551,7 +1626,7 @@ for (const language of ['en', 'es'] as const) {
     }
 
     await page.goto(`${workspace.url}/?lang=${language}`);
-    await expect(page.getByRole('button', { name: say('ui.source.reload'), exact: true })).toBeVisible();
+    await expect(reloadButton(page, language === 'es')).toBeVisible();
     await page.locator('input[webkitdirectory]').setInputFiles(dir);
     await expect(page.locator('.file-heading strong')).toHaveText(t(language, 'ui.source.files', { count: 0 }));
     await expect(page.getByRole('button', { name: say('ui.app.saveNew'), exact: true })).toHaveCount(0);
@@ -1701,7 +1776,7 @@ for (const es of [false, true]) {
     // Keep the import outside the served workspace so its disk auto-load cannot pick it up.
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
-    await expect(page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true })).toBeVisible();
+    await expect(reloadButton(page, es)).toBeVisible();
     const dir = testInfo.outputPath('imported');
     for (const [path, content] of Object.entries({
       'kitty-specs/release/spec.md': '# Release',
@@ -1780,23 +1855,28 @@ test('Lifecycle snapshot cites original fields locally and preserves an unknown 
   await chooseWorkbenchSource(page, 'snapshot');
   const panel = page.locator('.lifecycle-snapshot');
   await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/jira-cloud-es.json');
-  await expect(panel.getByRole('status')).toHaveText('Snapshot cargado');
-  await expect(panel.locator('main pre')).toContainText('cobertura parcial');
-  await expect(panel.locator('main pre')).not.toContainText('60 minutos');
-  await panel.getByRole('combobox', { name: /^Elemento/ }).selectOption('10042');
-  await expect(panel.locator('.detail-panel pre')).toContainText('customfield_10032');
-  await expect(panel.locator('.detail-panel pre')).toContainText('NO DEBE cobrar');
-  await panel.getByRole('combobox', { name: /^Elemento/ }).selectOption('10093');
-  await expect(panel.locator('.detail-panel pre')).toContainText('desconocida');
-  await expect(panel.locator('.detail-panel pre')).not.toContainText('NO DEBE cobrar');
+  const capture = page.locator('.capture-workspace');
+  await expect(capture.getByRole('status')).toHaveText('Snapshot cargado');
+  const evidence = capture.locator('.capture-raw pre');
+  await expect(evidence).toBeHidden();
+  await capture.getByText('Evidencia como texto').click();
+  await expect(evidence).toBeVisible();
+  await expect(evidence).toContainText('cobertura parcial');
+  await expect(evidence).not.toContainText('60 minutos');
+  await capture.locator('.capture-items').getByTitle('10042', { exact: true }).click();
+  await expect(evidence).toContainText('customfield_10032');
+  await expect(evidence).toContainText('NO DEBE cobrar');
+  await expect(capture.locator('.capture-fields')).toContainText('NO DEBE cobrar');
+  await capture.locator('.capture-items').getByTitle('10093', { exact: true }).click();
+  await expect(evidence).toContainText('desconocida');
+  await expect(evidence).not.toContainText('NO DEBE cobrar');
+  await expect(capture.locator('.capture-item')).not.toContainText('NO DEBE cobrar');
   await chooseWorkbenchSource(page, 'snapshot');
   await panel.getByLabel('Archivo de snapshot').setInputFiles({
     name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":"9.0"}'),
   });
   await expect(panel.getByRole('alert')).toContainText('no es un snapshot');
-  await expect(panel.locator('pre')).toHaveCount(0);
-  await expect(panel.getByRole('combobox', { name: /^Elemento/ })).toHaveCount(0);
-  await expect(panel.locator('pre')).toHaveCount(0);
+  await expect(capture).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
@@ -1832,8 +1912,8 @@ test('Lifecycle guides the three CLI captures offline and escapes shell argument
   await panel.getByRole('button', { name: 'Preparar comando' }).click();
   await expect(command).toHaveValue(/lifecycle-read github-projects --tenant='booking-lab' --project='7' --language es/);
   await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/github-projects-es.json');
-  await expect(panel.getByRole('status')).toHaveText('Snapshot cargado');
-  await expect(panel.locator('pre')).toContainText('cobertura parcial');
+  await expect(page.locator('.capture-workspace').getByRole('status')).toHaveText('Snapshot cargado');
+  await expect(page.locator('.capture-raw pre')).toContainText('cobertura parcial');
   expect(requests).toEqual([]);
 });
 

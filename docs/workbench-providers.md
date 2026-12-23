@@ -8,21 +8,41 @@ Published 0.5.5 remains the stable version. Open the candidate's standalone
 Workbench at its loopback address. All provider steps take place in the browser.
 
 1. Open **Sources**. **Local repository** is the default and works with the
-   current Markdown workspace. Choose a provider to enter its scope.
-2. Enter a read credential issued for that provider and scope. Use the narrowest
-   available access and keep the credential in the local form.
-3. Choose **Connect**. The Workbench verifies the selected scope, displays the
-   authenticated account when available and shows the session expiration time.
-4. Choose **Read and open in Analyze**. Inspect the capture summary or select an item to see
-   its original field evidence, revision and coverage. Choose **Refresh and open in Analyze**
-   for a new observation.
-5. Use **Change source…** to reopen Sources. Refresh a connected capture, disconnect explicitly, or return to the previous review. Selecting a different provider closes the prior connection.
+   current Markdown workspace. Choose a provider to open its assistant.
+2. **Authenticate.** Enter a read credential for that provider. **Create token**
+   opens the provider's own token page in a new tab and names the minimum
+   permissions. Azure and Jira also ask for the organization or site, as a name
+   or a pasted URL, and for the kind of credential. Choose **Connect**. The Workbench verifies the credential
+   and shows the authenticated account and the time left in the session.
+3. **Choose the scope.** Pick the project from the list the credential can see.
+   Azure then lists its area paths. Jira lists its paragraph custom fields and
+   preselects one named for acceptance criteria.
+4. **Select items.** Azure lists the stories and tasks of that area path. Jira
+   lists the first 200 issues of the project; only subtasks and issues of type
+   `Story` or `Task`, with those English names, can be selected.
+   Filter the list and select the items to read, or add identifiers by hand. A
+   personal GitHub Project is read whole.
+5. Choose **Read and open in Analyze**. Inspect the provenance summary or select
+   an item to see its captured fields, revision and coverage.
+6. The source card at the top of the left panel shows the scope, coverage,
+   account and time left. **Refresh** takes a new observation. **Change** reopens
+   Sources, where you can disconnect or return to the previous review. The
+   connection stays open while you visit other tabs, and the navigation bar says
+   so. It ends when you disconnect, Sources shows another source, or 30
+   minutes pass.
 
-| Provider | Scope | Credential |
-|---|---|---|
-| Azure Boards | Organization label, project name or ID, exact Area Path and comma-separated work item IDs | Microsoft Entra access token or organization PAT with Work Items read access |
-| Jira Cloud | Site label before `.atlassian.net`, team-managed project, criteria field such as `customfield_12345`, and comma-separated issue IDs or keys | Account email and API token compatible with the selected site |
-| GitHub Projects | Account login and personal Project number on GitHub.com | Explicit token with Project read access and access to the intended linked Issues |
+| Provider | You enter | You choose from lists | Credential |
+|---|---|---|---|
+| GitHub Projects | Token | Personal Project of the authenticated account | Classic token with `read:project`. Add `repo` for issues in private repositories. Fine-grained tokens cannot read personal Projects |
+| Azure Boards | Organization, token | Project, area path, work items | Organization PAT with Work Items (Read) and Project and Team (Read), or a Microsoft Entra access token |
+| Jira Cloud | Site, account email, token type, token | Project, acceptance criteria field, issues | API token with scopes `read:jira-work` and `read:jira-user`, or an API token without scopes |
+
+Lists are bounded: at most 200 projects, areas or items and 50 personal Projects.
+A list says when it is incomplete. Item identifiers can be added by hand, also when the list does not load.
+For Jira, select the token type: a token with scopes is sent only to
+`api.atlassian.com` for that site, and a token without scopes only to the site
+itself. Requests run when you connect, choose a scope or read. A session that
+expires keeps your choices for the next connection.
 
 For Jira, project and issue visibility can differ. For GitHub, a visible Project
 can contain redacted cards, and the capture can reach a pagination limit. The

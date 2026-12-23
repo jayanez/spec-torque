@@ -9,21 +9,42 @@ del candidato en su dirección local. Los pasos de conexión y lectura se realiz
 en el navegador.
 
 1. Abre **Fuentes**. **Repositorio local** es la opción inicial y usa los
-   archivos Markdown del espacio de trabajo. Elige un proveedor para indicar su ámbito.
-2. Introduce una credencial de lectura emitida para ese proveedor y ámbito.
-   Usa los permisos mínimos disponibles e introduce la credencial en el formulario local.
-3. Pulsa **Conectar**. El Workbench comprueba el ámbito seleccionado y muestra la
-   cuenta autenticada cuando está disponible, junto con la hora de caducidad.
-4. Pulsa **Leer y abrir en Analizar**. Consulta el resumen o elige un elemento para ver sus
-   campos originales, su revisión y cobertura. **Actualizar y abrir en Analizar** toma una
-   nueva captura.
-5. Usa **Cambiar fuente…** para volver a Fuentes. Actualiza la captura si la sesión sigue abierta, desconecta o retoma la revisión anterior. Elegir otro proveedor cierra la conexión previa.
+   archivos Markdown del espacio de trabajo. Elige un proveedor para abrir su asistente.
+2. **Autenticar.** Introduce una credencial de lectura de ese proveedor. **Crear
+   token** abre la página de tokens del proveedor en otra pestaña e indica los
+   permisos mínimos. Azure y Jira piden además la organización o el sitio, como
+   nombre o URL pegada, y el tipo de credencial. Pulsa **Conectar**. El Workbench comprueba la credencial
+   y muestra la cuenta autenticada y el tiempo restante de la sesión.
+3. **Elegir el ámbito.** Elige el proyecto en la lista que ve la credencial.
+   Azure muestra después sus rutas de área. Jira muestra sus campos personalizados
+   de párrafo y preselecciona el que se llame como los criterios de aceptación.
+4. **Seleccionar elementos.** Azure lista las historias y tareas de esa ruta de
+   área. Jira lista las 200 primeras incidencias del proyecto; solo se pueden
+   elegir las subtareas y las de tipo `Story` o `Task`, con esos nombres en
+   inglés. Filtra la lista y marca los elementos que quieras leer, o añade
+   identificadores a mano. Un Project personal de GitHub se lee completo.
+5. Pulsa **Leer y abrir en Analizar**. Consulta el resumen de procedencia o elige
+   un elemento para ver sus campos capturados, su revisión y cobertura.
+6. La tarjeta de fuente, arriba en el panel izquierdo, muestra el ámbito, la
+   cobertura, la cuenta y el tiempo restante. **Actualizar** toma una nueva
+   captura. **Cambiar** vuelve a Fuentes, donde puedes desconectar o retomar la
+   revisión anterior. La conexión sigue abierta mientras visitas otras
+   pestañas, y la barra de navegación lo indica. Termina al desconectar, cuando
+   Fuentes muestra otra fuente o al pasar 30 minutos.
 
-| Proveedor | Ámbito | Credencial |
-|---|---|---|
-| Azure Boards | Organización, nombre o ID del proyecto, ruta de área exacta e IDs separados por comas | Token de acceso de Microsoft Entra o PAT de la organización con lectura de elementos |
-| Jira Cloud | Nombre del sitio antes de `.atlassian.net`, proyecto gestionado por el equipo, campo de criterios como `customfield_12345` e IDs o claves separados por comas | Correo de la cuenta y token de API compatible con el sitio |
-| GitHub Projects | Usuario y número de proyecto personal en GitHub.com | Token con lectura del proyecto y acceso a los Issues enlazados que quieras consultar |
+| Proveedor | Escribes | Eliges en listas | Credencial |
+|---|---|---|---|
+| GitHub Projects | Token | Project personal de la cuenta autenticada | Token classic con `read:project`. Añade `repo` para issues de repositorios privados. Los tokens fine-grained no leen Projects personales |
+| Azure Boards | Organización, token | Proyecto, ruta de área, elementos | PAT de la organización con Work Items (Read) y Project and Team (Read), o token de acceso de Microsoft Entra |
+| Jira Cloud | Sitio, correo de la cuenta, tipo de token, token | Proyecto, campo de criterios de aceptación, incidencias | Token de API con los ámbitos `read:jira-work` y `read:jira-user`, o token de API sin ámbitos |
+
+Las listas están acotadas: como máximo 200 proyectos, áreas o elementos y 50
+Projects personales. Una lista indica cuándo está incompleta. Los identificadores de
+elementos se pueden añadir a mano, también si la lista no carga. En Jira, selecciona el tipo de token: un token
+con ámbitos se envía solo a `api.atlassian.com` para ese sitio, y un token sin
+ámbitos solo al propio sitio. Las peticiones se realizan al conectar, elegir un
+ámbito o leer. Una sesión que caduca conserva tus elecciones para la siguiente
+conexión.
 
 En Jira, los permisos del proyecto y de cada incidencia pueden ser distintos.
 En GitHub, un proyecto visible puede contener tarjetas ocultas y la captura puede
