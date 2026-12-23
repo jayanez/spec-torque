@@ -88,7 +88,8 @@ test('the documentation names every provider and says that connections need the 
       ...['claude', 'codex', 'opencode', 'vscode'].map(h => `integrations/${h}/README.md`)].map((f): [string, string] => [f, readFileSync(f, 'utf8')]),
     ['site/copy.ts (en)', site.slice(0, spanish)], ['site/copy.ts (es)', site.slice(spanish)]];
   for (const [file, text] of texts) {
-    assert.match(text, /standalone|independiente/iu, `${file} says where connections work`);
+    const passages = text.split(file.startsWith('site/') ? '\n' : /\n\s*\n/u);
+    assert.ok(passages.some(p => /standalone|independiente/iu.test(p) && /connect|conect|conexi/iu.test(p)), `${file} says where connections work`);
     for (const name of providers) assert.ok(text.includes(name) || (name === 'GitHub Projects' && text.includes('GitHub Project')), `${file} names ${name}`);
   }
 });

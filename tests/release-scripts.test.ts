@@ -170,8 +170,9 @@ test('readiness asks for a review of texts older than the product, and for pinne
   assert.deepEqual(failing({ ...ready, docs: { ...ready.docs, stale: [{ path: 'README.md', commits: ['abc1234'] }] } }), ['warning:docs-fresh']);
   assert.deepEqual(failing({ ...ready, readme: `${ready.readme}[![Analyze](docs/assets/workbench/analyze.jpg)](docs/assets/workbench/analyze.jpg)\n` }), ['error:readme-images-pinned']);
   assert.deepEqual(failing({ ...ready, readme: `${ready.readme}<img src="docs/assets/brand/icon-128.png" width="72">\n` }), ['error:readme-images-pinned']);
-  for (const content of ['## Workbench 0.6.0 candidate', 'Esta guía corresponde al candidato instalado de 0.6.0.'])
+  for (const content of ['## Workbench 0.6.0 candidate', 'the installed 0.6.0\ncandidate', 'the candidate for 0.6.0', 'Esta guía corresponde al candidato\ninstalado de 0.6.0.', 'la versión candidata 0.6.0'])
     assert.deepEqual(failing({ ...ready, docs: { stale: [], texts: [{ path: 'docs/a.md', content }] } }), ['error:candidate-wording']);
+  assert.deepEqual(failing({ ...ready, docs: { stale: [], texts: [{ path: 'docs/a.md', content: 'The 10.6.0 candidate. Another candidate. 0.6.0 adds sources.' }] } }), []);
   // A renamed file would silence its text or capture for good.
   const assets = execFileSync('git', ['ls-files', '--', 'docs/assets'], { encoding: 'utf8' }).split('\n');
   for (const [pattern, sources] of CAPTURES) {

@@ -102,7 +102,7 @@ export function evaluate({ version, readme, changelog, compatibility, today, rel
       : 'Every text was edited after the last change to what it describes.');
 
   // Written for the candidate; published as it stands, it would call the released version a candidate.
-  const candidate = new RegExp(`${escapeRegExp(version)} candidate|candidat[oa] (?:\\S+ )?de (?:la )?${escapeRegExp(version)}`, 'iu');
+  const candidate = new RegExp(`(?<![\\d.])${escapeRegExp(version)}\\s+(?:release\\s+)?candidate|candidat[eoa]\\s+(?:[^\\s.]+\\s+){0,3}${escapeRegExp(version)}(?!\\.?\\d)`, 'iu');
   const provisional = docs.texts.filter(text => candidate.test(text.content)).map(text => text.path);
   add('candidate-wording', 'error', !provisional.length,
     provisional.length ? `${provisional.join(', ')} still call${provisional.length === 1 ? 's' : ''} ${version} a candidate.` : `No published text calls ${version} a candidate.`);
@@ -144,11 +144,12 @@ export async function gather({ base, today = latestToday() } = {}) {
   });
   const stale = Object.entries(DESCRIBED).map(([path, sources]) => {
     const edited = git(['log', '-1', '--format=%H', '--', path], cwd);
-    const commits = git(['log', '--no-merges', '--format=%h', ...(edited ? [`${edited}..HEAD`] : []), '--', ...sources], cwd);
+    if (!edited) return { path, commits: ['not committed yet'] };
+    const commits = git(['log', '--no-merges', '--format=%h', `${edited}..HEAD`, '--', ...sources], cwd);
     return { path, commits: commits ? commits.split('\n') : [] };
   }).filter(text => text.commits.length);
   return {
-    docs: { stale, texts: await Promise.all(Object.keys(DESCRIBED).map(async path => ({ path, content: await read(path) }))) },
+    docs: { stale, texts: await Promise.all([...Object.keys(DESCRIBED), 'docs/assets/README.md'].map(async path => ({ path, content: await read(path) }))) },
     version, released, today,
     readme: await read('README.md'),
     changelog: await read('CHANGELOG.md'),
