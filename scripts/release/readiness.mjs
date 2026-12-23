@@ -11,10 +11,15 @@ const root = resolve(import.meta.dirname, '../..');
 const PINNED = new RegExp(`https://raw\\.githubusercontent\\.com/${REPOSITORY.replace('/', '\\/')}/([0-9a-f]{40})/([^)\\s"'>]+)`, 'gu');
 /** Files whose pinned image URLs are published (README, guides, host READMEs and package manifests). */
 const PINNED_SOURCES = ['README.md', 'docs', 'integrations'];
-/** Sources of what the captures show, and the captures themselves. */
-const UI_PATHS = ['src/web', 'integrations/codex/viewer.ts', 'integrations/vscode/src', 'integrations/pi/src', 'integrations/opencode/src'];
 const HISTORICAL = /^docs\/(listing-search-|compatibility|precision|codex-desktop-probe|host-common-qualification|windows-qualification)/u;
-const CAPTURE_PATHS =['docs/assets/workbench', 'docs/assets/panels', 'docs/assets/listing'];
+/** Each scripted capture and the sources of what it shows. Compared one by one: a new image says nothing about the older ones. */
+export const CAPTURES = [
+  [/^docs\/assets\/(?:workbench\/.*\.jpg|listing\/booking-)/u, ['src/web']],
+  [/^docs\/assets\/panels\/vscode\.png$/u, ['src/web', 'integrations/vscode/src']],
+  [/^docs\/assets\/panels\/codex\.png$/u, ['integrations/codex/viewer.ts']],
+  [/^docs\/assets\/panels\/opencode\.png$/u, ['integrations/opencode/tui.tsx']],
+  [/^docs\/assets\/(?:panels\/pi\.png|listing\/pi-)/u, ['integrations/pi/index.ts']],
+];
 
 /** What a person can see or do, and the texts that describe it. A date cannot tell whether a text is right, only that nobody has edited it since. */
 const INTERFACE = ['src/web/*.tsx', 'src/locales', 'src/cli.ts', 'src/tool-schemas.ts'];
@@ -102,9 +107,9 @@ export function evaluate({ version, readme, changelog, compatibility, today, rel
   add('candidate-wording', 'error', !provisional.length,
     provisional.length ? `${provisional.join(', ')} still call${provisional.length === 1 ? 's' : ''} ${version} a candidate.` : `No published text calls ${version} a candidate.`);
 
-  add('captures-fresh', 'warning', !captures.stale,
-    captures.stale ? `UI sources changed on ${captures.uiDate} after the last capture (${captures.captureDate}); run \`npm run docs:capture\` before cutting the candidate.`
-      : 'Captures are newer than the last UI change.');
+  add('captures-fresh', 'warning', !captures.stale.length,
+    captures.stale.length ? `The interface changed after ${captures.stale.join(', ')}; run \`npm run docs:capture\` before cutting the candidate.`
+      : 'Every scripted capture is newer than the last change to what it shows.');
   return checks;
 }
 
@@ -131,8 +136,12 @@ export async function gather({ base, today = latestToday() } = {}) {
   const lastDate = paths => {
     try { return git(['log', '-1', '--format=%cI', ...(base ? [`${base}..HEAD`] : []), '--', ...paths], cwd) || null; } catch { return null; }
   };
-  const uiDate = lastDate(UI_PATHS);
-  const captureDate = git(['log', '-1', '--format=%cI', '--', ...CAPTURE_PATHS], cwd) || null;
+  // Committer times, not days: a UI change later on the same day as a capture still makes it stale.
+  const outdated = git(['ls-files', '--', 'docs/assets'], cwd).split('\n').filter(path => {
+    const sources = CAPTURES.find(([pattern]) => pattern.test(path))?.[1];
+    const changed = sources && lastDate(sources);
+    return changed && Date.parse(changed) > Date.parse(git(['log', '-1', '--format=%cI', '--', path], cwd));
+  });
   const stale = Object.entries(DESCRIBED).map(([path, sources]) => {
     const edited = git(['log', '-1', '--format=%H', '--', path], cwd);
     const commits = git(['log', '--no-merges', '--format=%h', ...(edited ? [`${edited}..HEAD`] : []), '--', ...sources], cwd);
@@ -147,8 +156,7 @@ export async function gather({ base, today = latestToday() } = {}) {
     versionCopies: await Promise.all(VERSION_TARGETS.map(async t => ({ path: t.path, value: await readTarget(t) }))),
     releasedCopies: await Promise.all(RELEASED_TARGETS.map(async t => ({ path: t.path, field: t.field, value: await readTarget(t) }))),
     pins,
-    // Committer times, not days: a UI change later on the same day as the captures still makes them stale.
-    captures: { uiDate, captureDate, stale: Boolean(uiDate && captureDate && Date.parse(uiDate) > Date.parse(captureDate)) },
+    captures: { stale: outdated },
   };
 }
 
