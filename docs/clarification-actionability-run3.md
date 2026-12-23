@@ -2,6 +2,8 @@
 
 Status: **draft, not frozen.** This document pre-registers a third, separately identified calibration run for the rehearsal in [clarification actionability](clarification-actionability.md), under issue [#65](https://github.com/jayanez/spec-torque/issues/65). It is frozen by the last commit of the pull request that adds it. That commit's SHA-256 values for this file and `tests/fixtures/e12/calibration-run3.json` are posted in #65 with the maintainer's confirmation before any run-3 reviewer call. After the freeze, changes need a dated amendment below.
 
+**Note, 2026-12-23. Not started.** Issue [#65](https://github.com/jayanez/spec-torque/issues/65) was closed as not planned on 2026-12-09. Run 3 was never frozen and made no reviewer calls, so no second reviewer is calibrated. The plans below are kept as written. Resuming needs a dated amendment here and the maintainer's confirmation.
+
 ## Why a third run
 
 Run 2 ended in **no decision** ([run 2](clarification-actionability-run2.md) and its record in #57). R1 passed every gate in calibration and reserve. R2 (`gpt-6-luna`, effort `medium`) failed instability in both: 0.125 and 0.27 in calibration, and 0.29 and 0.125 in the reserve, for EN and ES, against a 0.10 gate. In 18 of the 29 unstable items, R2's majority label still matched R1's. The failure is read as R2's sampling variance at that effort, not as an ambiguous rule. Runs 1 and 2 stand unchanged, and #57 is closed.
