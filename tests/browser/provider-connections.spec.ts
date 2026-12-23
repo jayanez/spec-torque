@@ -119,7 +119,7 @@ const localCard = (page: Page) => page.locator('.workspace .source-card');
 
 async function openProvider(page: Page, url: string, provider: Provider, language: Language = 'en') {
   await page.goto(url + '?lang=' + language);
-  // Opening Sources before the startup read ends cancels it: see the known issue at the end of this file.
+  // The startup read lands first, so that it does not interleave with what a test does next.
   await expect(page.locator('.source-card header strong')).toHaveText(words[language].repository);
   await page.getByRole('button', { name: words[language].sources, exact: true }).click();
   await source(page, provider).click();
@@ -1746,9 +1746,8 @@ for (const height of [900, 2400]) {
   });
 }
 
-// Known problem: opening Sources supersedes the startup request, so the work tree is never
-// loaded and the sample stays in use. Remove the mark with the fix.
-test.fixme('opening Sources during the startup read still loads the local repository', async ({ page, workspace: { url } }) => {
+/** Opens the Workbench and runs `act` while the startup read of the work tree is still unanswered, then lets it land. */
+async function duringStartupRead(page: Page, url: string, act: () => Promise<void>) {
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/workspace', async route => { await held; await route.continue(); });
@@ -1756,9 +1755,36 @@ test.fixme('opening Sources during the startup read still loads the local reposi
     const requested = page.waitForRequest('**/api/workspace');
     await page.goto(url);
     await requested;
-    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await act();
+    const answered = page.waitForResponse('**/api/workspace');
+    release();
+    await answered;
   } finally {
     release();
   }
+}
+
+test('opening Sources during the startup read still loads the local repository', async ({ page, workspace: { url } }) => {
+  await duringStartupRead(page, url, () => page.getByRole('button', { name: 'Sources', exact: true }).click());
   await expect(source(page, 'repository').locator('.source-badge')).toHaveText('In use');
+});
+
+test('looking at another source during the startup read still loads the local repository', async ({ page, workspace: { url } }) => {
+  await duringStartupRead(page, url, async () => {
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await source(page, 'github-projects').click();
+  });
+  await expect(source(page, 'repository').locator('.source-badge')).toHaveText('In use');
+  await expect(token(page)).toBeVisible();
+});
+
+test('a capture read during the startup read stays open, with the local repository behind it', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects');
+  await duringStartupRead(page, url, async () => {
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await source(page, 'github-projects').click();
+    await readGitHub(page);
+  });
+  await expect(localCard(page).locator('header strong')).toHaveText(words.en.repository);
+  await expect(captureCard(page)).toBeVisible();
 });
