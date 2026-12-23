@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyProposal, checkPreservation, createProposal, PreservationError } from '../src/core/refine.js';
+import { applyProposal, checkPreservation, createProposal, PreservationError, refinementRequest } from '../src/core/refine.js';
 import { contentHash } from '../src/core/artifacts.js';
 import { render } from '../src/core/i18n.js';
 
@@ -228,6 +228,12 @@ test('CLI refine, MCP propose_refinement and the workbench API give the same res
     const reply = (await request('tools/call', { name: 'propose_refinement', arguments: { path: 'spec.md', line: 1, replacement, reason: 'test' } })).result;
     mcp.push(outcome(reply.isError ? { error: reply.content[0].text } : JSON.parse(reply.content[0].text)));
   }
+  // The same server on a document over the context limit: the prompt carries the text around the line, not the start of the file.
+  const long = Array.from({ length: 1000 }, (_, i) => `- FR-${i + 1}: The system MUST keep record ${i + 1}.`).join('\n');
+  await writeFile(join(root, 'plan.md'), long);
+  const { prompt } = JSON.parse((await request('tools/call', { name: 'refinement_context', arguments: { path: 'plan.md', line: 700 } })).result.content[0].text);
+  assert.equal(prompt, refinementRequest(long, 700).prompt);
+  assert.ok(prompt.includes('FR-699:') && !prompt.includes('FR-1:'));
 
   const { server, url, token } = await startServer(root, 0);
   t.after(() => new Promise(done => server.close(done)));

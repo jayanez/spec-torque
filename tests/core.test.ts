@@ -87,10 +87,14 @@ test('a refinement prompt carries the text around the line, within its limit', (
   for (const line of [1, 700, 1000]) {
     const found = context(lines.join('\r\n'), line);
     assert.ok(found.length <= 12_000 && found.length > 11_000, String(found.length));
+    assert.deepEqual(found.split('\n').filter((text: string) => !lines.includes(text)), [], 'only whole source lines');
     for (const near of [line - 5, line, line + 5]) if (lines[near - 1]) assert.ok(found.split('\n').includes(lines[near - 1]), `${line}: ${near}`);
   }
   // A neighbour too long to fit ends its own side only.
   assert.equal(context(['y'.repeat(12_000), 'a', 'b', 'c'].join('\n'), 2), 'a\nb\nc');
+  // At the limit: the newline between two lines counts, so 6,000 + 1 + 5,999 fits and 6,000 + 1 + 6,000 does not.
+  assert.equal(context(['a'.repeat(6000), 'b'.repeat(5999), 'c'].join('\n'), 1).length, 12_000);
+  assert.equal(context(['a'.repeat(6000), 'b'.repeat(6000), 'c'].join('\n'), 1), 'a'.repeat(6000));
   assert.equal(context('a\r\nb', 2), 'a\r\nb');
   assert.equal(context(`a\n${'y'.repeat(20_000)}`, 2).length, 12_000);
   // The package exports refinementPrompt: the line and its context in, the prompt text out.
