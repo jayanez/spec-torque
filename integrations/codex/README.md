@@ -6,6 +6,10 @@ The package includes the inline viewer, project MCP server, skills and local wor
 
 **En español:** Vincula un worktree de confianza para abrir el visor integrado de Codex. Consulta la evidencia en la línea de origen y previsualiza cambios en el contexto. El motor local de análisis no necesita un modelo. La sección de estado y planificación del banco de trabajo muestra informes de estado, hoja de ruta e impacto; el servidor MCP de este host no incluye `spectorque_status`.
 
+Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the standalone workbench (`npx -y spectorque@latest serve --root .`), not in the one this plugin opens.
+
+**Español:** La conexión con Azure Boards, Jira Cloud o GitHub Projects solo está disponible en el Workbench independiente (`npx -y spectorque@latest serve --root .`), no en el que abre este plugin.
+
 ![SpecTorque inline viewer in Codex Desktop, from the 0.2.0 qualification capture](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/codex-desktop.jpg)
 
 ## Install and bind a worktree

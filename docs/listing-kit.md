@@ -9,7 +9,7 @@ continues to show the released versions named in the [image inventory](assets/RE
 
 | English | Español |
 |---|---|
-| In the standalone Workbench, choose a local repository, Azure Boards, Jira Cloud or personal GitHub Projects. Connect on demand and inspect read-only spec evidence. [Walkthrough](workbench-providers.md). | En el Workbench independiente, elige un repositorio local, Azure Boards, Jira Cloud o un proyecto personal de GitHub. Conecta bajo demanda y consulta la evidencia de las specs en modo de solo lectura. [Guía](workbench-providers.es.md). |
+| In the standalone Workbench, choose a local repository, Azure Boards, Jira Cloud or personal GitHub Projects. Connect on demand and inspect the captured items as read-only evidence; they are not scored. [Walkthrough](workbench-providers.md). | En el Workbench independiente, elige un repositorio local, Azure Boards, Jira Cloud o un proyecto personal de GitHub Projects. Conecta bajo demanda y consulta los elementos capturados como evidencia de solo lectura; no se puntúan. [Guía](workbench-providers.es.md). |
 
 ## Shared copy
 

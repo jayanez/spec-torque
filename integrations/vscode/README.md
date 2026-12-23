@@ -4,6 +4,10 @@ Find where your coding agent would have to guess. SpecTorque scores specificatio
 
 **Español:** Detecta dónde tendría que adivinar tu agente de programación. SpecTorque revisa especificaciones, planes y tareas, cita la línea de cada hallazgo y solo aplica una mejora después de que revises la diferencia. Su sección de estado y planificación informa del estado, la hoja de ruta y el impacto de los cambios.
 
+Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the standalone workbench (`npx -y spectorque@latest serve --root .`), not in the one this extension opens.
+
+**Español:** La conexión con Azure Boards, Jira Cloud o GitHub Projects solo está disponible en el Workbench independiente (`npx -y spectorque@latest serve --root .`), no en el que abre esta extensión.
+
 ![SpecTorque workbench in a VS Code editor tab, from the 0.5.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/d4625781358884abd5a3433f79950cfb0236136d/docs/assets/panels/vscode.png)
 
 ## Use

@@ -5,30 +5,29 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jayanez/spec-torque/releases"><img src="https://img.shields.io/github/v/release/jayanez/spec-torque?label=release&amp;logo=github" alt="Latest GitHub release"></a>
-  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque?label=npm%20latest&amp;logo=npm" alt="npm latest version of spectorque"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque"><img src="https://img.shields.io/badge/VS%20Code%20Marketplace-jayanez.spectorque-007ACC" alt="SpecTorque on the VS Code Marketplace"></a>
-  <a href="https://open-vsx.org/extension/jayanez/spectorque"><img src="https://img.shields.io/open-vsx/v/jayanez/spectorque?label=Open%20VSX" alt="SpecTorque on Open VSX"></a>
-  <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque"><img src="https://img.shields.io/badge/MCP%20Registry-io.github.jayanez%2Fspectorque-1f6feb" alt="Listed in the MCP Registry"></a>
-  <a href="https://github.com/jayanez/spec-torque/actions/workflows/check.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/jayanez/spec-torque/check.yml?branch=develop&amp;label=Validate%20repository&amp;logo=githubactions&amp;logoColor=white" alt="Validate repository on develop"></a>
+  <a href="https://github.com/jayanez/spec-torque/releases"><img src="https://img.shields.io/github/v/release/jayanez/spec-torque?label=GitHub&amp;labelColor=173f4f&amp;color=196d83&amp;logoColor=white&amp;logo=github" alt="Latest GitHub release"></a>
+  <a href="https://www.npmjs.com/package/spectorque"><img src="https://img.shields.io/npm/v/spectorque?label=npm&amp;labelColor=173f4f&amp;color=196d83&amp;logoColor=white&amp;logo=npm" alt="npm latest version of spectorque"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque"><img src="https://img.shields.io/badge/VS%20Code%20Marketplace-spectorque-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0iTTYgNCAyIDhsNCA0bTQtOCA0IDQtNCA0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="SpecTorque on the VS Code Marketplace"></a>
+  <a href="https://open-vsx.org/extension/jayanez/spectorque"><img src="https://img.shields.io/open-vsx/v/jayanez/spectorque?label=Open%20VSX&amp;labelColor=173f4f&amp;color=196d83&amp;logoColor=white&amp;logo=openvsx" alt="SpecTorque on Open VSX"></a>
+  <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque"><img src="https://img.shields.io/badge/MCP%20Registry-spectorque-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=modelcontextprotocol" alt="Listed in the MCP Registry"></a>
+  <a href="docs/connect.md"><img src="https://img.shields.io/badge/Hosted%20MCP-connect-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=modelcontextprotocol" alt="Hosted MCP server at mcp.spectorque.dev"></a>
 </p>
 
 <p align="center">
-  <a href="docs/releases.md#versioning-and-releases"><img src="https://img.shields.io/badge/product-0.6.0-173f4f" alt="Product version 0.6.0"></a>
-  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.40-196d83" alt="Engine version 0.1.40"></a>
-  <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83" alt="Rubric epic-heuristic-2"></a>
-  <a href=".nvmrc"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or later"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
+  <a href="docs/integrations.md#claude-code"><img src="https://img.shields.io/badge/Claude%20Code-%2Fspectorque-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=claude" alt="Claude Code: /spectorque"></a>
+  <a href="docs/integrations.md#codex-desktop"><img src="https://img.shields.io/badge/Codex-%24spec--view-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0ibTMgNCA0IDQtNCA0bTYgMGg0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="Codex: $spec-view"></a>
+  <a href="docs/integrations.md#opencode"><img src="https://img.shields.io/badge/OpenCode-%2Fspectorque-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=opencode" alt="OpenCode: /spectorque"></a>
+  <a href="docs/integrations.md#pi"><img src="https://img.shields.io/badge/Pi-%2Fspectorque-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0ibTMgNCA0IDQtNCA0bTYgMGg0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="Pi: /spectorque"></a>
+  <a href="docs/integrations.md#thinkrail"><img src="https://img.shields.io/badge/ThinkRail-%2Fspectorque-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0ibTMgNCA0IDQtNCA0bTYgMGg0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="ThinkRail: /spectorque"></a>
+  <a href="docs/integrations.md#vs-code-workbench"><img src="https://img.shields.io/badge/VS%20Code-workbench-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0iTTYgNCAyIDhsNCA0bTQtOCA0IDQtNCA0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="VS Code workbench"></a>
 </p>
 
 <p align="center">
-  <a href="docs/integrations.md#claude-code"><img src="https://img.shields.io/badge/Claude%20Code-integration-D97757?logo=anthropic&amp;logoColor=white" alt="Claude Code integration"></a>
-  <a href="docs/integrations.md#codex-desktop"><img src="https://img.shields.io/badge/Codex-integration-412991?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0ibTMgNCA0IDQtNCA0bTYgMGg0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="Codex Desktop integration"></a>
-  <a href="docs/integrations.md#opencode"><img src="https://img.shields.io/badge/OpenCode-integration-211E1E?logo=opencode&amp;logoColor=white" alt="OpenCode integration"></a>
-  <a href="docs/integrations.md#pi"><img src="https://img.shields.io/badge/Pi-integration-555?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0ibTMgNCA0IDQtNCA0bTYgMGg0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="Pi integration"></a>
-  <a href="docs/integrations.md#vs-code-workbench"><img src="https://img.shields.io/badge/VS%20Code-workbench-007ACC?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZD0iTTYgNCAyIDhsNCA0bTQtOCA0IDQtNCA0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPC9zdmc%2B" alt="VS Code workbench"></a>
-  <a href="docs/integrations.md#mcp-and-skills"><img src="https://img.shields.io/badge/MCP-read--only-1f6feb?logo=modelcontextprotocol&amp;logoColor=white" alt="Read-only MCP server"></a>
-  <a href="docs/connect.md"><img src="https://img.shields.io/badge/hosted%20MCP-mcp.spectorque.dev-1f6feb?logo=modelcontextprotocol&amp;logoColor=white" alt="Hosted MCP server at mcp.spectorque.dev"></a>
+  <a href="https://github.com/jayanez/spec-torque/actions/workflows/check.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/jayanez/spec-torque/check.yml?branch=develop&amp;label=checks&amp;labelColor=173f4f&amp;logo=githubactions&amp;logoColor=white" alt="Repository checks on develop"></a>
+  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.40-196d83?labelColor=173f4f&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIzIj48cGF0aCBkPSJNMjMgOEExMSAxMSAwIDEgMCAyNCAxOCIvPjxwYXRoIGQ9Ik0xNCAzdjEwbDcgNCIvPjwvc3ZnPg%3D%3D" alt="Engine version 0.1.40"></a>
+  <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83?labelColor=173f4f&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIzIj48cGF0aCBkPSJNMjMgOEExMSAxMSAwIDEgMCAyNCAxOCIvPjxwYXRoIGQ9Ik0xNCAzdjEwbDcgNCIvPjwvc3ZnPg%3D%3D" alt="Rubric epic-heuristic-2"></a>
+  <a href=".nvmrc"><img src="https://img.shields.io/badge/Node.js-%E2%89%A522.20-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=nodedotjs" alt="Node.js 22.20 or later"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=apache" alt="Apache-2.0 license"></a>
 </p>
 
 **See where your coding agent would have to guess.**
@@ -111,7 +110,7 @@ Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/l
 
 - **Offline Lifecycle inspection.** Inspect Azure DevOps, Jira Cloud and GitHub Projects snapshots in English or Spanish with the CLI or common workbench. The [booking demo](docs/lifecycle-demo.md) includes offline hybrid comparison and shows how unknown dependencies block proposals.
 - **Reviewed criteria synchronization in the CLI.** The [installed journey](docs/lifecycle-sync.md) covers revision-guarded Azure Boards edits and assisted team-managed Jira edits, with exact batch approval, independent readback and separate restoration. The [capability matrix](docs/lifecycle-provider-feasibility.md#observed-candidate-capabilities) records which routes have service evidence.
-- **Provider sources in the standalone Workbench.** Choose Azure Boards, team-managed Jira Cloud or a personal GitHub Project, connect with a session credential, and read the selected items from the browser. See the [candidate walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)).
+- **Provider sources in the standalone Workbench.** Choose Azure Boards, Jira Cloud or a personal GitHub Project, connect with a credential kept in memory for up to 30 minutes, and read its items from the browser. See the [walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)).
 - **Engines 0.1.38 to 0.1.40: C1.3 is no longer verified past unrecognized requirement IDs.** A specification requirement line or heading led by an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`) keeps C1.3 `partial`, and its reason names those IDs, so the C1 score and the total can fall where C1.3 read `supported` ([H366](docs/precision-h366.md)). Since 0.1.39 the modal that makes it a requirement can also be on an indented continuation line ([H366a](docs/precision-h366a.md)). Since 0.1.40 a success criterion with a normative modal (`SC-001: … MUST …`) is a requirement that a task must cite, and one without a modal does not count ([H429](docs/precision-h429.md)). Rubric `epic-heuristic-2` is unchanged.
 
 ## See the difference
@@ -163,6 +162,24 @@ Expand a view to read its description and see the capture. Click the image for t
 Inspect findings at their exact source lines and see which dimensions are still unknown.
 
 [![Analyze view with the EPIC radar, dimension scores and findings](docs/assets/workbench/analyze.jpg)](docs/assets/workbench/analyze.jpg)
+
+</details>
+
+<details>
+<summary><strong>Sources</strong></summary>
+
+Choose what the workbench reads: the local repository, a project folder, files, a pasted draft, a saved Lifecycle snapshot, a public GitHub repository or an example. In the standalone workbench you can also connect Azure Boards, Jira Cloud or a personal GitHub Project, read-only and with a credential kept in memory for up to 30 minutes. See [provider sources](docs/workbench-providers.md).
+
+[![Sources page with local and online sources and the steps to connect Azure Boards](docs/assets/workbench/sources.jpg)](docs/assets/workbench/sources.jpg)
+
+</details>
+
+<details>
+<summary><strong>Provider evidence</strong></summary>
+
+Read the captured items with their original fields, revision and coverage. A capture that is incomplete says so. This view shows evidence; it does not score provider items or write to the provider.
+
+[![Captured work items with the fields, revision and coverage of the selected one](docs/assets/workbench/evidence.jpg)](docs/assets/workbench/evidence.jpg)
 
 </details>
 
@@ -273,13 +290,16 @@ See the [integration guides](docs/integrations.md) for each host's behavior and 
 
 ## How it works
 
-[![SpecTorque workflow from create or import through local analysis, human review, reanalysis and export, with paths for rejection and undo](docs/assets/workbench/workflow.png)](docs/assets/workbench/workflow.png)
+[![Workflow: choose a source, analyze locally, review the wording, approve or reject, reanalyze and export, with an optional read-only path to connect a provider and inspect its capture](docs/assets/workbench/how-it-works.png)](docs/assets/workbench/how-it-works.png)
 
-1. **Create or import.** Start with guided questions or load existing documents. Select the scope you want the local engine to assess.
-2. **Review and decide.** Follow a finding to its source and compare the exact wording. Rejection leaves the source intact. Approval updates the draft, with a separate opt-in for writing to disk.
-3. **Reanalyze and hand off.** Inspect the new revision and its pending decisions. Export the current assessment and selected artifacts, or undo the change where applicable. You can also export an assessment before proposing an edit.
+1. **Choose a source.** Open a local repository, import files or a public GitHub repository, or draft a new spec, plan and tasks from guided questions. Then select all documents, one feature or the changes on your branch.
+2. **Analyze locally.** The engine checks 40 practices and links each finding to the line behind it. You can export this assessment without editing anything.
+3. **Review and decide.** Compare the exact wording before and after. Rejecting leaves the source intact and ends there. Approving updates the draft, and writing to disk needs a separate opt-in.
+4. **Reanalyze and hand off.** Check the new revision and its open decisions, undo the change if you need to, and export the report or the documents.
 
-[Archify diagram source](docs/assets/workbench/workflow.archify.json)
+**Provider evidence (optional).** In the standalone workbench, connect Azure Boards, Jira Cloud or a personal GitHub Project to inspect its items. Captures are read-only evidence: they are not scored and nothing is written to the provider. [Provider sources](docs/workbench-providers.md)
+
+[Diagram source](docs/assets/workbench/how-it-works.archify.json)
 
 ## How the engine works
 
@@ -299,13 +319,13 @@ Precision changes follow a pre-registered replay against a frozen comparator and
 
 | Step | What you can do |
 | --- | --- |
-| **Create or import** | Generate spec, plan and tasks from guided questions with stable requirement IDs. Start from a sample, review pasted draft text, import a project folder or Markdown files, load a local workspace or explicitly import a public GitHub repository. |
+| **Choose a source** | Generate spec, plan and tasks from guided questions with stable requirement IDs. Start from a sample, review pasted draft text, import a project folder or Markdown files, load a local workspace or explicitly import a public GitHub repository. The standalone workbench can also read items from Azure Boards, Jira Cloud or a personal GitHub Project as separate evidence. |
 | **Scope the review** | Discover features and document roles across Spec Kit, Spec Kitty, OpenSpec, Kiro, BMAD, ZeeSpec and generic Markdown/PRDs using layout hints. Review all active artifacts or one feature. Archived artifacts stay outside active analysis. |
 | **Inspect the evidence** | Explore a ten-dimension radar, all 40 practices, findings, requirement references and pending decisions. Jump to the cited path and line. Missing evidence remains visible as unknown. |
 | **Decide and revise** | Compare exact before and after wording. Guarded proposals check identifiers, quantities and obligations. Reject or explicitly approve, reanalyze and undo where applicable. Disk writes require a separate opt-in and reject stale source. |
 | **Share the result** | Export editable artifacts as a scoped ZIP with original paths, download Markdown or JSON reports, or revisit a prior assessment in session history. Save or export unsaved drafts before ending the session. |
 
-The basic workflow runs locally without an account, a model, a GPU or telemetry. The optional hosted MCP server is the one surface that runs elsewhere: it receives only what each call carries (the tool arguments and any metadata the client attaches) and stores nothing. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request. See [privacy and data flows](docs/privacy.md).
+The basic workflow runs locally without an account, a model, a GPU or telemetry. A provider connection is optional: the local server contacts the provider you choose only when you connect, choose a scope or read, and keeps the credential in memory for up to 30 minutes. The optional hosted MCP server is the one surface that runs elsewhere: it receives only what each call carries (the tool arguments and any metadata the client attaches) and stores nothing. Model assistance is optional through a host prompt, local Ollama or an explicitly configured OpenAI request. See [privacy and data flows](docs/privacy.md).
 
 ## Browser, CLI and coding agents
 

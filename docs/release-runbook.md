@@ -76,7 +76,8 @@ prepare → candidate → qualify → approve → publish → verify → follow-
   - Set the root version to `<version>` and run `npm run version:sync`.
   - Open the CHANGELOG section `## <version> — Unreleased` at the top. `release:prepare` dates it later.
   - Rename and rewrite the README section to `## What's new in <version>` (plain text, no backticks) and update the README navigation link to its anchor. Keep only the latest section. `tests/docs.test.ts` requires exactly one "What's new" heading, naming the product version, and the newest CHANGELOG section to name the product version, so these three changes belong in the same pull request.
-  - Regenerate the documentation captures with `npm run docs:capture`. Pin the README and host README image URLs to a commit that contains them.
+  - Regenerate the documentation captures with `npm run docs:capture`. Pin the README and host README image URLs to a commit that contains them: npm resolves a relative image against the default branch, so changing the file would also change the page of the published version.
+  - Read the texts that `release:readiness` lists under `docs-fresh` against the changes since their last edit, including the README's “How it works” steps, its diagram (`docs/assets/workbench/how-it-works.archify.json`) and its badges. Repeat this after any later product change; a clean report says only that they were edited, not that they are right. When the version is about to be published, reword the texts that `candidate-wording` lists.
   - Align the `site/` copy, `pi.image` in `integrations/pi/package.json`, the [listing kit](listing-kit.md) and the [compatibility](compatibility.md) rows for the new version.
 - **Commands.**
 
