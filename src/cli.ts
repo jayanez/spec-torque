@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readPlanning } from './node/planning.js';
 import { planningText } from './core/planning.js';
-import { LifecycleSnapshotError, snapshotJson } from './core/lifecycle.js';
+import { LifecycleSnapshotError, snapshotJson, type CaptureLimit } from './core/lifecycle.js';
 import { LifecycleProfileError, parseSourceProfile } from './core/lifecycle-profile.js';
 import { lifecycleReviewText, reviewLifecycleItem } from './core/lifecycle-review.js';
 import { inspectLifecycle, lifecycleInspectionText } from './core/lifecycle-inspection.js';
@@ -106,13 +106,17 @@ async function main() {
     return;
   }
   if (command === 'lifecycle-read') {
+    // The capture itself says only that it is partial.
+    const onLimit = (limit: CaptureLimit) => console.error(limit.kind !== 'size' ? t(language, 'lifecycle.connection.pagination')
+      : t(language, explicitSource === 'github-projects' ? 'lifecycle.connection.sizeLimited' : 'lifecycle.connection.sizeLimitedSelection',
+        { kept: limit.kept, total: limit.total }));
     const { tenant, project, ids, area, 'criteria-field': criteriaField } = values;
     if (explicitSource === 'github-projects') {
       const allowed = new Set(['tenant', 'project', 'language', 'json']);
       if (!tenant || !project || positionals.length !== 2 || Object.keys(values).some(option => !allowed.has(option))) {
         throw new Error('Select a personal GitHub Project using --tenant owner --project number.');
       }
-      console.log(snapshotJson(await readPersonalGitHubProject(tenant, project, language), 2));
+      console.log(snapshotJson(await readPersonalGitHubProject(tenant, project, language, undefined, undefined, onLimit), 2));
       return;
     }
     if (!tenant || !project || !ids || positionals.length !== 2 ||
@@ -126,7 +130,7 @@ async function main() {
         ? { ...common, provider: 'jira-cloud' as const, criteriaField } : undefined;
     if (!request) throw new Error('Azure requires --area. Jira requires --criteria-field.');
     const result = values['account-id'] ? { accountId: (await connectLifecycleUpdates(request)).accountId }
-      : await readLifecycleProvider(request);
+      : await readLifecycleProvider(request, undefined, undefined, onLimit);
     console.log(snapshotJson(result, 2));
     return;
   }

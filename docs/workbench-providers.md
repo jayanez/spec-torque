@@ -49,7 +49,10 @@ itself. Requests run when you connect, choose a scope or read. A session that
 expires keeps your choices for the next connection.
 
 For Jira, project and issue visibility can differ. For GitHub, a visible Project
-can contain redacted cards, and the capture can reach a pagination limit. The
+can contain redacted cards, and the capture can reach a pagination limit.
+Draft cards are read with their description. For a pull request, only the title
+and the Project fields are read. A capture holds at most 1 MB: when the scope is
+larger, it keeps the first items that fit and says how many. The
 summary exposes incomplete coverage, even when some items read successfully.
 Use the captured origin, scope, timestamp and revision to identify each observation.
 

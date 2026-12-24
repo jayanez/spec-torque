@@ -51,7 +51,10 @@ conexión.
 
 En Jira, los permisos del proyecto y de cada incidencia pueden ser distintos.
 En GitHub, un proyecto visible puede contener tarjetas ocultas y la captura puede
-alcanzar un límite de paginación. El resumen conserva la cobertura incompleta
+alcanzar un límite de paginación. Los borradores se leen con su descripción. De
+una pull request solo se leen el título y los campos del proyecto. Una captura
+contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos
+que caben e indica cuántos son. El resumen conserva la cobertura incompleta
 aunque se hayan leído algunos elementos. Usa el origen, el ámbito, la fecha y la
 revisión para identificar la observación.
 

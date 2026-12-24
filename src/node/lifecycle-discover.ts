@@ -1,3 +1,4 @@
+import { DISCOVERY_LIMIT, DISCOVERY_PROJECT_LIMIT } from '../core/limits.js';
 import { z } from 'zod';
 import { boundedJson } from './http.js';
 import { anonymousAzure, jiraCriteriaField, projectGuid, readableProject, transport } from './lifecycle-read.js';
@@ -13,7 +14,7 @@ export interface Discovery { options: DiscoveryOption[]; limited: boolean }
 export interface Account { id: string; name: string }
 
 type Get = ReturnType<typeof transport>;
-const listLimit = 200;
+const listLimit = DISCOVERY_LIMIT;
 const label = z.string().max(1000);
 export const clip = (value: string, max = 200) => value.length > max ? value.slice(0, max - 1) + '…' : value;
 
@@ -152,13 +153,13 @@ export async function jiraItems(get: Get, base: string, project: string): Promis
 
 export async function githubAccess(token: string, fetcher: typeof fetch) {
   const { data } = await query(fetcher, token, `query {
-    viewer { login name projectsV2(first: 50, orderBy: { field: UPDATED_AT, direction: DESC }) {
+    viewer { login name projectsV2(first: ${DISCOVERY_PROJECT_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
       totalCount nodes { number title closed }
     } }
   }`, {});
   const viewer = z.object({ login: z.string().min(1).max(39), name: label.nullish(),
     projectsV2: z.object({ totalCount: z.number().int().nonnegative(),
-      nodes: z.array(z.object({ number: z.number().int().positive(), title: label, closed: z.boolean() }).nullable()).max(50) }),
+      nodes: z.array(z.object({ number: z.number().int().positive(), title: label, closed: z.boolean() }).nullable()).max(DISCOVERY_PROJECT_LIMIT) }),
   }).parse(data.viewer);
   const projects = viewer.projectsV2.nodes.filter(project => project !== null && !project.closed);
   return { login: viewer.login, account: { id: viewer.login, name: viewer.name?.trim() || viewer.login },

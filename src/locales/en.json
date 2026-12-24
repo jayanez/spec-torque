@@ -19,6 +19,8 @@
       "emptyRepository": "This repository has no specifications yet",
       "empty": "This capture contains no visible items in the selected scope.",
       "pagination": "The capture reached a GitHub pagination limit. Some cards or fields may be missing.",
+      "sizeLimited": "This capture reached the 1 MB limit. It holds the first {{kept}} of {{total}} cards. The rest are not included.",
+      "sizeLimitedSelection": "This capture reached the 1 MB limit. It holds {{kept}} of the {{total}} items that could be read. Select fewer items to read the rest.",
       "publicGitHub": "GitHub repository",
       "files": "Markdown files or folder",
       "repository": "Local repository",

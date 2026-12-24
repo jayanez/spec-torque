@@ -19,6 +19,8 @@
       "emptyRepository": "Todavía no hay specs en este repositorio",
       "empty": "La captura no contiene elementos visibles en el ámbito seleccionado.",
       "pagination": "La captura alcanzó un límite de paginación de GitHub. Pueden faltar tarjetas o campos.",
+      "sizeLimited": "La captura ha alcanzado el límite de 1 MB. Contiene las primeras {{kept}} tarjetas de {{total}}. El resto no se incluye.",
+      "sizeLimitedSelection": "La captura ha alcanzado el límite de 1 MB. Contiene {{kept}} de los {{total}} elementos que se pudieron leer. Selecciona menos elementos para leer el resto.",
       "publicGitHub": "Repositorio de GitHub",
       "files": "Archivos Markdown o carpeta",
       "repository": "Repositorio local",

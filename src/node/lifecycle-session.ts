@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { LifecycleSnapshotError } from '../core/lifecycle.js';
+import { LifecycleSnapshotError, type CaptureLimit } from '../core/lifecycle.js';
+import { CONNECTION_LIMIT, CONNECTION_MINUTES, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
 import { readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
@@ -14,7 +15,7 @@ const token = z.string().regex(/^[!-~]{8,8192}$/);
 // A project or area is placed in a provider URL path or query literal: no separators, escapes or control characters.
 const project = z.string().refine(value => value === value.trim() && readableProject(value));
 const area = z.string().min(1).max(512).refine(value => !/[\p{Cc}\p{Cf}]/u.test(value));
-const ids = z.array(z.string().min(1).max(80)).min(1).max(500);
+const ids = z.array(z.string().min(1).max(80)).min(1).max(LIFECYCLE_ITEM_LIMIT);
 const credential = z.discriminatedUnion('provider', [
   z.strictObject({ provider: z.literal('azure-devops'), tenant: webLabel, auth: z.enum(['entra', 'pat']), token, language }),
   z.strictObject({ provider: z.literal('jira-cloud'), tenant: webLabel, auth: z.enum(['scoped', 'classic']), email: z.email().max(254).regex(/^[!-~]+$/), token, language }),
@@ -29,8 +30,7 @@ const scopes = {
   'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField), ids }),
   'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/) }),
 };
-const lifetime = 30 * 60_000;
-const maxConnections = 12;
+const lifetime = CONNECTION_MINUTES * 60_000;
 
 type Credential = z.infer<typeof credential>;
 type Session = {
@@ -89,7 +89,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       return { status: 200, value: { disconnected: true } };
     }
     if (connecting) {
-      if (entries.size >= maxConnections) return failure(429, 'connection-limit');
+      if (entries.size >= CONNECTION_LIMIT) return failure(429, 'connection-limit');
       const timer = setTimeout(() => remove(id), ttl);
       timer.unref();
       entries.set(id, { input: request.data as Credential, controller: new AbortController(), timer,
@@ -181,15 +181,20 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         const scope = scopes[input.provider].safeParse((request.data as z.infer<typeof reading>).scope);
         if (!scope.success) return failure(400, 'invalid-scope', scope.error);
         let paginationLimited = false;
+        const limits: { fieldLimited?: true; cardLimit?: { kept: number; total: number }; sizeLimit?: { kept: number; total: number } } = {};
+        const onLimit = (limit: CaptureLimit) => {
+          paginationLimited ||= limit.kind !== 'size';
+          if (limit.kind === 'fields') limits.fieldLimited = true;
+          else limits[limit.kind === 'cards' ? 'cardLimit' : 'sizeLimit'] = { kept: limit.kept, total: limit.total };
+        };
         const snapshot = input.provider === 'github-projects'
-          ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, guardedFetch,
-            () => { paginationLimited = true; })
+          ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, guardedFetch, onLimit)
           : input.provider === 'azure-devops'
             ? await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
-              ...(scope.data as z.infer<typeof scopes['azure-devops']>) }, env, guardedFetch)
+              ...(scope.data as z.infer<typeof scopes['azure-devops']>) }, env, guardedFetch, onLimit)
             : await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
               ...(scope.data as z.infer<typeof scopes['jira-cloud']>),
-              ...(session.jiraBase?.startsWith('https://api.atlassian.com/') ? { apiBase: session.jiraBase } : {}) }, env, guardedFetch);
+              ...(session.jiraBase?.startsWith('https://api.atlassian.com/') ? { apiBase: session.jiraBase } : {}) }, env, guardedFetch, onLimit);
         // Pinned per project, not per selection: choosing other items or coming back to a project must still notice a replacement.
         const known = session.projects.get(scope.data.project);
         if (known && known !== snapshot.source.projectId) {
@@ -197,7 +202,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
           return failure(409, 'scope-changed');
         }
         session.projects.set(scope.data.project, snapshot.source.projectId);
-        value = { connectionId: id, snapshot, paginationLimited };
+        value = { connectionId: id, snapshot, paginationLimited, ...limits };
       }
       // A reader may return what it had when its requests were cut off. An answer nobody waited for, or one that ran out
       // of time, is not a capture.

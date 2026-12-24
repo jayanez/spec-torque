@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { t, type MessageKey } from './i18n.js';
+import { LIFECYCLE_ITEM_LIMIT, LIFECYCLE_SNAPSHOT_LIMIT } from './limits.js';
 import type { Language } from './types.js';
 
-export const LIFECYCLE_SNAPSHOT_LIMIT = 1_000_000;
+export { LIFECYCLE_SNAPSHOT_LIMIT };
 export const sourceIdentifier = z.string().min(1).max(256).refine(value => value === value.trim() && !/[\p{Cc}\p{Cf}]/u.test(value));
 const revision = z.strictObject({
   kind: z.enum(['provider', 'sha256']),
@@ -63,7 +64,7 @@ const snapshotSchema = z.strictObject({
   revision,
   scope: sourceIdentifier,
   coverage: z.enum(['complete', 'partial', 'unknown']),
-  items: z.array(item).max(500),
+  items: z.array(item).max(LIFECYCLE_ITEM_LIMIT),
 }).refine(value => {
   const ids = new Set(value.items.map(entry => entry.id));
   return ids.size === value.items.length &&
@@ -97,6 +98,20 @@ export function parseSourceSnapshot(text: string): SourceSnapshotV1 {
   const parsed = snapshotSchema.safeParse(raw);
   if (!parsed.success) throw new LifecycleSnapshotError('snapshot-invalid');
   return parsed.data;
+}
+
+/** Why a live capture holds less than its scope: the most cards or fields that are requested, or the size of a snapshot. */
+export type CaptureLimit = { kind: 'fields' } | { kind: 'cards' | 'size'; kept: number; total: number };
+
+/** How many of the first items a snapshot can hold beside its other members. */
+export function fittingItems(items: readonly LifecycleItemV1[], members: Omit<SourceSnapshotV1, 'items'>): number {
+  const size = (value: unknown) => new TextEncoder().encode(snapshotJson(value)).length;
+  let bytes = size({ ...members, items: [] });
+  for (const [index, entry] of items.entries()) {
+    bytes += size(entry) + (index ? 1 : 0);
+    if (bytes > LIFECYCLE_SNAPSHOT_LIMIT) return index;
+  }
+  return items.length;
 }
 
 export function sourceExcerpt(evidence: SourceEvidenceV1, firstLine: number, lastLine = firstLine): string | undefined {

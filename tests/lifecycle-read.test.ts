@@ -85,6 +85,23 @@ test('a credentials redirect is never followed or exposed in an error', async ()
 });
 
 
+test('an Azure selection larger than a snapshot is cut only for a caller that is told', async () => {
+  const ids = Array.from({ length: 12 }, (_, index) => String(index + 1));
+  const fetcher: typeof fetch = async input => String(input).includes('/_apis/projects/') ? Response.json({ id: projectId, name: 'Lab' })
+    : Response.json({ value: ids.map(id => ({ id: Number(id), rev: 1, fields: { 'System.TeamProject': 'Lab',
+      'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story', 'System.Title': 'Booking', 'System.State': 'New',
+      'Microsoft.VSTS.Common.AcceptanceCriteria': 'x'.repeat(100_000) },
+      relations: id === '1' ? [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/12' }] : [] })) });
+  const env = { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' };
+  const limits: unknown[] = [];
+  const capture = await readLifecycleProvider({ ...azure, ids }, env, fetcher, limit => limits.push(limit));
+  assert.deepEqual(limits, [{ kind: 'size', kept: 9, total: 12 }]);
+  assert.equal(capture.coverage, 'partial');
+  assert.deepEqual(capture.items.map(item => item.id), ids.slice(0, 9));
+  assert.deepEqual(capture.items[0].dependencies, ['12']);
+  await assert.rejects(readLifecycleProvider({ ...azure, ids }, env, fetcher), { code: 'snapshot-too-large' });
+});
+
 test('Azure validates and applies a revision-guarded criteria update and verifies by rereading', async () => {
   const criteriaField = 'Microsoft.VSTS.Common.AcceptanceCriteria';
   const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
