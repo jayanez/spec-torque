@@ -1,3 +1,4 @@
+import { LimitError, REPLACEMENT_LIMIT } from './limits.js';
 import { contentHash } from './artifacts.js';
 import { render } from './i18n.js';
 import { definedId, definingPosition } from './line-start.js';
@@ -224,7 +225,7 @@ export function checkPreservation(original: string, replacement: string, defined
 export async function createProposal(path: string, content: string, line: number, replacement: string, reason: string, source: PatchProposal['source'] = 'human'): Promise<PatchProposal> {
   const original = content.split(/\r?\n/)[line - 1];
   if (!Number.isInteger(line) || line < 1 || original === undefined) throw new Error('Invalid source line.');
-  if (replacement.length > 20_000) throw new Error('Replacement is too large.');
+  if (replacement.length > REPLACEMENT_LIMIT) throw new LimitError('replacement', 'Replacement is too large.');
   checkPreservation(original, replacement, definedIds(content, line));
   const baseHash = await contentHash(content);
   return { id: await contentHash(path + baseHash + line + replacement), path, baseHash, line, original, replacement, reason, source };

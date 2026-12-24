@@ -90,7 +90,7 @@
       "unsupportedType": "This item type is not read.",
       "manualIds": "Add IDs manually",
       "add": "Add",
-      "allCards": "The whole Project is read, up to 500 cards.",
+      "allCards": "The whole Project is read, up to {{cards}} cards or {{size}} MB.",
       "account": "Account",
       "items": "Items",
       "fieldTenant": "No organization or site with this name. Use the name, or paste its URL.",
@@ -102,10 +102,6 @@
       "provider": "Provider",
       "capturedAt": "Captured",
       "revision": "Revision",
-      "coverage": "Coverage",
-      "coverageComplete": "Every selected item and field was observed.",
-      "coveragePartial": "Some items, fields or links were not visible to this credential. They stay marked, never filled in.",
-      "coverageUnknown": "Nothing in this scope could be observed.",
       "fields": "Fields",
       "rawEvidence": "Evidence as text",
       "dependsOn": "Depends on",
@@ -137,7 +133,10 @@
       "refused": "The provider refused this request. Check the permissions of the token for this project.",
       "expiresSoon": "The session ends in less than two minutes. Your choices are kept.",
       "scopeLimited": "Not everything the provider holds is listed here.",
-      "rejected": "The provider no longer accepts this credential. Connect again; your choices are kept."
+      "rejected": "The provider no longer accepts this credential. Connect again; your choices are kept.",
+      "cut_one": "{{count}} item was not added: one read holds up to {{items}}.",
+      "cut_other": "{{count}} items were not added: one read holds up to {{items}}.",
+      "tooManyIds": "Enter at most {{items}} IDs."
     },
     "review-heading": "Wording review of mapped fields",
     "field-reviewed": "reviewed text",
@@ -167,7 +166,6 @@
     "heading": "Inspect a Lifecycle snapshot",
     "localImport": "The selected file is read in this browser session.",
     "file": "Snapshot file",
-    "summary": "Scope summary",
     "clear": "Clear snapshot",
     "loaded": "Snapshot loaded",
     "snapshot": "Lifecycle snapshot for {{provider}} project {{project}} · {{origin}}",
@@ -185,7 +183,116 @@
     "snapshot-invalid": "The file is not a valid Lifecycle snapshot.",
     "snapshot-unreadable": "Could not read the snapshot as a regular file.",
     "item-unknown": "The selected item is outside the snapshot scope.",
-    "snapshot-usage": "Provide a local snapshot file and optionally an exact --item ID."
+    "snapshot-usage": "Provide a local snapshot file and optionally an exact --item ID.",
+    "reading": {
+      "search": "Search all content",
+      "filters": "Filters",
+      "shown": "{{shown}} of {{count}}",
+      "clear": "Clear filters",
+      "summary": "Summary",
+      "summaryHint": "What was read and what is missing",
+      "browse": "Browse items",
+      "list": "List",
+      "previous": "Previous",
+      "next": "Next",
+      "hiddenCard": "Card without access",
+      "foundIn": "Found in: {{field}}",
+      "fieldTitle": "Title",
+      "partOf": "Part of",
+      "technical": "Technical data",
+      "missing": "What is missing",
+      "review": "To review",
+      "rawTerms": "This text uses the terms of the file: “observed” is read, “absent” is empty, “unknown” is not received, and “partial” means that some data is missing.",
+      "type": {
+        "issue": "Issue",
+        "draft": "Draft",
+        "pullRequest": "Pull request"
+      },
+      "chip": {
+        "content": "Incomplete",
+        "hidden": "No access",
+        "unread": "Not read",
+        "blank": "Empty"
+      },
+      "filter": {
+        "content": "Content not read",
+        "hidden": "No access",
+        "unread": "Not read",
+        "blank": "No description or criteria"
+      },
+      "mark": {
+        "content": "Incomplete",
+        "hidden": "No access",
+        "unread": "Not read"
+      },
+      "field": {
+        "observed": "Read",
+        "absent": "Empty",
+        "unknown": "Not received",
+        "unsupported": "Not supported"
+      },
+      "status": {
+        "complete": "Full read",
+        "content": "Content read",
+        "incomplete": "Incomplete read",
+        "none": "Nothing read"
+      },
+      "headline": {
+        "items_one": "{{count}} item in this read",
+        "items_other": "{{count}} items in this read",
+        "cards": "{{count}} of {{total}} cards in this read",
+        "selected": "{{count}} of {{total}} selected in this read"
+      },
+      "itemHidden": "The provider did not hand over the content of this card.",
+      "itemMissing": "Not read: {{fields}}.",
+      "itemExtra": "Its text was read. Not all of its additional data is included.",
+      "itemBlank": "At the source, the description or the criteria are empty.",
+      "gap": {
+        "size_one": "{{count}} does not fit in {{size}} MB",
+        "size_other": "{{count}} do not fit in {{size}} MB",
+        "cards_one": "{{count}} is over the limit of {{limit}} cards",
+        "cards_other": "{{count}} are over the limit of {{limit}} cards",
+        "returned_one": "{{count}} selected item did not arrive",
+        "returned_other": "{{count}} selected items did not arrive",
+        "hidden_one": "{{count}} card without access",
+        "hidden_other": "{{count}} cards without access",
+        "content_one": "{{count}} with content not read",
+        "content_other": "{{count}} with content not read",
+        "unread_one": "{{count}} item not read",
+        "unread_other": "{{count}} items not read",
+        "fields": "Fields of the cards with the most data",
+        "other": "The source did not return everything",
+        "extra_one": "Additional data of {{count}} item",
+        "extra_other": "Additional data of {{count}} items",
+        "blank_one": "{{count}} without a description or criteria",
+        "blank_other": "{{count}} without a description or criteria"
+      },
+      "title": {
+        "size": "Limit of {{size}} MB per read",
+        "cards": "Limit of {{limit}} cards",
+        "fields": "Fields per card",
+        "returned": "Selected items that did not arrive",
+        "extra": "Additional data not included",
+        "fieldStates": "What each label means"
+      },
+      "why": {
+        "complete": "Every item and field in this scope was read.",
+        "content": "The text of every item in the list was read. Other provider data is missing, and the read does not record which.",
+        "incomplete": "Items, or part of their content, are missing. The summary says what. SpecTorque never fills in what it could not read.",
+        "none": "Nothing in this scope could be read.",
+        "sizeProject": "One read holds up to {{size}} MB. It includes the first cards of the Project that fit. To read the others, split the Project or archive the cards you do not need.",
+        "sizeSelection": "One read holds up to {{size}} MB. Select fewer items and read the others separately.",
+        "cards": "Up to {{limit}} cards of each Project are read, in its order. To read the others, split the Project.",
+        "fields": "A limited number of Project fields is read for each card. Some card has more. The read does not record which.",
+        "returned": "The provider did not return them, they are outside the chosen scope, or their type is not supported. Check their IDs and your permissions.",
+        "hidden": "The provider did not hand over its content. This usually means that the token cannot see the repository of the card.",
+        "missing": "A field did not arrive from the provider, is over the size limit, or has a format that cannot be read. Each item says which.",
+        "other": "Some items or data were not available. The read does not record which.",
+        "extra": "Its text was read. The provider also holds other data, such as labels, milestones or hierarchy, that the read does not fully include.",
+        "blank": "The field exists at the source, but it is empty. This is not a reading failure.",
+        "fieldStates": "Read: the original text is kept here. Empty: the source holds no text. Not received: the provider did not send it. Not supported: it is too long or its format cannot be read."
+      }
+    }
   },
   "ui": {
     "common": {
@@ -261,11 +368,18 @@
       "saved": "Artifacts saved.",
       "proposalRejected": "Proposal rejected.",
       "historyTitle": "Assessment history",
-      "historyIntro": "This session only. Comparisons use the same rubric; a score change does not establish better software.",
+      "historyIntro": "This session only: the last {{reports}} analyses. Comparisons use the same rubric; a score change does not establish better software.",
       "historyChanged": "Changed on this branch",
       "export": "Export",
       "heading": "Find where your agent would have to guess",
       "newSpec": "New specification",
+      "start": {
+        "none": "SpecTorque read this folder and found no specification documents. Choose how to start.",
+        "folder": "Open folder:",
+        "new": "Answer a few questions and get a first draft.",
+        "import": "Review Markdown files from this computer.",
+        "example": "See a finished review before you use your own documents."
+      },
       "artifactSet": "Artifact set",
       "overview": "Assessment overview",
       "epicAssessment": "EPIC assessment",
@@ -431,7 +545,7 @@
     "archive": {
       "unsafePath": "Unsafe artifact export path.",
       "duplicatePath": "Duplicate artifact export path on a portable filesystem.",
-      "tooLarge": "Artifact archive exceeds 20 MB. Export one feature at a time."
+      "tooLarge": "Artifact archive exceeds {{size}} MB. Export one feature at a time."
     },
     "scope": {
       "git": "{{detail}}",
@@ -444,17 +558,17 @@
       "path": "{{detail}}"
     },
     "source": {
-      "tooManyFiles": "Import at most 500 Markdown files.",
-      "notMarkdown": "Use Markdown files smaller than 1 MB.",
+      "tooManyFiles": "Import at most {{files}} Markdown files.",
+      "notMarkdown": "Use Markdown files smaller than {{size}} MB.",
       "onlyTemplates": "Only templates were selected. Spec Kit and Spec Kitty templates are not analyzed.",
       "duplicateNames": "Duplicate filenames: import one feature folder at a time.",
       "reviewOne": "Review one feature set at a time.",
       "importFolder": "Import project folder",
       "noFolderDocuments": "The folder contains no recognized specification or planning files.",
-      "folderTooManyEntries": "Choose a folder with at most 25,000 files, including ignored files.",
-      "folderTooManyDocuments": "Choose a folder with at most 500 recognized specification and planning files.",
-      "folderFileTooLarge": "Each specification or planning file can be at most 1 MB.",
-      "folderTooLarge": "The selected specification and planning files exceed 16 MB. Choose a smaller folder.",
+      "folderTooManyEntries": "Choose a folder with at most {{entries}} files, including ignored files.",
+      "folderTooManyDocuments": "Choose a folder with at most {{files}} recognized specification and planning files.",
+      "folderFileTooLarge": "Each specification or planning file can be at most {{size}} MB.",
+      "folderTooLarge": "The selected specification and planning files exceed {{total}} MB. Choose a smaller folder.",
       "loadInterrupted": "The workbench changed while the source was loading. Try again once any edit has finished.",
       "import": "Import files",
       "importMenu": "Import",
@@ -493,8 +607,8 @@
       "anotherExample": "Another example",
       "refresh": "Refresh",
       "capturedOn": "Captured {{at}}",
-      "itemsCoverage_one": "{{count}} item · {{coverage}}",
-      "itemsCoverage_other": "{{count}} items · {{coverage}}",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
       "sessionExpired": "Session ended",
       "reconnect": "Reconnect",
       "importedSnapshot": "Imported snapshot",
@@ -528,12 +642,74 @@
       "error": {
         "unknownPractice": "That practice is not in the catalog.",
         "noEvidence": "Select at least one line you reviewed.",
-        "tooMuchEvidence": "Select at most 20 lines.",
+        "tooMuchEvidence": "Select at most {{lines}} lines.",
         "missingLine": "A cited line no longer exists. Reload the work tree.",
-        "noReviewer": "Enter a reviewer name of up to 100 characters, on one line."
+        "noReviewer": "Enter a reviewer name of up to {{characters}} characters, on one line."
       },
       "confirmedTag": "confirmed",
       "staleTag": "stale"
+    },
+    "hint": {
+      "about": "More information: {{title}}"
+    },
+    "limit": {
+      "refused": {
+        "workspaceFiles": "This folder has too many files to list. Start SpecTorque in a git repository or in a smaller folder.",
+        "documentSize": "The document exceeds {{size}} MB. Split it and try again.",
+        "analysis": "There are more than {{files}} documents, or one exceeds {{size}} MB. Reduce the selection.",
+        "replacement": "The replacement exceeds {{characters}} characters. Shorten it.",
+        "requestSize": "The documents exceed {{size}} MB in one operation. Open one feature at a time.",
+        "githubFiles": "The repository has more than {{files}} specification documents. Paste the URL of one feature folder.",
+        "githubSize": "A document in the repository exceeds {{size}} MB. Paste the URL of a folder without it.",
+        "githubTree": "The repository is too large for GitHub to list whole. Import a local folder instead.",
+        "githubRate": "GitHub accepts no more requests for now. Try again later or import local files."
+      },
+      "title": {
+        "read": "Limits of one read",
+        "list": "Limit of this list",
+        "selection": "Up to {{items}} items per read",
+        "requests": "Request limit",
+        "connections": "Up to {{connections}} open connections",
+        "documents": "Up to {{files}} documents at once",
+        "fileSize": "Up to {{size}} MB per file",
+        "entries": "Up to {{entries}} files",
+        "folderSize": "Up to {{total}} MB per folder",
+        "depth": "Up to {{depth}} folder levels",
+        "scope": "Limits of a scope",
+        "archive": "Up to {{size}} MB per export",
+        "lines": "Up to {{lines}} lines per confirmation",
+        "name": "Up to {{characters}} characters",
+        "snapshot": "Up to {{size}} MB per snapshot",
+        "request": "Up to {{size}} MB per operation",
+        "repository": "Limit for public repositories",
+        "history": "Last {{reports}} analyses"
+      },
+      "why": {
+        "allCards": "Cards are read in the order of the Project until {{cards}} cards or {{size}} MB is reached. If some do not fit, the summary says how many. To read them, split the Project or archive the cards you do not need.",
+        "projects": "GitHub is asked for the {{projects}} Projects updated most recently, and closed ones are not shown. To read another one, use its number to prepare a command under Sources, in “Inspect a Lifecycle snapshot”.",
+        "scopeList": "Each list shows up to {{options}} entries. Names that SpecTorque cannot read are left out too. To read another scope, enter it to prepare a command under Sources, in “Inspect a Lifecycle snapshot”.",
+        "itemList": "The list shows up to {{options}} items, or fewer if the provider leaves some out. The others can still be read: add their IDs by hand, up to {{items}} items in all.",
+        "selection": "A capture holds up to {{items}} items. Read these first, then select the others and read them in another capture.",
+        "providerRequests": "The provider sets this limit, and other tools that use the same account may use it up too. SpecTorque does not retry on its own.",
+        "connections": "Each connection keeps a credential in memory, so this local server holds up to {{connections}}. Each one closes after {{minutes}} minutes. Other tabs count too.",
+        "documents": "SpecTorque reads up to {{files}} documents at once so that the analysis stays fast. Work with one feature, or with a smaller folder.",
+        "fileSize": "A longer document is not cut, because a partial analysis would be misleading. Split it into several files.",
+        "entries": "The browser hands over every file in the folder, also those that are not read, such as dependencies. Choose the folder that holds the specs.",
+        "workspaceFiles": "Up to {{entries}} files are listed. In a git repository, ignored files such as dependencies do not count.",
+        "folderSize": "It is the total of the specification and planning files. The other files in the folder do not count.",
+        "scope": "One read holds up to {{files}} documents, and planning up to {{total}} MB. The detail in the message says which limit was reached.",
+        "depth": "Folders nested deeper than {{depth}} levels are not read. Start SpecTorque in a folder closer to the specs.",
+        "archive": "The ZIP is built in memory, so its documents can hold up to {{size}} MB in all.",
+        "lines": "A confirmation says that a person has read each cited line. Choose the lines that best support it.",
+        "name": "The name is saved with the confirmation in a text file and shown in the report, so it has to fit on one line.",
+        "snapshot": "Captures made by SpecTorque already stay within {{size}} MB. Capture fewer items and import the new file.",
+        "replacement": "A proposal changes one line of the document. Split a longer text into several requirements.",
+        "request": "The Workbench sends the open documents to the local server on this computer, up to {{size}} MB each time.",
+        "repositoryFiles": "Each document is a separate request, and GitHub allows few without a token. A folder URL reads only what is in it.",
+        "repositoryTree": "GitHub returned an incomplete list of files. SpecTorque does not analyze it, because documents could be missing without notice.",
+        "repositoryRequests": "Public repositories are read without a token, and GitHub limits those requests by network address. Local files do not use them.",
+        "history": "Reports live in the memory of this tab and close with it. Export a report to keep it."
+      }
     }
   },
   "dimension": {

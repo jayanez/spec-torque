@@ -4,6 +4,7 @@ import type { Language, PatchProposal } from '../core/types.js';
 import { api, connectLocal, WorkbenchUnavailableError } from './api.js';
 import { errorMessage, errorText, InterfaceError, type ErrorMessage } from './errors.js';
 import { browserLanguage, LanguageToggle } from './LanguageToggle.js';
+import { LimitHint } from './LimitHint.js';
 
 interface Review {
   root: string;
@@ -89,6 +90,6 @@ export function ScopedReview() {
       <button type="button" disabled={busy} onClick={reject}>{t(language, 'ui.scopedReview.reject')}</button>{' '}
       <button type="button" disabled={busy} onClick={() => void apply()}>{t(language, 'ui.scopedReview.approve')}</button>
     </section>}
-    <p role="status">{message && errorText(language, message)}</p>
+    <div className="with-hint"><p role="status">{message && errorText(language, message)}</p><LimitHint language={language} message={message}/></div>
   </main>;
 }

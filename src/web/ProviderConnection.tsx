@@ -5,6 +5,11 @@ import type { SourceSnapshotV1 } from '../core/lifecycle.js';
 import { api, ApiError } from './api.js';
 import { FeatureCombobox } from './FeatureCombobox.js';
 import { Countdown } from './Countdown.js';
+import type { CaptureLimits } from './capture-model.js';
+import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
+import { Hint } from './Hint.js';
+import { LimitHint } from './LimitHint.js';
+import { explain, limitText, PROJECTS_HINT } from './limit-hints.js';
 
 export const providerNames = {
   'azure-devops': 'Azure Boards',
@@ -77,7 +82,7 @@ function Step({ index, title, state, done, heading, summary, children }: {
 
 export function ProviderConnection({ provider, language, active, hasCapture, onRead, onConnected, onRefresher, onAttention, onDisconnect, onExpiredAway }: {
   provider: Provider; language: Language; active: boolean; hasCapture: boolean;
-  onRead: (snapshot: SourceSnapshotV1, paginationLimited: boolean, account: string | null, scope: object) => void;
+  onRead: (snapshot: SourceSnapshotV1, limits: CaptureLimits, account: string | null, scope: object) => void;
   onConnected?: (expiresAt?: string) => void;
   /** Hands the owner a way to read a capture's scope again while this assistant is out of view. */
   onRefresher?: (refresh?: (scope: object) => void) => void;
@@ -108,6 +113,8 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const [fields, setFields] = useState<Listing>();
   const [items, setItems] = useState<Listing>();
   const [selected, setSelected] = useState<string[]>([]);
+  /** Items asked for beyond the limit of one read, and so not added. */
+  const [cut, setCut] = useState(0);
   const [filter, setFilter] = useState('');
   const [manual, setManual] = useState('');
   const [soon, setSoon] = useState(false);
@@ -310,23 +317,40 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     if (phase || !current.current) return;
     const { connectionId, account } = current.current;
     void run('reading', async stale => {
-      const result = await api<{ connectionId: string; snapshot: SourceSnapshotV1; paginationLimited: boolean }>('lifecycle/read', { connectionId, scope });
+      const result = await api<{ connectionId: string; snapshot: SourceSnapshotV1 } & CaptureLimits>('lifecycle/read', { connectionId, scope });
       if (stale() || result.connectionId !== connectionId) return;
       if (result.snapshot.items.length === 0) { setNotice('lifecycle.connection.empty'); if (!active) onAttention?.(); }
-      else onRead(result.snapshot, result.paginationLimited, account, scope);
+      else {
+        const { paginationLimited, fieldLimited, cardLimit, sizeLimit } = result;
+        const requested = 'ids' in scope && Array.isArray(scope.ids) ? scope.ids.length : undefined;
+        onRead(result.snapshot, { paginationLimited, fieldLimited, cardLimit, sizeLimit, requested }, account, scope);
+      }
     });
   }
 
   refresh.current = read;
 
+  // The notice stays while the selection is full: with room again, or another scope, it no longer applies.
+  useEffect(() => { if (selected.length < LIFECYCLE_ITEM_LIMIT) setCut(0); }, [selected]);
+
+  /** Adds what one read can hold, says how much it leaves out, and returns it. */
+  function add(ids: string[]) {
+    const all = [...new Set([...selected, ...ids])];
+    const left = all.slice(LIFECYCLE_ITEM_LIMIT);
+    setSelected(all.slice(0, LIFECYCLE_ITEM_LIMIT));
+    setCut(left.length);
+    return left;
+  }
+
   function toggle(itemId: string, on: boolean) {
-    setSelected(list => on ? (list.includes(itemId) ? list : [...list, itemId]) : list.filter(entry => entry !== itemId));
+    if (on) add([itemId]);
+    else setSelected(list => list.filter(entry => entry !== itemId));
   }
 
   function addManual() {
     const added = manual.split(/[\s,;]+/).map(entry => entry.trim()).filter(Boolean);
-    setSelected(list => [...new Set([...list, ...added])].slice(0, 500));
-    setManual('');
+    // What does not fit stays in the field, so it is not lost.
+    setManual(add(added).join(', '));
   }
 
   const busy = Boolean(phase);
@@ -348,7 +372,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const described = (field: string, hint?: string) => [invalid === field && id + '-' + field + '-error', hint].filter(Boolean).join(' ') || undefined;
 
   return <section className="provider-connection" ref={section}>
-    {notice && <p role="alert" className="refusal">{t(language, notice)}</p>}
+    {notice && <div className="with-hint"><p role="alert" className="refusal">{t(language, notice)}</p><LimitHint language={language} message={notice}/></div>}
     <ol className="connect-steps" role="list" aria-label={t(language, 'lifecycle.connection.steps')}>
       <Step index={1} title={t(language, 'lifecycle.connection.stepCredential')} done={done} heading={credentialHeading}
         state={connection ? 'done' : 'current'}
@@ -431,8 +455,10 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
               options={fields.options.map(option => ({ value: option.id, label: option.name + ' · ' + option.id +
                 (option.suggested ? ' · ' + t(language, 'lifecycle.connection.suggested') : '') }))}
               value={criteriaField} onChange={setCriteriaField}/>)}
-          {(connection.projects.limited || areas?.limited || fields?.limited) && <p className="fine">{t(language, 'lifecycle.connection.scopeLimited')}</p>}
-          {github && <p className="fine">{t(language, 'lifecycle.connection.allCards')}</p>}
+          {(connection.projects.limited || areas?.limited || fields?.limited) && <p className="fine">{t(language, 'lifecycle.connection.scopeLimited')}
+            {github ? <Hint language={language} title={explain(language, PROJECTS_HINT).title}>{explain(language, PROJECTS_HINT).why}</Hint>
+              : <LimitHint language={language} message="lifecycle.connection.scopeLimited"/>}</p>}
+          {github && <p className="fine">{limitText(language, 'lifecycle.connection.allCards')}<LimitHint language={language} message="lifecycle.connection.allCards"/></p>}
           {incomplete && <p><button type="button" onClick={reload}>{t(language, 'lifecycle.connection.retry')}</button></p>}
         </fieldset>}
       </Step>
@@ -444,7 +470,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
             <div className="item-picker-bar">
               <input type="search" value={filter} onChange={event => setFilter(event.target.value)}
                 aria-label={t(language, 'lifecycle.connection.filterItems')} placeholder={t(language, 'lifecycle.connection.filterItems')}/>
-              <button type="button" onClick={() => setSelected(list => [...new Set([...list, ...shown.filter(option => !option.disabled).map(option => option.id)])].slice(0, 500))}>
+              <button type="button" onClick={() => add(shown.filter(option => !option.disabled).map(option => option.id))}>
                 {t(language, 'lifecycle.connection.selectAll')}</button>
               <button type="button" disabled={!selected.length} onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button>
               <span className="item-count" role="status">{t(language, 'lifecycle.connection.selected', { count: selected.length })}</span>
@@ -460,16 +486,18 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
               </label></li>)}
             </ul>
           </>}
-          {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited')}</p>}
+          {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited')}<LimitHint language={language} message="lifecycle.connection.listLimited"/></p>}
         </fieldset>}
         {/* Also when the list could not be loaded: a person may know what to read. */}
         {connection && scopeDone && <fieldset disabled={busy}>
+          <div className="with-hint"><p role="status" className="selection-cut">{cut > 0 && limitText(language, 'lifecycle.connection.cut', { count: cut })}</p>
+            {cut > 0 && <LimitHint language={language} message="lifecycle.connection.cut"/>}</div>
           {incomplete && <p className="fine"><span role="status">{t(language, 'lifecycle.connection.selected', { count: selected.length })}{selected.length > 0 && ': ' + selected.join(', ')}</span>{' '}
             <button type="button" disabled={!selected.length} onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button></p>}
           <details className="manual-ids">
             <summary>{t(language, 'lifecycle.connection.manualIds')}</summary>
             <div><label>{t(language, 'lifecycle.connection.ids')}
-              <input value={manual} maxLength={4000} autoCapitalize="off" spellCheck={false} onChange={event => setManual(event.target.value)}
+              <input value={manual} maxLength={40000} autoCapitalize="off" spellCheck={false} onChange={event => setManual(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addManual(); } }}/></label>
               <button type="button" disabled={!manual.trim()} onClick={addManual}>{t(language, 'lifecycle.connection.add')}</button></div>
           </details>

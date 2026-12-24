@@ -15,8 +15,8 @@ import { PlanningScopeError } from '../src/core/planning.js';
 test('an interface error is kept as its key and rendered in the language of each render', () => {
   const message = errorMessage(new InterfaceError('ui.source.notMarkdown'));
   assert.deepEqual(message, { key: 'ui.source.notMarkdown', params: undefined });
-  assert.equal(errorText('en', message), t('en', 'ui.source.notMarkdown'));
-  assert.equal(errorText('es', message), t('es', 'ui.source.notMarkdown'));
+  assert.equal(errorText('en', message), t('en', 'ui.source.notMarkdown', { size: 1 }));
+  assert.equal(errorText('es', message), t('es', 'ui.source.notMarkdown', { size: 1 }));
   assert.notEqual(errorText('es', message), errorText('en', message));
 });
 

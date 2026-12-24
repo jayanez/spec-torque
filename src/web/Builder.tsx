@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { t, type MessageKey } from '../core/i18n.js';
 import type { Artifact, ArtifactSet, BuilderAnswers, Language } from '../core/types.js';
 import { errorMessage, errorText, type ErrorMessage } from './errors.js';
+import { LimitHint } from './LimitHint.js';
 
 function emptyAnswers(language: Language): BuilderAnswers {
   return { name: '', purpose: '', actors: '', behavior: '', success: '', exclusions: '', dependencies: '', failures: '', privacy: '', questions: '', language };
@@ -64,7 +65,7 @@ export function Builder({ language, active, feature, onCreate, onDraftChange }: 
             {index === 0 && feature !== null && <label className="check"><input type="checkbox" checked={against !== null} onChange={e => setAgainstFeature(e.target.checked ? feature : null)}/> {t(language, 'ui.builder.against', { feature })}</label>}
             {fields[index].map(([key, label, placeholder]) => <label className="field" key={key}><span>{t(language, label)}</span>{key === 'name' ? <input value={form[key] as string} placeholder={t(language, placeholder)} maxLength={120} onChange={e => changeField(key, e.target.value)}/> : <textarea value={form[key] as string} placeholder={t(language, placeholder)} rows={key === 'behavior' ? 8 : 3} maxLength={20000} onChange={e => changeField(key, e.target.value)}/>}</label>)}
             {index === 3 && /api|service|servicio|network|red\b/i.test(form.behavior + form.purpose) && <p className="callout">{t(language, 'ui.builder.timeoutHint')}</p>}
-            {error && <p role="alert" className="error">{errorText(language, error)}</p>}
+            {error && <div className="with-hint"><p role="alert" className="error">{errorText(language, error)}</p><LimitHint language={language} message={error}/></div>}
             <div className="actions">{index > 0 && <button onClick={() => setStep(index - 1)}>{t(language, 'ui.builder.back')}</button>}{index < 3 ? <button className="primary" onClick={() => setStep(index + 1)}>{t(language, 'ui.builder.continue')}</button> : <button className="primary" onClick={create}>{t(language, 'ui.builder.create')}</button>}</div>
           </>}
         </div>

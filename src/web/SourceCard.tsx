@@ -30,8 +30,22 @@ export function SourceCard({ language, source, name, status, facts, disabled, on
       <span className={'source-status ' + tones[status]}>{t(language, `ui.source.status.${status}`)}</span></header>
     <ul>{facts.filter(fact => !!fact).map(fact => <li key={fact.icon}><Icon path={FACT_ICONS[fact.icon]} size={14}/><span>{fact.text}</span></li>)}</ul>
     <div className="source-card-actions">
-      <button type="button" disabled={disabled} aria-label={t(language, 'lifecycle.connection.changeSource')} onClick={onChange}>{t(language, 'ui.source.change')}</button>
+      <button type="button" disabled={disabled} aria-label={t(language, 'lifecycle.connection.changeSource')} onClick={onChange}><ActionIcon name="switch"/>{t(language, 'ui.source.change')}</button>
       {children}
     </div>
   </section>;
+}
+
+const ICON_PATHS = {
+  switch: 'M2 5h12m-3-3 3 3-3 3M14 11H2m3-3-3 3 3 3',
+  folder: 'M2 5h4l1-2h3l1 2h3v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z',
+  file: 'M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M6 9h4m-4 2h4',
+  // Circular arrow: read the local workspace again.
+  reload: 'M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3',
+};
+
+/** Decorative icon for a source action; the button text stays the accessible name. */
+/** A button glyph in a 16 × 16 box. */
+export function ActionIcon({ name }: { name: keyof typeof ICON_PATHS }) {
+  return <svg className="action-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={ICON_PATHS[name]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }

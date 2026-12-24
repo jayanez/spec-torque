@@ -709,6 +709,18 @@ test('the language toggle names the other language in the current one', async ({
   }
 });
 
+test('a repository without specifications names its folder and explains each way to start', async ({ page, workspace }) => {
+  await page.goto(workspace.url);
+  const panel = page.locator('.empty-repository');
+  await expect(panel.locator('.empty-folder')).toHaveText(/^Open folder: \S+/);
+  await expect(panel.getByRole('button', { name: 'New specification', exact: true })).toHaveAccessibleDescription('Answer a few questions and get a first draft.');
+  await expect(panel.getByRole('button', { name: 'Open an example', exact: true })).toHaveAccessibleDescription('See a finished review before you use your own documents.');
+  await expect(panel.locator('button .source-tile svg')).toHaveCount(3);
+  expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(panel).toBeHidden();
+});
+
 test('an error banner follows a language switch, and server text stays verbatim', async ({ page, workspace }) => {
   await page.goto(workspace.url);
   await expect(page.getByRole('heading', { name: 'This repository has no specifications yet' })).toBeVisible();
@@ -1847,6 +1859,13 @@ for (const es of [false, true]) {
   });
 }
 
+/** A narrow window shows the list or the detail of a capture, one at a time. */
+async function openCapturePane(page: Page, pane: 'summary' | 'list') {
+  const [shown, way] = pane === 'summary' ? ['.reading-summary', '.capture-summary-row'] : ['.capture-list', '.capture-steps button'];
+  if (!await page.locator(shown).isVisible()) await page.locator(way).first().click();
+  await expect(page.locator(shown)).toBeVisible();
+}
+
 test('Lifecycle snapshot cites original fields locally and preserves an unknown dependency', async ({ page, workspace }) => {
   await page.goto(workspace.url + '/?lang=es');
   await page.waitForLoadState('networkidle');
@@ -1856,18 +1875,21 @@ test('Lifecycle snapshot cites original fields locally and preserves an unknown 
   const panel = page.locator('.lifecycle-snapshot');
   await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/jira-cloud-es.json');
   const capture = page.locator('.capture-workspace');
-  await expect(capture.getByRole('status')).toHaveText('Snapshot cargado');
+  await expect(capture.getByRole('status').first()).toHaveText('Snapshot cargado');
+  await openCapturePane(page, 'summary');
   const evidence = capture.locator('.capture-raw pre');
   await expect(evidence).toBeHidden();
   await capture.getByText('Evidencia como texto').click();
   await expect(evidence).toBeVisible();
   await expect(evidence).toContainText('cobertura parcial');
   await expect(evidence).not.toContainText('60 minutos');
-  await capture.locator('.capture-items').getByTitle('10042', { exact: true }).click();
+  await openCapturePane(page, 'list');
+  await capture.getByRole('option', { name: /BOOK-42/ }).click();
   await expect(evidence).toContainText('customfield_10032');
   await expect(evidence).toContainText('NO DEBE cobrar');
   await expect(capture.locator('.capture-fields')).toContainText('NO DEBE cobrar');
-  await capture.locator('.capture-items').getByTitle('10093', { exact: true }).click();
+  await openCapturePane(page, 'list');
+  await capture.getByRole('option', { name: /#10093/ }).click();
   await expect(evidence).toContainText('desconocida');
   await expect(evidence).not.toContainText('NO DEBE cobrar');
   await expect(capture.locator('.capture-item')).not.toContainText('NO DEBE cobrar');
@@ -1912,7 +1934,8 @@ test('Lifecycle guides the three CLI captures offline and escapes shell argument
   await panel.getByRole('button', { name: 'Preparar comando' }).click();
   await expect(command).toHaveValue(/lifecycle-read github-projects --tenant='booking-lab' --project='7' --language es/);
   await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/github-projects-es.json');
-  await expect(page.locator('.capture-workspace').getByRole('status')).toHaveText('Snapshot cargado');
+  await expect(page.locator('.capture-workspace').getByRole('status').first()).toHaveText('Snapshot cargado');
+  await openCapturePane(page, 'summary');
   await expect(page.locator('.capture-raw pre')).toContainText('cobertura parcial');
   expect(requests).toEqual([]);
 });
@@ -1931,4 +1954,26 @@ test('Lifecycle guide validates personal Project numbers and prepares an English
   await panel.getByLabel('Personal Project number').fill('7');
   await panel.getByRole('button', { name: 'Prepare command' }).click();
   await expect(panel.getByLabel('Terminal command')).toHaveValue(/set -C; .*--language en > github-projects-capture.json/);
+});
+
+test('a limit named in the page banner is explained beside the alert, in the language of the view', async ({ page, workspace }) => {
+  await page.goto(workspace.url + '/?lang=es');
+  await expect(page.locator('.empty-repository')).toBeVisible();
+  await page.route('**/api/github', route => route.fulfill({ status: 400, json: { error: 'More than 100 candidate files.', reason: 'github-files' } }));
+  await chooseWorkbenchSource(page, 'public-github');
+  await page.getByPlaceholder('owner/repo').fill('owner/repo');
+  await page.getByPlaceholder('owner/repo').press('Enter');
+  const banner = page.locator('.notice.error');
+  await expect(banner.getByRole('alert')).toContainText('más de 100 documentos de specs');
+  await expect(banner.getByRole('alert').getByRole('button')).toHaveCount(1);
+  await banner.locator('.hint-trigger').click();
+  await expect(banner.locator('.hint-card')).toContainText('Cada documento es una petición');
+  await page.keyboard.press('Escape');
+  await expect(banner.locator('.hint-card')).toBeHidden();
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(banner.getByRole('alert')).toContainText('more than 100 specification documents');
+  expect((await new AxeBuilder({ page }).include('.notice').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+
+  await page.locator('.main-tabs').getByRole('button', { name: 'History', exact: true }).click();
+  await expect(page.locator('main.single:visible')).toContainText('the last 20 analyses');
 });

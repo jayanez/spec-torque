@@ -90,7 +90,7 @@
       "unsupportedType": "Este tipo de elemento no se lee.",
       "manualIds": "Añadir IDs a mano",
       "add": "Añadir",
-      "allCards": "Se lee el Project completo, hasta 500 tarjetas.",
+      "allCards": "Se lee el Project completo, hasta {{cards}} tarjetas o {{size}} MB.",
       "account": "Cuenta",
       "items": "Elementos",
       "fieldTenant": "No hay organización ni sitio con este nombre. Usa el nombre o pega su URL.",
@@ -102,10 +102,6 @@
       "provider": "Proveedor",
       "capturedAt": "Capturado",
       "revision": "Revisión",
-      "coverage": "Cobertura",
-      "coverageComplete": "Se observaron todos los elementos y campos seleccionados.",
-      "coveragePartial": "Algunos elementos, campos o enlaces no eran visibles para esta credencial. Quedan marcados, nunca rellenados.",
-      "coverageUnknown": "No se pudo observar nada en este ámbito.",
       "fields": "Campos",
       "rawEvidence": "Evidencia como texto",
       "dependsOn": "Depende de",
@@ -137,7 +133,10 @@
       "refused": "El proveedor rechazó esta petición. Comprueba los permisos del token para este proyecto.",
       "expiresSoon": "La sesión termina en menos de dos minutos. Tus elecciones se conservan.",
       "scopeLimited": "Aquí no se muestra todo lo que tiene el proveedor.",
-      "rejected": "El proveedor ya no acepta esta credencial. Vuelve a conectar; tus elecciones se conservan."
+      "rejected": "El proveedor ya no acepta esta credencial. Vuelve a conectar; tus elecciones se conservan.",
+      "cut_one": "{{count}} elemento no se ha añadido: una lectura admite {{items}} como máximo.",
+      "cut_other": "{{count}} elementos no se han añadido: una lectura admite {{items}} como máximo.",
+      "tooManyIds": "Escribe {{items}} IDs como máximo."
     },
     "review-heading": "Revisión de redacción de los campos asociados",
     "field-reviewed": "texto revisado",
@@ -167,7 +166,6 @@
     "heading": "Inspeccionar un snapshot de Lifecycle",
     "localImport": "El archivo seleccionado se lee en esta sesión del navegador.",
     "file": "Archivo de snapshot",
-    "summary": "Resumen del ámbito",
     "clear": "Quitar snapshot",
     "loaded": "Snapshot cargado",
     "snapshot": "Snapshot de Lifecycle para el proyecto {{project}} de {{provider}} · {{origin}}",
@@ -185,7 +183,116 @@
     "snapshot-invalid": "El archivo no es un snapshot de Lifecycle válido.",
     "snapshot-unreadable": "No se pudo leer el snapshot como archivo regular.",
     "item-unknown": "El elemento seleccionado queda fuera del ámbito del snapshot.",
-    "snapshot-usage": "Indica un archivo de snapshot local y, si procede, un ID exacto con --item."
+    "snapshot-usage": "Indica un archivo de snapshot local y, si procede, un ID exacto con --item.",
+    "reading": {
+      "search": "Buscar en todo el contenido",
+      "filters": "Filtros",
+      "shown": "{{shown}} de {{count}}",
+      "clear": "Quitar filtros",
+      "summary": "Resumen",
+      "summaryHint": "Qué se leyó y qué falta",
+      "browse": "Recorrer los elementos",
+      "list": "Lista",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "hiddenCard": "Tarjeta sin acceso",
+      "foundIn": "Coincide en: {{field}}",
+      "fieldTitle": "Título",
+      "partOf": "Parte de",
+      "technical": "Datos técnicos",
+      "missing": "Qué falta",
+      "review": "Para revisar",
+      "rawTerms": "Este texto usa los términos del archivo: «observado» es leído, «ausente» es vacío, «desconocida» es no recibido y «parcial» es que falta algún dato.",
+      "type": {
+        "issue": "Issue",
+        "draft": "Borrador",
+        "pullRequest": "Pull request"
+      },
+      "chip": {
+        "content": "Incompletos",
+        "hidden": "Sin acceso",
+        "unread": "No leídos",
+        "blank": "Vacíos"
+      },
+      "filter": {
+        "content": "Contenido no leído",
+        "hidden": "Sin acceso",
+        "unread": "No leídos",
+        "blank": "Sin descripción o criterios"
+      },
+      "mark": {
+        "content": "Incompleto",
+        "hidden": "Sin acceso",
+        "unread": "No leído"
+      },
+      "field": {
+        "observed": "Leído",
+        "absent": "Vacío",
+        "unknown": "No recibido",
+        "unsupported": "No compatible"
+      },
+      "status": {
+        "complete": "Lectura completa",
+        "content": "Contenido leído",
+        "incomplete": "Lectura incompleta",
+        "none": "Nada leído"
+      },
+      "headline": {
+        "items_one": "{{count}} elemento en esta lectura",
+        "items_other": "{{count}} elementos en esta lectura",
+        "cards": "{{count}} de {{total}} tarjetas en esta lectura",
+        "selected": "{{count}} de {{total}} seleccionados en esta lectura"
+      },
+      "itemHidden": "El proveedor no entregó el contenido de esta tarjeta.",
+      "itemMissing": "Sin leer: {{fields}}.",
+      "itemExtra": "Su texto está leído. No incluye todos sus datos adicionales.",
+      "itemBlank": "En el origen, la descripción o los criterios están vacíos.",
+      "gap": {
+        "size_one": "{{count}} no cabe en {{size}} MB",
+        "size_other": "{{count}} no caben en {{size}} MB",
+        "cards_one": "{{count}} supera el máximo de {{limit}} tarjetas",
+        "cards_other": "{{count}} superan el máximo de {{limit}} tarjetas",
+        "returned_one": "{{count}} seleccionado no llegó",
+        "returned_other": "{{count}} seleccionados no llegaron",
+        "hidden_one": "{{count}} tarjeta sin acceso",
+        "hidden_other": "{{count}} tarjetas sin acceso",
+        "content_one": "{{count}} con contenido no leído",
+        "content_other": "{{count}} con contenido no leído",
+        "unread_one": "{{count}} elemento no leído",
+        "unread_other": "{{count}} elementos no leídos",
+        "fields": "Campos de las tarjetas con más datos",
+        "other": "La fuente no devolvió todo",
+        "extra_one": "Datos adicionales de {{count}} elemento",
+        "extra_other": "Datos adicionales de {{count}} elementos",
+        "blank_one": "{{count}} sin descripción o criterios",
+        "blank_other": "{{count}} sin descripción o criterios"
+      },
+      "title": {
+        "size": "Límite de {{size}} MB por lectura",
+        "cards": "Máximo de {{limit}} tarjetas",
+        "fields": "Campos por tarjeta",
+        "returned": "Seleccionados que no llegaron",
+        "extra": "Datos adicionales no incluidos",
+        "fieldStates": "Qué significa cada etiqueta"
+      },
+      "why": {
+        "complete": "Se leyeron todos los elementos y campos de este ámbito.",
+        "content": "El texto de todos los elementos de la lista está leído. Faltan otros datos del proveedor, y la lectura no registra cuáles.",
+        "incomplete": "Faltan elementos o parte de su contenido. El resumen indica qué falta. SpecTorque nunca rellena lo que no pudo leer.",
+        "none": "No se pudo leer nada de este ámbito.",
+        "sizeProject": "Una lectura guarda como máximo {{size}} MB. Se incluyen las primeras tarjetas del Project que caben. Para leer las demás, divide el Project o archiva las que no necesites.",
+        "sizeSelection": "Una lectura guarda como máximo {{size}} MB. Selecciona menos elementos y lee los demás aparte.",
+        "cards": "Se leen como máximo {{limit}} tarjetas de cada Project, en su orden. Para leer las demás, divide el Project.",
+        "fields": "De cada tarjeta se lee un máximo de campos del Project. Alguna tiene más. La lectura no registra cuál.",
+        "returned": "El proveedor no los devolvió, están fuera del ámbito elegido o su tipo no es compatible. Comprueba sus IDs y tus permisos.",
+        "hidden": "El proveedor no entregó su contenido. Suele ocurrir cuando el token no tiene permiso para ver el repositorio de la tarjeta.",
+        "missing": "Algún campo no llegó del proveedor, supera el tamaño admitido o tiene un formato que no se puede leer. Cada elemento indica cuál.",
+        "other": "Algunos elementos o datos no estaban disponibles. La lectura no registra cuáles.",
+        "extra": "Su texto está leído. El proveedor guarda además otros datos, como etiquetas, hitos o jerarquía, que la lectura no incluye del todo.",
+        "blank": "El campo existe en el origen, pero está vacío. No es un fallo de lectura.",
+        "fieldStates": "Leído: el texto original está guardado aquí. Vacío: en el origen no hay texto. No recibido: el proveedor no lo envió. No compatible: es demasiado largo o su formato no se puede leer."
+      }
+    }
   },
   "ui": {
     "common": {
@@ -261,11 +368,18 @@
       "saved": "Documentos guardados.",
       "proposalRejected": "Propuesta rechazada.",
       "historyTitle": "Evolución del análisis",
-      "historyIntro": "Historial de esta sesión. Las comparaciones usan la misma rúbrica; un cambio de puntuación no demuestra una mejora del software.",
+      "historyIntro": "Historial de esta sesión: los últimos {{reports}} análisis. Las comparaciones usan la misma rúbrica; un cambio de puntuación no demuestra una mejora del software.",
       "historyChanged": "Cambiado en esta rama",
       "export": "Exportar",
       "heading": "Entiende dónde tendrá que adivinar tu agente",
       "newSpec": "Nueva spec",
+      "start": {
+        "none": "SpecTorque ha leído esta carpeta y no ha encontrado documentos de specs. Elige cómo empezar.",
+        "folder": "Carpeta abierta:",
+        "new": "Responde a unas preguntas y obtén un primer borrador.",
+        "import": "Revisa archivos Markdown de este ordenador.",
+        "example": "Mira una revisión terminada antes de usar tus documentos."
+      },
       "artifactSet": "Conjunto de documentos",
       "overview": "Resumen de la evaluación",
       "epicAssessment": "Evaluación EPIC",
@@ -431,7 +545,7 @@
     "archive": {
       "unsafePath": "La ruta de un documento no es segura para exportarla.",
       "duplicatePath": "Dos documentos tendrían la misma ruta en un sistema de archivos portátil.",
-      "tooLarge": "Los documentos superan los 20 MB. Exporta una funcionalidad cada vez."
+      "tooLarge": "Los documentos superan los {{size}} MB. Exporta una funcionalidad cada vez."
     },
     "scope": {
       "git": "Git no pudo completar esta operación en este proyecto. Detalle: {{detail}}",
@@ -444,17 +558,17 @@
       "path": "La ruta pedida no contiene documentos analizados. Detalle: {{detail}}"
     },
     "source": {
-      "tooManyFiles": "Importa como máximo 500 archivos Markdown.",
-      "notMarkdown": "Usa archivos Markdown de menos de 1 MB.",
+      "tooManyFiles": "Importa como máximo {{files}} archivos Markdown.",
+      "notMarkdown": "Usa archivos Markdown de menos de {{size}} MB.",
       "onlyTemplates": "Solo se seleccionaron plantillas. Las plantillas de Spec Kit y Spec Kitty no se analizan.",
       "duplicateNames": "Nombres de archivo duplicados: importa una carpeta de funcionalidad cada vez.",
       "reviewOne": "Selecciona un conjunto por funcionalidad.",
       "importFolder": "Importar carpeta del proyecto",
       "noFolderDocuments": "La carpeta no contiene archivos de especificación ni de planificación reconocidos.",
-      "folderTooManyEntries": "Selecciona una carpeta con un máximo de 25.000 archivos, incluidos los que se ignoran.",
-      "folderTooManyDocuments": "Selecciona una carpeta con un máximo de 500 archivos de especificación y planificación reconocidos.",
-      "folderFileTooLarge": "Cada archivo de especificación o planificación puede ocupar como máximo 1 MB.",
-      "folderTooLarge": "Los archivos de especificación y planificación seleccionados superan los 16 MB. Elige una carpeta más pequeña.",
+      "folderTooManyEntries": "Selecciona una carpeta con un máximo de {{entries}} archivos, incluidos los que se ignoran.",
+      "folderTooManyDocuments": "Selecciona una carpeta con un máximo de {{files}} archivos de especificación y planificación reconocidos.",
+      "folderFileTooLarge": "Cada archivo de especificación o planificación puede ocupar como máximo {{size}} MB.",
+      "folderTooLarge": "Los archivos de especificación y planificación seleccionados superan los {{total}} MB. Elige una carpeta más pequeña.",
       "loadInterrupted": "El banco de trabajo cambió mientras se cargaban los documentos. Vuelve a intentarlo cuando termines de editar.",
       "import": "Importar archivos",
       "importMenu": "Importar",
@@ -493,8 +607,8 @@
       "anotherExample": "Otro ejemplo",
       "refresh": "Actualizar",
       "capturedOn": "Capturado {{at}}",
-      "itemsCoverage_one": "{{count}} elemento · {{coverage}}",
-      "itemsCoverage_other": "{{count}} elementos · {{coverage}}",
+      "items_one": "{{count}} elemento",
+      "items_other": "{{count}} elementos",
       "sessionExpired": "Sesión terminada",
       "reconnect": "Reconectar",
       "importedSnapshot": "Snapshot importado",
@@ -528,12 +642,74 @@
       "error": {
         "unknownPractice": "Esa práctica no está en el catálogo.",
         "noEvidence": "Selecciona al menos una línea que revisaste.",
-        "tooMuchEvidence": "Selecciona como máximo 20 líneas.",
+        "tooMuchEvidence": "Selecciona como máximo {{lines}} líneas.",
         "missingLine": "Una línea citada ya no existe. Recarga el proyecto.",
-        "noReviewer": "Escribe un nombre de hasta 100 caracteres, en una sola línea."
+        "noReviewer": "Escribe un nombre de hasta {{characters}} caracteres, en una sola línea."
       },
       "confirmedTag": "confirmada",
       "staleTag": "obsoleta"
+    },
+    "hint": {
+      "about": "Más información: {{title}}"
+    },
+    "limit": {
+      "refused": {
+        "workspaceFiles": "Esta carpeta tiene demasiados archivos para listarlos. Inicia SpecTorque en un repositorio git o en una carpeta más pequeña.",
+        "documentSize": "El documento supera {{size}} MB. Divídelo y vuelve a intentarlo.",
+        "analysis": "Hay más de {{files}} documentos, o alguno supera {{size}} MB. Reduce la selección.",
+        "replacement": "El texto propuesto supera los {{characters}} caracteres. Acórtalo.",
+        "requestSize": "Los documentos superan los {{size}} MB en una sola operación. Abre una funcionalidad cada vez.",
+        "githubFiles": "El repositorio tiene más de {{files}} documentos de specs. Pega la URL de la carpeta de una funcionalidad.",
+        "githubSize": "Un documento del repositorio supera {{size}} MB. Pega la URL de una carpeta que no lo contenga.",
+        "githubTree": "El repositorio es demasiado grande para que GitHub lo liste entero. Importa una carpeta local.",
+        "githubRate": "GitHub no acepta más peticiones por ahora. Vuelve a intentarlo más tarde o importa archivos locales."
+      },
+      "title": {
+        "read": "Límites de una lectura",
+        "list": "Límite de esta lista",
+        "selection": "{{items}} elementos por lectura",
+        "requests": "Límite de peticiones",
+        "connections": "{{connections}} conexiones abiertas como máximo",
+        "documents": "{{files}} documentos a la vez",
+        "fileSize": "{{size}} MB por archivo",
+        "entries": "{{entries}} archivos como máximo",
+        "folderSize": "{{total}} MB por carpeta",
+        "depth": "{{depth}} niveles de carpetas",
+        "scope": "Límites de un alcance",
+        "archive": "{{size}} MB por exportación",
+        "lines": "{{lines}} líneas por confirmación",
+        "name": "{{characters}} caracteres como máximo",
+        "snapshot": "{{size}} MB por snapshot",
+        "request": "{{size}} MB por operación",
+        "repository": "Límite para repositorios públicos",
+        "history": "Últimos {{reports}} análisis"
+      },
+      "why": {
+        "allCards": "Las tarjetas se leen en el orden del Project hasta llegar a {{cards}} tarjetas o {{size}} MB. Si alguna no cabe, el resumen dice cuántas. Para leerlas, divide el Project o archiva las que no necesites.",
+        "projects": "A GitHub se le piden los {{projects}} Projects actualizados más recientemente, y los cerrados no se muestran. Para leer otro, prepara un comando con su número en Fuentes, en «Inspeccionar un snapshot de Lifecycle».",
+        "scopeList": "Cada lista muestra {{options}} entradas como máximo. También se omiten los nombres que SpecTorque no puede leer. Para leer otro ámbito, escríbelo y prepara un comando en Fuentes, en «Inspeccionar un snapshot de Lifecycle».",
+        "itemList": "La lista muestra {{options}} elementos como máximo, o menos si el proveedor omite alguno. Los demás también se pueden leer: añade sus IDs a mano, hasta {{items}} elementos en total.",
+        "selection": "Una captura contiene {{items}} elementos como máximo. Lee primero estos; después selecciona los demás y léelos en otra captura.",
+        "providerRequests": "Este límite lo pone el proveedor, y otras herramientas que usan la misma cuenta también pueden consumirlo. SpecTorque no reintenta por su cuenta.",
+        "connections": "Cada conexión guarda una credencial en memoria, así que este servidor local admite {{connections}}. Cada una se cierra a los {{minutes}} minutos. Las de otras pestañas también cuentan.",
+        "documents": "SpecTorque lee {{files}} documentos a la vez como máximo para que el análisis siga siendo rápido. Trabaja con una funcionalidad o con una carpeta más pequeña.",
+        "fileSize": "Un documento más largo no se recorta, porque un análisis parcial llevaría a error. Divídelo en varios archivos.",
+        "entries": "El navegador entrega todos los archivos de la carpeta, también los que no se leen, como las dependencias. Elige la carpeta que contiene las specs.",
+        "workspaceFiles": "Se listan {{entries}} archivos como máximo. En un repositorio git no cuentan los archivos ignorados, como las dependencias.",
+        "folderSize": "Es la suma de los archivos de especificación y planificación. Los demás archivos de la carpeta no cuentan.",
+        "scope": "Una lectura admite {{files}} documentos, y la planificación, {{total}} MB. El detalle del mensaje indica qué límite se ha alcanzado.",
+        "depth": "No se leen carpetas anidadas a más de {{depth}} niveles. Inicia SpecTorque en una carpeta más cercana a las specs.",
+        "archive": "El ZIP se crea en memoria, así que sus documentos pueden sumar {{size}} MB como máximo.",
+        "lines": "Una confirmación dice que una persona ha leído cada línea citada. Elige las que mejor la respaldan.",
+        "name": "El nombre se guarda con la confirmación en un archivo de texto y aparece en el informe, así que debe caber en una línea.",
+        "snapshot": "Las capturas que crea SpecTorque ya respetan {{size}} MB. Captura menos elementos e importa el archivo nuevo.",
+        "replacement": "Una propuesta cambia una línea del documento. Divide un texto más largo en varios requisitos.",
+        "request": "El Workbench envía los documentos abiertos al servidor local de este ordenador, {{size}} MB como máximo cada vez.",
+        "repositoryFiles": "Cada documento es una petición, y GitHub permite pocas sin token. Con la URL de una carpeta solo se lee su contenido.",
+        "repositoryTree": "GitHub ha devuelto una lista de archivos incompleta. SpecTorque no la analiza, porque podrían faltar documentos sin que se note.",
+        "repositoryRequests": "Los repositorios públicos se leen sin token, y GitHub limita esas peticiones por dirección de red. Los archivos locales no las consumen.",
+        "history": "Los informes están en la memoria de esta pestaña y se pierden al cerrarla. Exporta un informe para conservarlo."
+      }
     }
   },
   "dimension": {

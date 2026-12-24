@@ -6,6 +6,7 @@ import { api, connectLocal, download, downloadZip, WorkbenchUnavailableError } f
 import { errorText, InterfaceError, type ErrorMessage } from './errors.js';
 import { browserLanguage, LanguageToggle } from './LanguageToggle.js';
 import { handoffFailure, pasted } from './ScopedReview.js';
+import { LimitHint } from './LimitHint.js';
 
 export function ScopedExport() {
   const [source, setSource] = useState('');
@@ -48,6 +49,6 @@ export function ScopedExport() {
     </label>
     <button type="button" disabled={busy || !source.trim()} onClick={() => void exportSelection('json')}>{t(language, 'ui.scopedExport.json')}</button>{' '}
     <button type="button" disabled={busy || !source.trim()} onClick={() => void exportSelection('zip')}>{t(language, 'ui.scopedExport.zip')}</button>
-    <p role="status">{message && errorText(language, message)}</p>
+    <div className="with-hint"><p role="status">{message && errorText(language, message)}</p><LimitHint language={language} message={message}/></div>
   </main>;
 }

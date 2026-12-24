@@ -213,7 +213,7 @@ test('focus rings mark controls, not the heading of the open step', async ({ pag
   await tabTo(page, field(w.name), browserName);
   expect(await ring(field(w.name))).toBe(`solid 2px ${accent}`);
   await tabTo(page, button(w.next), browserName);
-  expect(await ring(button(w.next))).toBe('solid 3px rgb(173, 118, 31)');
+  expect(await ring(button(w.next))).toBe('solid 3px rgb(25, 109, 131)');
 });
 
 test('the summary of an answered step is cut to 160 characters', async ({ page, workspace: { url } }) => {

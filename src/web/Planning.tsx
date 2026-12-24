@@ -7,6 +7,7 @@ import { localSchema } from '../core/planning-openspec.js';
 import { PLANNING_VIEWS, type Artifact, type ArtifactSet, type Language, type PlanningSource as Source, type PlanningView as View, type StatusReportV1 } from '../core/types.js';
 import { api } from './api.js';
 import { errorMessage, errorText, type ErrorMessage } from './errors.js';
+import { LimitHint } from './LimitHint.js';
 
 // Literal keys, so the locale check can see them; the record type makes every view name its label and purpose.
 const VIEW_LABELS = {
@@ -128,7 +129,7 @@ export function Planning({
             ),
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <div className="with-hint"><p role="alert">{error}</p><LimitHint language={language} message={failure!.message}/></div>}
       {/* A short announcement; the report itself is not a live region, so it is never read out in full. */}
       <p className="sr-only" aria-live="polite">
         {busy ? t(language, 'ui.planning.loading')

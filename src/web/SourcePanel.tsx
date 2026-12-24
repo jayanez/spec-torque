@@ -10,9 +10,10 @@ import { api, ApiError } from './api.js';
 import { selectMarkdownFiles, selectProjectFolder } from './import-selection.js';
 import { sampleSet } from './samples.js';
 import { sourceName } from './SourcesPage.js';
-import { SourceCard, type SourceFact, type SourceStatus } from './SourceCard.js';
+import { ActionIcon, SourceCard, type SourceFact, type SourceStatus } from './SourceCard.js';
 import { FeatureCombobox } from './FeatureCombobox.js';
 import { PanelResizer, PanelToggle, type PanelLayout } from './Panels.js';
+import { LimitHint } from './LimitHint.js';
 const WHOLE_TREE = '*';
 // The changed set as a local scope; a NUL never occurs in a feature ID.
 export const CHANGED = '\0changed';
@@ -147,7 +148,7 @@ export function SourcePanel({ source, activeSource, displayName, sourcesOpen, co
       empty={t(language, 'ui.source.featureEmpty')} value={localScope === null ? WHOLE_TREE : localScope ?? ''}
       options={[...(fits ? [{ value: WHOLE_TREE, label: t(language, 'ui.common.allDocuments') }] : []), ...localInfo.features.map(f => ({ value: f.id, label: f.layout ? f.id : t(language, 'ui.source.otherFeature', { id: f.id }) }))]}
       onChange={value => void loadLocal(value === WHOLE_TREE ? null : value)}/>}
-    {picker && localScope === undefined && !fits && <p className="fine">{t(language, 'ui.source.tooManyDocuments', { total: localInfo.total, limit: READ_LIMIT })}</p>}
+    {picker && localScope === undefined && !fits && <p className="fine">{t(language, 'ui.source.tooManyDocuments', { total: localInfo.total, limit: READ_LIMIT })}<LimitHint language={language} message="ui.source.tooManyDocuments"/></p>}
   </>;
   const controls = source === 'repository' ? localControls : source === 'public-github' ? publicRepository
     : (source === 'files' || source === 'folder') ? importAction : source === 'draft' ? draftPanel
@@ -173,9 +174,9 @@ export function SourcePanel({ source, activeSource, displayName, sourcesOpen, co
     </div> : <SourceCard language={language} source={activeSource} name={sourceName(language, activeSource)} status={cardStatus[activeSource] ?? 'memory'}
       facts={cardFacts} disabled={pending} onChange={() => onChangeSource()}>
       {activeSource === 'repository' && !sourcesOpen && <button disabled={!local || pending} type="button" aria-label={t(language, 'ui.source.reload')} onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reloadShort')}</button>}
-      {activeSource === 'folder' && <button disabled={pending} type="button" onClick={() => folderInput.current?.click()}>{t(language, 'ui.source.reimport')}</button>}
-      {activeSource === 'files' && <button disabled={pending} type="button" onClick={() => input.current?.click()}>{t(language, 'ui.source.reimport')}</button>}
-      {activeSource === 'public-github' && loadedRepo && <button disabled={pending || busy || !local} type="button" onClick={() => void remote(loadedRepo)}>{t(language, 'ui.source.refresh')}</button>}
+      {activeSource === 'folder' && <button disabled={pending} type="button" onClick={() => folderInput.current?.click()}><ActionIcon name="folder"/>{t(language, 'ui.source.reimport')}</button>}
+      {activeSource === 'files' && <button disabled={pending} type="button" onClick={() => input.current?.click()}><ActionIcon name="file"/>{t(language, 'ui.source.reimport')}</button>}
+      {activeSource === 'public-github' && loadedRepo && <button disabled={pending || busy || !local} type="button" onClick={() => void remote(loadedRepo)}><ActionIcon name="reload"/>{t(language, 'ui.source.refresh')}</button>}
       {activeSource === 'examples' && <button disabled={pending} type="button" onClick={() => onChangeSource('examples')}>{t(language, 'ui.source.anotherExample')}</button>}
     </SourceCard>}
     {/* Only the content is disabled while an operation is pending; the panel can still collapse. */}
@@ -189,17 +190,4 @@ export function SourcePanel({ source, activeSource, displayName, sourcesOpen, co
     <p className="privacy-note">◉ {t(language, 'ui.source.privacy')}</p></fieldset>
     <PanelResizer side="left" panels={panels} language={language} panel={() => aside.current}/>
   </aside>;
-}
-
-const ICON_PATHS = {
-  switch: 'M2 5h12m-3-3 3 3-3 3M14 11H2m3-3-3 3 3 3',
-  folder: 'M2 5h4l1-2h3l1 2h3v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z',
-  file: 'M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M6 9h4m-4 2h4',
-  // Circular arrow: read the local workspace again.
-  reload: 'M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3',
-};
-
-/** Decorative icon for a source action; the button text stays the accessible name. */
-function ActionIcon({ name }: { name: keyof typeof ICON_PATHS }) {
-  return <svg className="action-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={ICON_PATHS[name]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }

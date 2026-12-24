@@ -1,8 +1,9 @@
 import { Planning } from './Planning.js';
 import { ProviderConnection, isProvider, type WorkbenchSource } from './ProviderConnection.js';
-import { SourcesPage, sourceName } from './SourcesPage.js';
+import { SourcesPage, sourceIcons, sourceName, StrokeIcon } from './SourcesPage.js';
 import type { SourceSnapshotV1 } from '../core/lifecycle.js';
 import { LifecycleSnapshot, SnapshotEvidence } from './LifecycleSnapshot.js';
+import type { CaptureLimits } from './capture-model.js';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { analyze, applyProposal, clarifyE12, markdownReport, presentation } from '../core.js';
 import { creditFor, type Confirmation, type Credit } from '../core/confirmation.js';
@@ -26,6 +27,9 @@ import { CHANGED, SourcePanel, type ImportKind } from './SourcePanel.js';
 import { ReviewPanel } from './ReviewPanel.js';
 import { textHeight } from './textarea.js';
 import { errorMessage, errorText, InterfaceError, type ErrorMessage } from './errors.js';
+import { LimitHint } from './LimitHint.js';
+import { limitText } from './limit-hints.js';
+import { HISTORY_LIMIT } from '../core/limits.js';
 
 // `demo` marks an unedited sample: kept as the baseline for a sample edit, but not listed in History.
 // `scope` is the feature narrowed in memory; `local` is the local scope the set was read with (see SourcePanel).
@@ -43,7 +47,7 @@ export function App() {
   // English unless the host that opened the workbench asked for its user's language (#166).
   const [source, setSource] = useState<WorkbenchSource>('repository');
   const [localSource, setLocalSource] = useState<WorkbenchSource>('examples');
-  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; paginationLimited: boolean; account: string | null; scope?: object; session?: string }>();
+  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; limits?: CaptureLimits; account: string | null; scope?: object; session?: string }>();
   const activeSource = capture?.source ?? localSource;
   const [session, setSession] = useState<{ source: WorkbenchSource; expiresAt: string }>();
   const connectedSource = session?.source;
@@ -172,7 +176,7 @@ export function App() {
     void analyze(scoped).then(report => {
       if (cancelled) return;
       setResult({ input: scoped, report });
-      setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(-19), { report, scope: feature, local, demo: sample && !artifactsDirty }]);
+      setHistory(h => h.at(-1)?.report.id === report.id ? h : [...h.slice(1 - HISTORY_LIMIT), { report, scope: feature, local, demo: sample && !artifactsDirty }]);
     }).catch(e => { if (!cancelled) fail(e); });
     return () => { cancelled = true; };
   }, [scoped, feature, sample, artifactsDirty, awaitingFeature, emptyRepository]);
@@ -194,9 +198,9 @@ export function App() {
     focusOnReturn.current = false;
     (capture ? captureHeading : reviewHeading).current?.focus();
   }, [tab, capture]);
-  function openCapture(snapshot: SourceSnapshotV1, paginationLimited = false, account: string | null = null, scope?: object) {
+  function openCapture(snapshot: SourceSnapshotV1, limits?: CaptureLimits, account: string | null = null, scope?: object) {
     // The connection that read it: a later connection of the same provider may be another account or organization.
-    setCapture({ snapshot, source, paginationLimited, account, scope, session: session?.source === source ? session.expiresAt : undefined });
+    setCapture({ snapshot, source, limits, account, scope, session: session?.source === source ? session.expiresAt : undefined });
     setError(undefined);
     returnToAnalysis();
   }
@@ -328,10 +332,10 @@ export function App() {
     <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={capture ? sourceName(language, activeSource) : displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{capture ? sourceName(language, activeSource) : displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
     <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['sources', 'lifecycle.connection.sources'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <Fragment key={id}><button disabled={pending && (id === 'build' || id === 'sources')} aria-describedby={id === 'sources' && connectedSource && !showSources ? 'open-connection' : undefined} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => { if (id === 'sources') openSources(); else if (id === 'analyze' && tab === 'sources') returnToAnalysis(); else setTab(id); }}>{t(language, key)}</button>
       {id === 'sources' && connectedSource && !showSources && <span className="source-badge" id="open-connection">{sourceName(language, connectedSource)} · {t(language, 'lifecycle.connection.connectedBadge')}</span>}</Fragment>)}<span className="version">{version}</span></nav>
-    {error && <div className="notice error" role="alert">{errorText(language, error)}<button onClick={() => setError(undefined)}>{t(language, 'ui.app.dismiss')}</button></div>}
+    {error && <div className="notice error"><LimitHint language={language} message={error}/><div role="alert">{errorText(language, error)}<button onClick={() => setError(undefined)}>{t(language, 'ui.app.dismiss')}</button></div></div>}
     <p className="sr-only" role="status">{status === 'lifecycle.connection.expired' ? t(language, status) : emptyRepository ? t(language, 'lifecycle.connection.emptyRepository') : assessment || awaitingFeature ? status && t(language, status) : !error && t(language, 'ui.app.analyzing')}</p>
     <main className="single" hidden={tab !== 'build'}><Builder language={language} active={tab === 'build'} feature={disk ? feature : null} onCreate={next => load(next, 'draft')} onDraftChange={setBuilderDirty}/></main>
-    {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{t(language, 'ui.app.historyIntro')}</p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
+    {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{limitText(language, 'ui.app.historyIntro')}<LimitHint language={language} message="ui.app.historyIntro"/></p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = historyScope(entry); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
     {(showSources || keepProvider) && <SourcesPage open={showSources} language={language} activeSource={activeSource} connectedSource={connectedSource} source={source}
       onSource={next => { setError(undefined); if (next !== source) setVisited(undefined); setSource(next); }}
       local={local} providersEnabled={local && canConnectProviders()} pending={pending}>
@@ -349,21 +353,16 @@ export function App() {
       {source === 'snapshot' && <LifecycleSnapshot language={language} onRead={snapshot => openCapture(snapshot)}/>}
       <div ref={setSourceActions}/>
     </SourcesPage>}
-    {tab === 'analyze' && capture && <SnapshotEvidence key={capture.snapshot.capturedAt} snapshot={capture.snapshot}
-      imported={capture.source === 'snapshot'} paginationLimited={capture.paginationLimited} account={capture.account} language={language} source={capture.source}
+    {tab === 'analyze' && capture && <SnapshotEvidence key={[capture.source, capture.snapshot.source.origin, capture.snapshot.source.projectId, capture.snapshot.scope].join('\n')} snapshot={capture.snapshot}
+      imported={capture.source === 'snapshot'} limits={capture.limits} account={capture.account} language={language} source={capture.source}
       expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
       onChangeSource={() => openSources()} onClose={() => { setCapture(undefined); returnToAnalysis(); }} headingRef={captureHeading}/>}
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} displayName={displayName} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 ref={reviewHeading} tabIndex={-1} className="panel-title">{t(language, emptyRepository ? 'lifecycle.connection.emptyRepository' : 'ui.app.heading')}</h1>{!emptyRepository && <button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button>}</div>
       {features.length > 1 && <label className="feature-select">{t(language, 'ui.app.artifactSet')} <select disabled={pending} value={feature ?? ''} onChange={e => changeFeature(e.target.value || null)}><option value="">{t(language, 'ui.common.allDocuments')}</option>{features.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
-      {emptyRepository && <div className="empty-repository">
-        <p>{displayName}</p>
-        <button onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button>
-        <button onClick={() => openSources('files')}>{t(language, 'ui.source.importMenu')}</button>
-        <button onClick={() => openSources('examples')}>{t(language, 'lifecycle.connection.openExample')}</button>
-      </div>}
+      {emptyRepository && <EmptyRepository language={language} folder={displayName} onBuild={() => setTab('build')} onSource={openSources}/>}
       {!emptyRepository && !awaitingFeature && <Planning language={language} disk={disk} set={scoped} extras={planningExtras} feature={feature ?? (localRead.current === CHANGED ? null : localRead.current)} changed={!feature && localRead.current === CHANGED} select={selectSource}/>}
-      {awaitingFeature && <p className="empty">{t(language, 'ui.app.chooseFeature')}</p>}
+      {awaitingFeature && <p className="empty">{t(language, 'ui.app.chooseFeature')}<LimitHint language={language} message="ui.app.chooseFeature"/></p>}
       {!emptyRepository && assessment && <><section className="overview" aria-label={t(language, 'ui.app.overview')}><div className="score"><span className="score-label">{t(language, 'ui.app.epicAssessment')}</span>{assessment.summary.score === null ? <div className="score-value incomplete">{incomplete}</div> : <div className="score-value">{hasConfirmations(credit) && credit.total !== null ? credit.total : assessment.summary.score}<span>/{assessment.summary.maximum}</span></div>}<span className="pill">{t(language, assessment.summary.score === null ? 'ui.app.partialAssessment' : 'ui.app.heuristicRubric')}</span><p>{t(language, 'ui.app.dimensionsAssessed', { assessed: assessment.summary.assessedDimensions })}</p>{hasConfirmations(credit) && assessment.summary.score !== null && <p>{t(language, 'ui.app.creditSplit', { automatic: assessment.summary.score.toFixed(1), confirmed: credit.confirmed.toFixed(1) })}</p>}{assessment.summary.score !== null && <p>{t(language, 'ui.app.reachable', { value: assessment.summary.reachable ?? '' })}</p>}<small>{t(language, 'ui.app.unknownsVisible')}</small></div><Radar assessment={assessment} language={language}/><div className="dimension-bars">{assessment.dimensions.map(d => { const share = messages.dimensionShare(d, credit); return <div key={d.id}><span><strong>{d.id}</strong> <span>{label(language, 'dimension', d.id)}</span></span><b>{d.score == null ? t(language, 'ui.app.unknown') : <>{share.score}<small>/3</small></>}</b><SegmentedTrack score={d.score} confirmed={share.confirmed} messages={messages}/></div>; })}<p className="bar-legend">{(hasConfirmations(credit) ? ['signal', 'verified', 'confirmed', 'missing'] as const : ['signal', 'verified', 'missing'] as const).map(part => <span key={part}><i className={part}/>{messages.segmentNames[part]}</span>)}</p></div></section>
       <div className="metrics-strip"><span><strong>{assessment.findings.length}</strong> {t(language, 'ui.app.findingsLabel', { count: assessment.findings.length })}</span><span><strong>{assessment.decisions.length}</strong> {t(language, 'ui.app.decisionMarkers', { count: assessment.decisions.length })}</span><span><strong>{assessment.traceability.length}</strong> {t(language, 'ui.app.references')}</span><span><strong>{assessment.summary.unknown}</strong> {t(language, 'ui.app.unassessed')}</span></div>
       <p className="method-note">{t(language, 'ui.app.methodNote')}</p>
@@ -375,6 +374,26 @@ export function App() {
     </main><aside ref={detailPanel} className={'detail-panel' + (panels.layout.right.collapsed ? ' collapsed' : '')}><div className="detail-content" ref={detailContent}><div className="panel-header"><h2 className="panel-title" ref={sourceHeading} tabIndex={-1}>{t(language, 'ui.common.sourceText')}</h2><span className="pill">{t(language, disk ? 'ui.common.workspace' : 'ui.app.inMemory')}</span><PanelToggle side="right" panels={panels} language={language} controls="source-panel-body"/></div><div className="panel-body" id="source-panel-body" hidden={panels.layout.right.collapsed}><section className="editor-panel"><p className="fine">{selected || t(language, 'ui.app.selectArtifact')}</p><textarea disabled={pending} readOnly={!artifact} ref={editor} aria-label={t(language, 'ui.app.editor')} spellCheck={false} value={artifact?.content ?? ''} onChange={e => edit(e.target.value)} rows={15}/><p className="fine">{t(language, 'ui.app.directEdits')}</p></section><fieldset disabled={pending} className="mutation-controls"><ReviewPanel key={reviewContext} active={tab === 'analyze'} onDraftChange={setProposalDirty} onReject={() => setStatus('ui.app.proposalRejected')} artifact={artifact} finding={selectedFinding} clarification={clarification} local={local} disk={disk} language={language} onApply={accept} onError={fail}/></fieldset></div></div><PanelResizer side="right" panels={panels} language={language} panel={() => detailPanel.current}/></aside></div>
     <footer>SpecTorque · Apache-2.0 <span>{t(language, 'ui.app.footer')}</span></footer>
   </div>;
+}
+
+/** What a repository without specifications offers: the folder that was read and three ways to start. */
+function EmptyRepository({ language, folder, onBuild, onSource }: { language: Language; folder: string; onBuild: () => void; onSource: (source: WorkbenchSource) => void }) {
+  const starts = [
+    { id: 'new', icon: sourceIcons.draft, name: t(language, 'ui.app.newSpec'), hint: t(language, 'ui.app.start.new'), open: onBuild },
+    { id: 'import', icon: sourceIcons.files, name: t(language, 'ui.source.importMenu'), hint: t(language, 'ui.app.start.import'), open: () => onSource('files') },
+    { id: 'example', icon: sourceIcons.examples, name: t(language, 'lifecycle.connection.openExample'), hint: t(language, 'ui.app.start.example'), open: () => onSource('examples') },
+  ];
+  return <section className="empty-repository">
+    <header><span className="source-emblem"><StrokeIcon path={sourceIcons.repository} size={24}/></span>
+      <div><p>{t(language, 'ui.app.start.none')}</p>
+        <p className="empty-folder">{t(language, 'ui.app.start.folder')} <strong>{folder}</strong></p></div></header>
+    <ul>{starts.map(start => <li key={start.id}>
+      <button type="button" aria-labelledby={`start-${start.id}`} aria-describedby={`start-${start.id}-hint`} onClick={start.open}>
+        <span className="source-tile"><StrokeIcon path={start.icon} size={19}/></span>
+        <span><strong id={`start-${start.id}`}>{start.name}</strong><small id={`start-${start.id}-hint`}>{start.hint}</small></span>
+        <StrokeIcon path="M9 5l7 7-7 7" size={16}/>
+      </button></li>)}</ul>
+  </section>;
 }
 
 /** #172: a dimension's bar in three segments (signal, verified, missing), named in words for assistive technology. */
