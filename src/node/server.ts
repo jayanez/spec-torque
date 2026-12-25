@@ -13,7 +13,7 @@ import { analyze } from '../core/analyze.js';
 import { createProposal, applyProposal } from '../core/refine.js';
 import { changedPaths, defaultBase, hasFeature, indexWorkspace, ScopeError } from './scope.js';
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
-import { contentHash } from '../core/artifacts.js';
+import { contentHash, documentUnits } from '../core/artifacts.js';
 import { isPlanningView } from '../core/types.js';
 import { languageParam } from '../core/i18n.js';
 import { PlanningScopeError } from '../core/planning.js';
@@ -117,7 +117,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (req.method === 'GET' && url.pathname === '/api/features') {
           const index = await indexWorkspace(root);
           // A preselected feature that has since vanished stays named, so its read fails visibly instead of widening to the whole tree.
-          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: preselected.feature ?? null, changed }); return;
+          send(200, { mode: index.mode, total: index.entries.length, features: documentUnits(index.entries), preselected: preselected.feature ?? null, changed }); return;
         }
         if (req.method === 'GET' && url.pathname === '/api/workspace') {
           const feature = url.searchParams.get('feature');
@@ -127,7 +127,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
             checkScopeRequest({ feature, changed: true });
             send(200, await readScope(index, { changed: true, base: preselected.base })); return;
           }
-          if (feature !== null && !hasFeature(index.features, feature)) { throw new ScopeError('feature', `${feature} is no longer in this work tree. Choose another feature or reload the workspace.`); }
+          if (feature !== null && !hasFeature(index.features, feature)) { throw new ScopeError('feature', `${feature} is no longer in this work tree. Choose another feature or refresh the workspace.`); }
           send(200, await discoverWorkspace(root, feature === null ? {} : { feature }, index)); return;
         }
         // The stored confirmations (#216); a file that cannot be read is reported, not hidden, and the workbench keeps the automatic credit.

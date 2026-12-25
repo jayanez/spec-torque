@@ -117,7 +117,10 @@ export function sortItems(items: Item[]): Item[] {
   });
 }
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** From this many items a person looks for one instead of reading the list. */
+export const SEARCH_FROM = 10;
+
+export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** The words of a captured value, without its markup. Only for searching: the view shows the value itself. */
 function words({ format, original }: Evidence): string {
@@ -149,14 +152,21 @@ export function indexItems(items: Item[]): Entry[] {
 }
 
 export interface Match { item: Item; /** The field that holds the words, when the row does not show them. */ found?: string }
-/** Every word must appear somewhere in the item, in any order, whatever its case or accents. */
+
+/** The words a person looks for, whatever their case or accents. */
+export const wordsOf = (query: string) => fold(query).split(/\s+/).filter(Boolean);
+/** Every word must appear in what the row shows or in its texts, in any order. */
+export function findWords(needles: string[], head: string, texts: Array<{ id: string; text: string }>): { found?: string } | undefined {
+  const rest = needles.filter(needle => !head.includes(needle));
+  if (!rest.length) return {};
+  if (!rest.every(needle => texts.some(({ text }) => text.includes(needle)))) return undefined;
+  return { found: texts.find(({ text }) => text.includes(rest[0]))!.id };
+}
 export function searchItems(entries: Entry[], query: string, filter?: Filter): Match[] {
-  const needles = fold(query).split(/\s+/).filter(Boolean);
+  const needles = wordsOf(query);
   return entries.flatMap(({ item, head, texts }) => {
     if (filter && !matchesFilter(item, filter)) return [];
-    const rest = needles.filter(needle => !head.includes(needle));
-    if (!rest.length) return [{ item }];
-    if (!rest.every(needle => texts.some(({ text }) => text.includes(needle)))) return [];
-    return [{ item, found: texts.find(({ text }) => text.includes(rest[0]))!.id }];
+    const match = findWords(needles, head, texts);
+    return match ? [{ item, ...match }] : [];
   });
 }

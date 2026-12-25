@@ -214,3 +214,17 @@ export function listFeatures(artifacts: readonly Pick<PathClassification, 'role'
   for (const a of artifacts) { const f = byId.get(a.featureId); if (f && a.role !== 'instructions') f.artifacts++; }
   return [...byId.values()].sort((a, b) => Number(b.layout) - Number(a.layout) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+
+/** What a feature adds up to, in order. The other roles do not say how complete it is. */
+const UNIT_ROLES = ['spec', 'plan', 'tasks'] as const satisfies Role[];
+export interface DocumentUnit extends FeatureSummary { roles: Role[] }
+/** The selectable features with the roles they hold, decided by path, so an index that never read a document has them too. */
+export function documentUnits(artifacts: readonly Pick<PathClassification, 'role' | 'framework' | 'featureId' | 'archived'>[]): DocumentUnit[] {
+  const roles = new Map<string, Set<Role>>();
+  for (const { archived, featureId, role } of artifacts) {
+    if (archived) continue;
+    if (!roles.has(featureId)) roles.set(featureId, new Set());
+    roles.get(featureId)!.add(role);
+  }
+  return listFeatures(artifacts).map(feature => ({ ...feature, roles: UNIT_ROLES.filter(role => roles.get(feature.id)!.has(role)) }));
+}

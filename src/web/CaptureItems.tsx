@@ -2,11 +2,8 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type 
 import { t, type MessageKey } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 import {
-  FILTERS, indexItems, isCriteria, itemReading, observed, projectField, searchItems, type CaptureSummary, type Filter, type Item, type Match,
+  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemReading, observed, projectField, searchItems, type CaptureSummary, type Filter, type Item, type Match,
 } from './capture-model.js';
-
-/** From this many items a person looks for one instead of reading the list. */
-const SEARCH_FROM = 10;
 
 const filterNames: Record<Filter, MessageKey> = {
   content: 'lifecycle.reading.chip.content', hidden: 'lifecycle.reading.chip.hidden',

@@ -2,9 +2,9 @@ import { zipSync, strToU8 } from 'fflate';
 import type { ArtifactSet } from '../core/types.js';
 
 const ARCHIVE_ERRORS = {
-  unsafePath: 'Unsafe artifact export path.',
-  duplicatePath: 'Duplicate artifact export path on a portable filesystem.',
-  tooLarge: 'Artifact archive exceeds 20 MB. Export one feature at a time.',
+  unsafePath: 'Unsafe document export path.',
+  duplicatePath: 'Duplicate document export path on a portable filesystem.',
+  tooLarge: 'The document archive exceeds 20 MB. Export one feature at a time.',
 } as const;
 export type ArchiveErrorCode = keyof typeof ARCHIVE_ERRORS;
 export const isArchiveErrorCode = (value: unknown): value is ArchiveErrorCode => typeof value === 'string' && Object.hasOwn(ARCHIVE_ERRORS, value);

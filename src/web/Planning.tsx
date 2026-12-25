@@ -23,7 +23,9 @@ interface DiskPlanning {
   artifactHashes: [string, string][];
 }
 
+/** One tab of the review. It stays mounted while another tab is shown, so its report is kept. */
 export function Planning({
+  shown,
   set,
   extras,
   disk,
@@ -32,6 +34,7 @@ export function Planning({
   language,
   select,
 }: {
+  shown: boolean;
   set: ArtifactSet;
   extras: Artifact[];
   disk: boolean;
@@ -110,11 +113,10 @@ export function Planning({
   }
 
   return (
-    <details className="planning">
-      <summary>
-        <h2 className="planning-title">{t(language, 'ui.planning.title')}</h2>
-      </summary>
-      <p className="fine">{t(language, disk ? 'ui.planning.disk' : 'ui.planning.memory')}</p>
+    <section className="planning" hidden={!shown} aria-label={t(language, 'ui.planning.title')}>
+      {/* Not the label of the section by reference: Firefox crashes when axe resolves a name from this hidden heading. */}
+      <h2 className="sr-only">{t(language, 'ui.planning.title')}</h2>
+      <p className="fine">{t(language, 'ui.planning.separate')} {t(language, disk ? 'ui.planning.disk' : 'ui.planning.memory')}</p>
       <div className="planning-actions" role="group" aria-label={t(language, 'ui.planning.views')}>
         {VIEWS.map(
           ([view, name, purpose]) =>
@@ -186,6 +188,6 @@ export function Planning({
           </>
         )}
       </div>
-    </details>
+    </section>
   );
 }

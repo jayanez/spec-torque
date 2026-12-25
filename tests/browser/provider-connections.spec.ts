@@ -297,11 +297,11 @@ test('the source selector groups the local reload and public GitHub search witho
     return route.fulfill({ json: { name: 'Imported fixture', artifacts: [] } });
   });
   await page.goto(url);
-  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace', exact: true })).toBeVisible();
+  await expect(page.locator('.source-panel').getByRole('button', { name: 'Refresh local workspace', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Change source…', exact: true }).click();
   const bar = page.locator('.sources-page');
   await expect(bar.getByRole('heading', { name: 'Sources', exact: true })).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Reload local workspace' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Refresh local workspace' })).toHaveCount(1);
   await source(page, 'public-github').click();
   const repository = bar.getByRole('textbox', { name: 'Public GitHub repository or folder' });
   await repository.fill('fixture-owner/fixture-repo');
@@ -848,7 +848,7 @@ test('a person finds one of many captured items by its text and reads it', async
   await expect(page.locator('.capture-fields blockquote')).toContainText('La reserva caducó.');
   await showList(page);
   await search.fill('nothing holds this');
-  await expect(page.locator('.capture-none')).toHaveText('No matches');
+  await expect(page.locator('.capture-items .capture-none')).toHaveText('No matches');
   await expect(page.locator('.capture-list')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(search).toBeFocused();
@@ -856,12 +856,21 @@ test('a person finds one of many captured items by its text and reads it', async
   await noOverflow(page);
 });
 
+test('the list and the capture share the line of their headings and the start of their content', async ({ page, workspace: { url } }) => {
+  await openMany(page, url, 50);
+  if (page.viewportSize()!.width <= 760) return;
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+  const middle = async (selector: string) => { const { y, height } = await box(selector); return y + height / 2; };
+  expect(Math.abs(await middle('.capture-items .panel-title') - await middle('.capture-workspace .page-heading h1'))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await box('.capture-items .source-card')).y - (await box('.reading-summary')).y)).toBeLessThanOrEqual(1);
+});
+
 test('the summary leads to the items that need attention', async ({ page, workspace: { url } }) => {
   await openMany(page, url, 50);
   await showSummary(page);
   await expect(page.locator('.reading-gaps li').first()).toContainText('1 card without access');
   await page.getByRole('button', { name: '1 with content not read' }).click();
-  await expect(page.getByRole('listbox', { name: 'Captured items' })).toBeFocused();
+  await expect(page.getByRole('listbox', { name: 'Items' })).toBeFocused();
   await expect(captured(page)).toHaveText(['Requirement 5#5 · IssueIncomplete']);
   await page.keyboard.press('Enter');
   await expect(page.locator('.item-note').first()).toContainText('Not read: Description.');
@@ -877,7 +886,7 @@ test('the summary leads to the items that need attention', async ({ page, worksp
 test('the list is one keyboard stop, and refreshing keeps the search, the filter and the item', async ({ page, browserName, workspace: { url } }) => {
   await openMany(page, url, 50);
   const search = page.getByRole('searchbox', { name: 'Search all content' });
-  const listbox = page.getByRole('listbox', { name: 'Captured items' });
+  const listbox = page.getByRole('listbox', { name: 'Items' });
   const active = () => listbox.evaluate(box => document.getElementById(box.getAttribute('aria-activedescendant')!)?.querySelector('strong')?.textContent);
   await search.fill('requirement 1');
   await search.press('ArrowDown');
@@ -1200,7 +1209,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     await noOverflow(page);
     await page.getByRole('button', { name: w.read }).click();
 
-    await expect(page.locator('.capture-workspace h1')).toHaveText(/^(Evidencia de la captura|Elementos capturados)$/);
+    await expect(page.locator('.capture-workspace h1')).toHaveText(/^(Evidencia de la captura|Elementos)$/);
     await expect(page.locator('.capture-workspace h1')).toBeFocused();
     expect(last('read')).toEqual({ connectionId, scope: azure ? { project: 'Lab', area: 'Lab\\Booking', ids: ['4', '5'] }
       : { project: 'LAB', criteriaField: 'customfield_12345', ids: ['LAB-1', 'LAB-2'] } });
@@ -1234,10 +1243,10 @@ test('the source card describes the local repository and reloads it', async ({ p
   await expect(card).toHaveAccessibleName('Active source');
   await expect(card.locator('header strong')).toHaveText('Local repository');
   await expect(card.locator('.source-status')).toHaveText('On disk');
-  await expect(card.getByRole('listitem')).toHaveText(['specs/booking', '1 file · 1 format', /^Read at \d{1,2}:\d{2}/]);
+  await expect(card.getByRole('listitem')).toHaveText([basename(root), '1 document', /^Read at \d{1,2}:\d{2}/]);
   await writeFile(join(folder, 'plan.md'), '# Plan\n');
-  await card.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
-  await expect(card.getByRole('listitem').nth(1)).toHaveText('2 files · 1 format');
+  await card.getByRole('button', { name: 'Refresh local workspace', exact: true }).click();
+  await expect(card.getByRole('listitem').nth(1)).toHaveText('2 documents');
   await noOverflow(page);
 });
 
@@ -1317,13 +1326,13 @@ test('the source card describes an imported folder and imports it again', async 
   await page.locator('input[webkitdirectory]').setInputFiles(folder);
   await expect(card.locator('header strong')).toHaveText('Import project folder');
   await expect(card.locator('.source-status')).toHaveText('In memory');
-  await expect(card.getByRole('listitem')).toHaveText([basename(folder), '1 file · 1 format', 'Nothing is uploaded']);
+  await expect(card.getByRole('listitem')).toHaveText([basename(folder), '1 document', 'Nothing is uploaded']);
   await noOverflow(page);
   await writeFile(join(folder, 'specs', 'booking', 'plan.md'), '# Plan\n');
   const chooser = page.waitForEvent('filechooser');
   await card.getByRole('button', { name: 'Import again', exact: true }).click();
   await (await chooser).setFiles(folder);
-  await expect(card.getByRole('listitem').nth(1)).toHaveText(/^2 files/);
+  await expect(card.getByRole('listitem').nth(1)).toHaveText(/^2 documents/);
 });
 
 test('the source card describes imported files and imports others', async ({ page, workspace: { url } }) => {
@@ -1334,13 +1343,13 @@ test('the source card describes imported files and imports others', async ({ pag
   await page.locator('input[type=file][accept=".md"]').setInputFiles(file('spec.md'));
   await expect(card.locator('header strong')).toHaveText('Import files');
   await expect(card.locator('.source-status')).toHaveText('In memory');
-  await expect(card.getByRole('listitem')).toHaveText(['1 file · 1 format', 'Nothing is uploaded']);
+  await expect(card.getByRole('listitem')).toHaveText(['1 document', 'Nothing is uploaded']);
   await noOverflow(page);
   const chooser = page.waitForEvent('filechooser');
   await card.getByRole('button', { name: 'Import again', exact: true }).click();
   expect((await chooser).isMultiple()).toBe(true);
   await (await chooser).setFiles([file('spec.md'), file('plan.md')]);
-  await expect(card.getByRole('listitem').first()).toHaveText(/^2 files/);
+  await expect(card.getByRole('listitem').first()).toHaveText(/^2 documents/);
 });
 
 test('the source card describes a pasted draft as not saved', async ({ page, workspace: { url } }) => {
@@ -1372,10 +1381,10 @@ test('the source card describes a GitHub repository and refreshes it', async ({ 
   await expect(card).toBeVisible();
   await expect(card.locator('header strong')).toHaveText('GitHub repository');
   await expect(card.locator('.source-status')).toHaveText('No token');
-  await expect(card.getByRole('listitem')).toHaveText(['fixture-owner/fixture-repo', '1 file · 1 format']);
+  await expect(card.getByRole('listitem')).toHaveText(['fixture-owner/fixture-repo', '1 document']);
   await noOverflow(page);
   await card.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await expect(card.getByRole('listitem').nth(1)).toHaveText('2 files · 1 format');
+  await expect(card.getByRole('listitem').nth(1)).toHaveText('2 documents');
   expect(calls).toEqual(['fixture-owner/fixture-repo', 'fixture-owner/fixture-repo']);
 });
 
@@ -1414,7 +1423,7 @@ test('the source card marks an example as a demo and offers another', async ({ p
   await expect(page.locator('.sources-page')).toBeVisible();
   await expect(source(page, 'examples')).toHaveAttribute('aria-current', 'true');
   await page.getByRole('button', { name: 'Spec + plan + tasks', exact: true }).click();
-  await expect(card.getByRole('listitem').first()).toHaveText('Booking · artifact set');
+  await expect(card.getByRole('listitem').first()).toHaveText('Booking · document set');
 });
 
 test('the source card names an example in Spanish', async ({ page, workspace: { url } }) => {
@@ -1445,7 +1454,7 @@ test('the source card of an imported snapshot is offline, dated and can be clear
 test('the GitHub flow is completed with the keyboard only', async ({ page, browserName, workspace: { url } }) => {
   const { paths, last } = await lifecycle(page, 'github-projects');
   await page.goto(url);
-  await expect(page.locator('.source-panel').getByRole('button', { name: 'Reload local workspace', exact: true })).toBeEnabled();
+  await expect(page.locator('.source-panel').getByRole('button', { name: 'Refresh local workspace', exact: true })).toBeEnabled();
   await tabTo(page, page.getByRole('button', { name: 'Sources', exact: true }), browserName);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Sources', exact: true })).toBeFocused();

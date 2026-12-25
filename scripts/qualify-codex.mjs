@@ -68,7 +68,7 @@ try {
       await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
       await page.goto(url);
       // The workbench loads the served work tree on connect.
-      const editor = page.getByRole('textbox', { name: 'Source text editor' });
+      const editor = page.getByRole('textbox', { name: 'Document text editor' });
       const review = async () => {
         await page.getByRole('button').filter({ hasText: finding.message }).click();
         await expect.poll(() => editor.evaluate(node => node.value.slice(node.selectionStart, node.selectionEnd)), { message: 'Evidence selection must finish before refinement.' }).toBe(evidence.text);
@@ -89,7 +89,7 @@ try {
       assert.equal(await readFile(path, 'utf8'), original + external, 'the stale proposal must not overwrite the external edit');
       // The operator keeps the edit and reloads explicitly; the same proposal is then reviewed on top of it and applied.
       page.once('dialog', dialog => dialog.accept());
-      await page.getByRole('button', { name: 'Reload local workspace', exact: true }).click();
+      await page.getByRole('button', { name: 'Refresh local workspace', exact: true }).click();
       await expect(editor).toHaveValue(original + external);
       await review();
       await write.check();

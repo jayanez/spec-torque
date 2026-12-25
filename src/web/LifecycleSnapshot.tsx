@@ -307,7 +307,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
     <p role="status" className="sr-only">{t(language, refreshing ? 'ui.source.refreshing' : soon ? 'lifecycle.connection.expiresSoon' : 'lifecycle.loaded')}</p>
     <p role="status" className="sr-only">{announced}</p>
     {listShown && <aside className="source-panel capture-items"><div className="capture-items-body">
-      <Title className="panel-title" tabIndex={-1} ref={narrow ? headingRef : undefined}>{t(language, 'lifecycle.connection.captureItems')}</Title>
+      <div className="panel-header"><Title className="panel-title" tabIndex={-1} ref={narrow ? headingRef : undefined}>{t(language, 'lifecycle.connection.captureItems')}</Title></div>
       <SourceCard language={language} source={source} name={live ? provider : t(language, 'ui.source.importedSnapshot')}
         status={live ? 'readOnly' : 'offline'} onChange={onChangeSource} facts={[
           { icon: 'scope', text: title ? <><strong>{title}</strong>{' '}<small>{scope}</small></> : scope },
