@@ -199,6 +199,10 @@
 .connect-scope .field { margin: 0 }
 .connect-scope .field label { font-size: .85rem; font-weight: 600 }
 .connect-scope > p { grid-column: 1 / -1; margin: 0 }
+.open-only { grid-column: 1 / -1 }
+.open-only label { display: flex; align-items: center; gap: .5rem; inline-size: fit-content; min-block-size: 24px; font-size: .85rem; font-weight: 600 }
+.open-only input { inline-size: 1rem; block-size: 1rem; margin: 0 }
+.open-only .fine { display: block; margin-inline-start: 1.5rem }
 .item-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block-end: .5rem }
 .item-picker-bar input { flex: 1 1 12rem; inline-size: auto }
 .item-picker-bar button { font-size: .78rem; padding: .4rem .6rem }
@@ -255,6 +259,8 @@
 .source-card li { display: flex; align-items: start; gap: .45rem; font-size: .75rem; line-height: 1.4; color: var(--muted) }
 .source-card li svg { margin-block-start: .12rem }
 .source-card li span { min-inline-size: 0; overflow-wrap: anywhere }
+.source-card li strong { display: block; font-size: .8rem; color: var(--ink) }
+.source-card li small { font-size: inherit }
 .source-card-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-block-start: .6rem }
 .source-card-actions button { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; padding: .32rem .55rem }
 .quiet-action { border: 0; background: none; padding: .35rem 0; margin-block-end: .4rem; font-size: .75rem; font-weight: 600; color: var(--accent); text-decoration: underline; text-underline-offset: .15em }

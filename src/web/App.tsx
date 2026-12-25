@@ -47,7 +47,7 @@ export function App() {
   // English unless the host that opened the workbench asked for its user's language (#166).
   const [source, setSource] = useState<WorkbenchSource>('repository');
   const [localSource, setLocalSource] = useState<WorkbenchSource>('examples');
-  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; limits?: CaptureLimits; account: string | null; scope?: object; session?: string }>();
+  const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; limits?: CaptureLimits; account: string | null; scope?: object; project?: string; session?: string }>();
   const activeSource = capture?.source ?? localSource;
   const [session, setSession] = useState<{ source: WorkbenchSource; expiresAt: string }>();
   const connectedSource = session?.source;
@@ -198,9 +198,9 @@ export function App() {
     focusOnReturn.current = false;
     (capture ? captureHeading : reviewHeading).current?.focus();
   }, [tab, capture]);
-  function openCapture(snapshot: SourceSnapshotV1, limits?: CaptureLimits, account: string | null = null, scope?: object) {
+  function openCapture(snapshot: SourceSnapshotV1, limits?: CaptureLimits, account: string | null = null, scope?: object, project?: string) {
     // The connection that read it: a later connection of the same provider may be another account or organization.
-    setCapture({ snapshot, source, limits, account, scope, session: session?.source === source ? session.expiresAt : undefined });
+    setCapture({ snapshot, source, limits, account, scope, project, session: session?.source === source ? session.expiresAt : undefined });
     setError(undefined);
     returnToAnalysis();
   }
@@ -321,6 +321,7 @@ export function App() {
   const historyScope = ({ scope, local }: HistoryEntry) => scope ?? (local === CHANGED ? t(language, 'ui.app.historyChanged') : local);
   // Built-in samples are named in the view's language; the user's sets keep their own names.
   const displayName = awaitingFeature ? t(language, 'ui.app.localWorkTree') : sample ? sampleName(set.name, language) : set.name;
+  const workspaceName = capture ? capture.project ?? sourceName(language, activeSource) : displayName;
   const showSources = tab === 'sources';
   // An open connection, with what was chosen for it, outlives a visit to another tab. It ends on Disconnect, on choosing
   // another source or when its time is up.
@@ -329,7 +330,7 @@ export function App() {
   const incomplete = t(language, 'ui.app.incomplete');
   const findingCount = (count: number) => t(language, 'ui.common.findings', { count });
   return <div className="app">
-    <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={capture ? sourceName(language, activeSource) : displayName}><small>{t(language, 'ui.common.workspace')}</small><strong>{capture ? sourceName(language, activeSource) : displayName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
+    <header className="topbar"><a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('analyze'); }}><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M23 8A11 11 0 1 0 24 18" fill="none" stroke="currentColor" strokeWidth="3"/><path d="M14 3v10l7 4" fill="none" stroke="#e9b454" strokeWidth="3"/></svg><strong>SpecTorque</strong><span>{t(language, 'ui.app.title')}</span></a><p className="workspace-name" title={workspaceName}><small>{t(language, 'ui.common.workspace')}</small><strong>{workspaceName}</strong></p><div className="header-right"><span className="connection"><i/>{t(language, local ? 'ui.app.connected' : 'ui.app.browserEngine')}</span><LanguageToggle className="language" language={language} onChange={setLanguage}/><a href="https://github.com/jayanez/spec-torque" target="_blank" rel="noreferrer">GitHub ↗</a></div></header>
     <nav className="main-tabs" aria-label={t(language, 'ui.app.mainNavigation')}>{([['analyze', 'ui.app.tabAnalyze'], ['sources', 'lifecycle.connection.sources'], ['build', 'ui.app.tabBuild'], ['history', 'ui.app.tabHistory'], ['connect', 'ui.app.tabConnect']] as const).map(([id, key]) => <Fragment key={id}><button disabled={pending && (id === 'build' || id === 'sources')} aria-describedby={id === 'sources' && connectedSource && !showSources ? 'open-connection' : undefined} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => { if (id === 'sources') openSources(); else if (id === 'analyze' && tab === 'sources') returnToAnalysis(); else setTab(id); }}>{t(language, key)}</button>
       {id === 'sources' && connectedSource && !showSources && <span className="source-badge" id="open-connection">{sourceName(language, connectedSource)} · {t(language, 'lifecycle.connection.connectedBadge')}</span>}</Fragment>)}<span className="version">{version}</span></nav>
     {error && <div className="notice error"><LimitHint language={language} message={error}/><div role="alert">{errorText(language, error)}<button onClick={() => setError(undefined)}>{t(language, 'ui.app.dismiss')}</button></div></div>}
@@ -340,7 +341,7 @@ export function App() {
       onSource={next => { setError(undefined); if (next !== source) setVisited(undefined); setSource(next); }}
       local={local} providersEnabled={local && canConnectProviders()} pending={pending}>
       {isProvider(source) && <ProviderConnection key={source} provider={source} language={language} active={showSources}
-        hasCapture={capture?.source === source} onRead={openCapture}
+        captured={capture?.source === source && session?.expiresAt === capture.session ? capture.scope : undefined} onRead={openCapture}
         onConnected={expiresAt => {
           if (expiresAt) setVisited(source);
           setSession(now => expiresAt ? { source, expiresAt } : now?.source === source ? undefined : now);
@@ -354,7 +355,7 @@ export function App() {
       <div ref={setSourceActions}/>
     </SourcesPage>}
     {tab === 'analyze' && capture && <SnapshotEvidence key={[capture.source, capture.snapshot.source.origin, capture.snapshot.source.projectId, capture.snapshot.scope].join('\n')} snapshot={capture.snapshot}
-      imported={capture.source === 'snapshot'} limits={capture.limits} account={capture.account} language={language} source={capture.source}
+      imported={capture.source === 'snapshot'} limits={capture.limits} account={capture.account} project={capture.project} language={language} source={capture.source}
       expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
       onChangeSource={() => openSources()} onClose={() => { setCapture(undefined); returnToAnalysis(); }} headingRef={captureHeading}/>}
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} displayName={displayName} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">

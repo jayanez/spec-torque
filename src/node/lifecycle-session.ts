@@ -28,7 +28,7 @@ const reading = z.strictObject({ connectionId, scope: z.unknown() });
 const scopes = {
   'azure-devops': z.strictObject({ project, area, ids }),
   'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField), ids }),
-  'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/) }),
+  'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/), openOnly: z.boolean().optional() }),
 };
 const lifetime = CONNECTION_MINUTES * 60_000;
 
@@ -181,14 +181,16 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         const scope = scopes[input.provider].safeParse((request.data as z.infer<typeof reading>).scope);
         if (!scope.success) return failure(400, 'invalid-scope', scope.error);
         let paginationLimited = false;
-        const limits: { fieldLimited?: true; cardLimit?: { kept: number; total: number }; sizeLimit?: { kept: number; total: number } } = {};
+        const limits: { fieldLimited?: true; cardLimit?: { kept: number; total: number }; sizeLimit?: { kept: number; total: number };
+          excluded?: number } = {};
         const onLimit = (limit: CaptureLimit) => {
           paginationLimited ||= limit.kind !== 'size';
           if (limit.kind === 'fields') limits.fieldLimited = true;
           else limits[limit.kind === 'cards' ? 'cardLimit' : 'sizeLimit'] = { kept: limit.kept, total: limit.total };
         };
         const snapshot = input.provider === 'github-projects'
-          ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, guardedFetch, onLimit)
+          ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, guardedFetch, onLimit,
+            (scope.data as z.infer<typeof scopes['github-projects']>).openOnly ? count => { limits.excluded = count; } : undefined)
           : input.provider === 'azure-devops'
             ? await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
               ...(scope.data as z.infer<typeof scopes['azure-devops']>) }, env, guardedFetch, onLimit)

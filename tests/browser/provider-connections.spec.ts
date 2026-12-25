@@ -728,6 +728,52 @@ for (const [name, limits, headline, line, why] of [
   });
 }
 
+for (const language of ['en', 'es'] as const) {
+  test(`${language} reads only the open cards of a Project, and says which Project and how many were left out`, async ({ page, workspace: { url } }) => {
+    const es = language === 'es';
+    const many = { ...manyCards(3), scope: 'fixture#7 is:open' };
+    const { last } = await lifecycle(page, 'github-projects', ({ path, body }) => path === 'read' && body.scope?.openOnly
+      ? { json: { connectionId, snapshot: many, paginationLimited: false, excluded: 893 } } : undefined, language);
+    await openProvider(page, url, 'github-projects', language);
+    await authenticate(page, 'github-projects', language);
+    await pick(page, words[language].githubProject, 'Booking · #7');
+    const open = page.getByRole('checkbox', { name: es ? 'Solo abiertas' : 'Open cards only', exact: true });
+    await expect(open).not.toBeChecked();
+    await expect(page.locator('.connect-scope')).toContainText(es ? 'Se lee el Project completo' : 'The whole Project is read');
+    await open.check();
+    await expect(page.locator('.connect-scope')).toContainText(es ? 'Se leen todas las tarjetas abiertas' : 'All the open cards are read');
+    await expect(page.locator('.connect-review')).toContainText(es ? 'Booking · Solo abiertas' : 'Booking · Open cards only');
+    expect((await new AxeBuilder({ page }).include('.connect-scope').analyze()).violations).toEqual([]);
+    await noOverflow(page);
+    await page.getByRole('button', { name: words[language].read }).click();
+    expect(last('read')).toEqual({ connectionId, scope: { project: '7', openOnly: true } });
+
+    await expect(captureCard(page).getByRole('listitem').first()).toHaveText(es ? 'Booking fixture#7 · Solo abiertas' : 'Booking fixture#7 · Open cards only');
+    await showSummary(page);
+    await expect(page.locator('.reading-summary')).toContainText(es ? '893 tarjetas que no están abiertas quedan fuera' : '893 cards that are not open were left out');
+    await noOverflow(page);
+
+    // Only the scope that is already open is refreshed. Any other one is a new read.
+    await showList(page);
+    await captureCard(page).getByRole('button', { name: es ? 'Cambiar fuente…' : 'Change source…' }).click();
+    const refresh = page.getByRole('button', { name: es ? 'Actualizar y abrir en Analizar' : 'Refresh and open in Analyze' });
+    const read = page.getByRole('button', { name: words[language].read });
+    await expect(refresh).toBeVisible();
+    await open.uncheck();
+    await expect(read).toBeVisible();
+    await open.check();
+    await expect(refresh).toBeVisible();
+    await pick(page, words[language].githubProject, 'Billing · #8');
+    await expect(read).toBeVisible();
+
+    // A refresh from the card reads what it shows, whatever was chosen in Sources since.
+    await backToAnalyze(page, language).click();
+    await captureCard(page).getByRole('button', { name: es ? 'Actualizar' : 'Refresh', exact: true }).click();
+    await expect.poll(() => last('read')).toEqual({ connectionId, scope: { project: '7', openOnly: true } });
+    await expect(captureCard(page).getByRole('listitem').first()).toContainText('Booking');
+  });
+}
+
 test('a selection that did not arrive whole says how many are missing', async ({ page, workspace: { url } }) => {
   const { snapshot } = await lifecycle(page, 'azure-devops', ({ path }) =>
     path === 'read' ? { json: { connectionId, snapshot: { ...snapshot, coverage: 'partial', items: snapshot.items.slice(0, 1).map(item => ({ ...item, dependencies: [] })) }, paginationLimited: false } } : undefined, 'es');
@@ -1128,7 +1174,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     const card = captureCard(page);
     await expect(card).toHaveAccessibleName('Fuente activa');
     await expect(card.locator('.source-status')).toHaveText('Solo lectura');
-    await expect(card.getByRole('listitem')).toHaveText([(azure ? '' : 'example › ') + 'booking-and-billing',
+    await expect(card.getByRole('listitem')).toHaveText([(azure ? 'Lab ' : 'Laboratory example › ') + 'booking-and-billing',
       /^[25] (?:elementos|de 2) · \S+ \S+$/, /^fixture-viewer · quedan \d{1,2}:\d{2}$/]);
     await expect(card.getByRole('button')).toHaveText(['', 'Cambiar', 'Actualizar', 'Retomar la revisión anterior']);
     await captured(page).filter({ hasText: 'Requisito' }).first().click();
@@ -1175,11 +1221,11 @@ test('the source card of a capture shows scope, coverage and session, and refres
   await readGitHub(page);
   const card = captureCard(page);
   await expect(card.locator('header strong')).toHaveText('GitHub Projects');
-  // The header names the source of the capture, and its tooltip says the same.
-  await expect(page.locator('.workspace-name strong')).toHaveText('GitHub Projects');
-  await expect(page.locator('.workspace-name')).toHaveAttribute('title', 'GitHub Projects');
+  // The header names the project that was read, and its tooltip says the same.
+  await expect(page.locator('.workspace-name strong')).toHaveText('Booking');
+  await expect(page.locator('.workspace-name')).toHaveAttribute('title', 'Booking');
   await expect(card.locator('.source-status')).toHaveText('Read-only');
-  await expect(card.getByRole('listitem')).toHaveText(['booking-and-billing', /^5 items · (?:Content read|Incomplete read)$/, /^fixture-viewer · [01]:\d{2} left$/]);
+  await expect(card.getByRole('listitem')).toHaveText(['Booking booking-and-billing', /^5 items · (?:Content read|Incomplete read)$/, /^fixture-viewer · [01]:\d{2} left$/]);
   const session = card.getByRole('listitem').nth(2);
   const before = await session.textContent();
   await page.clock.runFor(5_000);
@@ -1627,7 +1673,7 @@ for (const visited of [false, true]) {
     // What the new connection reads is its own, and can be refreshed.
     await pick(page, 'Project', 'Lab');
     await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
-    await page.getByRole('button', { name: 'Refresh and open in Analyze' }).click();
+    await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
     await expect(card.getByRole('listitem').nth(2)).toHaveText(/^fixture-viewer · /);
     await refresh.click();
     await expect.poll(() => paths().filter(path => path === 'read')).toHaveLength(3);
@@ -1974,7 +2020,9 @@ for (const language of ['en', 'es'] as const) {
     const folder = join(root, 'specs', 'booking');
     await mkdir(folder, { recursive: true });
     await writeFile(join(folder, 'spec.md'), 'FR-001: The system MUST hold a booking.\n');
-    await lifecycle(page, 'azure-devops', undefined, language);
+    // An area path starts with its project, so the card does not repeat the name.
+    const snapshot = { ...await snapshotOf('azure-devops', language), scope: 'Lab\\Booking' };
+    await lifecycle(page, 'azure-devops', ({ path }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } } : undefined, language);
     const oneLine = async (card: Locator, facts: number) => {
       // The status is centered beside the name, so each is measured on its own.
       const parts = [card.locator('header strong'), card.locator('.source-status'), ...await card.getByRole('listitem').all()];

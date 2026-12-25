@@ -80,9 +80,11 @@ function Step({ index, title, state, done, heading, summary, children }: {
   </li>;
 }
 
-export function ProviderConnection({ provider, language, active, hasCapture, onRead, onConnected, onRefresher, onAttention, onDisconnect, onExpiredAway }: {
-  provider: Provider; language: Language; active: boolean; hasCapture: boolean;
-  onRead: (snapshot: SourceSnapshotV1, limits: CaptureLimits, account: string | null, scope: object) => void;
+export function ProviderConnection({ provider, language, active, captured, onRead, onConnected, onRefresher, onAttention, onDisconnect, onExpiredAway }: {
+  provider: Provider; language: Language; active: boolean;
+  /** The scope of the capture that is open, when this connection read it. */
+  captured?: object;
+  onRead: (snapshot: SourceSnapshotV1, limits: CaptureLimits, account: string | null, scope: object, project?: string) => void;
   onConnected?: (expiresAt?: string) => void;
   /** Hands the owner a way to read a capture's scope again while this assistant is out of view. */
   onRefresher?: (refresh?: (scope: object) => void) => void;
@@ -107,6 +109,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const [auth, setAuth] = useState<'pat' | 'entra' | 'scoped' | 'classic'>(jira ? 'scoped' : 'pat');
   const [copied, setCopied] = useState(false);
   const [project, setProject] = useState('');
+  const [openOnly, setOpenOnly] = useState(false);
   const [area, setArea] = useState('');
   const [criteriaField, setCriteriaField] = useState('');
   const [areas, setAreas] = useState<Listing>();
@@ -143,7 +146,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     setPhase(undefined);
     setNotice(message);
     setAreas(undefined); setFields(undefined); setItems(undefined); setFilter('');
-    if (!keep) { setProject(''); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); }
+    if (!keep) { setProject(''); setOpenOnly(false); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); }
     // The controls a person was on are gone: put keyboard focus where the assistant starts again.
     // Focus moves only when it was here or nowhere: a session that runs out must not pull a person from another control.
     const here = document.activeElement;
@@ -313,17 +316,20 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     void run('loading', stale => loadItems({ project, area: next }, stale));
   }
 
-  function read(scope: object = github ? { project } : azure ? { project, area, ids: selected } : { project, criteriaField, ids: selected }) {
+  const chosen: object = github ? { project, ...(openOnly && { openOnly }) } : azure ? { project, area, ids: selected } : { project, criteriaField, ids: selected };
+  function read(scope: object = chosen) {
     if (phase || !current.current) return;
-    const { connectionId, account } = current.current;
+    const { connectionId, account, projects } = current.current;
     void run('reading', async stale => {
       const result = await api<{ connectionId: string; snapshot: SourceSnapshotV1 } & CaptureLimits>('lifecycle/read', { connectionId, scope });
       if (stale() || result.connectionId !== connectionId) return;
       if (result.snapshot.items.length === 0) { setNotice('lifecycle.connection.empty'); if (!active) onAttention?.(); }
       else {
-        const { paginationLimited, fieldLimited, cardLimit, sizeLimit } = result;
+        const { paginationLimited, fieldLimited, cardLimit, sizeLimit, excluded } = result;
         const requested = 'ids' in scope && Array.isArray(scope.ids) ? scope.ids.length : undefined;
-        onRead(result.snapshot, { paginationLimited, fieldLimited, cardLimit, sizeLimit, requested }, account, scope);
+        // By the scope that was read: a refresh from the capture may not be of the project chosen here now.
+        const title = 'project' in scope ? projects.options.find(option => option.id === scope.project)?.name : undefined;
+        onRead(result.snapshot, { paginationLimited, fieldLimited, cardLimit, sizeLimit, excluded, requested }, account, scope, title);
       }
     });
   }
@@ -458,7 +464,12 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
           {(connection.projects.limited || areas?.limited || fields?.limited) && <p className="fine">{t(language, 'lifecycle.connection.scopeLimited')}
             {github ? <Hint language={language} title={explain(language, PROJECTS_HINT).title}>{explain(language, PROJECTS_HINT).why}</Hint>
               : <LimitHint language={language} message="lifecycle.connection.scopeLimited"/>}</p>}
-          {github && <p className="fine">{limitText(language, 'lifecycle.connection.allCards')}<LimitHint language={language} message="lifecycle.connection.allCards"/></p>}
+          {github && <div className="open-only">
+            <label><input type="checkbox" checked={openOnly} aria-describedby={id + '-open'} onChange={event => setOpenOnly(event.target.checked)}/>
+              {t(language, 'lifecycle.connection.openOnly')}</label>
+            <span className="fine" id={id + '-open'}>{t(language, 'lifecycle.connection.openOnlyHint')}</span></div>}
+          {github && <p className="fine">{limitText(language, openOnly ? 'lifecycle.connection.openCards' : 'lifecycle.connection.allCards')}
+            <LimitHint language={language} message={openOnly ? 'lifecycle.connection.openCards' : 'lifecycle.connection.allCards'}/></p>}
           {incomplete && <p><button type="button" onClick={reload}>{t(language, 'lifecycle.connection.retry')}</button></p>}
         </fieldset>}
       </Step>
@@ -509,12 +520,13 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
         {connection && ready && <>
           <dl className="connect-review">
             <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{connection.account}</dd></div>
-            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{azure ? area : jira ? projectName + ' · ' + criteriaField : projectName}</dd></div>
+            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{azure ? area : jira ? projectName + ' · ' + criteriaField
+              : projectName + (openOnly ? ' · ' + t(language, 'lifecycle.connection.openOnly') : '')}</dd></div>
             {!github && <div><dt>{t(language, 'lifecycle.connection.items')}</dt><dd>{selected.length}</dd></div>}
           </dl>
           <p className="fine">{t(language, 'lifecycle.connection.readOnly')}</p>
           <button className="primary" type="button" disabled={busy} onClick={() => read()}>
-            {t(language, hasCapture ? 'lifecycle.connection.refreshOpen' : 'lifecycle.connection.readOpen')}
+            {t(language, captured && JSON.stringify(captured) === JSON.stringify(chosen) ? 'lifecycle.connection.refreshOpen' : 'lifecycle.connection.readOpen')}
           </button>
         </>}
       </Step>

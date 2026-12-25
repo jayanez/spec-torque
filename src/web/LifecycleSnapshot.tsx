@@ -130,16 +130,16 @@ function Gap({ language, text, why, title, onOpen, quiet }: {
 function ReadingSummary({ language, summary, github, onFilter }: {
   language: Language; summary: CaptureSummary; github: boolean; onFilter: (filter: Filter) => void;
 }) {
-  const { count, total, tooBig, overLimit, notReturned, fieldLimited, extra, filters, status } = summary;
+  const { count, total, tooBig, overLimit, notReturned, fieldLimited, excluded, extra, filters, status } = summary;
   // A filter that keeps every item shows nothing new.
   const open = (filter: Filter) => filters[filter] < count ? () => onFilter(filter) : undefined;
   const size = LIFECYCLE_SNAPSHOT_LIMIT / 1_000_000;
   const gaps: ReactNode[] = [];
   if (tooBig) gaps.push(<Gap key="size" language={language} text={t(language, 'lifecycle.reading.gap.size', { count: tooBig, size })}
     title={t(language, 'lifecycle.reading.title.size', { size })}
-    why={t(language, github ? 'lifecycle.reading.why.sizeProject' : 'lifecycle.reading.why.sizeSelection', { size })}/>);
+    why={t(language, !github ? 'lifecycle.reading.why.sizeSelection' : excluded === undefined ? 'lifecycle.reading.why.sizeProject' : 'lifecycle.reading.why.sizeOpen', { size })}/>);
   if (overLimit) gaps.push(<Gap key="cards" language={language} text={t(language, 'lifecycle.reading.gap.cards', { count: overLimit, limit: LIFECYCLE_ITEM_LIMIT })}
-    title={t(language, 'lifecycle.reading.title.cards', { limit: LIFECYCLE_ITEM_LIMIT })} why={t(language, 'lifecycle.reading.why.cards', { limit: LIFECYCLE_ITEM_LIMIT })}/>);
+    title={t(language, 'lifecycle.reading.title.cards', { limit: LIFECYCLE_ITEM_LIMIT })} why={t(language, excluded === undefined ? 'lifecycle.reading.why.cards' : 'lifecycle.reading.why.cardsOpen', { limit: LIFECYCLE_ITEM_LIMIT })}/>);
   if (notReturned) gaps.push(<Gap key="returned" language={language} text={t(language, 'lifecycle.reading.gap.returned', { count: notReturned })}
     title={t(language, 'lifecycle.reading.title.returned')} why={t(language, 'lifecycle.reading.why.returned')}/>);
   if (filters.hidden) gaps.push(<Gap key="hidden" language={language} text={t(language, 'lifecycle.reading.gap.hidden', { count: filters.hidden })}
@@ -159,6 +159,7 @@ function ReadingSummary({ language, summary, github, onFilter }: {
     <header><h2 id="reading-heading">{t(language, noun, { count, total: total ?? count })}</h2>
       <span className={'coverage ' + status}>{t(language, statuses[status][0])}</span></header>
     {gaps.length > 0 && <><h3>{t(language, 'lifecycle.reading.missing')}</h3><ul className="reading-gaps">{gaps}</ul></>}
+    {Boolean(excluded) && <p className="fine">{t(language, 'lifecycle.reading.excluded', { count: excluded! })}</p>}
     {filters.blank > 0 && <><h3>{t(language, 'lifecycle.reading.review')}</h3><ul className="reading-gaps">
       <Gap language={language} text={t(language, 'lifecycle.reading.gap.blank', { count: filters.blank })}
         title={t(language, 'lifecycle.reading.filter.blank')} why={t(language, 'lifecycle.reading.why.blank')} onOpen={open('blank')}/></ul></>}
@@ -211,12 +212,14 @@ function ItemDetail({ language, item, items, shortKey, onOpen, headingRef }: {
   </section>;
 }
 
-export function SnapshotEvidence({ snapshot, language, imported, limits, account, source, expiresAt, onRefresh, onChangeSource, onClose, headingRef }: {
+export function SnapshotEvidence({ snapshot, language, imported, limits, account, project, source, expiresAt, onRefresh, onChangeSource, onClose, headingRef }: {
   snapshot: SourceSnapshotV1;
   language: Language;
   imported: boolean;
   limits?: CaptureLimits;
   account: string | null;
+  /** The name a person knows the project by. The capture records only its identifiers. */
+  project?: string;
   source: WorkbenchSource;
   /** When the provider session that read this capture ends; undefined once it has ended or for an imported file. */
   expiresAt?: string;
@@ -288,6 +291,11 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   const provider = (providerNames as Record<string, string>)[snapshot.source.provider] ?? snapshot.source.provider;
   const tenant = /^https:\/\/([^./]+)\.(?:visualstudio\.com|atlassian\.net)$/.exec(snapshot.source.origin)?.[1];
   const live = isProvider(source);
+  const openOnly = snapshot.source.provider === 'github-projects' && snapshot.scope.endsWith(' is:open');
+  const scopeText = openOnly ? snapshot.scope.slice(0, -' is:open'.length) + ' · ' + t(language, 'lifecycle.connection.openOnly') : snapshot.scope;
+  const scope = (live ? '' : provider + ' · ') + (tenant ? tenant + ' › ' : '') + scopeText;
+  // An Azure area path already starts with the project.
+  const title = project && !snapshot.scope.startsWith(project) ? project : undefined;
   const [statusName, statusWhy] = statuses[summary.status];
   const amount = summary.total === undefined ? t(language, 'ui.source.items', { count: summary.count })
     : t(language, 'lifecycle.reading.shown', { shown: summary.count, count: summary.total });
@@ -300,7 +308,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
       <Title className="panel-title" tabIndex={-1} ref={narrow ? headingRef : undefined}>{t(language, 'lifecycle.connection.captureItems')}</Title>
       <SourceCard language={language} source={source} name={live ? provider : t(language, 'ui.source.importedSnapshot')}
         status={live ? 'readOnly' : 'offline'} onChange={onChangeSource} facts={[
-          { icon: 'scope', text: (live ? '' : provider + ' · ') + (tenant ? tenant + ' › ' : '') + snapshot.scope },
+          { icon: 'scope', text: title ? <><strong>{title}</strong>{' '}<small>{scope}</small></> : scope },
           !live && { icon: 'clock', text: t(language, 'ui.source.capturedOn', { at: new Date(snapshot.capturedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' }) }) },
           { icon: 'items', text: <>{amount} · {t(language, statusName)}<Hint language={language} title={t(language, statusName)}>{t(language, statusWhy)}</Hint></> },
           live && { icon: 'account', text: expiresAt ? <>{account ? account + ' · ' : ''}<Countdown expiresAt={expiresAt}>{time => t(language, 'ui.source.sessionLeft', { time })}</Countdown></>
@@ -333,7 +341,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
           <h2 id="provenance-heading">{t(language, 'lifecycle.connection.provenance')}</h2>
           <dl>
             <div><dt>{t(language, 'lifecycle.connection.provider')}</dt><dd>{provider}<small>{snapshot.source.origin}</small></dd></div>
-            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{snapshot.scope}<small>{snapshot.source.projectId}</small></dd></div>
+            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{title && <>{title}<br/></>}{scopeText}<small>{snapshot.source.projectId}</small></dd></div>
             {account && <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{account}</dd></div>}
             <div><dt>{t(language, 'lifecycle.connection.capturedAt')}</dt><dd>{new Date(snapshot.capturedAt).toLocaleString(language)}</dd></div>
             <div><dt>{t(language, 'lifecycle.connection.revision')}</dt><dd><code title={snapshot.revision.value}>{snapshot.revision.value.slice(0, 12)}</code></dd></div>

@@ -8,7 +8,9 @@ interface Cut { kept: number; total: number }
 /** What a live read left out: requests it did not make, or items that did not fit in a snapshot. */
 export interface CaptureLimits { paginationLimited: boolean; fieldLimited?: boolean; cardLimit?: Cut; sizeLimit?: Cut;
   /** How many items a person selected. A provider that is read whole has none. */
-  requested?: number }
+  requested?: number;
+  /** Cards that are not open, when a person asked for the open ones only. */
+  excluded?: number }
 
 /**
  * How much of one item was read, from what the capture records.
@@ -48,6 +50,8 @@ export interface CaptureSummary {
   /** Items that were left out, by cause. */
   tooBig: number; overLimit: number; notReturned: number;
   fieldLimited: boolean;
+  /** Left out because a person asked for it, so not missing. Undefined when the whole scope was asked for. */
+  excluded?: number;
   extra: number;
   filters: Record<Filter, number>;
 }
@@ -62,7 +66,7 @@ export function summarize({ items, coverage }: Pick<SourceSnapshotV1, 'items' | 
   const fieldLimited = Boolean(limits?.fieldLimited);
   const extra = items.filter(item => itemReading(item) === 'extra').length;
   const lost = tooBig || overLimit || notReturned || fieldLimited || filters.content || filters.hidden || filters.unread;
-  return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, extra, filters,
+  return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, excluded: limits?.excluded, extra, filters,
     status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !extra ? 'incomplete' : 'content' };
 }
 

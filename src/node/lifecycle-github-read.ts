@@ -39,6 +39,7 @@ const card = z.object({
 });
 const project = z.object({
   id: sourceIdentifier, updatedAt: z.iso.datetime(),
+  all: z.object({ totalCount: z.number().int().nonnegative() }).optional(),
   items: z.object({ totalCount: z.number().int().nonnegative(),
     nodes: z.array(z.unknown()).max(pageSize), pageInfo }),
 });
@@ -50,9 +51,10 @@ const fieldSelection = `nodes {
   ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }
   ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }
 } pageInfo { hasNextPage endCursor }`;
-const projectQuery = `query($owner:String!,$number:Int!,$after:String){
-  user(login:$owner){login projectV2(number:$number){id updatedAt
-    items(first:${pageSize},after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {
+/** GitHub filters the cards itself, so closed ones are not downloaded. Drafts have no state and count as open. */
+const projectQuery = (openOnly: boolean) => `query($owner:String!,$number:Int!,$after:String){
+  user(login:$owner){login projectV2(number:$number){id updatedAt${openOnly ? ' all:items(first:1){totalCount}' : ''}
+    items(first:${pageSize},after:$after${openOnly ? ',query:"is:open"' : ''}){totalCount pageInfo{hasNextPage endCursor} nodes {
       id type isArchived
       fieldValues(first:${pageSize}){ ${fieldSelection} }
       content {
@@ -169,8 +171,10 @@ function checkPersonalProject(owner: string, number: string) {
     Number(number) > 2147483647) throw new Error('Provide a GitHub user login and a positive Project number.');
 }
 
+/** `onExcluded` asks for the open cards only, and is told how many others the Project holds. */
 export async function readPersonalGitHubProject(owner: string, number: string, language: Language,
-  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch, onLimit?: (limit: CaptureLimit) => void) {
+  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch, onLimit?: (limit: CaptureLimit) => void,
+  onExcluded?: (count: number) => void) {
   checkPersonalProject(owner, number);
   const token = env.SPECTORQUE_GITHUB_TOKEN;
   if (!token || /\s/.test(token)) throw new Error('Provide SPECTORQUE_GITHUB_TOKEN in the local environment.');
@@ -183,7 +187,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   let characters = 0;
   do {
     let response: Awaited<ReturnType<typeof read>>;
-    try { response = await read(projectQuery, { owner, number: Number(number), after }); }
+    try { response = await read(projectQuery(Boolean(onExcluded)), { owner, number: Number(number), after }); }
     catch (error) {
       if (!first) throw error;
       partial = true;
@@ -195,6 +199,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
       throw new Error('Could not read the selected personal GitHub Project.');
     }
     const current = user.data.projectV2;
+    if (!first && current.all) onExcluded?.(Math.max(0, current.all.totalCount - current.items.totalCount));
     first ??= { id: current.id, updatedAt: current.updatedAt, totalCount: current.items.totalCount };
     if (first.id !== current.id) throw new Error('GitHub Project identity changed during capture.');
     partial ||= current.updatedAt !== first.updatedAt || current.items.totalCount !== first.totalCount || response.partial;
@@ -229,7 +234,8 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   const snapshot = (items: LifecycleItemV1[]): SourceSnapshotV1 => ({
     schemaVersion: '1.0', origin: 'export', mode: 'external-only', language,
     source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id },
-    capturedAt: new Date().toISOString(), scope: owner.toLowerCase() + '#' + number,
+    capturedAt: new Date().toISOString(), // A filtered read is another scope: a card missing from it may only be closed.
+    scope: owner.toLowerCase() + '#' + number + (onExcluded ? ' is:open' : ''),
     revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson(items)).digest('hex') },
     coverage: !partial && items.length === identity.totalCount && items.every(item => item.coverage === 'observed') ? 'complete'
       : items.length ? 'partial' : 'unknown',

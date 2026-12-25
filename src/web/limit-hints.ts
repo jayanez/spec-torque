@@ -27,6 +27,8 @@ interface LimitHint {
 export const LIMIT_HINTS = {
   'lifecycle.connection.allCards': { title: 'ui.limit.title.read', why: 'ui.limit.why.allCards',
     figures: { cards: items, size: LIFECYCLE_SNAPSHOT_LIMIT / MB } },
+  'lifecycle.connection.openCards': { title: 'ui.limit.title.read', why: 'ui.limit.why.openCards',
+    figures: { cards: items, size: LIFECYCLE_SNAPSHOT_LIMIT / MB } },
   'lifecycle.connection.scopeLimited': { title: 'ui.limit.title.list', why: 'ui.limit.why.scopeList', figures: { options: DISCOVERY_LIMIT } },
   'lifecycle.connection.listLimited': { title: 'ui.limit.title.list', why: 'ui.limit.why.itemList', figures: { options: DISCOVERY_LIMIT, items } },
   'lifecycle.connection.cut': { title: 'ui.limit.title.selection', why: 'ui.limit.why.selection', figures: { items } },

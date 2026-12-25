@@ -140,3 +140,25 @@ test('a Project larger than a snapshot keeps the first cards that fit, in Projec
   // Nobody would hear that the capture was cut.
   await assert.rejects(readPersonalGitHubProject('fixture', '7', 'en', env, fetcher), { code: 'snapshot-too-large' });
 });
+
+test('GitHub filters the open cards, and the capture names that scope and is told how many others there are', async () => {
+  const queries: string[] = [];
+  const fetcher: typeof fetch = async (_, init) => {
+    const { query } = JSON.parse(String(init?.body));
+    queries.push(query);
+    const open = query.includes('query:"is:open"');
+    return Response.json({ data: { user: { login: 'fixture', projectV2: { ...head, ...(open && { all: { totalCount: 10 } }), items: { totalCount: 1, pageInfo, nodes: [
+      { id: 'PVTI_1', type: 'DRAFT_ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo },
+        content: { id: 'DI_1', title: 'Booking draft', __typename: 'DraftIssue', body: 'Text', updatedAt: time } }] } } } } });
+  };
+  const excluded: number[] = [];
+  const open = await readPersonalGitHubProject('fixture', '7', 'en', env, fetcher, undefined, count => excluded.push(count));
+  assert.deepEqual(excluded, [9]);
+  assert.equal(open.scope, 'fixture#7 is:open');
+  // Complete for what was asked: the others were left out on purpose.
+  assert.equal(open.coverage, 'complete');
+  assert.equal((await readPersonalGitHubProject('fixture', '7', 'en', env, fetcher)).scope, 'fixture#7');
+  assert.equal(queries.length, 2);
+  assert.match(queries[0], /all:items\(first:1\)\{totalCount\}/);
+  assert.doesNotMatch(queries[1], /is:open|all:items/);
+});

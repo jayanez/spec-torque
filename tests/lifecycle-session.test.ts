@@ -11,7 +11,7 @@ const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const accountId = '43eb1cf1-c610-497c-9441-e8b7132921a1';
 
 type Sessions = ReturnType<typeof lifecycleSessions>;
-interface Success { connectionId: string; account: string; accountId: string; expiresAt: string; projects: unknown; snapshot: SourceSnapshotV1; paginationLimited: boolean; fieldLimited?: true; cardLimit?: { kept: number; total: number }; sizeLimit?: { kept: number; total: number } }
+interface Success { connectionId: string; account: string; accountId: string; expiresAt: string; projects: unknown; snapshot: SourceSnapshotV1; paginationLimited: boolean; excluded?: number; fieldLimited?: true; cardLimit?: { kept: number; total: number }; sizeLimit?: { kept: number; total: number } }
 
 /** Runs an operation that must succeed and returns its value. */
 async function ok(sessions: Sessions, path: string, body: unknown): Promise<Success> {
@@ -417,6 +417,7 @@ test('a GitHub capture says when it stopped at a page limit', async t => {
       return Response.json({ data: { node: { id: variables.id, fieldValues: { nodes: [], pageInfo: page(current, fieldPages) } } } });
     }
     return Response.json({ data: { user: { login: 'reader', projectV2: { id: 'PVT_TEST', updatedAt: '2026-12-17T10:00:00Z',
+      ...(query.includes('is:open') && { all: { totalCount: itemPages + 3 } }),
       items: { totalCount: itemPages, pageInfo: page(current, itemPages), nodes: [{ id: 'PVTI_' + current, type: 'DRAFT_ISSUE', isArchived: false,
         content: { id: 'DI_' + current, title: 'Card', __typename: 'DraftIssue', body, updatedAt: '2026-12-17T10:00:00Z' },
         fieldValues: { nodes: [], pageInfo: page(1, fieldPages) } }] } } } } });
@@ -437,6 +438,11 @@ test('a GitHub capture says when it stopped at a page limit', async t => {
     assert.deepEqual(read.cardLimit, cards === 26 ? { kept: 25, total: 26 } : undefined);
     assert.equal(read.fieldLimited, fields === 5 || undefined);
   }
+  [itemPages, fieldPages] = [2, 1];
+  const open = await ok(sessions, 'read', { connectionId, scope: { project: '7', openOnly: true } });
+  assert.equal(open.excluded, 3);
+  assert.equal(open.snapshot.scope, 'reader#7 is:open');
+  assert.equal((await ok(sessions, 'read', { connectionId, scope: { project: '7', openOnly: false } })).excluded, undefined);
   // Ten cards of 100 KB and their other fields exceed 1 MB. The tenth page shows it, and no more are requested.
   [itemPages, fieldPages, calls, body] = [20, 1, 0, 'x'.repeat(100_000)];
   const read = await ok(sessions, 'read', { connectionId, scope: { project: '7' } });
