@@ -81,7 +81,7 @@ Credentials and provider URLs are independent of any loaded file.
 
 The capture preserves HTML and ADF and reports incomplete coverage when requested
 records are omitted, excluded by scope or linked to an uncaptured dependency.
-Azure uses exact Area Path membership and native predecessor links. Jira uses inward Blocks links. Dependency coverage refers to functional predecessor links among the selected items. These captures do not inventory hierarchy. A parent relationship detected in the requested data leaves coverage partial. Unrecognized or missing work types are omitted from the capture, which leaves it incomplete. Azure source identity uses the tenant organization URL on visualstudio.com. Authenticated REST requests use dev.azure.com with the same tenant.
+Azure leaves empty fields out of its answer. Missing acceptance criteria are recorded as empty only when the item's type defines that field, which takes one more read per type; otherwise they stay unknown. Azure uses exact Area Path membership and native predecessor links. Jira uses inward Blocks links. Dependency coverage refers to functional predecessor links among the selected items. These captures do not inventory hierarchy. A parent relationship detected in the requested data leaves coverage partial. Unrecognized or missing work types are omitted from the capture, which leaves it incomplete. Azure source identity uses the tenant organization URL on visualstudio.com. Authenticated REST requests use dev.azure.com with the same tenant.
 This CLI path covers explicitly selected items. Saved queries, JQL, Wiki, OAuth
 3LO and synchronization have their own acceptance checks.
 

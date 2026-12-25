@@ -651,6 +651,12 @@ test('a scope without stories or tasks says so and still takes IDs by hand', asy
   await pick(page, 'Project', 'Lab');
   const picker = page.locator('.item-picker');
   await expect(picker.getByRole('status')).toHaveText('No stories or tasks in this scope.');
+  // The project's own area is chosen first, and its items may all be in an area below it.
+  const areaOnly = picker.getByText('Only items directly in this area are listed. For those in an area below it, choose that area.');
+  await expect(areaOnly).toBeVisible();
+  await pick(page, 'Area path', 'Lab\\Booking');
+  await expect(picker.getByRole('status')).toBeVisible();
+  await expect(areaOnly).toHaveCount(0);
   await expect(picker.getByRole('checkbox')).toHaveCount(0);
   await expect(picker.getByRole('searchbox')).toHaveCount(0);
   await page.getByText('Add IDs manually').click();
@@ -1307,6 +1313,7 @@ test('a captured item shows its fields as readable text with their identifiers',
   await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
   await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
   await captured(page).first().click();
+  await expect(page.locator('.capture-item > .fine').first()).toHaveText('#42 · Requirement');
   const criteria = page.locator('.capture-fields li').filter({ hasText: 'Acceptance criteria' });
   await expect(criteria.locator('code')).toHaveText('Microsoft.VSTS.Common.AcceptanceCriteria');
   await expect(criteria.locator('blockquote')).toHaveText(

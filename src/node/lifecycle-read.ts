@@ -110,6 +110,18 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
     throw new Error('Select an exact area within the Azure project.');
   }
   const items = new Map<string, LifecycleItemV1>();
+  // Azure leaves an empty field out of the item, so an absent one is empty only where its type has the field.
+  const typesWithCriteria = new Map<string, boolean>();
+  const hasCriteria = async (type: string) => {
+    let known = typesWithCriteria.get(type);
+    if (known === undefined) {
+      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + encodeURIComponent(type) +
+        '/fields/' + azureCriteria + '?api-version=7.1').catch(() => undefined);
+      known = z.object({ referenceName: z.literal(azureCriteria) }).safeParse(defined).success;
+      typesWithCriteria.set(type, known);
+    }
+    return known;
+  };
   for (let offset = 0; offset < request.ids.length; offset += 200) {
     const ids = request.ids.slice(offset, offset + 200);
     const result = azureBatch.safeParse(await get(org + '/' + project.data.id + '/_apis/wit/workitemsbatch?api-version=7.1',
@@ -132,7 +144,10 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
         field('title', row.fields['System.Title'], revision, 'text'),
         field('state', row.fields['System.State'], revision, 'text'),
       ];
-      if (kind === 'requirement') fields.push(field(azureCriteria, row.fields[azureCriteria], revision, 'html'));
+      if (kind === 'requirement') {
+        const criteria = row.fields[azureCriteria];
+        fields.push(field(azureCriteria, criteria === undefined && await hasCriteria(String(type)) ? null : criteria, revision, 'html'));
+      }
       const dependencies = new Set<string>();
       let linksKnown = true;
       for (const link of row.relations ?? []) {

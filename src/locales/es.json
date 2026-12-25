@@ -86,6 +86,7 @@
       "clearSelection": "Quitar la selección",
       "selected_one": "{{count}} seleccionado",
       "selected_other": "{{count}} seleccionados",
+      "areaOnly": "Solo se listan los elementos que están directamente en esta área. Para los de un área inferior, elige esa área.",
       "noItems": "No hay historias ni tareas en este ámbito.",
       "unsupportedType": "Este tipo de elemento no se lee.",
       "manualIds": "Añadir IDs a mano",

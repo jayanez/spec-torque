@@ -86,6 +86,7 @@
       "clearSelection": "Clear selection",
       "selected_one": "{{count}} selected",
       "selected_other": "{{count}} selected",
+      "areaOnly": "Only items directly in this area are listed. For those in an area below it, choose that area.",
       "noItems": "No stories or tasks in this scope.",
       "unsupportedType": "This item type is not read.",
       "manualIds": "Add IDs manually",

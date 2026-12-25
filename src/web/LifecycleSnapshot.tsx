@@ -6,7 +6,7 @@ import { ActionIcon, SourceCard } from './SourceCard.js';
 import { Hint } from './Hint.js';
 import { CaptureItems, itemTitle, itemType, useMatches, type CaptureListHandle, type CaptureView } from './CaptureItems.js';
 import {
-  isBlank, isCriteria, isTechnical, itemReading, missingFields, observed, projectField, shortKeys, sortItems, summarize,
+  isBlank, isCriteria, isTechnical, itemKey, itemReading, missingFields, observed, projectField, shortKeys, sortItems, summarize,
   type CaptureLimits, type CaptureSummary, type Evidence, type Field, type Filter, type Item,
 } from './capture-model.js';
 import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
@@ -166,8 +166,8 @@ function ReadingSummary({ language, summary, github, onFilter }: {
   </section>;
 }
 
-function ItemDetail({ language, item, items, shortKey, onOpen, headingRef }: {
-  language: Language; item: Item; items: Item[]; shortKey?: string; onOpen: (id: string) => void; headingRef: React.Ref<HTMLHeadingElement>;
+function ItemDetail({ language, item, items, onOpen, headingRef }: {
+  language: Language; item: Item; items: Item[]; onOpen: (id: string) => void; headingRef: React.Ref<HTMLHeadingElement>;
 }) {
   const reading = itemReading(item);
   const missing = missingFields(item).filter(field => field.id !== 'content-id');
@@ -194,7 +194,7 @@ function ItemDetail({ language, item, items, shortKey, onOpen, headingRef }: {
   };
   return <section className="capture-item" aria-labelledby="capture-item-heading">
     <h2 id="capture-item-heading" ref={headingRef} tabIndex={-1}>{itemTitle(language, item)}</h2>
-    <p className="fine">{[item.key ?? shortKey ?? item.id, itemType(language, item)].filter(Boolean).join(' · ')}</p>
+    <p className="fine">{[itemKey(item) ?? item.id, itemType(language, item)].filter(Boolean).join(' · ')}</p>
     {reading === 'hidden' && <p className="item-note">{t(language, 'lifecycle.reading.itemHidden')}
       <Hint language={language} title={t(language, 'lifecycle.reading.filter.hidden')}>{t(language, 'lifecycle.reading.why.hidden')}</Hint></p>}
     {reading === 'content' && <p className="item-note">{t(language, 'lifecycle.reading.itemMissing', { fields: missing.map(field => fieldName(language, field).name).join(', ') })}
@@ -339,7 +339,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
         if (typeof headingRef === 'function') headingRef(element); else if (headingRef) headingRef.current = element;
       }}>{t(language, 'lifecycle.connection.captureEvidence')}</h1>
         <span className="pill">{t(language, 'lifecycle.connection.readOnlyLabel')}</span></div>
-      {item ? <ItemDetail key={item.id} language={language} item={item} items={items} shortKey={keys.get(item.id)} onOpen={open} headingRef={itemHeading}/> : <>
+      {item ? <ItemDetail key={item.id} language={language} item={item} items={items} onOpen={open} headingRef={itemHeading}/> : <>
         <ReadingSummary language={language} summary={summary} github={snapshot.source.provider === 'github-projects'} onFilter={filterBy}/>
         <section className="provenance" aria-labelledby="provenance-heading">
           <h2 id="provenance-heading">{t(language, 'lifecycle.connection.provenance')}</h2>

@@ -35,6 +35,34 @@ test('Azure sends one bounded batch, retains HTML and revisions, and excludes ou
   });
 });
 
+test('criteria that Azure leaves out are empty where the type has the field, and otherwise not received', async () => {
+  const criteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
+  let answer = () => Response.json({ referenceName: criteria, name: 'Acceptance Criteria' });
+  let asked: string[] = [];
+  const fetcher: typeof fetch = async input => {
+    const url = new URL(String(input));
+    if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+    if (url.pathname.includes('/workitemtypes/')) { asked.push(url.pathname); return answer(); }
+    const row = (id: number, type: string) => ({ id, rev: 1, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': azure.area,
+      'System.WorkItemType': type, 'System.Title': 'Reservas', 'System.State': 'New' } });
+    return Response.json({ value: [row(4, 'User Story'), row(5, 'User Story'), row(6, 'Task')] });
+  };
+  const read = async () => {
+    asked = [];
+    const capture = await readLifecycleProvider({ ...azure, ids: [...azure.ids] }, { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, fetcher);
+    return { coverage: capture.coverage, criteria: capture.items.map(item => item.fields.find(field => field.id === criteria)?.coverage) };
+  };
+  assert.deepEqual(await read(), { coverage: 'complete', criteria: ['absent', 'absent', undefined] });
+  // One question per type, and none for a task, which has no criteria to read.
+  assert.deepEqual(asked, ['/sandbox/' + projectId + '/_apis/wit/workitemtypes/User%20Story/fields/' + criteria]);
+  // A type without the field, a refusal or another answer never turns into "empty", nor stops the read.
+  for (const other of [() => new Response(null, { status: 404 }), () => new Response(null, { status: 403 }), () => Response.json({ referenceName: 'System.Title' })]) {
+    answer = other;
+    assert.deepEqual(await read(), { coverage: 'partial', criteria: ['unknown', 'unknown', undefined] });
+    assert.equal(asked.length, 1);
+  }
+});
+
 test('Jira keeps ADF and stable IDs, including an issue whose key changed', async () => {
   const adf = { version: 1, type: 'doc', content: [{ type: 'paragraph',
     content: [{ type: 'text', text: 'FR-001: The system MUST hold bookings for 30 minutes.' }] }] };

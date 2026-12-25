@@ -485,6 +485,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
       {!github && <Step index={3} title={t(language, 'lifecycle.connection.stepItems')} done={done}
         state={!connection || !scopeDone ? 'todo' : itemsDone ? 'done' : 'current'}>
         {connection && scopeDone && items && <fieldset disabled={busy} className="item-picker">
+          {areas?.options.some(option => option.id.startsWith(area + '\\')) && <p className="fine">{t(language, 'lifecycle.connection.areaOnly')}</p>}
           {listed.length === 0 && extra.length === 0 ? <p role="status">{t(language, 'lifecycle.connection.noItems')}</p> : <>
             <div className="item-picker-bar">
               <input type="search" value={filter} onChange={event => setFilter(event.target.value)}

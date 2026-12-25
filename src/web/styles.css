@@ -381,7 +381,7 @@
 .reading-gaps button:not(.hint-trigger):hover { text-decoration: underline; text-underline-offset: .2em }
 .item-note { font-size: .85rem; font-weight: 600; color: #7a5210; margin: .4rem 0 }
 .item-note.quiet { font-weight: 400; color: var(--muted) }
-.capture-item h2:focus { outline: none }
+.capture-item h2:focus, .page-heading h1:focus { outline: none }
 .capture-fields .field-value { overflow-wrap: anywhere }
 .capture-technical { margin-block-start: .8rem; font-size: .82rem }
 .capture-technical summary { cursor: pointer; font-weight: 600; color: var(--muted) }
