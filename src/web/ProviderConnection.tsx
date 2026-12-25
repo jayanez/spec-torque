@@ -80,11 +80,13 @@ function Step({ index, title, state, done, heading, summary, children }: {
   </li>;
 }
 
-export function ProviderConnection({ provider, language, active, captured, onRead, onConnected, onRefresher, onAttention, onDisconnect, onExpiredAway }: {
+export function ProviderConnection({ provider, language, active, captured, onRead, onReading, onConnected, onRefresher, onAttention, onDisconnect, onExpiredAway }: {
   provider: Provider; language: Language; active: boolean;
   /** The scope of the capture that is open, when this connection read it. */
   captured?: object;
   onRead: (snapshot: SourceSnapshotV1, limits: CaptureLimits, account: string | null, scope: object, project?: string) => void;
+  /** A read started or ended: it can take many seconds, and may have been asked for from the capture. */
+  onReading?: (reading: boolean) => void;
   onConnected?: (expiresAt?: string) => void;
   /** Hands the owner a way to read a capture's scope again while this assistant is out of view. */
   onRefresher?: (refresh?: (scope: object) => void) => void;
@@ -184,6 +186,12 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     }, Math.max(0, left));
     return () => { window.clearTimeout(warn); window.clearTimeout(timer); setSoon(false); };
   }, [connection]);
+  const reading = phase === 'reading';
+  useEffect(() => {
+    if (!reading) return;
+    onReading?.(true);
+    return () => onReading?.(false);
+  }, [reading]);
   const refresh = useRef<(scope: object) => void>(() => {});
   useEffect(() => {
     onRefresher?.(scope => refresh.current(scope));

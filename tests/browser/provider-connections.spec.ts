@@ -774,6 +774,39 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
+for (const language of ['en', 'es'] as const) {
+  test(`${language} a refresh from the source card shows that it is reading until it ends`, async ({ page, workspace: { url } }) => {
+    const [idle, busy] = language === 'es' ? ['Actualizar', 'Actualizando…'] : ['Refresh', 'Refreshing…'];
+    let release = () => {};
+    const { paths, snapshot } = await lifecycle(page, 'github-projects', undefined, language);
+    await openProvider(page, url, 'github-projects', language);
+    await readGitHub(page, language);
+    await page.route('**/api/lifecycle/read', async route => {
+      await new Promise<void>(resolve => { release = resolve; });
+      await route.fallback();
+    });
+    const card = captureCard(page);
+    const button = card.getByRole('button', { name: idle, exact: true });
+    const reading = card.getByRole('button', { name: busy, exact: true });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(reading).toBeFocused();
+    await expect(reading).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('status').filter({ hasText: busy })).toHaveCount(1);
+    // The previous read stays on screen, and another press does not start a second one.
+    await expect(captured(page)).toHaveCount(snapshot.items.length);
+    await page.keyboard.press('Enter');
+    expect((await new AxeBuilder({ page }).include('.source-card').analyze()).violations).toEqual([]);
+    await noOverflow(page);
+    release();
+    await expect(button).toBeVisible();
+    // The new read takes focus to its heading, as any read does.
+    await expect(page.locator('.capture-workspace h1')).toBeFocused();
+    await expect(button).not.toHaveAttribute('aria-disabled');
+    expect(paths().filter(path => path === 'read')).toHaveLength(2);
+  });
+}
+
 test('a selection that did not arrive whole says how many are missing', async ({ page, workspace: { url } }) => {
   const { snapshot } = await lifecycle(page, 'azure-devops', ({ path }) =>
     path === 'read' ? { json: { connectionId, snapshot: { ...snapshot, coverage: 'partial', items: snapshot.items.slice(0, 1).map(item => ({ ...item, dependencies: [] })) }, paginationLimited: false } } : undefined, 'es');

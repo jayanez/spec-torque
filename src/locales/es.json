@@ -613,6 +613,7 @@
       "notYours": "No es tu proyecto",
       "anotherExample": "Otro ejemplo",
       "refresh": "Actualizar",
+      "refreshing": "Actualizando…",
       "capturedOn": "Capturado {{at}}",
       "items_one": "{{count}} elemento",
       "items_other": "{{count}} elementos",

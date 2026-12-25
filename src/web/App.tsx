@@ -53,6 +53,7 @@ export function App() {
   const connectedSource = session?.source;
   // The provider last connected. Its assistant stays, with the choices and the reason, when the session ends out of view.
   const [visited, setVisited] = useState<WorkbenchSource>();
+  const [reading, setReading] = useState(false);
   const refreshCapture = useRef<(scope: object) => void>(undefined);
   const captureHeading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -341,7 +342,7 @@ export function App() {
       onSource={next => { setError(undefined); if (next !== source) setVisited(undefined); setSource(next); }}
       local={local} providersEnabled={local && canConnectProviders()} pending={pending}>
       {isProvider(source) && <ProviderConnection key={source} provider={source} language={language} active={showSources}
-        captured={capture?.source === source && session?.expiresAt === capture.session ? capture.scope : undefined} onRead={openCapture}
+        captured={capture?.source === source && session?.expiresAt === capture.session ? capture.scope : undefined} onRead={openCapture} onReading={setReading}
         onConnected={expiresAt => {
           if (expiresAt) setVisited(source);
           setSession(now => expiresAt ? { source, expiresAt } : now?.source === source ? undefined : now);
@@ -356,7 +357,7 @@ export function App() {
     </SourcesPage>}
     {tab === 'analyze' && capture && <SnapshotEvidence key={[capture.source, capture.snapshot.source.origin, capture.snapshot.source.projectId, capture.snapshot.scope].join('\n')} snapshot={capture.snapshot}
       imported={capture.source === 'snapshot'} limits={capture.limits} account={capture.account} project={capture.project} language={language} source={capture.source}
-      expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
+      expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} refreshing={reading && source === capture.source} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
       onChangeSource={() => openSources()} onClose={() => { setCapture(undefined); returnToAnalysis(); }} headingRef={captureHeading}/>}
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={scoped} selected={selected} language={language} local={local} pending={pending} panels={panels} displayName={displayName} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={selectSource} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 ref={reviewHeading} tabIndex={-1} className="panel-title">{t(language, emptyRepository ? 'lifecycle.connection.emptyRepository' : 'ui.app.heading')}</h1>{!emptyRepository && <button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button>}</div>

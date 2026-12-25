@@ -212,7 +212,7 @@ function ItemDetail({ language, item, items, shortKey, onOpen, headingRef }: {
   </section>;
 }
 
-export function SnapshotEvidence({ snapshot, language, imported, limits, account, project, source, expiresAt, onRefresh, onChangeSource, onClose, headingRef }: {
+export function SnapshotEvidence({ snapshot, language, imported, limits, account, project, source, expiresAt, refreshing, onRefresh, onChangeSource, onClose, headingRef }: {
   snapshot: SourceSnapshotV1;
   language: Language;
   imported: boolean;
@@ -223,6 +223,8 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   source: WorkbenchSource;
   /** When the provider session that read this capture ends; undefined once it has ended or for an imported file. */
   expiresAt?: string;
+  /** The provider is being read again. What is shown is still the previous read. */
+  refreshing?: boolean;
   onRefresh: () => void;
   onChangeSource: () => void;
   onClose: () => void;
@@ -302,7 +304,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   const Title = narrow ? 'h1' : 'h2';
   const step = (by: number) => { const next = matches[position + by]; if (next) show(next.item.id); };
   return <section className="capture-workspace" ref={root}>
-    <p role="status" className="sr-only">{t(language, soon ? 'lifecycle.connection.expiresSoon' : 'lifecycle.loaded')}</p>
+    <p role="status" className="sr-only">{t(language, refreshing ? 'ui.source.refreshing' : soon ? 'lifecycle.connection.expiresSoon' : 'lifecycle.loaded')}</p>
     <p role="status" className="sr-only">{announced}</p>
     {listShown && <aside className="source-panel capture-items"><div className="capture-items-body">
       <Title className="panel-title" tabIndex={-1} ref={narrow ? headingRef : undefined}>{t(language, 'lifecycle.connection.captureItems')}</Title>
@@ -315,7 +317,9 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
             : t(language, 'ui.source.sessionExpired') },
         ]}>
         {!live ? <button type="button" onClick={onClose}>{t(language, 'lifecycle.clear')}</button>
-          : expiresAt ? <button type="button" onClick={onRefresh}><ActionIcon name="reload"/>{t(language, 'ui.source.refresh')}</button>
+          : expiresAt ? // It stays focusable, so a person who pressed it with the keyboard does not lose their place.
+            <button type="button" className={refreshing ? 'refreshing' : undefined} aria-disabled={refreshing || undefined} onClick={() => { if (!refreshing) onRefresh(); }}>
+              <ActionIcon name="reload"/>{t(language, refreshing ? 'ui.source.refreshing' : 'ui.source.refresh')}</button>
             : <button type="button" onClick={onChangeSource}>{t(language, 'ui.source.reconnect')}</button>}
         {live && <button type="button" className="quiet-action" onClick={onClose}>{t(language, 'lifecycle.connection.resumePrevious')}</button>}
       </SourceCard>

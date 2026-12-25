@@ -259,6 +259,9 @@
 .source-card li { display: flex; align-items: start; gap: .45rem; font-size: .75rem; line-height: 1.4; color: var(--muted) }
 .source-card li svg { margin-block-start: .12rem }
 .source-card li span { min-inline-size: 0; overflow-wrap: anywhere }
+.source-card button.refreshing { cursor: progress }
+.source-card button.refreshing .action-icon { animation: refreshing 1s linear infinite }
+@keyframes refreshing { to { transform: rotate(1turn) } }
 .source-card li strong { display: block; font-size: .8rem; color: var(--ink) }
 .source-card li small { font-size: inherit }
 .source-card-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-block-start: .6rem }

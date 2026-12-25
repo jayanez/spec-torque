@@ -613,6 +613,7 @@
       "notYours": "Not your project",
       "anotherExample": "Another example",
       "refresh": "Refresh",
+      "refreshing": "Refreshing…",
       "capturedOn": "Captured {{at}}",
       "items_one": "{{count}} item",
       "items_other": "{{count}} items",
