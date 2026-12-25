@@ -125,7 +125,8 @@ export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '
 /** The words of a captured value, without its markup. Only for searching: the view shows the value itself. */
 function words({ format, original }: Evidence): string {
   if (format === 'html') {
-    return original.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    // Without `<` inside a tag, a long run of `<` is read once and not once for each.
+    return original.replace(/<[^<>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
       .replace(/&#(\d{1,6});/g, (_, code: string) => String.fromCodePoint(Math.min(Number(code), 0xffff))).replace(/&amp;/g, '&');
   }
   if (format === 'adf-json') {

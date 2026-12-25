@@ -91,3 +91,11 @@ test('500 items that fill a snapshot are searched well within one keystroke', ()
   // Wide enough for a loaded machine; a search takes a few milliseconds.
   assert.ok(performance.now() - start < 1000);
 });
+
+test('a long run of < in captured HTML is prepared for the search without a wait', () => {
+  const start = performance.now();
+  const entries = indexItems(['1', '2', '3'].map(id => item(id, { fields: [text('customfield_1', '<b>firme</b>' + '<'.repeat(99_000), 'html')] })));
+  // Read again from each `<`, the three values took more than ten seconds.
+  assert.ok(performance.now() - start < 1000);
+  assert.equal(searchItems(entries, 'firme').length, 3);
+});
