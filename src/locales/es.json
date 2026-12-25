@@ -101,6 +101,7 @@
       "fieldToken": "Pega el token completo, sin espacios.",
       "inUse": "En uso",
       "connectedBadge": "Conectada",
+      "providerConnected": "{{provider}} conectado",
       "provenance": "Procedencia",
       "provider": "Proveedor",
       "capturedAt": "Capturado",

@@ -1918,14 +1918,26 @@ for (const tab of ['Build a spec', 'History', 'Connect agents', 'Analyze']) {
     await chooseInAzure(page, url);
     await page.getByRole('button', { name: tab, exact: true }).click();
     await expect(page.locator('.sources-page')).toBeHidden();
-    // What a person cannot see, the navigation says: a credential is still in use.
-    const badge = page.locator('.main-tabs .source-badge');
-    await expect(badge).toHaveText('Azure Boards · Connected');
+    // What a person cannot see, the header says: a credential is still in use.
+    const badge = page.locator('.open-connection');
+    await expect(badge).toHaveText('Azure Boards connected');
     await expect(badge).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('button', { name: 'Sources', exact: true })).toHaveAccessibleDescription('Azure Boards · Connected');
+    // Nothing in the header is squeezed out by it, down to a phone.
+    for (const width of [page.viewportSize()!.width, 1000, 600]) {
+      await page.setViewportSize({ width, height: 800 });
+      const boxes = await page.locator('.brand:visible, .workspace-name strong:visible, .topbar .connection:visible, .topbar .language:visible, .header-right a:visible')
+        .evaluateAll(nodes => nodes.map(node => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { left, right, top, bottom }; }));
+      expect(boxes.length).toBeGreaterThanOrEqual(5);
+      expect(boxes.every(box => box.right - box.left > 30 && box.right <= width)).toBe(true);
+      expect(boxes.some((a, i) => boxes.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)), JSON.stringify(boxes)).toBe(false);
+      await noOverflow(page);
+    }
+    await expect(page.getByRole('button', { name: 'Sources', exact: true })).toHaveAccessibleDescription('Azure Boards connected');
     await page.getByRole('button', { name: 'Sources', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
     await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
+    await expect(badge).toBeVisible();
+    await noOverflow(page);
     expect(paths()).not.toContain('disconnect');
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect.poll(paths).toContain('disconnect');
@@ -1965,7 +1977,7 @@ test('a session that ends while another tab is open keeps the choices and says s
   await chooseInAzure(page, url);
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await page.clock.runFor(6 * 60_000);
-  await expect(page.locator('.main-tabs .source-badge')).toHaveCount(0);
+  await expect(page.locator('.open-connection')).toHaveCount(0);
   await expect(page.locator('.app > p[role=status]')).toContainText('The session ended.');
   await page.getByRole('button', { name: 'Sources', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Azure Boards' })).toBeVisible();

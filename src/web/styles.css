@@ -289,7 +289,6 @@
   .topbar .workspace-name small { display: none }
   .topbar .workspace-name strong { max-inline-size: 100% }
   .header-right { flex: none }
-  .header-right a { white-space: nowrap }
 }
 
 /* The footer sits at the bottom of the window when a page is shorter than it. */
@@ -390,3 +389,18 @@
 .capture-steps button { min-block-size: 40px; min-inline-size: 40px }
 .capture-steps button:first-child { margin-inline-end: auto }
 .capture-steps button[aria-disabled=true] { opacity: .5; cursor: default }
+
+/* An open provider connection holds a credential, so it is never the one to go when the header runs out of room. */
+.connection, .header-right a { white-space: nowrap }
+@media (max-width: 1100px) {
+  .connection:has(+ .open-connection), .topbar .workspace-name small { display: none }
+}
+/* Then the project name and the connection share a line of their own. */
+@media (max-width: 760px) {
+  .topbar:has(.open-connection) { flex-wrap: wrap; row-gap: .25rem }
+  .topbar:has(.open-connection)::before { content: ''; order: 1; flex: 0 0 100% }
+  .topbar:has(.open-connection) .header-right { display: contents }
+  .topbar:has(.open-connection) .language { margin-inline-start: auto }
+  .topbar:has(.open-connection) .workspace-name { order: 2; flex: 1 1 0 }
+  .open-connection { display: flex; order: 3 }
+}

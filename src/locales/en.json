@@ -101,6 +101,7 @@
       "fieldToken": "Paste the whole token, without spaces.",
       "inUse": "In use",
       "connectedBadge": "Connected",
+      "providerConnected": "{{provider}} connected",
       "provenance": "Provenance",
       "provider": "Provider",
       "capturedAt": "Captured",
