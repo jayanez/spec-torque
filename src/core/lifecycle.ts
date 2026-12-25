@@ -146,6 +146,12 @@ export function snapshotJson(value: unknown, indent?: number): string {
       '\\u' + unit.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
 }
 
+/** A capture as a file that can be read back: indented while it fits in a snapshot, and otherwise as it was measured. */
+export function snapshotFile(snapshot: SourceSnapshotV1): string {
+  const indented = snapshotJson(snapshot, 2) + '\n';
+  return new TextEncoder().encode(indented).length > LIFECYCLE_SNAPSHOT_LIMIT ? snapshotJson(snapshot) : indented;
+}
+
 const coverageKeys = {
   complete: 'lifecycle.complete', partial: 'lifecycle.partial',
   observed: 'lifecycle.observed', absent: 'lifecycle.absent',

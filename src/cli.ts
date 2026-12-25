@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readPlanning } from './node/planning.js';
 import { planningText } from './core/planning.js';
-import { LifecycleSnapshotError, snapshotJson, type CaptureLimit } from './core/lifecycle.js';
+import { LifecycleSnapshotError, snapshotFile, snapshotJson, type CaptureLimit } from './core/lifecycle.js';
 import { LifecycleProfileError, parseSourceProfile } from './core/lifecycle-profile.js';
 import { lifecycleReviewText, reviewLifecycleItem } from './core/lifecycle-review.js';
 import { inspectLifecycle, lifecycleInspectionText } from './core/lifecycle-inspection.js';
@@ -116,7 +116,7 @@ async function main() {
       if (!tenant || !project || positionals.length !== 2 || Object.keys(values).some(option => !allowed.has(option))) {
         throw new Error('Select a personal GitHub Project using --tenant owner --project number.');
       }
-      console.log(snapshotJson(await readPersonalGitHubProject(tenant, project, language, undefined, undefined, onLimit), 2));
+      process.stdout.write(snapshotFile(await readPersonalGitHubProject(tenant, project, language, undefined, undefined, onLimit)));
       return;
     }
     if (!tenant || !project || !ids || positionals.length !== 2 ||
@@ -129,9 +129,8 @@ async function main() {
       : explicitSource === 'jira-cloud' && criteriaField && !area
         ? { ...common, provider: 'jira-cloud' as const, criteriaField } : undefined;
     if (!request) throw new Error('Azure requires --area. Jira requires --criteria-field.');
-    const result = values['account-id'] ? { accountId: (await connectLifecycleUpdates(request)).accountId }
-      : await readLifecycleProvider(request, undefined, undefined, onLimit);
-    console.log(snapshotJson(result, 2));
+    process.stdout.write(values['account-id'] ? snapshotJson({ accountId: (await connectLifecycleUpdates(request)).accountId }, 2) + '\n'
+      : snapshotFile(await readLifecycleProvider(request, undefined, undefined, onLimit)));
     return;
   }
   if (command === 'lifecycle-snapshot') {
