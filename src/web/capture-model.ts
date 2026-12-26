@@ -146,7 +146,7 @@ const MARKUP = /<!--[\s\S]*?(?:-->|$)|<(script|style)\b[\s\S]*?(?:<\/\1\s*>|$)|<
 
 interface JiraNode { type?: unknown; text?: unknown; content?: unknown; attrs?: Record<string, unknown> | null }
 /** The parts of a Jira document that stand on lines of their own. */
-const JIRA_LINES = new Set<unknown>(['paragraph', 'heading', 'codeBlock', 'blockCard', 'embedCard']);
+const JIRA_LINES = new Set<unknown>(['paragraph', 'heading', 'codeBlock', 'taskItem', 'decisionItem', 'blockCard', 'embedCard']);
 /** What a node of a Jira document says itself. Mentions, status labels, dates and link cards carry it as attributes. */
 function ownWords({ type, text, attrs }: JiraNode): string {
   if (type === 'hardBreak') return '\n';

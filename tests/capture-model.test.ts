@@ -133,4 +133,7 @@ test('a Jira text keeps the words that its nodes carry as attributes, in order',
   assert.equal(said(paragraph({ type: 'emoji', attrs: { shortName: ':warning:' } })), ':warning:');
   assert.equal(said(paragraph(word('Run:')), { type: 'codeBlock', attrs: { language: 'sh' }, content: [word('npm test')] },
     { type: 'blockCard', attrs: { url: 'https://example.com/c' } }, paragraph(word('Then stop.'))), 'Run:\nnpm test\nhttps://example.com/c\nThen stop.');
+  assert.equal(said(paragraph(word('Before')), { type: 'taskList', content: [{ type: 'taskItem', attrs: { state: 'TODO' }, content: [word('Buy milk')] }, { type: 'taskItem', attrs: { state: 'DONE' }, content: [word('Call Ana')] }] },
+    { type: 'decisionList', content: [{ type: 'decisionItem', attrs: { state: 'DECIDED' }, content: [word('Use cards')] }] }, { type: 'embedCard', attrs: { url: 'https://example.com/d' } }, paragraph(word('After'))),
+  'Before\nBuy milk\nCall Ana\nUse cards\nhttps://example.com/d\nAfter');
 });
