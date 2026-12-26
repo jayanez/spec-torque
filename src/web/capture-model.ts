@@ -33,8 +33,15 @@ export const isCriteria = (id: string) => id === 'Microsoft.VSTS.Common.Acceptan
 /** Provider identifiers and card settings: evidence, but not something a person wrote. */
 export const isTechnical = (id: string) => id === 'content-id' || id === 'project-item-type' || id === 'project-archived' || id === 'parent-project-item';
 const isProse = (id: string) => id === 'body' || isCriteria(id);
+const blankFields = (item: Item) => item.fields.filter(field => isProse(field.id) && field.coverage === 'absent');
 /** The provider holds the item and says that its description or its criteria are empty. */
-export const isBlank = (item: Item) => item.fields.some(field => isProse(field.id) && field.coverage === 'absent');
+export const isBlank = (item: Item) => blankFields(item).length > 0;
+/** Which text is empty in these items. Only a field that was read is named: Azure and Jira descriptions are not. */
+export function blankText(items: Item[]): 'body' | 'criteria' | 'both' {
+  const fields = items.flatMap(blankFields);
+  if (fields.every(field => field.id === 'body')) return 'body';
+  return fields.every(field => isCriteria(field.id)) ? 'criteria' : 'both';
+}
 
 /** A narrower view of the list. Each one names something a person may need to act on. */
 export const FILTERS = ['content', 'hidden', 'unread', 'blank'] as const;
@@ -53,6 +60,8 @@ export interface CaptureSummary {
   /** Left out because a person asked for it, so not missing. Undefined when the whole scope was asked for. */
   excluded?: number;
   extra: number;
+  /** Which text is empty in the items of the `blank` filter. */
+  blank: ReturnType<typeof blankText>;
   filters: Record<Filter, number>;
 }
 
@@ -66,7 +75,7 @@ export function summarize({ items, coverage }: Pick<SourceSnapshotV1, 'items' | 
   const fieldLimited = Boolean(limits?.fieldLimited);
   const extra = items.filter(item => itemReading(item) === 'extra').length;
   const lost = tooBig || overLimit || notReturned || fieldLimited || filters.content || filters.hidden || filters.unread;
-  return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, excluded: limits?.excluded, extra, filters,
+  return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, excluded: limits?.excluded, extra, blank: blankText(items), filters,
     status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !extra ? 'incomplete' : 'content' };
 }
 
@@ -82,6 +91,13 @@ export function projectField(field: Field): { name: string; value: string } | un
     const { name, value } = JSON.parse(field.evidence.original) as { name?: unknown; value?: unknown };
     return typeof name === 'string' ? { name, value: String(value) } : undefined;
   } catch { return undefined; }
+}
+
+/** The key that people use for a Jira project, from its issues: the capture records the internal number. */
+export function jiraProjectKey({ source, items }: Pick<SourceSnapshotV1, 'source' | 'items'>): string | undefined {
+  if (source.provider !== 'jira-cloud') return undefined;
+  const keys = new Set(items.flatMap(item => item.key ? [/^([A-Z][A-Z0-9_]*)-\d+$/.exec(item.key)?.[1]] : []));
+  return keys.size === 1 ? [...keys][0] : undefined;
 }
 
 /** What people call an item: its key, or the number of an Azure work item. A card without either has none. */

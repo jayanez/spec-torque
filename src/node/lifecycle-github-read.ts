@@ -80,6 +80,11 @@ function observation(id: string, value: string | undefined, revision: string, fo
     firstLine: 1, revision: { kind: 'provider', value: revision } } };
 }
 
+/** GitHub refused the query itself, for a scope the token lacks or access the account lacks. It says so in a 200. */
+export class GitHubAccessError extends Error {}
+const accessError = z.object({ type: z.string().optional(), message: z.string().optional() })
+  .refine(({ type, message }) => type === 'INSUFFICIENT_SCOPES' || type === 'FORBIDDEN' || message?.includes('required scopes'));
+
 export async function query(fetcher: typeof fetch, token: string, document: string, variables: object) {
   let response: Response;
   try {
@@ -97,8 +102,12 @@ export async function query(fetcher: typeof fetch, token: string, document: stri
   try { raw = await boundedJson(response, 4_000_000); }
   catch { throw new Error('GitHub Projects response was invalid or exceeded the size limit.'); }
   const envelope = z.object({ data: z.record(z.string(), z.unknown()).nullish(), errors: z.array(z.unknown()).optional() }).safeParse(raw);
-  if (!envelope.success || !envelope.data.data) throw new Error('GitHub Projects did not return capture data. Verify access and rate limits.');
-  return { data: envelope.data.data, partial: Boolean(envelope.data.errors?.length) };
+  const denied = Boolean(envelope.data?.errors?.some(error => accessError.safeParse(error).success));
+  if (!envelope.success || !envelope.data.data) {
+    const message = 'GitHub Projects did not return capture data. Verify access and rate limits.';
+    throw denied ? new GitHubAccessError(message) : new Error(message);
+  }
+  return { data: envelope.data.data, partial: Boolean(envelope.data.errors?.length), denied };
 }
 
 function nextCursor(page: z.infer<typeof pageInfo>, seen: Set<string>) {

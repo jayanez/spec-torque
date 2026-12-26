@@ -43,7 +43,11 @@
       "disconnect": "Disconnect",
       "cancel": "Cancel connection",
       "invalid": "The provider could not verify this scope. Choose it again or check the item identifiers.",
-      "denied": "Could not connect. Check the token and its permissions, and the organization or site if you entered one.",
+      "denied": "Could not connect: the provider did not give the expected answer. Check the token, its permissions, and the organization or site if you entered one.",
+      "tokenRejected": "The provider rejected the token. Copy it whole again and check that it has not expired or been revoked.",
+      "tokenRejectedAzure": "Azure DevOps rejected the token. Copy it whole again and check that it has not expired, belongs to this organization, matches the credential type and has the minimum permissions.",
+      "tokenRejectedJira": "Atlassian rejected the credential. Copy the whole token again and check the site, the account email, the credential type and the permissions. A new token can take a minute to work.",
+      "tokenForbidden": "The provider denied access. The token lacks a permission, or your account does not have access. Compare the token with the minimum permissions.",
       "rate": "The provider reached its request limit. Try again after the limit resets.",
       "expired": "The session ended. Connect again to continue; your choices are kept.",
       "changed": "The provider project changed. Verify the scope and connect again.",
@@ -225,7 +229,9 @@
         "content": "Content not read",
         "hidden": "No access",
         "unread": "Not read",
-        "blank": "No description or criteria"
+        "blank": "No description or criteria",
+        "blankBody": "No description",
+        "blankCriteria": "No criteria"
       },
       "mark": {
         "content": "Incomplete",
@@ -254,6 +260,8 @@
       "itemMissing": "Not read: {{fields}}.",
       "itemExtra": "Its text was read. Not all of its additional data is included.",
       "itemBlank": "At the source, the description or the criteria are empty.",
+      "itemBlankBody": "At the source, the description is empty.",
+      "itemBlankCriteria": "At the source, the criteria are empty.",
       "gap": {
         "size_one": "{{count}} does not fit in {{size}} MB",
         "size_other": "{{count}} do not fit in {{size}} MB",
@@ -272,7 +280,11 @@
         "extra_one": "Additional data of {{count}} item",
         "extra_other": "Additional data of {{count}} items",
         "blank_one": "{{count}} without a description or criteria",
-        "blank_other": "{{count}} without a description or criteria"
+        "blank_other": "{{count}} without a description or criteria",
+        "blankBody_one": "{{count}} without a description",
+        "blankBody_other": "{{count}} without a description",
+        "blankCriteria_one": "{{count}} without criteria",
+        "blankCriteria_other": "{{count}} without criteria"
       },
       "title": {
         "size": "Limit of {{size}} MB per read",

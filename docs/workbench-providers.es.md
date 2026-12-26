@@ -15,7 +15,9 @@ abren Claude Code, Codex, OpenCode o VS Code no las admite.
    token** abre la página de tokens del proveedor en otra pestaña e indica los
    permisos mínimos. Azure y Jira piden además la organización o el sitio, como
    nombre o URL pegada, y el tipo de credencial. Pulsa **Conectar**. El Workbench comprueba la credencial
-   y muestra la cuenta autenticada y el tiempo restante de la sesión.
+   y muestra la cuenta autenticada y el tiempo restante de la sesión. Si no puede
+   conectar, indica si el proveedor rechazó el token, denegó el acceso o no
+   conoce la organización o el sitio.
 3. **Elegir el ámbito.** Elige el proyecto en la lista que ve la credencial.
    Azure muestra después sus rutas de área. Jira muestra sus campos personalizados
    de párrafo y preselecciona el que se llame como los criterios de aceptación.
@@ -56,7 +58,8 @@ alcanzar un límite de paginación. Los borradores se leen con su descripción. 
 una pull request solo se leen el título y los campos del proyecto. Una captura
 contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos
 que caben e indica cuántos son. El resumen conserva la cobertura incompleta
-aunque se hayan leído algunos elementos. Usa el origen, el ámbito, la fecha y la
+aunque se hayan leído algunos elementos. Una captura de Jira se nombra con la
+clave del proyecto y conserva también su número interno. Usa el origen, el ámbito, la fecha y la
 revisión para identificar la observación.
 
 El servidor local guarda la credencial en memoria durante un máximo de 30 minutos.

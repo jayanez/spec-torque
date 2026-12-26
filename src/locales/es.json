@@ -43,7 +43,11 @@
       "disconnect": "Desconectar",
       "cancel": "Cancelar conexión",
       "invalid": "El proveedor no pudo verificar este ámbito. Elígelo de nuevo o comprueba los identificadores.",
-      "denied": "No se pudo conectar. Comprueba el token y sus permisos, y la organización o el sitio si lo indicaste.",
+      "denied": "No se pudo conectar: el proveedor no dio la respuesta esperada. Comprueba el token, sus permisos y la organización o el sitio si lo indicaste.",
+      "tokenRejected": "El proveedor rechazó el token. Cópialo de nuevo entero y comprueba que no ha caducado ni se ha revocado.",
+      "tokenRejectedAzure": "Azure DevOps rechazó el token. Cópialo de nuevo entero y comprueba que no ha caducado, que es de esta organización, que coincide con el tipo de credencial y que tiene los permisos mínimos.",
+      "tokenRejectedJira": "Atlassian rechazó la credencial. Copia de nuevo el token entero y comprueba el sitio, el correo de la cuenta, el tipo de credencial y los permisos. Un token nuevo puede tardar un minuto en funcionar.",
+      "tokenForbidden": "El proveedor denegó el acceso. Al token le falta un permiso o tu cuenta no tiene acceso. Compara el token con los permisos mínimos.",
       "rate": "El proveedor alcanzó su límite de peticiones. Vuelve a intentarlo cuando se restablezca.",
       "expired": "La sesión terminó. Vuelve a conectar para continuar; tus elecciones se conservan.",
       "changed": "El proyecto cambió en el proveedor. Verifica el ámbito y vuelve a conectar.",
@@ -225,7 +229,9 @@
         "content": "Contenido no leído",
         "hidden": "Sin acceso",
         "unread": "No leídos",
-        "blank": "Sin descripción o criterios"
+        "blank": "Sin descripción o criterios",
+        "blankBody": "Sin descripción",
+        "blankCriteria": "Sin criterios"
       },
       "mark": {
         "content": "Incompleto",
@@ -254,6 +260,8 @@
       "itemMissing": "Sin leer: {{fields}}.",
       "itemExtra": "Su texto está leído. No incluye todos sus datos adicionales.",
       "itemBlank": "En el origen, la descripción o los criterios están vacíos.",
+      "itemBlankBody": "En el origen, la descripción está vacía.",
+      "itemBlankCriteria": "En el origen, los criterios están vacíos.",
       "gap": {
         "size_one": "{{count}} no cabe en {{size}} MB",
         "size_other": "{{count}} no caben en {{size}} MB",
@@ -272,7 +280,11 @@
         "extra_one": "Datos adicionales de {{count}} elemento",
         "extra_other": "Datos adicionales de {{count}} elementos",
         "blank_one": "{{count}} sin descripción o criterios",
-        "blank_other": "{{count}} sin descripción o criterios"
+        "blank_other": "{{count}} sin descripción o criterios",
+        "blankBody_one": "{{count}} sin descripción",
+        "blankBody_other": "{{count}} sin descripción",
+        "blankCriteria_one": "{{count}} sin criterios",
+        "blankCriteria_other": "{{count}} sin criterios"
       },
       "title": {
         "size": "Límite de {{size}} MB por lectura",

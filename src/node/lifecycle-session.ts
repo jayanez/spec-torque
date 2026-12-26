@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { LifecycleSnapshotError, type CaptureLimit } from '../core/lifecycle.js';
 import { CONNECTION_LIMIT, CONNECTION_MINUTES, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
-import { readPersonalGitHubProject } from './lifecycle-github-read.js';
+import { GitHubAccessError, readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
   azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraFields, jiraItems, jiraProjects,
-  clip, jiraProjectKey, presentable,
+  clip, jiraProjectKeyPattern, presentable,
   type Account, type Discovery,
 } from './lifecycle-discover.js';
 
@@ -126,7 +126,9 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         throw error;
       }
       // A redirect or a 203 is how a provider answers a credential it no longer accepts: a sign-in page, never data.
-      const signIn = response.status === 203 || (response.status >= 300 && response.status < 400);
+      // The Jira site lookup carries no credential, so a redirect there is about the site.
+      const signIn = new Headers(init?.headers).has('Authorization')
+        && (response.status === 203 || (response.status >= 300 && response.status < 400));
       // GitHub answers a spent GraphQL limit with a 200 and no data. Elsewhere a 200 is an answer, whatever limit it leaves.
       const spent = response.headers.get('x-ratelimit-remaining') === '0' && (!response.ok || input.provider === 'github-projects');
       upstreamStatus = signIn || response.status === 401 ? 401 : spent ? 429 : response.ok ? undefined : response.status;
@@ -164,7 +166,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         shown = () => ({ ...value, account: clip(account.name), projects: presentable(projects) });
       } else if (path === 'discover') {
         const { kind, project: selected, area: selectedArea } = request.data as z.infer<typeof discovery>;
-        if (input.provider === 'jira-cloud' && kind === 'items' && !jiraProjectKey.test(selected ?? '')) return failure(400, 'invalid-scope', 'project');
+        if (input.provider === 'jira-cloud' && kind === 'items' && !jiraProjectKeyPattern.test(selected ?? '')) return failure(400, 'invalid-scope', 'project');
         let found: Discovery | undefined;
         if (input.provider === 'azure-devops' && selected) {
           if (kind === 'areas') found = await azureAreas(get(), input.tenant, selected);
@@ -216,7 +218,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       }
       if (refused) {
         remove(id);
-        return failure(403, connecting ? 'provider-access-denied' : 'credential-rejected');
+        return failure(403, 'credential-rejected');
       }
       const basic = input.provider === 'jira-cloud' ? Buffer.from(input.email + ':' + secret).toString('base64')
         : Buffer.from(':' + secret).toString('base64');
@@ -246,14 +248,16 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       if (expired || connecting || rejected) remove(id);
       if (expired) return failure(410, 'session-expired');
       // The session is gone after a 401, and the answer says so. A 403 on one project leaves it open.
-      if (rejected) return failure(403, connecting ? 'provider-access-denied' : 'credential-rejected');
+      if (rejected) return failure(403, 'credential-rejected');
       if (upstreamStatus === 429) return failure(429, 'provider-rate-limited');
       if (timedOut || networkFailed || (upstreamStatus !== undefined && upstreamStatus >= 500)) return failure(502, 'provider-unavailable');
-      if (upstreamStatus === 403) return failure(403, 'provider-access-denied');
+      if (upstreamStatus === 403 || error instanceof GitHubAccessError) return failure(403, 'provider-access-denied');
       // No such organization or site: the name is what a person can correct.
-      if (connecting && upstreamStatus === 404 && input.provider !== 'github-projects') return failure(422, 'scope-unverified', 'tenant');
+      // With a credential a redirect is a 401 above, so this one answered the Jira site lookup.
+      const redirected = upstreamStatus !== undefined && upstreamStatus < 400;
+      if (connecting && input.provider !== 'github-projects' && (upstreamStatus === 404 || redirected)) return failure(422, 'scope-unverified', 'tenant');
       // A provider answer that is not the account ends the connection attempt.
-      if (connecting) return failure(403, 'provider-access-denied');
+      if (connecting) return failure(403, 'account-unverified');
       return failure(422, 'scope-unverified');
     } finally {
       session.busy = false;

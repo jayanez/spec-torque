@@ -165,8 +165,8 @@ test('refuses redirects and reports upstream access and rate limits', async t =>
   const limited = upstream(403, { 'x-ratelimit-remaining': '0' });
   const offline = () => { throw new TypeError('offline'); };
   for (const [answer, status, reason] of [
-    [redirect, 403, 'provider-access-denied'],
-    [upstream(401), 403, 'provider-access-denied'],
+    [redirect, 403, 'credential-rejected'],
+    [upstream(401), 403, 'credential-rejected'],
     [upstream(403), 403, 'provider-access-denied'],
     [upstream(429), 429, 'provider-rate-limited'],
     [limited, 429, 'provider-rate-limited'],
@@ -345,11 +345,11 @@ test('a failed connection frees its place', async t => {
   const sessions = lifecycleSessions(async url => respond ? respond() : fixture(url));
   t.after(sessions.close);
   const failures = [
-    [() => new Response(null, { status: 401 }), refused(403, 'provider-access-denied')],
+    [() => new Response(null, { status: 401 }), refused(403, 'credential-rejected')],
     [() => new Response(null, { status: 404 }), refused(422, 'scope-unverified', 'tenant')],
     [() => new Response(null, { status: 429 }), refused(429, 'provider-rate-limited')],
     [() => { throw new TypeError('offline'); }, refused(502, 'provider-unavailable')],
-    [() => Response.json({}), refused(403, 'provider-access-denied')],
+    [() => Response.json({}), refused(403, 'account-unverified')],
   ] as const;
   // Each kind of failure alone would fill the 12 places.
   for (const [answer, expected] of failures) {
@@ -361,6 +361,23 @@ test('a failed connection frees its place', async t => {
   respond = undefined;
   for (let count = 0; count < 12; count++) await ok(sessions, 'connect', azure);
   assert.deepEqual(await sessions.operation('connect', azure), refused(429, 'connection-limit'));
+});
+
+test('a GitHub token without a scope is told that it lacks a permission', async t => {
+  const message = "Your token has not been granted the required scopes to execute this query.";
+  const viewer = { login: 'octo', name: null, projectsV2: null };
+  for (const [body, reason] of [
+    [{ errors: [{ type: 'INSUFFICIENT_SCOPES' }] }, 'provider-access-denied'],
+    [{ data: null, errors: [{ message }] }, 'provider-access-denied'],
+    [{ data: { viewer }, errors: [{ type: 'FORBIDDEN' }] }, 'provider-access-denied'],
+    // Any other answer without the account states no cause.
+    [{ data: { viewer }, errors: [{ type: 'SERVICE_ERROR' }] }, 'account-unverified'],
+    [{ data: { viewer } }, 'account-unverified'],
+  ] as const) {
+    const sessions = lifecycleSessions(async () => Response.json(body));
+    t.after(sessions.close);
+    assert.deepEqual(await sessions.operation('connect', github), refused(403, reason), JSON.stringify(body));
+  }
 });
 
 test('an operation past its deadline stops and reports the provider as unavailable', async t => {

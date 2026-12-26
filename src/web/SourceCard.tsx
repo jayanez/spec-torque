@@ -44,8 +44,7 @@ const ICON_PATHS = {
   reload: 'M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3',
 };
 
-/** Decorative icon for a source action; the button text stays the accessible name. */
-/** A button glyph in a 16 × 16 box. */
+/** Decorative icon for a source action, in a 16 × 16 box; the button text stays the accessible name. */
 export function ActionIcon({ name }: { name: keyof typeof ICON_PATHS }) {
   return <svg className="action-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={ICON_PATHS[name]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }

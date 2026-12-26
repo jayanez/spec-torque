@@ -6,7 +6,8 @@ import { ActionIcon, SourceCard } from './SourceCard.js';
 import { Hint } from './Hint.js';
 import { CaptureItems, itemTitle, itemType, useMatches, type CaptureListHandle, type CaptureView } from './CaptureItems.js';
 import {
-  isBlank, isCriteria, isTechnical, itemKey, itemReading, missingFields, observed, projectField, shortKeys, sortItems, summarize,
+  blankText, isBlank, isCriteria, isTechnical, itemKey, itemReading, jiraProjectKey, missingFields, observed, projectField, shortKeys,
+  sortItems, summarize,
   type CaptureLimits, type CaptureSummary, type Evidence, type Field, type Filter, type Item,
 } from './capture-model.js';
 import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
@@ -61,7 +62,6 @@ export function LifecycleSnapshot({ language, onRead }: { language: Language; on
   </div>;
 }
 
-
 /** Plain text of a captured value, for reading. The original stays available beside it, unchanged. */
 function readable({ format, original }: Evidence): string {
   try {
@@ -97,6 +97,13 @@ const statuses = {
   none: ['lifecycle.reading.status.none', 'lifecycle.reading.why.none'],
 } as const satisfies Record<CaptureSummary['status'], [MessageKey, MessageKey]>;
 
+/** What is said about an empty text: in the summary, as the title of its explanation, and in the item. */
+const blankNames = {
+  body: { gap: 'lifecycle.reading.gap.blankBody', title: 'lifecycle.reading.filter.blankBody', item: 'lifecycle.reading.itemBlankBody' },
+  criteria: { gap: 'lifecycle.reading.gap.blankCriteria', title: 'lifecycle.reading.filter.blankCriteria', item: 'lifecycle.reading.itemBlankCriteria' },
+  both: { gap: 'lifecycle.reading.gap.blank', title: 'lifecycle.reading.filter.blank', item: 'lifecycle.reading.itemBlank' },
+} as const satisfies Record<CaptureSummary['blank'], Record<'gap' | 'title' | 'item', MessageKey>>;
+
 const knownFields: Record<string, MessageKey> = {
   title: 'lifecycle.reading.fieldTitle', body: 'lifecycle.connection.fieldBody', state: 'lifecycle.connection.fieldState',
 };
@@ -130,7 +137,7 @@ function Gap({ language, text, why, title, onOpen, quiet }: {
 function ReadingSummary({ language, summary, github, onFilter }: {
   language: Language; summary: CaptureSummary; github: boolean; onFilter: (filter: Filter) => void;
 }) {
-  const { count, total, tooBig, overLimit, notReturned, fieldLimited, excluded, extra, filters, status } = summary;
+  const { count, total, tooBig, overLimit, notReturned, fieldLimited, excluded, extra, blank, filters, status } = summary;
   // A filter that keeps every item shows nothing new.
   const open = (filter: Filter) => filters[filter] < count ? () => onFilter(filter) : undefined;
   const size = LIFECYCLE_SNAPSHOT_LIMIT / 1_000_000;
@@ -161,8 +168,8 @@ function ReadingSummary({ language, summary, github, onFilter }: {
     {gaps.length > 0 && <><h3>{t(language, 'lifecycle.reading.missing')}</h3><ul className="reading-gaps">{gaps}</ul></>}
     {Boolean(excluded) && <p className="fine">{t(language, 'lifecycle.reading.excluded', { count: excluded! })}</p>}
     {filters.blank > 0 && <><h3>{t(language, 'lifecycle.reading.review')}</h3><ul className="reading-gaps">
-      <Gap language={language} text={t(language, 'lifecycle.reading.gap.blank', { count: filters.blank })}
-        title={t(language, 'lifecycle.reading.filter.blank')} why={t(language, 'lifecycle.reading.why.blank')} onOpen={open('blank')}/></ul></>}
+      <Gap language={language} text={t(language, blankNames[blank].gap, { count: filters.blank })}
+        title={t(language, blankNames[blank].title)} why={t(language, 'lifecycle.reading.why.blank')} onOpen={open('blank')}/></ul></>}
   </section>;
 }
 
@@ -201,7 +208,7 @@ function ItemDetail({ language, item, items, onOpen, headingRef }: {
       <Hint language={language} title={t(language, 'lifecycle.reading.filter.content')}>{t(language, 'lifecycle.reading.why.missing')}</Hint></p>}
     {reading === 'extra' && <p className="item-note quiet">{t(language, 'lifecycle.reading.itemExtra')}
       <Hint language={language} title={t(language, 'lifecycle.reading.title.extra')}>{t(language, 'lifecycle.reading.why.extra')}</Hint></p>}
-    {isBlank(item) && <p className="item-note quiet">{t(language, 'lifecycle.reading.itemBlank')}</p>}
+    {isBlank(item) && <p className="item-note quiet">{t(language, blankNames[blankText([item])].item)}</p>}
     {parent && <p className="fine">{t(language, 'lifecycle.reading.partOf')} {related([parent])}</p>}
     {item.dependencies.length > 0 && <p className="fine">{t(language, 'lifecycle.connection.dependsOn')} {related(item.dependencies)}</p>}
     {main.length > 0 && <>
@@ -294,10 +301,11 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   const tenant = /^https:\/\/([^./]+)\.(?:visualstudio\.com|atlassian\.net)$/.exec(snapshot.source.origin)?.[1];
   const live = isProvider(source);
   const openOnly = snapshot.source.provider === 'github-projects' && snapshot.scope.endsWith(' is:open');
-  const scopeText = openOnly ? snapshot.scope.slice(0, -' is:open'.length) + ' · ' + t(language, 'lifecycle.connection.openOnly') : snapshot.scope;
+  const scopeText = openOnly ? snapshot.scope.slice(0, -' is:open'.length) + ' · ' + t(language, 'lifecycle.connection.openOnly')
+    : snapshot.scope === snapshot.source.projectId ? jiraProjectKey(snapshot) ?? snapshot.scope : snapshot.scope;
   const scope = (live ? '' : provider + ' · ') + (tenant ? tenant + ' › ' : '') + scopeText;
   // An Azure area path already starts with the project.
-  const title = project && !snapshot.scope.startsWith(project) ? project : undefined;
+  const title = project && project !== scopeText && !snapshot.scope.startsWith(project) ? project : undefined;
   const [statusName, statusWhy] = statuses[summary.status];
   const amount = summary.total === undefined ? t(language, 'ui.source.items', { count: summary.count })
     : t(language, 'lifecycle.reading.shown', { shown: summary.count, count: summary.total });
@@ -345,7 +353,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
           <h2 id="provenance-heading">{t(language, 'lifecycle.connection.provenance')}</h2>
           <dl>
             <div><dt>{t(language, 'lifecycle.connection.provider')}</dt><dd>{provider}<small>{snapshot.source.origin}</small></dd></div>
-            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{title && <>{title}<br/></>}{scopeText}<small>{snapshot.source.projectId}</small></dd></div>
+            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{title && <>{title}<br/></>}{scopeText}{scopeText !== snapshot.source.projectId && <small>{snapshot.source.projectId}</small>}</dd></div>
             {account && <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{account}</dd></div>}
             <div><dt>{t(language, 'lifecycle.connection.capturedAt')}</dt><dd>{new Date(snapshot.capturedAt).toLocaleString(language)}</dd></div>
             <div><dt>{t(language, 'lifecycle.connection.revision')}</dt><dd><code title={snapshot.revision.value}>{snapshot.revision.value.slice(0, 12)}</code></dd></div>

@@ -353,7 +353,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     await token(page).fill(secret);
     expect(paths()).toEqual([]);
     await token(page).press('Enter');
-    await expect(page.getByRole('alert')).toHaveText('Could not connect. Check the token and its permissions, and the organization or site if you entered one.');
+    await expect(page.getByRole('alert')).toHaveText('The provider denied access. The token lacks a permission, or your account does not have access. Compare the token with the minimum permissions.');
     await expect(page.getByRole('heading', { name: 'Authenticate' })).toBeFocused();
     await expect(token(page)).toHaveValue('');
     const credential = azure ? { provider, language: 'en', tenant: 'sandbox', auth: 'pat', token: secret }
@@ -1680,6 +1680,48 @@ test('connecting keeps keyboard focus in the assistant when the first list fails
   await keepsFocus(page);
 });
 
+for (const [provider, reason, en, es] of [
+  ['jira-cloud', 'credential-rejected', 'check the site, the account email', 'comprueba el sitio, el correo'],
+  ['azure-devops', 'credential-rejected', 'has the minimum permissions', 'tiene los permisos mínimos'],
+  ['github-projects', 'credential-rejected', 'The provider rejected the token.', 'El proveedor rechazó el token.'],
+  ['jira-cloud', 'provider-access-denied', 'The provider denied access.', 'El proveedor denegó el acceso.'],
+  ['jira-cloud', 'account-unverified', 'the provider did not give the expected answer', 'el proveedor no dio la respuesta esperada'],
+] as const) {
+  test(`${provider} says why it did not connect after ${reason}`, async ({ page, workspace: { url } }) => {
+    await lifecycle(page, provider, ({ path }) => path === 'connect' ? failure(403, reason) : undefined);
+    for (const [language, message] of [['en', en], ['es', es]] as const) {
+      await openProvider(page, url, provider, language);
+      if (provider !== 'github-projects') await input(page, 'tenant').fill('sandbox');
+      if (provider === 'jira-cloud') await input(page, 'email').fill('reader@example.invalid');
+      await token(page).fill(secret);
+      await token(page).press('Enter');
+      await expect(page.getByRole('alert')).toContainText(message);
+    }
+  });
+}
+
+test('a Jira capture is named by its project key, and only the empty criteria are called empty', async ({ page, workspace: { url } }) => {
+  const base = await snapshotOf('jira-cloud');
+  const story = (number: number, criteria: object) => ({ id: '1000' + number, key: 'LAB-' + number, kind: 'requirement', coverage: 'observed', dependencies: [],
+    fields: [{ id: 'title', coverage: 'observed', evidence: { format: 'text', original: 'Story ' + number, firstLine: 1, revision: { kind: 'provider', value: '1' } } }, criteria] });
+  const snapshot = { ...base, scope: '10002', source: { ...base.source, projectId: '10002' }, coverage: 'complete', items: [
+    story(1, { id: 'customfield_12345', coverage: 'observed', evidence: { format: 'text', original: 'Hold it.', firstLine: 1, revision: { kind: 'provider', value: '1' } } }),
+    story(2, { id: 'customfield_12345', coverage: 'absent' })] };
+  await lifecycle(page, 'jira-cloud', ({ path }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } } : undefined);
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await page.getByRole('checkbox').first().check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(captureCard(page)).toContainText('› LAB');
+  await expect(captureCard(page)).not.toContainText('10002');
+  await showSummary(page);
+  // The internal number is kept once, as evidence.
+  expect((await page.locator('.provenance').innerText()).match(/10002/g)).toHaveLength(1);
+  await page.getByRole('button', { name: '1 without criteria' }).click();
+  await captured(page).filter({ hasText: 'Story 2' }).click();
+  await expect(page.locator('.item-note')).toHaveText('At the source, the criteria are empty.');
+});
+
 // The message said that the choices are kept: a refused attempt in between does not clear them.
 test('a refused reconnection still keeps the choices of the session that ended', async ({ page, workspace: { url } }) => {
   await lifecycle(page, 'azure-devops', ({ path }, count) => {
@@ -1691,7 +1733,7 @@ test('a refused reconnection still keeps the choices of the session that ended',
   await expect(page.getByRole('alert')).toContainText('your choices are kept');
   await token(page).fill(secret);
   await token(page).press('Enter');
-  await expect(page.getByRole('alert')).toContainText('Could not connect.');
+  await expect(page.getByRole('alert')).toContainText('The provider denied access.');
   await authenticate(page, 'azure-devops');
   await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
   await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();

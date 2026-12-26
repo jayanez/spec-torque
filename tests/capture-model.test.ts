@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { indexItems, isBlank, itemReading, searchItems, shortKeys, sortItems, summarize, type Item } from '../src/web/capture-model.js';
+import { blankText, indexItems, isBlank, jiraProjectKey, itemReading, searchItems, shortKeys, sortItems, summarize, type Item } from '../src/web/capture-model.js';
 
 const text = (id: string, original: string, format: 'text' | 'markdown' | 'html' | 'adf-json' = 'text') =>
   ({ id, coverage: 'observed' as const, evidence: { format, original, firstLine: 1, revision: { kind: 'provider' as const, value: '1' } } });
@@ -25,6 +25,25 @@ test('an empty description or empty criteria is found, and a value that was not 
     assert.equal(isBlank(item('a', { coverage: 'partial', fields: [{ id, coverage: 'unknown' }] })), false, id);
   }
   assert.equal(isBlank(item('a', { fields: [{ id: 'state', coverage: 'absent' }] })), false);
+});
+
+test('an empty text is named by the field that was read', () => {
+  const body = item('a', { fields: [{ id: 'body', coverage: 'absent' }] });
+  const criteria = item('b', { fields: [text('body', 'Written'), { id: 'customfield_10042', coverage: 'absent' }] });
+  assert.equal(blankText([body, item('c')]), 'body');
+  assert.equal(blankText([criteria, item('c')]), 'criteria');
+  assert.equal(blankText([body, criteria]), 'both');
+  assert.equal(summarize({ coverage: 'complete', items: [criteria, item('c')] }).blank, 'criteria');
+});
+
+test('a Jira project is named by the key of its issues, and only when they agree on one', () => {
+  const key = (provider: 'jira-cloud' | 'azure-devops', ...keys: string[]) =>
+    jiraProjectKey({ source: { provider, origin: 'https://example.atlassian.net', projectId: '10002' }, items: keys.map((name, index) => item('i' + index, { key: name })) });
+  assert.equal(key('jira-cloud', 'STLAB-1', 'STLAB-12'), 'STLAB');
+  assert.equal(key('jira-cloud', 'STLAB-1', 'OTHER-1'), undefined);
+  assert.equal(key('jira-cloud', 'STLAB-1', 'moved'), undefined);
+  assert.equal(key('jira-cloud'), undefined);
+  assert.equal(key('azure-devops', 'STLAB-1'), undefined);
 });
 
 test('the summary counts what is missing by cause and names a total only when one is known', () => {

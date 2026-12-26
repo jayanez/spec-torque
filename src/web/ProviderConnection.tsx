@@ -28,13 +28,20 @@ type Phase = 'connecting' | 'loading' | 'reading';
 const errors: Record<string, MessageKey> = {
   'invalid-scope': 'lifecycle.connection.invalid',
   'scope-unverified': 'lifecycle.connection.invalid',
-  'provider-access-denied': 'lifecycle.connection.denied',
+  'account-unverified': 'lifecycle.connection.denied',
+  'provider-access-denied': 'lifecycle.connection.refused',
   'provider-rate-limited': 'lifecycle.connection.rate',
   'session-expired': 'lifecycle.connection.expired',
   'credential-rejected': 'lifecycle.connection.rejected',
   'scope-changed': 'lifecycle.connection.changed',
   'connection-limit': 'lifecycle.connection.limit',
   'read-in-progress': 'lifecycle.connection.busy',
+};
+/** Before a connection opens, a refusal is about the credential just entered. Each provider has its own likely causes. */
+const connectErrors: Record<Provider, Record<string, MessageKey>> = {
+  'github-projects': { ...errors, 'credential-rejected': 'lifecycle.connection.tokenRejected', 'provider-access-denied': 'lifecycle.connection.tokenForbidden' },
+  'azure-devops': { ...errors, 'credential-rejected': 'lifecycle.connection.tokenRejectedAzure', 'provider-access-denied': 'lifecycle.connection.tokenForbidden' },
+  'jira-cloud': { ...errors, 'credential-rejected': 'lifecycle.connection.tokenRejectedJira', 'provider-access-denied': 'lifecycle.connection.tokenForbidden' },
 };
 const fieldErrors: Record<string, MessageKey> = {
   tenant: 'lifecycle.connection.fieldTenant',
@@ -205,8 +212,8 @@ export function ProviderConnection({ provider, language, active, captured, onRea
       setInvalid(field);
       return;
     }
-    const key = reason === 'provider-access-denied' && current.current ? 'lifecycle.connection.refused'
-      : reason && Object.hasOwn(errors, reason) ? errors[reason] : 'lifecycle.connection.unavailable';
+    const known = current.current ? errors : connectErrors[provider];
+    const key = reason && Object.hasOwn(known, reason) ? known[reason] : 'lifecycle.connection.unavailable';
     if (!active) onAttention?.();
     // The server has closed these sessions. A refusal on one project or area leaves the connection, and the choices, in place.
     if (reason === 'session-expired' || reason === 'credential-rejected') clear(key, true);
