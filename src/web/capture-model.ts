@@ -6,7 +6,7 @@ export type Evidence = Extract<Field, { coverage: 'observed' }>['evidence'];
 interface Cut { kept: number; total: number }
 
 /** What a live read left out: requests it did not make, or items that did not fit in a snapshot. */
-export interface CaptureLimits { paginationLimited: boolean; fieldLimited?: boolean; cardLimit?: Cut; sizeLimit?: Cut;
+export interface CaptureLimits { paginationLimited: boolean; /** The GitHub token lacks `repo`, which private repositories need. */ withoutRepo?: boolean; fieldLimited?: boolean; cardLimit?: Cut; sizeLimit?: Cut;
   /** How many items a person selected. A provider that is read whole has none. */
   requested?: number;
   /** Cards that are not open, when a person asked for the open ones only. */

@@ -65,6 +65,7 @@ function refused(status: number, reason: string, field?: string) {
   return { status, value: { error: 'Lifecycle connection request failed.', reason, ...(field ? { field } : {}) } };
 }
 
+const azureAccountUrl = 'https://dev.azure.com/sandbox/_apis/connectionData';
 const areasUrl = 'https://dev.azure.com/sandbox/Lab/_apis/wit/classificationnodes/areas';
 const wiqlUrl = 'https://dev.azure.com/sandbox/Lab/_apis/wit/wiql';
 const batchUrl = 'https://dev.azure.com/sandbox/Lab/_apis/wit/workitemsbatch';
@@ -435,7 +436,7 @@ test('a spent limit hides neither a scope error in an Azure answer nor a rejecte
   const connectionId = await connect(credentials.azure);
   const areas = () => run('discover', { connectionId, kind: 'areas', project: 'Lab' });
   assert.deepEqual(await areas(), refused(422, 'scope-unverified'));
-  routes[areasUrl] = () => new Response(null, { status: 401, headers });
+  routes[areasUrl] = routes[azureAccountUrl] = () => new Response(null, { status: 401, headers });
   assert.deepEqual(await areas(), refused(403, 'credential-rejected'));
   assert.deepEqual(await areas(), refused(410, 'session-expired'));
 });
@@ -496,37 +497,43 @@ const signInPages: [string, () => Response][] = [
   ['203', () => new Response('<html>Sign in</html>', { status: 203, headers: { 'Content-Type': 'text/html' } })],
 ];
 
-test('a redirect or a sign-in page during discover or read ends the connection', async t => {
+test('a redirect or a sign-in page ends the connection when the account is refused too', async t => {
   const azureRead = { scope: { project: 'Lab', area: 'Lab', ids: ['4'] } };
   const jiraRead = { scope: { project: 'LAB', criteriaField: 'customfield_1', ids: ['LAB-1'] } };
   for (const [name, answer] of signInPages) {
-    for (const [credential, path, body, url] of [
-      [credentials.azure, 'discover', { kind: 'areas', project: 'Lab' }, areasUrl],
-      [credentials.azure, 'read', azureRead, 'https://dev.azure.com/sandbox/_apis/projects/Lab'],
-      [credentials.jira, 'discover', { kind: 'fields' }, site + '/rest/api/3/field'],
-      [credentials.jira, 'read', jiraRead, site + '/rest/api/3/project/LAB'],
-      [credentials.jiraScoped, 'read', jiraRead, gateway + '/rest/api/3/project/LAB'],
-      [credentials.github, 'read', { scope: { project: '7' } }, 'https://api.github.com/graphql'],
+    for (const [credential, path, body, url, account] of [
+      [credentials.azure, 'discover', { kind: 'areas', project: 'Lab' }, areasUrl, azureAccountUrl],
+      [credentials.azure, 'read', azureRead, 'https://dev.azure.com/sandbox/_apis/projects/Lab', azureAccountUrl],
+      [credentials.jira, 'discover', { kind: 'fields' }, site + '/rest/api/3/field', site + '/rest/api/3/myself'],
+      [credentials.jira, 'read', jiraRead, site + '/rest/api/3/project/LAB', site + '/rest/api/3/myself'],
+      [credentials.jiraScoped, 'read', jiraRead, gateway + '/rest/api/3/project/LAB', gateway + '/rest/api/3/myself'],
+      [credentials.github, 'read', { scope: { project: '7' } }, 'https://api.github.com/graphql', undefined],
     ] as const) {
       const { calls, run, connect, routes } = harness(t, { ...azureRoutes, ...jiraRoutes, ...gatewayRoutes, ...viewer([]) });
       const connectionId = await connect(credential);
       routes[url] = answer;
+      if (account) routes[account] = answer;
       calls.length = 0;
       const label = [name, credential.provider, path].join(' ');
       assert.deepEqual(await run(path, { connectionId, ...body }), refused(403, 'credential-rejected'), label);
       assert.deepEqual(await run(path, { connectionId, ...body }), refused(410, 'session-expired'), label);
       // The redirect is not followed and the ended connection sends nothing.
-      assert.deepEqual(calls.map(call => call.url.origin + call.url.pathname), [url], label);
+      assert.deepEqual(calls.map(call => call.url.origin + call.url.pathname), account ? [url, account] : [url], label);
     }
   }
 });
 
 test('a 203 response is never read as data, even when its body is valid',
   async t => {
-  const { run, connect } = harness(t, { ...azureRoutes, [areasUrl]: () => Response.json({ name: 'Lab' }, { status: 203 }) });
+  const { run, connect, routes } = harness(t, { ...azureRoutes, [areasUrl]: () => Response.json({ name: 'Lab' }, { status: 203 }) });
   const connectionId = await connect(credentials.azure);
-  assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(403, 'credential-rejected'));
-  assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(410, 'session-expired'));
+  const areas = () => run('discover', { connectionId, kind: 'areas', project: 'Lab' });
+  assert.deepEqual(await areas(), refused(403, 'provider-access-denied'));
+  // Nor as the account that keeps the connection open.
+  const account = azureRoutes[azureAccountUrl];
+  routes[azureAccountUrl] = () => Response.json(account, { status: 203 });
+  assert.deepEqual(await areas(), refused(403, 'credential-rejected'));
+  assert.deepEqual(await areas(), refused(410, 'session-expired'));
 });
 
 test('the first 24 characters of a long credential are refused, a shorter common part is not', async t => {
@@ -564,6 +571,73 @@ test('a sign-in page while connecting is a rejected credential', async t => {
   }
 });
 
+test('a permission that is missing keeps the connection: the account still answers', async t => {
+  const answers: [string, () => Response][] = [['401', () => new Response(null, { status: 401 })], ...signInPages];
+  for (const [name, answer] of answers) {
+    for (const [credential, path, body, url] of [
+      [credentials.azure, 'discover', { kind: 'items', project: 'Lab', area: 'Lab' }, wiqlUrl],
+      [credentials.azure, 'read', { scope: { project: 'Lab', area: 'Lab', ids: ['4'] } }, 'https://dev.azure.com/sandbox/_apis/projects/Lab'],
+      [credentials.jira, 'discover', { kind: 'items', project: 'LAB' }, site + '/rest/api/3/search/jql'],
+      [credentials.jiraScoped, 'discover', { kind: 'fields' }, gateway + '/rest/api/3/field'],
+    ] as const) {
+      const { run, connect, routes } = harness(t, { ...azureRoutes, ...jiraRoutes, ...gatewayRoutes, [areasUrl]: { name: 'Lab' },
+        [site + '/rest/api/3/field']: [] });
+      const connectionId = await connect(credential);
+      routes[url] = answer;
+      const label = [name, credential.provider, path].join(' ');
+      for (let again = 0; again < 2; again++) assert.deepEqual(await run(path, { connectionId, ...body }), refused(403, 'provider-access-denied'), label);
+      routes[gateway + '/rest/api/3/field'] = [];
+      const other = credential.provider === 'azure-devops' ? { kind: 'areas', project: 'Lab' } : { kind: 'fields' };
+      assert.equal((await run('discover', { connectionId, ...other })).status, 200, label);
+    }
+  }
+});
+
+test('a refusal ends the connection when the account cannot be confirmed', async t => {
+  const anonymous = { authenticatedUser: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' } };
+  for (const account of [() => new Response(null, { status: 503 }), () => { throw new TypeError('offline'); }, anonymous]) {
+    const { run, connect, routes } = harness(t, { ...azureRoutes, [areasUrl]: () => new Response(null, { status: 401 }) });
+    const connectionId = await connect(credentials.azure);
+    routes[azureAccountUrl] = account;
+    assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(403, 'credential-rejected'));
+    assert.deepEqual(await run('discover', { connectionId, kind: 'areas', project: 'Lab' }), refused(410, 'session-expired'));
+  }
+});
+
+test('connecting tells a token without access to projects from one that is refused', async t => {
+  const denied = () => new Response(null, { status: 401 });
+  for (const [credential, routes, account, projects] of [
+    [credentials.azure, azureRoutes, azureAccountUrl, 'https://dev.azure.com/sandbox/_apis/projects'],
+    [credentials.jira, jiraRoutes, site + '/rest/api/3/myself', site + '/rest/api/3/project/search'],
+  ] as const) {
+    const { calls, run } = harness(t, { ...routes, [projects]: denied });
+    assert.deepEqual(await run('connect', credential), refused(403, 'provider-access-denied'));
+    assert.equal(calls.length, 2);
+    assert.deepEqual(await harness(t, { ...routes, [account]: denied }).run('connect', credential), refused(403, 'credential-rejected'));
+  }
+});
+
+test('a classic GitHub token says which permission it lacks', async t => {
+  const url = 'https://api.github.com/graphql';
+  const answer = (scopes: string | undefined, body: object) => () => Response.json(body, { headers: scopes === undefined ? {} : { 'x-oauth-scopes': scopes } });
+  const insufficient = { errors: [{ type: 'INSUFFICIENT_SCOPES' }] };
+  for (const [scopes, reason] of [['', 'read-project-missing'], ['repo, gist', 'read-project-missing'],
+    ['read:project', 'provider-access-denied'], ['repo, project', 'provider-access-denied'], [undefined, 'provider-access-denied']] as const) {
+    assert.deepEqual(await harness(t, { [url]: answer(scopes, insufficient) }).run('connect', credentials.github), refused(403, reason), scopes);
+  }
+  const project = { data: { user: { login: 'reader', projectV2: { id: 'PVT_TEST', updatedAt: '2026-12-17T10:00:00Z',
+    items: { totalCount: 1, pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: [{ id: 'PVTI_1', type: 'REDACTED', isArchived: false, content: null, fieldValues: null }] } } } } };
+  for (const [scopes, withoutRepo] of [['read:project', true], ['read:project, public_repo', true], ['read:project, repo', undefined], [undefined, undefined]] as const) {
+    const { run, connect, routes } = harness(t, viewer([]));
+    const connectionId = await connect(credentials.github);
+    routes[url] = answer(scopes, project);
+    const { status, value } = await run('read', { connectionId, scope: { project: '7' } });
+    assert.equal(status, 200, JSON.stringify(value));
+    assert.equal(value.withoutRepo, withoutRepo, scopes);
+  }
+});
+
 test('a 401 during discover ends the connection and a 403 does not', async t => {
   const { run, connect, routes } = harness(t, { ...azureRoutes, [areasUrl]: () => new Response(null, { status: 403 }) });
   const connectionId = await connect(credentials.azure);
@@ -571,7 +645,7 @@ test('a 401 during discover ends the connection and a 403 does not', async t => 
   assert.deepEqual(await areas(), refused(403, 'provider-access-denied'));
   routes[areasUrl] = { name: 'Lab' };
   assert.equal((await areas()).status, 200);
-  routes[areasUrl] = () => new Response(null, { status: 401 });
+  routes[areasUrl] = routes[azureAccountUrl] = () => new Response(null, { status: 401 });
   assert.deepEqual(await areas(), refused(403, 'credential-rejected'));
   assert.deepEqual(await areas(), refused(410, 'session-expired'));
 });
@@ -639,9 +713,11 @@ test('a refused Jira history does not explain data that cannot be used', async t
   assert.equal((await run('read', { connectionId, scope: { ...jiraScope, ids: ['111'] } })).status, 200);
 });
 
-test('a sign-in page in place of the Jira history ends the connection', async t => {
-  const { run, connect } = harness(t, jiraStory(signInPages[0][1]));
+test('a sign-in page in place of the Jira history costs the proof, and the connection only if the account is refused too', async t => {
+  const { run, connect, routes } = harness(t, jiraStory(signInPages[0][1]));
   const connectionId = await connect(credentials.jira);
+  assert.equal((await run('read', { connectionId, scope: jiraScope })).status, 200);
+  routes[site + '/rest/api/3/myself'] = signInPages[0][1];
   assert.deepEqual(await run('read', { connectionId, scope: jiraScope }), refused(403, 'credential-rejected'));
   assert.deepEqual(await run('read', { connectionId, scope: jiraScope }), refused(410, 'session-expired'));
 });
