@@ -11,7 +11,7 @@ const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const accountId = '43eb1cf1-c610-497c-9441-e8b7132921a1';
 
 type Sessions = ReturnType<typeof lifecycleSessions>;
-interface Success { connectionId: string; account: string; accountId: string; expiresAt: string; projects: unknown; snapshot: SourceSnapshotV1; paginationLimited: boolean }
+interface Success { connectionId: string; account: string; accountId: string; expiresAt: string; projects: unknown; snapshot: SourceSnapshotV1; paginationLimited: boolean; excluded?: number; fieldLimited?: true; cardLimit?: { kept: number; total: number }; sizeLimit?: { kept: number; total: number } }
 
 /** Runs an operation that must succeed and returns its value. */
 async function ok(sessions: Sessions, path: string, body: unknown): Promise<Success> {
@@ -165,8 +165,8 @@ test('refuses redirects and reports upstream access and rate limits', async t =>
   const limited = upstream(403, { 'x-ratelimit-remaining': '0' });
   const offline = () => { throw new TypeError('offline'); };
   for (const [answer, status, reason] of [
-    [redirect, 403, 'provider-access-denied'],
-    [upstream(401), 403, 'provider-access-denied'],
+    [redirect, 403, 'credential-rejected'],
+    [upstream(401), 403, 'credential-rejected'],
     [upstream(403), 403, 'provider-access-denied'],
     [upstream(429), 429, 'provider-rate-limited'],
     [limited, 429, 'provider-rate-limited'],
@@ -345,11 +345,11 @@ test('a failed connection frees its place', async t => {
   const sessions = lifecycleSessions(async url => respond ? respond() : fixture(url));
   t.after(sessions.close);
   const failures = [
-    [() => new Response(null, { status: 401 }), refused(403, 'provider-access-denied')],
+    [() => new Response(null, { status: 401 }), refused(403, 'credential-rejected')],
     [() => new Response(null, { status: 404 }), refused(422, 'scope-unverified', 'tenant')],
     [() => new Response(null, { status: 429 }), refused(429, 'provider-rate-limited')],
     [() => { throw new TypeError('offline'); }, refused(502, 'provider-unavailable')],
-    [() => Response.json({}), refused(403, 'provider-access-denied')],
+    [() => Response.json({}), refused(403, 'account-unverified')],
   ] as const;
   // Each kind of failure alone would fill the 12 places.
   for (const [answer, expected] of failures) {
@@ -361,6 +361,23 @@ test('a failed connection frees its place', async t => {
   respond = undefined;
   for (let count = 0; count < 12; count++) await ok(sessions, 'connect', azure);
   assert.deepEqual(await sessions.operation('connect', azure), refused(429, 'connection-limit'));
+});
+
+test('a GitHub token without a scope is told that it lacks a permission', async t => {
+  const message = "Your token has not been granted the required scopes to execute this query.";
+  const viewer = { login: 'octo', name: null, projectsV2: null };
+  for (const [body, reason] of [
+    [{ errors: [{ type: 'INSUFFICIENT_SCOPES' }] }, 'provider-access-denied'],
+    [{ data: null, errors: [{ message }] }, 'provider-access-denied'],
+    [{ data: { viewer }, errors: [{ type: 'FORBIDDEN' }] }, 'provider-access-denied'],
+    // Any other answer without the account states no cause.
+    [{ data: { viewer }, errors: [{ type: 'SERVICE_ERROR' }] }, 'account-unverified'],
+    [{ data: { viewer } }, 'account-unverified'],
+  ] as const) {
+    const sessions = lifecycleSessions(async () => Response.json(body));
+    t.after(sessions.close);
+    assert.deepEqual(await sessions.operation('connect', github), refused(403, reason), JSON.stringify(body));
+  }
 });
 
 test('an operation past its deadline stops and reports the provider as unavailable', async t => {
@@ -403,6 +420,7 @@ test('a GitHub capture says when it stopped at a page limit', async t => {
   let itemPages = 1;
   let fieldPages = 1;
   let calls = 0;
+  let body = '';
   const page = (current: number, total: number) => ({ hasNextPage: current < total, endCursor: 'c' + current });
   const position = (after?: string) => after ? Number(after.slice(1)) + 1 : 1;
   const sessions = lifecycleSessions(async (_, init) => {
@@ -416,8 +434,9 @@ test('a GitHub capture says when it stopped at a page limit', async t => {
       return Response.json({ data: { node: { id: variables.id, fieldValues: { nodes: [], pageInfo: page(current, fieldPages) } } } });
     }
     return Response.json({ data: { user: { login: 'reader', projectV2: { id: 'PVT_TEST', updatedAt: '2026-12-17T10:00:00Z',
+      ...(query.includes('is:open') && { all: { totalCount: itemPages + 3 } }),
       items: { totalCount: itemPages, pageInfo: page(current, itemPages), nodes: [{ id: 'PVTI_' + current, type: 'DRAFT_ISSUE', isArchived: false,
-        content: { id: 'DI_' + current, title: 'Card', __typename: 'DraftIssue' },
+        content: { id: 'DI_' + current, title: 'Card', __typename: 'DraftIssue', body, updatedAt: '2026-12-17T10:00:00Z' },
         fieldValues: { nodes: [], pageInfo: page(1, fieldPages) } }] } } } } });
   });
   t.after(sessions.close);
@@ -432,7 +451,22 @@ test('a GitHub capture says when it stopped at a page limit', async t => {
     assert.equal(read.snapshot.items.length, items);
     assert.equal(read.snapshot.coverage, limited ? 'partial' : 'complete');
     assert.equal(calls, requests);
+    assert.equal(read.sizeLimit, undefined);
+    assert.deepEqual(read.cardLimit, cards === 26 ? { kept: 25, total: 26 } : undefined);
+    assert.equal(read.fieldLimited, fields === 5 || undefined);
   }
+  [itemPages, fieldPages] = [2, 1];
+  const open = await ok(sessions, 'read', { connectionId, scope: { project: '7', openOnly: true } });
+  assert.equal(open.excluded, 3);
+  assert.equal(open.snapshot.scope, 'reader#7 is:open');
+  assert.equal((await ok(sessions, 'read', { connectionId, scope: { project: '7', openOnly: false } })).excluded, undefined);
+  // Ten cards of 100 KB and their other fields exceed 1 MB. The tenth page shows it, and no more are requested.
+  [itemPages, fieldPages, calls, body] = [20, 1, 0, 'x'.repeat(100_000)];
+  const read = await ok(sessions, 'read', { connectionId, scope: { project: '7' } });
+  assert.deepEqual(read.sizeLimit, { kept: 9, total: 20 });
+  assert.equal(read.paginationLimited, false);
+  assert.equal(read.snapshot.coverage, 'partial');
+  assert.equal(calls, 10);
 });
 
 /** A GitHub Project of two pages. `second` answers the request for the second one. */

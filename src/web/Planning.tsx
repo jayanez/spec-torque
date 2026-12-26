@@ -7,6 +7,7 @@ import { localSchema } from '../core/planning-openspec.js';
 import { PLANNING_VIEWS, type Artifact, type ArtifactSet, type Language, type PlanningSource as Source, type PlanningView as View, type StatusReportV1 } from '../core/types.js';
 import { api } from './api.js';
 import { errorMessage, errorText, type ErrorMessage } from './errors.js';
+import { LimitHint } from './LimitHint.js';
 
 // Literal keys, so the locale check can see them; the record type makes every view name its label and purpose.
 const VIEW_LABELS = {
@@ -22,7 +23,9 @@ interface DiskPlanning {
   artifactHashes: [string, string][];
 }
 
+/** One tab of the review. It stays mounted while another tab is shown, so its report is kept. */
 export function Planning({
+  shown,
   set,
   extras,
   disk,
@@ -31,6 +34,7 @@ export function Planning({
   language,
   select,
 }: {
+  shown: boolean;
   set: ArtifactSet;
   extras: Artifact[];
   disk: boolean;
@@ -109,11 +113,10 @@ export function Planning({
   }
 
   return (
-    <details className="planning">
-      <summary>
-        <h2 className="planning-title">{t(language, 'ui.planning.title')}</h2>
-      </summary>
-      <p className="fine">{t(language, disk ? 'ui.planning.disk' : 'ui.planning.memory')}</p>
+    <section className="planning" hidden={!shown} aria-label={t(language, 'ui.planning.title')}>
+      {/* Not the label of the section by reference: Firefox crashes when axe resolves a name from this hidden heading. */}
+      <h2 className="sr-only">{t(language, 'ui.planning.title')}</h2>
+      <p className="fine">{t(language, 'ui.planning.separate')} {t(language, disk ? 'ui.planning.disk' : 'ui.planning.memory')}</p>
       <div className="planning-actions" role="group" aria-label={t(language, 'ui.planning.views')}>
         {VIEWS.map(
           ([view, name, purpose]) =>
@@ -128,7 +131,7 @@ export function Planning({
             ),
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <div className="with-hint"><p role="alert">{error}</p><LimitHint language={language} message={failure!.message}/></div>}
       {/* A short announcement; the report itself is not a live region, so it is never read out in full. */}
       <p className="sr-only" aria-live="polite">
         {busy ? t(language, 'ui.planning.loading')
@@ -185,6 +188,6 @@ export function Planning({
           </>
         )}
       </div>
-    </details>
+    </section>
   );
 }

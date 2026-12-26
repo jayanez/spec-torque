@@ -21,9 +21,17 @@ async function chooseWorkbenchSource(page: Page, source: string) {
   await sources.locator(`[data-source-option="${source}"]`).click();
 }
 
-/** Reload of the local work tree. The source card shows a shorter text under the same name. */
+/** Refresh of the local work tree. The source card shows a shorter text under the same name. */
 function reloadButton(page: Page, es = false) {
-  return page.getByRole('button', { name: es ? 'Recargar proyecto local' : 'Reload local workspace', exact: true });
+  return page.getByRole('button', { name: es ? 'Actualizar proyecto local' : 'Refresh local workspace', exact: true });
+}
+/** A row of the document list, by feature ID or document path. */
+function row(page: Page, title: string) {
+  return page.getByRole('treeitem').and(page.getByTitle(title, { exact: true }));
+}
+/** The row for everything, or for what the branch changes. */
+function wideRow(page: Page, name: string) {
+  return page.locator('.source-panel').getByRole('button', { name: new RegExp('^' + name) });
 }
 
 for (const es of [false, true]) {
@@ -49,7 +57,7 @@ for (const es of [false, true]) {
     await next.click();
     await next.click();
     await page.getByRole('button', { name: es ? 'Crear y analizar borrador' : 'Create and analyze draft' }).click();
-    const editor = page.getByRole('textbox', { name: es ? 'Editor del texto fuente' : 'Source text editor' });
+    const editor = page.getByRole('textbox', { name: es ? 'Editor del texto del documento' : 'Document text editor' });
     await expect(editor).toHaveValue(new RegExp(obligation));
     await expect(editor).toHaveValue(/NEEDS CLARIFICATION/);
 
@@ -63,7 +71,7 @@ for (const es of [false, true]) {
     await expect(editor).toHaveValue(new RegExp(obligation));
 
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Artifacts', exact: true }).click();
+    await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Documents', exact: true }).click();
     const archive = unzipSync(await readFile(await (await download).path()));
     expect(Object.keys(archive).sort()).toEqual(['plan.md', 'spec.md', 'tasks.md'].map(file => `specs/${title.toLowerCase()}/${file}`));
     for (const bytes of Object.values(archive)) expect(strFromU8(bytes)).toContain('FR-001');
@@ -82,14 +90,14 @@ for (const es of [false, true]) {
     await chooseWorkbenchSource(page, 'repository');
     page.once('dialog', dialog => dialog.accept());
     await load.click();
-    const scope = page.getByRole('combobox', { name: es ? 'Conjunto de documentos' : 'Artifact set' });
-    await expect(scope).toHaveValue('');
-    await scope.selectOption('specs/other');
+    await expect(wideRow(page, es ? 'Todos los documentos' : 'All documents')).toHaveAttribute('aria-current', 'true');
+    await row(page, 'specs/other').click();
+    await expect(row(page, 'specs/other')).toHaveAttribute('aria-selected', 'true');
     await expect(editor).toHaveValue(otherSource);
     const finding = page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' });
     await expect(finding).toContainText('specs/other/spec.md:1');
     const scopedDownload = page.waitForEvent('download');
-    await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Artifacts', exact: true }).click();
+    await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Documents', exact: true }).click();
     const scopedArchive = unzipSync(await readFile(await (await scopedDownload).path()));
     expect(Object.keys(scopedArchive)).toEqual(['specs/other/spec.md']);
     expect(strFromU8(scopedArchive['specs/other/spec.md'])).toBe(otherSource);
@@ -112,7 +120,7 @@ for (const es of [false, true]) {
     const trigger = page.getByRole('button').filter({ hasText: /(?:Unbounded wording|Expresión sin límite):.*(?:as needed|cuando sea necesario)/ });
     await trigger.focus();
     await page.keyboard.press('Enter');
-    const editor = page.getByRole('textbox', { name: es ? 'Editor del texto fuente' : 'Source text editor' });
+    const editor = page.getByRole('textbox', { name: es ? 'Editor del texto del documento' : 'Document text editor' });
     const wording = page.getByRole('textbox', { name: es ? 'Texto propuesto' : 'Proposed replacement' });
     const question = page.getByRole('heading', { name: es ? 'Pregunta de aclaración' : 'Clarification question', exact: true });
     await expect(question).toBeVisible();
@@ -160,7 +168,7 @@ for (const es of [false, true]) {
     // Enter activates the finding and moves focus to the exact source line.
     await finding.focus();
     await page.keyboard.press('Enter');
-    const editor = page.getByRole('textbox', { name: es ? 'Editor del texto fuente' : 'Source text editor' });
+    const editor = page.getByRole('textbox', { name: es ? 'Editor del texto del documento' : 'Document text editor' });
     await expect(editor).toBeFocused();
     expect(await editor.evaluate((node: HTMLTextAreaElement) => node.value.slice(node.selectionStart, node.selectionEnd))).toBe(source.trim().split('\n').at(-1));
     const wording = page.getByRole('textbox', { name: es ? 'Texto propuesto' : 'Proposed replacement' });
@@ -179,7 +187,7 @@ for (const es of [false, true]) {
     await review.click();
     await page.getByRole('button', { name: es ? 'Aceptar cambio' : 'Accept change', exact: true }).click();
     await expect(editor).toHaveValue(source.replace(source.trim().split('\n').at(-1)!, replacement));
-    await expect(page.getByRole('heading', { name: es ? 'Texto fuente' : 'Source text', exact: true })).toBeFocused();
+    await expect(page.getByRole('heading', { name: es ? 'Texto del documento' : 'Document text', exact: true })).toBeFocused();
     await expect(finding).toHaveCount(0);
     // #188: the metric counts recognized markers, singular for one.
     await expect(page.locator('.metrics-strip')).toContainText(es ? '1 marcador de decisión reconocido' : '1 recognized decision marker');
@@ -196,7 +204,7 @@ for (const es of [false, true]) {
     expect(await readFile(await (await markdownDownload).path(), 'utf8')).toBe(markdownReport(report));
     await expect(page.getByRole('button', { name: es ? '↓ Insignia' : '↓ Badge', exact: true })).toHaveCount(0);
     const archiveDownload = page.waitForEvent('download');
-    await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Artifacts', exact: true }).click();
+    await page.getByRole('button', { name: es ? '↓ Documentos' : '↓ Documents', exact: true }).click();
     const archive = unzipSync(await readFile(await (await archiveDownload).path()));
     expect(strFromU8(archive['spec.md'])).toContain(replacement);
     const accessibility = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
@@ -236,7 +244,7 @@ test('reviewed disk writes reject stale sources and undo preserves external chan
   await writeFile(path, source);
   await page.goto(workspace.url);
   // The workbench loads the served work tree on connect.
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(source);
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   const replacement = 'FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].';
   await page.getByRole('textbox', { name: 'Proposed replacement' }).fill(replacement);
@@ -249,13 +257,13 @@ test('reviewed disk writes reject stale sources and undo preserves external chan
   await expect(page.getByRole('textbox', { name: 'Proposed replacement' })).toHaveValue(replacement);
   page.once('dialog', dialog => dialog.accept());
   await reloadButton(page).click();
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source + 'External edit.\n');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(source + 'External edit.\n');
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   await page.getByRole('textbox', { name: 'Proposed replacement' }).fill(replacement);
   await page.getByRole('button', { name: 'Review difference', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Write this change to the local workspace' }).check();
   await page.getByRole('button', { name: 'Accept change', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(replacement + '\nExternal edit.\n');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(replacement + '\nExternal edit.\n');
   await writeFile(path, replacement + '\nLater external edit.\n');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('stale');
@@ -266,7 +274,7 @@ test('a rejected proposal explains why next to Review difference', async ({ page
   const source = 'The system MUST be fast.\n';
   await writeFile(join(workspace.root, 'spec.md'), source);
   await page.goto(workspace.url);
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(source);
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   const review = page.locator('.review-panel');
   // Citing an undefined identifier is refused by the preservation guard; the reason must be visible where the reviewer acted.
@@ -323,13 +331,13 @@ test('connection failure preserves drafts and empty workspace remains unknown', 
   await reloadButton(page).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await page.locator('.main-tabs').getByRole('button', { name: 'Analyze', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(source);
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(source);
 });
 
 test('pending application excludes repeated writes and workspace mutations', async ({ page, workspace }) => {
   await writeFile(join(workspace.root, 'spec.md'), 'FR-001: The system MUST be fast.');
   await page.goto(workspace.url);
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The system MUST be fast.');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-001: The system MUST be fast.');
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   await page.getByRole('textbox', { name: 'Proposed replacement' }).fill('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
   await page.getByRole('button', { name: 'Review difference', exact: true }).click();
@@ -348,25 +356,25 @@ test('pending application excludes repeated writes and workspace mutations', asy
   try {
     await page.getByRole('button', { name: 'Accept change', exact: true }).evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
     await expect(reloadButton(page)).toBeDisabled();
-    await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeDisabled();
+    await expect(page.getByRole('textbox', { name: 'Document text editor' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Accept change', exact: true })).toBeDisabled();
     expect(calls).toBe(1);
     const loaded = page.waitForResponse('**/api/workspace');
     releaseLoad(); await loaded;
     await expect(page.getByRole('button', { name: 'Accept change', exact: true })).toBeDisabled();
   } finally { releaseLoad(); release(); }
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
   await expect(reloadButton(page)).toBeEnabled();
   let releaseUndo!: () => void;
   const undoHold = new Promise<void>(done => { releaseUndo = done; });
   await page.route('**/api/undo', async route => { await undoHold; await route.fulfill({ status: 400, json: { error: 'Source changed: this edit is stale.' } }); });
   try {
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
-    await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeDisabled();
+    await expect(page.getByRole('textbox', { name: 'Document text editor' })).toBeDisabled();
     await expect(reloadButton(page)).toBeDisabled();
   } finally { releaseUndo(); }
   await expect(page.getByRole('alert')).toContainText('stale');
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
   await expect(reloadButton(page)).toBeEnabled();
 });
 
@@ -495,18 +503,43 @@ test('large local workspaces read nothing on connect and load one feature at a t
   const indexed = page.waitForResponse('**/api/features');
   await page.goto(workspace.url);
   await indexed;
-  const picker = page.getByRole('combobox', { name: 'Local workspace feature' });
-  await expect(picker).toBeVisible();
+  // The list holds every feature; without their text, the search looks in the names and says so.
+  await expect(page.getByRole('treeitem')).toHaveCount(102);
   await expect(page.getByText('This work tree has 510 documents, more than 500 read at once. Choose a feature.')).toBeVisible();
-  await expect(picker.locator('option', { hasText: 'All documents' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(wideRow(page, 'All documents')).toHaveCount(0);
   expect(reads).toEqual([]);
-  // The picker is a filterable combobox: typing narrows 102 features to one.
-  await picker.fill('042');
-  await page.getByRole('option', { name: 'specs/042-feature', exact: true }).click();
-  await expect(picker).toHaveValue('specs/042-feature');
+  // A long list scrolls by itself: it never makes the page longer.
+  expect(await page.locator('.document-list').evaluate(list => [list.scrollHeight > list.clientHeight, list.clientHeight < innerHeight])).toEqual([true, true]);
+  await page.getByRole('searchbox', { name: 'Search by name' }).fill('042');
+  await expect(page.getByRole('treeitem')).toHaveCount(1);
+  await row(page, 'specs/042-feature').click();
   await expect(page.getByTitle('specs/042-feature/spec.md')).toBeVisible();
-  await expect(page.getByTitle('specs/042-feature/spec.md')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTitle('specs/042-feature/spec.md')).toHaveAttribute('aria-current', 'true');
+});
+
+test('a large workspace with one feature reads it, since there is nothing to choose', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-only', 'FR-001: The only system MUST be fast.\n');
+  await mkdir(join(workspace.root, 'notes'));
+  await Promise.all(Array.from({ length: 501 }, (_, i) => writeFile(join(workspace.root, 'notes', `plan-${i}.md`), `# Plan ${i}\n`)));
+  await page.goto(workspace.url);
+  await assessed(page, 'specs/001-only');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(/only system/);
+});
+
+test('the planning tab stays chosen when the next source asks for a feature first', async ({ page, workspace }) => {
+  await largeTree(workspace.root);
+  await page.goto(workspace.url);
+  await expect(page.getByRole('treeitem')).toHaveCount(102);
+  await chooseWorkbenchSource(page, 'examples');
+  await page.locator('.sources-detail').getByRole('button').first().click();
+  await openPlanning(page);
+  await chooseWorkbenchSource(page, 'repository');
+  await reloadButton(page).click();
+  await expect(page.getByRole('treeitem')).toHaveCount(102);
+  await row(page, 'specs/042-feature').click();
+  await assessed(page, 'specs/042-feature');
+  await expect(page.locator('.planning')).toBeVisible();
 });
 
 async function served(root: string, preselected: string | null | Preselection, run: (url: string) => Promise<void>) {
@@ -523,7 +556,7 @@ async function largeTree(root: string) {
   }));
 }
 const chooseFeature = {
-  en: 'No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Artifacts to assess it.',
+  en: 'No documents loaded yet. This work tree has too many documents to read at once: choose a feature under Documents to assess it.',
   es: 'Aún no hay documentos cargados. Este proyecto tiene demasiados documentos para leerlos a la vez: elige una funcionalidad en Documentos para evaluarla.',
 };
 const emptyState = (page: Page, language: 'en' | 'es' = 'en') => page.locator('main.analysis').getByText(chooseFeature[language]);
@@ -539,11 +572,11 @@ test('serve --feature opens that feature on connect without a separate artifact 
   await writeFeature(workspace.root, 'specs/066-shadow', 'FR-066: The shadow system MUST be fast.\n');
   await served(workspace.root, 'specs/066-shadow', async url => {
     await page.goto(url);
-    const editor = page.getByRole('textbox', { name: 'Source text editor' });
+    const editor = page.getByRole('textbox', { name: 'Document text editor' });
     await expect(editor).toHaveValue('FR-066: The shadow system MUST be fast.\n');
-    await expect(page.getByTitle('specs/066-shadow/spec.md')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toHaveValue('specs/066-shadow');
-    await expect(page.getByRole('combobox', { name: 'Artifact set' })).toHaveCount(0);
+    await expect(page.getByTitle('specs/066-shadow/spec.md')).toHaveAttribute('aria-current', 'true');
+    await expect(row(page, 'specs/066-shadow')).toHaveAttribute('aria-selected', 'true');
+    await expect(row(page, 'specs/001-first')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('button', { name: 'Save as new files' })).toHaveCount(0);
     await expect(page.getByText(/^Engine \d+\.\d+\.\d+ · Rubric /)).toBeAttached();
   });
@@ -558,35 +591,39 @@ test('serve --changed opens every changed feature together and Reload reads the 
   await writeFeature(workspace.root, 'specs/003-third', 'FR-003: The third system MUST be fast.\n');
   await served(workspace.root, { changed: true, base: 'HEAD' }, async url => {
     await page.goto(url);
-    const files = page.locator('.file-list button');
+    const files = page.locator('.document-list .nested');
+    await expect(wideRow(page, 'Changed on this branch')).toHaveAttribute('aria-current', 'true');
     const listed = ['specs/002-second/spec.md', 'specs/003-third/spec.md'];
     await expect(files).toHaveCount(2);
     expect(await files.evaluateAll(buttons => buttons.map(b => b.getAttribute('title')))).toEqual(listed);
     await reloadButton(page).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Artifacts loaded.' })).toBeAttached();
+    await expect(page.getByRole('status').filter({ hasText: 'Documents loaded.' })).toBeAttached();
     expect(await files.evaluateAll(buttons => buttons.map(b => b.getAttribute('title')))).toEqual(listed);
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });
 
-test('the artifact set selector appears only when the loaded set has several features', async ({ page, workspace }) => {
+test('the documents are listed directly until the loaded set has several features', async ({ page, workspace }) => {
   await writeFile(join(workspace.root, 'AGENTS.md'), '# Agents\n\nFollow the specs.\n');
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
   await page.goto(workspace.url);
-  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
   await expect(editor).toHaveValue('FR-001: The first system MUST be fast.\n');
-  await expect(page.getByRole('combobox', { name: 'Artifact set' })).toHaveCount(0);
+  await expect(page.getByRole('treeitem')).toHaveCount(2);
+  await expect(row(page, 'AGENTS.md')).toBeVisible();
+  await expect(wideRow(page, 'All documents')).toHaveCount(0);
   await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
   // H92 (#92): a Spec Kit template is never listed; the set opens on the first feature's spec.
   await mkdir(join(workspace.root, '.specify', 'templates'), { recursive: true });
   await writeFile(join(workspace.root, '.specify', 'templates', 'spec-template.md'), '# Feature Specification: [FEATURE NAME]\n');
   await reloadButton(page).click();
-  const scope = page.getByRole('combobox', { name: 'Artifact set' });
-  await expect(scope).toBeVisible();
-  await expect(scope.locator('option')).toHaveText(['All documents', 'specs/001-first', 'specs/002-second']);
-  await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toHaveCount(0);
-  await scope.selectOption('specs/002-second');
+  await expect(wideRow(page, 'All documents')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.document-list [aria-level="1"] strong')).toHaveText(['001-first', '002-second', 'Outside a feature']);
+  await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('treeitem', { name: /^Outside a feature/ }).click();
+  await row(page, 'AGENTS.md').click();
+  await expect(editor).toHaveValue('# Agents\n\nFollow the specs.\n');
+  await row(page, 'specs/002-second').click();
   await expect(editor).toHaveValue('FR-002: The second system MUST be fast.\n');
 });
 
@@ -598,7 +635,7 @@ test('a draft written before the workbench connects is not replaced', async ({ p
   const reads: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/workspace')) reads.push(request.url()); });
   await page.goto(workspace.url);
-  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
   await editor.fill('FR-900: My draft MUST stay.');
   const indexed = page.waitForResponse('**/api/features');
   release();
@@ -632,34 +669,34 @@ test('side panels collapse, resize from the keyboard and remember their state', 
   await page.setViewportSize({ width: 1400, height: 900 });
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
   await page.goto(workspace.url);
-  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
   await expect(editor).toHaveValue('FR-001: The first system MUST be fast.\n');
-  const collapse = page.getByRole('button', { name: 'Collapse Artifacts', exact: true });
+  const collapse = page.getByRole('button', { name: 'Collapse Documents', exact: true });
   await expect(collapse).toHaveAttribute('aria-expanded', 'true');
   await collapse.click();
-  const expand = page.getByRole('button', { name: 'Expand Artifacts', exact: true });
+  const expand = page.getByRole('button', { name: 'Expand Documents', exact: true });
   await expect(expand).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeHidden();
   const left = await page.locator('.source-panel').boundingBox();
   expect(left!.width).toBeLessThan(80);
-  const resizer = page.getByRole('separator', { name: 'Resize Source text' });
+  const resizer = page.getByRole('separator', { name: 'Resize Document text' });
   const before = Number(await resizer.getAttribute('aria-valuenow'));
   await resizer.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(resizer).toHaveAttribute('aria-valuenow', String(before + 32));
   await page.keyboard.press('End');
-  // The widest Source text panel is a share of the window (28vw), so the analysis column keeps its room.
+  // The widest Document text panel is a share of the window (28vw), so the analysis column keeps its room.
   const widest = String(Math.floor(1400 * 0.28));
   await expect(resizer).toHaveAttribute('aria-valuemax', widest);
   await expect(resizer).toHaveAttribute('aria-valuenow', widest);
   expect(Math.round((await page.locator('.detail-panel').boundingBox())!.width)).toBe(Number(widest));
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Expand Artifacts', exact: true })).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('separator', { name: 'Resize Source text' })).toHaveAttribute('aria-valuenow', widest);
-  // Dragging the separator toward the analysis column widens Artifacts.
-  await page.getByRole('button', { name: 'Expand Artifacts', exact: true }).click();
-  const leftResizer = page.getByRole('separator', { name: 'Resize Artifacts' });
+  await expect(page.getByRole('button', { name: 'Expand Documents', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('separator', { name: 'Resize Document text' })).toHaveAttribute('aria-valuenow', widest);
+  // Dragging the separator toward the analysis column widens Documents.
+  await page.getByRole('button', { name: 'Expand Documents', exact: true }).click();
+  const leftResizer = page.getByRole('separator', { name: 'Resize Documents' });
   const box = (await leftResizer.boundingBox())!;
   const start = Math.round((await page.locator('.source-panel').boundingBox())!.width);
   await expect(leftResizer).toHaveAttribute('aria-valuenow', String(start));
@@ -674,20 +711,20 @@ test('side panels collapse, resize from the keyboard and remember their state', 
   // A narrower window never scrolls sideways, whatever width was saved.
   await page.setViewportSize({ width: 1280, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Collapse Artifacts', exact: true }).click();
-  await page.getByRole('button', { name: 'Expand Artifacts', exact: true }).click();
+  await page.getByRole('button', { name: 'Collapse Documents', exact: true }).click();
+  await page.getByRole('button', { name: 'Expand Documents', exact: true }).click();
   await expect(page.locator('#artifacts-panel-body')).toBeVisible();
-  await page.getByRole('button', { name: 'Collapse Source text', exact: true }).click();
+  await page.getByRole('button', { name: 'Collapse Document text', exact: true }).click();
   await expect(editor).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Source text', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Document text', exact: true })).toBeVisible();
 });
 
 test('the column titles share one style and baseline, and the header names the workspace', async ({ page, workspace }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
   await page.goto(workspace.url);
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The first system MUST be fast.\n');
-  const titles = [page.getByRole('heading', { name: 'Artifacts', exact: true }), page.getByRole('heading', { name: 'Find where your agent would have to guess', exact: true }), page.getByRole('heading', { name: 'Source text', exact: true })];
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-001: The first system MUST be fast.\n');
+  const titles = [page.getByRole('heading', { name: 'Documents', exact: true }), page.getByRole('heading', { name: 'Find where your agent would have to guess', exact: true }), page.getByRole('heading', { name: 'Document text', exact: true })];
   const boxes = await Promise.all(titles.map(title => title.evaluate(node => { const box = node.getBoundingClientRect(); const style = getComputedStyle(node); return { bottom: Math.round(box.bottom), size: style.fontSize, weight: style.fontWeight }; })));
   for (const box of boxes) expect({ size: box.size, weight: box.weight }).toEqual({ size: boxes[0].size, weight: boxes[0].weight });
   for (const box of boxes) expect(Math.abs(box.bottom - boxes[0].bottom)).toBeLessThanOrEqual(2);
@@ -707,6 +744,18 @@ test('the language toggle names the other language in the current one', async ({
     await page.goto(workspace.url + '/' + query);
     await expect(page.getByRole('button', { name: /^(Switch to Spanish|Cambiar a inglés)$/ })).toHaveText(/^(Spanish|Inglés)$/);
   }
+});
+
+test('a repository without specifications names its folder and explains each way to start', async ({ page, workspace }) => {
+  await page.goto(workspace.url);
+  const panel = page.locator('.empty-repository');
+  await expect(panel.locator('.empty-folder')).toHaveText(/^Open folder: \S+/);
+  await expect(panel.getByRole('button', { name: 'New specification', exact: true })).toHaveAccessibleDescription('Answer a few questions and get a first draft.');
+  await expect(panel.getByRole('button', { name: 'Open an example', exact: true })).toHaveAccessibleDescription('See a finished review before you use your own documents.');
+  await expect(panel.locator('button .source-tile svg')).toHaveCount(3);
+  expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await panel.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(panel).toBeHidden();
 });
 
 test('an error banner follows a language switch, and server text stays verbatim', async ({ page, workspace }) => {
@@ -757,7 +806,7 @@ test('an error banner follows a language switch, and server text stays verbatim'
 test('an error raised while applying a reviewed change follows a language switch', async ({ page, workspace }) => {
   await writeFile(join(workspace.root, 'spec.md'), 'FR-001: The system MUST be fast.');
   await page.goto(workspace.url);
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The system MUST be fast.');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-001: The system MUST be fast.');
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).click();
   await page.getByRole('textbox', { name: 'Proposed replacement' }).fill('FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].');
   await page.getByRole('button', { name: 'Review difference', exact: true }).click();
@@ -836,14 +885,14 @@ test('export errors follow a language switch in the workbench and on the export 
   const documents = [1, 2, 3, 4, 5, 6].flatMap(i => ['spec.md', 'plan.md', 'tasks.md', 'design.md'].map(name => ({ i, name }))).slice(0, 21);
   await Promise.all([1, 2, 3, 4, 5, 6].map(i => mkdir(join(workspace.root, 'specs', `00${i}-part`), { recursive: true })));
   await Promise.all(documents.map(({ i, name }) => writeFile(join(workspace.root, 'specs', `00${i}-part`, name), `# ${name}\n\nFR-00${i}: The system MUST be fast.\n\n${filler}`)));
-  const tooLarge = 'Artifact archive exceeds 20 MB. Export one feature at a time.';
+  const tooLarge = 'The document archive exceeds 20 MB. Export one feature at a time.';
   const tooLargeEs = 'Los documentos superan los 20 MB. Exporta una funcionalidad cada vez.';
   await page.goto(workspace.url);
-  // Wait for the workspace itself, not the sample shown before it loads.
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/^# spec\.md\n\nFR-001/);
-  await page.getByRole('button', { name: '↓ Artifacts', exact: true }).click();
+  // Wait for the workspace itself, not the sample shown before it loads. These 21 MB can take a busy browser a while.
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(/^# spec\.md\n\nFR-001/, { timeout: 20_000 });
+  await page.getByRole('button', { name: '↓ Documents', exact: true }).click();
   const alert = page.getByRole('alert');
-  await expect(alert).toHaveText(tooLarge + 'Dismiss');
+  await expect(alert).toHaveText(tooLarge + 'Dismiss', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(alert).toHaveText(tooLargeEs + 'Cerrar');
 
@@ -852,7 +901,7 @@ test('export errors follow a language switch in the workbench and on the export 
   await page.getByRole('textbox').fill(JSON.stringify({ root: view.root, feature: view.feature, revision: view.assessment!.id, createdAt: view.assessment!.createdAt }));
   await page.getByRole('button', { name: 'Download ZIP', exact: true }).click();
   const status = page.getByRole('status');
-  await expect(status).toHaveText(tooLarge);
+  await expect(status).toHaveText(tooLarge, { timeout: 20_000 });
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(status).toHaveText(tooLargeEs);
 });
@@ -876,7 +925,7 @@ test('the builder error follows a language switch', async ({ page, workspace }) 
   await page.getByRole('textbox', { name: 'What must it do?' }).fill('The system MUST record the booking.');
   await page.getByRole('button', { name: 'Verification', exact: true }).click();
   await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/record the booking/);
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(/record the booking/);
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await expect(alert).toHaveCount(0);
 });
@@ -947,30 +996,81 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-test('the local feature picker filters by keyboard and loads the chosen feature', async ({ page, workspace }) => {
+test('the document list is searched and walked by keyboard, and moving through it reads nothing', async ({ page, workspace }) => {
   for (let i = 1; i <= 90; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);
   for (let i = 1; i <= 90; i++) for (const name of ['plan.md', 'tasks.md', 'design.md', 'research-plan.md', 'data-model.md']) await writeFile(join(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, name), '# Notes\n');
+  const reads: string[] = [];
+  page.on('request', request => { if (request.url().includes('/api/workspace')) reads.push(request.url()); });
   await page.goto(workspace.url);
-  const picker = page.getByRole('combobox', { name: 'Local workspace feature' });
-  await picker.focus();
-  await expect(picker).toHaveAttribute('aria-expanded', 'true');
-  const list = page.getByRole('listbox', { name: 'Local workspace feature' }).getByRole('option');
-  await expect(list).toHaveCount(90);
-  // A press on the list's own padding (or its scrollbar) keeps the input focused and the list open.
-  const box = (await page.getByRole('listbox', { name: 'Local workspace feature' }).boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + 2);
-  await page.mouse.down(); await page.mouse.up();
-  await expect(picker).toBeFocused();
-  await expect(picker).toHaveAttribute('aria-expanded', 'true');
-  await picker.pressSequentially('066');
-  await expect(list).toHaveText(['specs/066-item']);
+  const search = page.getByRole('searchbox', { name: 'Search by name' });
+  const tree = page.getByRole('tree', { name: 'Features and documents' });
+  await search.fill('06');
+  await expect(tree.getByRole('treeitem')).toHaveCount(11);
+  await page.keyboard.press('ArrowDown');
+  await expect(tree).toBeFocused();
+  const at = () => tree.evaluate(node => document.getElementById(node.getAttribute('aria-activedescendant')!)?.title);
+  expect(await at()).toBe('specs/006-item');
+  await page.keyboard.press('End');
+  await expect.poll(at).toBe('specs/069-item');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+  await expect.poll(at).toBe('specs/066-item');
+  expect(reads).toEqual([]);
   await page.keyboard.press('Enter');
-  await expect(picker).toHaveValue('specs/066-item');
-  await expect(picker).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByTitle('specs/066-item/spec.md')).toHaveAttribute('aria-pressed', 'true');
-  await picker.focus();
+  await expect(page.getByTitle('specs/066-item/spec.md')).toHaveAttribute('aria-current', 'true');
+  expect(reads).toHaveLength(1);
+  // The open feature is announced as such, its documents follow it, and Escape only empties the search.
+  await expect(row(page, 'specs/066-item')).toHaveAttribute('aria-expanded', 'true');
+  // The documents of the open feature are the ones that were read, so they are found too.
+  await search.fill('tasks');
+  await expect(row(page, 'specs/066-item/tasks.md')).toBeVisible();
+  await search.focus();
   await page.keyboard.press('Escape');
-  await expect(picker).toHaveValue('specs/066-item');
+  await expect(search).toHaveValue('');
+  await expect(row(page, 'specs/066-item')).toHaveAttribute('aria-selected', 'true');
+  await expect(row(page, 'specs/066-item')).toBeInViewport();
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+});
+
+test('a loaded set is also searched by its text, and choosing a document shows it even from a closed panel', async ({ page, workspace }) => {
+  for (let i = 1; i <= 12; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);
+  await writeFile(join(workspace.root, 'specs/007-item/plan.md'), '# Plan\n\nUse a Lanzarote queue.\n');
+  await page.goto(workspace.url);
+  await expect(row(page, 'specs/001-item')).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('searchbox', { name: 'Search all content' }).fill('lanzarote');
+  await expect(page.getByRole('treeitem')).toHaveCount(1);
+  await expect(row(page, 'specs/007-item')).toContainText('Found in: plan.md');
+  await page.getByRole('button', { name: 'Collapse Document text', exact: true }).click();
+  await row(page, 'specs/007-item').click();
+  await row(page, 'specs/007-item/plan.md').click();
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
+  await expect(editor).toBeInViewport();
+  await expect(editor).toHaveValue(/Lanzarote/);
+  // Below the list, the text takes the focus from its first character. Beside it, the keyboard stays in the list.
+  const below = await page.locator('.detail-content').evaluate(node => getComputedStyle(node).position !== 'sticky');
+  if (below) {
+    await expect(editor).toBeFocused();
+    expect(await editor.evaluate((node: HTMLTextAreaElement) => [node.selectionStart, node.selectionEnd])).toEqual([0, 0]);
+  } else await expect(editor).not.toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Document text', exact: true })).toBeInViewport();
+});
+
+test('Refresh keeps the open feature and document, and says when the feature is gone', async ({ page, workspace }) => {
+  for (const id of ['specs/001-first', 'specs/002-second', 'specs/003-third']) {
+    await writeFeature(workspace.root, id, 'FR-001: The system MUST be fast.\n');
+    await writeFile(join(workspace.root, id, 'plan.md'), '# Plan\n');
+  }
+  await page.goto(workspace.url);
+  await row(page, 'specs/002-second').click();
+  await row(page, 'specs/002-second/plan.md').click();
+  await writeFile(join(workspace.root, 'specs/002-second/plan.md'), '# Plan\n\nChanged.\n');
+  await reloadButton(page).click();
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('# Plan\n\nChanged.\n');
+  await expect(row(page, 'specs/002-second')).toHaveAttribute('aria-selected', 'true');
+  await expect(row(page, 'specs/002-second/plan.md')).toHaveAttribute('aria-current', 'true');
+  await rm(join(workspace.root, 'specs/002-second'), { recursive: true });
+  await reloadButton(page).click();
+  await expect(page.getByRole('alert')).toContainText('specs/002-second is no longer in this source.');
+  await expect(wideRow(page, 'All documents')).toHaveAttribute('aria-current', 'true');
 });
 
 test('a Spec Kit feature opens on spec.md, not its requirements checklist, and the sample stays out of history', async ({ page, workspace }) => {
@@ -979,8 +1079,8 @@ test('a Spec Kit feature opens on spec.md, not its requirements checklist, and t
   await writeFile(join(workspace.root, 'specs/066-shadow/checklists/requirements.md'), '# Requirements checklist\n\n- [ ] CHK001 Requirements are testable.\n');
   await served(workspace.root, 'specs/066-shadow', async url => {
     await page.goto(url);
-    await expect(page.getByTitle('specs/066-shadow/spec.md')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-066: The shadow system MUST be fast.\n');
+    await expect(page.getByTitle('specs/066-shadow/spec.md')).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-066: The shadow system MUST be fast.\n');
     await page.getByRole('button', { name: 'History', exact: true }).click();
     await expect(page.locator('.history-row')).toHaveCount(1);
     await expect(page.locator('.history-row')).not.toContainText('Booking');
@@ -1016,10 +1116,10 @@ test('the Spanish view translates the header, dimensions, practices, roles and c
   await writeFile(join(workspace.root, 'AGENTS.md'), '# Agents\n\nFollow the specs.\n');
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
   await page.goto(workspace.url);
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The first system MUST be fast.\n');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-001: The first system MUST be fast.\n');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(page).toHaveTitle('SpecTorque — Banco de trabajo de especificaciones');
-  for (const text of ['Banco de trabajo de especificaciones', 'Proyecto local conectado', 'Sin ambigüedad', 'Planificación de la implementación', 'especificación · spec-kit', 'instrucciones · generic']) {
+  for (const text of ['Banco de trabajo de especificaciones', 'Proyecto local conectado', 'Sin ambigüedad', 'Planificación de la implementación', 'spec-kit', 'instrucciones']) {
     await expect(page.getByText(text, { exact: true }).first()).toBeAttached();
   }
   await expect(page.locator('.detail-panel .panel-header .pill')).toHaveText('Proyecto');
@@ -1051,7 +1151,7 @@ const englishChrome = async () => {
 };
 // Every visible text node and labelling attribute outside document content (file text, evidence, engine findings).
 const chromeTexts = (page: import('@playwright/test').Page) => page.evaluate(() => {
-  const content = '.decision-text, blockquote, textarea, pre, code, .file-list strong, .finding-meta';
+  const content = '.decision-text, blockquote, textarea, pre, code, .document-list strong, .finding-meta';
   const texts: string[] = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -1071,7 +1171,7 @@ test('the Spanish view shows no English interface text on any tab', async ({ pag
   const isEnglish = await englishChrome();
   await page.goto(workspace.url);
   // The sample fills the editor first: a click before the work tree replaces it would lose its finding.
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/The first system MUST be fast/);
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(/The first system MUST be fast/);
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   const seen = new Set<string>();
   const collect = async () => { for (const text of await chromeTexts(page)) seen.add(text); };
@@ -1108,8 +1208,7 @@ for (const es of [false, true]) {
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     const overview = page.getByRole('region', { name: es ? 'Resumen de la evaluación' : 'Assessment overview' });
     const reachable = overview.getByText(/^(highest reachable|máximo alcanzable):/i);
-    const scope = page.getByRole('combobox', { name: es ? 'Conjunto de documentos' : 'Artifact set' });
-    await scope.selectOption('specs/001-booking');
+    await row(page, 'specs/001-booking').click();
     await expect(overview.getByText(`${complete.score}/${complete.maximum}`, { exact: true })).toBeVisible();
     await expect(reachable).toHaveText(`${es ? 'Máximo alcanzable' : 'Highest reachable'}: ${complete.reachable}`);
     // #172: each dimension bar names its signal, verified and missing segments, and a legend names the colors.
@@ -1117,7 +1216,7 @@ for (const es of [false, true]) {
     for (const d of assessed.dimensions) await expect(overview.getByRole('img', { name: view.segmentsText(d.score!), exact: true }).first()).toBeVisible();
     await expect(overview.locator('.dimension-bars .track')).toHaveCount(assessed.dimensions.length);
     for (const part of ['signal', 'verified', 'missing'] as const) await expect(overview.locator('.bar-legend').getByText(view.segmentNames[part], { exact: true })).toBeVisible();
-    await scope.selectOption('specs/002-draft');
+    await row(page, 'specs/002-draft').click();
     // #388: an incomplete assessment reads as a word, not a bar-like dash over a withheld total.
     const score = overview.locator('.score-value');
     await expect(score).toHaveText(es ? 'Incompleta' : 'Incomplete');
@@ -1137,33 +1236,33 @@ test('the language toggle keeps light-on-dark text on hover', async ({ page, wor
   expect(background).not.toMatch(/^rgb\(2[0-9]{2}, 2[0-9]{2}, 2[0-9]{2}\)$/);
 });
 
-test('both panels at their widest never scroll sideways, and picking a finding opens Source text', async ({ page, workspace }) => {
+test('both panels at their widest never scroll sideways, and picking a finding opens Document text', async ({ page, workspace }) => {
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
   for (const width of [1280, 1600, 1700]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(workspace.url);
-    await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue('FR-001: The first system MUST be fast.\n');
-    for (const name of ['Resize Artifacts', 'Resize Source text']) {
+    await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-001: The first system MUST be fast.\n');
+    for (const name of ['Resize Documents', 'Resize Document text']) {
       await page.getByRole('separator', { name }).focus();
       await page.keyboard.press('End');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll at ${width}px`).toBe(true);
   }
-  await page.getByRole('button', { name: 'Collapse Source text', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toBeHidden();
+  await page.getByRole('button', { name: 'Collapse Document text', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toBeHidden();
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).first().click();
-  await expect(page.getByRole('button', { name: 'Collapse Source text', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'Collapse Document text', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('textbox', { name: 'Proposed replacement' })).toBeVisible();
 });
 
-test('the Source text heading shows a focus outline after an accepted change', async ({ page, workspace }) => {
+test('the Document text heading shows a focus outline after an accepted change', async ({ page, workspace }) => {
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
   await page.goto(workspace.url);
   await page.getByRole('button').filter({ hasText: 'Unbounded wording:' }).first().click();
   await page.getByRole('textbox', { name: 'Proposed replacement' }).fill('FR-001: The first system MUST be [NEEDS CLARIFICATION: define fast].');
   await page.getByRole('button', { name: 'Review difference', exact: true }).click();
   await page.getByRole('button', { name: 'Accept change', exact: true }).click();
-  const heading = page.getByRole('heading', { name: 'Source text', exact: true });
+  const heading = page.getByRole('heading', { name: 'Document text', exact: true });
   await expect(heading).toBeFocused();
   expect(await heading.evaluate(node => getComputedStyle(node).outlineStyle)).toBe('solid');
 });
@@ -1173,11 +1272,13 @@ test('a sample is named in the view language, and its first edit compares with t
   await expect(page.getByRole('heading', { name: 'This repository has no specifications yet' })).toBeVisible();
   await chooseWorkbenchSource(page, 'examples');
   await page.getByRole('button', { name: 'Spec + plan + tasks', exact: true }).click();
-  await expect(page.locator('.workspace-name strong')).toHaveText('Booking · artifact set');
+  await expect(page.locator('.workspace-name strong')).toHaveText('Booking · document set');
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(page.locator('.workspace-name strong')).toHaveText('Reservas · conjunto de documentos');
   await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
-  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  // An edit made before the sample is assessed has nothing to compare with.
+  await expect(page.getByRole('region', { name: 'Assessment overview' })).toBeVisible();
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
   await editor.fill((await editor.inputValue()) + '\nFR-099: The system MUST be fast.\n');
   await expect(page.getByText(/^Previous assessment:/)).toBeVisible();
   await page.getByRole('button', { name: 'History', exact: true }).click();
@@ -1190,11 +1291,9 @@ test('the previous assessment comes from the same documents, never from another 
   await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST respond as needed.\n');
   await served(workspace.root, 'specs/001-first', async url => {
     await page.goto(url);
-    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-pressed', 'true');
-    const picker = page.getByRole('combobox', { name: 'Local workspace feature' });
-    await picker.fill('002');
-    await page.getByRole('option', { name: 'specs/002-second', exact: true }).click();
-    await expect(page.getByTitle('specs/002-second/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-current', 'true');
+    await row(page, 'specs/002-second').click();
+    await expect(page.getByTitle('specs/002-second/spec.md')).toHaveAttribute('aria-current', 'true');
     await expect(page.getByText(/^Engine \d+\.\d+\.\d+ · Rubric /)).toBeAttached();
     await expect(page.getByText(/^Previous assessment:/)).toHaveCount(0);
     // The same feature read again after an edit on disk compares with its own earlier assessment.
@@ -1214,10 +1313,10 @@ test('history rows name the local scope each assessment read', async ({ page, wo
   await served(workspace.root, { changed: true, base: 'HEAD' }, async url => {
     await page.goto(url);
     await expect(page.getByTitle('specs/002-second/spec.md')).toBeAttached();
-    const picker = page.getByRole('combobox', { name: 'Local workspace feature' });
-    await picker.fill('001');
-    await page.getByRole('option', { name: 'specs/001-first', exact: true }).click();
-    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    // A scope left before it is assessed has no row.
+    await expect(page.getByRole('region', { name: 'Assessment overview' })).toBeVisible();
+    await row(page, 'specs/001-first').click();
+    await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-current', 'true');
     await page.getByRole('button', { name: 'History', exact: true }).click();
     const name = basename(workspace.root);
     await expect(page.locator('.history-row strong')).toHaveText([name + ' · Changed on this branch', name + ' · specs/001-first']);
@@ -1240,6 +1339,21 @@ test('a preselected feature removed from disk is reported once, and Reload reads
   });
 });
 
+test('a feature removed after it was read is reported once, and Refresh then reads what is left', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await served(workspace.root, 'specs/002-second', async url => {
+    await page.goto(url);
+    await assessed(page, 'specs/002-second');
+    await rm(join(workspace.root, 'specs/002-second'), { recursive: true });
+    await reloadButton(page).click();
+    await expect(page.getByRole('alert')).toContainText('specs/002-second is no longer in this work tree');
+    await reloadButton(page).click();
+    await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(/first system/);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});
+
 test('a failed read of the preselected feature keeps the preselection for Reload', async ({ page, workspace }) => {
   await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
   await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
@@ -1255,7 +1369,7 @@ test('a failed read of the preselected feature keeps the preselection for Reload
     await reload.click();
     await expect(page.getByRole('alert')).toContainText('Temporary failure.');
     await reload.click();
-    await expect(page.getByTitle('specs/002-second/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTitle('specs/002-second/spec.md')).toHaveAttribute('aria-current', 'true');
     await expect(page.getByTitle('specs/001-first/spec.md')).toHaveCount(0);
     expect(reads).toBe(3);
   });
@@ -1278,14 +1392,15 @@ test('Refine with evidence is in view after selecting the last finding of a long
   const lines = Array.from({ length: 40 }, (_, i) => `- FR-${String(i + 1).padStart(3, '0')}: The system MUST be fast for request ${i + 1}.`);
   await writeFile(join(workspace.root, 'spec.md'), '# Requests\n\n' + lines.join('\n') + '\n');
   await page.goto(workspace.url);
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/FR-040/);
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(/FR-040/);
   const findings = page.locator('.findings-list .finding');
-  expect(await findings.count()).toBeGreaterThanOrEqual(30);
+  // The assessment arrives after the text.
+  await expect(findings.nth(29)).toBeAttached();
   const last = findings.last();
   await last.click();
   await expect(last).toHaveClass(/selected/);
   const review = page.locator('.review-panel');
-  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
   await expect(review.getByRole('heading', { name: 'Refine with evidence', exact: true })).toBeInViewport();
   const proposal = review.getByRole('textbox', { name: 'Proposed replacement' });
   await expect(proposal).toBeInViewport();
@@ -1341,7 +1456,7 @@ for (const es of [false, true]) {
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     await indexed;
-    const picker = page.getByRole('combobox', { name: es ? 'Funcionalidad del proyecto local' : 'Local workspace feature' });
+    const picker = page.getByRole('searchbox', { name: es ? 'Buscar por nombre' : 'Search by name' });
     await expect(picker).toBeVisible();
     const empty = emptyState(page, es ? 'es' : 'en');
     await expect(empty).toBeVisible();
@@ -1352,13 +1467,13 @@ for (const es of [false, true]) {
     await expect(page.locator('.workspace-name strong')).toHaveText(es ? 'Proyecto local' : 'Local work tree');
     await expect(page.getByRole('status')).toContainText(es ? 'Aún no hay documentos cargados.' : 'No documents loaded yet.');
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
-    // Reload reads nothing more: the empty state and the picker stay until a feature is chosen.
+    // Reload reads nothing more: the empty state and the list stay until a feature is chosen.
     await reloadButton(page, es).click();
     await expect(picker).toBeVisible();
     await expect(empty).toBeVisible();
     // Choosing a feature replaces the empty state with its assessment; the sample is not in History.
     await picker.fill('042');
-    await page.getByRole('option', { name: 'specs/042-feature', exact: true }).click();
+    await row(page, 'specs/042-feature').click();
     await expect(overviewRegion(page, es ? 'es' : 'en')).toBeVisible();
     await expect(empty).toHaveCount(0);
     await page.getByRole('button', { name: es ? 'Evolución' : 'History', exact: true }).click();
@@ -1372,7 +1487,7 @@ test('an indexed repository without reviewable documents offers starting actions
   const indexed = page.waitForResponse('**/api/features');
   await page.goto(workspace.url);
   await indexed;
-  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toHaveCount(0);
+  await expect(page.getByRole('tree')).toHaveCount(0);
   await expect(emptyState(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'This repository has no specifications yet' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open an example' })).toBeVisible();
@@ -1398,11 +1513,11 @@ test('a large work tree whose preselected feature is gone shows the empty state,
     await expect(page.getByRole('alert')).toContainText('specs/042-feature is no longer in this work tree.');
     await expect(emptyState(page)).toBeVisible();
     await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
-    // Reload reads the index again: the earlier failure is cleared, and the empty state and the picker stay.
+    await expect(page.getByRole('searchbox', { name: 'Search by name' })).toBeVisible();
+    // Reload reads the index again: the earlier failure is cleared, and the empty state and the list stay.
     await reloadButton(page).click();
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search by name' })).toBeVisible();
     await expect(emptyState(page)).toBeVisible();
   });
 });
@@ -1412,7 +1527,7 @@ test('an edit made before a large work tree is indexed is kept, with no empty st
   let release!: () => void; const held = new Promise<void>(done => { release = done; });
   await page.route('**/api/features', async route => { await held; await route.continue(); });
   await page.goto(workspace.url);
-  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
   await expect(editor).toHaveValue(/Room booking/);
   await editor.press('End');
   await editor.pressSequentially(' edited');
@@ -1421,7 +1536,7 @@ test('an edit made before a large work tree is indexed is kept, with no empty st
   await expect(emptyState(page)).toHaveCount(0);
   await expect(overviewRegion(page)).toBeVisible();
   await chooseWorkbenchSource(page, 'repository');
-  await expect(page.getByRole('combobox', { name: 'Local workspace feature' })).toBeVisible();
+  await expect(reloadButton(page)).toBeVisible();
   await page.locator('.main-tabs').getByRole('button', { name: 'Analyze', exact: true }).click();
   await expect(editor).toHaveValue(/ edited/);
 });
@@ -1437,7 +1552,7 @@ test('a large work tree recovers its preselected feature on Reload after a trans
     await expect(page.getByTitle('specs/booking/spec.md')).toHaveCount(0);
     await chooseWorkbenchSource(page, 'repository');
     await reloadButton(page).click();
-    await expect(page.getByTitle('specs/042-feature/spec.md')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTitle('specs/042-feature/spec.md')).toHaveAttribute('aria-current', 'true');
     await expect(overviewRegion(page)).toBeVisible();
     await expect(emptyState(page)).toHaveCount(0);
   });
@@ -1462,9 +1577,7 @@ test('the builder drafts against the selected feature in its convention', async 
   await writeFeature(workspace.root, 'specs/001-first', '- FR-001: The first system MUST be fast.\n');
   await writeFeature(workspace.root, 'specs/002-second', '- FR-002: The second system MUST be fast.\n');
   await page.goto(workspace.url);
-  const scope = page.getByRole('combobox', { name: 'Artifact set' });
-  await expect(scope).toBeVisible();
-  await scope.selectOption('specs/002-second');
+  await row(page, 'specs/002-second').click();
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Draft against specs\/002-second/ }).check();
   await page.getByRole('textbox', { name: 'Project name' }).fill('Waitlist');
@@ -1473,8 +1586,8 @@ test('the builder drafts against the selected feature in its convention', async 
   await page.getByRole('textbox', { name: 'What must it do?' }).fill('The service MUST offer a waitlist.\nThe service MUST extend FR-001.');
   for (let step = 1; step < 3; step++) await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Create and analyze draft', exact: true }).click();
-  await expect(page.getByTitle('specs/003-waitlist/spec.md')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('textbox', { name: 'Source text editor' })).toHaveValue(/^- FR-003: The service MUST offer a waitlist\.\n- FR-004: The service MUST extend SPEC-001\/FR-001\.$/m);
+  await expect(page.getByTitle('specs/003-waitlist/spec.md')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(/^- FR-003: The service MUST offer a waitlist\.\n- FR-004: The service MUST extend SPEC-001\/FR-001\.$/m);
 });
 
 // #216: a reviewer confirms a practice in the workbench; automatic and confirmed credit are shown apart, and an edit to
@@ -1555,6 +1668,44 @@ for (const es of [false, true]) {
   });
 }
 
+/** Planning is the last tab of the review, in either language. */
+const openPlanning = (page: Page) => page.locator('.work-tabs button').last().click();
+
+test('planning is the last tab of the review: it keeps its report and never moves the score', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-booking', '# Booking\n\nFR-001: The system MUST be fast.\n');
+  await page.goto(workspace.url);
+  await expect(page.locator('.document-path')).toHaveText('specs/001-booking/spec.md');
+  const tabs = page.locator('.work-tabs');
+  const tab = (name: string) => tabs.getByRole('button', { name, exact: true });
+  await expect(tabs.getByRole('button')).toHaveText(['Findings', '40 practices', 'Traceability', 'Decisions', 'Planning']);
+  const planning = page.locator('.planning'), report = planning.locator('.planning-report');
+  await expect(planning).toBeHidden();
+  await expect(page.locator('.finding').first()).toBeVisible();
+  const top = async () => (await page.locator('.overview').boundingBox())!.y + await page.evaluate(() => window.scrollY);
+  const before = await top();
+  await tab('Planning').click();
+  await expect(page.locator('.finding')).toHaveCount(0);
+  await expect(planning).toContainText(t('en', 'ui.planning.separate'));
+  await planning.getByRole('button', { name: 'Status', exact: true }).click();
+  await expect(report).toContainText('specs/001-booking');
+  expect(await top()).toBeCloseTo(before, 1);
+
+  // Another tab and back: the same report, without reading it again.
+  let reads = 0;
+  page.on('request', request => { if (request.url().includes('/api/planning')) reads++; });
+  await tab('Findings').click();
+  await expect(planning).toBeHidden();
+  await tab('Planning').click();
+  await expect(report).toContainText('specs/001-booking');
+  expect(reads).toBe(0);
+
+  // An edit makes the report stale, but the person stays on the tab they chose.
+  await page.getByRole('textbox', { name: 'Document text editor' }).fill('# Booking\n\nFR-001: The system MUST answer in 2 s.\n');
+  await expect(report).not.toContainText('specs/001-booking');
+  await expect(tab('Planning')).toHaveAttribute('aria-pressed', 'true');
+  await expect(planning).toBeVisible();
+});
+
 // Planning is read-only, operable from the keyboard alone, in EN and ES; each view shows its own content, a source
 // button opens the cited document, and a failed read leaves a visible error that the next read clears.
 for (const es of [false, true]) {
@@ -1568,7 +1719,7 @@ for (const es of [false, true]) {
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
     const section = page.locator('.planning');
-    await press(section.locator('summary'));
+    await press(page.locator('.work-tabs').getByRole('button', { name: say('ui.planning.title'), exact: true }));
     await expect(section.getByRole('heading', { name: say('ui.planning.title') })).toBeVisible();
     await expect(section.getByText(say('ui.planning.disk'))).toBeVisible();
     const report = section.locator('.planning-report');
@@ -1588,7 +1739,7 @@ for (const es of [false, true]) {
     await expect(report).toContainText(say('planning.header'));
     await expect(report).not.toContainText(level);
     await press(section.getByRole('button', { name: say('ui.planning.open', { path: 'booking/tasks.md', line: 1 }) }));
-    await expect(page.locator('.editor-panel .fine').first()).toHaveText('booking/tasks.md');
+    await expect(page.locator('.document-path')).toHaveText('booking/tasks.md');
     // The work tree is not a git repository, so impact fails visibly; the next read clears the error.
     await press(section.getByRole('button', { name: say('ui.planning.impact'), exact: true }));
     // #266 D6: the refusal is explained in the interface language, with the server's text as the detail.
@@ -1628,10 +1779,11 @@ for (const language of ['en', 'es'] as const) {
     await page.goto(`${workspace.url}/?lang=${language}`);
     await expect(reloadButton(page, language === 'es')).toBeVisible();
     await page.locator('input[webkitdirectory]').setInputFiles(dir);
-    await expect(page.locator('.file-heading strong')).toHaveText(t(language, 'ui.source.files', { count: 0 }));
+    await expect(page.locator('.source-panel .capture-none')).toHaveText(t(language, 'ui.source.noDocuments'));
     await expect(page.getByRole('button', { name: say('ui.app.saveNew'), exact: true })).toHaveCount(0);
+    // There is nothing to assess, so the planning tab is already open.
     const section = page.locator('.planning');
-    await section.locator('summary').click();
+    await expect(section).toBeVisible();
     const report = section.locator('.planning-report');
     await section.getByRole('button', { name: say('ui.planning.status'), exact: true }).click();
     await expect(report).toContainText('Booking');
@@ -1645,6 +1797,12 @@ for (const language of ['en', 'es'] as const) {
     const assessment = JSON.parse(await readFile(await (await exported).path(), 'utf8'));
     expect(assessment.artifacts).toEqual([]);
     expect(assessment.summary.score).toBeNull();
+
+    // The next source has documents to assess, so its findings are shown first.
+    await chooseWorkbenchSource(page, 'examples');
+    await page.locator('.sources-detail').getByRole('button').first().click();
+    await expect(page.locator('.finding').first()).toBeVisible();
+    await expect(section).toBeHidden();
   });
 
   test(`${language.toUpperCase()} folder import takes priority over a pending startup workspace read`, async ({ page, workspace }, testInfo) => {
@@ -1679,13 +1837,12 @@ for (const language of ['en', 'es'] as const) {
       const response = page.waitForResponse('**/api/workspace');
       releaseWorkspace();
       await response;
-      const picker = page.getByRole('combobox', { name: say('ui.source.feature') });
       await expect(page.locator('.sources-page')).toBeVisible();
       await page.evaluate(() => window.dispatchEvent(new Event('finish-folder-read')));
       await expect(page.getByRole('textbox', { name: say('ui.app.editor') })).toHaveValue(imported);
       await expect(page.getByTitle('specs/001-local/spec.md')).toHaveCount(0);
       await chooseWorkbenchSource(page, 'repository');
-      await expect(picker).toBeVisible();
+      await expect(reloadButton(page, language === 'es')).toBeVisible();
       await expect(page.getByRole('alert')).toHaveCount(0);
     } finally { releaseWorkspace(); }
   });
@@ -1702,9 +1859,9 @@ for (const es of [false, true]) {
     await page.goto(workspace.url);
     if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
 
-    await expect(page.locator('.editor-panel .fine').first()).toHaveText('booking/spec.md');
+    await expect(page.locator('.document-path')).toHaveText('booking/spec.md');
     const section = page.locator('.planning');
-    await section.locator('summary').click();
+    await openPlanning(page);
     await expect(section.getByText(say('ui.planning.disk'))).toBeVisible();
     const status = section.getByRole('button', { name: say('ui.planning.status'), exact: true });
     const roadmap = section.getByRole('button', { name: say('ui.planning.roadmap'), exact: true });
@@ -1755,7 +1912,7 @@ for (const language of ['en', 'es'] as const) {
     const path = 'specs/001-booking/spec.md';
     await expect(page.getByTitle(path)).toBeVisible();
     const section = page.locator('.planning');
-    await section.locator('summary').click();
+    await openPlanning(page);
     await section.getByRole('button', { name: say('ui.planning.status'), exact: true }).click();
     const action = section.locator('.planning-units li').filter({ has: page.getByRole('heading', { name: /specs\/001-booking/ }) }).locator('.planning-next');
     await expect(action).toContainText(say('ui.planning.next', { action: say('planning.label.resolve-dependency') }));
@@ -1796,7 +1953,7 @@ for (const es of [false, true]) {
     await page.locator('.sources-detail').getByRole('button', { name: t(es ? 'es' : 'en', 'ui.source.importFolder'), exact: true }).click();
     await (await chooser).setFiles(dir);
     const section = page.locator('.planning');
-    await section.locator('summary').click();
+    await openPlanning(page);
     const say = (key: Parameters<typeof t>[1]) => t(es ? 'es' : 'en', key);
     await expect(section.getByText(say('ui.planning.memory'))).toBeVisible();
     await expect(section.getByRole('button', { name: say('ui.planning.impact'), exact: true })).toHaveCount(0);
@@ -1847,6 +2004,13 @@ for (const es of [false, true]) {
   });
 }
 
+/** A narrow window shows the list or the detail of a capture, one at a time. */
+async function openCapturePane(page: Page, pane: 'summary' | 'list') {
+  const [shown, way] = pane === 'summary' ? ['.reading-summary', '.capture-summary-row'] : ['.capture-list', '.capture-steps button'];
+  if (!await page.locator(shown).isVisible()) await page.locator(way).first().click();
+  await expect(page.locator(shown)).toBeVisible();
+}
+
 test('Lifecycle snapshot cites original fields locally and preserves an unknown dependency', async ({ page, workspace }) => {
   await page.goto(workspace.url + '/?lang=es');
   await page.waitForLoadState('networkidle');
@@ -1856,18 +2020,21 @@ test('Lifecycle snapshot cites original fields locally and preserves an unknown 
   const panel = page.locator('.lifecycle-snapshot');
   await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/jira-cloud-es.json');
   const capture = page.locator('.capture-workspace');
-  await expect(capture.getByRole('status')).toHaveText('Snapshot cargado');
+  await expect(capture.getByRole('status').first()).toHaveText('Snapshot cargado');
+  await openCapturePane(page, 'summary');
   const evidence = capture.locator('.capture-raw pre');
   await expect(evidence).toBeHidden();
   await capture.getByText('Evidencia como texto').click();
   await expect(evidence).toBeVisible();
   await expect(evidence).toContainText('cobertura parcial');
   await expect(evidence).not.toContainText('60 minutos');
-  await capture.locator('.capture-items').getByTitle('10042', { exact: true }).click();
+  await openCapturePane(page, 'list');
+  await capture.getByRole('option', { name: /BOOK-42/ }).click();
   await expect(evidence).toContainText('customfield_10032');
   await expect(evidence).toContainText('NO DEBE cobrar');
   await expect(capture.locator('.capture-fields')).toContainText('NO DEBE cobrar');
-  await capture.locator('.capture-items').getByTitle('10093', { exact: true }).click();
+  await openCapturePane(page, 'list');
+  await capture.getByRole('option', { name: /#10093/ }).click();
   await expect(evidence).toContainText('desconocida');
   await expect(evidence).not.toContainText('NO DEBE cobrar');
   await expect(capture.locator('.capture-item')).not.toContainText('NO DEBE cobrar');
@@ -1912,7 +2079,8 @@ test('Lifecycle guides the three CLI captures offline and escapes shell argument
   await panel.getByRole('button', { name: 'Preparar comando' }).click();
   await expect(command).toHaveValue(/lifecycle-read github-projects --tenant='booking-lab' --project='7' --language es/);
   await panel.getByLabel('Archivo de snapshot').setInputFiles('fixtures/lifecycle/github-projects-es.json');
-  await expect(page.locator('.capture-workspace').getByRole('status')).toHaveText('Snapshot cargado');
+  await expect(page.locator('.capture-workspace').getByRole('status').first()).toHaveText('Snapshot cargado');
+  await openCapturePane(page, 'summary');
   await expect(page.locator('.capture-raw pre')).toContainText('cobertura parcial');
   expect(requests).toEqual([]);
 });
@@ -1931,4 +2099,247 @@ test('Lifecycle guide validates personal Project numbers and prepares an English
   await panel.getByLabel('Personal Project number').fill('7');
   await panel.getByRole('button', { name: 'Prepare command' }).click();
   await expect(panel.getByLabel('Terminal command')).toHaveValue(/set -C; .*--language en > github-projects-capture.json/);
+});
+
+test('a limit named in the page banner is explained beside the alert, in the language of the view', async ({ page, workspace }) => {
+  await page.goto(workspace.url + '/?lang=es');
+  await expect(page.locator('.empty-repository')).toBeVisible();
+  await page.route('**/api/github', route => route.fulfill({ status: 400, json: { error: 'More than 100 candidate files.', reason: 'github-files' } }));
+  await chooseWorkbenchSource(page, 'public-github');
+  await page.getByPlaceholder('owner/repo').fill('owner/repo');
+  await page.getByPlaceholder('owner/repo').press('Enter');
+  const banner = page.locator('.notice.error');
+  await expect(banner.getByRole('alert')).toContainText('más de 100 documentos de specs');
+  await expect(banner.getByRole('alert').getByRole('button')).toHaveCount(1);
+  await banner.locator('.hint-trigger').click();
+  await expect(banner.locator('.hint-card')).toContainText('Cada documento es una petición');
+  await page.keyboard.press('Escape');
+  await expect(banner.locator('.hint-card')).toBeHidden();
+  await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  await expect(banner.getByRole('alert')).toContainText('more than 100 specification documents');
+  expect((await new AxeBuilder({ page }).include('.notice').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+
+  await page.locator('.main-tabs').getByRole('button', { name: 'History', exact: true }).click();
+  await expect(page.locator('main.single:visible')).toContainText('the last 20 analyses');
+});
+
+test('neighbouring columns share the line of their headings and the start of their content', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await page.goto(workspace.url);
+  await expect(row(page, 'specs/001-first')).toBeVisible();
+  // The fonts of each system differ in width. In one of the same width everywhere, every heading takes one line.
+  await page.evaluate(() => { document.body.style.fontFamily = 'Arial, "Liberation Sans"'; });
+  const boxes = async (selectors: string[]) => {
+    const found = await Promise.all(selectors.map(selector => page.locator(selector).first().boundingBox()));
+    return found.map(box => ({ middle: box!.y + box!.height / 2, top: box!.y }));
+  };
+  // A panel that sits below the others starts its own line.
+  const beside = await page.locator('.detail-content').evaluate(node => getComputedStyle(node).position === 'sticky');
+  if (page.viewportSize()!.width <= 760) return;
+  const headings = ['.source-panel .panel-title', '.analysis .panel-title', ...beside ? ['.detail-panel .panel-title'] : []];
+  const starts = ['.source-panel .source-card', '.analysis .scope-name', ...beside ? ['.detail-panel .document-path'] : []];
+  const [first, ...others] = await boxes(headings);
+  for (const { middle } of others) expect(Math.abs(middle - first.middle)).toBeLessThanOrEqual(1);
+  const [start, ...rest] = await boxes(starts);
+  for (const { top } of rest) expect(Math.abs(top - start.top)).toBeLessThanOrEqual(1);
+  // A closed panel keeps its button on the same line.
+  await page.getByRole('button', { name: 'Collapse Documents', exact: true }).click();
+  const [toggle] = await boxes(['.source-panel .panel-toggle']);
+  expect(Math.abs(toggle.middle - first.middle)).toBeLessThanOrEqual(1);
+  if (!beside) return;
+  await page.getByRole('button', { name: 'Collapse Document text', exact: true }).click();
+  const [right] = await boxes(['.detail-panel .panel-toggle']);
+  expect(Math.abs(right.middle - first.middle)).toBeLessThanOrEqual(1);
+});
+
+/** Holds the next read of the local workspace until the caller releases it. */
+async function holdRead(page: Page) {
+  let release!: () => void; let started!: () => void;
+  const held = new Promise<void>(done => { release = done; });
+  const entered = new Promise<void>(done => { started = done; });
+  await page.route('**/api/workspace*', async route => { started(); await held; await route.continue(); }, { times: 1 });
+  return { entered, release };
+}
+const assessed = (page: Page, name: string) => expect(page.locator('.scope-name strong')).toHaveText(name);
+
+test('a feature opened while a refresh is reading stays open when the answer arrives', async ({ page, workspace }) => {
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await page.goto(workspace.url);
+  await row(page, 'specs/001-first').click();
+  await assessed(page, 'specs/001-first');
+  const { entered, release } = await holdRead(page);
+  await reloadButton(page).click();
+  await entered;
+  await row(page, 'specs/002-second').click();
+  await assessed(page, 'specs/002-second');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST answer.\n');
+  release();
+  await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue('FR-002: The second system MUST answer.\n');
+  await assessed(page, 'specs/002-second');
+  await expect(row(page, 'specs/002-second')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a refresh that leaves one feature shows the whole source again, without saying that it is gone', async ({ page, workspace }) => {
+  await writeFile(join(workspace.root, 'AGENTS.md'), '# Agents\n');
+  await writeFeature(workspace.root, 'specs/001-first', 'FR-001: The first system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await writeFile(join(workspace.root, 'specs/002-second/notes.md'), '# Notes\n');
+  await page.goto(workspace.url);
+  await row(page, 'specs/001-first').click();
+  await assessed(page, 'specs/001-first');
+  await rm(join(workspace.root, 'specs/002-second/spec.md'));
+  await reloadButton(page).click();
+  await expect(page.locator('.scope-name')).toHaveCount(0);
+  const count = Number(/(\d+) documents/.exec(await page.locator('.source-panel .source-card').innerText())![1]);
+  await expect(page.getByRole('treeitem')).toHaveCount(count);
+  await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('the list stays where a person left it while they type in an open feature', async ({ page, workspace }) => {
+  for (let i = 1; i <= 40; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);
+  await page.goto(workspace.url);
+  await row(page, 'specs/002-item').click();
+  await assessed(page, 'specs/002-item');
+  const list = page.locator('.document-list');
+  expect(await list.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+  const top = await list.evaluate(node => { node.scrollTop = node.scrollHeight; return node.scrollTop; });
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
+  await editor.fill('FR-2: Item 2 MUST be faster.');
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+  expect(await list.evaluate(node => node.scrollTop)).toBe(top);
+});
+
+test('a search finds the documents outside a feature, also from an open feature, and Enter opens them', async ({ page, workspace }) => {
+  await writeFile(join(workspace.root, 'AGENTS.md'), '# Agents\n\nFollow the specs.\n');
+  await mkdir(join(workspace.root, 'notes'));
+  await writeFile(join(workspace.root, 'notes/plan.md'), '# Plan\n\nOpen in Zanzibar.\n');
+  for (let i = 1; i <= 8; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);
+  await page.goto(workspace.url);
+  // Eight features and two more documents are ten places to look in.
+  const search = page.getByRole('searchbox', { name: 'Search all content' });
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
+  // Enter chooses among results: with nothing to look for, it opens nothing.
+  await assessed(page, 'All documents');
+  await search.press('Enter');
+  await assessed(page, 'All documents');
+  // The instructions belong to every feature, so they open inside the one that is open. Another document widens the scope.
+  for (const [from, query, path, to] of [['All documents', 'agents.md', 'AGENTS.md', 'All documents'],
+    ['specs/003-item', 'agents.md', 'AGENTS.md', 'specs/003-item'], ['specs/003-item', 'zanzibar', 'notes/plan.md', 'All documents']]) {
+    if (from !== 'All documents') await row(page, from).click();
+    await assessed(page, from);
+    await search.fill(query);
+    await expect(page.locator('.source-panel .capture-count')).toContainText('1 of 10');
+    await expect(row(page, path)).toBeVisible();
+    await search.press('Enter');
+    await expect(editor).toHaveValue(path === 'AGENTS.md' ? '# Agents\n\nFollow the specs.\n' : '# Plan\n\nOpen in Zanzibar.\n');
+    await assessed(page, to);
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+  }
+  // In the feature that is already open, a match in its text leads to the document that holds it.
+  await writeFile(join(workspace.root, 'specs/003-item/plan.md'), '# Plan\n\nUse a Lanzarote queue.\n');
+  await reloadButton(page).click();
+  await expect(page.locator('.source-panel .source-card')).toContainText('11 documents');
+  await row(page, 'specs/003-item').click();
+  await search.fill('lanzarote');
+  await search.press('Enter');
+  await expect(editor).toHaveValue(/Lanzarote/);
+  await assessed(page, 'specs/003-item');
+  // The instructions are listed once, below the open feature, also when a search finds both.
+  await search.fill('specs');
+  await expect(row(page, 'specs/001-item')).toBeVisible();
+  await expect(row(page, 'AGENTS.md')).toHaveCount(1);
+});
+
+test('a search ends with its source, and a refresh keeps it', async ({ page, workspace }) => {
+  for (let i = 1; i <= 12; i++) await writeFeature(workspace.root, `specs/${String(i).padStart(3, '0')}-item`, `FR-${i}: Item ${i} MUST be fast.\n`);
+  await page.goto(workspace.url);
+  const search = page.getByRole('searchbox', { name: 'Search all content' });
+  await search.fill('004');
+  await expect(page.getByRole('treeitem')).toHaveCount(1);
+  const read = page.waitForResponse('**/api/workspace');
+  await reloadButton(page).click();
+  await read;
+  await expect(reloadButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(search).toHaveValue('004');
+  await chooseWorkbenchSource(page, 'examples');
+  await page.getByRole('button', { name: 'Spec + plan + tasks', exact: true }).click();
+  await expect(page.getByRole('treeitem')).toHaveCount(3);
+  await expect(page.locator('.source-panel .capture-count')).toHaveCount(0);
+});
+
+test('the tree follows the arrow, Home, End and Space keys, and a feature named loose keeps its own place', async ({ page, workspace }) => {
+  await writeFile(join(workspace.root, 'AGENTS.md'), '# Agents\n');
+  await writeFeature(workspace.root, 'loose', 'FR-001: The loose system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  const errors: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.goto(workspace.url);
+  const tree = page.getByRole('tree', { name: 'Features and documents' });
+  const at = () => tree.evaluate(node => document.getElementById(node.getAttribute('aria-activedescendant')!)?.querySelector('strong')?.textContent);
+  await expect(tree.getByRole('treeitem')).toHaveCount(4);
+  await tree.focus();
+  await page.keyboard.press('End');
+  await expect.poll(at).toBe('Outside a feature');
+  // Right opens a closed group and then enters it. Left goes back to it and closes it.
+  const group = tree.getByRole('treeitem', { name: /^Outside a feature/ });
+  await page.keyboard.press('ArrowRight');
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(at).toBe('AGENTS.md');
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(at).toBe('Outside a feature');
+  await page.keyboard.press('ArrowLeft');
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(tree.locator('.active')).toHaveCount(1);
+  await page.keyboard.press('Home');
+  const first = await at();
+  expect(first).not.toBe('Outside a feature');
+  await page.keyboard.press(' ');
+  await expect(tree.locator('[aria-selected="true"] strong')).toHaveText(first!);
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowUp');
+  expect(errors.filter(text => text.includes('same key'))).toEqual([]);
+});
+
+test('the features changed on the branch come first and are marked, and a feature being read says so', async ({ page, workspace }) => {
+  for (const [id, name] of [['001', 'first'], ['002', 'second'], ['003', 'third']]) await writeFeature(workspace.root, `specs/${id}-${name}`, `FR-${id}: The ${name} system MUST be fast.\n`);
+  // Shared instructions and an unchanged document at the top: neither makes the top folder a changed feature.
+  await writeFile(join(workspace.root, 'AGENTS.md'), '# Agents\n');
+  await writeFile(join(workspace.root, 'spec.md'), 'FR-009: The top MUST be fast.\n');
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', ...args], { cwd: workspace.root });
+  git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'base');
+  await writeFeature(workspace.root, 'specs/003-third', 'FR-003: The third system MUST answer.\n');
+  await served(workspace.root, { changed: true, base: 'HEAD' }, async url => {
+    await page.goto(url);
+    await assessed(page, 'Changed on this branch');
+    await expect(page.locator('.document-list [aria-level="1"] strong')).toHaveText(['003-third', '001-first', '002-second', 'Top folder', 'Outside a feature']);
+    await expect(row(page, 'specs/003-third')).toContainText('Changed');
+    await expect(row(page, 'specs/001-first')).not.toContainText('Changed');
+    await expect(row(page, '(root)')).not.toContainText('Changed');
+    const { entered, release } = await holdRead(page);
+    await row(page, 'specs/001-first').click();
+    await entered;
+    await expect(row(page, 'specs/001-first')).toContainText('Reading…');
+    await expect(row(page, 'specs/001-first')).toHaveAttribute('aria-busy', 'true');
+    release();
+    await assessed(page, 'specs/001-first');
+    await expect(row(page, 'specs/001-first')).not.toHaveAttribute('aria-busy', 'true');
+  });
+});
+
+test('the documents at the top of the source have one name everywhere', async ({ page, workspace }) => {
+  await writeFile(join(workspace.root, 'spec.md'), 'FR-001: The system MUST be fast.\n');
+  await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
+  await page.goto(workspace.url);
+  await page.getByRole('treeitem', { name: /^Top folder/ }).click();
+  await assessed(page, 'Top folder');
+  await expect(page.locator('body')).not.toContainText('(root)');
+  await page.locator('.main-tabs').getByRole('button', { name: 'History', exact: true }).click();
+  await expect(page.locator('main.single:visible')).toContainText('Top folder');
+  await expect(page.locator('main.single:visible')).not.toContainText('(root)');
 });

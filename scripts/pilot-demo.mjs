@@ -86,7 +86,7 @@ async function withWorkbench(browser, root, recordVideo, fn) {
 function workflow(page, lang) {
   const label = (en, es) => lang === 'es' ? es : en;
   const button = (en, es) => page.getByRole('button', { name: label(en, es), exact: true });
-  const load = () => button('Reload local workspace', 'Recargar proyecto local').click();
+  const load = () => button('Refresh local workspace', 'Actualizar proyecto local').click();
   return {
     button,
     load,
@@ -105,9 +105,9 @@ function workflow(page, lang) {
       await page.getByTitle(fixtureFile).first().waitFor();
       if (lang === 'es') await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
       await load();
-      await expect(page.getByRole('status')).toContainText(label('Artifacts loaded.', 'Documentos cargados.'));
-      const scope = page.getByLabel(label('Artifact set', 'Conjunto de documentos'));
-      if (await scope.count()) await scope.selectOption(feature);
+      await expect(page.getByRole('status')).toContainText(label('Documents loaded.', 'Documentos cargados.'));
+      const row = page.getByRole('treeitem').and(page.getByTitle(feature, { exact: true }));
+      if (await row.count()) await row.click();
     },
     async save(name, en, es) {
       const download = page.waitForEvent('download');
@@ -177,7 +177,7 @@ async function capture(browser, lang, manifest) {
     assert.notEqual(after.id, before.id);
     assert.equal(after.practices.find(practice => practice.id === 'I2.3')?.status, 'unknown');
     assert.equal(after.decisions.find(decision => decision.path === fixtureFile && decision.line === 5)?.text, styles[lang].line);
-    const archive = unzipSync(await flow.save(join(root, 'after.zip'), '↓ Artifacts', '↓ Documentos'));
+    const archive = unzipSync(await flow.save(join(root, 'after.zip'), '↓ Documents', '↓ Documentos'));
     assert.deepEqual(Object.keys(archive), [fixtureFile]);
     assert.deepEqual(Buffer.from(archive[fixtureFile]), Buffer.from(revised));
     await cp(workspace, join(root, 'after'), { recursive: true });
@@ -201,7 +201,7 @@ async function capture(browser, lang, manifest) {
     await delay(2300);
     page.once('dialog', dialog => dialog.accept());
     await flow.load();
-    await expect(page.getByRole('textbox', { name: lang === 'es' ? 'Editor del texto fuente' : 'Source text editor' })).toHaveValue(original + suffix);
+    await expect(page.getByRole('textbox', { name: lang === 'es' ? 'Editor del texto del documento' : 'Document text editor' })).toHaveValue(original + suffix);
     await flow.prepare();
     await flow.accept();
     await expect.poll(() => readFile(recoverySource, 'utf8')).toBe(revised + suffix);

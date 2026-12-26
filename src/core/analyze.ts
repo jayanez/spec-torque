@@ -1,3 +1,4 @@
+import { LimitError } from './limits.js';
 import { byCodePoint, contentHash, inFeatureScope, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { decisionMatcher, type DecisionMatcher } from './decisions.js';
@@ -491,7 +492,7 @@ const COMPANION = new Set(['I2.3', 'I2.4', 'I3.2', 'C1.2', 'C1.3', 'C2.3']);
 const reasonOf = (reasonCode: (typeof REASON_CODES)[number], reasonParams: MessageParams = {}) => ({ reasonCode, reasonParams, reason: render('en', reasonCode, reasonParams) });
 
 export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): Promise<Assessment> {
-  if (set.artifacts.length > 500 || set.artifacts.some(a => a.content.length > 1_000_000)) throw new Error('Analysis limit: 500 documents, 1 MB per document.');
+  if (set.artifacts.length > 500 || set.artifacts.some(a => a.content.length > 1_000_000)) throw new LimitError('analysis', 'Analysis limit: 500 documents, 1 MB per document.');
   if (new Set(set.artifacts.map(a => a.path)).size !== set.artifacts.length) throw new Error('Artifact paths must be unique.');
   for (const [id, reason] of Object.entries(options.notApplicable ?? {})) {
     if (!PRACTICES.some(p => p.id === id) || reason.trim().length < 10) throw new Error('Non-applicability needs a known practice and a meaningful reason.');

@@ -129,3 +129,23 @@ test('multiline citations return the original CRLF bytes', () => {
   assert.equal(sourceExcerpt(evidence, 13), '');
   assert.equal(sourceExcerpt(evidence, 14), undefined);
 });
+
+test('a capture written to a file can be read back, also when it is as large as a snapshot allows', async () => {
+  const { fittingItems, snapshotFile, snapshotJson } = await import('../src/core/lifecycle.js');
+  const base = parseSourceSnapshot(await readFile('fixtures/lifecycle/github-projects-en.json', 'utf8'));
+  // A small capture stays easy to read.
+  assert.equal(snapshotFile(base), snapshotJson(base, 2) + '\n');
+  const revision = { kind: 'provider' as const, value: '1' };
+  const card = (index: number, length = 3_000) => ({ id: 'card-' + index, kind: 'task' as const, coverage: 'observed' as const, dependencies: [],
+    fields: [{ id: 'body', coverage: 'observed' as const, evidence: { format: 'text' as const, original: 'x'.repeat(length), firstLine: 1, revision } }] });
+  const all = Array.from({ length: 400 }, (_, index) => card(index));
+  const items = all.slice(0, fittingItems(all, base));
+  assert.ok(items.length < all.length);
+  // Filled to the last byte: not even a line break fits after it.
+  const size = (value: object) => Buffer.byteLength(snapshotJson(value));
+  items[items.length - 1] = card(items.length - 1, 3_000 + LIFECYCLE_SNAPSHOT_LIMIT - size({ ...base, items }));
+  const full = { ...base, items };
+  assert.equal(size(full), LIFECYCLE_SNAPSHOT_LIMIT);
+  assert.throws(() => parseSourceSnapshot(snapshotJson(full, 2)), LifecycleSnapshotError);
+  assert.deepEqual(parseSourceSnapshot(snapshotFile(full)), full);
+});

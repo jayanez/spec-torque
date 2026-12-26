@@ -149,7 +149,7 @@ const en = {
     open: 'Open full size',
     items: [
       { tab: 'Analyze', caption: 'Workbench · Analyze', description: 'Score a feature against EPIC and open each finding at its source line.', alt: 'SpecTorque workbench showing a booking specification, its EPIC score and findings with source lines.' },
-      { tab: 'Planning', caption: 'Workbench · Status and planning', description: 'Read declared status, dependency order and change impact from your planning files.', alt: 'Workbench roadmap view with dependency levels and the cited roadmap lines for each item.' },
+      { tab: 'Planning', caption: 'Workbench · Planning', description: 'Read declared status, dependency order and change impact from your planning files.', alt: 'Workbench roadmap view with dependency levels and the cited roadmap lines for each item.' },
       { tab: 'Sources', caption: 'Workbench · Sources', description: 'Choose what to read. In the standalone workbench, connect Azure Boards, Jira Cloud or a personal GitHub Project, read-only.', alt: 'Workbench Sources page with local and online sources and the steps to connect Azure Boards.' },
       { tab: 'Build', caption: 'Workbench · Build a spec', description: 'Draft a new specification step by step with a guided form.', alt: 'Workbench guided form for drafting a new specification.' },
       { tab: 'Connect', caption: 'Workbench · Connect agents', description: 'Copy the command that connects your coding agent to the same engine.', alt: 'Workbench page with the commands to connect coding agents.' },
@@ -464,7 +464,7 @@ const es: typeof en = {
     open: 'Abrir a tamaño completo',
     items: [
       { tab: 'Análisis', caption: 'Banco de trabajo · Análisis', description: 'Puntúa una feature con EPIC y abre cada hallazgo en su línea de origen.', alt: 'Banco de trabajo de SpecTorque con una especificación de reservas, su puntuación EPIC y los hallazgos con sus líneas. Interfaz en inglés.' },
-      { tab: 'Planificación', caption: 'Banco de trabajo · Estado y planificación', description: 'Lee el estado declarado, el orden de dependencias y el impacto de un cambio en tus archivos de planificación.', alt: 'Vista de hoja de ruta del banco de trabajo con niveles de dependencia y las líneas citadas de cada elemento. Interfaz en inglés.' },
+      { tab: 'Planificación', caption: 'Banco de trabajo · Planificación', description: 'Lee el estado declarado, el orden de dependencias y el impacto de un cambio en tus archivos de planificación.', alt: 'Vista de hoja de ruta del banco de trabajo con niveles de dependencia y las líneas citadas de cada elemento. Interfaz en inglés.' },
       { tab: 'Fuentes', caption: 'Banco de trabajo · Fuentes', description: 'Elige qué se lee. En el banco de trabajo independiente, conecta Azure Boards, Jira Cloud o un proyecto personal de GitHub Projects en modo de solo lectura.', alt: 'Página de fuentes del banco de trabajo con las fuentes locales y en línea y los pasos para conectar Azure Boards. Interfaz en inglés.' },
       { tab: 'Crear', caption: 'Banco de trabajo · Crear una especificación', description: 'Redacta una especificación nueva paso a paso con un formulario guiado.', alt: 'Formulario guiado del banco de trabajo para redactar una especificación nueva. Interfaz en inglés.' },
       { tab: 'Conectar', caption: 'Banco de trabajo · Conectar agentes', description: 'Copia el comando que conecta tu agente de programación con el mismo motor.', alt: 'Página del banco de trabajo con los comandos para conectar agentes de programación. Interfaz en inglés.' },

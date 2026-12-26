@@ -17,7 +17,7 @@ Open the printed loopback URL. The rest of the walkthrough needs only local file
 
 ## Analyze, review and export
 
-1. The workbench loads the local workspace when it opens (**Reload local workspace** loads it again). Select `specs/booking` if **Artifact set** appears. The first analysis is complete when its findings are visible and can be opened. Download JSON and Markdown as your baseline. Open the **Unbounded wording** finding at `specs/booking/spec.md:5`.
+1. The workbench loads the local workspace when it opens (**Refresh** in the **Documents** panel reads it again). Select **booking** there if the panel lists more than one feature. The first analysis is complete when its findings are visible and can be opened. Download JSON and Markdown as your baseline. Open the **Unbounded wording** finding at `specs/booking/spec.md:5`.
 2. In **Proposed replacement**, enter the following line and select **Review difference**. Read the displayed original and replacement, then select **Reject**. The source is unchanged.
 
    ```markdown
@@ -25,8 +25,8 @@ Open the printed loopback URL. The rest of the walkthrough needs only local file
    ```
 
 3. Preview again. Select **Write this change to the local workspace** and click **Accept change**. Verify that line 5 is the only changed line. FR-002, FR-003 and the payment-data exclusion retain their original wording.
-4. Open **Decisions** and verify the unanswered question on line 5. Open **40 practices** and check an `unknown` such as I2.3, which needs companion documents. Download **JSON**, **Report** and **Artifacts**. The analysis now has a new revision. The ZIP contains `specs/booking/spec.md`, with the same bytes as the approved file. Compare with the versioned demonstration by revision, practice states and file bytes. The JSON time of creation will vary.
-5. Use a second disposable copy for recovery. Prepare the same proposed change, select disk writing and append a line to the actual source file externally before clicking **Accept change**. Verify the stale-source error and that the external line survives. Reload the workspace, dismiss the old proposal, select the finding again and create a fresh proposal. Verify that the new approved edit preserves the external line.
+4. Open **Decisions** and verify the unanswered question on line 5. Open **40 practices** and check an `unknown` such as I2.3, which needs companion documents. Download **JSON**, **Report** and **Documents**. The analysis now has a new revision. The ZIP contains `specs/booking/spec.md`, with the same bytes as the approved file. Compare with the versioned demonstration by revision, practice states and file bytes. The JSON time of creation will vary.
+5. Use a second disposable copy for recovery. Prepare the same proposed change, select disk writing and append a line to the actual source file externally before clicking **Accept change**. Verify the stale-source error and that the external line survives. Refresh the workspace, dismiss the old proposal, select the finding again and create a fresh proposal. Verify that the new approved edit preserves the external line.
 
 You can compare the displayed assessment against the installed CLI from the second terminal with these commands. Use a new output path for each Markdown report.
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { parseSourceSnapshot } from '../src/core/lifecycle.js';
+import { parseSourceSnapshot, type CaptureLimit } from '../src/core/lifecycle.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 
 const env = { SPECTORQUE_GITHUB_TOKEN: 'synthetic-read-token' };
@@ -97,4 +97,68 @@ test('a repeated continuation cursor preserves observed cards as partial', async
   assert.equal(capture.coverage, 'partial');
   assert.equal(capture.items.length, 2);
   assert.equal(calls, 2);
+});
+
+test('a draft card keeps its description, and a missing one is unknown', async () => {
+  const content = { id: 'DI_1', title: 'Booking draft', __typename: 'DraftIssue' };
+  const read = (extra: object) => readPersonalGitHubProject('fixture', '7', 'en', env, async (_, init) => {
+    assert.match(JSON.parse(String(init?.body)).query, /on DraftIssue \{ id title body updatedAt \}/);
+    return Response.json({ data: { user: { login: 'fixture', projectV2: { ...head, items: { totalCount: 1, pageInfo, nodes: [
+      { id: 'PVTI_1', type: 'DRAFT_ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo }, content: { ...content, ...extra } }] } } } } });
+  });
+  const body = (capture: Awaited<ReturnType<typeof read>>) => capture.items[0].fields.find(field => field.id === 'body');
+  const updatedAt = '2026-12-18T09:00:00Z';
+  const full = await read({ body: '- Cancel within 60 minutes', updatedAt });
+  assert.equal(full.coverage, 'complete');
+  assert.equal(full.items[0].kind, 'task');
+  assert.deepEqual(body(full), { id: 'body', coverage: 'observed', evidence: { format: 'markdown',
+    original: '- Cancel within 60 minutes', firstLine: 1, revision: { kind: 'provider', value: updatedAt } } });
+  const empty = await read({ body: '', updatedAt });
+  assert.equal(body(empty)?.coverage, 'absent');
+  assert.equal(empty.coverage, 'complete');
+  const missing = await read({});
+  assert.equal(body(missing)?.coverage, 'unknown');
+  assert.equal(missing.coverage, 'partial');
+});
+
+test('a Project larger than a snapshot keeps the first cards that fit, in Project order', async () => {
+  // The parent is the last card, so it is left out: no kept card may point to it. The first IDs sort last.
+  const issue = (index: number) => ({ id: 'PVTI_' + (99 - index), type: 'ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo },
+    content: { __typename: 'Issue', id: 'I_' + index, number: index + 1, repository: { nameWithOwner: 'fixture/repo' }, title: 'Card',
+      body: 'é'.repeat(50_000), state: 'OPEN', updatedAt: time, parent: index === 0 ? { id: 'I_11' } : null, subIssues: { totalCount: 0 } } });
+  const nodes = Array.from({ length: 12 }, (_, index) => issue(index));
+  const fetcher: typeof fetch = async () => Response.json({ data: { user: { login: 'fixture',
+    projectV2: { ...head, items: { totalCount: 12, pageInfo, nodes } } } } });
+  const limits: CaptureLimit[] = [];
+  const capture = await readPersonalGitHubProject('fixture', '7', 'en', env, fetcher, limit => limits.push(limit));
+  assert.deepEqual(limits, [{ kind: 'size', kept: 9, total: 12 }]);
+  assert.equal(capture.coverage, 'partial');
+  assert.deepEqual(capture.items.map(item => item.id).sort(), nodes.slice(0, 9).map(node => node.id).sort());
+  const child = capture.items.find(item => item.id === 'PVTI_99');
+  assert.equal(child?.coverage, 'partial');
+  assert.ok(!child?.fields.some(field => field.id === 'parent-project-item'));
+  // Nobody would hear that the capture was cut.
+  await assert.rejects(readPersonalGitHubProject('fixture', '7', 'en', env, fetcher), { code: 'snapshot-too-large' });
+});
+
+test('GitHub filters the open cards, and the capture names that scope and is told how many others there are', async () => {
+  const queries: string[] = [];
+  const fetcher: typeof fetch = async (_, init) => {
+    const { query } = JSON.parse(String(init?.body));
+    queries.push(query);
+    const open = query.includes('query:"is:open"');
+    return Response.json({ data: { user: { login: 'fixture', projectV2: { ...head, ...(open && { all: { totalCount: 10 } }), items: { totalCount: 1, pageInfo, nodes: [
+      { id: 'PVTI_1', type: 'DRAFT_ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo },
+        content: { id: 'DI_1', title: 'Booking draft', __typename: 'DraftIssue', body: 'Text', updatedAt: time } }] } } } } });
+  };
+  const excluded: number[] = [];
+  const open = await readPersonalGitHubProject('fixture', '7', 'en', env, fetcher, undefined, count => excluded.push(count));
+  assert.deepEqual(excluded, [9]);
+  assert.equal(open.scope, 'fixture#7 is:open');
+  // Complete for what was asked: the others were left out on purpose.
+  assert.equal(open.coverage, 'complete');
+  assert.equal((await readPersonalGitHubProject('fixture', '7', 'en', env, fetcher)).scope, 'fixture#7');
+  assert.equal(queries.length, 2);
+  assert.match(queries[0], /all:items\(first:1\)\{totalCount\}/);
+  assert.doesNotMatch(queries[1], /is:open|all:items/);
 });

@@ -15,8 +15,8 @@ import { PlanningScopeError } from '../src/core/planning.js';
 test('an interface error is kept as its key and rendered in the language of each render', () => {
   const message = errorMessage(new InterfaceError('ui.source.notMarkdown'));
   assert.deepEqual(message, { key: 'ui.source.notMarkdown', params: undefined });
-  assert.equal(errorText('en', message), t('en', 'ui.source.notMarkdown'));
-  assert.equal(errorText('es', message), t('es', 'ui.source.notMarkdown'));
+  assert.equal(errorText('en', message), t('en', 'ui.source.notMarkdown', { size: 1 }));
+  assert.equal(errorText('es', message), t('es', 'ui.source.notMarkdown', { size: 1 }));
   assert.notEqual(errorText('es', message), errorText('en', message));
 });
 
@@ -80,7 +80,7 @@ test('an error without usable text can name a more specific failure', context =>
 
 test('an archive refusal keeps its English message and is translated by its code', () => {
   assert.throws(() => artifactArchive({ name: 'large', artifacts: [classifyArtifact('spec.md', 'a'.repeat(20_000_001))] }),
-    (error: unknown) => error instanceof ArchiveError && error.code === 'tooLarge' && error.message === 'Artifact archive exceeds 20 MB. Export one feature at a time.');
+    (error: unknown) => error instanceof ArchiveError && error.code === 'tooLarge' && error.message === 'The document archive exceeds 20 MB. Export one feature at a time.');
   for (const code of ['unsafePath', 'duplicatePath', 'tooLarge'] as const) {
     const message = errorMessage(new ArchiveError(code));
     assert.deepEqual(message, { key: `ui.archive.${code}` });
@@ -92,7 +92,7 @@ test('an archive refusal keeps its English message and is translated by its code
 test('a server error naming an archive code becomes an archive error; other reasons stay server errors', async context => {
   const replies = [
     Response.json({ token: 't' }),
-    Response.json({ error: 'Artifact archive exceeds 20 MB. Export one feature at a time.', reason: 'tooLarge' }, { status: 400 }),
+    Response.json({ error: 'The document archive exceeds 20 MB. Export one feature at a time.', reason: 'tooLarge' }, { status: 400 }),
     Response.json({ error: 'The selected feature is unavailable.', reason: 'feature' }, { status: 400 }),
     Response.json({ error: 'Inherited name.', reason: 'toString' }, { status: 400 }),
   ];

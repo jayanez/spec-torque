@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { LifecycleSnapshotError } from '../core/lifecycle.js';
+import { LifecycleSnapshotError, type CaptureLimit } from '../core/lifecycle.js';
+import { CONNECTION_LIMIT, CONNECTION_MINUTES, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
-import { readPersonalGitHubProject } from './lifecycle-github-read.js';
+import { GitHubAccessError, readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
   azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraFields, jiraItems, jiraProjects,
-  clip, jiraProjectKey, presentable,
+  clip, jiraProjectKeyPattern, presentable,
   type Account, type Discovery,
 } from './lifecycle-discover.js';
 
@@ -14,7 +15,7 @@ const token = z.string().regex(/^[!-~]{8,8192}$/);
 // A project or area is placed in a provider URL path or query literal: no separators, escapes or control characters.
 const project = z.string().refine(value => value === value.trim() && readableProject(value));
 const area = z.string().min(1).max(512).refine(value => !/[\p{Cc}\p{Cf}]/u.test(value));
-const ids = z.array(z.string().min(1).max(80)).min(1).max(500);
+const ids = z.array(z.string().min(1).max(80)).min(1).max(LIFECYCLE_ITEM_LIMIT);
 const credential = z.discriminatedUnion('provider', [
   z.strictObject({ provider: z.literal('azure-devops'), tenant: webLabel, auth: z.enum(['entra', 'pat']), token, language }),
   z.strictObject({ provider: z.literal('jira-cloud'), tenant: webLabel, auth: z.enum(['scoped', 'classic']), email: z.email().max(254).regex(/^[!-~]+$/), token, language }),
@@ -27,10 +28,9 @@ const reading = z.strictObject({ connectionId, scope: z.unknown() });
 const scopes = {
   'azure-devops': z.strictObject({ project, area, ids }),
   'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField), ids }),
-  'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/) }),
+  'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/), openOnly: z.boolean().optional() }),
 };
-const lifetime = 30 * 60_000;
-const maxConnections = 12;
+const lifetime = CONNECTION_MINUTES * 60_000;
 
 type Credential = z.infer<typeof credential>;
 type Session = {
@@ -89,7 +89,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       return { status: 200, value: { disconnected: true } };
     }
     if (connecting) {
-      if (entries.size >= maxConnections) return failure(429, 'connection-limit');
+      if (entries.size >= CONNECTION_LIMIT) return failure(429, 'connection-limit');
       const timer = setTimeout(() => remove(id), ttl);
       timer.unref();
       entries.set(id, { input: request.data as Credential, controller: new AbortController(), timer,
@@ -126,7 +126,9 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         throw error;
       }
       // A redirect or a 203 is how a provider answers a credential it no longer accepts: a sign-in page, never data.
-      const signIn = response.status === 203 || (response.status >= 300 && response.status < 400);
+      // The Jira site lookup carries no credential, so a redirect there is about the site.
+      const signIn = new Headers(init?.headers).has('Authorization')
+        && (response.status === 203 || (response.status >= 300 && response.status < 400));
       // GitHub answers a spent GraphQL limit with a 200 and no data. Elsewhere a 200 is an answer, whatever limit it leaves.
       const spent = response.headers.get('x-ratelimit-remaining') === '0' && (!response.ok || input.provider === 'github-projects');
       upstreamStatus = signIn || response.status === 401 ? 401 : spent ? 429 : response.ok ? undefined : response.status;
@@ -164,7 +166,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         shown = () => ({ ...value, account: clip(account.name), projects: presentable(projects) });
       } else if (path === 'discover') {
         const { kind, project: selected, area: selectedArea } = request.data as z.infer<typeof discovery>;
-        if (input.provider === 'jira-cloud' && kind === 'items' && !jiraProjectKey.test(selected ?? '')) return failure(400, 'invalid-scope', 'project');
+        if (input.provider === 'jira-cloud' && kind === 'items' && !jiraProjectKeyPattern.test(selected ?? '')) return failure(400, 'invalid-scope', 'project');
         let found: Discovery | undefined;
         if (input.provider === 'azure-devops' && selected) {
           if (kind === 'areas') found = await azureAreas(get(), input.tenant, selected);
@@ -181,15 +183,22 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         const scope = scopes[input.provider].safeParse((request.data as z.infer<typeof reading>).scope);
         if (!scope.success) return failure(400, 'invalid-scope', scope.error);
         let paginationLimited = false;
+        const limits: { fieldLimited?: true; cardLimit?: { kept: number; total: number }; sizeLimit?: { kept: number; total: number };
+          excluded?: number } = {};
+        const onLimit = (limit: CaptureLimit) => {
+          paginationLimited ||= limit.kind !== 'size';
+          if (limit.kind === 'fields') limits.fieldLimited = true;
+          else limits[limit.kind === 'cards' ? 'cardLimit' : 'sizeLimit'] = { kept: limit.kept, total: limit.total };
+        };
         const snapshot = input.provider === 'github-projects'
-          ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, guardedFetch,
-            () => { paginationLimited = true; })
+          ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, guardedFetch, onLimit,
+            (scope.data as z.infer<typeof scopes['github-projects']>).openOnly ? count => { limits.excluded = count; } : undefined)
           : input.provider === 'azure-devops'
             ? await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
-              ...(scope.data as z.infer<typeof scopes['azure-devops']>) }, env, guardedFetch)
+              ...(scope.data as z.infer<typeof scopes['azure-devops']>) }, env, guardedFetch, onLimit)
             : await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
               ...(scope.data as z.infer<typeof scopes['jira-cloud']>),
-              ...(session.jiraBase?.startsWith('https://api.atlassian.com/') ? { apiBase: session.jiraBase } : {}) }, env, guardedFetch);
+              ...(session.jiraBase?.startsWith('https://api.atlassian.com/') ? { apiBase: session.jiraBase } : {}) }, env, guardedFetch, onLimit);
         // Pinned per project, not per selection: choosing other items or coming back to a project must still notice a replacement.
         const known = session.projects.get(scope.data.project);
         if (known && known !== snapshot.source.projectId) {
@@ -197,7 +206,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
           return failure(409, 'scope-changed');
         }
         session.projects.set(scope.data.project, snapshot.source.projectId);
-        value = { connectionId: id, snapshot, paginationLimited };
+        value = { connectionId: id, snapshot, paginationLimited, ...limits };
       }
       // A reader may return what it had when its requests were cut off. An answer nobody waited for, or one that ran out
       // of time, is not a capture.
@@ -209,7 +218,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       }
       if (refused) {
         remove(id);
-        return failure(403, connecting ? 'provider-access-denied' : 'credential-rejected');
+        return failure(403, 'credential-rejected');
       }
       const basic = input.provider === 'jira-cloud' ? Buffer.from(input.email + ':' + secret).toString('base64')
         : Buffer.from(':' + secret).toString('base64');
@@ -239,14 +248,16 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       if (expired || connecting || rejected) remove(id);
       if (expired) return failure(410, 'session-expired');
       // The session is gone after a 401, and the answer says so. A 403 on one project leaves it open.
-      if (rejected) return failure(403, connecting ? 'provider-access-denied' : 'credential-rejected');
+      if (rejected) return failure(403, 'credential-rejected');
       if (upstreamStatus === 429) return failure(429, 'provider-rate-limited');
       if (timedOut || networkFailed || (upstreamStatus !== undefined && upstreamStatus >= 500)) return failure(502, 'provider-unavailable');
-      if (upstreamStatus === 403) return failure(403, 'provider-access-denied');
+      if (upstreamStatus === 403 || error instanceof GitHubAccessError) return failure(403, 'provider-access-denied');
       // No such organization or site: the name is what a person can correct.
-      if (connecting && upstreamStatus === 404 && input.provider !== 'github-projects') return failure(422, 'scope-unverified', 'tenant');
+      // With a credential a redirect is a 401 above, so this one answered the Jira site lookup.
+      const redirected = upstreamStatus !== undefined && upstreamStatus < 400;
+      if (connecting && input.provider !== 'github-projects' && (upstreamStatus === 404 || redirected)) return failure(422, 'scope-unverified', 'tenant');
       // A provider answer that is not the account ends the connection attempt.
-      if (connecting) return failure(403, 'provider-access-denied');
+      if (connecting) return failure(403, 'account-unverified');
       return failure(422, 'scope-unverified');
     } finally {
       session.busy = false;

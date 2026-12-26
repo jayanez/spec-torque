@@ -14,7 +14,7 @@ import { classifyArtifact } from '../src/core/artifacts.js';
 import { buildArtifacts } from '../src/core/builder.js';
 import { DIMENSIONS, PRACTICES } from '../src/core/catalog.js';
 import { TEMPLATES_NOT_ANALYZED } from '../src/core/artifacts.js';
-import { featureLabel, LABELS } from '../src/core/presentation.js';
+import { LABELS } from '../src/core/presentation.js';
 
 type Tree = { [key: string]: string | Tree };
 const locales: Record<string, Tree> = { en, es };
@@ -79,9 +79,8 @@ test('dimension, practice, status and role keys, and shared English text, match 
   for (const [id, title] of DIMENSIONS) assert.equal(label('en', 'dimension', id), title);
   for (const p of PRACTICES) assert.equal(label('en', 'practice', p.id), p.title);
   assert.ok(t('en', 'ui.source.onlyTemplates').endsWith(' ' + TEMPLATES_NOT_ANALYZED));
-  // The workbench and the host adapters name the same scope controls the same way.
+  // The workbench and the host adapters name the whole set the same way.
   assert.equal(t('en', 'ui.common.allDocuments'), LABELS.allDocuments);
-  assert.equal(t('en', 'ui.source.otherFeature', { id: 'x' }), featureLabel({ id: 'x', layout: false }));
 });
 
 test('every static locale key is used by a surface or shared presenter', async () => {

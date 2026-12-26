@@ -1,3 +1,4 @@
+import { LimitError } from '../core/limits.js';
 import { constants } from 'node:fs';
 import { lstat, readFile, readdir, realpath, stat, mkdir, writeFile, rename, unlink, open } from 'node:fs/promises';
 import { resolve, isAbsolute, dirname, basename, join } from 'node:path';
@@ -282,9 +283,9 @@ export async function readChanges(index: WorkspaceIndex, request: ChangeRequest)
 
 export async function readWorkspaceArtifactBytes(root: string, path: string): Promise<Buffer> {
   const target = await resolveArtifactPath(root, path);
-  if ((await stat(target)).size > 1_000_000) throw new Error('Artifact exceeds 1 MB.');
+  if ((await stat(target)).size > 1_000_000) throw new LimitError('document-size', 'Artifact exceeds 1 MB.');
   const bytes = await readFile(target);
-  if (bytes.length > 1_000_000) throw new Error('Artifact exceeds 1 MB.');
+  if (bytes.length > 1_000_000) throw new LimitError('document-size', 'Artifact exceeds 1 MB.');
   return bytes;
 }
 export async function readWorkspaceArtifact(root: string, path: string): Promise<string> {

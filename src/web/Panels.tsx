@@ -14,7 +14,7 @@ const COLLAPSED = 52;
 const STEP = 16;
 // The same share of the window that the CSS grid allows. Together the two panels take at most
 // about half of a wide window (24vw + 28vw), leaving the analysis column its minimum width; below 1250 px the
-// Source text panel moves under the analysis and the left panel may take 30vw.
+// Document text panel moves under the analysis and the left panel may take 30vw.
 const share = (side: Side) => side === 'right' ? .28 : innerWidth <= 1250 ? .30 : .24;
 export const maxWidth = (side: Side) => Math.max(LIMITS[side].min, Math.min(LIMITS[side].max, Math.floor(innerWidth * share(side))));
 const clamp = (side: Side, width: number) => Math.round(Math.min(maxWidth(side), Math.max(LIMITS[side].min, width)));

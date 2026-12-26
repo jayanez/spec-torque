@@ -5,17 +5,17 @@ import { belowFooter, noOverflow, tabTo, test } from './workspace-fixture.js';
 /** Interface text written out per language, so a wrong or missing translation fails here. */
 const words = {
   en: {
-    build: 'Build a spec', heading: 'From intent to reviewable artifacts', done: 'done', list: 'Builder steps', steps: ['Purpose', 'Behavior', 'Boundaries', 'Verification'],
+    build: 'Build a spec', heading: 'From intent to reviewable documents', done: 'done', list: 'Builder steps', steps: ['Purpose', 'Behavior', 'Boundaries', 'Verification'],
     name: 'Project name', purpose: 'What problem does it solve?', actors: 'Who uses it?', behavior: 'What must it do?',
     exclusions: 'What is outside the scope?', privacy: 'What data and security constraints apply?', success: 'How will it be verified?',
-    back: 'Back', next: 'Continue', create: 'Create and analyze draft', editor: 'Source text editor',
+    back: 'Back', next: 'Continue', create: 'Create and analyze draft', editor: 'Document text editor',
     title: 'Bookings', goal: 'Book a room.', obligation: 'The system MUST record the booking.',
   },
   es: {
     build: 'Crear una spec', heading: 'De una idea a documentos revisables', done: 'hecho', list: 'Pasos del asistente', steps: ['Propósito', 'Comportamiento', 'Límites', 'Verificación'],
     name: 'Nombre del proyecto', purpose: '¿Qué problema resuelve?', actors: '¿Quién lo utiliza?', behavior: '¿Qué debe hacer?',
     exclusions: '¿Qué queda fuera?', privacy: '¿Qué datos y restricciones de seguridad existen?', success: '¿Cómo se comprobará?',
-    back: 'Anterior', next: 'Siguiente', create: 'Crear y analizar borrador', editor: 'Editor del texto fuente',
+    back: 'Anterior', next: 'Siguiente', create: 'Crear y analizar borrador', editor: 'Editor del texto del documento',
     title: 'Reservas', goal: 'Reservar una sala.', obligation: 'El sistema DEBE registrar la reserva.',
   },
 } as const;
@@ -213,7 +213,7 @@ test('focus rings mark controls, not the heading of the open step', async ({ pag
   await tabTo(page, field(w.name), browserName);
   expect(await ring(field(w.name))).toBe(`solid 2px ${accent}`);
   await tabTo(page, button(w.next), browserName);
-  expect(await ring(button(w.next))).toBe('solid 3px rgb(173, 118, 31)');
+  expect(await ring(button(w.next))).toBe('solid 3px rgb(25, 109, 131)');
 });
 
 test('the summary of an answered step is cut to 160 characters', async ({ page, workspace: { url } }) => {

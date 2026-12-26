@@ -5,6 +5,11 @@ import type { SourceSnapshotV1 } from '../core/lifecycle.js';
 import { api, ApiError } from './api.js';
 import { FeatureCombobox } from './FeatureCombobox.js';
 import { Countdown } from './Countdown.js';
+import type { CaptureLimits } from './capture-model.js';
+import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
+import { Hint } from './Hint.js';
+import { LimitHint } from './LimitHint.js';
+import { explain, limitText, PROJECTS_HINT } from './limit-hints.js';
 
 export const providerNames = {
   'azure-devops': 'Azure Boards',
@@ -23,13 +28,20 @@ type Phase = 'connecting' | 'loading' | 'reading';
 const errors: Record<string, MessageKey> = {
   'invalid-scope': 'lifecycle.connection.invalid',
   'scope-unverified': 'lifecycle.connection.invalid',
-  'provider-access-denied': 'lifecycle.connection.denied',
+  'account-unverified': 'lifecycle.connection.denied',
+  'provider-access-denied': 'lifecycle.connection.refused',
   'provider-rate-limited': 'lifecycle.connection.rate',
   'session-expired': 'lifecycle.connection.expired',
   'credential-rejected': 'lifecycle.connection.rejected',
   'scope-changed': 'lifecycle.connection.changed',
   'connection-limit': 'lifecycle.connection.limit',
   'read-in-progress': 'lifecycle.connection.busy',
+};
+/** Before a connection opens, a refusal is about the credential just entered. Each provider has its own likely causes. */
+const connectErrors: Record<Provider, Record<string, MessageKey>> = {
+  'github-projects': { ...errors, 'credential-rejected': 'lifecycle.connection.tokenRejected', 'provider-access-denied': 'lifecycle.connection.tokenForbidden' },
+  'azure-devops': { ...errors, 'credential-rejected': 'lifecycle.connection.tokenRejectedAzure', 'provider-access-denied': 'lifecycle.connection.tokenForbidden' },
+  'jira-cloud': { ...errors, 'credential-rejected': 'lifecycle.connection.tokenRejectedJira', 'provider-access-denied': 'lifecycle.connection.tokenForbidden' },
 };
 const fieldErrors: Record<string, MessageKey> = {
   tenant: 'lifecycle.connection.fieldTenant',
@@ -75,9 +87,13 @@ function Step({ index, title, state, done, heading, summary, children }: {
   </li>;
 }
 
-export function ProviderConnection({ provider, language, active, hasCapture, onRead, onConnected, onRefresher, onAttention, onDisconnect, onExpiredAway }: {
-  provider: Provider; language: Language; active: boolean; hasCapture: boolean;
-  onRead: (snapshot: SourceSnapshotV1, paginationLimited: boolean, account: string | null, scope: object) => void;
+export function ProviderConnection({ provider, language, active, captured, onRead, onReading, onConnected, onRefresher, onAttention, onDisconnect, onExpiredAway }: {
+  provider: Provider; language: Language; active: boolean;
+  /** The scope of the capture that is open, when this connection read it. */
+  captured?: object;
+  onRead: (snapshot: SourceSnapshotV1, limits: CaptureLimits, account: string | null, scope: object, project?: string) => void;
+  /** A read started or ended: it can take many seconds, and may have been asked for from the capture. */
+  onReading?: (reading: boolean) => void;
   onConnected?: (expiresAt?: string) => void;
   /** Hands the owner a way to read a capture's scope again while this assistant is out of view. */
   onRefresher?: (refresh?: (scope: object) => void) => void;
@@ -102,12 +118,15 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const [auth, setAuth] = useState<'pat' | 'entra' | 'scoped' | 'classic'>(jira ? 'scoped' : 'pat');
   const [copied, setCopied] = useState(false);
   const [project, setProject] = useState('');
+  const [openOnly, setOpenOnly] = useState(false);
   const [area, setArea] = useState('');
   const [criteriaField, setCriteriaField] = useState('');
   const [areas, setAreas] = useState<Listing>();
   const [fields, setFields] = useState<Listing>();
   const [items, setItems] = useState<Listing>();
   const [selected, setSelected] = useState<string[]>([]);
+  /** Items asked for beyond the limit of one read, and so not added. */
+  const [cut, setCut] = useState(0);
   const [filter, setFilter] = useState('');
   const [manual, setManual] = useState('');
   const [soon, setSoon] = useState(false);
@@ -136,7 +155,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     setPhase(undefined);
     setNotice(message);
     setAreas(undefined); setFields(undefined); setItems(undefined); setFilter('');
-    if (!keep) { setProject(''); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); }
+    if (!keep) { setProject(''); setOpenOnly(false); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); }
     // The controls a person was on are gone: put keyboard focus where the assistant starts again.
     // Focus moves only when it was here or nowhere: a session that runs out must not pull a person from another control.
     const here = document.activeElement;
@@ -174,6 +193,12 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     }, Math.max(0, left));
     return () => { window.clearTimeout(warn); window.clearTimeout(timer); setSoon(false); };
   }, [connection]);
+  const reading = phase === 'reading';
+  useEffect(() => {
+    if (!reading) return;
+    onReading?.(true);
+    return () => onReading?.(false);
+  }, [reading]);
   const refresh = useRef<(scope: object) => void>(() => {});
   useEffect(() => {
     onRefresher?.(scope => refresh.current(scope));
@@ -187,8 +212,8 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       setInvalid(field);
       return;
     }
-    const key = reason === 'provider-access-denied' && current.current ? 'lifecycle.connection.refused'
-      : reason && Object.hasOwn(errors, reason) ? errors[reason] : 'lifecycle.connection.unavailable';
+    const known = current.current ? errors : connectErrors[provider];
+    const key = reason && Object.hasOwn(known, reason) ? known[reason] : 'lifecycle.connection.unavailable';
     if (!active) onAttention?.();
     // The server has closed these sessions. A refusal on one project or area leaves the connection, and the choices, in place.
     if (reason === 'session-expired' || reason === 'credential-rejected') clear(key, true);
@@ -306,27 +331,47 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
     void run('loading', stale => loadItems({ project, area: next }, stale));
   }
 
-  function read(scope: object = github ? { project } : azure ? { project, area, ids: selected } : { project, criteriaField, ids: selected }) {
+  const chosen: object = github ? { project, ...(openOnly && { openOnly }) } : azure ? { project, area, ids: selected } : { project, criteriaField, ids: selected };
+  function read(scope: object = chosen) {
     if (phase || !current.current) return;
-    const { connectionId, account } = current.current;
+    const { connectionId, account, projects } = current.current;
     void run('reading', async stale => {
-      const result = await api<{ connectionId: string; snapshot: SourceSnapshotV1; paginationLimited: boolean }>('lifecycle/read', { connectionId, scope });
+      const result = await api<{ connectionId: string; snapshot: SourceSnapshotV1 } & CaptureLimits>('lifecycle/read', { connectionId, scope });
       if (stale() || result.connectionId !== connectionId) return;
       if (result.snapshot.items.length === 0) { setNotice('lifecycle.connection.empty'); if (!active) onAttention?.(); }
-      else onRead(result.snapshot, result.paginationLimited, account, scope);
+      else {
+        const { paginationLimited, fieldLimited, cardLimit, sizeLimit, excluded } = result;
+        const requested = 'ids' in scope && Array.isArray(scope.ids) ? scope.ids.length : undefined;
+        // By the scope that was read: a refresh from the capture may not be of the project chosen here now.
+        const title = 'project' in scope ? projects.options.find(option => option.id === scope.project)?.name : undefined;
+        onRead(result.snapshot, { paginationLimited, fieldLimited, cardLimit, sizeLimit, excluded, requested }, account, scope, title);
+      }
     });
   }
 
   refresh.current = read;
 
+  // The notice stays while the selection is full: with room again, or another scope, it no longer applies.
+  useEffect(() => { if (selected.length < LIFECYCLE_ITEM_LIMIT) setCut(0); }, [selected]);
+
+  /** Adds what one read can hold, says how much it leaves out, and returns it. */
+  function add(ids: string[]) {
+    const all = [...new Set([...selected, ...ids])];
+    const left = all.slice(LIFECYCLE_ITEM_LIMIT);
+    setSelected(all.slice(0, LIFECYCLE_ITEM_LIMIT));
+    setCut(left.length);
+    return left;
+  }
+
   function toggle(itemId: string, on: boolean) {
-    setSelected(list => on ? (list.includes(itemId) ? list : [...list, itemId]) : list.filter(entry => entry !== itemId));
+    if (on) add([itemId]);
+    else setSelected(list => list.filter(entry => entry !== itemId));
   }
 
   function addManual() {
     const added = manual.split(/[\s,;]+/).map(entry => entry.trim()).filter(Boolean);
-    setSelected(list => [...new Set([...list, ...added])].slice(0, 500));
-    setManual('');
+    // What does not fit stays in the field, so it is not lost.
+    setManual(add(added).join(', '));
   }
 
   const busy = Boolean(phase);
@@ -348,7 +393,7 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
   const described = (field: string, hint?: string) => [invalid === field && id + '-' + field + '-error', hint].filter(Boolean).join(' ') || undefined;
 
   return <section className="provider-connection" ref={section}>
-    {notice && <p role="alert" className="refusal">{t(language, notice)}</p>}
+    {notice && <div className="with-hint"><p role="alert" className="refusal">{t(language, notice)}</p><LimitHint language={language} message={notice}/></div>}
     <ol className="connect-steps" role="list" aria-label={t(language, 'lifecycle.connection.steps')}>
       <Step index={1} title={t(language, 'lifecycle.connection.stepCredential')} done={done} heading={credentialHeading}
         state={connection ? 'done' : 'current'}
@@ -431,8 +476,15 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
               options={fields.options.map(option => ({ value: option.id, label: option.name + ' · ' + option.id +
                 (option.suggested ? ' · ' + t(language, 'lifecycle.connection.suggested') : '') }))}
               value={criteriaField} onChange={setCriteriaField}/>)}
-          {(connection.projects.limited || areas?.limited || fields?.limited) && <p className="fine">{t(language, 'lifecycle.connection.scopeLimited')}</p>}
-          {github && <p className="fine">{t(language, 'lifecycle.connection.allCards')}</p>}
+          {(connection.projects.limited || areas?.limited || fields?.limited) && <p className="fine">{t(language, 'lifecycle.connection.scopeLimited')}
+            {github ? <Hint language={language} title={explain(language, PROJECTS_HINT).title}>{explain(language, PROJECTS_HINT).why}</Hint>
+              : <LimitHint language={language} message="lifecycle.connection.scopeLimited"/>}</p>}
+          {github && <div className="open-only">
+            <label><input type="checkbox" checked={openOnly} aria-describedby={id + '-open'} onChange={event => setOpenOnly(event.target.checked)}/>
+              {t(language, 'lifecycle.connection.openOnly')}</label>
+            <span className="fine" id={id + '-open'}>{t(language, 'lifecycle.connection.openOnlyHint')}</span></div>}
+          {github && <p className="fine">{limitText(language, openOnly ? 'lifecycle.connection.openCards' : 'lifecycle.connection.allCards')}
+            <LimitHint language={language} message={openOnly ? 'lifecycle.connection.openCards' : 'lifecycle.connection.allCards'}/></p>}
           {incomplete && <p><button type="button" onClick={reload}>{t(language, 'lifecycle.connection.retry')}</button></p>}
         </fieldset>}
       </Step>
@@ -440,11 +492,12 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
       {!github && <Step index={3} title={t(language, 'lifecycle.connection.stepItems')} done={done}
         state={!connection || !scopeDone ? 'todo' : itemsDone ? 'done' : 'current'}>
         {connection && scopeDone && items && <fieldset disabled={busy} className="item-picker">
+          {areas?.options.some(option => option.id.startsWith(area + '\\')) && <p className="fine">{t(language, 'lifecycle.connection.areaOnly')}</p>}
           {listed.length === 0 && extra.length === 0 ? <p role="status">{t(language, 'lifecycle.connection.noItems')}</p> : <>
             <div className="item-picker-bar">
               <input type="search" value={filter} onChange={event => setFilter(event.target.value)}
                 aria-label={t(language, 'lifecycle.connection.filterItems')} placeholder={t(language, 'lifecycle.connection.filterItems')}/>
-              <button type="button" onClick={() => setSelected(list => [...new Set([...list, ...shown.filter(option => !option.disabled).map(option => option.id)])].slice(0, 500))}>
+              <button type="button" onClick={() => add(shown.filter(option => !option.disabled).map(option => option.id))}>
                 {t(language, 'lifecycle.connection.selectAll')}</button>
               <button type="button" disabled={!selected.length} onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button>
               <span className="item-count" role="status">{t(language, 'lifecycle.connection.selected', { count: selected.length })}</span>
@@ -460,16 +513,18 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
               </label></li>)}
             </ul>
           </>}
-          {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited')}</p>}
+          {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited')}<LimitHint language={language} message="lifecycle.connection.listLimited"/></p>}
         </fieldset>}
         {/* Also when the list could not be loaded: a person may know what to read. */}
         {connection && scopeDone && <fieldset disabled={busy}>
+          <div className="with-hint"><p role="status" className="selection-cut">{cut > 0 && limitText(language, 'lifecycle.connection.cut', { count: cut })}</p>
+            {cut > 0 && <LimitHint language={language} message="lifecycle.connection.cut"/>}</div>
           {incomplete && <p className="fine"><span role="status">{t(language, 'lifecycle.connection.selected', { count: selected.length })}{selected.length > 0 && ': ' + selected.join(', ')}</span>{' '}
             <button type="button" disabled={!selected.length} onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button></p>}
           <details className="manual-ids">
             <summary>{t(language, 'lifecycle.connection.manualIds')}</summary>
             <div><label>{t(language, 'lifecycle.connection.ids')}
-              <input value={manual} maxLength={4000} autoCapitalize="off" spellCheck={false} onChange={event => setManual(event.target.value)}
+              <input value={manual} maxLength={40000} autoCapitalize="off" spellCheck={false} onChange={event => setManual(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addManual(); } }}/></label>
               <button type="button" disabled={!manual.trim()} onClick={addManual}>{t(language, 'lifecycle.connection.add')}</button></div>
           </details>
@@ -481,12 +536,13 @@ export function ProviderConnection({ provider, language, active, hasCapture, onR
         {connection && ready && <>
           <dl className="connect-review">
             <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{connection.account}</dd></div>
-            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{azure ? area : jira ? projectName + ' · ' + criteriaField : projectName}</dd></div>
+            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{azure ? area : jira ? projectName + ' · ' + criteriaField
+              : projectName + (openOnly ? ' · ' + t(language, 'lifecycle.connection.openOnly') : '')}</dd></div>
             {!github && <div><dt>{t(language, 'lifecycle.connection.items')}</dt><dd>{selected.length}</dd></div>}
           </dl>
           <p className="fine">{t(language, 'lifecycle.connection.readOnly')}</p>
           <button className="primary" type="button" disabled={busy} onClick={() => read()}>
-            {t(language, hasCapture ? 'lifecycle.connection.refreshOpen' : 'lifecycle.connection.readOpen')}
+            {t(language, captured && JSON.stringify(captured) === JSON.stringify(chosen) ? 'lifecycle.connection.refreshOpen' : 'lifecycle.connection.readOpen')}
           </button>
         </>}
       </Step>
