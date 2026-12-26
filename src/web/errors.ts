@@ -1,13 +1,15 @@
-import { t, type MessageKey, type Params } from '../core/i18n.js';
+import type { MessageKey, Params } from '../core/i18n.js';
 import type { Language, ScopeReason } from '../core/types.js';
 import { ArchiveError, type ArchiveErrorCode } from './archive.js';
 import { BuilderError } from '../core/builder.js';
 import type { ConfirmationErrorCode } from '../core/confirmation.js';
+import { LimitError, type LimitCode } from '../core/limits.js';
+import { limitText } from './limit-hints.js';
 
 /** An error the interface raises, kept as a message key so a banner already shown follows a language change. */
 export class InterfaceError extends Error {
   constructor(readonly key: MessageKey, readonly params?: Params) {
-    super(t('en', key, params));
+    super(limitText('en', key, params));
     this.name = 'InterfaceError';
   }
 }
@@ -43,6 +45,24 @@ const confirmationCode = (error: unknown): ConfirmationErrorCode | undefined => 
   return typeof reason === 'string' && Object.hasOwn(CONFIRM_KEYS, reason) ? reason as ConfirmationErrorCode : undefined;
 };
 
+// A limit the engine or the server ran into, by code: raised here as a LimitError, or named as an ApiError's reason.
+const LIMIT_KEYS: Record<LimitCode, MessageKey> = {
+  'workspace-files': 'ui.limit.refused.workspaceFiles',
+  'document-size': 'ui.limit.refused.documentSize',
+  analysis: 'ui.limit.refused.analysis',
+  replacement: 'ui.limit.refused.replacement',
+  'request-size': 'ui.limit.refused.requestSize',
+  'github-files': 'ui.limit.refused.githubFiles',
+  'github-size': 'ui.limit.refused.githubSize',
+  'github-tree': 'ui.limit.refused.githubTree',
+  'github-rate': 'ui.limit.refused.githubRate',
+};
+const limitCode = (error: unknown): LimitCode | undefined => {
+  if (error instanceof LimitError) return error.code;
+  const reason = error instanceof Error ? (error as { reason?: unknown }).reason : undefined;
+  return typeof reason === 'string' && Object.hasOwn(LIMIT_KEYS, reason) ? reason as LimitCode : undefined;
+};
+
 // A scope refusal (ScopeError reason) is explained in the viewer's language; the server's English text, which
 // names the feature, revision or file, stays the detail. English shows the server text alone.
 const SCOPE_KEYS: Record<ScopeReason, MessageKey> = {
@@ -66,6 +86,8 @@ export function errorMessage(error: unknown, fallback: MessageKey = 'ui.common.o
   if (error instanceof ArchiveError) return { key: ARCHIVE_KEYS[error.code] };
   // The engine names the refusal by code (98b), so the builder banner follows a language change.
   if (error instanceof BuilderError) return { key: BUILDER_KEYS[error.code], params: error.params };
+  const limit = limitCode(error);
+  if (limit) return { key: LIMIT_KEYS[limit] };
   const confirmation = confirmationCode(error);
   if (confirmation) return { key: CONFIRM_KEYS[confirmation] };
   const text = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
@@ -78,5 +100,5 @@ export function errorMessage(error: unknown, fallback: MessageKey = 'ui.common.o
 }
 
 export function errorText(language: Language, message: ErrorMessage): string {
-  return 'key' in message ? t(language, message.key, message.params) : message.verbatim;
+  return 'key' in message ? limitText(language, message.key, message.params) : message.verbatim;
 }

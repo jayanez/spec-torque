@@ -91,7 +91,7 @@ async function sources() {
     await shot('sources');
     await page.locator('[data-source-option="snapshot"]').click();
     await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles('fixtures/lifecycle/azure-devops-en.json');
-    await page.locator('.capture-items button').filter({ hasText: '42 ·' }).click();
+    await page.getByRole('option').filter({ hasText: '#42 ·' }).click();
     await blur();
     await shot('evidence');
   } finally {
@@ -154,7 +154,7 @@ async function difference() {
   }
 }
 
-// ---------- Web workbench: Status and planning ----------
+// ---------- Web workbench: Planning ----------
 // The synthetic Spec Kit project the site also shows, opened on the roadmap with its dependency levels.
 async function planning() {
   const root = join(scratch, 'planning', 'room-booking');
@@ -163,10 +163,13 @@ async function planning() {
   const page = await browser.newPage({ viewport: { width: 1360, height: 930 }, deviceScaleFactor: 1.5 });
   try {
     await page.goto(url);
-    await page.locator('details.planning > summary').click();
+    // The project itself, not the example shown while it loads: a report belongs to the source it was read from.
+    await page.locator('.source-panel').getByText('Local repository').waitFor();
+    await page.getByRole('button', { name: 'Planning', exact: true }).click();
     await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
     await page.getByText('Order from declared dependencies').waitFor();
-    await page.evaluate(() => document.activeElement?.blur());
+    // The report is below the score: start the picture at the review tabs.
+    await page.evaluate(() => { document.activeElement?.blur(); document.querySelector('.work-tabs').scrollIntoView(); });
     await page.mouse.move(0, 0);
     await delay(400);
     await page.screenshot({ path: 'docs/assets/workbench/planning.jpg', type: 'jpeg', quality: 82 });
@@ -389,11 +392,11 @@ async function workbenchVideo() {
   const project = join(scratch, 'planning-video', 'room-booking');
   await writePlanningProject(project);
   const plan = await record(await realpath(project), async page => {
-    const summary = page.locator('details.planning > summary');
-    await summary.waitFor();
+    const tab = page.getByRole('button', { name: 'Planning', exact: true });
+    await tab.waitFor();
     await delay(1500);
-    await summary.click();
-    await summary.scrollIntoViewIfNeeded();
+    await tab.click();
+    await page.evaluate(() => document.querySelector('.work-tabs').scrollIntoView({ behavior: 'smooth' }));
     await delay(2000);
     await page.getByRole('button', { name: 'Status', exact: true }).click();
     await delay(5000);

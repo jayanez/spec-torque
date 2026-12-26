@@ -1,7 +1,8 @@
+import { DISCOVERY_LIMIT, DISCOVERY_PROJECT_LIMIT } from '../core/limits.js';
 import { z } from 'zod';
 import { boundedJson } from './http.js';
 import { anonymousAzure, jiraCriteriaField, projectGuid, readableProject, transport } from './lifecycle-read.js';
-import { query } from './lifecycle-github-read.js';
+import { GitHubAccessError, query } from './lifecycle-github-read.js';
 
 /**
  * Bounded, read-only discovery for the Sources assistant: the lists a person picks a scope from after
@@ -13,7 +14,7 @@ export interface Discovery { options: DiscoveryOption[]; limited: boolean }
 export interface Account { id: string; name: string }
 
 type Get = ReturnType<typeof transport>;
-const listLimit = 200;
+const listLimit = DISCOVERY_LIMIT;
 const label = z.string().max(1000);
 export const clip = (value: string, max = 200) => value.length > max ? value.slice(0, max - 1) + '…' : value;
 
@@ -25,7 +26,7 @@ export function presentable(listing: Discovery): Discovery {
   return { limited: listing.limited, options: listing.options.map(option => ({ ...option, name: clip(option.name),
     ...(option.detail === undefined ? {} : { detail: clip(option.detail) }) })) };
 }
-export const jiraProjectKey = /^[A-Z][A-Z0-9_]{0,63}$/;
+export const jiraProjectKeyPattern = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 function list(options: DiscoveryOption[], limited = false): Discovery {
   return { options: options.slice(0, listLimit), limited: limited || options.length > listLimit };
@@ -118,7 +119,7 @@ export async function jiraAccess(tenant: string, scoped: boolean, authorization:
 
 export async function jiraProjects(get: Get, base: string): Promise<Discovery> {
   const page = z.object({ isLast: z.boolean().optional(),
-    values: z.array(z.object({ key: z.string().regex(jiraProjectKey), name: label })).max(listLimit) })
+    values: z.array(z.object({ key: z.string().regex(jiraProjectKeyPattern), name: label })).max(listLimit) })
     .parse(await get(base + '/rest/api/3/project/search?maxResults=' + listLimit + '&orderBy=name'));
   return list(page.values.map(project => ({ id: project.key, name: project.name, detail: project.key })), page.isLast === false);
 }
@@ -134,7 +135,7 @@ export async function jiraFields(get: Get, base: string): Promise<Discovery> {
 }
 
 export async function jiraItems(get: Get, base: string, project: string): Promise<Discovery> {
-  if (!jiraProjectKey.test(project)) throw new Error('Select a Jira project key.');
+  if (!jiraProjectKeyPattern.test(project)) throw new Error('Select a Jira project key.');
   const page = z.object({ nextPageToken: z.string().optional(), issues: z.array(z.object({
     key: z.string().min(1).max(100),
     fields: z.object({ summary: label.nullish(), status: z.object({ name: label }).nullish(),
@@ -151,15 +152,17 @@ export async function jiraItems(get: Get, base: string, project: string): Promis
 }
 
 export async function githubAccess(token: string, fetcher: typeof fetch) {
-  const { data } = await query(fetcher, token, `query {
-    viewer { login name projectsV2(first: 50, orderBy: { field: UPDATED_AT, direction: DESC }) {
+  const { data, denied } = await query(fetcher, token, `query {
+    viewer { login name projectsV2(first: ${DISCOVERY_PROJECT_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
       totalCount nodes { number title closed }
     } }
   }`, {});
-  const viewer = z.object({ login: z.string().min(1).max(39), name: label.nullish(),
+  const answer = z.object({ login: z.string().min(1).max(39), name: label.nullish(),
     projectsV2: z.object({ totalCount: z.number().int().nonnegative(),
-      nodes: z.array(z.object({ number: z.number().int().positive(), title: label, closed: z.boolean() }).nullable()).max(50) }),
-  }).parse(data.viewer);
+      nodes: z.array(z.object({ number: z.number().int().positive(), title: label, closed: z.boolean() }).nullable()).max(DISCOVERY_PROJECT_LIMIT) }),
+  }).safeParse(data.viewer);
+  if (!answer.success) throw denied ? new GitHubAccessError('GitHub did not give access to the Projects of this account.') : answer.error;
+  const viewer = answer.data;
   const projects = viewer.projectsV2.nodes.filter(project => project !== null && !project.closed);
   return { login: viewer.login, account: { id: viewer.login, name: viewer.name?.trim() || viewer.login },
     projects: list(projects.map(project => ({ id: String(project!.number), name: project!.title || '#' + project!.number,

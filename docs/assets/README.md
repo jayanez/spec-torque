@@ -14,7 +14,7 @@ The terminal and VS Code captures need the tools folder `.spec-torque/capture-to
 |---|---|---|---|
 | `workbench/analyze.jpg`, `build.jpg`, `history.jpg`, `connect.jpg` | `docs:capture` (`workbench`), Chromium 1360×930 at 1.5× | `fixtures/en-complete` | 0.5.0, engine 0.1.37 |
 | `workbench/sources.jpg`, `evidence.jpg` | `docs:capture` (`sources`), Chromium 1360×930 at 1.5×; the script refuses any provider request | `fixtures/en-complete`; the evidence view opens the synthetic `fixtures/lifecycle/azure-devops-en.json` | 0.6.0 candidate, engine 0.1.40 |
-| `workbench/planning.jpg` | `docs:capture` (`planning`), Chromium 1360×930 at 1.5×, **Status and planning** open on **Roadmap** | Synthetic Spec Kit project in `site/planning-project.ts` | 0.5.0, engine 0.1.37 |
+| `workbench/planning.jpg` | `docs:capture` (`planning`), Chromium 1360×930 at 1.5×, **Planning** open on **Roadmap** | Synthetic Spec Kit project in `site/planning-project.ts` | 0.5.0, engine 0.1.37 |
 | `panels/codex.png` | `docs:capture` (`codex`): the Codex viewer in a local MCP Apps host | `fixtures/en-draft` | 0.5.0 |
 | `panels/claude.png` | `docs:capture` (`claude`): Claude Code CLI with `--plugin-dir integrations/claude` | `fixtures/en-draft` | 0.5.0 in Claude Code 2.1.311 |
 | `panels/opencode.png` | `docs:capture` (`opencode`): the packed `opencode-spectorque` tarball in an active session | `fixtures/en-draft` | 0.5.0 in OpenCode 2.1.4 |

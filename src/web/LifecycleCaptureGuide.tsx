@@ -1,5 +1,8 @@
 import { useId, useState } from 'react';
 import type { Language } from '../core/types.js';
+import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
+import { limitText } from './limit-hints.js';
+import { LimitHint } from './LimitHint.js';
 
 const providers = {
   'azure-devops': {
@@ -53,7 +56,7 @@ function validScope(provider: Provider, values: Record<string, string>) {
   if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(tenant) ||
     project.length > 100 || project === '.' || project === '..' || /[\\/%]/.test(project) || !ids) return false;
   const selection = ids.split(',');
-  if (selection.length > 500 || new Set(selection).size !== selection.length) return false;
+  if (new Set(selection).size !== selection.length) return false;
   if (provider === 'azure-devops') return Boolean(area) && selection.every(id =>
     /^[1-9][0-9]{0,9}$/.test(id) && Number(id) <= 2147483647);
   return /^customfield_[1-9][0-9]{0,14}$/.test(criteria ?? '') &&
@@ -64,10 +67,10 @@ export function LifecycleCaptureGuide({ language }: { language: Language }) {
   const providerId = useId();
   const [provider, setProvider] = useState<Provider>('azure-devops');
   const [command, setCommand] = useState('');
-  const [invalid, setInvalid] = useState(false);
+  const [invalid, setInvalid] = useState<'scope' | 'ids'>();
   const channel = providers[provider];
   const labels = copy[language];
-  function reset() { setCommand(''); setInvalid(false); }
+  function reset() { setCommand(''); setInvalid(undefined); }
 
   return <details className="lifecycle-capture-guide">
     <summary>{labels.heading}</summary>
@@ -82,11 +85,12 @@ export function LifecycleCaptureGuide({ language }: { language: Language }) {
         key, String(value).trim(),
       ]));
       if (values.ids) values.ids = values.ids.split(',').map(id => id.trim()).join(',');
-      if (!validScope(provider, values)) { setInvalid(true); setCommand(''); return; }
+      if (values.ids && values.ids.split(',').length > LIFECYCLE_ITEM_LIMIT) { setInvalid('ids'); setCommand(''); return; }
+      if (!validScope(provider, values)) { setInvalid('scope'); setCommand(''); return; }
       const args = channel.keys.map(key => '--' + key + '=' + shellArgument(values[key]));
       setCommand(['(set -C; spectorque lifecycle-read', provider, ...args, '--language', language,
         '> ' + provider + '-capture.json)'].join(' '));
-      setInvalid(false);
+      setInvalid(undefined);
     }}>
       <div className="lifecycle-snapshot-actions">
         {channel.keys.map((key, index) => <label key={key}>{channel[language][index]} <input name={key}
@@ -94,7 +98,8 @@ export function LifecycleCaptureGuide({ language }: { language: Language }) {
         <button type="submit">{labels.prepare}</button>
       </div>
     </form>
-    {invalid && <p role="alert">{labels.invalid}</p>}
+    {invalid && <div className="with-hint"><p role="alert">{invalid === 'ids' ? limitText(language, 'lifecycle.connection.tooManyIds') : labels.invalid}</p>
+      {invalid === 'ids' && <LimitHint language={language} message="lifecycle.connection.tooManyIds"/>}</div>}
     {command && <label>{labels.command} <textarea rows={3} readOnly value={command}
       onFocus={event => event.currentTarget.select()} /></label>}
   </details>;

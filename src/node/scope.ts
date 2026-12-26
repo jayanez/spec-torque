@@ -1,3 +1,4 @@
+import { FILE_LIST_LIMIT, FOLDER_DEPTH_LIMIT, LimitError } from '../core/limits.js';
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -8,9 +9,9 @@ import { trimTrailingSlashes } from '../core/linear-match.js';
 
 export { excludedPath } from '../core/artifacts.js';
 
-const MAX_DEPTH = 12;
-const MAX_VISITED = 25_000;
-const MAX_INDEXED = 25_000;
+const MAX_DEPTH = FOLDER_DEPTH_LIMIT;
+const MAX_VISITED = FILE_LIST_LIMIT;
+const MAX_INDEXED = FILE_LIST_LIMIT;
 const CONFIG_FILE = '.spectorque.json';
 
 export type DiscoveryMode = 'git' | 'walk';
@@ -188,7 +189,7 @@ async function listWithWalk(root: string): Promise<string[]> {
     // A nested repository or work tree has its own boundary.
     if (depth > 0 && entries.some(entry => entry.name === '.git')) return;
     for (const entry of entries) {
-      if (++visited > MAX_VISITED) throw new Error('Workspace is too large; open a git work tree or narrow the scope with --feature or --path.');
+      if (++visited > MAX_VISITED) throw new LimitError('workspace-files', 'Workspace is too large; open a git work tree or narrow the scope with --feature or --path.');
       if (entry.isSymbolicLink() || excludedNames.has(entry.name) || entry.name.startsWith('.env')) continue;
       const full = join(directory, entry.name);
       if (entry.isDirectory()) await walk(full, depth + 1);
@@ -211,7 +212,7 @@ export async function indexWorkspace(rootInput: string, focus: string | null = n
   const options = { specFolders: config.specFolders };
   const candidates = listed.filter(path => isIndexedPath(path, options) || (extra && isReadablePath(path) && extra(path))).sort(byCodePoint);
   const skipped = listed.filter(path => /\.md$/i.test(path) && isReadablePath(path) && !isIndexedPath(path, options));
-  if (candidates.length > MAX_INDEXED) throw new Error('Workspace is too large; narrow the scope with --feature or --path.');
+  if (candidates.length > MAX_INDEXED) throw new LimitError('workspace-files', 'Workspace is too large; narrow the scope with --feature or --path.');
   const entries: PathClassification[] = [];
   for (const path of candidates) {
     if (path.split('/').length - 1 > MAX_DEPTH) throw new ScopeError('depth', `Directory depth exceeds ${MAX_DEPTH}; choose a smaller workspace.`);

@@ -1,9 +1,8 @@
+import { FILE_LIST_LIMIT } from '../core/limits.js';
 import { byCodePoint, excludedPath, isFrameworkTemplate, isReadablePath, isSpecCandidate, READ_LIMIT, SIZE_LIMIT } from '../core/artifacts.js';
 import { PLANNING_SCOPE_LIMIT } from '../core/planning.js';
 import { isPlanningExtraPath } from '../core/planning-native.js';
 import { InterfaceError } from './errors.js';
-
-const MAX_FOLDER_ENTRIES = 25_000;
 
 interface SelectedFile { file: File; path: string; document: boolean }
 interface Selection { name: string; selected: SelectedFile[] }
@@ -28,7 +27,7 @@ export function selectMarkdownFiles(files: ArrayLike<File>): Selection {
 
 export function selectProjectFolder(files: ArrayLike<File>): Selection {
   // The picker already enumerated the folder. Bound the work done on its FileList, including ignored entries.
-  if (files.length > MAX_FOLDER_ENTRIES) throw new InterfaceError('ui.source.folderTooManyEntries');
+  if (files.length > FILE_LIST_LIMIT) throw new InterfaceError('ui.source.folderTooManyEntries');
   const name = files[0]?.webkitRelativePath.split('/')[0] ?? '';
   if (!name) throw new InterfaceError('ui.source.noFolderDocuments');
   const prefix = name + '/';

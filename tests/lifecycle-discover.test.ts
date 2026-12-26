@@ -281,10 +281,10 @@ test('a refused Jira token is not tried on the other host', async t => {
   const denied = () => new Response(null, { status: 401 });
   // The other host would accept the token in both cases.
   const classic = harness(t, { ...gatewayRoutes, [site + '/rest/api/3/myself']: denied });
-  assert.deepEqual(await classic.run('connect', credentials.jira), refused(403, 'provider-access-denied'));
+  assert.deepEqual(await classic.run('connect', credentials.jira), refused(403, 'credential-rejected'));
   assert.deepEqual(classic.calls.map(call => [call.url.href, call.authorization]), [[site + '/rest/api/3/myself', jiraBasic]]);
   const scoped = harness(t, { ...jiraRoutes, ...gatewayRoutes, [gateway + '/rest/api/3/myself']: denied });
-  assert.deepEqual(await scoped.run('connect', credentials.jiraScoped), refused(403, 'provider-access-denied'));
+  assert.deepEqual(await scoped.run('connect', credentials.jiraScoped), refused(403, 'credential-rejected'));
   assert.deepEqual(scoped.calls.map(call => [call.url.href, call.authorization]),
     [[site + '/_edge/tenant_info', null], [gateway + '/rest/api/3/myself', jiraBasic]]);
 });
@@ -292,7 +292,7 @@ test('a refused Jira token is not tried on the other host', async t => {
 test('an invalid cloud ID never becomes a gateway address', async t => {
   for (const answer of [{ cloudId: '../../evil' }, { cloudId: guid + '@evil.com' }, {}]) {
     const { calls, run } = harness(t, { [site + '/_edge/tenant_info']: answer });
-    assert.deepEqual(await run('connect', credentials.jiraScoped), refused(403, 'provider-access-denied'));
+    assert.deepEqual(await run('connect', credentials.jiraScoped), refused(403, 'account-unverified'));
     assert.deepEqual(calls.map(call => [call.url.href, call.authorization]), [[site + '/_edge/tenant_info', null]]);
   }
 });
@@ -470,7 +470,7 @@ test('an anonymous Azure account is not a connection', async t => {
   for (const id of ['00000000-0000-0000-0000-000000000000', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa']) {
     const { calls, run } = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/connectionData':
       { authenticatedUser: { id, providerDisplayName: 'Anonymous' } } });
-    assert.deepEqual(await run('connect', credentials.azure), refused(403, 'provider-access-denied'), id);
+    assert.deepEqual(await run('connect', credentials.azure), refused(403, 'account-unverified'), id);
     assert.deepEqual(calls.map(call => call.url.pathname), ['/sandbox/_apis/connectionData'], id);
   }
 });
@@ -479,13 +479,15 @@ test('an organization or site that does not exist names the field to correct', a
   for (const [credential, routes] of [
     [credentials.azure, {}], [credentials.jira, {}], [credentials.jiraScoped, {}],
     [credentials.jiraScoped, { [site + '/_edge/tenant_info']: { cloudId: guid } }],
+    // The site lookup carries no credential, so its redirect says nothing about the token.
+    [credentials.jiraScoped, { [site + '/_edge/tenant_info']: () => new Response(null, { status: 302, headers: { Location: 'https://renamed.example.invalid/' } }) }],
   ] as const) {
     const { run } = harness(t, routes);
     assert.deepEqual(await run('connect', credential), refused(422, 'scope-unverified', 'tenant'), credential.provider);
   }
   // GitHub has no organization or site to correct.
   const { run } = harness(t, {});
-  assert.deepEqual(await run('connect', credentials.github), refused(403, 'provider-access-denied'));
+  assert.deepEqual(await run('connect', credentials.github), refused(403, 'account-unverified'));
 });
 
 const signInPages: [string, () => Response][] = [
@@ -555,10 +557,10 @@ test('the start of a credential is refused inside serialized evidence too',
     refused(502, 'unsafe-provider-response'));
 });
 
-test('a sign-in page while connecting is a denied credential, not a rejected one', async t => {
+test('a sign-in page while connecting is a rejected credential', async t => {
   for (const [name, answer] of signInPages) {
     const { run } = harness(t, { ...azureRoutes, 'https://dev.azure.com/sandbox/_apis/connectionData': answer });
-    assert.deepEqual(await run('connect', credentials.azure), refused(403, 'provider-access-denied'), name);
+    assert.deepEqual(await run('connect', credentials.azure), refused(403, 'credential-rejected'), name);
   }
 });
 

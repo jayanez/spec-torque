@@ -15,13 +15,16 @@ does not accept them.
    opens the provider's own token page in a new tab and names the minimum
    permissions. Azure and Jira also ask for the organization or site, as a name
    or a pasted URL, and for the kind of credential. Choose **Connect**. The Workbench verifies the credential
-   and shows the authenticated account and the time left in the session.
+   and shows the authenticated account and the time left in the session. If it
+   cannot connect, it says whether the provider rejected the token, denied access
+   or does not know the organization or site.
 3. **Choose the scope.** Pick the project from the list the credential can see.
    Azure then lists its area paths. Jira lists its paragraph custom fields and
    preselects one named for acceptance criteria.
 4. **Select items.** Azure lists the items of that area path of type
    `User Story`, `Product Backlog Item`, `Requirement` or `Task`. It does not
-   list the `Issue` items of the Basic process. Jira
+   list the `Issue` items of the Basic process. Items in an area below the
+   chosen one are not included: choose that area to read them. Jira
    lists the first 200 issues of the project; only subtasks and issues of type
    `Story` or `Task`, with those English names, can be selected.
    Filter the list and select the items to read, or add identifiers by hand. A
@@ -49,8 +52,12 @@ itself. Requests run when you connect, choose a scope or read. A session that
 expires keeps your choices for the next connection.
 
 For Jira, project and issue visibility can differ. For GitHub, a visible Project
-can contain redacted cards, and the capture can reach a pagination limit. The
+can contain redacted cards, and the capture can reach a pagination limit.
+Draft cards are read with their description. For a pull request, only the title
+and the Project fields are read. A capture holds at most 1 MB: when the scope is
+larger, it keeps the first items that fit and says how many. The
 summary exposes incomplete coverage, even when some items read successfully.
+A Jira capture is named by its project key and also keeps the internal project number.
 Use the captured origin, scope, timestamp and revision to identify each observation.
 
 Credentials go to the local server and expire after 30 minutes. The browser

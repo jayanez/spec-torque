@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { parseSourceSnapshot, snapshotJson, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
+import { fittingItems, parseSourceSnapshot, snapshotJson, type CaptureLimit, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
 
@@ -109,6 +110,18 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
     throw new Error('Select an exact area within the Azure project.');
   }
   const items = new Map<string, LifecycleItemV1>();
+  // Azure leaves an empty field out of the item, so an absent one is empty only where its type has the field.
+  const typesWithCriteria = new Map<string, boolean>();
+  const hasCriteria = async (type: string) => {
+    let known = typesWithCriteria.get(type);
+    if (known === undefined) {
+      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + encodeURIComponent(type) +
+        '/fields/' + azureCriteria + '?api-version=7.1').catch(() => undefined);
+      known = z.object({ referenceName: z.literal(azureCriteria) }).safeParse(defined).success;
+      typesWithCriteria.set(type, known);
+    }
+    return known;
+  };
   for (let offset = 0; offset < request.ids.length; offset += 200) {
     const ids = request.ids.slice(offset, offset + 200);
     const result = azureBatch.safeParse(await get(org + '/' + project.data.id + '/_apis/wit/workitemsbatch?api-version=7.1',
@@ -131,7 +144,10 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
         field('title', row.fields['System.Title'], revision, 'text'),
         field('state', row.fields['System.State'], revision, 'text'),
       ];
-      if (kind === 'requirement') fields.push(field(azureCriteria, row.fields[azureCriteria], revision, 'html'));
+      if (kind === 'requirement') {
+        const criteria = row.fields[azureCriteria];
+        fields.push(field(azureCriteria, criteria === undefined && await hasCriteria(String(type)) ? null : criteria, revision, 'html'));
+      }
       const dependencies = new Set<string>();
       let linksKnown = true;
       for (const link of row.relations ?? []) {
@@ -217,8 +233,8 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
 
 /** Explicit, bounded provider observation. No network activity is initiated by offline inspection. */
 export async function readLifecycleProvider(request: LifecycleReadRequest,
-  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch) {
-  return captureProvider(request, env, fetcher);
+  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch, onLimit?: (limit: CaptureLimit) => void) {
+  return captureProvider(request, env, fetcher, undefined, onLimit);
 }
 
 /** Azure DevOps answers a caller it does not know with one of these accounts: a public organization names the second. */
@@ -230,10 +246,10 @@ export const readableProject = (project: string) => Boolean(project.trim()) && p
   !/[\\/%\p{Cc}\p{Cf}]/u.test(project);
 
 async function captureProvider(request: LifecycleReadRequest, env: NodeJS.ProcessEnv,
-  fetcher: typeof fetch, expectedAzureActor?: string) {
+  fetcher: typeof fetch, expectedAzureActor?: string, onLimit?: (limit: CaptureLimit) => void) {
   const jiraKey = /^[A-Z][A-Z0-9_]{0,63}-[1-9][0-9]{0,14}$/;
   if (!webLabel.safeParse(request.tenant).success || !readableProject(request.project) ||
-      !request.ids.length || request.ids.length > 500 || new Set(request.ids).size !== request.ids.length ||
+      !request.ids.length || request.ids.length > LIFECYCLE_ITEM_LIMIT || new Set(request.ids).size !== request.ids.length ||
       request.ids.some(id => request.provider === 'azure-devops' ? !numericId.safeParse(id).success || Number(id) > 2147483647
         : !numericId.safeParse(id).success && !jiraKey.test(id))) {
     throw new Error('Invalid Lifecycle tenant, project or item IDs.');
@@ -246,20 +262,25 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
   // The tenant-specific Azure organization URL identifies the source. REST transport uses dev.azure.com/<tenant>.
   const origin = request.provider === 'azure-devops' ? 'https://' + request.tenant + '.visualstudio.com'
     : 'https://' + request.tenant + '.atlassian.net';
-  const entries = [...items.values()].sort((a, b) => a.id.localeCompare(b.id, 'en'));
-  const complete = entries.length === request.ids.length && entries.every(entry =>
-    entry.coverage === 'observed' && entry.dependencies.every(id => items.has(id)));
-  const revision = createHash('sha256').update(snapshotJson(entries)).digest('hex');
-  return parseSourceSnapshot(snapshotJson({
-    schemaVersion: '1.0', origin: 'export', source: { provider: request.provider, origin, projectId },
-    mode: 'external-only', language: request.language, capturedAt: new Date().toISOString(),
-    revision: { kind: 'sha256', value: revision },
-    scope: request.provider === 'azure-devops' ? request.area : projectId,
-    coverage: complete ? 'complete' : entries.length ? 'partial' : 'unknown',
-    items: entries,
-  }));
+  const snapshot = (entries: LifecycleItemV1[]): SourceSnapshotV1 => {
+    const read = new Set(entries.map(entry => entry.id));
+    const complete = entries.length === request.ids.length && entries.every(entry =>
+      entry.coverage === 'observed' && entry.dependencies.every(id => read.has(id)));
+    return {
+      schemaVersion: '1.0', origin: 'export', source: { provider: request.provider, origin, projectId },
+      mode: 'external-only', language: request.language, capturedAt: new Date().toISOString(),
+      revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson(entries)).digest('hex') },
+      scope: request.provider === 'azure-devops' ? request.area : projectId,
+      coverage: complete ? 'complete' : entries.length ? 'partial' : 'unknown',
+      items: entries,
+    };
+  };
+  const all = [...items.values()];
+  // Without a caller to tell, as in a write, a capture that does not fit is refused instead of cut.
+  const kept = onLimit ? fittingItems(all, snapshot(all)) : all.length;
+  if (kept < all.length) onLimit?.({ kind: 'size', kept, total: all.length });
+  return parseSourceSnapshot(snapshotJson(snapshot(all.slice(0, kept).sort((a, b) => a.id.localeCompare(b.id, 'en')))));
 }
-
 
 async function lifecycleAccount(get: ReturnType<typeof transport>, base: string, azure: boolean) {
   const raw = await get(base + (azure ? '/_apis/connectionData' : '/rest/api/3/myself'));

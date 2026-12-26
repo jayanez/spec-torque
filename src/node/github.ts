@@ -1,3 +1,4 @@
+import { LimitError, PUBLIC_REPOSITORY_LIMIT } from '../core/limits.js';
 import { PRODUCT_VERSION } from '../version.js';
 import { classifyArtifact, isFrameworkTemplate, isSpecCandidate, notAnalyzedReason } from '../core/artifacts.js';
 import type { Artifact, ArtifactSet } from '../core/types.js';
@@ -8,7 +9,7 @@ interface Repo { default_branch: string; private: boolean }
 interface Entry { path: string; type: string; size?: number; sha: string }
 async function request<T>(url: string): Promise<T> {
   const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': `SpecTorque/${PRODUCT_VERSION}` }, redirect: 'error', signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(response.status === 403 || response.status === 429 ? 'GitHub rate limit reached. Try again later or import local files.' : `GitHub request failed (${response.status}). Check the repository and revision.`);
+  if (!response.ok) throw response.status === 403 || response.status === 429 ? new LimitError('github-rate', 'GitHub rate limit reached. Try again later or import local files.') : new Error(`GitHub request failed (${response.status}). Check the repository and revision.`);
   return boundedJson<T>(response, 20_000_000);
 }
 export function parseGitHubSource(input: string): { owner: string; repo: string; ref?: string; folder?: string } {
@@ -37,7 +38,7 @@ export async function importGitHub(input: string): Promise<ArtifactSet> {
   if (metadata.private) throw new Error('Only public repositories are supported.');
   const commit = await request<{ sha: string }>(`${base}/commits/${encodeURIComponent(ref ?? metadata.default_branch)}`);
   const tree = await request<{ tree: Entry[]; truncated: boolean }>(`${base}/git/trees/${commit.sha}?recursive=1`);
-  if (tree.truncated) throw new Error('GitHub returned a truncated tree. Import a local feature folder instead.');
+  if (tree.truncated) throw new LimitError('github-tree', 'GitHub returned a truncated tree. Import a local feature folder instead.');
   const below = (path: string) => !folder || path.startsWith(folder + '/');
   const entries = tree.tree.filter(e => below(e.path) && e.type === 'blob' && isSpecCandidate(e.path) && !githubExcluded(e.path));
   // H176 (#176): a folder URL with nothing to analyze says why, as a requested work-tree path does. GitHub mode reads no
@@ -47,8 +48,8 @@ export async function importGitHub(input: string): Promise<ArtifactSet> {
     const markdown = inside.some(e => e.type === 'blob' && /\.md$/i.test(e.path) && !githubExcluded(e.path));
     throw new ScopeError('path', noDocumentMessage(folder, markdown ? 'no-candidates' : inside.length ? 'not-listed' : 'missing', GITHUB_CANDIDATE_RULE));
   }
-  if (entries.length > 100) throw new Error('More than 100 candidate files. Use a feature folder URL.');
-  if (entries.some(e => (e.size ?? 0) > 1_000_000)) throw new Error('A candidate file exceeds 1 MB. Import a smaller selection.');
+  if (entries.length > PUBLIC_REPOSITORY_LIMIT) throw new LimitError('github-files', 'More than 100 candidate files. Use a feature folder URL.');
+  if (entries.some(e => (e.size ?? 0) > 1_000_000)) throw new LimitError('github-size', 'A candidate file exceeds 1 MB. Import a smaller selection.');
   const artifacts: Artifact[] = [];
   for (let i = 0; i < entries.length; i += 5) {
     artifacts.push(...await Promise.all(entries.slice(i, i + 5).map(async entry => {

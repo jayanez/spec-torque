@@ -1,8 +1,8 @@
 # SpecTorque for VS Code
 
-Find where your coding agent would have to guess. SpecTorque scores specifications, plans and tasks against 40 EPIC practices, cites the exact source line for every finding and applies a refinement only after you review the difference. Its **Status and planning** section reports status, roadmap and change impact, each with the line that supports it.
+Find where your coding agent would have to guess. SpecTorque scores specifications, plans and tasks against 40 EPIC practices, cites the exact source line for every finding and applies a refinement only after you review the difference. Its **Planning** tab reports status, roadmap and change impact, each with the line that supports it.
 
-**Español:** Detecta dónde tendría que adivinar tu agente de programación. SpecTorque revisa especificaciones, planes y tareas, cita la línea de cada hallazgo y solo aplica una mejora después de que revises la diferencia. Su sección de estado y planificación informa del estado, la hoja de ruta y el impacto de los cambios.
+**Español:** Detecta dónde tendría que adivinar tu agente de programación. SpecTorque revisa especificaciones, planes y tareas, cita la línea de cada hallazgo y solo aplica una mejora después de que revises la diferencia. Su pestaña de planificación informa del estado, la hoja de ruta y el impacto de los cambios.
 
 Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the standalone workbench (`npx -y spectorque@latest serve --root .`), not in the one this extension opens.
 

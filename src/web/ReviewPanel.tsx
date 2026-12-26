@@ -9,6 +9,7 @@ const clarificationHeading: Record<Clarification['kind'], MessageKey> = {
 };
 import { api, download } from './api.js';
 import { errorMessage, errorText, type ErrorMessage } from './errors.js';
+import { LimitHint } from './LimitHint.js';
 export function ReviewPanel({ artifact, finding, clarification, local, disk, language, active, onApply, onError, onReject, onDraftChange }: {
   artifact?: Artifact;
   finding?: Finding;
@@ -79,7 +80,7 @@ export function ReviewPanel({ artifact, finding, clarification, local, disk, lan
       </div>}</div>
       <label className="field"><span>{t(language, 'ui.review.proposedReplacement')}</span><textarea disabled={busy} rows={4} value={replacement} onChange={e => updateWording(e.target.value)}/></label>
       <div className="actions"><button disabled={busy} onClick={() => updateWording(original.replace(/\b(fast|easily|scalable|etc\.?|as needed|rápid[oa]|escalable|etcétera|cuando sea necesario)\b/giu, word => '[NEEDS CLARIFICATION: ' + t(language, 'ui.review.defineWord', { word }) + ']'))}>{t(language, 'ui.review.markClarification')}</button><button ref={reviewButton} className="primary" disabled={busy || replacement === original} onClick={() => void preview()}>{t(language, 'ui.review.reviewDifference')}</button></div>
-      {refusal && <p ref={refusalNote} className="refusal" role="alert">{errorText(language, refusal)}</p>}
+      {refusal && <div className="with-hint"><p ref={refusalNote} className="refusal" role="alert">{errorText(language, refusal)}</p><LimitHint language={language} message={refusal}/></div>}
       <details className="provider"><summary>{t(language, 'ui.review.modelAssistance')}</summary><label className="field"><span>{t(language, 'ui.review.modelRoute')}</span><select value={provider} onChange={e => setProvider(e.target.value as typeof provider)}><option value="host">{t(language, 'ui.review.currentAgent')}</option><option value="ollama">Ollama · local</option><option value="openai">OpenAI · API</option></select></label>
         {provider === 'host' ? <><p>{t(language, 'ui.review.shareContext')}</p><button onClick={() => download('spectorque-refinement-context.md', 'Improve this requirement without inventing decisions. Preserve IDs, numbers and obligations. ' + NEGATIVE_CLAUSE_RULE + ' Ask for unknown values.\n\n' + artifact.path + ':' + line + '\n' + original + '\n\nFinding: ' + finding.message + '\nSuggested direction: ' + finding.suggestion)}>{t(language, 'ui.review.exportContext')}</button></> : <><label className="field"><span>{t(language, 'ui.review.model')}</span><input value={model} placeholder={t(language, provider === 'ollama' ? 'ui.review.installedModel' : 'ui.review.modelId')} onChange={e => setModel(e.target.value)}/></label>{provider === 'openai' && <label className="field"><span>{t(language, 'ui.review.apiKeyMemory')}</span><input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)}/></label>}<p className="fine">{t(language, provider === 'openai' ? 'ui.review.openaiNotice' : 'ui.review.ollamaNotice')}</p><button disabled={!local || !model || busy || provider === 'openai' && !key} onClick={() => void rewrite()}>{t(language, busy ? 'ui.review.requesting' : 'ui.review.requestProposal')}</button></>}
       </details>

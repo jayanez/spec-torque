@@ -184,11 +184,11 @@ Read the captured items with their original fields, revision and coverage. A cap
 </details>
 
 <details>
-<summary><strong>Status and planning</strong></summary>
+<summary><strong>Planning</strong></summary>
 
-Open **Status and planning** in the Analyze view to see what needs review, the order from declared dependencies and what a change reaches, each with the line it cites. See [planning reports](docs/planning.md).
+Open the **Planning** tab in the Analyze view to see what needs review, the order from declared dependencies and what a change reaches, each with the line it cites. See [planning reports](docs/planning.md).
 
-[![Status and planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/planning.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/planning.jpg)
+[![Planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/planning.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/planning.jpg)
 
 </details>
 
