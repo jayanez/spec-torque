@@ -863,8 +863,8 @@ test('a person finds one of many captured items by its text and reads it', async
 });
 
 test('a search finds the text that a formatted value shows', async ({ page, workspace: { url } }) => {
-  // A browser takes seconds to build trees this deep, also when closing tags that match nothing hide their depth.
-  const deep = '<a href="x"><div></x>'.repeat(4_600);
+  // A browser takes seconds to build trees this deep. It reads each closing tag here as part of the tag before it.
+  const deep = '<a </a><div </div>'.repeat(5_000);
   const criteria = ['<p><b>u</b>ser</p><p>agrees</p>', '<p>Tambi&eacute;n &quot;firme&quot;&nbsp;&amp; pagada</p>', '<p>It doesn&#x27;t expire</p>',
     '<b>angle</b>' + '<'.repeat(99_000),
     '<p>bottom &amp; b</p>' + deep, '<div><br></div>'];
