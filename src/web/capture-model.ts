@@ -144,11 +144,28 @@ export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '
  */
 const MARKUP = /<!--[\s\S]*?(?:-->|$)|<(script|style)\b[\s\S]*?(?:<\/\1\s*>|$)|<[a-z\/!?](?:[^>=]+|=\s*"[^"]*(?:"|$)|=\s*'[^']*(?:'|$)|=)*(?:>|$)/gi;
 
+interface JiraNode { type?: unknown; text?: unknown; content?: unknown; attrs?: Record<string, unknown> | null }
+/** The parts of a Jira document that stand on lines of their own. */
+const JIRA_LINES = new Set<unknown>(['paragraph', 'heading', 'codeBlock', 'blockCard', 'embedCard']);
+/** What a node of a Jira document says itself. Mentions, status labels, dates and link cards carry it as attributes. */
+function ownWords({ type, text, attrs }: JiraNode): string {
+  if (type === 'hardBreak') return '\n';
+  if (type === 'date') return isoDay(attrs?.timestamp);
+  const said = [text, attrs?.text, attrs?.shortName, attrs?.url, (attrs?.data as { url?: unknown } | null | undefined)?.url];
+  return said.find(value => typeof value === 'string') as string | undefined ?? '';
+}
+/** Jira's documentation does not name the unit: a present date in seconds, read as milliseconds, would fall in 1970. */
+function isoDay(timestamp: unknown): string {
+  const time = Number(timestamp);
+  const day = new Date(Math.abs(time) < 1e11 ? time * 1000 : time);
+  return !timestamp || Number.isNaN(day.getTime()) ? String(timestamp ?? '') : day.toISOString().slice(0, 10);
+}
+
 /** Plain text of a captured value, for reading. One that holds only markup is shown as captured. */
-export const readable = (evidence: Evidence) => plainText(evidence) || evidence.original;
+export const readable = (evidence: Pick<Evidence, 'format' | 'original'>) => plainText(evidence) || evidence.original;
 
 /** The text of a captured value without its markup, so a search finds what is shown. HTML needs a browser. */
-function plainText({ format, original }: Evidence): string {
+function plainText({ format, original }: Pick<Evidence, 'format' | 'original'>): string {
   try {
     if (format === 'html') {
       const written = original.replace(/<\/(?:li|p|div|h[1-6]|tr)>|<br\s*\/?>/gi, '$&\n').replace(MARKUP, '').replace(/</g, '&lt;');
@@ -159,9 +176,9 @@ function plainText({ format, original }: Evidence): string {
       const lines: string[] = [];
       const walk = (node: unknown): string => {
         if (!node || typeof node !== 'object') return '';
-        const { type, text, content } = node as { type?: unknown; text?: unknown; content?: unknown };
-        const inner = (typeof text === 'string' ? text : '') + (Array.isArray(content) ? content.map(walk).join('') : '');
-        if (type === 'paragraph' || type === 'heading') { lines.push(inner); return ''; }
+        const { type, content } = node as JiraNode;
+        const inner = ownWords(node) + (Array.isArray(content) ? content.map(walk).join('') : '');
+        if (JIRA_LINES.has(type)) { lines.push(inner); return ''; }
         return inner;
       };
       const rest = walk(JSON.parse(original));

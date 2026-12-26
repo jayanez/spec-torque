@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blankText, indexItems, isBlank, jiraProjectKey, itemReading, searchItems, shortKeys, sortItems, summarize, type Item } from '../src/web/capture-model.js';
+import { blankText, indexItems, isBlank, jiraProjectKey, itemReading, readable, searchItems, shortKeys, sortItems, summarize, type Item } from '../src/web/capture-model.js';
 
 const text = (id: string, original: string, format: 'text' | 'markdown' | 'html' | 'adf-json' = 'text') =>
   ({ id, coverage: 'observed' as const, evidence: { format, original, firstLine: 1, revision: { kind: 'provider' as const, value: '1' } } });
@@ -87,7 +87,8 @@ test('a search needs every word, ignores case and accents, and says which text h
     item('2', { fields: [text('title', 'Pago'), text('customfield_1', 'Reserva firme'),
       text('project-field:S', JSON.stringify({ name: 'Status', value: 'En curso' }))] }),
     item('3', { fields: [text('title', 'Aviso'), text('customfield_1', JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [
-      { type: 'text', text: 'Cor', marks: [{ type: 'strong' }] }, { type: 'text', text: 'reo' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'urgente' }] }] }), 'adf-json'),
+      { type: 'text', text: 'Cor', marks: [{ type: 'strong' }] }, { type: 'text', text: 'reo' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'urgente' }] },
+      { type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'a1', text: '@Ana Ruiz' } }, { type: 'text', text: ' lo deja en ' }, { type: 'status', attrs: { text: 'Bloqueado', color: 'red' } }] }] }), 'adf-json'),
       text('customfield_2', JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'paragraph' }] }), 'adf-json')] }),
     hidden,
   ]);
@@ -102,6 +103,7 @@ test('a search needs every word, ignores case and accents, and says which text h
   // A word that is partly bold is one word, and the end of a paragraph separates two.
   assert.deepEqual(found('correo'), [['3', 'customfield_1']]);
   assert.deepEqual(found('correourgente'), []);
+  assert.deepEqual(found('@ana bloqueado'), [['3', 'customfield_1']]);
   assert.deepEqual(found('nada'), []);
   assert.equal(found('  ').length, 4);
   assert.deepEqual(searchItems(entries, '', 'hidden').map(match => match.item.id), ['hidden']);
@@ -113,4 +115,22 @@ test('500 items that fill a snapshot are searched well within one keystroke', ()
   assert.equal(searchItems(entries, 'palabra ausente').length, 0);
   // Wide enough for a loaded machine; a search takes a few milliseconds.
   assert.ok(performance.now() - start < 1000);
+});
+
+test('a Jira text keeps the words that its nodes carry as attributes, in order', () => {
+  const said = (...content: unknown[]) => readable({ format: 'adf-json', original: JSON.stringify({ type: 'doc', version: 1, content }) });
+  const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
+  const word = (value: string) => ({ type: 'text', text: value });
+  const date = (timestamp: unknown) => ({ type: 'date', attrs: { timestamp } });
+  assert.equal(said(paragraph({ type: 'mention', attrs: { id: 'a', text: '@Ana' } }, word(' is '), { type: 'status', attrs: { text: 'BLOCKED', color: 'red' } })), '@Ana is BLOCKED');
+  // The same day in milliseconds and in seconds.
+  assert.equal(said(paragraph(word('By '), date('1582152559000'), word(' or '), date('1582152559'))), 'By 2020-02-19 or 2020-02-19');
+  assert.equal(said(paragraph(word('By '), date('soon'))), 'By soon');
+  assert.equal(said(paragraph(word('By '), date(null))), 'By ');
+  assert.equal(said(paragraph(word('one'), { type: 'hardBreak' }, word('two'))), 'one\ntwo');
+  assert.equal(said(paragraph(word('See '), { type: 'inlineCard', attrs: { url: 'https://example.com/a' } })), 'See https://example.com/a');
+  assert.equal(said(paragraph({ type: 'inlineCard', attrs: { data: { '@type': 'Document', url: 'https://example.com/b' } } })), 'https://example.com/b');
+  assert.equal(said(paragraph({ type: 'emoji', attrs: { shortName: ':warning:' } })), ':warning:');
+  assert.equal(said(paragraph(word('Run:')), { type: 'codeBlock', attrs: { language: 'sh' }, content: [word('npm test')] },
+    { type: 'blockCard', attrs: { url: 'https://example.com/c' } }, paragraph(word('Then stop.'))), 'Run:\nnpm test\nhttps://example.com/c\nThen stop.');
 });
