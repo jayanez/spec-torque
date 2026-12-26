@@ -2123,6 +2123,8 @@ test('neighbouring columns share the line of their headings and the start of the
   await writeFeature(workspace.root, 'specs/002-second', 'FR-002: The second system MUST be fast.\n');
   await page.goto(workspace.url);
   await expect(row(page, 'specs/001-first')).toBeVisible();
+  // The fonts of each system differ in width. In one of the same width everywhere, every heading takes one line.
+  await page.evaluate(() => { document.body.style.fontFamily = 'Arial, "Liberation Sans"'; });
   const boxes = async (selectors: string[]) => {
     const found = await Promise.all(selectors.map(selector => page.locator(selector).first().boundingBox()));
     return found.map(box => ({ middle: box!.y + box!.height / 2, top: box!.y }));
