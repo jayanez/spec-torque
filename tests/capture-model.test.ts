@@ -87,7 +87,8 @@ test('a search needs every word, ignores case and accents, and says which text h
     item('2', { fields: [text('title', 'Pago'), text('customfield_1', 'Reserva firme'),
       text('project-field:S', JSON.stringify({ name: 'Status', value: 'En curso' }))] }),
     item('3', { fields: [text('title', 'Aviso'), text('customfield_1', JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [
-      { type: 'text', text: 'Cor', marks: [{ type: 'strong' }] }, { type: 'text', text: 'reo' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'urgente' }] }] }), 'adf-json')] }),
+      { type: 'text', text: 'Cor', marks: [{ type: 'strong' }] }, { type: 'text', text: 'reo' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'urgente' }] }] }), 'adf-json'),
+      text('customfield_2', JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'paragraph' }] }), 'adf-json')] }),
     hidden,
   ]);
   const found = (query: string) => searchItems(entries, query).map(match => [match.item.id, match.found]);

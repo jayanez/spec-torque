@@ -138,13 +138,34 @@ export const SEARCH_FROM = 10;
 
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** Plain text of a captured value, for reading and for searching, so a search finds what is shown. HTML needs a browser. */
-export function readable({ format, original }: Evidence): string {
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+/** Whether so many tags stay open at once that a browser, whose work grows with the square of them, would take seconds. */
+function nestsTooDeep(html: string): boolean {
+  const open = new Map<string, number>();
+  let depth = 0;
+  for (const [, close, tag] of html.matchAll(/<(\/?)([a-z][^\s/>]*)/gi)) {
+    const name = tag.toLowerCase();
+    const count = open.get(name) ?? 0;
+    if (VOID_TAGS.has(name) || (close && !count)) continue;
+    const step = close ? -1 : 1;
+    open.set(name, count + step);
+    depth += step;
+    if (depth > 200) return true;
+  }
+  return false;
+}
+
+/** Plain text of a captured value, for reading. One that holds only markup is shown as captured. */
+export const readable = (evidence: Evidence) => plainText(evidence) || evidence.original;
+
+/** The text of a captured value without its markup, so a search finds what is shown. HTML needs a browser. */
+function plainText({ format, original }: Evidence): string {
   try {
     if (format === 'html') {
       const marked = original.replace(/<\/(?:li|p|div|h[1-6]|tr)>|<br\s*\/?>/gi, '$&\n');
-      const text = new DOMParser().parseFromString(marked, 'text/html').body.textContent ?? '';
-      return text.split('\n').map(line => line.trim()).filter(Boolean).join('\n') || original;
+      const flat = nestsTooDeep(marked) ? marked.replace(/<[^<>]*>/g, '').replace(/</g, '&lt;') : marked;
+      const text = new DOMParser().parseFromString(flat, 'text/html').body.textContent ?? '';
+      return text.split('\n').map(line => line.trim()).filter(Boolean).join('\n');
     }
     if (format === 'adf-json') {
       const lines: string[] = [];
@@ -156,7 +177,7 @@ export function readable({ format, original }: Evidence): string {
         return inner;
       };
       const rest = walk(JSON.parse(original));
-      return [...lines, rest].filter(Boolean).join('\n') || original;
+      return [...lines, rest].filter(Boolean).join('\n');
     }
   } catch { /* An unreadable value is shown as captured. */ }
   return original;
@@ -170,7 +191,7 @@ export function indexItems(items: Item[]): Entry[] {
     head: fold([observed(item, 'title'), itemKey(item), item.id, observed(item, 'state')].filter(Boolean).join('\n')),
     texts: item.fields.flatMap(field => {
       if (field.coverage !== 'observed' || field.id === 'title' || field.id === 'state' || isTechnical(field.id)) return [];
-      return [{ id: field.id, text: fold(projectField(field)?.value ?? readable(field.evidence)) }];
+      return [{ id: field.id, text: fold(projectField(field)?.value ?? plainText(field.evidence)) }];
     }),
   }));
 }
