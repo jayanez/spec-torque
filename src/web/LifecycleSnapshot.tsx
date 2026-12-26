@@ -7,8 +7,8 @@ import { Hint } from './Hint.js';
 import { CaptureItems, itemTitle, itemType, useMatches, type CaptureListHandle, type CaptureView } from './CaptureItems.js';
 import {
   blankText, isBlank, isCriteria, isTechnical, itemKey, itemReading, jiraProjectKey, missingFields, observed, projectField, shortKeys,
-  sortItems, summarize,
-  type CaptureLimits, type CaptureSummary, type Evidence, type Field, type Filter, type Item,
+  readable, sortItems, summarize,
+  type CaptureLimits, type CaptureSummary, type Field, type Filter, type Item,
 } from './capture-model.js';
 import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t, type MessageKey } from '../core/i18n.js';
@@ -60,30 +60,6 @@ export function LifecycleSnapshot({ language, onRead }: { language: Language; on
     {empty && <p role="status">{t(language, 'lifecycle.connection.empty')}</p>}
     <LifecycleCaptureGuide key={language} language={language} />
   </div>;
-}
-
-/** Plain text of a captured value, for reading. The original stays available beside it, unchanged. */
-function readable({ format, original }: Evidence): string {
-  try {
-    if (format === 'html') {
-      const marked = original.replace(/<\/(?:li|p|div|h[1-6]|tr)>|<br\s*\/?>/gi, '$&\n');
-      const text = new DOMParser().parseFromString(marked, 'text/html').body.textContent ?? '';
-      return text.split('\n').map(line => line.trim()).filter(Boolean).join('\n') || original;
-    }
-    if (format === 'adf-json') {
-      const lines: string[] = [];
-      const walk = (node: unknown): string => {
-        if (!node || typeof node !== 'object') return '';
-        const { type, text, content } = node as { type?: unknown; text?: unknown; content?: unknown };
-        const inner = (typeof text === 'string' ? text : '') + (Array.isArray(content) ? content.map(walk).join('') : '');
-        if (type === 'paragraph' || type === 'heading') { lines.push(inner); return ''; }
-        return inner;
-      };
-      const rest = walk(JSON.parse(original));
-      return [...lines, rest].filter(Boolean).join('\n') || original;
-    }
-  } catch { /* An unreadable value is shown as captured. */ }
-  return original;
 }
 
 const fieldStates = {

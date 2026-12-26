@@ -862,6 +862,36 @@ test('a person finds one of many captured items by its text and reads it', async
   await noOverflow(page);
 });
 
+test('a search finds the text that a formatted value shows', async ({ page, workspace: { url } }) => {
+  const criteria = ['<p><b>u</b>ser</p><p>agrees</p>', '<p>Tambi&eacute;n &quot;firme&quot;&nbsp;&amp; pagada</p>', '<p>It doesn&#x27;t expire</p>',
+    // Read again from each `<`, one value like this took seconds.
+    '<b>slow</b>' + '<'.repeat(99_000)];
+  const snapshot = await snapshotOf('azure-devops');
+  const [first] = snapshot.items;
+  const items = Array.from({ length: 12 }, (_, index) => ({ ...first, id: String(index + 1), key: String(index + 1), dependencies: [],
+    fields: first.fields.map(field => field.id !== 'Microsoft.VSTS.Common.AcceptanceCriteria' || field.coverage !== 'observed' ? field
+      : { ...field, evidence: { ...field.evidence, original: criteria[index] ?? '<p>Nothing else</p>' } }) }));
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await page.locator('[data-source-option="snapshot"]').click();
+  await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles({ name: 'capture.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...snapshot, items })) });
+  const search = page.getByRole('searchbox', { name: 'Search all content' });
+  await expect(captured(page)).toHaveCount(12);
+  for (const [query, key] of [['user', 1], ['también', 2], ['"firme" & pagada', 2], ["doesn't", 3], ['slow', 4]] as const) {
+    await search.fill(query);
+    await expect(captured(page)).toHaveCount(1);
+    await expect(captured(page)).toContainText('#' + key);
+  }
+  for (const query of ['useragrees', 'eacute', '<p>']) {
+    await search.fill(query);
+    await expect(page.locator('.capture-items .capture-none')).toBeVisible();
+  }
+  await search.fill('user');
+  await search.press('Enter');
+  await expect(page.locator('.capture-fields blockquote')).toHaveText('user\nagrees');
+});
+
 test('the list and the capture share the line of their headings and the start of their content', async ({ page, workspace: { url } }) => {
   await openMany(page, url, 50);
   if (page.viewportSize()!.width <= 760) return;

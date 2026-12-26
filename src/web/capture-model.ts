@@ -138,20 +138,27 @@ export const SEARCH_FROM = 10;
 
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** The words of a captured value, without its markup. Only for searching: the view shows the value itself. */
-function words({ format, original }: Evidence): string {
-  if (format === 'html') {
-    // Without `<` inside a tag, a long run of `<` is read once and not once for each.
-    return original.replace(/<[^<>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
-      .replace(/&#(\d{1,6});/g, (_, code: string) => String.fromCodePoint(Math.min(Number(code), 0xffff))).replace(/&amp;/g, '&');
-  }
-  if (format === 'adf-json') {
-    const found: string[] = [];
-    try {
-      JSON.parse(original, (key, value: unknown) => { if (key === 'text' && typeof value === 'string') found.push(value); return value; });
-      return found.join(' ');
-    } catch { /* Searched as captured. */ }
-  }
+/** Plain text of a captured value, for reading and for searching, so a search finds what is shown. HTML needs a browser. */
+export function readable({ format, original }: Evidence): string {
+  try {
+    if (format === 'html') {
+      const marked = original.replace(/<\/(?:li|p|div|h[1-6]|tr)>|<br\s*\/?>/gi, '$&\n');
+      const text = new DOMParser().parseFromString(marked, 'text/html').body.textContent ?? '';
+      return text.split('\n').map(line => line.trim()).filter(Boolean).join('\n') || original;
+    }
+    if (format === 'adf-json') {
+      const lines: string[] = [];
+      const walk = (node: unknown): string => {
+        if (!node || typeof node !== 'object') return '';
+        const { type, text, content } = node as { type?: unknown; text?: unknown; content?: unknown };
+        const inner = (typeof text === 'string' ? text : '') + (Array.isArray(content) ? content.map(walk).join('') : '');
+        if (type === 'paragraph' || type === 'heading') { lines.push(inner); return ''; }
+        return inner;
+      };
+      const rest = walk(JSON.parse(original));
+      return [...lines, rest].filter(Boolean).join('\n') || original;
+    }
+  } catch { /* An unreadable value is shown as captured. */ }
   return original;
 }
 
@@ -163,7 +170,7 @@ export function indexItems(items: Item[]): Entry[] {
     head: fold([observed(item, 'title'), itemKey(item), item.id, observed(item, 'state')].filter(Boolean).join('\n')),
     texts: item.fields.flatMap(field => {
       if (field.coverage !== 'observed' || field.id === 'title' || field.id === 'state' || isTechnical(field.id)) return [];
-      return [{ id: field.id, text: fold(projectField(field)?.value ?? words(field.evidence)) }];
+      return [{ id: field.id, text: fold(projectField(field)?.value ?? readable(field.evidence)) }];
     }),
   }));
 }

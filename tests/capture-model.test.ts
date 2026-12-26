@@ -84,9 +84,10 @@ test('keys are shortened only while they stay distinct', () => {
 test('a search needs every word, ignores case and accents, and says which text holds them', () => {
   const entries = indexItems([
     item('1', { key: 'o/r#357', fields: [text('title', 'Validación de reserva'), text('body', 'Un cliente cancela.', 'markdown')] }),
-    item('2', { fields: [text('title', 'Pago'), text('customfield_1', '<ul><li>Reserva&nbsp;<b>firme</b> &amp; pagada</li></ul>', 'html'),
+    item('2', { fields: [text('title', 'Pago'), text('customfield_1', 'Reserva firme'),
       text('project-field:S', JSON.stringify({ name: 'Status', value: 'En curso' }))] }),
-    item('3', { fields: [text('title', 'Aviso'), text('customfield_1', JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Correo' }] }] }), 'adf-json')] }),
+    item('3', { fields: [text('title', 'Aviso'), text('customfield_1', JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [
+      { type: 'text', text: 'Cor', marks: [{ type: 'strong' }] }, { type: 'text', text: 'reo' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'urgente' }] }] }), 'adf-json')] }),
     hidden,
   ]);
   const found = (query: string) => searchItems(entries, query).map(match => [match.item.id, match.found]);
@@ -97,7 +98,9 @@ test('a search needs every word, ignores case and accents, and says which text h
   assert.deepEqual(found('en curso'), [['2', 'project-field:S']]);
   // Markup is not text a person reads.
   assert.deepEqual(found('paragraph'), []);
+  // A word that is partly bold is one word, and the end of a paragraph separates two.
   assert.deepEqual(found('correo'), [['3', 'customfield_1']]);
+  assert.deepEqual(found('correourgente'), []);
   assert.deepEqual(found('nada'), []);
   assert.equal(found('  ').length, 4);
   assert.deepEqual(searchItems(entries, '', 'hidden').map(match => match.item.id), ['hidden']);
@@ -109,12 +112,4 @@ test('500 items that fill a snapshot are searched well within one keystroke', ()
   assert.equal(searchItems(entries, 'palabra ausente').length, 0);
   // Wide enough for a loaded machine; a search takes a few milliseconds.
   assert.ok(performance.now() - start < 1000);
-});
-
-test('a long run of < in captured HTML is prepared for the search without a wait', () => {
-  const start = performance.now();
-  const entries = indexItems(['1', '2', '3'].map(id => item(id, { fields: [text('customfield_1', '<b>firme</b>' + '<'.repeat(99_000), 'html')] })));
-  // Read again from each `<`, the three values took more than ten seconds.
-  assert.ok(performance.now() - start < 1000);
-  assert.equal(searchItems(entries, 'firme').length, 3);
 });
