@@ -1276,6 +1276,8 @@ test('a sample is named in the view language, and its first edit compares with t
   await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
   await expect(page.locator('.workspace-name strong')).toHaveText('Reservas · conjunto de documentos');
   await page.getByRole('button', { name: 'Cambiar a inglés', exact: true }).click();
+  // An edit made before the sample is assessed has nothing to compare with.
+  await expect(page.getByRole('region', { name: 'Assessment overview' })).toBeVisible();
   const editor = page.getByRole('textbox', { name: 'Document text editor' });
   await editor.fill((await editor.inputValue()) + '\nFR-099: The system MUST be fast.\n');
   await expect(page.getByText(/^Previous assessment:/)).toBeVisible();
@@ -1311,6 +1313,8 @@ test('history rows name the local scope each assessment read', async ({ page, wo
   await served(workspace.root, { changed: true, base: 'HEAD' }, async url => {
     await page.goto(url);
     await expect(page.getByTitle('specs/002-second/spec.md')).toBeAttached();
+    // A scope left before it is assessed has no row.
+    await expect(page.getByRole('region', { name: 'Assessment overview' })).toBeVisible();
     await row(page, 'specs/001-first').click();
     await expect(page.getByTitle('specs/001-first/spec.md')).toHaveAttribute('aria-current', 'true');
     await page.getByRole('button', { name: 'History', exact: true }).click();
@@ -1390,7 +1394,8 @@ test('Refine with evidence is in view after selecting the last finding of a long
   await page.goto(workspace.url);
   await expect(page.getByRole('textbox', { name: 'Document text editor' })).toHaveValue(/FR-040/);
   const findings = page.locator('.findings-list .finding');
-  expect(await findings.count()).toBeGreaterThanOrEqual(30);
+  // The assessment arrives after the text.
+  await expect(findings.nth(29)).toBeAttached();
   const last = findings.last();
   await last.click();
   await expect(last).toHaveClass(/selected/);
