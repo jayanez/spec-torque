@@ -2119,12 +2119,14 @@ test('reloading the list brings the new items and keeps the selection, the filte
 });
 
 test('a reload that was left behind does not take the focus of a later read', async ({ page, workspace: { url } }) => {
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
+  const held = () => { let release!: () => void; const answer = new Promise<void>(resolve => { release = resolve; }); return { answer, release }; };
+  const [listing, reading] = [held(), held()];
   let listings = 0;
   await lifecycle(page, 'jira-cloud', async ({ path, body }) => {
-    if (body.kind === 'items' && ++listings === 2) await gate;
-    return path === 'read' ? failure(403, 'provider-access-denied') : undefined;
+    if (body.kind === 'items' && ++listings === 2) await listing.answer;
+    if (path !== 'read') return undefined;
+    await reading.answer;
+    return failure(403, 'provider-access-denied');
   });
   await openProvider(page, url, 'jira-cloud');
   await authenticate(page, 'jira-cloud');
@@ -2133,11 +2135,14 @@ test('a reload that was left behind does not take the focus of a later read', as
   await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
   await page.getByRole('button', { name: 'Sources', exact: true }).click();
   await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  // WebKit takes the focus from a disabled button a moment later. An answer before that leaves it on the button.
+  await page.waitForFunction(() => document.activeElement === document.body);
+  reading.release();
   await expect(page.getByRole('alert')).toContainText('A token with scopes needs read:jira-work');
   await expect(page.getByRole('heading', { name: 'Choose the scope' })).toBeFocused();
   // The list that was held is answered before the page closes.
   const answered = page.waitForResponse(response => response.url().endsWith('/discover'));
-  release();
+  listing.release();
   await answered;
 });
 
