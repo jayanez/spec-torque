@@ -237,7 +237,9 @@ test('Jira items disable the issue types the reader does not observe', async t =
     ({ key, fields: { summary, status: { name: 'To Do' }, issuetype } });
   const { calls, run, connect } = harness(t, { ...jiraRoutes, [site + '/rest/api/3/search/jql']: { issues: [
     issue('LAB-1', { name: 'Story', subtask: false }), issue('LAB-2', { name: 'Task', subtask: false }),
-    issue('LAB-3', { name: 'Step', subtask: true }), issue('LAB-4', { name: 'Epic', subtask: false }), issue('LAB-5', null, null)] } });
+    issue('LAB-3', { name: 'Step', subtask: true }), issue('LAB-4', { name: 'Epic', subtask: false }), issue('LAB-5', null, null),
+    issue('LAB-6', { name: 'Historia', subtask: false }), issue('LAB-7', { name: 'Tarea', subtask: false }),
+    issue('LAB-8', { name: 'Historia de usuario', subtask: false }), issue('LAB-9', { name: 'Error', subtask: false })] } });
   const connectionId = await connect(credentials.jira);
   const { value } = await run('discover', { connectionId, kind: 'items', project: 'LAB' });
   assert.deepEqual(calls.at(-1)!.body, { jql: 'project = "LAB" ORDER BY key ASC', maxResults: 200, fields: ['summary', 'issuetype', 'status'] });
@@ -246,7 +248,11 @@ test('Jira items disable the issue types the reader does not observe', async t =
     { id: 'LAB-2', name: 'LAB-2 title', detail: 'LAB-2 · Task · To Do' },
     { id: 'LAB-3', name: 'LAB-3 title', detail: 'LAB-3 · Step · To Do' },
     { id: 'LAB-4', name: 'LAB-4 title', detail: 'LAB-4 · Epic · To Do', disabled: true },
-    { id: 'LAB-5', name: 'LAB-5', detail: 'LAB-5 · To Do', disabled: true }]);
+    { id: 'LAB-5', name: 'LAB-5', detail: 'LAB-5 · To Do', disabled: true },
+    { id: 'LAB-6', name: 'LAB-6 title', detail: 'LAB-6 · Historia · To Do' },
+    { id: 'LAB-7', name: 'LAB-7 title', detail: 'LAB-7 · Tarea · To Do' },
+    { id: 'LAB-8', name: 'LAB-8 title', detail: 'LAB-8 · Historia de usuario · To Do' },
+    { id: 'LAB-9', name: 'LAB-9 title', detail: 'LAB-9 · Error · To Do', disabled: true }]);
 });
 
 test('a Jira project that is not a key is rejected before egress', async t => {

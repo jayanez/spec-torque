@@ -42,6 +42,15 @@ export type LifecycleReadRequest = CommonRead & (
 
 type Field = LifecycleItemV1['fields'][number];
 
+/** The API returns a type under the name its project gives it, with nothing that tells a story from a task or a bug. */
+const jiraKinds = new Map<string, LifecycleItemV1['kind']>([
+  ['Story', 'requirement'], ['Historia', 'requirement'], ['Historia de usuario', 'requirement'],
+  ['Task', 'task'], ['Tarea', 'task'],
+]);
+
+/** What a Jira issue is read as. Undefined for a type that is not read, such as an epic or a bug. */
+export const jiraKind = (type: { name: string; subtask: boolean }) => type.subtask ? 'task' : jiraKinds.get(type.name);
+
 function field(id: string, value: unknown, revision: string, format: 'text' | 'html' | 'adf-json'): Field {
   if (value === undefined) return { id, coverage: 'unknown' };
   if (value === null || value === '') return { id, coverage: 'absent' };
@@ -194,8 +203,7 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
     if (!updated.success) throw new Error('Missing Jira update timestamp.');
     const issueType = z.object({ subtask: z.boolean(), name: z.string().min(1) }).safeParse(values.issuetype);
     if (!issueType.success) continue;
-    const kind = issueType.data.subtask || issueType.data.name === 'Task' ? 'task' :
-      issueType.data.name === 'Story' ? 'requirement' : undefined;
+    const kind = jiraKind(issueType.data);
     if (!kind) continue;
     const status = z.object({ name: z.string() }).safeParse(values.status);
     const observed = [

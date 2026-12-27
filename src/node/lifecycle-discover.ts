@@ -1,7 +1,7 @@
 import { DISCOVERY_LIMIT, DISCOVERY_PROJECT_LIMIT } from '../core/limits.js';
 import { z } from 'zod';
 import { boundedJson } from './http.js';
-import { anonymousAzure, jiraCriteriaField, projectGuid, readableProject, transport } from './lifecycle-read.js';
+import { anonymousAzure, jiraCriteriaField, jiraKind, projectGuid, readableProject, transport } from './lifecycle-read.js';
 import { GitHubAccessError, query } from './lifecycle-github-read.js';
 
 /**
@@ -151,7 +151,7 @@ export async function jiraItems(get: Get, base: string, project: string): Promis
     return { id: key, name: fields.summary || key,
       detail: [key, type?.name, fields.status?.name].filter(Boolean).join(' · '),
       // The reader observes stories, tasks and subtasks. Other types stay visible, not selectable.
-      ...(type && (type.subtask || type.name === 'Task' || type.name === 'Story') ? {} : { disabled: true }) };
+      ...(type && jiraKind(type) ? {} : { disabled: true }) };
   }), Boolean(page.nextPageToken));
 }
 
