@@ -17,7 +17,8 @@ does not accept them.
    or a pasted URL, and for the kind of credential. Choose **Connect**. The Workbench verifies the credential
    and shows the authenticated account and the time left in the session. If it
    cannot connect, it says whether the provider rejected the token, denied access
-   or does not know the organization or site.
+   or does not know the organization or site. For a classic GitHub token without
+   `read:project`, it names that permission.
 3. **Choose the scope.** Pick the project from the list the credential can see.
    Azure then lists its area paths. Jira lists its paragraph custom fields and
    preselects one named for acceptance criteria.
@@ -27,7 +28,8 @@ does not accept them.
    chosen one are not included: choose that area to read them. Jira
    lists the first 200 issues of the project; only subtasks and issues of type
    `Story` or `Task`, with those English names, can be selected.
-   Filter the list and select the items to read, or add identifiers by hand. A
+   Filter the list and select the items to read, or add identifiers by hand.
+   **Reload list** asks the provider again and keeps your selection. A
    personal GitHub Project is read whole.
 5. Choose **Read and open in Analyze**. Inspect the provenance summary or select
    an item to see its captured fields, revision and coverage.
@@ -52,7 +54,8 @@ itself. Requests run when you connect, choose a scope or read. A session that
 expires keeps your choices for the next connection.
 
 For Jira, project and issue visibility can differ. For GitHub, a visible Project
-can contain redacted cards, and the capture can reach a pagination limit.
+can contain redacted cards, and the capture can reach a pagination limit. If a
+classic token does not have `repo`, the summary says so next to those cards.
 Draft cards are read with their description. For a pull request, only the title
 and the Project fields are read. A capture holds at most 1 MB: when the scope is
 larger, it keeps the first items that fit and says how many. The
@@ -61,8 +64,13 @@ A Jira capture is named by its project key and also keeps the internal project n
 Use the captured origin, scope, timestamp and revision to identify each observation.
 
 Credentials go to the local server and expire after 30 minutes. The browser
-clears the token field after submission. If a scope cannot be verified or access
-is denied, check the selected scope and credential before connecting again.
+clears the token field after submission. If a scope cannot be verified, check it
+and choose it again. When Azure or Jira denies access to a request (403), the
+message names the permissions and the connection stays open. Any other refusal
+looks the same as an expired token, so the Workbench asks for your account again.
+If the account answers, the token only lacks a permission or access to that
+project, and the connection stays open too. If it does not answer, the connection
+ends and your choices are kept.
 This interface reads provider data. The hosted and embedded Workbenches and
 MCP do not accept these provider credentials.
 

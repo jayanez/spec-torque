@@ -109,9 +109,11 @@ function Gap({ language, text, why, title, onOpen, quiet }: {
   </li>;
 }
 
+const whyHidden = (withoutRepo?: boolean) => withoutRepo ? 'lifecycle.reading.why.hiddenRepo' : 'lifecycle.reading.why.hidden';
+
 /** Whether the read can be relied on: how much it holds, what it leaves out, and what a person may want to look at. */
-function ReadingSummary({ language, summary, github, onFilter }: {
-  language: Language; summary: CaptureSummary; github: boolean; onFilter: (filter: Filter) => void;
+function ReadingSummary({ language, summary, github, withoutRepo, onFilter }: {
+  language: Language; summary: CaptureSummary; github: boolean; withoutRepo?: boolean; onFilter: (filter: Filter) => void;
 }) {
   const { count, total, tooBig, overLimit, notReturned, fieldLimited, excluded, extra, blank, filters, status } = summary;
   // A filter that keeps every item shows nothing new.
@@ -125,8 +127,8 @@ function ReadingSummary({ language, summary, github, onFilter }: {
     title={t(language, 'lifecycle.reading.title.cards', { limit: LIFECYCLE_ITEM_LIMIT })} why={t(language, excluded === undefined ? 'lifecycle.reading.why.cards' : 'lifecycle.reading.why.cardsOpen', { limit: LIFECYCLE_ITEM_LIMIT })}/>);
   if (notReturned) gaps.push(<Gap key="returned" language={language} text={t(language, 'lifecycle.reading.gap.returned', { count: notReturned })}
     title={t(language, 'lifecycle.reading.title.returned')} why={t(language, 'lifecycle.reading.why.returned')}/>);
-  if (filters.hidden) gaps.push(<Gap key="hidden" language={language} text={t(language, 'lifecycle.reading.gap.hidden', { count: filters.hidden })}
-    title={t(language, 'lifecycle.reading.filter.hidden')} why={t(language, 'lifecycle.reading.why.hidden')} onOpen={open('hidden')}/>);
+  if (filters.hidden) gaps.push(<Gap key="hidden" language={language} text={t(language, withoutRepo ? 'lifecycle.reading.gap.hiddenRepo' : 'lifecycle.reading.gap.hidden', { count: filters.hidden })}
+    title={t(language, 'lifecycle.reading.filter.hidden')} why={t(language, whyHidden(withoutRepo))} onOpen={open('hidden')}/>);
   if (filters.content) gaps.push(<Gap key="content" language={language} text={t(language, 'lifecycle.reading.gap.content', { count: filters.content })}
     title={t(language, 'lifecycle.reading.filter.content')} why={t(language, 'lifecycle.reading.why.missing')} onOpen={open('content')}/>);
   if (filters.unread) gaps.push(<Gap key="unread" language={language} text={t(language, 'lifecycle.reading.gap.unread', { count: filters.unread })}
@@ -149,8 +151,8 @@ function ReadingSummary({ language, summary, github, onFilter }: {
   </section>;
 }
 
-function ItemDetail({ language, item, items, onOpen, headingRef }: {
-  language: Language; item: Item; items: Item[]; onOpen: (id: string) => void; headingRef: React.Ref<HTMLHeadingElement>;
+function ItemDetail({ language, item, items, withoutRepo, onOpen, headingRef }: {
+  language: Language; item: Item; items: Item[]; withoutRepo?: boolean; onOpen: (id: string) => void; headingRef: React.Ref<HTMLHeadingElement>;
 }) {
   const reading = itemReading(item);
   const missing = missingFields(item).filter(field => field.id !== 'content-id');
@@ -179,7 +181,7 @@ function ItemDetail({ language, item, items, onOpen, headingRef }: {
     <h2 id="capture-item-heading" ref={headingRef} tabIndex={-1}>{itemTitle(language, item)}</h2>
     <p className="fine">{[itemKey(item) ?? item.id, itemType(language, item)].filter(Boolean).join(' · ')}</p>
     {reading === 'hidden' && <p className="item-note">{t(language, 'lifecycle.reading.itemHidden')}
-      <Hint language={language} title={t(language, 'lifecycle.reading.filter.hidden')}>{t(language, 'lifecycle.reading.why.hidden')}</Hint></p>}
+      <Hint language={language} title={t(language, 'lifecycle.reading.filter.hidden')}>{t(language, whyHidden(withoutRepo))}</Hint></p>}
     {reading === 'content' && <p className="item-note">{t(language, 'lifecycle.reading.itemMissing', { fields: missing.map(field => fieldName(language, field).name).join(', ') })}
       <Hint language={language} title={t(language, 'lifecycle.reading.filter.content')}>{t(language, 'lifecycle.reading.why.missing')}</Hint></p>}
     {reading === 'extra' && <p className="item-note quiet">{t(language, 'lifecycle.reading.itemExtra')}
@@ -323,8 +325,8 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
         if (typeof headingRef === 'function') headingRef(element); else if (headingRef) headingRef.current = element;
       }}>{t(language, 'lifecycle.connection.captureEvidence')}</h1>
         <span className="pill">{t(language, 'lifecycle.connection.readOnlyLabel')}</span></div>
-      {item ? <ItemDetail key={item.id} language={language} item={item} items={items} onOpen={open} headingRef={itemHeading}/> : <>
-        <ReadingSummary language={language} summary={summary} github={snapshot.source.provider === 'github-projects'} onFilter={filterBy}/>
+      {item ? <ItemDetail key={item.id} withoutRepo={limits?.withoutRepo} language={language} item={item} items={items} onOpen={open} headingRef={itemHeading}/> : <>
+        <ReadingSummary withoutRepo={limits?.withoutRepo} language={language} summary={summary} github={snapshot.source.provider === 'github-projects'} onFilter={filterBy}/>
         <section className="provenance" aria-labelledby="provenance-heading">
           <h2 id="provenance-heading">{t(language, 'lifecycle.connection.provenance')}</h2>
           <dl>

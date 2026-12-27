@@ -112,9 +112,13 @@ export async function jiraAccess(tenant: string, scoped: boolean, authorization:
     const { cloudId } = z.object({ cloudId: projectGuid }).parse(await boundedJson(info, 10_000));
     base = 'https://api.atlassian.com/ex/jira/' + cloudId.toLowerCase();
   }
+  return { account: await jiraAccount(get, base), base, get };
+}
+
+export async function jiraAccount(get: Get, base: string): Promise<Account> {
   const user = z.object({ accountId: z.string().min(1).max(128), displayName: label.optional() })
     .parse(await get(base + '/rest/api/3/myself'));
-  return { account: { id: user.accountId, name: user.displayName?.trim() || user.accountId }, base, get };
+  return { id: user.accountId, name: user.displayName?.trim() || user.accountId };
 }
 
 export async function jiraProjects(get: Get, base: string): Promise<Discovery> {

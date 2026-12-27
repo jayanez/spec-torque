@@ -8,6 +8,7 @@ import { Countdown } from './Countdown.js';
 import type { CaptureLimits } from './capture-model.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import { Hint } from './Hint.js';
+import { ActionIcon } from './SourceCard.js';
 import { LimitHint } from './LimitHint.js';
 import { explain, limitText, PROJECTS_HINT } from './limit-hints.js';
 
@@ -30,12 +31,19 @@ const errors: Record<string, MessageKey> = {
   'scope-unverified': 'lifecycle.connection.invalid',
   'account-unverified': 'lifecycle.connection.denied',
   'provider-access-denied': 'lifecycle.connection.refused',
+  'read-project-missing': 'lifecycle.connection.readProjectMissing',
   'provider-rate-limited': 'lifecycle.connection.rate',
   'session-expired': 'lifecycle.connection.expired',
   'credential-rejected': 'lifecycle.connection.rejected',
   'scope-changed': 'lifecycle.connection.changed',
   'connection-limit': 'lifecycle.connection.limit',
   'read-in-progress': 'lifecycle.connection.busy',
+};
+/** Once it is open, a refusal is about one project or area, and the connection stays. */
+const openErrors: Record<Provider, Record<string, MessageKey>> = {
+  'github-projects': errors,
+  'azure-devops': { ...errors, 'provider-access-denied': 'lifecycle.connection.refusedAzure' },
+  'jira-cloud': { ...errors, 'provider-access-denied': 'lifecycle.connection.refusedJira' },
 };
 /** Before a connection opens, a refusal is about the credential just entered. Each provider has its own likely causes. */
 const connectErrors: Record<Provider, Record<string, MessageKey>> = {
@@ -177,6 +185,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     // A token typed and not sent does not wait in a form that nobody sees.
     if (tokenInput.current) tokenInput.current.value = '';
     revision.current++;
+    reloaded.current = false;
     setPhase(undefined);
     setNotice(undefined);
   }, [active]);
@@ -212,7 +221,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
       setInvalid(field);
       return;
     }
-    const known = current.current ? errors : connectErrors[provider];
+    const known = (current.current ? openErrors : connectErrors)[provider];
     const key = reason && Object.hasOwn(known, reason) ? known[reason] : 'lifecycle.connection.unavailable';
     if (!active) onAttention?.();
     // The server has closed these sessions. A refusal on one project or area leaves the connection, and the choices, in place.
@@ -226,13 +235,17 @@ export function ProviderConnection({ provider, language, active, captured, onRea
   // Once the form is enabled again, the refused field takes focus. If the control a person pressed is gone or was
   // disabled meanwhile, focus returns to the step they are on and never falls to the page.
   const wasBusy = useRef(false);
+  const reloadButton = useRef<HTMLButtonElement>(null);
+  const reloaded = useRef(false);
   useEffect(() => {
     if (phase) { wasBusy.current = true; return; }
     if (!wasBusy.current || !active) return;
     wasBusy.current = false;
+    const again = reloaded.current ? reloadButton.current : null;
+    reloaded.current = false;
     const field = invalid && form.current?.elements.namedItem(invalid);
     if (field instanceof HTMLElement) field.focus();
-    else if (document.activeElement === document.body) (connection ? scopeHeading : credentialHeading).current?.focus();
+    else if (document.activeElement === document.body) (again ?? (connection ? scopeHeading : credentialHeading).current)?.focus();
   }, [phase]);
 
   /** One provider operation at a time. A result that arrives after a change of source or scope is dropped. */
@@ -326,6 +339,12 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     });
   }
 
+  /** Asks for the items again, for what was added at the provider meanwhile. The list and the selection stay until it answers. */
+  function reloadItems() {
+    reloaded.current = true;
+    void run('loading', stale => loadItems({ project, ...(azure && { area }) }, stale));
+  }
+
   function chooseArea(next: string) {
     setArea(next); setItems(undefined); setSelected([]); setFilter('');
     void run('loading', stale => loadItems({ project, area: next }, stale));
@@ -340,11 +359,11 @@ export function ProviderConnection({ provider, language, active, captured, onRea
       if (stale() || result.connectionId !== connectionId) return;
       if (result.snapshot.items.length === 0) { setNotice('lifecycle.connection.empty'); if (!active) onAttention?.(); }
       else {
-        const { paginationLimited, fieldLimited, cardLimit, sizeLimit, excluded } = result;
+        const { paginationLimited, fieldLimited, cardLimit, sizeLimit, excluded, withoutRepo } = result;
         const requested = 'ids' in scope && Array.isArray(scope.ids) ? scope.ids.length : undefined;
         // By the scope that was read: a refresh from the capture may not be of the project chosen here now.
         const title = 'project' in scope ? projects.options.find(option => option.id === scope.project)?.name : undefined;
-        onRead(result.snapshot, { paginationLimited, fieldLimited, cardLimit, sizeLimit, excluded, requested }, account, scope, title);
+        onRead(result.snapshot, { paginationLimited, fieldLimited, cardLimit, sizeLimit, excluded, withoutRepo, requested }, account, scope, title);
       }
     });
   }
@@ -391,6 +410,8 @@ export function ProviderConnection({ provider, language, active, captured, onRea
   const fieldError = (field: string) => invalid === field
     ? <span className="field-error" id={id + '-' + field + '-error'}>{t(language, fieldErrors[field])}</span> : null;
   const described = (field: string, hint?: string) => [invalid === field && id + '-' + field + '-error', hint].filter(Boolean).join(' ') || undefined;
+
+  const reloadList = <button type="button" ref={reloadButton} onClick={reloadItems}><ActionIcon name="reload"/>{t(language, 'lifecycle.connection.reloadItems')}</button>;
 
   return <section className="provider-connection" ref={section}>
     {notice && <div className="with-hint"><p role="alert" className="refusal">{t(language, notice)}</p><LimitHint language={language} message={notice}/></div>}
@@ -493,13 +514,14 @@ export function ProviderConnection({ provider, language, active, captured, onRea
         state={!connection || !scopeDone ? 'todo' : itemsDone ? 'done' : 'current'}>
         {connection && scopeDone && items && <fieldset disabled={busy} className="item-picker">
           {areas?.options.some(option => option.id.startsWith(area + '\\')) && <p className="fine">{t(language, 'lifecycle.connection.areaOnly')}</p>}
-          {listed.length === 0 && extra.length === 0 ? <p role="status">{t(language, 'lifecycle.connection.noItems')}</p> : <>
+          {listed.length === 0 && extra.length === 0 ? <div className="item-picker-bar"><p role="status">{t(language, 'lifecycle.connection.noItems')}</p>{reloadList}</div> : <>
             <div className="item-picker-bar">
               <input type="search" value={filter} onChange={event => setFilter(event.target.value)}
                 aria-label={t(language, 'lifecycle.connection.filterItems')} placeholder={t(language, 'lifecycle.connection.filterItems')}/>
               <button type="button" onClick={() => add(shown.filter(option => !option.disabled).map(option => option.id))}>
                 {t(language, 'lifecycle.connection.selectAll')}</button>
               <button type="button" disabled={!selected.length} onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button>
+              {reloadList}
               <span className="item-count" role="status">{t(language, 'lifecycle.connection.selected', { count: selected.length })}</span>
             </div>
             <ul className="item-list">

@@ -5,7 +5,7 @@ import { CONNECTION_LIMIT, CONNECTION_MINUTES, LIFECYCLE_ITEM_LIMIT } from '../c
 import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
 import { GitHubAccessError, readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
-  azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraFields, jiraItems, jiraProjects,
+  azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraAccount, jiraFields, jiraItems, jiraProjects,
   clip, jiraProjectKeyPattern, presentable,
   type Account, type Discovery,
 } from './lifecycle-discover.js';
@@ -112,6 +112,10 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
     let networkFailed = false;
     // A reader may carry on after one refused request and return what it has. The credential is still no longer good.
     let refused = false;
+    // While connecting: the account answered, so a later refusal is about what the credential may see.
+    let identified = false;
+    // The permissions of a classic GitHub token, which GitHub lists in every answer. Other tokens have no such list.
+    let granted: Set<string> | undefined;
     const guardedFetch: typeof fetch = async (url, init) => {
       // What an earlier request met does not explain how this one ends: a reader may have tolerated it.
       upstreamStatus = undefined;
@@ -131,6 +135,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         && (response.status === 203 || (response.status >= 300 && response.status < 400));
       // GitHub answers a spent GraphQL limit with a 200 and no data. Elsewhere a 200 is an answer, whatever limit it leaves.
       const spent = response.headers.get('x-ratelimit-remaining') === '0' && (!response.ok || input.provider === 'github-projects');
+      const listed = input.provider === 'github-projects' ? response.headers.get('x-oauth-scopes') : null;
+      if (listed !== null) granted = new Set(listed.split(',').map(scope => scope.trim()));
       upstreamStatus = signIn || response.status === 401 ? 401 : spent ? 429 : response.ok ? undefined : response.status;
       // Only GitHub's reader carries on after a refused page. A refused optional request elsewhere (the Jira history
       // of a token without that scope) costs that evidence, not the session.
@@ -142,6 +148,19 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       return response;
     };
     const get = () => transport(credentials(input as Exclude<Credential, { provider: 'github-projects' }>, env), guardedFetch);
+    /**
+     * Azure DevOps and Atlassian refuse a token that lacks a permission just as they refuse an expired one. The account
+     * needs none of the permissions of a project, so its answer tells the two apart. Without that answer the session ends.
+     */
+    const stillAccepted = async () => {
+      if (connecting) return identified;
+      try {
+        if (input.provider === 'azure-devops') await azureAccount(get(), input.tenant);
+        else if (input.provider === 'jira-cloud' && session.jiraBase) await jiraAccount(get(), session.jiraBase);
+        else return false;
+        return true;
+      } catch { return false; }
+    };
     try {
       // The provider's text, whole: it is checked for a reflected credential before any of it is shortened for display.
       let value: object;
@@ -155,11 +174,13 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
           ({ account, projects } = access);
         } else if (input.provider === 'azure-devops') {
           account = await azureAccount(get(), input.tenant);
+          identified = true;
           projects = await azureProjects(get(), input.tenant);
         } else {
           const access = await jiraAccess(input.tenant, input.auth === 'scoped', credentials(input, env), guardedFetch);
           session.jiraBase = access.base;
           account = access.account;
+          identified = true;
           projects = await jiraProjects(access.get, access.base);
         }
         value = { connectionId: id, expiresAt: new Date(session.expiresAt).toISOString(), account: account.name, accountId: account.id, projects };
@@ -206,8 +227,9 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
           return failure(409, 'scope-changed');
         }
         session.projects.set(scope.data.project, snapshot.source.projectId);
-        value = { connectionId: id, snapshot, paginationLimited, ...limits };
+        value = { connectionId: id, snapshot, paginationLimited, ...limits, ...(granted && !granted.has('repo') ? { withoutRepo: true } : {}) };
       }
+      if (refused) refused = !await stillAccepted();
       // A reader may return what it had when its requests were cut off. An answer nobody waited for, or one that ran out
       // of time, is not a capture.
       upstreamStatus = undefined;
@@ -242,20 +264,25 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         upstreamStatus = undefined;
         networkFailed = false;
       }
+      // Asking for the account again changes both.
+      const answered = upstreamStatus;
+      const offline = networkFailed;
+      const denied = (refused || answered === 401) && await stillAccepted();
       const timedOut = deadline.aborted;
       const expired = controller.signal.aborted || session.expiresAt <= Date.now();
-      const rejected = refused || upstreamStatus === 401;
+      const rejected = !denied && (refused || answered === 401);
       if (expired || connecting || rejected) remove(id);
       if (expired) return failure(410, 'session-expired');
-      // The session is gone after a 401, and the answer says so. A 403 on one project leaves it open.
+      // The session is gone with its credential, and the answer says so. A refusal on one project leaves it open.
       if (rejected) return failure(403, 'credential-rejected');
-      if (upstreamStatus === 429) return failure(429, 'provider-rate-limited');
-      if (timedOut || networkFailed || (upstreamStatus !== undefined && upstreamStatus >= 500)) return failure(502, 'provider-unavailable');
-      if (upstreamStatus === 403 || error instanceof GitHubAccessError) return failure(403, 'provider-access-denied');
+      if (answered === 429) return failure(429, 'provider-rate-limited');
+      if (timedOut || offline || (answered !== undefined && answered >= 500)) return failure(502, 'provider-unavailable');
+      if (error instanceof GitHubAccessError && granted && !granted.has('read:project') && !granted.has('project')) return failure(403, 'read-project-missing');
+      if (answered === 401 || answered === 403 || error instanceof GitHubAccessError) return failure(403, 'provider-access-denied');
       // No such organization or site: the name is what a person can correct.
       // With a credential a redirect is a 401 above, so this one answered the Jira site lookup.
-      const redirected = upstreamStatus !== undefined && upstreamStatus < 400;
-      if (connecting && input.provider !== 'github-projects' && (upstreamStatus === 404 || redirected)) return failure(422, 'scope-unverified', 'tenant');
+      const redirected = answered !== undefined && answered < 400;
+      if (connecting && input.provider !== 'github-projects' && (answered === 404 || redirected)) return failure(422, 'scope-unverified', 'tenant');
       // A provider answer that is not the account ends the connection attempt.
       if (connecting) return failure(403, 'account-unverified');
       return failure(422, 'scope-unverified');

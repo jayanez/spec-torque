@@ -127,7 +127,7 @@ export function CaptureItems({ language, items, matches, keys, view, onView, sum
         return <li key={item.id} id={option(item.id)} role="option" aria-selected={item.id === selected}
           className={item.id === active ? 'active' : undefined} onClick={() => { setAt(item.id); if (follow) onSelect(item.id); else onOpen(item.id); }}>
           <strong>{itemTitle(language, item)}</strong>
-          {(details || mark) && <small>{details}{mark && <em>{t(language, mark)}</em>}</small>}
+          {(details || mark) && <small>{details && <span>{details}</span>}{mark && <em>{t(language, mark)}</em>}</small>}
           {found && <small className="found">{found}</small>}
         </li>;
       })}

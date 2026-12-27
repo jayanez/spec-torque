@@ -205,7 +205,8 @@
 .open-only .fine { display: block; margin-inline-start: 1.5rem }
 .item-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block-end: .5rem }
 .item-picker-bar input { flex: 1 1 12rem; inline-size: auto }
-.item-picker-bar button { font-size: .78rem; padding: .4rem .6rem }
+.item-picker-bar button { display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; padding: .4rem .6rem }
+.item-picker-bar p { margin: 0 }
 .item-count { margin-inline-start: auto; font-size: .8rem; font-weight: 650; color: var(--ink) }
 .item-list { list-style: none; margin: 0; padding: 0; max-block-size: 17rem; overflow: auto; border: 1px solid var(--line); border-radius: .45rem; background: white }
 .item-list li + li { border-block-start: 1px solid var(--line) }
@@ -359,7 +360,8 @@
 .capture-list:focus-visible li.active { box-shadow: inset 0 0 0 2px var(--accent) }
 .capture-list strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .8rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere }
 .capture-list small { margin-block-start: .15rem; overflow-wrap: anywhere }
-.capture-list em { font-style: normal; font-weight: 650; color: #7a5210; margin-inline-start: .5rem }
+.capture-list em { font-style: normal; font-weight: 650; color: #7a5210 }
+.capture-list span + em { margin-inline-start: .5rem }
 .capture-list .found { color: #245b6d }
 .source-panel .capture-none { margin: .5rem 0 0; padding: 1rem .7rem; border: 1px dashed #b8c9d2; border-radius: .5rem; color: var(--muted) }
 @media (min-width: 761px) and (min-height: 600px) {

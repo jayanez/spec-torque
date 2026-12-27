@@ -17,7 +17,8 @@ abren Claude Code, Codex, OpenCode o VS Code no las admite.
    nombre o URL pegada, y el tipo de credencial. Pulsa **Conectar**. El Workbench comprueba la credencial
    y muestra la cuenta autenticada y el tiempo restante de la sesión. Si no puede
    conectar, indica si el proveedor rechazó el token, denegó el acceso o no
-   conoce la organización o el sitio.
+   conoce la organización o el sitio. Si a un token classic de GitHub le falta
+   `read:project`, nombra ese permiso.
 3. **Elegir el ámbito.** Elige el proyecto en la lista que ve la credencial.
    Azure muestra después sus rutas de área. Jira muestra sus campos personalizados
    de párrafo y preselecciona el que se llame como los criterios de aceptación.
@@ -27,7 +28,8 @@ abren Claude Code, Codex, OpenCode o VS Code no las admite.
    la elegida no se incluyen: elige esa área para leerlos. Jira lista las 200 primeras
    incidencias del proyecto; solo se pueden elegir las subtareas y las de tipo
    `Story` o `Task`, con esos nombres en inglés. Filtra la lista y marca los
-   elementos que quieras leer, o añade identificadores a mano. Un Project
+   elementos que quieras leer, o añade identificadores a mano. **Recargar lista**
+   la pide de nuevo al proveedor y conserva tu selección. Un Project
    personal de GitHub se lee completo.
 5. Pulsa **Leer y abrir en Analizar**. Consulta el resumen de procedencia o elige
    un elemento para ver sus campos capturados, su revisión y cobertura.
@@ -54,7 +56,8 @@ conexión.
 
 En Jira, los permisos del proyecto y de cada incidencia pueden ser distintos.
 En GitHub, un proyecto visible puede contener tarjetas ocultas y la captura puede
-alcanzar un límite de paginación. Los borradores se leen con su descripción. De
+alcanzar un límite de paginación. Si a un token classic le falta `repo`, el resumen
+lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
 una pull request solo se leen el título y los campos del proyecto. Una captura
 contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos
 que caben e indica cuántos son. El resumen conserva la cobertura incompleta
@@ -64,8 +67,12 @@ revisión para identificar la observación.
 
 El servidor local guarda la credencial en memoria durante un máximo de 30 minutos.
 El navegador vacía el campo del token al enviar el formulario. Si no se puede
-verificar un ámbito o el proveedor deniega el acceso, revisa el alcance y la
-credencial antes de volver a conectar. El Workbench alojado, los hosts integrados
+verificar un ámbito, revísalo y elígelo de nuevo. Cuando Azure o Jira deniega el
+acceso a una petición (403), el mensaje nombra los permisos y la conexión sigue
+abierta. Cualquier otro rechazo es igual que el de un token caducado, así que el
+Workbench vuelve a pedir tu cuenta. Si la cuenta responde, al token solo le falta un
+permiso o el acceso a ese proyecto, y la conexión también sigue abierta. Si no
+responde, la conexión termina y se conservan tus elecciones. El Workbench alojado, los hosts integrados
 y MCP quedan fuera de esta ruta de lectura.
 
 Para inspeccionar una captura sin conexión, elige **Inspeccionar un snapshot de

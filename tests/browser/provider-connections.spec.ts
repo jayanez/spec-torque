@@ -1064,7 +1064,7 @@ for (const refused of ['items', 'read'] as const) {
       await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
       await read.click();
     }
-    await expect(page.getByRole('alert')).toHaveText('The provider refused this request. Check the permissions of the token for this project.');
+    await expect(page.getByRole('alert')).toContainText('The token needs Work Items (Read) and Project and Team (Read)');
     await expect(page.getByText('Connected as fixture-viewer')).toBeVisible();
     await expect(source(page, 'azure-devops').locator('.source-badge')).toHaveText('Connected');
     await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Lab');
@@ -1720,6 +1720,7 @@ for (const [provider, reason, en, es] of [
   ['azure-devops', 'credential-rejected', 'has the minimum permissions', 'tiene los permisos mínimos'],
   ['github-projects', 'credential-rejected', 'The provider rejected the token.', 'El proveedor rechazó el token.'],
   ['jira-cloud', 'provider-access-denied', 'The provider denied access.', 'El proveedor denegó el acceso.'],
+  ['github-projects', 'read-project-missing', 'does not have the read:project permission', 'le falta el permiso read:project'],
   ['jira-cloud', 'account-unverified', 'the provider did not give the expected answer', 'el proveedor no dio la respuesta esperada'],
 ] as const) {
   test(`${provider} says why it did not connect after ${reason}`, async ({ page, workspace: { url } }) => {
@@ -2087,6 +2088,86 @@ test('a session that ends while another tab is open keeps the choices and says s
   await expect(status).toContainText('The session ended.');
 });
 
+
+test('reloading the list brings the new items and keeps the selection, the filter and the focus', async ({ page, workspace: { url } }) => {
+  let listed = items['jira-cloud'];
+  const { paths } = await lifecycle(page, 'jira-cloud', ({ body }, count) => body.kind !== 'items' ? undefined
+    : count === 4 ? failure(403, 'provider-access-denied') : { json: list(listed) });
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  const rows = page.locator('.item-list li');
+  const filter = page.getByRole('searchbox', { name: 'Filter items' });
+  await filter.fill('booking');
+  await expect(rows).toHaveCount(2);
+  const before = await rows.count();
+  const enabled = page.locator('.item-list input:enabled').first();
+  await enabled.check();
+  listed = [...listed, { id: 'LAB-99', name: 'Booking added meanwhile', detail: 'LAB-99 · Story · To Do' }];
+  const reload = page.getByRole('button', { name: 'Reload list' });
+  await reload.focus();
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(before + 1);
+  await expect(page.locator('.item-count')).toHaveText('1 selected');
+  await expect(enabled).toBeChecked();
+  await expect(filter).toHaveValue('booking');
+  await expect(reload).toBeFocused();
+  expect(paths().filter(path => path === 'discover:items')).toHaveLength(2);
+  // A refusal says so and leaves the list as it was.
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('A token with scopes needs read:jira-work');
+  await expect(rows).toHaveCount(before + 1);
+});
+
+test('a reload that was left behind does not take the focus of a later read', async ({ page, workspace: { url } }) => {
+  const held = () => { let release!: () => void; const answer = new Promise<void>(resolve => { release = resolve; }); return { answer, release }; };
+  const [listing, reading] = [held(), held()];
+  let listings = 0;
+  await lifecycle(page, 'jira-cloud', async ({ path, body }) => {
+    if (body.kind === 'items' && ++listings === 2) await listing.answer;
+    if (path !== 'read') return undefined;
+    await reading.answer;
+    return failure(403, 'provider-access-denied');
+  });
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+  await page.getByRole('button', { name: 'Reload list' }).click();
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  // WebKit takes the focus from a disabled button a moment later. An answer before that leaves it on the button.
+  await page.waitForFunction(() => document.activeElement === document.body);
+  reading.release();
+  await expect(page.getByRole('alert')).toContainText('A token with scopes needs read:jira-work');
+  await expect(page.getByRole('heading', { name: 'Choose the scope' })).toBeFocused();
+  // The list that was held is answered before the page closes.
+  const answered = page.waitForResponse(response => response.url().endsWith('/discover'));
+  listing.release();
+  await answered;
+});
+
+test('an empty list can be reloaded', async ({ page, workspace: { url } }) => {
+  let asked = 0;
+  await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' && !asked++ ? { json: list([]) } : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await expect(page.getByText('No stories or tasks in this scope.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reload list' }).click();
+  await expect(page.locator('.item-list')).toBeVisible();
+});
+
+test('a card without access lines up with its title and names the missing permission', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects', ({ path }) => path === 'read' ? { json: { connectionId, snapshot: manyCards(50), paginationLimited: false, withoutRepo: true } } : undefined);
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  await showSummary(page);
+  await expect(page.locator('.reading-gaps').first()).toContainText('1 card without access (token without repo)');
+  await showList(page);
+  const row = page.locator('.capture-list li').filter({ hasText: 'Card without access' });
+  const left = (selector: string) => row.locator(selector).evaluate(node => node.getBoundingClientRect().left);
+  expect(Math.abs(await left('em') - await left('strong'))).toBeLessThan(1);
+});
 
 test('items can be read by ID when their list does not load', async ({ page, workspace: { url } }) => {
   const { last } = await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? failure(403, 'provider-access-denied') : undefined);
