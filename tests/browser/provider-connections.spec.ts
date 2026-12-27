@@ -1291,6 +1291,26 @@ test('the source card describes the local repository and reloads it', async ({ p
   await noOverflow(page);
 });
 
+test('the explanation of a capture stays on the line of its count, whatever the width', async ({ page, workspace: { url } }) => {
+  await lifecycle(page, 'github-projects');
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  const fact = captureCard(page).getByRole('listitem').nth(1);
+  // From a card where the text wraps to one where all of it fits.
+  for (const width of ['150px', '190px', '214px', '218px', '222px', '280px']) {
+    await captureCard(page).evaluate((card, size) => { (card as HTMLElement).style.inlineSize = size; }, width);
+    const [first, control, inside] = await fact.evaluate(item => {
+      const line = document.createRange();
+      line.selectNodeContents(item.querySelector('.with-hint > span')!);
+      const text = line.getClientRects()[0], trigger = item.querySelector('.hint-trigger')!.getBoundingClientRect();
+      return [text.top + text.height / 2, trigger.top + trigger.height / 2,
+        trigger.right <= item.closest('.source-card')!.getBoundingClientRect().right] as const;
+    });
+    expect(Math.abs(first - control), width).toBeLessThanOrEqual(2);
+    expect(inside, width).toBe(true);
+  }
+});
+
 test('the source card of a capture shows scope, coverage and session, and refreshes without another connection', async ({ page, workspace: { url } }) => {
   await page.clock.install();
   const { paths, snapshot } = await lifecycle(page, 'github-projects', ({ path }, count) => {
