@@ -67,11 +67,12 @@ revisión para identificar la observación.
 
 El servidor local guarda la credencial en memoria durante un máximo de 30 minutos.
 El navegador vacía el campo del token al enviar el formulario. Si no se puede
-verificar un ámbito, revísalo y elígelo de nuevo. Cuando Azure o Jira rechaza una
-petición, el Workbench vuelve a pedir tu cuenta. Si la cuenta responde, al token
-solo le falta un permiso o el acceso a ese proyecto: el mensaje nombra los permisos
-y la conexión sigue abierta. Si no responde, la conexión termina y se conservan tus
-elecciones. El Workbench alojado, los hosts integrados
+verificar un ámbito, revísalo y elígelo de nuevo. Cuando Azure o Jira deniega el
+acceso a una petición (403), el mensaje nombra los permisos y la conexión sigue
+abierta. Cualquier otro rechazo es igual que el de un token caducado, así que el
+Workbench vuelve a pedir tu cuenta. Si la cuenta responde, al token solo le falta un
+permiso o el acceso a ese proyecto, y la conexión también sigue abierta. Si no
+responde, la conexión termina y se conservan tus elecciones. El Workbench alojado, los hosts integrados
 y MCP quedan fuera de esta ruta de lectura.
 
 Para inspeccionar una captura sin conexión, elige **Inspeccionar un snapshot de

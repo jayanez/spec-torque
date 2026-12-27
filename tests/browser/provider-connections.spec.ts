@@ -2096,22 +2096,49 @@ test('reloading the list brings the new items and keeps the selection, the filte
   await openProvider(page, url, 'jira-cloud');
   await authenticate(page, 'jira-cloud');
   const rows = page.locator('.item-list li');
+  const filter = page.getByRole('searchbox', { name: 'Filter items' });
+  await filter.fill('booking');
+  await expect(rows).toHaveCount(2);
   const before = await rows.count();
   const enabled = page.locator('.item-list input:enabled').first();
   await enabled.check();
-  listed = [...listed, { id: 'LAB-99', name: 'Added meanwhile', detail: 'LAB-99 · Story · To Do' }];
+  listed = [...listed, { id: 'LAB-99', name: 'Booking added meanwhile', detail: 'LAB-99 · Story · To Do' }];
   const reload = page.getByRole('button', { name: 'Reload list' });
   await reload.focus();
   await page.keyboard.press('Enter');
   await expect(rows).toHaveCount(before + 1);
   await expect(page.locator('.item-count')).toHaveText('1 selected');
   await expect(enabled).toBeChecked();
+  await expect(filter).toHaveValue('booking');
   await expect(reload).toBeFocused();
   expect(paths().filter(path => path === 'discover:items')).toHaveLength(2);
   // A refusal says so and leaves the list as it was.
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toContainText('A token with scopes needs read:jira-work');
   await expect(rows).toHaveCount(before + 1);
+});
+
+test('a reload that was left behind does not take the focus of a later read', async ({ page, workspace: { url } }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let listings = 0;
+  await lifecycle(page, 'jira-cloud', async ({ path, body }) => {
+    if (body.kind === 'items' && ++listings === 2) await gate;
+    return path === 'read' ? failure(403, 'provider-access-denied') : undefined;
+  });
+  await openProvider(page, url, 'jira-cloud');
+  await authenticate(page, 'jira-cloud');
+  await page.getByRole('checkbox', { name: 'Hold a booking' }).check();
+  await page.getByRole('button', { name: 'Reload list' }).click();
+  await page.getByRole('button', { name: 'Build a spec', exact: true }).click();
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.getByRole('alert')).toContainText('A token with scopes needs read:jira-work');
+  await expect(page.getByRole('heading', { name: 'Choose the scope' })).toBeFocused();
+  // The list that was held is answered before the page closes.
+  const answered = page.waitForResponse(response => response.url().endsWith('/discover'));
+  release();
+  await answered;
 });
 
 test('an empty list can be reloaded', async ({ page, workspace: { url } }) => {
@@ -2130,7 +2157,7 @@ test('a card without access lines up with its title and names the missing permis
   await openProvider(page, url, 'github-projects');
   await readGitHub(page);
   await showSummary(page);
-  await expect(page.locator('.reading-gaps').first()).toContainText('1 card without access: the token does not have repo');
+  await expect(page.locator('.reading-gaps').first()).toContainText('1 card without access (token without repo)');
   await showList(page);
   const row = page.locator('.capture-list li').filter({ hasText: 'Card without access' });
   const left = (selector: string) => row.locator(selector).evaluate(node => node.getBoundingClientRect().left);

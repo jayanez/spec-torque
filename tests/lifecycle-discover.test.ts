@@ -604,6 +604,27 @@ test('a refusal ends the connection when the account cannot be confirmed', async
   }
 });
 
+test('a connection stays busy, and can be ended, while its account is asked for again', async t => {
+  for (const end of [false, true]) {
+    const { run, connect, routes } = harness(t, { ...azureRoutes, [areasUrl]: () => new Response(null, { status: 401 }) });
+    const connectionId = await connect(credentials.azure);
+    const areas = () => run('discover', { connectionId, kind: 'areas', project: 'Lab' });
+    const account = routes[azureAccountUrl];
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let markAsked!: () => void;
+    const asked = new Promise<void>(resolve => { markAsked = resolve; });
+    routes[azureAccountUrl] = async () => { markAsked(); await gate; return account as object; };
+    const pending = areas();
+    await asked;
+    assert.deepEqual(await areas(), refused(409, 'read-in-progress'));
+    if (end) await run('disconnect', { connectionId });
+    release();
+    assert.deepEqual(await pending, end ? refused(410, 'session-expired') : refused(403, 'provider-access-denied'));
+    assert.deepEqual(await areas(), end ? refused(410, 'session-expired') : refused(403, 'provider-access-denied'));
+  }
+});
+
 test('connecting tells a token without access to projects from one that is refused', async t => {
   const denied = () => new Response(null, { status: 401 });
   for (const [credential, routes, account, projects] of [

@@ -185,6 +185,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     // A token typed and not sent does not wait in a form that nobody sees.
     if (tokenInput.current) tokenInput.current.value = '';
     revision.current++;
+    reloaded.current = false;
     setPhase(undefined);
     setNotice(undefined);
   }, [active]);

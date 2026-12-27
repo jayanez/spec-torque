@@ -65,10 +65,12 @@ Use the captured origin, scope, timestamp and revision to identify each observat
 
 Credentials go to the local server and expire after 30 minutes. The browser
 clears the token field after submission. If a scope cannot be verified, check it
-and choose it again. When Azure or Jira refuses a request, the Workbench asks for
-your account again. If the account answers, the token only lacks a permission or
-access to that project: the message names the permissions and the connection stays
-open. If it does not answer, the connection ends and your choices are kept.
+and choose it again. When Azure or Jira denies access to a request (403), the
+message names the permissions and the connection stays open. Any other refusal
+looks the same as an expired token, so the Workbench asks for your account again.
+If the account answers, the token only lacks a permission or access to that
+project, and the connection stays open too. If it does not answer, the connection
+ends and your choices are kept.
 This interface reads provider data. The hosted and embedded Workbenches and
 MCP do not accept these provider credentials.
 
