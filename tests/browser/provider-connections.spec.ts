@@ -1309,6 +1309,8 @@ test('the explanation of a capture stays on the line of its count, whatever the 
     expect(Math.abs(first - control), width).toBeLessThanOrEqual(2);
     expect(inside, width).toBe(true);
   }
+  // On one line, the control does not make the fact taller than its text.
+  expect((await fact.boundingBox())!.height).toBeLessThanOrEqual(18);
 });
 
 test('the source card of a capture shows scope, coverage and session, and refreshes without another connection', async ({ page, workspace: { url } }) => {

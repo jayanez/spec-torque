@@ -102,7 +102,7 @@ test('Jira keeps ADF and stable IDs, including an issue whose key changed', asyn
 
 test('Jira reads stories and tasks by their English or Spanish type name, and no other type', async () => {
   const types = [['Story', false], ['Historia', false], ['Historia de usuario', false], ['Task', false], ['Tarea', false],
-    ['Subtarea', true], ['Error', false], ['Epic', false]] as const;
+    ['Subtarea', true], ['Error', false], ['Epic', false], ['Historia', true]] as const;
   const fetcher: typeof fetch = async input => {
     const { pathname } = new URL(String(input));
     if (pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
@@ -116,7 +116,7 @@ test('Jira reads stories and tasks by their English or Spanish type name, and no
   const capture = await readLifecycleProvider({ ...jira, ids: types.map((_, index) => 'LAB-' + (index + 1)) },
     { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
   assert.deepEqual(capture.items.map(item => [item.key, item.kind]), [['LAB-1', 'requirement'], ['LAB-2', 'requirement'],
-    ['LAB-3', 'requirement'], ['LAB-4', 'task'], ['LAB-5', 'task'], ['LAB-6', 'task']]);
+    ['LAB-3', 'requirement'], ['LAB-4', 'task'], ['LAB-5', 'task'], ['LAB-6', 'task'], ['LAB-9', 'task']]);
   assert.equal(capture.coverage, 'partial');
 });
 

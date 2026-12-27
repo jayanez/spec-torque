@@ -42,7 +42,7 @@ export type LifecycleReadRequest = CommonRead & (
 
 type Field = LifecycleItemV1['fields'][number];
 
-/** The API returns a type under the name its project gives it, with nothing that tells a story from a task or a bug. */
+/** An issue names its type as the project does, so the name can be in Spanish. Its other type fields do not tell a story from a task. */
 const jiraKinds = new Map<string, LifecycleItemV1['kind']>([
   ['Story', 'requirement'], ['Historia', 'requirement'], ['Historia de usuario', 'requirement'],
   ['Task', 'task'], ['Tarea', 'task'],
