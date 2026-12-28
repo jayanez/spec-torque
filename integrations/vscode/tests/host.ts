@@ -88,6 +88,9 @@ export async function run() {
     // The workbench loads the workspace it was started for on connect; no click is needed.
     assert.equal(new URL(frame.url()).searchParams.get('lang'), language, 'The workbench opens in the editor language.');
     assert.equal(await frame.locator('html').getAttribute('lang'), language);
+    // VS Code pads the body of a webview; the workbench must still fit the panel instead of being cut at its right edge.
+    const edges = await (await frame.frameElement()).evaluate(node => { const { left, right } = (node as Element).getBoundingClientRect(); return { left, right, width: node.ownerDocument!.documentElement.clientWidth }; });
+    assert.deepEqual([edges.left, edges.right], [0, edges.width], 'The workbench fills the panel from edge to edge.');
     const finding = frame.getByRole('button').filter({ hasText: words.finding });
     await finding.click();
     await vscode.commands.executeCommand('notifications.clearAll');
