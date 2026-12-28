@@ -282,7 +282,7 @@ ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `n
 
 The shared workbench opens in an editor tab, with findings that jump to source. The capture is the end of the automated extension-host walkthrough, after a reviewed change was applied. [Install for VS Code](docs/integrations.md#vs-code-workbench)
 
-[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/panels/vscode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/panels/vscode.png)
+[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)
 
 </details>
 
