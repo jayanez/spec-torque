@@ -3,30 +3,29 @@
 [Guía en español](lifecycle-sync.es.md)
 
 This journey exercises selected acceptance-criteria fields in a disposable Azure
-DevOps or Jira Cloud project. It uses an explicitly installed development package.
-Record its commit, archive checksum, product version and operator alias before
-starting. The full release qualification belongs to #308.
+DevOps or Jira Cloud project. The commands are in SpecTorque 0.6.0 and later. Record
+the archive checksum, product version and operator alias before starting.
 
-## Install the reviewed candidate
+## Install an exact version
 
-Obtain the development archive and its expected SHA-256 from the candidate's
-qualification record. Check the digest before installing. Use Node.js 22.20 or
-newer and a private directory outside the source checkout. Published 0.5.5 does
-not include these development commands. Offline installation also requires every
-transitive dependency to be present in npm's local cache. Prepare that cache
-beforehand, or explicitly allow public-registry access by omitting `--offline`
-from the install command. The archive alone is insufficient on an empty cache.
+Download `spectorque-<version>.tgz` and `SHA256SUMS` from the
+[GitHub release](https://github.com/jayanez/spec-torque/releases) and check the
+digest before installing. Use Node.js 22.20 or newer and a private directory outside
+any source checkout. Offline installation also requires every transitive dependency
+to be present in npm's local cache. Prepare that cache beforehand, or explicitly
+allow public-registry access by omitting `--offline` from the install command. The
+archive alone is insufficient on an empty cache.
 ```sh
 umask 077
-candidate_archive=/absolute/path/to/reviewed/reviewed-candidate.tgz
-shasum -a 256 "$candidate_archive"
-npm install --prefix ./candidate --offline --ignore-scripts "$candidate_archive"
-export PATH="$PWD/candidate/node_modules/.bin:$PATH"
+archive=/absolute/path/to/spectorque-<version>.tgz
+shasum -a 256 "$archive"
+npm install --prefix ./spectorque-lab --offline --ignore-scripts "$archive"
+export PATH="$PWD/spectorque-lab/node_modules/.bin:$PATH"
 spectorque --help
 ```
 
 Keep this directory for the entire round trip: workspace identity is part of the
-approval. Do not mix captures or receipts from different candidate commits.
+approval. Do not mix captures or receipts from different versions.
 
 ## Select the connection
 

@@ -3,30 +3,30 @@
 [English guide](lifecycle-sync.md)
 
 Este recorrido ejercita campos de criterios de aceptación seleccionados en un
-laboratorio de Azure DevOps o Jira Cloud. Usa un paquete de desarrollo instalado.
-Registra el commit, checksum del archivo, versión del producto y alias del
-operador antes de empezar. La cualificación completa pertenece a #308.
+laboratorio de Azure DevOps o Jira Cloud. Los comandos están en SpecTorque 0.6.0 y
+posteriores. Registra el checksum del archivo, la versión del producto y el alias del
+operador antes de empezar.
 
-## Instalar el candidato revisado
+## Instalar una versión exacta
 
-Obtén el archivo de desarrollo y su SHA-256 esperado del registro de
-cualificación del candidato. Comprueba el digest antes de instalar. Usa Node.js
-22.20 o posterior y un directorio privado fuera del checkout. La versión 0.5.5
-publicada no incluye estos comandos de desarrollo. La instalación offline también
+Descarga `spectorque-<versión>.tgz` y `SHA256SUMS` de la
+[release de GitHub](https://github.com/jayanez/spec-torque/releases) y comprueba el
+digest antes de instalar. Usa Node.js 22.20 o posterior y un directorio privado fuera
+de cualquier checkout. La instalación offline también
 necesita todas las dependencias transitivas en la caché local de npm. Prepara esa
 caché antes o permite explícitamente acceso al registro público quitando
 `--offline` de la instalación. El archivo por sí solo no basta con una caché vacía.
 ```sh
 umask 077
-candidate_archive=/absolute/path/to/reviewed/reviewed-candidate.tgz
-shasum -a 256 "$candidate_archive"
-npm install --prefix ./candidate --offline --ignore-scripts "$candidate_archive"
-export PATH="$PWD/candidate/node_modules/.bin:$PATH"
+archive=/ruta/absoluta/a/spectorque-<versión>.tgz
+shasum -a 256 "$archive"
+npm install --prefix ./spectorque-lab --offline --ignore-scripts "$archive"
+export PATH="$PWD/spectorque-lab/node_modules/.bin:$PATH"
 spectorque --help
 ```
 
 Conserva este directorio durante todo el ensayo: la identidad del workspace forma
-parte de la aprobación. Usa capturas y recibos del mismo commit del candidato.
+parte de la aprobación. No mezcles capturas ni recibos de versiones distintas.
 
 ## Seleccionar la conexión
 

@@ -2,10 +2,10 @@
 
 [English guide](lifecycle-demo.md)
 
-Para las conexiones directas de solo lectura del Workbench independiente 0.6.0, consulta la [guía del candidato](workbench-providers.es.md).
+Para las conexiones directas de solo lectura del Workbench independiente (0.6.0 o posterior), consulta la [guía de proveedores](workbench-providers.es.md).
 
-Usa Node.js 22.20 o posterior y la CLI de desarrollo instalada del mismo
-candidato que las fixtures. Desde la raíz del repositorio o del paquete de la
+Usa Node.js 22.20 o posterior y una CLI instalada de la misma versión que las
+fixtures (0.6.0 o posterior). Desde la raíz del repositorio o del paquete de la
 CLI descomprimido, ejecuta la demostración con la ruta absoluta de la CLI.
 
 ```sh

@@ -86,9 +86,15 @@ prepare → candidate → qualify → approve → publish → verify → follow-
   git switch develop
   git merge --ff-only origin/develop
   npm ci --ignore-scripts
-  npm run release:prepare -- <version>
+  npm run release:prepare -- <version> --no-push
+  # Point the install documentation at <version> (see below), then:
+  npx tsx --test tests/docs.test.ts
+  git commit --amend --no-edit -a
+  npm run release:prepare -- <version> --resume
   npm run release:status -- <version>
   ```
+
+  Dating the CHANGELOG makes `<version>` the released version, so on that branch `tests/docs.test.ts` requires the install documentation to name it: README, [releases](releases.md), the [Spanish guide](es.md) and the first line of [compatibility](compatibility.md). They cannot change on `develop` before the cut, where the same test requires the published version. Without this step the candidate fails `npm run check`. If the freeze date passed with `--date` is not today, pass it to `--resume` too.
 
   Do not run `release:readiness` on `develop` as a gate: before the cut its `changelog-dated` and `released-catalogs` errors are expected, and `candidate-wording` until the texts are reworded. `release:prepare` runs it on the release branch and stops before committing if any error remains.
 - **Automated.** `release:prepare` creates the branch, version, CHANGELOG date, tracking issue and pull request into `main`.
