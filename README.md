@@ -221,32 +221,30 @@ Find the host integration guides and copy the local MCP configuration for your p
 
 ## Native panels
 
-Each integration brings the same engine into the host you already use. `npm run docs:capture` regenerates the workbench, Codex viewer, Claude Code, OpenCode, Pi and VS Code captures from the bundled booking draft in real hosts with isolated profiles and no model calls; the desktop captures are recorded in [docs/assets](docs/assets/README.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
+Each integration brings the same engine into the host you already use. `npm run docs:capture` regenerates the workbench, Codex viewer, Claude Code, OpenCode, Pi and VS Code captures from the bundled booking draft in real hosts with isolated profiles and no model calls; the Codex Desktop and ThinkRail captures are taken in the installed apps, and [docs/assets](docs/assets/README.md) lists the source of every image. Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
 <details open>
 <summary><strong>Claude Code (CLI)</strong> · <code>/spectorque</code> pane</summary>
 
 Read dimension scores and the current finding beside the conversation, step through findings, propose a replacement, refresh the analysis or open the common workbench. The pane calls no model. [Install for Claude Code](docs/integrations.md#claude-code)
 
-[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/claude.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/claude.png)
+[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/claude.png)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/claude.png)
 
 </details>
 
 <details>
 <summary><strong>Claude Code Desktop</strong> · <code>/spectorque</code> pane</summary>
 
-Install the plugin from the marketplace, start a session in the Code tab, then run `/spectorque` to view dimension scores and findings in the native pane. Starting the session takes a model turn. The pane runs its analysis locally. [Install for Claude Desktop](docs/integrations.md#claude-code) · capture from the 0.2.0 qualification
-
-[![SpecTorque pane in Claude Code Desktop showing dimension scores and the first of five findings](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/claude-desktop.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/claude-desktop.png)
+Install the plugin from the marketplace, start a session in the Code tab, then run `/spectorque` to view dimension scores and findings in the native pane. Starting the session takes a model turn. The pane runs its analysis locally. [Install for Claude Desktop](docs/integrations.md#claude-code)
 
 </details>
 
 <details>
 <summary><strong>Codex</strong> · inline viewer</summary>
 
-Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/codex-desktop.jpg)
+Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](https://raw.githubusercontent.com/jayanez/spec-torque/17dfc82d391ace1b5834f3e712807fa56d677c7a/docs/assets/panels/codex-desktop.jpg)
 
-[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/codex.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/codex.png)
+[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/codex.png)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/codex.png)
 
 </details>
 
@@ -255,7 +253,7 @@ Use `$spec-setup` to bind a trusted worktree, then open a new local chat and inv
 
 Press **s** for scope, **e** for the exact source line, **r** for reviewed changes and **w** for the local workbench URL. [Install for OpenCode](docs/integrations.md#opencode)
 
-[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/opencode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/opencode.png)
+[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/opencode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/opencode.png)
 
 </details>
 
@@ -264,7 +262,7 @@ Press **s** for scope, **e** for the exact source line, **r** for reviewed chang
 
 The widget shows the scope and dimension scores; pick a finding to open its exact evidence, then review the before and after wording. Headless runs print the same report without a model turn. [Install for Pi](docs/integrations.md#pi)
 
-[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/panels/pi.png)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/panels/pi.png)
+[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/pi.png)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/pi.png)
 
 </details>
 
@@ -273,7 +271,7 @@ The widget shows the scope and dimension scores; pick a finding to open its exac
 
 ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `npm:pi-spectorque`, a git URL or a folder. Its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. `/spectorque` runs as a project extension command without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
 
-[![SpecTorque finding picker and summary in ThinkRail running Pi](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/thinkrail.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/thinkrail.jpg)
+[![SpecTorque finding picker and summary in ThinkRail running Pi, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)
 
 </details>
 

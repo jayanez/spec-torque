@@ -10,7 +10,7 @@ Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the 
 
 **Español:** La conexión con Azure Boards, Jira Cloud o GitHub Projects solo está disponible en el Workbench independiente (`npx -y spectorque@latest serve --root .`), no en el que abre este plugin.
 
-![SpecTorque inline viewer in Codex Desktop, from the 0.2.0 qualification capture](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/codex-desktop.jpg)
+![SpecTorque inline viewer in Codex Desktop, with the dimension scores and the first of five findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/17dfc82d391ace1b5834f3e712807fa56d677c7a/docs/assets/panels/codex-desktop.jpg)
 
 ## Install and bind a worktree
 

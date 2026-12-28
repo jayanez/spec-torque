@@ -10,7 +10,7 @@ Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the 
 
 **Español:** La conexión con Azure Boards, Jira Cloud o GitHub Projects solo está disponible en el Workbench independiente (`npx -y spectorque@latest serve --root .`), no en el que abre este plugin.
 
-![SpecTorque panel in OpenCode's terminal UI, showing the summary and findings, captured from the 0.5.0 package in OpenCode 2.1.4](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/panels/opencode.png)
+![SpecTorque panel in OpenCode's terminal UI, showing the summary and findings, captured from the 0.6.0 package in OpenCode 2.1.4](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/opencode.png)
 
 ## Install
 

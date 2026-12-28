@@ -102,12 +102,17 @@ test('README shows every workbench page, and the site states the version its cap
   const tabs = [.../<nav className="main-tabs"[^>]*>\{\(\[(.*?)\] as const\)/su.exec(app)?.[1].matchAll(/\['\w+', '([\w.]+)'\]/gu) ?? []].map(m => flat(labels, m[1]));
   assert.ok(tabs.length >= 5 && tabs.every(Boolean), 'workbench pages read from App.tsx');
   for (const tab of tabs) assert.ok(readme.includes(`<summary><strong>${tab}</strong></summary>`), `README shows ${tab}`);
-  const shown = /`workbench\/analyze\.jpg`[^\n]*\| (\d+\.\d+\.\d+)/u.exec(readFileSync('docs/assets/README.md', 'utf8'))?.[1];
-  const stated = [...readFileSync('site/copy.ts', 'utf8').matchAll(/(?:Workbench screenshots show version|banco de trabajo muestran la versión) (\d+\.\d+\.\d+)/gu)].map(m => m[1]);
-  assert.deepEqual(stated, [shown, shown]);
-  const exceptions = [...readFileSync('site/copy.ts', 'utf8').matchAll(/(?:except Sources, from|salvo la de Fuentes, de la) (\d+\.\d+\.\d+)/gu)].map(m => m[1]);
-  const sources = /`workbench\/sources\.jpg`[^\n]*\| (\d+\.\d+\.\d+)/u.exec(readFileSync('docs/assets/README.md', 'utf8'))?.[1];
-  assert.deepEqual(exceptions, sources === shown ? [] : [sources, sources], 'the exception goes once every capture shows the same version');
+  const copy = readFileSync('site/copy.ts', 'utf8');
+  const stated = [...copy.matchAll(/(?:The screenshots show version|Las capturas muestran la versión) (\d+\.\d+\.\d+)/gu)].map(m => m[1]);
+  assert.equal(stated.length, 2, 'the site states the version in both languages');
+  const rows = readFileSync('docs/assets/README.md', 'utf8').split(/\r?\n/u).filter(l => l.startsWith('| `'));
+  const shots = [...copy.matchAll(/\{ image: '(\w+)\/([\w.-]+)'/gu)];
+  assert.ok(shots.length >= 11, 'gallery screenshots read from copy.ts');
+  for (const [, folder, file] of shots) {
+    const row = rows.find(l => l.startsWith('| `' + folder + '/') && l.split(' | ')[0].includes(file + '`'));
+    const shown = /^(\d+\.\d+\.\d+)/u.exec(row?.split(' | ').at(-1) ?? '')?.[1];
+    assert.deepEqual(stated, [shown, shown], `${folder}/${file} shows the stated version`);
+  }
 });
 
 test('documented --min examples can pass: they are at or below the reachable maximum (#125)', () => {
