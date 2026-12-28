@@ -2,7 +2,7 @@
 //
 //   npm run package:integrations && npm run pack:hosts
 //   npm run docs:capture -- [--tools <dir>] [--only workbench,sources,difference,planning,codex,claude,opencode,pi,vscode]
-//   npm run docs:capture -- --only workbench-video,pi-video   (listing videos; they also need ffmpeg)
+//   npm run docs:capture -- --only workbench-video,pi-video   (listing videos and the two booking stills; they also need ffmpeg)
 //   npm run docs:capture -- --only demo                       (hosted MCP demo video: real calls to mcp.spectorque.dev)
 //   npm run docs:capture -- --only difference                 (README "See the difference": draft and refined scores)
 //
@@ -349,7 +349,7 @@ async function pi() {
   } finally { ui.kill(); }
 }
 
-// ---------- Workbench listing video: review a finding, reject the change, then the planning reports ----------
+// ---------- Workbench listing video and its two stills: review a finding, reject the change, then the planning reports ----------
 // Recorded in Chromium at 1440 × 900 with real pauses. Part one follows the listing kit transcript on the
 // booking draft; part two opens the synthetic Spec Kit project on its status and roadmap.
 async function workbenchVideo() {
@@ -369,12 +369,15 @@ async function workbenchVideo() {
     }
     return page.video().path();
   };
+  const still = async (page, name) => { const path = `docs/assets/listing/${name}.png`; await page.screenshot({ path }); done.push(path); };
   const booking = await fixture('workbench-video');
   const before = await readFile(join(booking, 'specs/booking/spec.md'));
   const review = await record(booking, async page => {
     await page.getByText('Unbounded wording: “fast”.').first().waitFor();
     await delay(2500);
     await page.getByText('Unbounded wording: “fast”.').first().click();
+    await delay(400);
+    await still(page, 'booking-evidence');
     const proposed = page.getByRole('textbox', { name: /^Proposed replacement/ });
     await proposed.scrollIntoViewIfNeeded();
     await delay(2500);
@@ -384,7 +387,9 @@ async function workbenchVideo() {
     await page.getByRole('button', { name: 'Review difference', exact: true }).click();
     const reject = page.getByRole('button', { name: 'Reject', exact: true });
     await reject.scrollIntoViewIfNeeded();
-    await delay(4000);
+    await delay(400);
+    await still(page, 'booking-difference');
+    await delay(3600);
     await reject.click();
     await delay(2500);
   });
@@ -396,10 +401,12 @@ async function workbenchVideo() {
     await tab.waitFor();
     await delay(1500);
     await tab.click();
-    await page.evaluate(() => document.querySelector('.work-tabs').scrollIntoView({ behavior: 'smooth' }));
-    await delay(2000);
+    await delay(1500);
     await page.getByRole('button', { name: 'Status', exact: true }).click();
-    await delay(5000);
+    // The report makes the page tall enough to bring the review tabs to the top.
+    await page.getByText('Next step:').first().waitFor();
+    await page.evaluate(() => document.querySelector('.work-tabs').scrollIntoView({ behavior: 'smooth' }));
+    await delay(5500);
     await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
     await page.getByText('Order from declared dependencies').waitFor();
     await delay(5000);
