@@ -177,9 +177,9 @@ Choose what the workbench reads: the local repository, a project folder, files, 
 <details>
 <summary><strong>Provider evidence</strong></summary>
 
-Read the captured items with their original fields, revision and coverage. A capture that is incomplete says so. This view shows evidence; it does not score provider items or write to the provider.
+Read each captured item with its original fields and whether each was read. An incomplete capture says so, and **Evidence as text** gives the revision. This view shows evidence; it does not score provider items or write to the provider.
 
-[![Captured work items with the fields, revision and coverage of the selected one](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/evidence.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/evidence.jpg)
+[![Captured work items in a list, with the fields of the selected one and whether each was read](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/evidence.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/evidence.jpg)
 
 </details>
 
