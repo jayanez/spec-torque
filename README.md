@@ -237,7 +237,7 @@ Read dimension scores and the current finding beside the conversation, step thro
 
 Install the plugin from the marketplace, start a session in the Code tab, then run `/spectorque` to view dimension scores and findings in the native pane. Starting the session takes a model turn. The pane runs its analysis locally. [Install for Claude Desktop](docs/integrations.md#claude-code)
 
-[![SpecTorque pane in Claude Code Desktop showing dimension scores and the first of five findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/claude-desktop.png)](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/claude-desktop.png)
+[![SpecTorque pane in Claude Code Desktop showing dimension scores and the first of five findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/39070151b1a18c2dbc0b8e4f51d0055d586c96b0/docs/assets/panels/claude-desktop.png)](https://raw.githubusercontent.com/jayanez/spec-torque/39070151b1a18c2dbc0b8e4f51d0055d586c96b0/docs/assets/panels/claude-desktop.png)
 
 </details>
 
