@@ -298,7 +298,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
         status={live ? 'readOnly' : 'offline'} onChange={onChangeSource} facts={[
           { icon: 'scope', text: title ? <><strong>{title}</strong>{' '}<small>{scope}</small></> : scope },
           !live && { icon: 'clock', text: t(language, 'ui.source.capturedOn', { at: new Date(snapshot.capturedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' }) }) },
-          { icon: 'items', text: <>{amount} · {t(language, statusName)}<Hint language={language} title={t(language, statusName)}>{t(language, statusWhy)}</Hint></> },
+          { icon: 'items', text: <span className="with-hint"><span>{amount} · {t(language, statusName)}</span><Hint language={language} title={t(language, statusName)}>{t(language, statusWhy)}</Hint></span> },
           live && { icon: 'account', text: expiresAt ? <>{account ? account + ' · ' : ''}<Countdown expiresAt={expiresAt}>{time => t(language, 'ui.source.sessionLeft', { time })}</Countdown></>
             : t(language, 'ui.source.sessionExpired') },
         ]}>

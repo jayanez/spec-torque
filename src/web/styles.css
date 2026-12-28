@@ -318,6 +318,9 @@
 .with-hint:has(> p:empty) { margin-block: 0 }
 .with-hint > p, .provider-connection .with-hint > p { flex: 0 1 auto; min-inline-size: 0; margin: 0 }
 .with-hint > .hint { flex: none; margin-block-start: -.1rem }
+/* A fact of the source card: the control stays on the first line of the text and does not make the line taller. */
+.source-card li .with-hint { gap: 0; margin: 0 }
+.source-card li .with-hint > .hint { margin: -.23rem 0 }
 .notice > .hint { flex: none; margin: 0 }
 .notice > .hint .hint-trigger { color: inherit }
 .notice > [role=alert] { flex: 1; min-inline-size: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px }

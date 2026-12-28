@@ -27,7 +27,8 @@ abren Claude Code, Codex, OpenCode o VS Code no las admite.
    los elementos `Issue` del proceso Basic. Los elementos de un área inferior a
    la elegida no se incluyen: elige esa área para leerlos. Jira lista las 200 primeras
    incidencias del proyecto; solo se pueden elegir las subtareas y las de tipo
-   `Story` o `Task`, con esos nombres en inglés. Filtra la lista y marca los
+   `Story` o `Task`, o `Historia`, `Historia de usuario` y `Tarea` en español.
+   Un tipo con cualquier otro nombre no se lee. Filtra la lista y marca los
    elementos que quieras leer, o añade identificadores a mano. **Recargar lista**
    la pide de nuevo al proveedor y conserva tu selección. Un Project
    personal de GitHub se lee completo.

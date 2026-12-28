@@ -27,7 +27,8 @@ does not accept them.
    list the `Issue` items of the Basic process. Items in an area below the
    chosen one are not included: choose that area to read them. Jira
    lists the first 200 issues of the project; only subtasks and issues of type
-   `Story` or `Task`, with those English names, can be selected.
+   `Story` or `Task`, or their Spanish names `Historia`, `Historia de usuario`
+   and `Tarea`, can be selected. A type with any other name is not read.
    Filter the list and select the items to read, or add identifiers by hand.
    **Reload list** asks the provider again and keeps your selection. A
    personal GitHub Project is read whole.
