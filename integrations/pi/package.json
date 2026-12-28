@@ -63,7 +63,7 @@
     "skills": [
       "./skills"
     ],
-    "image": "https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/pi.png",
+    "image": "https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/pi.png",
     "video": "https://cdn.jsdelivr.net/gh/jayanez/spec-torque@ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/listing/pi-booking-review.mp4"
   },
   "dependencies": {

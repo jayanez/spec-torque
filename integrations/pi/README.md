@@ -6,7 +6,7 @@ Review local software specifications with `/spectorque`. Inspect file and line e
 
 **Español:** Revisa especificaciones locales con `/spectorque`. Consulta la evidencia con archivo y línea y revisa la mejora propuesta antes de decidir si la aplicas. El análisis se ejecuta en local y no necesita un turno de modelo. Incluye tres skills de redacción, revisión y mejora.
 
-![SpecTorque widget and finding picker in Pi, from the 0.6.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/pi.png)
+![SpecTorque widget and finding picker in Pi, from the 0.6.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/pi.png)
 
 ![SpecTorque finding picker in ThinkRail running Pi, from the 0.6.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)
 

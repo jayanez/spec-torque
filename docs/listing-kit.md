@@ -82,7 +82,7 @@ Check the published card and detail page to confirm that the text and tags appea
 
 ## Media
 
-Use the project's existing square icon ([256 px](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-256.png), [128 px](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-128.png)). Existing host screenshots and their provenance are in the [image inventory](assets/README.md). `pi.image` points to the [0.6.0 Pi capture](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/pi.png). GitHub serves the MP4 as `application/octet-stream`; link it as a download rather than promising inline video playback. Continue to pin every external asset URL to a full commit SHA.
+Use the project's existing square icon ([256 px](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-256.png), [128 px](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-128.png)). Existing host screenshots and their provenance are in the [image inventory](assets/README.md). `pi.image` points to the [0.6.0 Pi capture](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/pi.png). GitHub serves the MP4 as `application/octet-stream`; link it as a download rather than promising inline video playback. Continue to pin every external asset URL to a full commit SHA.
 
 | Asset | English alt text | Texto alternativo en español |
 |---|---|---|

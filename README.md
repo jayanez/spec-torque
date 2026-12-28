@@ -221,7 +221,7 @@ Find the host integration guides and copy the local MCP configuration for your p
 
 ## Native panels
 
-Each integration brings the same engine into the host you already use. `npm run docs:capture` regenerates the workbench, Codex viewer, Claude Code, OpenCode, Pi and VS Code captures from the bundled booking draft in real hosts with isolated profiles and no model calls; the Codex Desktop and ThinkRail captures are taken in the installed apps, and [docs/assets](docs/assets/README.md) lists the source of every image. Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
+Each integration brings the same engine into the host you already use. `npm run docs:capture` regenerates the workbench, Codex viewer, Claude Code, OpenCode, Pi and VS Code captures from the bundled booking draft in real hosts with isolated profiles and no model calls; the Claude Desktop, Codex Desktop and ThinkRail captures are taken in the installed apps, and [docs/assets](docs/assets/README.md) lists the source of every image. Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
 <details open>
 <summary><strong>Claude Code (CLI)</strong> · <code>/spectorque</code> pane</summary>
@@ -236,6 +236,8 @@ Read dimension scores and the current finding beside the conversation, step thro
 <summary><strong>Claude Code Desktop</strong> · <code>/spectorque</code> pane</summary>
 
 Install the plugin from the marketplace, start a session in the Code tab, then run `/spectorque` to view dimension scores and findings in the native pane. Starting the session takes a model turn. The pane runs its analysis locally. [Install for Claude Desktop](docs/integrations.md#claude-code)
+
+[![SpecTorque pane in Claude Code Desktop showing dimension scores and the first of five findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/claude-desktop.png)](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/claude-desktop.png)
 
 </details>
 
@@ -262,7 +264,7 @@ Press **s** for scope, **e** for the exact source line, **r** for reviewed chang
 
 The widget shows the scope and dimension scores; pick a finding to open its exact evidence, then review the before and after wording. Headless runs print the same report without a model turn. [Install for Pi](docs/integrations.md#pi)
 
-[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/pi.png)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/pi.png)
+[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/pi.png)](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/pi.png)
 
 </details>
 
