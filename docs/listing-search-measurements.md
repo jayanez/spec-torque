@@ -54,6 +54,65 @@ The dated baseline covers npm, MCP Registry, Open VSX, Pi, FindSkills and skills
 
 GitHub repository search was not included in that 4 December baseline, so a pre-change rank for GitHub cannot be reconstructed. Its 5 December observation below is the first GitHub search measurement, after the About metadata update; do not treat it as a before/after comparison.
 
+## Late seven-day follow-up · 28 December 2026
+
+One shared observation covers the six reminders below. All seven surfaces showed 0.5.5. The search positions on the scheduled dates are **unknown** for all 32 version and surface pairs. Delay counts calendar days in Europe/Madrid. The schedule above retains the original publication and follow-up dates.
+
+| Issue | Scheduled version | Due (+7 days) | Days late | Coverage on 28 December |
+|---|---|---|---:|---|
+| [#431](https://github.com/jayanez/spec-torque/issues/431) | 0.5.0 | 2026-12-22 | 6 | Five searchable surfaces and two catalog checks |
+| [#437](https://github.com/jayanez/spec-torque/issues/437) | 0.5.1 | 2026-12-23 | 5 | Five searchable surfaces |
+| [#447](https://github.com/jayanez/spec-torque/issues/447) | 0.5.2 | 2026-12-26 | 2 | Five searchable surfaces |
+| [#448](https://github.com/jayanez/spec-torque/issues/448) | 0.5.3 | 2026-12-26 | 2 | Five searchable surfaces |
+| [#449](https://github.com/jayanez/spec-torque/issues/449) | 0.5.4 | 2026-12-26 | 2 | Five searchable surfaces |
+| [#451](https://github.com/jayanez/spec-torque/issues/451) | 0.5.5 | 2026-12-27 | 1 | Five searchable surfaces |
+
+The 0.5.5 searches ran one calendar day late. For 0.5.0 through 0.5.4, the shared results describe the successor visible on 28 December. The two extra checks for #431 cover the Codex and Claude Code repository catalogs.
+
+### Search results
+
+The [53 search observations](listing-search-2026-12-28.csv) give the time in CET and UTC, request URL, number of results read, position, top-ten status and ordered identifiers. The [HTTP log](listing-http-2026-12-28.csv) records 41 API searches, 12 blocked Pi requests and six direct checks. It includes the SHA-256 of each saved response body. A blank query marks a direct check. Pi browser positions come from the rendered results.
+
+Each number below is a one-based position. “No (n)” means no match in the n results read. Zero indicates an empty response with a complete result set. A dash marks a query specific to another catalog.
+
+| Query | npm | MCP Registry | Open VSX | VS Code Marketplace | Pi |
+|---|---|---|---|---|---|
+| `SpecTorque` | 1, 2, 3, 4, 5 | 1 | 1 | 1 | 1 |
+| `Spec Torque` | 1, 2, 3, 4, 5 | No (0) | No (10) | No (10) | 1 |
+| `spec review` | No (10) | No (0) | 5 | No (10) | 9 |
+| `spec-driven development` | No (10) | No (0) | No (10) | No (10) | 8 |
+| `requirements traceability` | No (10) | No (0) | 8 | No (10) | 1 |
+| `acceptance criteria` | No (10) | No (0) | 2 | No (10) | 2 |
+| `revisión de especificaciones` | 3 | No (0) | No (10) | No (10) | No (0) |
+| `criterios de aceptación` | No (10) | No (0) | No (10) | No (10) | No (0) |
+| `desarrollo guiado por especificaciones` | No (10) | No (0) | No (10) | No (10) | No (0) |
+| `trazabilidad de requisitos` | No (10) | No (0) | No (10) | No (10) | No (0) |
+| `SDD` | — | — | — | No (10) | — |
+| `spec` | — | — | — | — | 42 |
+| `specs` | — | — | — | — | 6 |
+
+- **npm** returned [pi-spectorque](https://www.npmjs.com/package/pi-spectorque), [opencode-spectorque](https://www.npmjs.com/package/opencode-spectorque), [spectorque-codex](https://www.npmjs.com/package/spectorque-codex), [spectorque-claude](https://www.npmjs.com/package/spectorque-claude) and [spectorque](https://www.npmjs.com/package/spectorque) in that order for `SpecTorque`. For `Spec Torque` the order was core, Pi, Codex, Claude, OpenCode. The Spanish match at position 3 was Pi.
+- **Open VSX** returned [jayanez.spectorque](https://open-vsx.org/extension/jayanez/spectorque) first for the brand, up from zero results in the [4 December baseline](listing-search-baseline-2026-12-04.md). **MCP Registry** returned [io.github.jayanez/spectorque](https://registry.modelcontextprotocol.io/v0/servers?search=SpecTorque&limit=10&version=latest) first on both dates.
+- **VS Code Marketplace** used the [8 December gallery request](#vs-code-marketplace-search--prepublication-observation) with each query substituted for `TEXT`. The two original Spanish searches each reported 37,342 results, led by debuggers. Their relevance remains uncertain. In-editor position is unknown.
+- **Pi** returned HTTP 403 for all 12 direct search requests (22:12:33–38 UTC). The signed-out [browser search](https://pi.dev/packages?q=SpecTorque&sort=downloads) succeeded in English with all types and Downloads selected. For `spec`, the browser loaded 48 results across two pages. The CSV records the first 42 through the match. The [5 December observation](#short-pi-queries) placed it at 117 for `spec` and outside all 25 for `specs`. The result totals changed and the sort label now reads Downloads.
+
+The API searches ran signed out at 23:12:33–38 CET (22:12:33–38 UTC) with the baseline URLs, native order and no locale override. Pi browser readings ran at 23:14:48–23:15:03 CET (22:14:48–22:15:03 UTC). The ten shared queries include both Spanish baseline extensions. The three supplemental queries follow the earlier per-catalog observations.
+
+### Direct checks and repository catalogs
+
+All six direct requests returned HTTP 200 on 28 December. The five npm versions came from the exact package matches in the brand response. The table records the visible version separately from search position.
+
+| Surface | CET / UTC | Evidence for 0.5.5 |
+|---|---|---|
+| VS Code Marketplace | 23:12:38 / 22:12:38 | [Listing](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque) showed `VersionValue` 0.5.5. |
+| Open VSX | 23:12:38 / 22:12:38 | [Latest extension](https://open-vsx.org/api/jayanez/spectorque/latest) returned version 0.5.5. |
+| MCP Registry | 23:12:38 / 22:12:38 | [Latest server](https://registry.modelcontextprotocol.io/v0/servers/io.github.jayanez%2Fspectorque/versions/latest) returned version 0.5.5. |
+| Pi | 23:12:38 / 22:12:38 | [Package detail](https://pi.dev/packages/pi-spectorque) displayed pi-spectorque 0.5.5. |
+| Codex | 23:14:33 / 22:14:33 | [Repository catalog](https://github.com/jayanez/spec-torque/blob/main/.agents/plugins/marketplace.json) listed `spectorque-codex` 0.5.5. |
+| Claude Code | 23:14:34 / 22:14:34 | [Repository catalog](https://github.com/jayanez/spec-torque/blob/main/.claude-plugin/marketplace.json) listed `spectorque-claude` 0.5.5. |
+
+The two repository manifests provide direct entries without a ranked search interface (`not searchable`, zero search results inspected). Discovery inside either native client remains unknown. The January +30 checks keep their scheduled dates.
+
 ## GitHub repository search · publication observation
 
 The repository About description and four discovery topics were updated at the timestamp above, after the 4 December baseline. This event only measures the GitHub repository search result; it is not the 0.4.0 software publication. Searches used the unauthenticated GitHub Search API, `per_page=10`, no qualifiers or filters, the API's default relevance order and the exact fixed queries below. The returned `full_name` identifies SpecTorque at its observed one-based position; `outside first ten` means the target did not appear in the ten returned rows (or no rows were returned). The exact listing URL for every match is <https://github.com/jayanez/spec-torque>. The API request set no locale override.

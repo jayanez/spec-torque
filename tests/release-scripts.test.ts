@@ -251,6 +251,25 @@ test('measurement rows update this version, fill Pending and keep earlier releas
   assert.throws(() => writeRows(table, [{ surface: 'Nowhere', cells: [] }], '0.6.0'), /no "Nowhere" row/u);
 });
 
+test('a later direct check for the same surface cannot receive a release row', () => {
+  const schedule = [
+    '| Surface | Listing/version | Published at | Publication observation | +7 days | +30 days |',
+    '|---|---|---|---|---|---|',
+    '| Open VSX | 0.5.5 | 2026-12-20 | Pending | 2026-12-27 | 2027-01-19 |',
+  ].join('\n');
+  const evidence = [
+    '', '', '## Direct checks', '',
+    '| Surface | CET / UTC | Evidence |',
+    '|---|---|---|',
+    '| Open VSX | 23:12 / 22:12 | 0.5.5 |',
+  ].join('\n');
+  const rows = [{ surface: 'Open VSX', cells: ['0.6.0', 't', 'Pending', 'x', 'y'] }];
+  const out = writeRows(schedule + evidence, rows, '0.6.0');
+  assert.equal(out, schedule + '\n| Open VSX | 0.6.0 | t | Pending | x | y |' + evidence);
+  assert.equal(writeRows(out, rows, '0.6.0'), out);
+  assert.throws(() => writeRows(evidence, rows, '0.6.0'), /no listing schedule table/u);
+});
+
 test('status names the phase and who acts next', () => {
   const base = { version: '0.6.0', branch: true, pr: { state: 'OPEN', url: 'pr' }, candidate: { status: 'completed', conclusion: 'success', url: 'run' }, tag: false, releaseRun: null, releaseWaiting: false, release: null, postRelease: null, issue: { state: 'OPEN', url: 'issue', body: '- [x] done', labels: [] } };
   const at = (overrides: object) => { const p = phase({ ...base, ...overrides }); return `${p.phase}/${p.who}`; };
