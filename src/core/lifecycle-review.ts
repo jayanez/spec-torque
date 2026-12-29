@@ -28,7 +28,7 @@ export interface LifecycleReviewV1 {
   rubricVersion: string;
   itemId: string;
   /** `notEvaluated`: the quotes, code blocks and headings of the field that the review skips, as `notEvaluatedIn` counts them. Zero
-   *  means none. Absent means unknown: the field was not read, or the review was made before the count existed. */
+   *  means none in the markup that was read; with `partial` or `unsupported` there may be more. Absent means unknown: the field was not read, or the review was made before the count existed. */
   coverage: { fieldId: string; state: FieldCoverage; notEvaluated?: NotEvaluated }[];
   findings: (Pick<Finding, 'code' | 'params' | 'message' | 'suggestion' | 'practiceId' | 'severity'> & { evidence: ReviewCitation[] })[];
 }

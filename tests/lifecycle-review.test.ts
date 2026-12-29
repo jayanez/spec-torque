@@ -67,6 +67,11 @@ test('ADF preserves table cells and inline negation and skips uncertain paragrap
   assert.deepEqual(lifecycleTextBlocks(evidence('adf-json', '{"version":2,"type":"doc","content":[]}')), { partial: true, blocks: [] });
 });
 
+test('every HTML heading level is counted as a heading, not as markup that could not be read', () => {
+  const html = [1, 2, 3, 4, 5, 6].map(level => `<h${level}>Title</h${level}>`).join('');
+  assert.deepEqual(lifecycleTextBlocks(evidence('html', html)), { blocks: [], partial: false, notEvaluated: { ...none, headings: 6 } });
+});
+
 test('HTML extraction preserves nested list and entity boundaries with original source offsets', () => {
   const html = evidence('html', '<ul><li>FR-001 The system MUST <strong>NOT</strong> bill &amp; charge.\r\n'
     + '<ul><li>Bill 30 minutes later.</li></ul></li></ul><pre>Example MUST run.</pre>'
