@@ -828,6 +828,33 @@ test('a selection that did not arrive whole says how many are missing', async ({
   expect(await explained(page, gap)).toContain('Comprueba sus IDs y tus permisos.');
 });
 
+for (const [language, text] of [['en', 'Its dependencies were not read.'], ['es', 'Sus dependencias no se han leído.']] as const) {
+  test(`${language} an Issue says that its dependencies were not read, and one without them does not`, async ({ page, workspace: { url } }) => {
+    const snapshot = manyCards(5);
+    // Requirement 5 also has a body that is too long to be captured.
+    for (const item of snapshot.items) if (item.id === 'card-2' || item.id === 'card-5') item.fields.push({ id: 'dependencies', coverage: 'unknown' });
+    await lifecycle(page, 'github-projects', ({ path }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } } : undefined, language);
+    await openProvider(page, url, 'github-projects', language);
+    await readGitHub(page, language);
+    const item = page.locator('.capture-item');
+    const line = item.getByText(text, { exact: true });
+    for (const [number, shown] of [[1, 0], [2, 1], [5, 1]] as const) {
+      await showList(page);
+      await captured(page).filter({ hasText: `Requirement ${number}#` }).click();
+      await expect(item.getByRole('heading', { level: 2, name: `Requirement ${number}` })).toBeVisible();
+      await expect(line).toHaveCount(shown);
+      // Said in words, and not listed again as a field with a technical name.
+      await expect(item.locator('.capture-fields li').filter({ hasText: 'dependencies' })).toHaveCount(0);
+      await expect(item.locator('.item-note')).toHaveCount(1 + shown);
+      if (!shown) continue;
+      await expect(line).toBeVisible();
+      const [first, own] = await Promise.all([item.locator('.item-note').first().boundingBox(), line.boundingBox()]);
+      expect(Math.abs(first!.x - own!.x)).toBeLessThan(1);
+    }
+    await noOverflow(page);
+  });
+}
+
 async function openMany(page: Page, url: string, count: number) {
   const snapshot = manyCards(count);
   const result = await lifecycle(page, 'github-projects', ({ path }, reads) => path === 'read'

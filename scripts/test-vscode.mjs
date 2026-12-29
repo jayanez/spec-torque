@@ -69,9 +69,6 @@ if (language !== 'en') {
 const harness = join(run, 'harness');
 await mkdir(harness);
 await writeFile(join(harness, 'package.json'), JSON.stringify({ name: 'spectorque-qualification-harness', publisher: 'local', version: '0.0.0', engines: { vscode: '^1.100.0' } }));
-const codexExtension = process.env.CODEX_VSCODE_EXTENSION;
-if (withCodex) await cp(codexExtension, join(run, 'extensions', basename(codexExtension)), { recursive: true });
-const developmentPaths = [harness, ...(withCodex ? [join(run, 'extensions', basename(codexExtension))] : [])];
 await mkdir(join(run, 'codex-home'));
 await writeFile(join(run, 'codex-home/config.toml'), 'model_provider = "offline"\nmodel = "offline"\n[model_providers.offline]\nname = "Offline qualification"\nbase_url = "http://127.0.0.1:9/v1"\nwire_api = "responses"\n[analytics]\nenabled = false\n[feedback]\nenabled = false\n');
 if (language !== 'en') {
@@ -94,6 +91,11 @@ if (language !== 'en') {
   }
   if (seen !== language) throw new Error(`VS Code still reports ${seen} to extensions after three starts with --locale=${language}.`);
 }
+// Copied only after the warm-up: a start marks a folder its profile has no record of as removed, and a later
+// start deletes it. The warm-up starts have no use for Codex (nor its isolated CODEX_HOME).
+const codexExtension = process.env.CODEX_VSCODE_EXTENSION;
+if (withCodex) await cp(codexExtension, join(run, 'extensions', basename(codexExtension)), { recursive: true });
+const developmentPaths = [harness, ...(withCodex ? [join(run, 'extensions', basename(codexExtension))] : [])];
 const extensionTestsEnv = { SPECTORQUE_CDP_PORT: String(port), SPECTORQUE_EVIDENCE_DIR: run, SPECTORQUE_RESTRICTED: restricted ? '1' : '0', SPECTORQUE_LANGUAGE: language, SPECTORQUE_WITH_CODEX: withCodex ? '1' : '0', CODEX_HOME: join(run, 'codex-home') };
 const launchArgs = [workspace, '--user-data-dir', join(run, 'user-data'), '--extensions-dir', join(run, 'extensions'), '--skip-welcome', '--skip-release-notes', `--locale=${language}`, `--remote-debugging-port=${port}`, ...extraArgs];
 if (restricted) {

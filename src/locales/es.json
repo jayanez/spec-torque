@@ -156,6 +156,15 @@
     "field-empty": "sin texto analizable",
     "review-no-fields": "Este tipo de elemento no tiene campos asociados a requisitos o criterios de aceptación.",
     "review-no-findings": "Las comprobaciones no detectaron problemas de redacción en el texto revisado.",
+    "not-evaluated": {
+      "line": "Sin evaluar en esta revisión: {{list}}",
+      "quotes_one": "{{count}} cita",
+      "quotes_other": "{{count}} citas",
+      "code-blocks_one": "{{count}} bloque de código",
+      "code-blocks_other": "{{count}} bloques de código",
+      "headings_one": "{{count}} encabezado",
+      "headings_other": "{{count}} encabezados"
+    },
     "review-usage": "--review-fields requiere un --item exacto y un archivo --profile.",
     "profile-invalid": "El archivo no es un perfil de fuente válido para Lifecycle.",
     "profile-scope-mismatch": "Las observaciones de Lifecycle deben compartir proveedor, origen, proyecto, modo y ámbito. Para comparar snapshots también deben coincidir el idioma y el tipo de observación.",
@@ -176,6 +185,7 @@
     "external-only": "Snapshot externo",
     "hybrid": "Snapshot híbrido",
     "dependency": "  Dependencia {{id}}",
+    "dependencies-unread": "Sus dependencias no se han leído.",
     "heading": "Inspeccionar un snapshot de Lifecycle",
     "localImport": "El archivo seleccionado se lee en esta sesión del navegador.",
     "file": "Archivo de snapshot",
@@ -408,6 +418,8 @@
         "folder": "Carpeta abierta:",
         "new": "Responde a unas preguntas y obtén un primer borrador.",
         "import": "Revisa archivos Markdown de este ordenador.",
+        "providerName": "Conectar un proveedor",
+        "provider": "Lee elementos de trabajo de Azure Boards, Jira Cloud o GitHub Projects.",
         "example": "Mira una revisión terminada antes de usar tus documentos."
       },
       "overview": "Resumen de la evaluación",

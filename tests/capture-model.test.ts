@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blankText, indexItems, isBlank, jiraProjectKey, itemReading, readable, searchItems, shortKeys, sortItems, summarize, type Item } from '../src/web/capture-model.js';
+import { blankText, indexItems, isBlank, jiraProjectKey, itemReading, missingFields, readable, searchItems, shortKeys, sortItems, summarize, type Item } from '../src/web/capture-model.js';
 
 const text = (id: string, original: string, format: 'text' | 'markdown' | 'html' | 'adf-json' = 'text') =>
   ({ id, coverage: 'observed' as const, evidence: { format, original, firstLine: 1, revision: { kind: 'provider' as const, value: '1' } } });
@@ -14,6 +14,10 @@ test('a card whose text was read is not reported as missing content because of i
   assert.equal(itemReading(card), 'extra');
   assert.equal(itemReading(item('whole')), 'read');
   assert.equal(itemReading(cut), 'content');
+  // Dependencies are not part of its text either.
+  const blocked = { id: 'dependencies', coverage: 'unknown' as const };
+  assert.equal(itemReading({ ...card, fields: [...card.fields, blocked] }), 'extra');
+  assert.deepEqual(missingFields({ ...cut, fields: [...cut.fields, blocked] }).map(field => field.id), ['body']);
   assert.equal(itemReading(hidden), 'hidden');
   assert.equal(itemReading(item('none', { coverage: 'unknown', fields: [{ id: 'title', coverage: 'unknown' }] })), 'unread');
   assert.equal(summarize({ coverage: 'partial', items: [card] }).status, 'content');

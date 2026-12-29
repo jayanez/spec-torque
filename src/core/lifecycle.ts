@@ -54,6 +54,11 @@ const item = z.strictObject({
 
 export type LifecycleItemV1 = z.infer<typeof item>;
 
+/** Recorded as unknown when an Issue was read and it has dependencies, or their count did not arrive. Not recorded when
+ *  the Issue itself was not read. */
+export const DEPENDENCIES_FIELD = 'dependencies';
+export const dependenciesUnread = (field: LifecycleItemV1['fields'][number]) => field.id === DEPENDENCIES_FIELD && field.coverage === 'unknown';
+
 const snapshotSchema = z.strictObject({
   schemaVersion: z.literal('1.0'),
   origin: z.enum(['synthetic', 'export']),
@@ -172,6 +177,7 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
     if (!('fields' in entry)) continue;
     for (const target of entry.dependencies) lines.push(t(language, 'lifecycle.dependency', { id: snapshotJson(target) }));
     for (const field of entry.fields) {
+      if (dependenciesUnread(field)) { lines.push('  - ' + t(language, 'lifecycle.dependencies-unread')); continue; }
       lines.push(`  - ${snapshotJson(field.id)} ${t(language, coverageKeys[field.coverage])}`);
       if (field.coverage === 'observed') {
         const { original, firstLine, revision } = field.evidence;

@@ -132,6 +132,14 @@ test('the qualification plan asks only for surfaces whose files changed', () => 
   assert.deepEqual(plan.interactive.map(r => r.id), ['desktop']);
 });
 
+test('the Claude walkthrough pane reader belongs to the Claude surface and asks for no interactive row', async () => {
+  const plan = planFor(['scripts/pane-field.mjs', 'scripts/pane-field.d.mts'], await loadSurfaces());
+  assert.deepEqual(plan.unmatched, []);
+  assert.deepEqual(plan.surfaces.map(s => s.id), ['claude']);
+  assert.ok(plan.workflows.includes('qualify-claude.yml'));
+  assert.deepEqual(plan.interactive, [], 'no artifact ships or runs it');
+});
+
 const ready: ReadinessInput = {
   version: '0.6.0',
   readme: "# X\r\n## What's new in 0.6.0\r\n",

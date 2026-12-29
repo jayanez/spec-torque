@@ -14,7 +14,7 @@ import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t, type MessageKey } from '../core/i18n.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import {
-  inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parseSourceSnapshot,
+  dependenciesUnread, inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parseSourceSnapshot,
   snapshotText, type SourceSnapshotV1,
 } from '../core/lifecycle.js';
 import type { Language } from '../core/types.js';
@@ -163,7 +163,7 @@ function ItemDetail({ language, item, items, withoutRepo, onOpen, headingRef }: 
   const parent = observed(item, 'parent-project-item');
   // What a person wrote comes first; identifiers and other provider data follow.
   const rank = (field: Field) => field.id === 'body' || isCriteria(field.id) ? 0 : field.id === 'state' ? 1 : isTechnical(field.id) ? 3 : 2;
-  const fields = item.fields.filter(field => field.id !== 'title' && field.id !== 'parent-project-item').sort((a, b) => rank(a) - rank(b));
+  const fields = item.fields.filter(field => field.id !== 'title' && field.id !== 'parent-project-item' && !dependenciesUnread(field)).sort((a, b) => rank(a) - rank(b));
   const main = fields.filter(field => rank(field) < 3);
   const technical = fields.filter(field => rank(field) === 3);
   const row = (field: Field) => {
@@ -186,6 +186,7 @@ function ItemDetail({ language, item, items, withoutRepo, onOpen, headingRef }: 
       <Hint language={language} title={t(language, 'lifecycle.reading.filter.content')}>{t(language, 'lifecycle.reading.why.missing')}</Hint></p>}
     {reading === 'extra' && <p className="item-note quiet">{t(language, 'lifecycle.reading.itemExtra')}
       <Hint language={language} title={t(language, 'lifecycle.reading.title.extra')}>{t(language, 'lifecycle.reading.why.extra')}</Hint></p>}
+    {item.fields.some(dependenciesUnread) && <p className="item-note quiet">{t(language, 'lifecycle.dependencies-unread')}</p>}
     {isBlank(item) && <p className="item-note quiet">{t(language, blankNames[blankText([item])].item)}</p>}
     {parent && <p className="fine">{t(language, 'lifecycle.reading.partOf')} {related([parent])}</p>}
     {item.dependencies.length > 0 && <p className="fine">{t(language, 'lifecycle.connection.dependsOn')} {related(item.dependencies)}</p>}

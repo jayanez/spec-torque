@@ -1,4 +1,4 @@
-import type { SourceSnapshotV1 } from '../core/lifecycle.js';
+import { dependenciesUnread, type SourceSnapshotV1 } from '../core/lifecycle.js';
 
 export type Item = SourceSnapshotV1['items'][number];
 export type Field = Item['fields'][number];
@@ -14,12 +14,13 @@ export interface CaptureLimits { paginationLimited: boolean; /** The GitHub toke
 
 /**
  * How much of one item was read, from what the capture records.
- * `extra`: all its text was read, and the provider holds more about it, such as labels or hierarchy.
+ * `extra`: all its text was read, and the provider holds more about it, such as labels, hierarchy or dependencies.
  * `content`: part of its own text is missing. `hidden`: the provider gave no content. `unread`: nothing was observed.
  */
 export type Reading = 'read' | 'extra' | 'content' | 'hidden' | 'unread';
 
-const missing = (field: Field) => field.coverage === 'unknown' || field.coverage === 'unsupported';
+/** Dependencies are not part of the text of an item: they are named apart. */
+const missing = (field: Field) => !dependenciesUnread(field) && (field.coverage === 'unknown' || field.coverage === 'unsupported');
 export const missingFields = (item: Item) => item.fields.filter(missing);
 
 export function itemReading(item: Item): Reading {

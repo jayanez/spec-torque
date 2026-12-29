@@ -59,6 +59,8 @@ export function App() {
   const captureHeading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const focusOnReturn = useRef(false);
+  // Set when Sources was opened to choose a provider, so it takes the focus to that choice.
+  const [atProviders, setAtProviders] = useState(false);
   const [sourceActions, setSourceActions] = useState<HTMLDivElement | null>(null);
   const [language, setLanguage] = useState<Language>(() => languageParam(location.search) ?? 'en');
   // Engine messages from their codes (98b, #98); assessments and exports keep the canonical English.
@@ -189,7 +191,12 @@ export function App() {
     setStatus(now => now === 'lifecycle.connection.expired' ? undefined : now);
     setSource(local && target === 'examples' && currentSet.current === initialSet.current ? 'repository' : target);
     setError(undefined);
+    setAtProviders(false);
     setTab('sources');
+  }
+  function openProviders() {
+    openSources();
+    setAtProviders(true);
   }
   function returnToAnalysis() {
     focusOnReturn.current = tab !== 'analyze' || Boolean(capture);
@@ -375,7 +382,7 @@ export function App() {
     {tab === 'history' ? <main className="single"><h1>{t(language, 'ui.app.historyTitle')}</h1><p>{limitText(language, 'ui.app.historyIntro')}<LimitHint language={language} message="ui.app.historyIntro"/></p>{history.filter(entry => !entry.demo).map((entry, i) => { const a = entry.report; const named = nameScope(entry.scope); return <div className="history-row" key={a.id + i}><strong>{a.name}{named ? ' · ' + named : ''}</strong><span>{a.summary.score === null ? incomplete : a.summary.score + '/' + a.summary.maximum}</span><span>{findingCount(a.findings.length)}</span><code>{a.id.slice(0, 12)}</code><span>{t(language, 'ui.app.rubric', { version: a.rubricVersion })}</span><button onClick={() => download('spectorque-' + a.id.slice(0, 8) + '.json', JSON.stringify(a, null, 2), 'application/json')}>{t(language, 'ui.app.export')}</button></div>; })}</main> : tab === 'connect' ? <Connect language={language} /> : null}
     {(showSources || keepProvider) && <SourcesPage open={showSources} language={language} activeSource={activeSource} connectedSource={connectedSource} source={source}
       onSource={next => { setError(undefined); if (next !== source) setVisited(undefined); setSource(next); }}
-      local={local} providersEnabled={local && canConnectProviders()} pending={pending}>
+      local={local} providersEnabled={local && canConnectProviders()} pending={pending} atProviders={atProviders}>
       {isProvider(source) && <ProviderConnection key={source} provider={source} language={language} active={showSources}
         captured={capture?.source === source && session?.expiresAt === capture.session ? capture.scope : undefined} onRead={openCapture} onReading={setReading}
         onConnected={expiresAt => {
@@ -397,7 +404,8 @@ export function App() {
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={set} scoped={scoped} feature={feature} onFeature={changeFeature} selected={selected} language={language} local={local} pending={pending} panels={panels} displayName={displayName} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={openDocument} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 ref={reviewHeading} tabIndex={-1} className="panel-title">{t(language, emptyRepository ? 'lifecycle.connection.emptyRepository' : 'ui.app.heading')}</h1>{!emptyRepository && <button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button>}</div>
       {!awaitingFeature && scopeName && <p className="scope-name">{t(language, 'ui.app.scope')} <strong>{scopeName}</strong></p>}
-      {emptyRepository && <EmptyRepository language={language} folder={displayName} onBuild={() => setTab('build')} onSource={openSources}/>}
+      {emptyRepository && <EmptyRepository language={language} folder={displayName} onBuild={() => setTab('build')} onSource={openSources}
+        onProvider={local && canConnectProviders() ? openProviders : undefined}/>}
       {awaitingFeature && <p className="empty">{t(language, 'ui.app.chooseFeature')}<LimitHint language={language} message="ui.app.chooseFeature"/></p>}
       {!emptyRepository && assessment && <><section className="overview" aria-label={t(language, 'ui.app.overview')}><div className="score"><span className="score-label">{t(language, 'ui.app.epicAssessment')}</span>{assessment.summary.score === null ? <div className="score-value incomplete">{incomplete}</div> : <div className="score-value">{hasConfirmations(credit) && credit.total !== null ? credit.total : assessment.summary.score}<span>/{assessment.summary.maximum}</span></div>}<span className="pill">{t(language, assessment.summary.score === null ? 'ui.app.partialAssessment' : 'ui.app.heuristicRubric')}</span><p>{t(language, 'ui.app.dimensionsAssessed', { assessed: assessment.summary.assessedDimensions })}</p>{hasConfirmations(credit) && assessment.summary.score !== null && <p>{t(language, 'ui.app.creditSplit', { automatic: assessment.summary.score.toFixed(1), confirmed: credit.confirmed.toFixed(1) })}</p>}{assessment.summary.score !== null && <p>{t(language, 'ui.app.reachable', { value: assessment.summary.reachable ?? '' })}</p>}<small>{t(language, 'ui.app.unknownsVisible')}</small></div><Radar assessment={assessment} language={language}/><div className="dimension-bars">{assessment.dimensions.map(d => { const share = messages.dimensionShare(d, credit); return <div key={d.id}><span><strong>{d.id}</strong> <span>{label(language, 'dimension', d.id)}</span></span><b>{d.score == null ? t(language, 'ui.app.unknown') : <>{share.score}<small>/3</small></>}</b><SegmentedTrack score={d.score} confirmed={share.confirmed} messages={messages}/></div>; })}<p className="bar-legend">{(hasConfirmations(credit) ? ['signal', 'verified', 'confirmed', 'missing'] as const : ['signal', 'verified', 'missing'] as const).map(part => <span key={part}><i className={part}/>{messages.segmentNames[part]}</span>)}</p></div></section>
       <div className="metrics-strip"><span><strong>{assessment.findings.length}</strong> {t(language, 'ui.app.findingsLabel', { count: assessment.findings.length })}</span><span><strong>{assessment.decisions.length}</strong> {t(language, 'ui.app.decisionMarkers', { count: assessment.decisions.length })}</span><span><strong>{assessment.traceability.length}</strong> {t(language, 'ui.app.references')}</span><span><strong>{assessment.summary.unknown}</strong> {t(language, 'ui.app.unassessed')}</span></div>
@@ -415,11 +423,12 @@ export function App() {
   </div>;
 }
 
-/** What a repository without specifications offers: the folder that was read and three ways to start. */
-function EmptyRepository({ language, folder, onBuild, onSource }: { language: Language; folder: string; onBuild: () => void; onSource: (source: WorkbenchSource) => void }) {
+/** What a repository without specifications offers: the folder that was read and the ways to start. */
+function EmptyRepository({ language, folder, onBuild, onSource, onProvider }: { language: Language; folder: string; onBuild: () => void; onSource: (source: WorkbenchSource) => void; onProvider?: () => void }) {
   const starts = [
     { id: 'new', icon: sourceIcons.draft, name: t(language, 'ui.app.newSpec'), hint: t(language, 'ui.app.start.new'), open: onBuild },
     { id: 'import', icon: sourceIcons.files, name: t(language, 'ui.source.importMenu'), hint: t(language, 'ui.app.start.import'), open: () => onSource('files') },
+    ...(onProvider ? [{ id: 'provider', icon: sourceIcons['github-projects'], name: t(language, 'ui.app.start.providerName'), hint: t(language, 'ui.app.start.provider'), open: onProvider }] : []),
     { id: 'example', icon: sourceIcons.examples, name: t(language, 'lifecycle.connection.openExample'), hint: t(language, 'ui.app.start.example'), open: () => onSource('examples') },
   ];
   return <section className="empty-repository">

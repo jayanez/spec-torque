@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseSourceSnapshot, type CaptureLimit } from '../src/core/lifecycle.js';
+import { itemReading } from '../src/web/capture-model.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 
 const env = { SPECTORQUE_GITHUB_TOKEN: 'synthetic-read-token' };
@@ -23,7 +24,7 @@ for (const language of ['en', 'es'] as const) {
         nodes: index === 0 ? [] : [status], pageInfo: index === 0 ? { hasNextPage: true, endCursor: 'fields-next' } : pageInfo,
       }, content: {
         __typename: 'Issue', id: 'issue-' + index, number: 42, repository: { nameWithOwner: 'fixture/repo-' + index },
-        title: field('title'), body: field('body'), state: field('state') || 'OPEN', updatedAt: time, parent: null, subIssues: { totalCount: 0 },
+        title: field('title'), body: field('body'), state: field('state') || 'OPEN', updatedAt: time, parent: null, subIssues: { totalCount: 0 }, issueDependenciesSummary: { totalBlockedBy: 0 },
       } };
     });
     let calls = 0;
@@ -121,11 +122,61 @@ test('a draft card keeps its description, and a missing one is unknown', async (
   assert.equal(missing.coverage, 'partial');
 });
 
+for (const [name, dependencies, coverage] of [
+  ['no blockers', { issueDependenciesSummary: { totalBlockedBy: 0 } }, 'observed'],
+  ['two open blockers', { issueDependenciesSummary: { totalBlockedBy: 2 } }, 'partial'],
+  // GitHub's `blockedBy` leaves the closed ones out, so an answer of 0 there does not mean that there are none.
+  ['one closed blocker', { issueDependenciesSummary: { blockedBy: 0, totalBlockedBy: 1 } }, 'partial'],
+  ['no summary', {}, 'partial'],
+  ['a null summary', { issueDependenciesSummary: null }, 'partial'],
+  ['a summary without the count', { issueDependenciesSummary: { blockedBy: 0 } }, 'partial'],
+  ['a null count', { issueDependenciesSummary: { totalBlockedBy: null } }, 'partial'],
+] as const) {
+  test('an Issue with ' + name + ' is ' + coverage, async () => {
+    let query = '';
+    const capture = await readPersonalGitHubProject('fixture', '7', 'en', env, async (_, init) => {
+      query = JSON.parse(String(init?.body)).query;
+      return Response.json({ data: { user: { login: 'fixture', projectV2: { ...head, items: { totalCount: 1, pageInfo, nodes: [
+        { id: 'PVTI_1', type: 'ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo }, content: { __typename: 'Issue', id: 'I_1', number: 1,
+          repository: { nameWithOwner: 'fixture/repo' }, title: 'Booking', body: 'Text', state: 'OPEN', updatedAt: time, parent: null,
+          subIssues: { totalCount: 0 }, ...dependencies } }] } } } } });
+    });
+    assert.equal(capture.items[0].coverage, coverage);
+    assert.equal(capture.coverage, coverage === 'observed' ? 'complete' : 'partial');
+    assert.deepEqual(capture.items[0].dependencies, []);
+    // The capture names the cause, and says nothing about dependencies that GitHub counted as none.
+    assert.deepEqual(capture.items[0].fields.filter(field => field.id === 'dependencies'),
+      coverage === 'observed' ? [] : [{ id: 'dependencies', coverage: 'unknown' }]);
+    // Its own text was read either way: what is missing is additional data.
+    assert.equal(itemReading(capture.items[0]), coverage === 'observed' ? 'read' : 'extra');
+    assert.match(query, /issueDependenciesSummary \{ totalBlockedBy \}/);
+  });
+}
+
+test('dependencies are not named as the cause for a card whose Issue was not received, or for another cause', async () => {
+  const read = async (card: object) => (await readPersonalGitHubProject('fixture', '7', 'en', env, async () =>
+    Response.json({ data: { user: { login: 'fixture', projectV2: { ...head, items: { totalCount: 1, pageInfo, nodes: [
+      { id: 'PVTI_1', type: 'ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo }, ...card }] } } } } }))).items[0];
+  const received = { __typename: 'Issue', id: 'I_1', number: 1, repository: { nameWithOwner: 'fixture/repo' }, title: 'Booking', body: 'Text',
+    state: 'OPEN', updatedAt: time, parent: null, subIssues: { totalCount: 1 }, issueDependenciesSummary: { totalBlockedBy: 0 } };
+  for (const [name, card] of Object.entries({
+    'no access': { content: null }, 'unreadable Issue': { content: { __typename: 'Issue', id: 'I_1', title: 'Booking' } },
+    'sub-issues': { content: received },
+    // A Project field may have any name: its own prefix keeps it apart.
+    'a Project field called dependencies': { content: received, fieldValues: { pageInfo, nodes: [
+      { __typename: 'ProjectV2ItemFieldTextValue', text: 'None', field: { id: 'dependencies', name: 'dependencies' } }] } },
+  })) {
+    const item = await read(card);
+    assert.equal(item.coverage, 'partial', name);
+    assert.ok(!item.fields.some(field => field.id === 'dependencies'), name);
+  }
+});
+
 test('a Project larger than a snapshot keeps the first cards that fit, in Project order', async () => {
   // The parent is the last card, so it is left out: no kept card may point to it. The first IDs sort last.
   const issue = (index: number) => ({ id: 'PVTI_' + (99 - index), type: 'ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo },
     content: { __typename: 'Issue', id: 'I_' + index, number: index + 1, repository: { nameWithOwner: 'fixture/repo' }, title: 'Card',
-      body: 'é'.repeat(50_000), state: 'OPEN', updatedAt: time, parent: index === 0 ? { id: 'I_11' } : null, subIssues: { totalCount: 0 } } });
+      body: 'é'.repeat(50_000), state: 'OPEN', updatedAt: time, parent: index === 0 ? { id: 'I_11' } : null, subIssues: { totalCount: 0 }, issueDependenciesSummary: { totalBlockedBy: 0 } } });
   const nodes = Array.from({ length: 12 }, (_, index) => issue(index));
   const fetcher: typeof fetch = async () => Response.json({ data: { user: { login: 'fixture',
     projectV2: { ...head, items: { totalCount: 12, pageInfo, nodes } } } } });
