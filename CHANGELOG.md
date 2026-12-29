@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 — Unreleased
+## 0.6.0 — 2026-12-29
 
 Product version 0.6.0, engine 0.1.40, rubric `epic-heuristic-2`.
 
