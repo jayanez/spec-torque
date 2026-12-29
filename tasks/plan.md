@@ -72,26 +72,19 @@ reverted. H106 (#106, engine 0.1.17) counts a labeled dependency field
 
 ## Lifecycle implementation order
 
-The [requirements](../docs/requirements.md#universal-specification-lifecycle) and [roadmap](../docs/roadmap.md#universal-specification-lifecycle) define the scope. [#267](https://github.com/jayanez/spec-torque/issues/267) indexes the 47 functional issues and three independent enterprise checks. Use its native GitHub dependency edges for scheduling.
+The [requirements](../docs/requirements.md#universal-specification-lifecycle) and [roadmap](../docs/roadmap.md#universal-specification-lifecycle) define the scope. [#267](https://github.com/jayanez/spec-torque/issues/267) indexes the functional issues and three independent enterprise checks. Its native GitHub dependency edges are authoritative.
 
-| Dependency level | Issue numbers | Observable increment |
+| Order | Issue numbers | Observable increment |
 |---|---|---|
-| 1 | #268 | Requirements and the booking walkthrough mapped to milestones |
-| 2 | #269–#273 | Corpus, trust boundary and separate Azure DevOps, Jira and GitHub feasibility matrices |
-| 3 | #274 | Versioned snapshot, item and field-evidence contracts |
-| 4 | #275–#277, #279–#281 | Bindings, analysis, planning and three read adapters |
-| 5 | #278, #282, #283 | Offline and explicit remote CLI reads, field comparison and workflow capabilities |
-| 6 | #284, #295 | Deterministic sync plan and workbench source selector |
-| 7 | #285, #296, #298 | Approval binding, evidence comparison and inspect/propose MCP surface (#298 comes after 0.6.0) |
-| 8 | #286 | Durable receipts and reconciliation after ambiguous outcomes |
-| 9 | #287, #289, #291, #293 | Verified local application and provider write routes |
-| 10 | #288, #290, #292, #294 | CLI execution and provider transitions |
-| 11 | #297 | Accessible approval, assisted verification and recovery |
-| 12 | #299–#305 | Portable skills, Spec Kit and installed host integration paths |
-| 13 | #306–#307 | Independent adversarial review and bilingual walkthroughs |
-| 14 | #308 | Reproducible, pinned candidate packages |
-| 15 | #309–#312 | Installed clients and parallel real-provider runs |
-| 16 | #313, #315–#317 | Human pilot and independent enterprise checks |
-| 17 | #314 | Release decision and authorized publication workflow |
+| 1 | #269–#274, #306–#308, #419–#421, #466, #467 | 0.6.1: corrections and live checks on the installed candidate |
+| 2 | #470, then #275–#277, then #282 | One reader per provider, one capture format, assessment, planning and field comparison |
+| 3 | #279–#281, then #471, then #278 | Complete reads, work item types, hierarchy and the CLI |
+| 4 | #472, then #295, then #296 | 0.7.0: milestones and the Workbench views. The read part of #298 runs in parallel |
+| 5 | #283 to #286 in order, then #289; #298 | Workflow capabilities, plans, approval, receipts and creation in Azure DevOps |
+| 6 | #287, #290, then #288, then #297, then #476, then #310 | 0.8.0: Azure DevOps management and its gate. It includes the Azure DevOps part of #473 |
+| 7 | #291–#294, #299–#305, #473–#475 | Jira and GitHub management, Azure Wiki, organization Projects, skills and native hosts |
+| 8 | #477, then #309, #311, #312, then #313, then #314 | Final gate, qualification, the owner's acceptance and the release decision |
 
-Use the [release runbook](../docs/release-runbook.md) for publication and follow-up. Start provider and participant coordination early. Record capability, execution mode, observed result and remaining scope separately in the owning issue.
+#268 is closed. The enterprise checks #315–#317 follow #310–#312 and do not block the functional track.
+
+Use the [release runbook](../docs/release-runbook.md) for publication and follow-up. Record capability, execution mode, observed result and remaining scope separately in the owning issue.

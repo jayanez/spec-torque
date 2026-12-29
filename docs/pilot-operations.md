@@ -1,6 +1,6 @@
 # Pilot operations
 
-The maintainer coordinates confirmations and the release decision in [issue #8](https://github.com/jayanez/spec-torque/issues/8). All dates use Europe/Madrid. This runbook is for the 2026 pilot. Dates are planning checkpoints. The maintainer may advance the pilot once participants, support, the receiving channel and a qualified candidate are ready. Keep the advertised window unless those arrangements are confirmed.
+The maintainer coordinates confirmations and the release decision in [issue #8](https://github.com/jayanez/spec-torque/issues/8). All dates use Europe/Madrid. This runbook is for the 2026 pilot. It does not apply to the [Universal Specification Lifecycle](roadmap.md#universal-specification-lifecycle), which the owner accepts without external users ([#313](https://github.com/jayanez/spec-torque/issues/313)). Dates are planning checkpoints. The maintainer may advance the pilot once participants, support, the receiving channel and a qualified candidate are ready. Keep the advertised window unless those arrangements are confirmed.
 
 | Window | Operator action and evidence |
 |---|---|

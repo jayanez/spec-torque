@@ -33,19 +33,30 @@ publication and model-provider accounts do not determine delivery dates.
 
 ## Universal Specification Lifecycle
 
-[#267](https://github.com/jayanez/spec-torque/issues/267) extends the [0.5.1 baseline](https://github.com/jayanez/spec-torque/releases/tag/v0.5.1) after the [0.5.0 qualification](https://github.com/jayanez/spec-torque/issues/266). The working minor version is 0.6.0. Use the same functional journey for Azure DevOps Services, Jira Cloud and GitHub Projects v2. Each provider supports one selected backlog and qualifies external-only and hybrid storage in English and Spanish. The repository-only workflow stays available offline.
+[#267](https://github.com/jayanez/spec-torque/issues/267) extends the [0.5.1 baseline](https://github.com/jayanez/spec-torque/releases/tag/v0.5.1) after the [0.5.0 qualification](https://github.com/jayanez/spec-torque/issues/266). The first delivery, [0.6.0](https://github.com/jayanez/spec-torque/releases/tag/v0.6.0), was published on 2026-12-29. Use the same functional journey for Azure DevOps Services, Jira Cloud and GitHub Projects v2. Each provider supports one selected backlog and qualifies external-only and hybrid storage in English and Spanish. The repository-only workflow stays available offline.
+
+Each version passes a parity check with the installed candidate, in English and Spanish: work against a provider must be as usable as work with local specifications (NFR-010). These versions are goals without a date.
+
+| Version | Goal |
+|---|---|
+| 0.6.1 | Corrections, and the pending live checks on its exact candidate |
+| 0.7.0 | Read parity on the three providers: scope by milestone, epic or feature, work item types and hierarchy, status, impact, assessment, comparison and export |
+| 0.8.0 | Management parity on Azure DevOps: create, edit, link, move, close and reopen work items, and manage milestones |
+| Final | Management parity on Jira and GitHub, the skills and the native hosts, then qualification |
+
+Writes reach Azure DevOps first, then Jira and GitHub in parallel. They stay assisted wherever a protected direct write has not been demonstrated.
 
 | Milestone | Scope and exit evidence | Requirements |
 |---|---|---|
 | [M1 · Foundations and provider feasibility](https://github.com/jayanez/spec-torque/milestone/5) | Bilingual booking corpus and trust boundaries. Dated capability matrices distinguish documented and observed results by provider and operation. | FR-015–FR-020, NFR-008 |
-| [M2 · External specifications and evidence](https://github.com/jayanez/spec-torque/milestone/6) | Reproducible external and hybrid analysis, original field citations, explicit coverage and scoped offline replay for all providers. | FR-015–FR-017, NFR-008 |
-| [M3 · Bidirectional synchronization](https://github.com/jayanez/spec-torque/milestone/7) | Demonstrate reconciliation, exact approval, protected or assisted execution, interruption recovery, closure and reopening. | FR-017–FR-020, NFR-008 |
+| [M2 · External specifications and evidence](https://github.com/jayanez/spec-torque/milestone/6) | Reproducible external and hybrid analysis, original field citations, explicit coverage and scoped offline replay for all providers. Standard and mapped types, hierarchy and milestones are read. | FR-015–FR-017, FR-022, NFR-008 |
+| [M3 · Bidirectional synchronization](https://github.com/jayanez/spec-torque/milestone/7) | Demonstrate reconciliation, exact approval, protected or assisted execution, interruption recovery, closure and reopening, for work items and milestones. | FR-017–FR-020, FR-022, NFR-008 |
 | [M4 · Workbench and native integrations](https://github.com/jayanez/spec-torque/milestone/8) | Deliver accessible evidence comparison, approval, assisted verification and recovery. MCP and agents transfer proposed actions to the trusted review surface. The optional Spec Kit extension detects existing bindings and keeps generated reports out of scored evidence. | FR-015, FR-016, FR-019–FR-021 |
-| [M5 · Qualification and release](https://github.com/jayanez/spec-torque/milestone/9) | Match independently reviewed code, reproducible packages, installed clients, authorized provider runs and a bilingual human pilot to the candidate. Record the maintainer's release decision. | FR-015–FR-021, NFR-008–NFR-009 |
+| [M5 · Qualification and release](https://github.com/jayanez/spec-torque/milestone/9) | Match independently reviewed code, reproducible packages, installed clients, authorized provider runs and the owner's acceptance in both languages to the candidate. Record the maintainer's release decision. | FR-015–FR-022, NFR-008–NFR-010 |
 | [M6 · Enterprise qualification](https://github.com/jayanez/spec-torque/milestone/10) | Verify restricted identities, process variants and partial visibility independently per provider. Publish observations specific to the tested policies. Safety defects block affected routes. | NFR-008–NFR-009 |
 
 The [implementation index](../tasks/plan.md#lifecycle-implementation-order) points to the native GitHub dependencies. Schedule by completed prerequisites. Start the workbench read path as soon as the CLI read slice is ready. Enterprise qualification can follow each provider's functional run independently.
 
 Prioritize Spec Kit interoperability for Lifecycle. Inspect artifact provenance, version and state, field-constraint drift and coexistence with the bundled GitHub extension. Test the 1.2.0 baseline, the 1.3.0 change that moves task publishing into the GitHub extension, 1.4.9 and 1.5.1. Use [Spec Kit capabilities](https://github.com/github/spec-kit/blob/v1.5.1/README.md#capabilities) and [upstream releases](https://github.com/github/spec-kit/releases) as compatibility references.
 
-After Lifecycle, use pilot and compatibility evidence to prioritize three follow-on tracks. Start with declarative profiles, presets and reviewed workflow overlays. Extend document evolution with historical comparison and evidence-linked completion review. Then explore integrity-checked bundles and catalogs, with separate design and qualification for any executable extensions. These tracks have provisional scope and version targets. No implementation-code verification is included in the Lifecycle release.
+After Lifecycle, use acceptance and compatibility evidence to prioritize three follow-on tracks. Start with declarative profiles, presets and reviewed workflow overlays. Extend document evolution with historical comparison and evidence-linked completion review. Then explore integrity-checked bundles and catalogs, with separate design and qualification for any executable extensions. These tracks have provisional scope and version targets. No implementation-code verification is included in the Lifecycle release.
