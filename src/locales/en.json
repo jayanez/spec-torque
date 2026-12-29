@@ -176,6 +176,7 @@
     "external-only": "External-only snapshot",
     "hybrid": "Hybrid snapshot",
     "dependency": "  Dependency {{id}}",
+    "dependencies-unread": "Its dependencies were not read.",
     "heading": "Inspect a Lifecycle snapshot",
     "localImport": "The selected file is read in this browser session.",
     "file": "Snapshot file",

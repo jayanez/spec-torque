@@ -58,9 +58,10 @@ Project item IDs separately from linked content and keeps Project field values
 separate from Issue state. Inaccessible content and unsupported field values
 produce partial coverage. Generate another capture to refresh the observation.
 The authenticated Project route is read-only and supports personal Projects on
-GitHub.com. The wider organization and relationship coverage is tracked in #281.
+GitHub.com. Organization Projects are tracked in #475 and wider relationship
+coverage in #281.
 
-A parent Issue is identified when it also appears in the capture. A sub-issue count does not imply full relationship coverage. Typed relationship traversal remains open in #281.
+A parent Issue is identified when it also appears in the capture. A sub-issue count does not imply full relationship coverage. The Issues that block another one are counted, open or closed, and not read: an Issue with blockers, or without that count, is partial. Typed relationship traversal remains open in #281.
 
 For any of the three providers, open **Prepare a provider capture** in the
 Workbench Lifecycle inspector. Enter the provider scope and prepare the Bash

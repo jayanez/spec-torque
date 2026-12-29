@@ -12,7 +12,7 @@ globalThis.fetch = async (input, init) => {
   const from = url.hostname === 'api.github.com' ? Number(JSON.parse(init.body).variables.after ?? 0) : 0;
   if (url.hostname === 'api.github.com') return Response.json({ data: { user: { login: 'fixture', projectV2: { id: 'PVT_fixture', updatedAt: at,
     items: { totalCount: ${CARDS}, pageInfo: { hasNextPage: from + PAGE < ${CARDS}, endCursor: String(from + PAGE) }, nodes: Array.from({ length: PAGE }, (_, n) => from + n).map(i => ({ id: 'PVTI_' + i, type: 'ISSUE', isArchived: false, fieldValues: { nodes: [], pageInfo },
-      content: { __typename: 'Issue', id: 'I_' + i, number: i + 1, repository: { nameWithOwner: 'fixture/repo' }, title: 'Card', body, state: 'OPEN', updatedAt: at, parent: null, subIssues: { totalCount: 0 } } })) } } } } });
+      content: { __typename: 'Issue', id: 'I_' + i, number: i + 1, repository: { nameWithOwner: 'fixture/repo' }, title: 'Card', body, state: 'OPEN', updatedAt: at, parent: null, subIssues: { totalCount: 0 }, issueDependenciesSummary: { totalBlockedBy: 0 } } })) } } } } });
   if (url.hostname !== 'dev.azure.com') throw new Error('blocked');
   if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: '00000000-0000-4000-8000-000000000001', name: 'Lab' });
   return Response.json({ value: JSON.parse(init.body).ids.map(id => ({ id, rev: 1, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab', 'System.WorkItemType': 'User Story',

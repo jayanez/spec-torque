@@ -58,7 +58,8 @@ For Jira, project and issue visibility can differ. For GitHub, a visible Project
 can contain redacted cards, and the capture can reach a pagination limit. If a
 classic token does not have `repo`, the summary says so next to those cards.
 Draft cards are read with their description. For a pull request, only the title
-and the Project fields are read. A capture holds at most 1 MB: when the scope is
+and the Project fields are read. The dependencies of an issue are not read: an issue
+blocked by others, open or closed, is marked partial. A capture holds at most 1 MB: when the scope is
 larger, it keeps the first items that fit and says how many. The
 summary exposes incomplete coverage, even when some items read successfully.
 A Jira capture is named by its project key and also keeps the internal project number.
