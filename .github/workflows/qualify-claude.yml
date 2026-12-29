@@ -7,6 +7,8 @@ on:
       - '.github/actions/install-claude-code/**'
       - 'scripts/package-*.mjs'
       - 'scripts/qualify-claude.mjs'
+      - 'scripts/pane-field.mjs'
+      - 'scripts/scratch-git.mjs'
       - 'scripts/qualify-common-handoff.mjs'
       - 'fixtures/**'
       - 'integrations/claude/**'
