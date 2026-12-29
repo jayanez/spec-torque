@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -17,7 +17,8 @@ async function lab(t: TestContext) {
   const cli = join(root, 'cli.mjs');
   await writeFile(cli, `import { register } from ${JSON.stringify(import.meta.resolve('tsx/esm/api'))};\n` +
     `register();\nawait import(${JSON.stringify(pathToFileURL(resolve('src/cli.ts')).href)});\n`);
-  const replay = () => promisify(execFile)(process.execPath, [join(fixtures, 'replay.mjs'), cli]);
+  const replay = (env: NodeJS.ProcessEnv = {}) => promisify(execFile)(process.execPath, [join(fixtures, 'replay.mjs'), cli],
+    { env: { ...process.env, ...env } });
   /** Edit one fixture and, unless told otherwise, record its new checksum. */
   const edit = async (name: string, from: string, to: string, resum = true) => {
     const path = join(fixtures, name);
@@ -31,7 +32,7 @@ async function lab(t: TestContext) {
     assert.ok(sums.includes(hash(before)));
     await writeFile(join(fixtures, 'SHA256SUMS'), sums.replace(hash(before), hash(after)));
   };
-  return { replay, edit };
+  return { root, replay, edit };
 }
 
 test('the replay reads the Git fixture for every provider, storage mode and language', async t => {
@@ -52,4 +53,19 @@ test('the replay fails on a changed Git file, and on changed Git content with a 
   const design = await lab(t);
   await design.edit('git/es/specs/booking/plan.md', 'consume facturación', 'consume contabilidad');
   await assert.rejects(design.replay(), /Git design differs from the provider design/);
+  const billing = await lab(t);
+  await billing.edit(spec, 'MUST reconcile', 'MAY reconcile');
+  await assert.rejects(billing.replay(), /Git billing or dependency differs from the reference/);
+  const task = await lab(t);
+  await task.edit('git/en/specs/booking/tasks.md', 'is excluded', 'is included');
+  await assert.rejects(task.replay(), /Git task differs from the reference/);
+});
+
+test('the replay ignores a personal Git ignore and attributes file', async t => {
+  const { root, replay } = await lab(t);
+  const config = join(root, 'xdg');
+  await mkdir(join(config, 'git'), { recursive: true });
+  await writeFile(join(config, 'git', 'ignore'), '*.md\nspecs/\n');
+  await writeFile(join(config, 'git', 'attributes'), '*.md text eol=crlf working-tree-encoding=UTF-16\n');
+  assert.equal((await replay({ XDG_CONFIG_HOME: config })).stdout.trim().split('\n').length, 6);
 });

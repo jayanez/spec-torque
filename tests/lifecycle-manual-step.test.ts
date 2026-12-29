@@ -76,7 +76,7 @@ test('the reference lists the assisted outcomes, including an edit while the man
 
 for (const language of ['en', 'es'] as const) {
   for (const entry of cases) {
-    test(`${language} assisted ${entry.id} is ${entry.expected}`, async t => {
+    test(`${language} assisted ${entry.id} is ${entry.expected === 'verified' ? 'verified' : 'never verified'}`, async t => {
       const { result, recovered } = await manualStep(t, language, entry);
       if (entry.expected === 'verified') {
         assert.deepEqual(result?.operations.map(op => op.outcome).slice(0, 1), ['verified']);
@@ -85,7 +85,7 @@ for (const language of ['en', 'es'] as const) {
       // Never verified: the batch stops, the successor does not start and recovery reaches no other answer.
       assert.deepEqual(result?.operations, [{ operationId: 'manual', outcome: 'unverified' }]);
       assert.equal(result.complete, false);
-      assert.deepEqual(recovered.operations.map(op => op.outcome !== 'verified'), [true]);
+      assert.deepEqual(recovered.operations, [{ operationId: 'manual', outcome: 'uncertain' }]);
       assert.equal(recovered.complete, false);
     });
   }

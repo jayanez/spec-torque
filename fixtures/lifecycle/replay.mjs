@@ -36,7 +36,8 @@ function readGitSide(language) {
   const config = join(dir, 'gitconfig');
   writeFileSync(config, '');
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
-  Object.assign(env, { GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: '1' });
+  // XDG_CONFIG_HOME too: Git reads a personal ignore and attributes file from there.
+  Object.assign(env, { GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: '1', XDG_CONFIG_HOME: dir });
   const git = (...args) => execFileSync('git', ['-c', 'core.autocrlf=false', '-c', 'user.name=Fixture',
     '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', ...args],
   { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -78,8 +79,9 @@ try {
       const { spec, plan: design, tasks } = gitSides[language];
       const rules = spec.split('\n').slice(2, 4);
       assert.deepEqual(rules, ['- ' + sample.base, '- ' + sample.negative], 'Git criteria differ from the baseline');
-      assert.ok(spec.includes('- ' + sample.billing) && spec.includes(sample.dependency));
-      assert.ok(tasks.includes('- [ ] ' + sample.task));
+      assert.ok(spec.includes('- ' + sample.billing) && spec.includes(sample.dependency),
+        'Git billing or dependency differs from the reference');
+      assert.ok(tasks.includes('- [ ] ' + sample.task), 'Git task differs from the reference');
       assert.ok(current.items.some(item => item.kind === 'task' &&
         item.fields.some(field => field.evidence?.original === sample.task)));
       const gitRule = rules[0].slice(2);
