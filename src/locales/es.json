@@ -528,7 +528,7 @@
       "opencodeSurface": "Herramientas + panel de terminal",
       "opencodeThen": "Añade la entrada a plugins en ~/.config/opencode/cli.json, reinicia OpenCode y luego /spectorque",
       "piSurface": "Comandos + widgets",
-      "piThen": "O instala pi-spectorque desde las extensiones de ThinkRail; luego /spectorque",
+      "piThen": "Luego /spectorque. En ThinkRail, añade antes \"npm:pi-spectorque\" a packages en el .pi/settings.json del proyecto y confía en el proyecto",
       "vscodeSurface": "Extensión + banco de trabajo",
       "vscodeThen": "Ejecuta SpecTorque: Open Specification Workbench",
       "mcpTitle": "Servidor MCP",
