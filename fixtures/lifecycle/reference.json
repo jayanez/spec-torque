@@ -12,7 +12,8 @@
       "billing": "The billing service MUST reconcile pending payments.",
       "task": "Confirm the expired-booking invoice is excluded.",
       "design": "The booking service emits an expiry event consumed by billing.",
-      "title": "Booking"
+      "title": "Booking",
+      "dependency": "This booking depends on a refund policy that this repository cannot read."
     },
     "es": {
       "base": "RF-001: El sistema DEBE mantener una reserva durante 30 minutos.",
@@ -21,7 +22,8 @@
       "billing": "El servicio de facturación DEBE conciliar los pagos pendientes.",
       "task": "Confirmar que la factura de una reserva caducada queda excluida.",
       "design": "El servicio de reservas emite un evento de caducidad que consume facturación.",
-      "title": "Reserva"
+      "title": "Reserva",
+      "dependency": "Esta reserva depende de una política de reembolsos que este repositorio no puede leer."
     }
   },
   "cases": [
@@ -108,6 +110,16 @@
         "providerClickSucceeded": true
       },
       "expected": "mismatched"
+    },
+    {
+      "id": "edit-during-manual-step",
+      "execution": "assisted",
+      "observation": {
+        "approvedMinutes": 60,
+        "readbackMinutes": 60,
+        "otherEditWhileOpen": true
+      },
+      "expected": "unverified"
     },
     {
       "id": "wrong-value",

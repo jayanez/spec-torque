@@ -1,3 +1,4 @@
 qualification/*.jsonl text eol=lf
 fixtures/lifecycle/*.json text eol=lf
 fixtures/lifecycle/SHA256SUMS text eol=lf
+fixtures/lifecycle/git/**/*.md text eol=lf
