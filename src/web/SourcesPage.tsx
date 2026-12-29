@@ -48,7 +48,7 @@ export const sourceIcons: Record<WorkbenchSource, string> = {
   examples: 'M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9',
 };
 
-export function SourcesPage({ open, language, activeSource, connectedSource, source, onSource, local, providersEnabled, pending, children }: {
+export function SourcesPage({ open, language, activeSource, connectedSource, source, onSource, local, providersEnabled, pending, atProviders, children }: {
   open: boolean;
   language: Language;
   activeSource: WorkbenchSource;
@@ -58,15 +58,24 @@ export function SourcesPage({ open, language, activeSource, connectedSource, sou
   local: boolean;
   providersEnabled: boolean;
   pending: boolean;
+  /** Opened to choose a provider: the first one takes the focus instead of the page heading. */
+  atProviders: boolean;
   children: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const detail = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => { if (open) heading.current?.focus(); }, [open]);
+  const list = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const first = atProviders ? list.current?.querySelector<HTMLButtonElement>(`[data-source-option="${groups.flatMap(group => group.entries).find(isProvider)}"]`) : null;
+    // The ring shows after a mouse click too: nothing else on the page points to the providers.
+    if (first) first.focus({ focusVisible: true });
+    else heading.current?.focus();
+  }, [open]);
   return <main className="sources-page" hidden={!open}>
     <h1 className="sr-only" ref={heading} tabIndex={-1}>{t(language, 'lifecycle.connection.sources')}</h1>
     <div className="sources-layout">
-      <nav className="sources-list" aria-label={t(language, 'lifecycle.connection.availableSources')}>
+      <nav className="sources-list" ref={list} aria-label={t(language, 'lifecycle.connection.availableSources')}>
         {groups.map(group => <section key={group.name}>
           <h2>{t(language, group.name)}</h2>
           {group.entries.filter(id => !isProvider(id) || providersEnabled).map(id => <button key={id}

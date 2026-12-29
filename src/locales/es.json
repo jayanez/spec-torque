@@ -408,6 +408,8 @@
         "folder": "Carpeta abierta:",
         "new": "Responde a unas preguntas y obtén un primer borrador.",
         "import": "Revisa archivos Markdown de este ordenador.",
+        "providerName": "Conectar un proveedor",
+        "provider": "Lee elementos de trabajo de Azure Boards, Jira Cloud o GitHub Projects.",
         "example": "Mira una revisión terminada antes de usar tus documentos."
       },
       "overview": "Resumen de la evaluación",
