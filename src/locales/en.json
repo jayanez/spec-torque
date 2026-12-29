@@ -409,6 +409,8 @@
         "folder": "Open folder:",
         "new": "Answer a few questions and get a first draft.",
         "import": "Review Markdown files from this computer.",
+        "providerName": "Connect a provider",
+        "provider": "Read work items from Azure Boards, Jira Cloud or GitHub Projects.",
         "example": "See a finished review before you use your own documents."
       },
       "overview": "Assessment overview",
