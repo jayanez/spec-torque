@@ -60,9 +60,9 @@ codex mcp add spectorque -- npx -y spectorque@latest mcp
 
 Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). Assistants that accept a remote server, such as Claude and ChatGPT, can instead add the [hosted server](docs/connect.md) at `https://mcp.spectorque.dev/mcp`: seven read-only tools on the text you paste, with no account and nothing stored, but no work tree or git. This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
 
-[![The hosted MCP server called for real: analyze_specs lists the unbounded wording "fast", "etc" and "as needed" in a booking spec, each with its source line](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.gif)](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.mp4)
+[![The hosted MCP server called for real: analyze_specs lists the unbounded wording "fast", "etc" and "as needed" in a booking spec, each with its source line](https://raw.githubusercontent.com/jayanez/spec-torque/42a1cdf5f7c1aaeb19e9d1a97ffd433e678c9dda/docs/assets/demo/connect.gif)](https://raw.githubusercontent.com/jayanez/spec-torque/42a1cdf5f7c1aaeb19e9d1a97ffd433e678c9dda/docs/assets/demo/connect.mp4)
 
-The [hosted server demo (MP4, 86 s, silent)](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.mp4) runs its five main use cases (analyze, export, draft, refine, compare) and three out-of-scope requests with real calls to `https://mcp.spectorque.dev/mcp`.
+The [hosted server demo (MP4, 86 s, silent)](https://raw.githubusercontent.com/jayanez/spec-torque/42a1cdf5f7c1aaeb19e9d1a97ffd433e678c9dda/docs/assets/demo/connect.mp4) runs its five main use cases (analyze, export, draft, refine, compare) and three out-of-scope requests with real calls to `https://mcp.spectorque.dev/mcp`.
 
 ## Install
 
@@ -74,7 +74,7 @@ SpecTorque 0.6.0 is the current **stable** release on every channel. Every route
 | **Codex** (CLI and Desktop) | `codex plugin marketplace add jayanez/spec-torque`<br>`codex plugin add spectorque@spectorque` | [Bind a worktree](integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` (inline viewer: Desktop only) |
 | **OpenCode** | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
 | **Pi** | `pi install npm:pi-spectorque` | `/spectorque` |
-| **ThinkRail** (runs Pi) | Install `npm:pi-spectorque` (or a git URL) from **Install package…** in ThinkRail; see the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
+| **ThinkRail** (runs Pi) | For `/spectorque`, add `{ "packages": ["npm:pi-spectorque"] }` to the project's `.pi/settings.json` and trust the project; for `/spectorque-review` in every project, install `npm:pi-spectorque` from **Install package…**. See the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
 | **VS Code** | Extensions view → search **SpecTorque** → *Install*, or `code --install-extension jayanez.spectorque` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | [Open VSX](https://open-vsx.org/extension/jayanez/spectorque) (`jayanez.spectorque`), or the VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*). Installable, not yet qualified | Same command |
 | **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Eight read-only tools |
@@ -271,7 +271,7 @@ The widget shows the scope and dimension scores; pick a finding to open its exac
 <details>
 <summary><strong>ThinkRail</strong> · Pi package in a desktop host</summary>
 
-ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `npm:pi-spectorque`, a git URL or a folder. Its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. `/spectorque` runs as a project extension command without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
+ThinkRail runs Pi natively and uses the same `pi-spectorque` package. Installed from **Install package…**, its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. Declared in a trusted project's `.pi/settings.json`, it adds `/spectorque`, a project extension command that runs without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
 
 [![SpecTorque finding picker and summary in ThinkRail running Pi, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)
 

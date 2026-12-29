@@ -117,7 +117,18 @@ From a checkout: Load `integrations/pi/index.ts` with Pi's extension option, or 
 
 ## ThinkRail
 
-In ThinkRail, use **Settings → Extensions & skills → Install package…** and paste `npm:pi-spectorque` (add `@<version>` to pin one), a git URL or the absolute path of a folder; this works for any Pi package. Installing is the consent: the package runs with your permissions. Use `/spectorque` in a trusted project.
+ThinkRail loads `pi-spectorque` in two ways, and each one adds a different command. You can use both.
+
+- **`/spectorque`, the review panel, in one project.** Declare the package in the project's `.pi/settings.json`, next to any packages already listed there:
+
+  ```json
+  { "packages": ["npm:pi-spectorque"] }
+  ```
+
+  Open the project in ThinkRail and choose **Trust project**. ThinkRail then installs the package from npm, and `/spectorque` and the three skills appear in its chats. Before trust, nothing is installed. The file is shared with everyone who uses the repository.
+- **`/spectorque-review`, in every project.** Use **Settings → Extensions & skills → Install package…** and paste `npm:pi-spectorque`. ThinkRail treats the package as one of its extensions, so it installs it for you in every project and refuses **This repository only**. This install does not add `/spectorque`.
+
+Add `@<version>` to `npm:pi-spectorque` to pin a version. The package runs with your permissions: trusting the project, or installing the extension, is the consent. Observed with ThinkRail 0.5.0 and `pi-spectorque` 0.6.0 on 2026-12-29 ([evidence](https://github.com/jayanez/spec-torque/issues/455#issuecomment-8187809865)).
 
 `pi-spectorque` is also a ThinkRail extension. Its `thinkrail` manifest (`api` 1.0, title `SpecTorque`, server entry `thinkrail.ts`) adds `/spectorque-review [feature | folder | --changed [base]]`: a local, read-only review that returns findings with file and line evidence, opens no model turn and writes no source file. The `pi` manifest and `index.ts` stay as they were. The review uses the same engine as every other host.
 
