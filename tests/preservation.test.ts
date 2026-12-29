@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { applyProposal, checkPreservation, createProposal, NEGATIVE_CLAUSE_RULE, PreservationError, refinementRequest } from '../src/core/refine.js';
+import { applyProposal, checkPreservation, createProposal, markVagueWords, NEGATIVE_CLAUSE_RULE, PreservationError, refinementRequest } from '../src/core/refine.js';
 import { contentHash } from '../src/core/artifacts.js';
 import { render } from '../src/core/i18n.js';
 
@@ -274,3 +274,37 @@ test('the texts that ask for a rewrite state the verbatim rule the guard enforce
   assert.ok(refinementRequest(original, 1).prompt.includes(NEGATIVE_CLAUSE_RULE));
   assert.ok((await readFile('skills/spec-refine/SKILL.md', 'utf8')).includes(NEGATIVE_CLAUSE_RULE));
 });
+
+// #445: what the Workbench's "Mark clarification" button proposes.
+const vague = /\b(fast|easily|scalable|etc\.?|as needed|rápid[oa]|escalable|etcétera|cuando sea necesario)\b/giu;
+const q = (word: string) => `[NEEDS CLARIFICATION: define ${word}]`;
+const marks: [string, string, string][] = [
+  ['no exclusion: replaced in place', 'FR-001: The system MUST be fast.', `FR-001: The system MUST be ${q('fast')}.`],
+  ['exclusion: asked after the sentence', 'FR-001: The system MUST be fast without storing card numbers.',
+    `FR-001: The system MUST be fast without storing card numbers. ${q('fast')}`],
+  ['only one of several sentences has it', 'The system MUST be scalable. It MUST be fast without caching. Reports MUST load easily.',
+    `The system MUST be ${q('scalable')}. It MUST be fast without caching. ${q('fast')} Reports MUST load ${q('easily')}.`],
+  ['one question per word, none twice', 'The system MUST NOT be fast, scalable or Fast.',
+    `The system MUST NOT be fast, scalable or Fast. ${q('fast')} ${q('scalable')}`],
+  ['no final period, trailing whitespace', '- FR-001: The system MUST be fast unless idle  ',
+    `- FR-001: The system MUST be fast unless idle ${q('fast')}  `],
+  ['ES sin', '- FR-001: El sistema DEBE ser rápido sin guardar tarjetas.', `- FR-001: El sistema DEBE ser rápido sin guardar tarjetas. ${q('rápido')}`],
+  ['ES salvo', '1. RF-002: La API DEBE ser escalable salvo en mantenimiento.', `1. RF-002: La API DEBE ser escalable salvo en mantenimiento. ${q('escalable')}`],
+  ['ES nunca, after a semicolon', 'La búsqueda DEBE ser rápida; nunca DEBE ser rápida a costa de datos.',
+    `La búsqueda DEBE ser ${q('rápida')}; nunca DEBE ser rápida a costa de datos. ${q('rápida')}`],
+  ['etc. inside an excluded sentence', 'Logs MUST NOT hold names, keys, etc. anywhere.', `Logs MUST NOT hold names, keys, etc. ${q('etc')} anywhere.`],
+  ['table row', '| FR-001 | MUST be fast without caching |', `| FR-001 | MUST be fast without caching ${q('fast')} |`],
+  ['table row, word before the last cell', '| FR-001 | MUST be fast without caching | P1 |', `| FR-001 | MUST be fast without caching ${q('fast')} | P1 |`],
+  ['table row, negative word in another cell', '| FR-001 | MUST be fast | No |', `| FR-001 | MUST be fast ${q('fast')} | No |`],
+  ['an existing question inside the sentence stays', `The system MUST be fast ${q('size')} without caching.`, `The system MUST be fast ${q('size')} without caching. ${q('fast')}`],
+  ['negative word only in a link target', 'It MUST be fast, see [x](without.md).', `It MUST be ${q('fast')}, see [x](without.md).`],
+  ['question already there', `The system MUST be fast without caching. ${q('fast')}`, `The system MUST be fast without caching. ${q('fast')}`],
+  ['vague word only inside a question', `It MUST NOT cache. ${q('fast')}`, `It MUST NOT cache. ${q('fast')}`],
+];
+for (const [name, original, expected] of marks) {
+  test(`marking a clarification passes the guard (#445): ${name}`, () => {
+    const result = markVagueWords(original, vague, q);
+    assert.equal(result, expected);
+    checkPreservation(original, result, new Set());
+  });
+}
