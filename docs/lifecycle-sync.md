@@ -106,6 +106,39 @@ for story_id in "${story_ids[@]}"; do
 done
 ```
 
+### Accept each change of meaning
+
+Since 0.6.1 the preservation guard also reads each selected update. For every
+sentence that loses or changes an obligation, a quantity, a prohibition or an
+identifier, and for every sentence that is removed, the terminal shows the
+current and the new text and asks you to type `accept 1`, `accept 2` and so on
+(`aceptar 1` for a Spanish capture). It asks for the batch digest last. Any other
+answer cancels the whole batch, and Ctrl+C or Ctrl+D stops the command. Nothing
+is written in either case. The booking change asks once per story, both to
+raise it to 60 minutes and to restore it. The `--plan-for` preview without
+`--apply` prints the same list on the error stream and leaves the plan on
+standard output unchanged. A pasted digest alone no longer approves such a batch.
+
+Moved or added sentences and new markup do not ask. The check compares words, so
+some changes that keep the meaning do ask, such as `60 minutes` to `1 hour`, a
+reworded prohibition, or a sentence split in two. A quantity or obligation added
+to an existing sentence asks as well.
+
+The check does not understand the text. These changes are **not** reported:
+
+- Negations outside its word list: `cannot` to `can`, or a removed `jamás`.
+- Numbers written as words: `sixty minutes` to `ninety minutes`.
+- Obligations without a listed modal: `is required` to `is optional`.
+- A changed subject or verb: `Admins MUST approve` to `Users MUST approve`.
+- A new sentence that weakens an existing one: `This does not apply to premium orders.`
+- Link targets, images, mentions and other content that is not text.
+
+Read the complete original and new values in the plan before typing the digest.
+The receipt records the batch and its outcome, not these acknowledgements.
+`--recover` only observes, so it does not ask for them.
+
+### Verify the update
+
 A direct Azure update also requires a successful PATCH response. If the response or its receipt is lost, recovery still reads the field but leaves the result uncertain, even for an identical edit by the same account.
 
 Azure verification and recovery require the exact HTML at the immediately following revision and the authenticated account as its editor. Missing editor evidence leaves the result unverified.

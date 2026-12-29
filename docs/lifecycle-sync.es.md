@@ -108,6 +108,41 @@ for story_id in "${story_ids[@]}"; do
 done
 ```
 
+### Aceptar cada cambio de significado
+
+Desde la 0.6.1 la protección del significado también lee cada actualización
+seleccionada. Por cada frase que pierde o cambia una obligación, una cantidad,
+una prohibición o un identificador, y por cada frase que se quita, la terminal
+muestra el texto actual y el nuevo y pide escribir `aceptar 1`, `aceptar 2`, etc.
+(`accept 1` si la captura está en inglés). El digest del lote se pide al final.
+Cualquier otra respuesta cancela todo el lote, y Ctrl+C o Ctrl+D detiene el
+comando. En ambos casos no se escribe nada. El cambio de la reserva pregunta una
+vez por historia, tanto al subirla a 60 minutos como al restaurarla. La vista
+previa de `--plan-for` sin `--apply` muestra la misma lista en la salida de error
+y no cambia el plan de la salida estándar. Pegar solo el digest ya no aprueba
+un lote así.
+
+Mover o añadir frases y cambiar el formato no hace preguntar. La comprobación
+compara palabras, así que también pregunta por algunos cambios que conservan el
+significado, como `60 minutos` por `1 hora`, una prohibición reformulada o una
+frase dividida en dos. También pregunta si se añade una cantidad o una obligación
+a una frase existente.
+
+La comprobación no entiende el texto. Estos cambios **no** se avisan:
+
+- Negaciones fuera de su lista: `cannot` por `can`, o quitar `jamás`.
+- Números escritos con palabras: `sesenta minutos` por `noventa minutos`.
+- Obligaciones sin un verbo modal de la lista: `es obligatorio` por `es opcional`.
+- Un sujeto o verbo cambiado: `El administrador DEBE aprobar` por `El usuario DEBE aprobar`.
+- Una frase nueva que debilita otra: `Esto no se aplica a los pedidos premium.`
+- Destinos de enlaces, imágenes, menciones y otro contenido que no es texto.
+
+Lee en el plan los valores completos, el original y el nuevo, antes de escribir el digest.
+El recibo registra el lote y su resultado, no estas aceptaciones.
+`--recover` solo observa, así que no las pide.
+
+### Verificar la actualización
+
 La actualización directa también requiere una respuesta satisfactoria al PATCH de Azure. Si se pierde la respuesta o su registro, la recuperación relee el campo y mantiene el resultado incierto incluso ante una edición idéntica de la misma cuenta.
 
 En Azure, la verificación y la recuperación requieren el HTML exacto en la revisión inmediatamente posterior y la cuenta autenticada como autora de la edición. Sin evidencia de autoría el resultado queda sin verificar.

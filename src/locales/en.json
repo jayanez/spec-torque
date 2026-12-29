@@ -1,5 +1,14 @@
 {
   "lifecycle": {
+    "meaning": {
+      "heading_one": "This batch removes or changes an obligation, quantity, prohibition, identifier or whole sentence in {{count}} place. Nothing has been written.",
+      "heading_other": "This batch removes or changes obligations, quantities, prohibitions, identifiers or whole sentences in {{count}} places. Nothing has been written.",
+      "removed": "This sentence is no longer in the field.",
+      "unread": "SpecTorque could not compare this field. Compare its complete values in the plan.",
+      "accept": "accept {{number}}",
+      "prompt": "To accept this change, type \"{{word}}\". Anything else cancels the whole batch:",
+      "cancelled": "Batch cancelled. Nothing was written."
+    },
     "connection": {
       "sources": "Sources",
       "changeSource": "Change source…",

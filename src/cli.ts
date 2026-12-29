@@ -12,6 +12,7 @@ import { selectSyncBatch } from './core/lifecycle-sync-batch.js';
 import { planFieldUpdates } from './core/lifecycle-sync-plan.js';
 import { reconcileSnapshots } from './core/lifecycle-reconciliation.js';
 import { prepareLifecycleRoundTrip } from './node/lifecycle-round-trip.js';
+import { describeMeaningChanges } from './node/lifecycle-sync-confirm.js';
 import { runLifecycleProviderSync } from './node/lifecycle-provider-sync.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from './node/lifecycle-read.js';
 import { readPersonalGitHubProject } from './node/lifecycle-github-read.js';
@@ -98,6 +99,8 @@ async function main() {
       const plan = await planFieldUpdates(mapping, local, external, base,
         { accountId, workspace: await realpath(process.cwd()) });
       const selected = values['select-operation'];
+      // On stderr, so the plan that scripts read on stdout keeps its shape.
+      process.stderr.write(describeMeaningChanges(plan.operations, external.language).join(''));
       console.log(snapshotJson(selected ? { plan, batch: await selectSyncBatch(plan, selected) } : plan, 2));
       return;
     }
