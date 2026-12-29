@@ -78,7 +78,7 @@ These results extend the qualification rows above only for the artifacts named h
 
 ## 0.6.0 provider sources and Lifecycle
 
-0.6.0 adds provider sources to the standalone Workbench and the Lifecycle commands to the CLI, moves the engine from 0.1.37 to 0.1.40 (rubric `epic-heuristic-2` unchanged) and changes the Workbench that the host packages bundle. The host rows above and below describe earlier versions. Once the candidate is cut, `release-candidate.yml` builds it twice and dispatches the planned `qualify-*` workflows; those results and the interactive rows are recorded in the tracking issue `release: v0.6.0`.
+0.6.0 adds provider sources to the standalone Workbench and the Lifecycle commands to the CLI, moves the engine from 0.1.37 to 0.1.40 (rubric `epic-heuristic-2` unchanged) and changes the Workbench that the host packages bundle. The host rows above and below describe earlier versions. `release-candidate.yml` builds the release branch twice and dispatches the planned `qualify-*` workflows; those results and the interactive rows are recorded in the tracking issue `release: v0.6.0`.
 
 The live reads below were made from 2026-12-25 to 2026-12-27 on macOS arm64 with development packages (the Jira read with Spanish type names used the branch of [#439](https://github.com/jayanez/spec-torque/issues/439), before its merge), not with the release artifacts, in private labs of the project owner. All of them were read-only.
 
