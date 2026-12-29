@@ -11,7 +11,7 @@ SpecTorque 0.6.0 is the current **stable** release. npm dist-tag `latest` points
 | Codex (CLI and Desktop) | `spectorque-codex` through `.agents/plugins/marketplace.json` | `codex plugin marketplace add jayanez/spec-torque`, then `codex plugin add spectorque@spectorque` and [bind a worktree](../integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` |
 | OpenCode | `opencode-spectorque` | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` |
 | Pi | `pi-spectorque` | `pi install npm:pi-spectorque` |
-| ThinkRail | `pi-spectorque` | Install by npm package name in ThinkRail. See the [ThinkRail guide](integrations.md#thinkrail). |
+| ThinkRail | `pi-spectorque` | Declare `npm:pi-spectorque` in the project's `.pi/settings.json` for `/spectorque`, or install it by name for `/spectorque-review`. See the [ThinkRail guide](integrations.md#thinkrail). |
 | VS Code | `jayanez.spectorque` | Marketplace, *Install*; or `code --install-extension jayanez.spectorque` |
 | Cursor, Windsurf, VSCodium | `jayanez.spectorque` on Open VSX, or `spectorque-<version>.vsix` from the GitHub release | The editor's extension view, or *Install from VSIX…* (installable, not yet qualified) |
 
