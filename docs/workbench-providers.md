@@ -1,0 +1,83 @@
+# Read provider specs in the standalone Workbench
+
+[Guía en español](workbench-providers.es.md)
+
+Provider connections are available from SpecTorque 0.6.0. Start the standalone
+Workbench with `npx -y spectorque@latest serve --root .` and open the loopback
+address it prints. All provider steps take place in the browser. Connections need this
+standalone Workbench: the one that Claude Code, Codex, OpenCode or VS Code opens
+does not accept them. What was checked with real accounts is in
+[compatibility](compatibility.md#060-provider-sources-and-lifecycle).
+
+1. Open **Sources**. **Local repository** is the default and works with the
+   current Markdown workspace. Choose a provider to open its assistant.
+2. **Authenticate.** Enter a read credential for that provider. **Create token**
+   opens the provider's own token page in a new tab and names the minimum
+   permissions. Azure and Jira also ask for the organization or site, as a name
+   or a pasted URL, and for the kind of credential. Choose **Connect**. The Workbench verifies the credential
+   and shows the authenticated account and the time left in the session. If it
+   cannot connect, it says whether the provider rejected the token, denied access
+   or does not know the organization or site. For a classic GitHub token without
+   `read:project`, it names that permission.
+3. **Choose the scope.** Pick the project from the list the credential can see.
+   Azure then lists its area paths. Jira lists its paragraph custom fields and
+   preselects one named for acceptance criteria.
+4. **Select items.** Azure lists the items of that area path of type
+   `User Story`, `Product Backlog Item`, `Requirement` or `Task`. It does not
+   list the `Issue` items of the Basic process. Items in an area below the
+   chosen one are not included: choose that area to read them. Jira
+   lists the first 200 issues of the project; only subtasks and issues of type
+   `Story` or `Task`, or their Spanish names `Historia`, `Historia de usuario`
+   and `Tarea`, can be selected. A type with any other name is not read.
+   Filter the list and select the items to read, or add identifiers by hand.
+   **Reload list** asks the provider again and keeps your selection. A
+   personal GitHub Project is read whole.
+5. Choose **Read and open in Analyze**. Inspect the provenance summary or select
+   an item to see its captured fields, revision and coverage.
+6. The source card at the top of the left panel shows the scope, coverage,
+   account and time left. **Refresh** takes a new observation. **Change** reopens
+   Sources, where you can disconnect or return to the previous review. The
+   connection stays open while you visit other tabs, and the navigation bar says
+   so. It ends when you disconnect, Sources shows another source, or 30
+   minutes pass.
+
+| Provider | You enter | You choose from lists | Credential |
+|---|---|---|---|
+| GitHub Projects | Token | Personal Project of the authenticated account | Classic token with `read:project`. Add `repo` for issues in private repositories. Fine-grained tokens cannot read personal Projects |
+| Azure Boards | Organization, token | Project, area path, work items | Organization PAT with Work Items (Read) and Project and Team (Read), or a Microsoft Entra access token |
+| Jira Cloud | Site, account email, token type, token | Project, acceptance criteria field, issues | API token with scopes `read:jira-work` and `read:jira-user`, or an API token without scopes |
+
+Lists are bounded: at most 200 projects, areas or items and 50 personal Projects.
+A list says when it is incomplete. Item identifiers can be added by hand, also when the list does not load.
+For Jira, select the token type: a token with scopes is sent only to
+`api.atlassian.com` for that site, and a token without scopes only to the site
+itself. Requests run when you connect, choose a scope or read. A session that
+expires keeps your choices for the next connection.
+
+For Jira, project and issue visibility can differ. For GitHub, a visible Project
+can contain redacted cards, and the capture can reach a pagination limit. If a
+classic token does not have `repo`, the summary says so next to those cards.
+Draft cards are read with their description. For a pull request, only the title
+and the Project fields are read. A capture holds at most 1 MB: when the scope is
+larger, it keeps the first items that fit and says how many. The
+summary exposes incomplete coverage, even when some items read successfully.
+A Jira capture is named by its project key and also keeps the internal project number.
+Use the captured origin, scope, timestamp and revision to identify each observation.
+
+Credentials go to the local server and expire after 30 minutes. The browser
+clears the token field after submission. If a scope cannot be verified, check it
+and choose it again. When Azure or Jira denies access to a request (403), the
+message names the permissions and the connection stays open. Any other refusal
+looks the same as an expired token, so the Workbench asks for your account again.
+If the account answers, the token only lacks a permission or access to that
+project, and the connection stays open too. If it does not answer, the connection
+ends and your choices are kept.
+This interface reads provider data. The hosted and embedded Workbenches and
+MCP do not accept these provider credentials.
+
+To inspect a saved capture offline, choose **Inspect a Lifecycle snapshot** in
+**Sources** and select the JSON file. The same source selector provides local
+reload, public GitHub repository search, Markdown files or folders, pasted drafts
+and examples. The
+[booking demo](lifecycle-demo.md) uses synthetic captures in English and
+Spanish. The CLI capture guide remains available in the inspector.

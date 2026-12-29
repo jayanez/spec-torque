@@ -145,9 +145,14 @@ export function measurementRows(result) {
 export function writeRows(markdown, rows, version) {
   const eol = markdown.includes('\r\n') ? '\r\n' : '\n';
   const lines = markdown.split(/\r?\n/u);
+  const header = lines.findIndex(line => line.startsWith('| Surface |') && line.includes('| +7 days |') && line.includes('| +30 days |'));
+  if (header < 0) throw new Error(`${MEASUREMENTS} has no listing schedule table.`);
   for (const { surface, cells } of rows) {
     const text = `| ${surface} | ${cells.join(' | ')} |`;
-    const indexes = lines.map((line, i) => (line.startsWith(`| ${surface} |`) ? i : -1)).filter(i => i >= 0);
+    const indexes = [];
+    for (let i = header + 2; lines[i]?.startsWith('|'); i++) {
+      if (lines[i].startsWith(`| ${surface} |`)) indexes.push(i);
+    }
     if (!indexes.length) throw new Error(`${MEASUREMENTS} has no "${surface}" row.`);
     const same = indexes.find(i => new RegExp(`(^|[^\\d.])${escapeRegExp(version)}([^\\d.]|$)`, 'u').test(lines[i]));
     const pending = indexes.find(i => lines[i].split('|')[3]?.trim() === 'Pending');

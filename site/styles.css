@@ -402,7 +402,7 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
   line-height: 1.25;
 }
 /* The workbench views come first; a rule separates them from the agents and the editor. */
-.gallery-tab:nth-child(5) { margin-block-start: .5rem; box-shadow: 0 -.5rem 0 -.45rem var(--line); }
+.gallery-tab:nth-child(6) { margin-block-start: .5rem; box-shadow: 0 -.5rem 0 -.45rem var(--line); }
 .gallery-tab img { flex: none; border-radius: 4px; }
 .gallery-tab:hover { background: #e6eff1; }
 .gallery-tab[aria-selected="true"] { border-inline-start-color: #1c6b81; background: var(--white); color: var(--ink); }
@@ -514,7 +514,7 @@ a.channel:hover { border-color: #83a8b3; color: var(--teal); background: #f3f8f9
 @media (max-width: 735px) {
   .gallery-viewer { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tabs" "stage"; }
   .gallery-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-inline-end: 0; border-block-end: 1px solid var(--line); padding: 0; }
-  .gallery-tab:nth-child(5) { margin-block-start: 0; box-shadow: none; }
+  .gallery-tab:nth-child(6) { margin-block-start: 0; box-shadow: none; }
   .gallery-viewer:has(> .gallery-tabs[hidden]) { grid-template-columns: minmax(0, 1fr); }
   :root { scroll-padding-top: 1rem; }
   .site-header { position: static; }

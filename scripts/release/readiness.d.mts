@@ -5,8 +5,11 @@ export type ReadinessInput = {
   versionCopies: { path: string; value: string }[];
   releasedCopies: { path: string; field: string; value: string }[];
   pins: Pin[];
-  captures: { stale: boolean; uiDate: string | null; captureDate: string | null };
+  docs: { stale: { path: string; commits: string[] }[]; texts: { path: string; content: string }[] };
+  captures: { stale: string[] };
 };
+export const DESCRIBED: Record<string, string[]>;
+export const CAPTURES: [RegExp, string[]][];
 export function pinnedUrls(cwd?: string): Promise<{ file: string; sha: string; path: string }[]>;
 export function evaluate(input: ReadinessInput): Check[];
 export function latestToday(now?: number): string;

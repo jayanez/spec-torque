@@ -1,3 +1,5 @@
+import { LimitError, REQUEST_LIMIT } from '../core/limits.js';
+import { lifecycleSessions } from './lifecycle-session.js';
 import { readPlanningEvidence } from './planning.js';
 import { PRODUCT_VERSION } from '../version.js';
 import { createServer, type IncomingMessage } from 'node:http';
@@ -11,7 +13,7 @@ import { analyze } from '../core/analyze.js';
 import { createProposal, applyProposal } from '../core/refine.js';
 import { changedPaths, defaultBase, hasFeature, indexWorkspace, ScopeError } from './scope.js';
 import { checkFeature, checkScopeRequest, type ScopeRequest, discoverWorkspace, draftSpecs, readScope, applyWorkspaceProposal, readWorkspaceArtifact, writeNewArtifacts, replaceWorkspaceContent } from './workspace.js';
-import { contentHash } from '../core/artifacts.js';
+import { contentHash, documentUnits } from '../core/artifacts.js';
 import { isPlanningView } from '../core/types.js';
 import { languageParam } from '../core/i18n.js';
 import { PlanningScopeError } from '../core/planning.js';
@@ -24,7 +26,9 @@ import { parseSet, builderSchema, confirmRequestSchema, proposalSchema, rewriteS
 import { ConfirmationError } from '../core/confirmation.js';
 import { ConfirmationFileError, confirmPractice, readConfirmations } from './confirmations.js';
 const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
-class RequestTooLarge extends Error {}
+class RequestTooLarge extends LimitError {
+  constructor() { super('request-size', 'Request exceeds 6 MB.'); }
+}
 const scopedReviewSchema = z.object({
   root: z.string().min(1).max(32768),
   feature: z.string().max(4096).nullable(),
@@ -35,7 +39,7 @@ const scopedReviewSchema = z.object({
 });
 async function body(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []; let size = 0;
-  for await (const chunk of req) { size += chunk.length; if (size > 6_000_000) throw new RequestTooLarge('Request exceeds 6 MB.'); chunks.push(Buffer.from(chunk)); }
+  for await (const chunk of req) { size += chunk.length; if (size > REQUEST_LIMIT) throw new RequestTooLarge(); chunks.push(Buffer.from(chunk)); }
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
 }
 /** What the workbench opens on: one feature, the features changed on the branch, or (empty) the whole work tree. */
@@ -46,11 +50,11 @@ export type Preselection = Pick<ScopeRequest, 'feature' | 'changed' | 'base'>;
  */
 export function errorBody(error: unknown): { error: string; reason?: string } {
   const message = error instanceof z.ZodError ? 'Invalid request parameters.' : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'File not found. Build the dashboard first with npm run build.' : error instanceof Error ? error.message : 'Operation failed.';
-  const reason = error instanceof ScopeError || error instanceof PlanningScopeError ? error.reason : error instanceof ArchiveError || error instanceof BuilderError || error instanceof ConfirmationError ? error.code : undefined;
+  const reason = error instanceof ScopeError || error instanceof PlanningScopeError ? error.reason : error instanceof ArchiveError || error instanceof BuilderError || error instanceof ConfirmationError || error instanceof LimitError ? error.code : undefined;
   return { error: message, ...(reason ? { reason } : {}) };
 }
 
-export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}) {
+export async function startServer(root: string, requestedPort = 4317, preselected: Preselection = {}, options: { providerConnections?: boolean; providerFetch?: typeof fetch } = {}) {
   checkScopeRequest(preselected);
   const changed = Boolean(preselected.changed);
   // Fail at start, not on the first browser read, for an unknown feature or without git or a usable
@@ -62,6 +66,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
   const webRoot = resolve(fileURLToPath(existsSync(new URL('index.html', builtWeb)) ? builtWeb : new URL('../../web-dist/', import.meta.url)));
   const index = resolve(webRoot, 'index.html');
   const undo = new Map<string, { path: string; before: string; afterHash: string }>();
+  const providers = options.providerConnections ? lifecycleSessions(options.providerFetch) : undefined;
   const server = createServer(async (req, res) => {
     const port = (server.address() as { port: number } | null)?.port ?? requestedPort;
     const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -70,14 +75,32 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self' vscode-webview: vscode-file://vscode-app; base-uri 'none'; object-src 'none'");
+    const frameAncestors = providers ? "'none'" : "'self' vscode-webview: vscode-file://vscode-app";
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors " + frameAncestors + "; base-uri 'none'; object-src 'none'");
     const send = (status: number, value: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
     if (!hosts.has(req.headers.host ?? '') || req.headers.origin && !origins.has(req.headers.origin)) { send(403, { error: 'Untrusted origin or host.' }); return; }
     const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
     try {
-      if (url.pathname === '/api/session' && req.method === 'GET') { send(200, { token, version: PRODUCT_VERSION }); return; }
+      if (url.pathname === '/api/session' && req.method === 'GET') { send(200, { token, version: PRODUCT_VERSION, providerConnections: Boolean(providers) }); return; }
       if (url.pathname.startsWith('/api/')) {
         if (req.headers['x-spectorque-token'] !== token) { send(403, { error: 'Open the workbench to establish a local session.' }); return; }
+        if (url.pathname.startsWith('/api/lifecycle/')) {
+          if (!providers) { send(404, { error: 'Unknown operation.' }); return; }
+          if (req.method !== 'POST') { send(405, { error: 'Method not allowed.' }); return; }
+          if (req.headers.origin !== 'http://' + req.headers.host) { send(403, { error: 'Untrusted origin.' }); return; }
+          if (url.search || req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+            send(400, { error: 'Expected JSON body.' }); return;
+          }
+          try {
+            const gone = new AbortController();
+            res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+            const result = await providers.operation(url.pathname.slice('/api/lifecycle/'.length), await body(req), gone.signal);
+            send(result.status, result.value);
+          } catch (error) {
+            send(error instanceof RequestTooLarge ? 413 : 400, { error: 'Invalid connection request.', reason: 'invalid-request' });
+          }
+          return;
+        }
         if (req.method === 'GET' && url.pathname === '/api/planning') {
           const view = url.searchParams.get('view');
           if (!isPlanningView(view)) throw Error('Unknown view.');
@@ -94,7 +117,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (req.method === 'GET' && url.pathname === '/api/features') {
           const index = await indexWorkspace(root);
           // A preselected feature that has since vanished stays named, so its read fails visibly instead of widening to the whole tree.
-          send(200, { mode: index.mode, total: index.entries.length, features: index.features, preselected: preselected.feature ?? null, changed }); return;
+          send(200, { mode: index.mode, total: index.entries.length, features: documentUnits(index.entries), preselected: preselected.feature ?? null, changed }); return;
         }
         if (req.method === 'GET' && url.pathname === '/api/workspace') {
           const feature = url.searchParams.get('feature');
@@ -104,7 +127,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
             checkScopeRequest({ feature, changed: true });
             send(200, await readScope(index, { changed: true, base: preselected.base })); return;
           }
-          if (feature !== null && !hasFeature(index.features, feature)) { throw new ScopeError('feature', `${feature} is no longer in this work tree. Choose another feature or reload the workspace.`); }
+          if (feature !== null && !hasFeature(index.features, feature)) { throw new ScopeError('feature', `${feature} is no longer in this work tree. Choose another feature or refresh the workspace.`); }
           send(200, await discoverWorkspace(root, feature === null ? {} : { feature }, index)); return;
         }
         // The stored confirmations (#216); a file that cannot be read is reported, not hidden, and the workbench keeps the automatic credit.
@@ -118,9 +141,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
         if (url.pathname === '/api/github') { send(200, await importGitHub(z.object({ source: z.string().max(1000) }).parse(input).source)); return; }
         if (url.pathname === '/api/rewrite') {
           const value = rewriteSchema.parse(input);
-          const original = value.document.content.split(/\r?\n/)[value.line - 1];
-          if (original === undefined) throw new Error('Invalid source line.');
-          const suggestion = await requestRewrite(value.provider, original, value.context, value.language);
+          const suggestion = await requestRewrite(value.provider, value.document.content, value.line, value.language);
           send(200, await createProposal(value.document.path, value.document.content, value.line, suggestion.replacement, suggestion.reason, 'provider')); return;
         }
         if (url.pathname === '/api/confirm') { const { approved: _, ...request } = confirmRequestSchema.parse(input); send(200, await confirmPractice(root, request)); return; }
@@ -182,6 +203,7 @@ export async function startServer(root: string, requestedPort = 4317, preselecte
       send(error instanceof RequestTooLarge ? 413 : (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 404 : 400, errorBody(error));
     }
   });
+  server.once('close', () => providers?.close());
   await new Promise<void>((resolveListen, reject) => { server.once('error', reject); server.listen(requestedPort, '127.0.0.1', () => { server.off('error', reject); resolveListen(); }); });
   const address = server.address() as { port: number };
   return { server, url: `http://127.0.0.1:${address.port}`, token };

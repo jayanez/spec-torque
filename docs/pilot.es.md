@@ -10,7 +10,7 @@ Este recorrido está dirigido a quienes escriben o revisan especificaciones. Usa
    node "$cli" serve --root "$WORKSPACE" --port 0
    ```
 
-2. Abre la dirección de loopback impresa. Cambia a español; el workbench carga el proyecto local al abrirse (**Recargar proyecto local** lo vuelve a cargar). Elige `specs/booking` si aparece el selector de alcance. Tu primer análisis termina cuando se muestran los hallazgos y se pueden abrir. Descarga el JSON y el informe inicial. Abre el hallazgo de redacción no acotada en `specs/booking/spec.md:5`.
+2. Abre la dirección de loopback impresa. Cambia a español; el workbench carga el proyecto local al abrirse (**Actualizar**, en el panel **Documentos**, lo vuelve a leer). Elige ahí **booking** si el panel muestra más de una funcionalidad. Tu primer análisis termina cuando se muestran los hallazgos y se pueden abrir. Descarga el JSON y el informe inicial. Abre el hallazgo de redacción no acotada en `specs/booking/spec.md:5`.
 3. En **Texto propuesto**, pega esta línea y pulsa **Revisar diferencia**. Inspecciona ambos textos y pulsa **Rechazar**. Comprueba que el archivo no cambió.
 
    ```markdown
@@ -18,7 +18,7 @@ Este recorrido está dirigido a quienes escriben o revisan especificaciones. Usa
    ```
 
 4. Vuelve a revisar la diferencia. Marca **Escribir este cambio en el proyecto local** y pulsa **Aceptar cambio**. Conserva FR-002, FR-003 y la exclusión de datos de pago. Abre **Decisiones** para comprobar la pregunta pendiente de la línea 5. Abre **40 prácticas** para ver un `unknown`, como I2.3, cuya evidencia depende de documentos complementarios. Descarga **JSON**, **Informe** y **Documentos**. Verifica el nuevo ID de revisión y los bytes de `specs/booking/spec.md` dentro del ZIP.
-5. Comprueba la recuperación en una segunda copia. Con la propuesta preparada y la escritura en disco marcada, añade una línea al archivo desde tu editor y pulsa **Aceptar cambio**. El aviso de fuente modificada debe aparecer y tu edición externa conservarse. Carga de nuevo el proyecto, prepara una propuesta fresca y comprueba que la edición externa persiste después de aprobar.
+5. Comprueba la recuperación en una segunda copia. Con la propuesta preparada y la escritura en disco marcada, añade una línea al archivo desde tu editor y pulsa **Aceptar cambio**. El aviso de fuente modificada debe aparecer y tu edición externa conservarse. Actualiza el proyecto, prepara una propuesta fresca y comprueba que la edición externa persiste después de aprobar.
 6. Guarda tus exportaciones, para el servidor con Ctrl+C y verifica que la URL deja de responder. Puedes retirar la instalación con `npm uninstall --prefix "$INSTALL" spectorque`. Borra solo tus directorios desechables.
 
 La demo incluye `es/walkthrough.webm`, subtítulos `es/captions.vtt`, informes y fuentes de ambos estados. La [guía de reproducción](pilot.md#rebuild-the-demonstration) permite volver a generar esos materiales. Las pruebas con teclado, Safari y lector de pantalla tienen sus propios resultados en la [cualificación](common-workbench-qualification.md).

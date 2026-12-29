@@ -1,0 +1,240 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "From specification to reviewed handoff",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "output": ".spec-torque/archify-workflow/how-it-works.html",
+    "repository": {
+      "url": "https://github.com/jayanez/spec-torque.git",
+      "revision": "bb8857c49767c4e2c8ae22d6076c62f93356d4be"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "You act"
+        },
+        "security": {
+          "label": "You decide"
+        },
+        "backend": {
+          "label": "Local engine"
+        },
+        "external": {
+          "label": "Provider, read-only"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "you",
+      "label": "You, in the workbench"
+    },
+    {
+      "id": "engine",
+      "label": "Local engine"
+    },
+    {
+      "id": "provider",
+      "label": "Provider evidence, optional, standalone workbench only"
+    }
+  ],
+  "mainPath": [
+    "source",
+    "analyze",
+    "review",
+    "approve",
+    "reanalyze",
+    "export"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "lane": "you",
+      "col": 0,
+      "type": "frontend",
+      "label": "Choose a source",
+      "sublabel": "Repository, files or a draft",
+      "width": 172,
+      "sources": [
+        {
+          "path": "src/web/App.tsx",
+          "line": 180,
+          "end_line": 188
+        }
+      ]
+    },
+    {
+      "id": "analyze",
+      "lane": "engine",
+      "col": 1,
+      "type": "backend",
+      "label": "Analyze locally",
+      "sublabel": "40 practices with evidence",
+      "width": 172,
+      "sources": [
+        {
+          "path": "src/web/App.tsx",
+          "line": 172,
+          "end_line": 180
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "lane": "you",
+      "col": 2,
+      "type": "frontend",
+      "label": "Review wording",
+      "sublabel": "Exact before and after",
+      "width": 172,
+      "sources": [
+        {
+          "path": "src/web/ReviewPanel.tsx",
+          "line": 86,
+          "end_line": 88
+        }
+      ]
+    },
+    {
+      "id": "approve",
+      "lane": "you",
+      "col": 3,
+      "type": "security",
+      "label": "Approve or reject",
+      "sublabel": "Disk writes need opt-in",
+      "width": 172,
+      "sources": [
+        {
+          "path": "src/web/App.tsx",
+          "line": 264,
+          "end_line": 278
+        }
+      ]
+    },
+    {
+      "id": "reanalyze",
+      "lane": "engine",
+      "col": 4,
+      "type": "backend",
+      "label": "Reanalyze",
+      "sublabel": "New revision, undo available",
+      "width": 172,
+      "sources": [
+        {
+          "path": "src/web/App.tsx",
+          "line": 280,
+          "end_line": 290
+        }
+      ]
+    },
+    {
+      "id": "export",
+      "lane": "you",
+      "col": 5,
+      "type": "frontend",
+      "label": "Export results",
+      "sublabel": "Markdown, JSON or ZIP",
+      "width": 172,
+      "sources": [
+        {
+          "path": "src/web/ScopedExport.tsx",
+          "line": 17,
+          "end_line": 25
+        }
+      ]
+    },
+    {
+      "id": "connect",
+      "lane": "provider",
+      "col": 1,
+      "type": "external",
+      "label": "Connect a provider",
+      "sublabel": "Azure, Jira, GitHub Projects",
+      "width": 172,
+      "sources": [
+        {
+          "path": "src/web/ProviderConnection.tsx",
+          "line": 214,
+          "end_line": 222
+        }
+      ]
+    },
+    {
+      "id": "capture",
+      "lane": "provider",
+      "col": 2,
+      "type": "external",
+      "label": "Inspect the capture",
+      "sublabel": "Fields, revision, coverage",
+      "width": 172,
+      "sources": [
+        {
+          "path": "src/web/App.tsx",
+          "line": 197,
+          "end_line": 205
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "source-analyze",
+      "from": "source",
+      "to": "analyze",
+      "variant": "default"
+    },
+    {
+      "id": "analyze-review",
+      "from": "analyze",
+      "to": "review",
+      "variant": "default"
+    },
+    {
+      "id": "review-approve",
+      "from": "review",
+      "to": "approve",
+      "variant": "security"
+    },
+    {
+      "id": "approve-reanalyze",
+      "from": "approve",
+      "to": "reanalyze",
+      "label": "if approved",
+      "variant": "default"
+    },
+    {
+      "id": "reanalyze-export",
+      "from": "reanalyze",
+      "to": "export",
+      "variant": "default"
+    },
+    {
+      "id": "analyze-export",
+      "from": "analyze",
+      "to": "export",
+      "label": "or export as is",
+      "variant": "dashed",
+      "role": "branch",
+      "fromSide": "bottom",
+      "toSide": "bottom",
+      "route": "bottom-channel"
+    },
+    {
+      "id": "source-connect",
+      "from": "source",
+      "to": "connect",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "connect-capture",
+      "from": "connect",
+      "to": "capture",
+      "variant": "dashed",
+      "role": "branch"
+    }
+  ]
+}

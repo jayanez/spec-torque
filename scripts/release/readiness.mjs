@@ -11,10 +11,28 @@ const root = resolve(import.meta.dirname, '../..');
 const PINNED = new RegExp(`https://raw\\.githubusercontent\\.com/${REPOSITORY.replace('/', '\\/')}/([0-9a-f]{40})/([^)\\s"'>]+)`, 'gu');
 /** Files whose pinned image URLs are published (README, guides, host READMEs and package manifests). */
 const PINNED_SOURCES = ['README.md', 'docs', 'integrations'];
-/** Sources of what the captures show, and the captures themselves. */
-const UI_PATHS = ['src/web', 'integrations/codex/viewer.ts', 'integrations/vscode/src', 'integrations/pi/src', 'integrations/opencode/src'];
 const HISTORICAL = /^docs\/(listing-search-|compatibility|precision|codex-desktop-probe|host-common-qualification|windows-qualification)/u;
-const CAPTURE_PATHS =['docs/assets/workbench', 'docs/assets/panels', 'docs/assets/listing'];
+/** Each scripted capture and the sources of what it shows. Compared one by one: a new image says nothing about the older ones. */
+export const CAPTURES = [
+  [/^docs\/assets\/(?:workbench\/.*\.jpg|listing\/booking-)/u, ['src/web']],
+  [/^docs\/assets\/panels\/vscode\.png$/u, ['src/web', 'integrations/vscode/src']],
+  [/^docs\/assets\/panels\/codex\.png$/u, ['integrations/codex/viewer.ts']],
+  [/^docs\/assets\/panels\/opencode\.png$/u, ['integrations/opencode/tui.tsx']],
+  [/^docs\/assets\/(?:panels\/pi\.png|listing\/pi-)/u, ['integrations/pi/index.ts']],
+];
+
+/** What a person can see or do, and the texts that describe it. A date cannot tell whether a text is right, only that nobody has edited it since. */
+const INTERFACE = ['src/web/*.tsx', 'src/locales', 'src/cli.ts', 'src/tool-schemas.ts'];
+const PROVIDERS = ['src/web/ProviderConnection.tsx', 'src/web/SourcesPage.tsx', 'src/node/lifecycle-session.ts', 'src/node/lifecycle-discover.ts', 'src/node/lifecycle-read.ts', 'src/node/lifecycle-github-read.ts', 'src/node/server.ts'];
+const EMBEDDING = ['src/integration.ts', 'src/node/server.ts'];
+const host = name => [`integrations/${name}/README.md`, [`integrations/${name}`, `:(exclude)integrations/${name}/README.md`, `:(exclude)integrations/${name}/tests`, `:(exclude)integrations/${name}/package.json`, ...EMBEDDING]];
+export const DESCRIBED = Object.fromEntries([
+  ['README.md', [...INTERFACE, ...PROVIDERS]], ['docs/es.md', [...INTERFACE, ...PROVIDERS]], ['site/copy.ts', [...INTERFACE, ...PROVIDERS]],
+  ['docs/assets/workbench/how-it-works.archify.json', ['src/web/App.tsx', 'src/web/ReviewPanel.tsx', 'src/web/ScopedExport.tsx', ...PROVIDERS]],
+  ['docs/workbench-providers.md', PROVIDERS], ['docs/workbench-providers.es.md', PROVIDERS], ['docs/listing-kit.md', PROVIDERS],
+  ['docs/privacy.md', [...PROVIDERS, 'src/node/provider.ts', 'src/remote']], ['docs/integrations.md', ['src/tool-schemas.ts', ...EMBEDDING]],
+  ...['claude', 'codex', 'opencode', 'pi', 'vscode'].map(host),
+]);
 
 const git = (args, cwd) => run('git', args, { cwd });
 
@@ -38,7 +56,7 @@ export async function pinnedUrls(cwd = root) {
 }
 
 /** The checks, each `{ id, level: 'error' | 'warning', ok, detail }`. Pure inputs make them testable. */
-export function evaluate({ version, readme, changelog, compatibility, today, released, versionCopies, releasedCopies, pins, captures }) {
+export function evaluate({ version, readme, changelog, compatibility, today, released, versionCopies, releasedCopies, pins, captures, docs }) {
   const checks = [];
   const add = (id, level, ok, detail) => checks.push({ id, level, ok, detail });
   const lines = text => text.split(/\r?\n/u);
@@ -74,9 +92,24 @@ export function evaluate({ version, readme, changelog, compatibility, today, rel
   add('pinned-images-current', 'warning', !outdated.length,
     outdated.map(pin => `${pin.file} pins ${pin.removed ? 'a file removed from this tree:' : 'an older'} ${pin.path}`).join('; ') || 'Pinned images match the files in this tree.');
 
-  add('captures-fresh', 'warning', !captures.stale,
-    captures.stale ? `UI sources changed on ${captures.uiDate} after the last capture (${captures.captureDate}); run \`npm run docs:capture\` before cutting the candidate.`
-      : 'Captures are newer than the last UI change.');
+  // npm resolves a relative image against the default branch, so changing the file would change the page of a published version.
+  const relative = [...readme.matchAll(/!\[[^\]]*\]\((docs\/assets\/[^)\s]+)\)|<img[^>]*src="(docs\/assets\/[^"]+)"/gu)].map(match => match[1] ?? match[2]);
+  add('readme-images-pinned', 'error', !relative.length,
+    relative.length ? `README images need a URL pinned to a commit: ${relative.join(', ')}.` : 'Every README image is pinned to a commit.');
+
+  add('docs-fresh', 'warning', !docs.stale.length,
+    docs.stale.length ? `Read each text against the commits made since its last edit:${docs.stale.map(text => `\n       ${text.path}: ${text.commits.length > 5 ? `${text.commits.length} commits, the latest ` : ''}${text.commits.slice(0, 5).join(', ')}`).join('')}`
+      : 'Every text was edited after the last change to what it describes.');
+
+  // Written for the candidate; published as it stands, it would call the released version a candidate.
+  const candidate = new RegExp(`(?<![\\d.])${escapeRegExp(version)}\\s+(?:release\\s+)?candidate|candidat[eoa]\\s+(?:[^\\s.]+\\s+){0,3}${escapeRegExp(version)}(?!\\.?\\d)`, 'iu');
+  const provisional = docs.texts.filter(text => candidate.test(text.content)).map(text => text.path);
+  add('candidate-wording', 'error', !provisional.length,
+    provisional.length ? `${provisional.join(', ')} still call${provisional.length === 1 ? 's' : ''} ${version} a candidate.` : `No published text calls ${version} a candidate.`);
+
+  add('captures-fresh', 'warning', !captures.stale.length,
+    captures.stale.length ? `The interface changed after ${captures.stale.join(', ')}; run \`npm run docs:capture\` before cutting the candidate.`
+      : 'Every scripted capture is newer than the last change to what it shows.');
   return checks;
 }
 
@@ -103,9 +136,20 @@ export async function gather({ base, today = latestToday() } = {}) {
   const lastDate = paths => {
     try { return git(['log', '-1', '--format=%cI', ...(base ? [`${base}..HEAD`] : []), '--', ...paths], cwd) || null; } catch { return null; }
   };
-  const uiDate = lastDate(UI_PATHS);
-  const captureDate = git(['log', '-1', '--format=%cI', '--', ...CAPTURE_PATHS], cwd) || null;
+  // Committer times, not days: a UI change later on the same day as a capture still makes it stale.
+  const outdated = git(['ls-files', '--', 'docs/assets'], cwd).split('\n').filter(path => {
+    const sources = CAPTURES.find(([pattern]) => pattern.test(path))?.[1];
+    const changed = sources && lastDate(sources);
+    return changed && Date.parse(changed) > Date.parse(git(['log', '-1', '--format=%cI', '--', path], cwd));
+  });
+  const stale = Object.entries(DESCRIBED).map(([path, sources]) => {
+    const edited = git(['log', '-1', '--format=%H', '--', path], cwd);
+    if (!edited) return { path, commits: ['not committed yet'] };
+    const commits = git(['log', '--no-merges', '--format=%h', `${edited}..HEAD`, '--', ...sources], cwd);
+    return { path, commits: commits ? commits.split('\n') : [] };
+  }).filter(text => text.commits.length);
   return {
+    docs: { stale, texts: await Promise.all([...Object.keys(DESCRIBED), 'docs/assets/README.md'].map(async path => ({ path, content: await read(path) }))) },
     version, released, today,
     readme: await read('README.md'),
     changelog: await read('CHANGELOG.md'),
@@ -113,8 +157,7 @@ export async function gather({ base, today = latestToday() } = {}) {
     versionCopies: await Promise.all(VERSION_TARGETS.map(async t => ({ path: t.path, value: await readTarget(t) }))),
     releasedCopies: await Promise.all(RELEASED_TARGETS.map(async t => ({ path: t.path, field: t.field, value: await readTarget(t) }))),
     pins,
-    // Committer times, not days: a UI change later on the same day as the captures still makes them stale.
-    captures: { uiDate, captureDate, stale: Boolean(uiDate && captureDate && Date.parse(uiDate) > Date.parse(captureDate)) },
+    captures: { stale: outdated },
   };
 }
 

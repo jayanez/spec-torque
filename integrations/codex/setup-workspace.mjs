@@ -51,7 +51,7 @@ if (mode === '--write') {
 const cmd = process.platform === 'win32'
   ? values => '& ' + values.map(value => "'" + value.replaceAll("'", "''") + "'").join(' ')
   : values => values.map(value => "'" + value.replaceAll("'", "'\"'\"'") + "'").join(' ');
-const workbenchCommand = cmd([node, workbench, 'serve', '--root', root, '--port', '0', ...(feature ? ['--feature', feature] : [])]);
+const workbenchCommand = cmd([node, workbench, 'serve', '--embedded', '--root', root, '--port', '0', ...(feature ? ['--feature', feature] : [])]);
 
 console.log('Merge this block into the trusted worktree’s .codex/config.toml:');
 console.log('\n' + config + '\n');

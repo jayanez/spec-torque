@@ -31,6 +31,9 @@ test('real MCP stdio handshake, analysis, validation errors and read-only tool s
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const list = await request('tools/list', {});
   assert.equal(list.result.tools.length, 8);
+  const set = list.result.tools.find((tool: any) => tool.name === 'analyze_specs').inputSchema.properties.set;
+  assert.deepEqual(set.required, ['name', 'artifacts']);
+  assert.deepEqual(set.properties.artifacts.items.required, ['path', 'content']);
   const plan = await request('tools/call', { name: 'spectorque_status', arguments: { view: 'roadmap', feature: 'en-draft/specs/booking' } });
   const planning = statusReportSchema.parse(JSON.parse(plan.result.content[0].text));
   assert.equal(planning.view, 'roadmap');
@@ -47,6 +50,8 @@ test('real MCP stdio handshake, analysis, validation errors and read-only tool s
   assert.ok(scoped.artifacts.every((a: any) => a.featureId === 'en-draft/specs/booking' || a.role === 'instructions'));
   const conflicting = await request('tools/call', { name: 'analyze_specs', arguments: { feature: 'en-draft/specs/booking', paths: ['en-draft'] } });
   assert.equal(conflicting.result.isError, true);
+  const nullSet = await request('tools/call', { name: 'analyze_specs', arguments: { set: null } });
+  assert.ok(nullSet.error || nullSet.result.isError);
   const escaped = await request('tools/call', { name: 'refinement_context', arguments: { path: '../README.md', line: 1 } });
   assert.equal(escaped.result.isError, true);
 });

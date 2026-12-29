@@ -1,8 +1,8 @@
 // Regenerates the documentation screenshots in docs/assets from the built product and real hosts.
 //
 //   npm run package:integrations && npm run pack:hosts
-//   npm run docs:capture -- [--tools <dir>] [--only workbench,difference,planning,codex,claude,opencode,pi,vscode]
-//   npm run docs:capture -- --only workbench-video,pi-video   (listing videos; they also need ffmpeg)
+//   npm run docs:capture -- [--tools <dir>] [--only workbench,sources,difference,planning,codex,claude,opencode,pi,vscode]
+//   npm run docs:capture -- --only workbench-video,pi-video   (listing videos and the two booking stills; they also need ffmpeg)
 //   npm run docs:capture -- --only demo                       (hosted MCP demo video: real calls to mcp.spectorque.dev)
 //   npm run docs:capture -- --only difference                 (README "See the difference": draft and refined scores)
 //
@@ -31,7 +31,7 @@ import { buildDemoPage } from './capture-demo-page.mjs';
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const tools = resolve(option('--tools') ?? '.spec-torque/capture-tools');
-const only = new Set((option('--only') ?? 'workbench,difference,planning,codex,claude,opencode,pi,vscode').split(','));
+const only = new Set((option('--only') ?? 'workbench,sources,difference,planning,codex,claude,opencode,pi,vscode').split(','));
 const version = JSON.parse(await readFile('package.json', 'utf8')).version;
 const scratch = await mkdtemp(join(tmpdir(), 'spectorque-capture-'));
 const browser = await chromium.launch();
@@ -65,6 +65,35 @@ async function workbench() {
     await shot('history');
     await page.getByRole('button', { name: 'Connect agents', exact: true }).click();
     await shot('connect');
+  } finally {
+    await page.close();
+    server.closeAllConnections();
+    await new Promise(r => server.close(r));
+  }
+}
+
+// ---------- Sources and provider evidence ----------
+// No provider is contacted: the evidence view opens a synthetic snapshot from fixtures/lifecycle.
+async function sources() {
+  const { server, url } = await startServer(await fixture('sources', 'en-complete'), 0, {}, {
+    providerConnections: true, providerFetch: () => { throw new Error('A documentation capture must not contact a provider.'); },
+  });
+  const page = await browser.newPage({ viewport: { width: 1360, height: 930 }, deviceScaleFactor: 1.5 });
+  const shot = async (name) => { await delay(400); const path = `docs/assets/workbench/${name}.jpg`; await page.screenshot({ path, type: 'jpeg', quality: 82 }); done.push(path); };
+  const blur = () => page.evaluate(() => document.activeElement?.blur());
+  try {
+    await page.goto(url);
+    // The sample shown first has the same paths; leaving this view before the repository is read cancels the read.
+    await page.locator('.source-panel').getByText('Local repository').first().waitFor();
+    await page.getByRole('button', { name: 'Sources', exact: true }).click();
+    await page.locator('[data-source-option="azure-devops"]').click();
+    await blur();
+    await shot('sources');
+    await page.locator('[data-source-option="snapshot"]').click();
+    await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles('fixtures/lifecycle/azure-devops-en.json');
+    await page.getByRole('option').filter({ hasText: '#42 ·' }).click();
+    await blur();
+    await shot('evidence');
   } finally {
     await page.close();
     server.closeAllConnections();
@@ -125,7 +154,7 @@ async function difference() {
   }
 }
 
-// ---------- Web workbench: Status and planning ----------
+// ---------- Web workbench: Planning ----------
 // The synthetic Spec Kit project the site also shows, opened on the roadmap with its dependency levels.
 async function planning() {
   const root = join(scratch, 'planning', 'room-booking');
@@ -134,10 +163,13 @@ async function planning() {
   const page = await browser.newPage({ viewport: { width: 1360, height: 930 }, deviceScaleFactor: 1.5 });
   try {
     await page.goto(url);
-    await page.locator('details.planning > summary').click();
+    // The project itself, not the example shown while it loads: a report belongs to the source it was read from.
+    await page.locator('.source-panel').getByText('Local repository').waitFor();
+    await page.getByRole('button', { name: 'Planning', exact: true }).click();
     await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
     await page.getByText('Order from declared dependencies').waitFor();
-    await page.evaluate(() => document.activeElement?.blur());
+    // The report is below the score: start the picture at the review tabs.
+    await page.evaluate(() => { document.activeElement?.blur(); document.querySelector('.work-tabs').scrollIntoView(); });
     await page.mouse.move(0, 0);
     await delay(400);
     await page.screenshot({ path: 'docs/assets/workbench/planning.jpg', type: 'jpeg', quality: 82 });
@@ -317,7 +349,7 @@ async function pi() {
   } finally { ui.kill(); }
 }
 
-// ---------- Workbench listing video: review a finding, reject the change, then the planning reports ----------
+// ---------- Workbench listing video and its two stills: review a finding, reject the change, then the planning reports ----------
 // Recorded in Chromium at 1440 × 900 with real pauses. Part one follows the listing kit transcript on the
 // booking draft; part two opens the synthetic Spec Kit project on its status and roadmap.
 async function workbenchVideo() {
@@ -337,12 +369,15 @@ async function workbenchVideo() {
     }
     return page.video().path();
   };
+  const still = async (page, name) => { const path = `docs/assets/listing/${name}.png`; await page.screenshot({ path }); done.push(path); };
   const booking = await fixture('workbench-video');
   const before = await readFile(join(booking, 'specs/booking/spec.md'));
   const review = await record(booking, async page => {
     await page.getByText('Unbounded wording: “fast”.').first().waitFor();
     await delay(2500);
     await page.getByText('Unbounded wording: “fast”.').first().click();
+    await delay(400);
+    await still(page, 'booking-evidence');
     const proposed = page.getByRole('textbox', { name: /^Proposed replacement/ });
     await proposed.scrollIntoViewIfNeeded();
     await delay(2500);
@@ -352,7 +387,9 @@ async function workbenchVideo() {
     await page.getByRole('button', { name: 'Review difference', exact: true }).click();
     const reject = page.getByRole('button', { name: 'Reject', exact: true });
     await reject.scrollIntoViewIfNeeded();
-    await delay(4000);
+    await delay(400);
+    await still(page, 'booking-difference');
+    await delay(3600);
     await reject.click();
     await delay(2500);
   });
@@ -360,14 +397,16 @@ async function workbenchVideo() {
   const project = join(scratch, 'planning-video', 'room-booking');
   await writePlanningProject(project);
   const plan = await record(await realpath(project), async page => {
-    const summary = page.locator('details.planning > summary');
-    await summary.waitFor();
+    const tab = page.getByRole('button', { name: 'Planning', exact: true });
+    await tab.waitFor();
     await delay(1500);
-    await summary.click();
-    await summary.scrollIntoViewIfNeeded();
-    await delay(2000);
+    await tab.click();
+    await delay(1500);
     await page.getByRole('button', { name: 'Status', exact: true }).click();
-    await delay(5000);
+    // The report makes the page tall enough to bring the review tabs to the top.
+    await page.getByText('Next step:').first().waitFor();
+    await page.evaluate(() => document.querySelector('.work-tabs').scrollIntoView({ behavior: 'smooth' }));
+    await delay(5500);
     await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
     await page.getByText('Order from declared dependencies').waitFor();
     await delay(5000);
@@ -484,7 +523,7 @@ async function vscode() {
   done.push('docs/assets/panels/vscode.png');
 }
 
-const steps = { workbench, difference, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo, demo };
+const steps = { workbench, sources, difference, planning, codex, claude, opencode, pi, vscode, 'pi-video': piVideo, 'workbench-video': workbenchVideo, demo };
 const failures = [];
 try {
   for (const [name, step] of Object.entries(steps)) {

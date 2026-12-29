@@ -63,7 +63,7 @@ export function confirmPractice(root: string, request: Omit<z.infer<typeof confi
     const artifacts = await Promise.all(paths.map(async path => ({ path, content: await readWorkspaceArtifact(root, path).catch(() => { throw new ConfirmationError('missingLine', `${path} is not a document of this work tree.`); }) })));
     for (const { path, content } of artifacts) {
       const seen = request.artifacts.find(a => a.path === path);
-      if (!seen || seen.hash !== await contentHash(content)) throw new Error(`${path} changed since it was assessed. Reload the work tree and confirm again.`);
+      if (!seen || seen.hash !== await contentHash(content)) throw new Error(`${path} changed since it was assessed. Refresh the workspace and confirm again.`);
     }
     const confirmation = await createConfirmation(artifacts, { ...request, confirmedAt: now.toISOString() });
     const stored = addConfirmation(await readConfirmations(root), confirmation);

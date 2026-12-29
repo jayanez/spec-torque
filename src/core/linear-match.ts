@@ -203,3 +203,10 @@ const signals: Record<string, (text: string) => boolean> = {
 
 /** Frozen and without a prototype, so that an id such as `constructor` finds no signal. */
 export const practiceSignals: Readonly<Record<string, (text: string) => boolean>> = Object.freeze(Object.assign(Object.create(null), signals));
+
+/** `text` without its trailing `/` characters. Replaces `/\/+$/`, which took quadratic time on a long run of `/` followed by another character. */
+export function trimTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.charCodeAt(end - 1) === 47) end--;
+  return text.slice(0, end);
+}

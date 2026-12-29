@@ -87,7 +87,7 @@
     {
       "id": "packaging",
       "title": "Packaging and release tooling",
-      "paths": ["scripts/package-*.mjs", "scripts/pack-hosts.mjs", "scripts/verify-*.mjs", "scripts/vsix-archive.mjs", "scripts/package-archive.mjs", "scripts/versions.mjs", "server.json", "scripts/build.mjs", "scripts/license-notices.mjs", "scripts/sync-versions.mjs", "scripts/channels-sweep.mts", "tsconfig.json", "THIRD_PARTY_NOTICES"],
+      "paths": ["scripts/package-*.mjs", "scripts/pack-hosts.mjs", "scripts/verify-*.mjs", "scripts/vsix-archive.mjs", "scripts/package-archive.mjs", "scripts/versions.*", "server.json", "scripts/build.mjs", "scripts/license-notices.mjs", "scripts/sync-versions.mjs", "scripts/channels-sweep.mts", "tsconfig.json", "THIRD_PARTY_NOTICES"],
       "workflows": ["qualify-mcp-routes.yml", "qualify-claude.yml", "qualify-opencode.yml", "qualify-pi.yml", "qualify-vscode.yml", "qualify-windows.yml"],
       "interactive": []
     }

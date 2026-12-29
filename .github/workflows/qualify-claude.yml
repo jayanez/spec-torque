@@ -60,6 +60,12 @@ jobs:
         with:
           variant: ${{ matrix.variant }}
           directory: ${{ runner.temp }}/claude-qualification
+      # The tests stub the host, so one platform is enough; `npm run check` does not run them.
+      - name: Test the native pane
+        if: matrix.variant == 'linux-x64'
+        env:
+          CLAUDE_EXECUTABLE: ${{ steps.claude-code.outputs.executable }}
+        run: '"$CLAUDE_EXECUTABLE" plugin test integrations/claude'
       - name: Install the terminal driver
         shell: bash
         env:

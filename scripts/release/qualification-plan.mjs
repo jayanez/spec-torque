@@ -12,7 +12,7 @@ const root = resolve(import.meta.dirname, '../..');
 // Paths that need no host qualification: they are not executed by any artifact or by the build that makes one.
 // Documentation can still ship (root `files` includes docs and *.md, packages carry their README and notices), but
 // it changes no host behavior. Release, capture, qualification and spike scripts only run in development or CI.
-const NOT_SHIPPED = /^(docs|tests|qualification|site|\.github|\.claude|\.spec-torque)\/|^integrations\/[^/]+\/tests\/|^integrations\/[^/]+\/(README\.md|LICENSE|NOTICE|THIRD_PARTY_NOTICES)$|^scripts\/(release|precision|spike-58|codex-desktop-probe|codex-binding-spike)\/|^scripts\/(capture|qualify|qualification|spike|corpus|measure|test)-|^[^/]*\.md$|^(CITATION\.cff|\.gitignore|\.gitattributes|LICENSE|NOTICE)$/u;
+const NOT_SHIPPED = /^(docs|tests|qualification|site|tasks|fixtures|\.github|\.claude|\.spec-torque)\/|^integrations\/[^/]+\/tests\/|^integrations\/[^/]+\/(README\.md|LICENSE|NOTICE|THIRD_PARTY_NOTICES)$|^scripts\/(release|precision|spike-58|codex-desktop-probe|codex-binding-spike)\/|^scripts\/(capture|qualify|qualification|spike|corpus|measure|test)-|^scripts\/codex-app-server\.mjs$|^[^/]*\.md$|^(CITATION\.cff|\.gitignore|\.gitattributes|LICENSE|NOTICE)$/u;
 
 /** A glob (`**` any depth, `*` one segment) as an anchored regular expression. */
 export function globToRegExp(glob) {

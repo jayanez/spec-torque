@@ -51,9 +51,9 @@ function failure(tool: string, error: unknown, text: string, meta: Record<string
 server.registerTool('open_spectorque', {
   description: 'Open the SpecTorque viewer for the configured local worktree. Optionally open it on one feature (for example specs/001-booking) or on the features changed on the current branch.',
   inputSchema: z.object({
-    feature: z.string().max(4096).optional(),
-    changed: z.boolean().optional(),
-    base: z.string().max(200).optional(),
+    feature: z.string().max(4096).optional().describe('Feature ID, such as specs/001-booking. Not combined with changed. With neither, the viewer opens the whole work tree, or asks the user to choose a feature when it is large.'),
+    changed: z.boolean().optional().describe('Open on the features changed on the current branch, including uncommitted edits.'),
+    base: z.string().max(200).optional().describe('Base revision for changed; defaults to the remote default branch. Refused without changed.'),
   }),
   annotations,
   _meta: { ui: { resourceUri: uri }, 'openai/ui': { entrypoints: [{ type: 'thread' }] } },

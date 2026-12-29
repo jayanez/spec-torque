@@ -1,6 +1,6 @@
 import { PRODUCT_VERSION } from '../src/version.js';
 import { TOOLS } from '../scripts/mcp-routes.mjs';
-import { basePath, bookingReportPath, channels, claudeCodeCommand, connectPath, legacyHostedPath, type Channel, demoVideo, hostedServerUrl, languagePath, origin, planningReportPath, repository, stableFiles, termsPath, type SiteLanguage } from './config.js';
+import { basePath, bookingReportPath, channels, claudeCodeCommand, connectPath, type Channel, demoVideo, hostedServerUrl, languagePath, origin, planningReportPath, repository, stableFiles, termsPath, type SiteLanguage } from './config.js';
 import { copy, galleryShots, hostGroups, links } from './copy.js';
 import type { Demo } from './demo.js';
 import type { Planning as PlanningExample } from './planning.js';
@@ -635,7 +635,7 @@ export function HostedPage({ language, tools, videoSeconds }: { language: SiteLa
               </ol>
             </nav>
             <a className="back-link" href={languagePath[language] + '#hosted-mcp'} data-back={basePath}
-              data-back-exclude={JSON.stringify([connectPath.en, connectPath.es, legacyHostedPath.en, legacyHostedPath.es])}><Arrow direction="←" />{text.back}</a>
+              data-back-exclude={JSON.stringify([connectPath.en, connectPath.es])}><Arrow direction="←" />{text.back}</a>
           </div>
           <div className="wrap hosted-intro">
             <div>
@@ -719,35 +719,6 @@ export function HostedPage({ language, tools, videoSeconds }: { language: SiteLa
         </section>
       </main>
       <Footer language={language} text={text} />
-    </body>
-  </html>;
-}
-
-/** The connection page's earlier address: a static redirect, kept out of search indexes and the sitemap. */
-export function LegacyHostedPage({ language }: { language: SiteLanguage }) {
-  const c = copy[language].hosted;
-  const target = connectPath[language];
-  return <html lang={language}>
-    <head>
-      <meta charSet="utf-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <meta name="robots" content="noindex" />
-      <meta httpEquiv="refresh" content={'0; url=' + target} />
-      <title>{c.redirectTitle}</title>
-      <link rel="icon" href={icon} type="image/png" />
-      <link rel="stylesheet" href={basePath + 'assets/site.css'} />
-    </head>
-    <body>
-      <main id="content" className="hosted terms">
-        <section className="section">
-          <div className="wrap">
-            <h1>{c.redirectTitle}</h1>
-            <p className="section-intro">{c.redirectBody} <a className="text-link" id="moved" href={target}>{origin + target}</a>.</p>
-          </div>
-        </section>
-      </main>
-      {/* Keeps a section anchor (#tools, #privacy) in the link and the redirect when JavaScript runs; the refresh covers the rest. */}
-      <script dangerouslySetInnerHTML={{ __html: 'var t=' + JSON.stringify(target) + '+location.hash;document.getElementById("moved").href=t;location.replace(t)' }} />
     </body>
   </html>;
 }

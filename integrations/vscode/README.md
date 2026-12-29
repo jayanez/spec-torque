@@ -1,10 +1,14 @@
 # SpecTorque for VS Code
 
-Find where your coding agent would have to guess. SpecTorque scores specifications, plans and tasks against 40 EPIC practices, cites the exact source line for every finding and applies a refinement only after you review the difference. Its **Status and planning** section reports status, roadmap and change impact, each with the line that supports it.
+Find where your coding agent would have to guess. SpecTorque scores specifications, plans and tasks against 40 EPIC practices, cites the exact source line for every finding and applies a refinement only after you review the difference. Its **Planning** tab reports status, roadmap and change impact, each with the line that supports it.
 
-**Español:** Detecta dónde tendría que adivinar tu agente de programación. SpecTorque revisa especificaciones, planes y tareas, cita la línea de cada hallazgo y solo aplica una mejora después de que revises la diferencia. Su sección de estado y planificación informa del estado, la hoja de ruta y el impacto de los cambios.
+**Español:** Detecta dónde tendría que adivinar tu agente de programación. SpecTorque revisa especificaciones, planes y tareas, cita la línea de cada hallazgo y solo aplica una mejora después de que revises la diferencia. Su pestaña de planificación informa del estado, la hoja de ruta y el impacto de los cambios.
 
-![SpecTorque workbench in a VS Code editor tab, from the 0.5.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/d4625781358884abd5a3433f79950cfb0236136d/docs/assets/panels/vscode.png)
+Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the standalone workbench (`npx -y spectorque@latest serve --root .`), not in the one this extension opens.
+
+**Español:** La conexión con Azure Boards, Jira Cloud o GitHub Projects solo está disponible en el Workbench independiente (`npx -y spectorque@latest serve --root .`), no en el que abre esta extensión.
+
+![SpecTorque workbench in a VS Code editor tab, from the 0.6.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)
 
 ## Use
 

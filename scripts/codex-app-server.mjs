@@ -6,7 +6,9 @@ import { createInterface } from 'node:readline';
 
 /** A path in one comparable spelling. Codex may report a Windows path as \\?\C:\..., with other separators or case. */
 export function canonical(path) {
-  const plain = path.replace(/^\\\\\?\\/, '').replaceAll('\\', '/').replace(/\/+$/, '');
+  let plain = path.replace(/^\\\\\?\\/, '').replaceAll('\\', '/');
+  // A linear trim of trailing "/": the regex form took quadratic time on a long run of them.
+  while (plain.endsWith('/')) plain = plain.slice(0, -1);
   // Case is folded on Windows only; other file systems are case-sensitive.
   return process.platform === 'win32' ? plain.toLowerCase() : plain;
 }

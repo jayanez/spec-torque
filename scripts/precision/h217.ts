@@ -35,6 +35,8 @@ export interface Check {
   supportable: ReadonlySet<string>;
   /** The status each target must have in the candidate, from the baseline engine's reading of one scope. */
   predict(engine: Engine, selection: Selection, before: Assessment): Record<string, Status>;
+  /** H366 (#366): a check whose moves differ from partial → supported judges a scope with its own rules; `judgeScope` otherwise. */
+  judge?(engine: Engine, selection: Selection, before: Assessment, after: Assessment, predicted: Record<string, Status>): string[];
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -97,6 +99,7 @@ export function summarize(results: readonly ScopeResult[]) {
   const changed = results.filter(r => r.before !== r.after);
   return { scopes: results.length, scopesChanged: results.filter(r => r.changed.length).length, moves, scoredBefore: scored('before').length, scoredAfter: scored('after').length,
     totalsRaised: changed.filter(r => r.before !== null && r.after !== null && r.after > r.before).length, totalsFromNone: changed.filter(r => r.before === null && r.after !== null).length,
+    totalsLowered: changed.filter(r => r.before !== null && r.after !== null && r.after < r.before).length,
     distinctTotals: { before: new Set(scored('before')).size, after: new Set(scored('after')).size }, maxTotal: { before: Math.max(0, ...scored('before')), after: Math.max(0, ...scored('after')) },
     violations: results.flatMap(r => r.violations.map(x => `${r.scope}: ${x}`)) };
 }
@@ -123,7 +126,8 @@ export async function runCheck(check: Check, usage: string) {
   const compare = async (scope: string, selections: { baseline: Selection; candidate: Selection }, files?: Map<string, string>) => {
     if ([selections.baseline, selections.candidate].some(s => s.artifacts.length > LIMIT || s.artifacts.some(a => a.content.length > 1_000_000))) { overLimit.push(scope); return; }
     const [before, after] = [await arms.baseline.analyze(selections.baseline), await arms.candidate.analyze(selections.candidate)];
-    const violations = judgeScope(check, before, after, check.predict(arms.baseline, selections.baseline, before));
+    const predicted = check.predict(arms.baseline, selections.baseline, before);
+    const violations = check.judge ? check.judge(arms.baseline, selections.baseline, before, after, predicted) : judgeScope(check, before, after, predicted);
     if (files) {
       const [b, c] = [invalidEvidence(before, files), invalidEvidence(after, files)];
       invalid.baseline += b.length; invalid.candidate += c.length;

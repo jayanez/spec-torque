@@ -5,8 +5,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { ENGINE_VERSION, RUBRIC_VERSION, reachableTotal } from '../src/core/analyze.js';
 import { TOOLS } from '../scripts/mcp-routes.mjs';
+import { releasedVersion } from '../scripts/versions.mjs';
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+const { version: stableVersion } = await releasedVersion();
 const markdown = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', ...readdirSync('docs').filter(f => f.endsWith('.md')).map(f => 'docs/' + f), ...readdirSync('docs/design').filter(f => f.endsWith('.md')).map(f => 'docs/design/' + f),
   'docs/assets/README.md', ...['claude', 'codex', 'opencode', 'pi', 'vscode'].map(h => `integrations/${h}/README.md`)];
 // Documents that describe the current release; qualification records are historical and exempt.
@@ -33,20 +35,20 @@ test('relative links and images in the documentation resolve', () => {
   assert.deepEqual(broken, []);
 });
 
-test('current install documentation names only the current product version', () => {
+test('published install examples name only the latest dated release', () => {
   const stale: string[] = [];
   for (const file of CURRENT) {
     const text = readFileSync(file, 'utf8');
-    for (const m of text.matchAll(/(?:spectorque[\w-]*@|spectorque[\w-]*-)(\d+\.\d+\.\d+)/gu)) if (m[1] !== version) stale.push(`${file}: ${m[0]}`);
+    for (const m of text.matchAll(/(?:spectorque[\w-]*@|spectorque[\w-]*-)(\d+\.\d+\.\d+)/gu)) if (m[1] !== stableVersion) stale.push(`${file}: ${m[0]}`);
   }
-  assert.deepEqual(stale, [], `Expected ${version}; update the install docs (historical records belong elsewhere)`);
+  assert.deepEqual(stale, [], `Expected published version ${stableVersion}; update the install docs (historical records belong elsewhere)`);
 });
 
 test('the publication line links the current GitHub release', () => {
   for (const [file, label] of [['README.md', 'Where it is published'], ['docs/es.md', 'Dónde está publicado']]) {
     const line = readFileSync(file, 'utf8').split(/\r?\n/u).find(l => l.startsWith(`**${label}:**`));
     assert.ok(line, `${file}: publication line`);
-    assert.deepEqual([...line.matchAll(/releases\/tag\/v(\d+\.\d+\.\d+)/gu)].map(m => m[1]), [version], file);
+    assert.deepEqual([...line.matchAll(/releases\/tag\/v(\d+\.\d+\.\d+)/gu)].map(m => m[1]), [stableVersion], file);
   }
 });
 
@@ -61,9 +63,8 @@ test('stated MCP tool count and Node minimum match the server and package (#322)
   assert.ok(site.includes(`Node.js ${node} or newer`) && site.includes(`Node.js ${node} o posterior`), `site copy names Node.js ${node}`);
 });
 
-test('README version badges match the product, engine and rubric', () => {
+test('README version badges match the engine and rubric', () => {
   const readme = readFileSync('README.md', 'utf8');
-  assert.ok(readme.includes(`badge/product-${version}-`), 'product badge');
   assert.ok(readme.includes(`badge/engine-${ENGINE_VERSION}-`), 'engine badge');
   assert.ok(readme.includes(`badge/rubric-${RUBRIC_VERSION.replaceAll('-', '--')}-`), 'rubric badge');
   assert.ok(readFileSync('docs/rubric.md', 'utf8').includes(`Rubric \`${RUBRIC_VERSION}\`, used by engine ${ENGINE_VERSION}`), 'rubric reference');
@@ -72,6 +73,46 @@ test('README version badges match the product, engine and rubric', () => {
   const newest = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/u).find(l => l.startsWith('## '));
   assert.ok(newest, 'CHANGELOG.md has a ## section');
   assert.match(newest, new RegExp(`^## ${version.replaceAll('.', '\\.')} — (\\d{4}-\\d{2}-\\d{2}|Unreleased)$`, 'u'), 'the newest changelog section is the product version');
+});
+
+// Facts that go stale when the interface changes. Whether the prose is right stays a person's review (release:readiness, docs-fresh).
+test('the documentation names every provider and says that connections need the standalone workbench', () => {
+  const source = readFileSync('src/web/ProviderConnection.tsx', 'utf8');
+  const providers = [...source.slice(source.indexOf('providerNames = {'), source.indexOf('} as const')).matchAll(/: '([^']+)'/gu)].map(m => m[1]);
+  assert.ok(providers.length >= 3, 'provider names read from the workbench');
+  const site = readFileSync('site/copy.ts', 'utf8');
+  const spanish = site.indexOf('\nconst es');
+  assert.ok(spanish > 0, 'Spanish site copy');
+  const texts: Array<[string, string]> = [
+    ...['README.md', 'docs/es.md', 'docs/integrations.md', 'docs/workbench-providers.md', 'docs/workbench-providers.es.md', 'docs/privacy.md', 'docs/listing-kit.md',
+      ...['claude', 'codex', 'opencode', 'vscode'].map(h => `integrations/${h}/README.md`)].map((f): [string, string] => [f, readFileSync(f, 'utf8')]),
+    ['site/copy.ts (en)', site.slice(0, spanish)], ['site/copy.ts (es)', site.slice(spanish)]];
+  for (const [file, text] of texts) {
+    const passages = text.split(file.startsWith('site/') ? '\n' : /\n\s*\n/u);
+    assert.ok(passages.some(p => /standalone|independiente/iu.test(p) && /connect|conect|conexi/iu.test(p)), `${file} says where connections work`);
+    for (const name of providers) assert.ok(text.includes(name) || (name === 'GitHub Projects' && text.includes('GitHub Project')), `${file} names ${name}`);
+  }
+});
+
+test('README shows every workbench page, and the site states the version its captures show', () => {
+  const readme = readFileSync('README.md', 'utf8');
+  const app = readFileSync('src/web/App.tsx', 'utf8');
+  const labels = JSON.parse(readFileSync('src/locales/en.json', 'utf8'));
+  const flat = (value: unknown, key: string): string | undefined => key.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)?.[k], value) as string | undefined;
+  const tabs = [.../<nav className="main-tabs"[^>]*>\{\(\[(.*?)\] as const\)/su.exec(app)?.[1].matchAll(/\['\w+', '([\w.]+)'\]/gu) ?? []].map(m => flat(labels, m[1]));
+  assert.ok(tabs.length >= 5 && tabs.every(Boolean), 'workbench pages read from App.tsx');
+  for (const tab of tabs) assert.ok(readme.includes(`<summary><strong>${tab}</strong></summary>`), `README shows ${tab}`);
+  const copy = readFileSync('site/copy.ts', 'utf8');
+  const stated = [...copy.matchAll(/(?:The screenshots show version|Las capturas muestran la versión) (\d+\.\d+\.\d+)/gu)].map(m => m[1]);
+  assert.equal(stated.length, 2, 'the site states the version in both languages');
+  const rows = readFileSync('docs/assets/README.md', 'utf8').split(/\r?\n/u).filter(l => l.startsWith('| `'));
+  const shots = [...copy.matchAll(/\{ image: '(\w+)\/([\w.-]+)'/gu)];
+  assert.ok(shots.length >= 11, 'gallery screenshots read from copy.ts');
+  for (const [, folder, file] of shots) {
+    const row = rows.find(l => l.startsWith('| `' + folder + '/') && l.split(' | ')[0].includes(file + '`'));
+    const shown = /^(\d+\.\d+\.\d+)/u.exec(row?.split(' | ').at(-1) ?? '')?.[1];
+    assert.deepEqual(stated, [shown, shown], `${folder}/${file} shows the stated version`);
+  }
 });
 
 test('documented --min examples can pass: they are at or below the reachable maximum (#125)', () => {

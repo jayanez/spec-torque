@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyProposal, checkPreservation, createProposal, PreservationError } from '../src/core/refine.js';
+import { readFile } from 'node:fs/promises';
+import { applyProposal, checkPreservation, createProposal, NEGATIVE_CLAUSE_RULE, PreservationError, refinementRequest } from '../src/core/refine.js';
 import { contentHash } from '../src/core/artifacts.js';
 import { render } from '../src/core/i18n.js';
 
@@ -228,6 +229,12 @@ test('CLI refine, MCP propose_refinement and the workbench API give the same res
     const reply = (await request('tools/call', { name: 'propose_refinement', arguments: { path: 'spec.md', line: 1, replacement, reason: 'test' } })).result;
     mcp.push(outcome(reply.isError ? { error: reply.content[0].text } : JSON.parse(reply.content[0].text)));
   }
+  // The same server on a document over the context limit: the prompt carries the text around the line, not the start of the file.
+  const long = Array.from({ length: 1000 }, (_, i) => `- FR-${i + 1}: The system MUST keep record ${i + 1}.`).join('\n');
+  await writeFile(join(root, 'plan.md'), long);
+  const { prompt } = JSON.parse((await request('tools/call', { name: 'refinement_context', arguments: { path: 'plan.md', line: 700 } })).result.content[0].text);
+  assert.equal(prompt, refinementRequest(long, 700).prompt);
+  assert.ok(prompt.includes('FR-699:') && !prompt.includes('FR-1:'));
 
   const { server, url, token } = await startServer(root, 0);
   t.after(() => new Promise(done => server.close(done)));
@@ -248,4 +255,22 @@ test('CLI refine, MCP propose_refinement and the workbench API give the same res
   assert.deepEqual(cli, expected);
   assert.deepEqual(mcp, expected);
   assert.deepEqual(api, expected);
+});
+
+test('the texts that ask for a rewrite state the verbatim rule the guard enforces (#433)', async () => {
+  const original = 'FR-001: The system MUST be fast. It MUST NOT store card numbers.';
+  const clarified = 'FR-001: The system MUST be [NEEDS CLARIFICATION: which limit?]. ';
+  const propose = (rest: string) => createProposal('spec.md', original, 1, clarified + rest, 'rewrite');
+  assert.equal((await propose('It MUST NOT store card numbers.')).replacement, clarified + 'It MUST NOT store card numbers.');
+  await assert.rejects(propose('Card numbers MUST NOT be stored.'), /negative clauses/);
+  await assert.rejects(propose('It MUST NOT store any card numbers.'), /negative clauses/);
+  // One sentence with both the vague word and the exclusion: the question goes after it, not inside it.
+  for (const line of ['FR-001: The system MUST be fast without storing card numbers.', 'RF-001: El sistema DEBE ser rápido sin guardar tarjetas.']) {
+    const question = '[NEEDS CLARIFICATION: which limit?]';
+    const ask = (replacement: string) => createProposal('spec.md', line, 1, replacement, 'rewrite');
+    assert.equal((await ask(line + ' ' + question)).replacement, line + ' ' + question);
+    await assert.rejects(ask(line.replace(/fast|rápido/, question)), /negative clauses/);
+  }
+  assert.ok(refinementRequest(original, 1).prompt.includes(NEGATIVE_CLAUSE_RULE));
+  assert.ok((await readFile('skills/spec-refine/SKILL.md', 'utf8')).includes(NEGATIVE_CLAUSE_RULE));
 });

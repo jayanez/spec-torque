@@ -1,44 +1,52 @@
-import { useEffect, useRef, useState } from 'react';
-import { classifyArtifact, fitsReadLimit, listFeatures, READ_LIMIT } from '../core/artifacts.js';
-import { label, t } from '../core/i18n.js';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { WorkbenchSource } from './ProviderConnection.js';
+import { classifyArtifact, documentUnits, fitsReadLimit, READ_LIMIT, type DocumentUnit } from '../core/artifacts.js';
+import { t } from '../core/i18n.js';
 import type { Artifact, ArtifactSet, Language } from '../core/types.js';
-import type { FeatureSummary } from '../core/artifacts.js';
+import { InterfaceError } from './errors.js';
 import { api, ApiError } from './api.js';
 import { selectMarkdownFiles, selectProjectFolder } from './import-selection.js';
 import { sampleSet } from './samples.js';
-import { FeatureCombobox } from './FeatureCombobox.js';
+import { sourceName } from './SourcesPage.js';
+import { ActionIcon, SourceCard, type SourceFact, type SourceStatus } from './SourceCard.js';
+import { DocumentList, type DocumentScope } from './DocumentList.js';
 import { PanelResizer, PanelToggle, type PanelLayout } from './Panels.js';
-const WHOLE_TREE = '*';
+import { LimitHint } from './LimitHint.js';
 // The changed set as a local scope; a NUL never occurs in a feature ID.
 export const CHANGED = '\0changed';
-interface LocalInfo { total: number; features: FeatureSummary[]; preselected: string | null; changed: boolean }
-// The feature picker, and so the large-tree empty state that points to it, needs more than one feature.
+interface LocalInfo { total: number; features: DocumentUnit[]; preselected: string | null; changed: boolean }
+const scopeOf = (choice: string | null): DocumentScope => choice === null ? 'all' : choice === CHANGED ? 'changed' : { feature: choice };
+// A choice, and so the large-tree empty state that asks for it, needs more than one feature.
 const choosable = (info: LocalInfo) => info.features.length > 1;
 // `index`: an empty set standing in for a work tree too large to read at once, until a feature is chosen.
 export type ImportKind = 'file' | 'workspace' | 'draft' | 'sample' | 'index';
-export function SourcePanel({ set, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onClearError, onPasteDraftChange }: { set: ArtifactSet; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null, planningExtras?: Artifact[]) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void; onClearError: () => void }) {
+export function SourcePanel({ source, activeSource, displayName, sourcesOpen, controlsTarget, onChangeSource, set, scoped, feature, onFeature, selected, language, local, pending, panels, onLoad, canAutoLoad, onSelect, onError, onClearError, onPasteDraftChange }: { source: WorkbenchSource; activeSource: WorkbenchSource; displayName: string; sourcesOpen: boolean; onChangeSource: (target?: WorkbenchSource) => void; controlsTarget: HTMLDivElement | null; set: ArtifactSet; scoped: ArtifactSet; feature: string | null; onFeature: (feature: string | null) => void; selected: string; language: Language; local: boolean; pending: boolean; panels: PanelLayout; onLoad: (set: ArtifactSet, kind?: ImportKind, auto?: boolean, localScope?: string | null, planningExtras?: Artifact[], origin?: WorkbenchSource, keep?: boolean) => boolean; canAutoLoad: () => boolean; onPasteDraftChange: (dirty: boolean) => void; onSelect: (path: string) => void; onError: (error: unknown) => void; onClearError: () => void }) {
   const input = useRef<HTMLInputElement>(null); const folderInput = useRef<HTMLInputElement>(null); const aside = useRef<HTMLElement>(null);
-  const importButton = useRef<HTMLButtonElement>(null);
-  const [importOpen, setImportOpen] = useState(false);
   const collapsed = panels.layout.left.collapsed;
-  const [repo, setRepo] = useState(''); const sourceRequest = useRef(0); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(false); const [text, setText] = useState('');
+  const [repo, setRepo] = useState(''); const sourceRequest = useRef(0); const [busy, setBusy] = useState(false); const [text, setText] = useState('');
+  const previous = useRef({ source, sourcesOpen });
+  useLayoutEffect(() => {
+    if (previous.current.source === source && previous.current.sourcesOpen === sourcesOpen) return;
+    previous.current = { source, sourcesOpen };
+    // Leaving a source cancels the read it asked for. The startup read (request 0) was asked for by none, so it goes on:
+    // only another read or load supersedes it.
+    if (sourceRequest.current) sourceRequest.current++;
+    setBusy(false); setReading(undefined);
+  }, [source, sourcesOpen]);
+  // What is being read from disk. `again`: the open scope, asked for with Refresh.
+  const [reading, setReading] = useState<{ scope: DocumentScope; again: boolean }>();
   const [localInfo, setLocalInfo] = useState<LocalInfo>();
+  // Where the open set came from, for the source card: when the work tree was read, and which public repository.
+  const [readAt, setReadAt] = useState<Date>(); const [loadedRepo, setLoadedRepo] = useState('');
   // The loaded local scope: undefined before a load, null for the whole work tree, CHANGED, else a feature ID.
   const [localScope, setLocalScope] = useState<string | null>();
   // Set once the server reports its preselected feature gone from disk, so Reload reads what is left instead.
   // Any other failure (no connection, a server error) keeps the preselection for the next Reload.
   const preselectionGone = useRef(false);
-  function closeImport() {
-    setImportOpen(false);
-    importButton.current?.focus();
-  }
-  function chooseImport(picker: HTMLInputElement | null) {
-    closeImport();
-    picker?.click();
-  }
   async function importFiles(list: FileList | null, kind: 'files' | 'folder') {
     if (!list?.length) return;
-    const request = ++sourceRequest.current;
+    const request = ++sourceRequest.current; setReading(undefined);
     try {
       // Capture only the selected inputs before awaiting a read. The change handler resets the live FileList.
       const { name, selected } = kind === 'folder' ? selectProjectFolder(list) : selectMarkdownFiles(list);
@@ -49,39 +57,45 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
         if (request !== sourceRequest.current) return;
         (document ? artifacts : planningExtras).push(classifyArtifact(path, content));
       }
-      onLoad({ name, artifacts }, 'file', false, null, planningExtras);
+      onLoad({ name, artifacts }, 'file', false, null, planningExtras, kind);
     } catch (e) { if (request === sourceRequest.current) onError(e); }
   }
   // Large workspaces load one feature at a time; the index itself never reads document content.
   // Without a choice, this reads what the server was started for: its preselected feature or changed
   // set, or the whole work tree when it fits one read. Above the limit it reads nothing and offers the picker.
-  async function loadLocal(choice?: string | null, auto = false) {
+  async function loadLocal(choice?: string | null, auto = false, again = false) {
     // Startup always yields to an explicit selection, even if the server connects after the selection.
     const request = auto ? 0 : ++sourceRequest.current;
+    if (!auto) setReading({ scope: scopeOf(choice ?? null), again });
     let info: LocalInfo | undefined;
     let target: string | null | undefined;
     try {
       info = await api<LocalInfo>('features');
       if (request !== sourceRequest.current) return;
-      // On connect, an empty work tree keeps the sample, and nothing replaces work already started.
-      if (auto && (info.total === 0 || !canAutoLoad())) { setLocalInfo(info); return; }
-      // The whole tree is read only while it fits; otherwise fall back to the preselection or the picker.
-      const whole = fitsReadLimit(info) ? null : undefined;
+      // A startup read never displaces work already started.
+      if (auto && !canAutoLoad()) { setLocalInfo(info); return; }
+      // The whole tree is read only while it fits; otherwise fall back to the preselection, the only feature or the choice.
+      const whole = fitsReadLimit(info) ? null : info.features.length === 1 ? info.features[0].id : undefined;
       target = choice === null ? whole : choice !== undefined ? choice : info.changed ? CHANGED : (preselectionGone.current ? null : info.preselected) ?? whole;
       // Reload read the index: an earlier failed read is no longer the current state.
-      if (target === undefined) { setLocalInfo(info); setLocalScope(undefined); if (!auto) onClearError(); standIn(info); return; }
+      if (target === undefined) { setLocalInfo(info); setLocalScope(undefined); if (!auto) onClearError(); standIn(info, auto); return; }
       const loaded = await api<ArtifactSet>(target === CHANGED ? 'workspace?changed=1' : target ? 'workspace?feature=' + encodeURIComponent(target) : 'workspace');
       if (request !== sourceRequest.current) return;
       // The picker updates with the load, so it never flashes while a read is in flight.
       setLocalInfo(info);
-      if (onLoad(loaded, 'workspace', auto, target)) setLocalScope(target);
+      if (onLoad(loaded, 'workspace', auto, target, [], undefined, again)) { setLocalScope(target); setReadAt(new Date()); }
     } catch (e) {
       if (request !== sourceRequest.current) return;
       if (info) setLocalInfo(info);
-      if (choice === undefined && info?.preselected && target === info.preselected && e instanceof ApiError && e.reason === 'feature') preselectionGone.current = true;
+      // The feature is gone: the next Refresh reads what is left instead of asking for it again.
+      if (e instanceof ApiError && e.reason === 'feature' && (choice === undefined || choice === localScope)) {
+        if (target === info?.preselected) preselectionGone.current = true;
+        setLocalScope(undefined);
+      }
       if (info) standIn(info);
       onError(e);
     } finally {
+      if (!auto && request === sourceRequest.current) setReading(undefined);
       // Keep the startup index available for manual use after an import supersedes its workspace read.
       if (auto && request !== sourceRequest.current && info) {
         const index = info;
@@ -90,86 +104,105 @@ export function SourcePanel({ set, selected, language, local, pending, panels, o
     }
   }
   // #177: until a feature is chosen, an empty state stands in for a work tree too large to read at once, so the untouched
-  // sample is not read as its assessment. Offered only with the picker (more than one feature); `load` refuses it once
-  // anything else was loaded or work has started.
-  function standIn(info: LocalInfo) {
-    if (!fitsReadLimit(info) && choosable(info)) onLoad({ name: '', artifacts: [] }, 'index', true);
+  // sample is not read as its assessment. Offered only with a choice (more than one feature). Unless a person asked for the
+  // work tree, `load` refuses it once anything else was loaded or work has started.
+  function standIn(info: LocalInfo, auto = true) {
+    if (!fitsReadLimit(info) && choosable(info)) onLoad({ name: '', artifacts: [] }, 'index', auto);
   }
   useEffect(() => { if (local) void loadLocal(undefined, true); }, [local]);
-  const loadedFeatures = listFeatures(set.artifacts);
-  // The whole work tree is narrowed in memory with "Artifact set"; otherwise this picker reads another scope.
-  const picker = local && localInfo && choosable(localInfo) && localScope !== null;
+  // A work tree read whole is narrowed in memory, like every other source. Otherwise another choice is another read.
+  const memory = activeSource !== 'repository' || localScope === null || !localInfo;
+  const loadedUnits = useMemo(() => documentUnits(set.artifacts), [set]);
+  const units = memory ? loadedUnits : localInfo.features;
+  const scope: DocumentScope = memory ? feature === null ? 'all' : { feature } : localScope === undefined ? 'none' : scopeOf(localScope);
   const fits = !!localInfo && fitsReadLimit(localInfo);
-  async function remote() {
-    const request = ++sourceRequest.current;
+  async function remote(source = repo, again = false) {
+    const request = ++sourceRequest.current; setReading(undefined);
     setBusy(true);
     try {
-      const workspace = await api<ArtifactSet>('github', { source: repo });
-      if (request === sourceRequest.current) onLoad(workspace);
+      const workspace = await api<ArtifactSet>('github', { source });
+      if (request !== sourceRequest.current) return;
+      if (workspace.artifacts.length === 0) onError(new InterfaceError('lifecycle.connection.empty'));
+      else if (onLoad(workspace, 'file', false, null, [], 'public-github', again)) setLoadedRepo(source.trim());
     } catch (e) {
       if (request === sourceRequest.current) onError(e);
     } finally {
-      setBusy(false);
+      if (request === sourceRequest.current) setBusy(false);
     }
   }
+  const importFolder = source === 'folder';
+  const importAction = <>
+    <p>{t(language, importFolder ? 'ui.source.importFolderHint' : 'ui.source.importFilesHint')}</p>
+    <button type="button" onClick={() => (importFolder ? folderInput.current : input.current)?.click()}>
+      <ActionIcon name={importFolder ? 'folder' : 'file'}/>{t(language, importFolder ? 'ui.source.importFolder' : 'ui.source.import')}
+    </button>
+  </>;
+  const reloadAction = <button disabled={!local || pending} type="button" onClick={() => void loadLocal(localScope, false, activeSource === 'repository')}><ActionIcon name="reload"/>{t(language, 'ui.source.reload')}</button>;
+  const draftPanel = <div className="paste"><label className="field"><span>{t(language, 'ui.source.specText')}</span><textarea value={text} rows={5} onChange={e => { setText(e.target.value); onPasteDraftChange(Boolean(e.target.value)); }}/></label><button disabled={!text.trim()} onClick={() => { if (onLoad({ name: t(language, 'ui.source.pastedName'), artifacts: [classifyArtifact('spec.md', text)] }, 'draft')) { setText(''); onPasteDraftChange(false); } }}>{t(language, 'ui.source.analyzeText')}</button></div>;
+  const publicRepository = <form className="public-repo" onSubmit={event => {
+    event.preventDefault();
+    if (repo.trim() && local && !busy) void remote();
+  }}><label className="field repo-field"><span>{t(language, 'ui.source.repository')}</span>
+    <input value={repo} onChange={e => setRepo(e.target.value)} placeholder="owner/repo"/>
+  </label><button type="submit" disabled={!repo.trim() || busy || !local}>
+    {t(language, busy ? 'ui.source.importing' : 'ui.source.findArtifacts')}
+  </button></form>;
+  const examples = <>
+    <button onClick={() => onLoad(sampleSet(false, language), 'sample')}>{t(language, 'ui.source.ambiguousDraft')}</button>
+    <button onClick={() => onLoad(sampleSet(true), 'sample')}>{t(language, 'ui.source.fullSample')}</button>
+  </>;
+  const controls = source === 'repository' ? reloadAction : source === 'public-github' ? publicRepository
+    : (source === 'files' || source === 'folder') ? importAction : source === 'draft' ? draftPanel
+      : source === 'examples' ? examples : null;
+  const held = memory ? set.artifacts.length : localInfo.total;
+  const count: SourceFact = { icon: 'files', text: [units.length > 1 && t(language, 'ui.source.features', { count: units.length }),
+    t(language, 'ui.source.documents', { count: held })].filter(Boolean).join(' · ') };
+  const kept: SourceFact = { icon: 'local', text: t(language, 'ui.source.notUploaded') };
+  const cardStatus: Partial<Record<WorkbenchSource, SourceStatus>> = { repository: 'disk', draft: 'unsaved', 'public-github': 'noToken', examples: 'demo' };
+  const cardFacts: Array<SourceFact | false | undefined> = activeSource === 'repository' ? [
+    { icon: 'folder', text: displayName },
+    count, readAt && { icon: 'clock', text: t(language, 'ui.source.readAt', { time: readAt.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' }) }) },
+  ] : activeSource === 'folder' ? [{ icon: 'folder', text: set.name }, count, kept]
+    : activeSource === 'files' ? [count, kept]
+      : activeSource === 'draft' ? [{ icon: 'files', text: t(language, 'ui.source.draftLines', { count: (set.artifacts[0]?.content ?? '').split('\n').length }) }, { icon: 'note', text: t(language, 'ui.source.notAFile') }]
+        : activeSource === 'public-github' ? [{ icon: 'folder', text: loadedRepo || set.name }, count]
+          : [{ icon: 'files', text: displayName }, { icon: 'note', text: t(language, 'ui.source.notYours') }];
+  const again = reading?.again ?? false;
   return <aside ref={aside} className={'source-panel' + (collapsed ? ' collapsed' : '')}>
+    {controlsTarget && controls && createPortal(
+      <fieldset disabled={pending} className="source-toolbar-fields">{controls}</fieldset>, controlsTarget)}
+    <p aria-live="polite" className="sr-only">{reading && t(language, again ? 'ui.source.refreshing' : 'ui.source.reading')}</p>
+    <div className="capture-items-body">
     <div className="panel-header"><h2 className="panel-title">{t(language, 'ui.common.artifacts')}</h2><PanelToggle side="left" panels={panels} language={language} controls="artifacts-panel-body"/></div>
+    {collapsed ? <div className="active-source">
+      <button disabled={pending} aria-label={t(language, 'lifecycle.connection.changeSource')} onClick={() => onChangeSource()}><ActionIcon name="switch"/></button>
+    </div> : <SourceCard language={language} source={activeSource} name={sourceName(language, activeSource)} status={cardStatus[activeSource] ?? 'memory'}
+      facts={cardFacts} disabled={pending} onChange={() => onChangeSource()}>
+      {activeSource === 'repository' && !sourcesOpen && <button disabled={!local || pending} type="button" className={again ? 'refreshing' : undefined} aria-disabled={again || undefined}
+        aria-label={t(language, 'ui.source.reload')} onClick={() => { if (!again) void loadLocal(localScope, false, true); }}>
+        <ActionIcon name="reload"/>{t(language, again ? 'ui.source.refreshing' : 'ui.source.refresh')}</button>}
+      {activeSource === 'folder' && <button disabled={pending} type="button" onClick={() => folderInput.current?.click()}><ActionIcon name="folder"/>{t(language, 'ui.source.reimport')}</button>}
+      {activeSource === 'files' && <button disabled={pending} type="button" onClick={() => input.current?.click()}><ActionIcon name="file"/>{t(language, 'ui.source.reimport')}</button>}
+      {activeSource === 'public-github' && loadedRepo && <button disabled={pending || !local} type="button" className={busy ? 'refreshing' : undefined} aria-disabled={busy || undefined}
+        onClick={() => { if (!busy) void remote(loadedRepo, true); }}><ActionIcon name="reload"/>{t(language, busy ? 'ui.source.refreshing' : 'ui.source.refresh')}</button>}
+      {activeSource === 'examples' && <button disabled={pending} type="button" onClick={() => onChangeSource('examples')}>{t(language, 'ui.source.anotherExample')}</button>}
+    </SourceCard>}
     {/* Only the content is disabled while an operation is pending; the panel can still collapse. */}
-    <fieldset disabled={pending} className="panel-body mutation-controls" id="artifacts-panel-body" hidden={collapsed}><p className="muted">{loadedFeatures.length === 1 && loadedFeatures[0].id !== '(root)' ? loadedFeatures[0].id : t(language, 'ui.source.reviewOne')}</p>
-    <div className="source-actions">
-      <div className="source-import" onKeyDown={e => {
-        if (e.key !== 'Escape' || !importOpen) return;
-        e.preventDefault();
-        closeImport();
-      }}>
-        <button ref={importButton} type="button" aria-expanded={importOpen}
-          aria-controls="source-import-options" onClick={() => setImportOpen(open => !open)}>
-          <ActionIcon name="import"/>{t(language, 'ui.source.importMenu')} <span className="source-import-chevron" aria-hidden="true">▾</span>
-        </button>
-        <div id="source-import-options" className="source-import-options" hidden={!importOpen}>
-          <div>
-            <button type="button" aria-describedby="source-import-folder-hint" onClick={() => chooseImport(folderInput.current)}><ActionIcon name="folder"/>{t(language, 'ui.source.importFolder')}</button>
-            <p id="source-import-folder-hint" className="fine">{t(language, 'ui.source.importFolderHint')}</p>
-          </div>
-          <div>
-            <button type="button" aria-describedby="source-import-files-hint" onClick={() => chooseImport(input.current)}><ActionIcon name="file"/>{t(language, 'ui.source.import')}</button>
-            <p id="source-import-files-hint" className="fine">{t(language, 'ui.source.importFilesHint')}</p>
-          </div>
-        </div>
-      </div>
-      <button type="button" aria-expanded={paste} aria-controls="source-draft-panel"
-        onClick={() => setPaste(open => !open)}><ActionIcon name="draft"/>{t(language, 'ui.source.reviewDraft')}</button>
-      {local && <button type="button" onClick={() => void loadLocal(localScope)}><ActionIcon name="reload"/>{t(language, 'ui.source.reload')}</button>}
-    </div>
+    <fieldset disabled={pending} className="panel-body mutation-controls" id="artifacts-panel-body" hidden={collapsed}>
     <input ref={input} type="file" accept=".md" multiple hidden onChange={e => { void importFiles(e.target.files, 'files'); e.target.value = ''; }}/>
     <input ref={node => { folderInput.current = node; if (node) node.webkitdirectory = true; }} type="file" hidden onChange={e => { void importFiles(e.target.files, 'folder'); e.target.value = ''; }}/>
-    <div id="source-draft-panel" className="paste" hidden={!paste}><label className="field"><span>{t(language, 'ui.source.specText')}</span><textarea value={text} rows={5} onChange={e => { setText(e.target.value); onPasteDraftChange(Boolean(e.target.value)); }}/></label><button disabled={!text.trim()} onClick={() => { if (onLoad({ name: t(language, 'ui.source.pastedName'), artifacts: [classifyArtifact('spec.md', text)] }, 'draft')) { setText(''); onPasteDraftChange(false); setPaste(false); } }}>{t(language, 'ui.source.analyzeText')}</button></div>
-    {picker && <FeatureCombobox label={t(language, 'ui.source.feature')} placeholder={t(language, 'ui.source.featureSearch')}
-      empty={t(language, 'ui.source.featureEmpty')} value={localScope === null ? WHOLE_TREE : localScope ?? ''}
-      options={[...(fits ? [{ value: WHOLE_TREE, label: t(language, 'ui.common.allDocuments') }] : []), ...localInfo.features.map(f => ({ value: f.id, label: f.layout ? f.id : t(language, 'ui.source.otherFeature', { id: f.id }) }))]}
-      onChange={value => void loadLocal(value === WHOLE_TREE ? null : value)}/>}
-    {picker && localScope === undefined && !fits && <p className="fine">{t(language, 'ui.source.tooManyDocuments', { total: localInfo.total, limit: READ_LIMIT })}</p>}
-    <label className="field repo-field"><span>{t(language, 'ui.source.repository')}</span><input value={repo} onChange={e => setRepo(e.target.value)} placeholder="owner/repo"/></label><button disabled={!repo.trim() || busy || !local} onClick={() => void remote()}>{t(language, busy ? 'ui.source.importing' : 'ui.source.findArtifacts')}</button>
     {!local && <p className="fine">{t(language, 'ui.source.startServer')}</p>}
-    <div className="file-heading"><strong>{t(language, 'ui.source.files', { count: set.artifacts.length })}</strong><span>{t(language, 'ui.source.formats', { count: new Set(set.artifacts.map(a => a.framework)).size })}</span></div>
-    <div className="file-list">{set.artifacts.map(a => <button key={a.path} title={a.path} aria-pressed={selected === a.path} className={selected === a.path ? 'selected' : ''} onClick={() => onSelect(a.path)}><span className="file-icon">{a.role === 'tasks' ? '☑' : a.role === 'plan' ? '◇' : '≡'}</span><span><strong>{a.path.split('/').at(-1)}</strong><small>{label(language, 'role', a.role)} · {a.framework}{a.archived && ' · ' + t(language, 'ui.source.archived')}</small></span></button>)}</div>
-    <details className="samples"><summary>{t(language, 'ui.source.samples')}</summary><button onClick={() => onLoad(sampleSet(false, language), 'sample')}>{t(language, 'ui.source.ambiguousDraft')}</button><button onClick={() => onLoad(sampleSet(true), 'sample')}>{t(language, 'ui.source.fullSample')}</button></details>
+    {scope === 'none' && localInfo && !fits && <p className="fine">{t(language, 'ui.source.tooManyDocuments', { total: localInfo.total, limit: READ_LIMIT })}<LimitHint language={language} message="ui.source.tooManyDocuments"/></p>}
+    {/* Another source starts with an empty search. A refresh, or another feature of the repository, keeps it. */}
+    <DocumentList key={activeSource === 'repository' ? activeSource : activeSource + '\n' + set.name} language={language} units={units} artifacts={scoped.artifacts} scope={scope} readAll={memory ? set.artifacts : undefined} whole={memory || fits}
+      changed={activeSource === 'repository' && Boolean(localInfo?.changed)} document={selected} reading={again ? undefined : reading?.scope} disabled={pending} onDocument={onSelect}
+      onScope={next => {
+        if (next === 'changed') void loadLocal(CHANGED);
+        else if (memory) onFeature(next === 'all' ? null : next.feature);
+        else void loadLocal(next === 'all' ? null : next.feature);
+      }}/>
     <p className="privacy-note">◉ {t(language, 'ui.source.privacy')}</p></fieldset>
+    </div>
     <PanelResizer side="left" panels={panels} language={language} panel={() => aside.current}/>
   </aside>;
-}
-
-const ICON_PATHS = {
-  // Tray with an arrow coming in: bring files from disk.
-  import: 'M8 2v8m0 0L5 7m3 3 3-3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2',
-  folder: 'M2 5h4l1-2h3l1 2h3v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z',
-  file: 'M9 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6zM9 2v4h4M6 9h4m-4 2h4',
-  draft: 'M7 3H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3M7 10l.5-2.5L12 3l2 2-4.5 4.5z',
-  // Circular arrow: read the local workspace again.
-  reload: 'M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3',
-};
-
-/** Decorative icon for a source action; the button text stays the accessible name. */
-function ActionIcon({ name }: { name: keyof typeof ICON_PATHS }) {
-  return <svg className="action-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={ICON_PATHS[name]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { t, type MessageKey } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 
@@ -29,6 +30,29 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, '-');
 const mcp = (command: string, args: string[], env?: Record<string, string>) =>
   JSON.stringify({ mcpServers: { spectorque: { command, args, ...(env ? { env } : {}) } } }, null, 2);
 
+/** A block a person pastes into a terminal or a configuration file. `label` says what the button copies. */
+function CopyBlock({ text, label, language }: { text: string; label: string; language: Language }) {
+  const [result, setResult] = useState<'ui.connect.copied' | 'ui.connect.copyFailed'>();
+  useEffect(() => {
+    if (!result) return;
+    const timer = window.setTimeout(() => setResult(undefined), 2000);
+    return () => window.clearTimeout(timer);
+  }, [result]);
+  // An embedded page or a denied permission has no clipboard: say so, and the text can still be selected.
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setResult('ui.connect.copied'); }
+    catch { setResult('ui.connect.copyFailed'); }
+  }
+  const feedback = result && t(language, result);
+  return <div className="copy-block">
+    <pre>{text}</pre>
+    <button type="button" aria-label={feedback ?? t(language, 'ui.connect.copyFor', { name: label })} onClick={() => void copy()}>
+      {feedback ?? t(language, 'ui.connect.copy')}
+    </button>
+    <span className="sr-only" role="status">{feedback ?? ''}</span>
+  </div>;
+}
+
 export function Connect({ language }: { language: Language }) {
   return <main className="single">
     <h1>{t(language, 'ui.connect.title')}</h1>
@@ -36,14 +60,14 @@ export function Connect({ language }: { language: Language }) {
     <div className="integration-grid">{hosts.map(host => <article key={host.name} aria-labelledby={'connect-' + slug(host.name)}>
       <h2 id={'connect-' + slug(host.name)}>{host.name}</h2>
       <p>{t(language, host.surface)}</p>
-      <pre>{host.install.join('\n')}</pre>
+      <CopyBlock text={host.install.join('\n')} label={host.name} language={language}/>
       <p className="integration-then">{t(language, host.then)}</p>
     </article>)}</div>
     <h2>{t(language, 'ui.connect.mcpTitle')}</h2>
     <p>{t(language, 'ui.connect.fromNpm')}</p>
-    <pre>{mcp('npx', ['-y', 'spectorque@' + PRODUCT_VERSION, 'mcp'])}</pre>
+    <CopyBlock text={mcp('npx', ['-y', 'spectorque@' + PRODUCT_VERSION, 'mcp'])} label="npm" language={language}/>
     <p>{t(language, 'ui.connect.fromCheckout')}</p>
-    <pre>{mcp('node', ['/absolute/path/to/spectorque/dist/mcp.js'], { SPECTORQUE_ROOT: '/absolute/path/to/your/project' })}</pre>
+    <CopyBlock text={mcp('node', ['/absolute/path/to/spectorque/dist/mcp.js'], { SPECTORQUE_ROOT: '/absolute/path/to/your/project' })} label="checkout" language={language}/>
     <p>{t(language, 'ui.connect.noWrites')}</p>
   </main>;
 }

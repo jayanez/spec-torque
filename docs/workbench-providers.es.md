@@ -1,0 +1,85 @@
+# Leer specs de proveedores en el Workbench independiente
+
+[English guide](workbench-providers.md)
+
+Las conexiones con proveedores están disponibles desde SpecTorque 0.6.0. Inicia el
+Workbench independiente con `npx -y spectorque@latest serve --root .` y abre la
+dirección local que muestra. Los pasos de conexión y lectura se realizan
+en el navegador. Las conexiones requieren este Workbench independiente: el que
+abren Claude Code, Codex, OpenCode o VS Code no las admite. Lo comprobado con
+cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-and-lifecycle)
+(en inglés).
+
+1. Abre **Fuentes**. **Repositorio local** es la opción inicial y usa los
+   archivos Markdown del espacio de trabajo. Elige un proveedor para abrir su asistente.
+2. **Autenticar.** Introduce una credencial de lectura de ese proveedor. **Crear
+   token** abre la página de tokens del proveedor en otra pestaña e indica los
+   permisos mínimos. Azure y Jira piden además la organización o el sitio, como
+   nombre o URL pegada, y el tipo de credencial. Pulsa **Conectar**. El Workbench comprueba la credencial
+   y muestra la cuenta autenticada y el tiempo restante de la sesión. Si no puede
+   conectar, indica si el proveedor rechazó el token, denegó el acceso o no
+   conoce la organización o el sitio. Si a un token classic de GitHub le falta
+   `read:project`, nombra ese permiso.
+3. **Elegir el ámbito.** Elige el proyecto en la lista que ve la credencial.
+   Azure muestra después sus rutas de área. Jira muestra sus campos personalizados
+   de párrafo y preselecciona el que se llame como los criterios de aceptación.
+4. **Seleccionar elementos.** Azure lista los elementos de esa ruta de área de
+   tipo `User Story`, `Product Backlog Item`, `Requirement` o `Task`. No lista
+   los elementos `Issue` del proceso Basic. Los elementos de un área inferior a
+   la elegida no se incluyen: elige esa área para leerlos. Jira lista las 200 primeras
+   incidencias del proyecto; solo se pueden elegir las subtareas y las de tipo
+   `Story` o `Task`, o `Historia`, `Historia de usuario` y `Tarea` en español.
+   Un tipo con cualquier otro nombre no se lee. Filtra la lista y marca los
+   elementos que quieras leer, o añade identificadores a mano. **Recargar lista**
+   la pide de nuevo al proveedor y conserva tu selección. Un Project
+   personal de GitHub se lee completo.
+5. Pulsa **Leer y abrir en Analizar**. Consulta el resumen de procedencia o elige
+   un elemento para ver sus campos capturados, su revisión y cobertura.
+6. La tarjeta de fuente, arriba en el panel izquierdo, muestra el ámbito, la
+   cobertura, la cuenta y el tiempo restante. **Actualizar** toma una nueva
+   captura. **Cambiar** vuelve a Fuentes, donde puedes desconectar o retomar la
+   revisión anterior. La conexión sigue abierta mientras visitas otras
+   pestañas, y la barra de navegación lo indica. Termina al desconectar, cuando
+   Fuentes muestra otra fuente o al pasar 30 minutos.
+
+| Proveedor | Escribes | Eliges en listas | Credencial |
+|---|---|---|---|
+| GitHub Projects | Token | Project personal de la cuenta autenticada | Token classic con `read:project`. Añade `repo` para issues de repositorios privados. Los tokens fine-grained no leen Projects personales |
+| Azure Boards | Organización, token | Proyecto, ruta de área, elementos | PAT de la organización con Work Items (Read) y Project and Team (Read), o token de acceso de Microsoft Entra |
+| Jira Cloud | Sitio, correo de la cuenta, tipo de token, token | Proyecto, campo de criterios de aceptación, incidencias | Token de API con los ámbitos `read:jira-work` y `read:jira-user`, o token de API sin ámbitos |
+
+Las listas están acotadas: como máximo 200 proyectos, áreas o elementos y 50
+Projects personales. Una lista indica cuándo está incompleta. Los identificadores de
+elementos se pueden añadir a mano, también si la lista no carga. En Jira, selecciona el tipo de token: un token
+con ámbitos se envía solo a `api.atlassian.com` para ese sitio, y un token sin
+ámbitos solo al propio sitio. Las peticiones se realizan al conectar, elegir un
+ámbito o leer. Una sesión que caduca conserva tus elecciones para la siguiente
+conexión.
+
+En Jira, los permisos del proyecto y de cada incidencia pueden ser distintos.
+En GitHub, un proyecto visible puede contener tarjetas ocultas y la captura puede
+alcanzar un límite de paginación. Si a un token classic le falta `repo`, el resumen
+lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
+una pull request solo se leen el título y los campos del proyecto. Una captura
+contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos
+que caben e indica cuántos son. El resumen conserva la cobertura incompleta
+aunque se hayan leído algunos elementos. Una captura de Jira se nombra con la
+clave del proyecto y conserva también su número interno. Usa el origen, el ámbito, la fecha y la
+revisión para identificar la observación.
+
+El servidor local guarda la credencial en memoria durante un máximo de 30 minutos.
+El navegador vacía el campo del token al enviar el formulario. Si no se puede
+verificar un ámbito, revísalo y elígelo de nuevo. Cuando Azure o Jira deniega el
+acceso a una petición (403), el mensaje nombra los permisos y la conexión sigue
+abierta. Cualquier otro rechazo es igual que el de un token caducado, así que el
+Workbench vuelve a pedir tu cuenta. Si la cuenta responde, al token solo le falta un
+permiso o el acceso a ese proyecto, y la conexión también sigue abierta. Si no
+responde, la conexión termina y se conservan tus elecciones. El Workbench alojado, los hosts integrados
+y MCP quedan fuera de esta ruta de lectura.
+
+Para inspeccionar una captura sin conexión, elige **Inspeccionar un snapshot de
+Lifecycle** en **Fuentes** y selecciona el JSON. El mismo selector reúne
+la recarga local, la búsqueda en repositorios públicos de GitHub, los archivos y
+carpetas Markdown, los borradores pegados y los ejemplos. La
+[demostración de reservas](lifecycle-demo.es.md) usa capturas sintéticas en inglés
+y español. El inspector también conserva la guía de captura por CLI.

@@ -47,26 +47,19 @@ try {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   // The workbench loads the served work tree, or its preselected feature, on connect. Above the
-  // read limit with nothing preselected it reads nothing and offers the feature picker instead.
-  const artifactSet = page.getByLabel('Artifact set');
-  const localFeature = page.getByLabel('Local workspace feature');
+  // read limit with nothing preselected it reads nothing and asks for a feature instead.
+  const rows = page.getByRole('treeitem');
   await page.goto(url);
-  await page.getByRole('status').filter({ hasText: 'Artifacts loaded.' }).or(localFeature).first().waitFor({ state: 'attached' });
+  await page.getByRole('status').filter({ hasText: /^(Documents loaded\.|No documents loaded yet\.)/ }).first().waitFor({ state: 'attached' });
   if (feature !== null) {
-    await artifactSet.or(localFeature).first().waitFor();
-    if (await localFeature.count()) {
-      // The picker shows a label: the ID itself, or "Other · <id>" for groups without a known layout.
-      const shown = await localFeature.inputValue();
-      if (shown !== feature && !shown.endsWith('· ' + feature)) {
-        await Promise.all([page.waitForResponse(response => response.url().includes('/api/workspace?feature=')), localFeature.fill(feature).then(() => page.getByRole('option').filter({ hasText: new RegExp('(^|· )' + feature.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }).click())]);
-      }
-      await page.getByTitle(feature + '/spec.md').first().waitFor();
-    } else await artifactSet.selectOption(feature);
+    // A set with one feature lists its documents directly, so there is no feature to open.
+    const row = rows.and(page.getByTitle(feature, { exact: true }));
+    if (await row.count() && await row.getAttribute('aria-selected') !== 'true') await row.click();
+    await page.getByTitle(feature + '/spec.md').first().waitFor();
   }
-  await page.getByTitle(decision.path).first().waitFor();
   await page.getByRole('button', { name: 'Decisions', exact: true }).click();
   await page.getByRole('button').filter({ hasText: `${decision.path}:${decision.line}` }).click();
-  const editor = page.getByRole('textbox', { name: 'Source text editor' });
+  const editor = page.getByRole('textbox', { name: 'Document text editor' });
   const source = await readFile(join(root, decision.path), 'utf8');
   await expect.poll(() => editor.evaluate(node => node.value.slice(node.selectionStart, node.selectionEnd)), { message: 'Decision selection must finish before export.' }).toBe(source.split(/\r?\n/)[decision.line - 1]);
   let download = page.waitForEvent('download');
@@ -77,7 +70,7 @@ try {
   const { createdAt: expectedAt, ...expectedAssessment } = expected;
   assert.deepEqual(exportedAssessment, expectedAssessment);
   download = page.waitForEvent('download');
-  await page.getByRole('button', { name: '↓ Artifacts', exact: true }).click();
+  await page.getByRole('button', { name: '↓ Documents', exact: true }).click();
   await (await download).saveAs(join(run, 'artifacts.zip'));
   const zip = unzipSync(await readFile(join(run, 'artifacts.zip')));
   assert.deepEqual(Object.keys(zip).sort(), expected.artifacts.map(a => a.path).sort());

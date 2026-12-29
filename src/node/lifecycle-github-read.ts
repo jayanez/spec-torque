@@ -1,0 +1,263 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { fittingItems, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, snapshotJson, sourceIdentifier, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
+import type { Language } from '../core/types.js';
+import { boundedJson } from './http.js';
+
+const endpoint = 'https://api.github.com/graphql';
+const pageSize = 20;
+const maxFieldPages = 4;
+const cursor = z.string().min(1).max(2048);
+const pageInfo = z.object({ hasNextPage: z.boolean(), endCursor: cursor.nullable() });
+const fieldValue = z.object({
+  __typename: z.string(),
+  field: z.object({ id: sourceIdentifier, name: z.string() }).optional(),
+  text: z.string().nullish(),
+  name: z.string().nullish(),
+  number: z.number().nullish(),
+  date: z.string().nullish(),
+  title: z.string().nullish(),
+});
+const valuesPage = z.object({ nodes: z.array(fieldValue.nullable()).max(pageSize), pageInfo });
+const issue = z.object({
+  id: sourceIdentifier, number: z.number().int().positive(),
+  repository: z.object({ nameWithOwner: sourceIdentifier }),
+  title: z.string(), body: z.string(), state: z.string(), updatedAt: z.iso.datetime(),
+  parent: z.object({ id: sourceIdentifier }).nullable(),
+  subIssues: z.object({ totalCount: z.number().int().nonnegative() }),
+});
+const draft = z.object({ body: z.string(), updatedAt: z.iso.datetime() });
+const card = z.object({
+  id: sourceIdentifier, type: z.enum(['ISSUE', 'DRAFT_ISSUE', 'PULL_REQUEST', 'REDACTED']),
+  isArchived: z.boolean(),
+  content: z.object({
+    id: sourceIdentifier, title: z.string(),
+    __typename: z.enum(['Issue', 'DraftIssue', 'PullRequest']),
+  }).passthrough().nullable(),
+  fieldValues: valuesPage.nullable(),
+});
+const project = z.object({
+  id: sourceIdentifier, updatedAt: z.iso.datetime(),
+  all: z.object({ totalCount: z.number().int().nonnegative() }).optional(),
+  items: z.object({ totalCount: z.number().int().nonnegative(),
+    nodes: z.array(z.unknown()).max(pageSize), pageInfo }),
+});
+const fieldSelection = `nodes {
+  __typename
+  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }
+  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }
+  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }
+  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }
+  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }
+} pageInfo { hasNextPage endCursor }`;
+/** GitHub filters the cards itself, so closed ones are not downloaded. Drafts have no state and count as open. */
+const projectQuery = (openOnly: boolean) => `query($owner:String!,$number:Int!,$after:String){
+  user(login:$owner){login projectV2(number:$number){id updatedAt${openOnly ? ' all:items(first:1){totalCount}' : ''}
+    items(first:${pageSize},after:$after${openOnly ? ',query:"is:open"' : ''}){totalCount pageInfo{hasNextPage endCursor} nodes {
+      id type isArchived
+      fieldValues(first:${pageSize}){ ${fieldSelection} }
+      content {
+        __typename
+        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } }
+        ... on DraftIssue { id title body updatedAt }
+        ... on PullRequest { id title }
+      }
+    }}
+  }}
+}`;
+const fieldQuery = `query($id:ID!,$after:String!){
+  node(id:$id){... on ProjectV2Item { id fieldValues(first:${pageSize},after:$after){ ${fieldSelection} } }}
+}`;
+
+type Observation = LifecycleItemV1['fields'][number];
+
+function observation(id: string, value: string | undefined, revision: string, format: 'text' | 'markdown' = 'text'): Observation {
+  if (value === undefined) return { id, coverage: 'unknown' };
+  if (value === '') return { id, coverage: 'absent' };
+  if (value.length > 100_000) return { id, coverage: 'unsupported' };
+  return { id, coverage: 'observed', evidence: { format, original: value,
+    firstLine: 1, revision: { kind: 'provider', value: revision } } };
+}
+
+/** GitHub refused the query itself, for a scope the token lacks or access the account lacks. It says so in a 200. */
+export class GitHubAccessError extends Error {}
+const accessError = z.object({ type: z.string().optional(), message: z.string().optional() })
+  .refine(({ type, message }) => type === 'INSUFFICIENT_SCOPES' || type === 'FORBIDDEN' || message?.includes('required scopes'));
+
+export async function query(fetcher: typeof fetch, token: string, document: string, variables: object) {
+  let response: Response;
+  try {
+    response = await fetcher(endpoint, {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: document, variables }),
+    });
+  } catch { throw new Error('GitHub Projects request failed.'); }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error('GitHub Projects returned HTTP ' + response.status + '. Try again after any service rate limit resets.');
+  }
+  let raw: unknown;
+  try { raw = await boundedJson(response, 4_000_000); }
+  catch { throw new Error('GitHub Projects response was invalid or exceeded the size limit.'); }
+  const envelope = z.object({ data: z.record(z.string(), z.unknown()).nullish(), errors: z.array(z.unknown()).optional() }).safeParse(raw);
+  const denied = Boolean(envelope.data?.errors?.some(error => accessError.safeParse(error).success));
+  if (!envelope.success || !envelope.data.data) {
+    const message = 'GitHub Projects did not return capture data. Verify access and rate limits.';
+    throw denied ? new GitHubAccessError(message) : new Error(message);
+  }
+  return { data: envelope.data.data, partial: Boolean(envelope.data.errors?.length), denied };
+}
+
+function nextCursor(page: z.infer<typeof pageInfo>, seen: Set<string>) {
+  if (!page.hasNextPage) return undefined;
+  if (!page.endCursor || seen.has(page.endCursor)) return null;
+  seen.add(page.endCursor);
+  return page.endCursor;
+}
+
+async function captureCard(row: z.infer<typeof card>, revision: string, read: (document: string, variables: object) => ReturnType<typeof query>, onLimit?: (limit: CaptureLimit) => void) {
+  const fields: Observation[] = [
+    observation('project-item-type', row.type, revision),
+    observation('project-archived', String(row.isArchived), revision),
+  ];
+  if (!row.content || row.type === 'REDACTED') {
+    return { item: { id: row.id, kind: 'task', coverage: 'partial',
+      fields: [...fields, { id: 'content-id', coverage: 'unknown' }], dependencies: [] } satisfies LifecycleItemV1 };
+  }
+  const detail = issue.safeParse(row.content);
+  const isIssue = row.type === 'ISSUE' && row.content.__typename === 'Issue';
+  const content = isIssue && detail.success ? detail.data : undefined;
+  const isDraft = row.type === 'DRAFT_ISSUE' && row.content.__typename === 'DraftIssue';
+  const written = isDraft ? draft.safeParse(row.content).data : content;
+  const contentRevision = written?.updatedAt ?? revision;
+  const key = content && sourceIdentifier.safeParse(content.repository.nameWithOwner + '#' + content.number);
+  fields.push(observation('content-id', row.content.id, revision),
+    observation('title', row.content.title, contentRevision));
+  if (isIssue || isDraft) fields.push(observation('body', written?.body, contentRevision, 'markdown'));
+  if (isIssue) fields.push(observation('state', content?.state, contentRevision));
+  let partial = !row.fieldValues || (isIssue && !content) || Boolean(content?.subIssues.totalCount);
+  let page = row.fieldValues;
+  const seen = new Set<string>();
+  const capturedFields = new Set<string>();
+  for (let pageNumber = 1; page; pageNumber++) {
+    for (const value of page.nodes) {
+      const stored = value?.text ?? value?.name ?? value?.number ?? value?.date ?? value?.title;
+      if (!value?.field || stored == null) { partial = true; continue; }
+      const id = 'project-field:' + value.field.id;
+      if (!sourceIdentifier.safeParse(id).success || capturedFields.has(id)) { partial = true; continue; }
+      capturedFields.add(id);
+      fields.push(observation(id, JSON.stringify({ name: value.field.name, value: stored }), revision));
+    }
+    const after = nextCursor(page.pageInfo, seen);
+    if (after === undefined) break;
+    if (after === null || pageNumber >= maxFieldPages) {
+      if (after !== null) onLimit?.({ kind: 'fields' });
+      partial = true;
+      break;
+    }
+    try {
+      const next = await read(fieldQuery, { id: row.id, after });
+      const parsed = z.object({ id: z.literal(row.id), fieldValues: valuesPage }).safeParse(next.data.node);
+      if (!parsed.success) { partial = true; break; }
+      partial ||= next.partial;
+      page = parsed.data.fieldValues;
+    } catch {
+      partial = true;
+      break;
+    }
+  }
+  const item: LifecycleItemV1 = { id: row.id, ...(key && key.success ? { key: key.data } : {}),
+    kind: content && !row.isArchived ? 'requirement' : 'task', coverage: partial || fields.some(field => field.coverage === 'unknown' ||
+      field.coverage === 'unsupported') ? 'partial' : 'observed', fields, dependencies: [] };
+  return { item, contentId: content?.id, parent: content?.parent?.id };
+}
+
+/** Read queries only. A capture preserves field coverage and never delegates credentials to another host. */
+function checkPersonalProject(owner: string, number: string) {
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i.test(owner) || !/^[1-9][0-9]{0,9}$/.test(number) ||
+    Number(number) > 2147483647) throw new Error('Provide a GitHub user login and a positive Project number.');
+}
+
+/** `onExcluded` asks for the open cards only, and is told how many others the Project holds. */
+export async function readPersonalGitHubProject(owner: string, number: string, language: Language,
+  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch, onLimit?: (limit: CaptureLimit) => void,
+  onExcluded?: (count: number) => void) {
+  checkPersonalProject(owner, number);
+  const token = env.SPECTORQUE_GITHUB_TOKEN;
+  if (!token || /\s/.test(token)) throw new Error('Provide SPECTORQUE_GITHUB_TOKEN in the local environment.');
+  const read = (document: string, variables: object) => query(fetcher, token, document, variables);
+  const seen = new Set<string>();
+  const cards = new Map<string, Awaited<ReturnType<typeof captureCard>>>();
+  let after: string | undefined;
+  let first: { id: string; updatedAt: string; totalCount: number } | undefined;
+  let partial = false;
+  let characters = 0;
+  do {
+    let response: Awaited<ReturnType<typeof read>>;
+    try { response = await read(projectQuery(Boolean(onExcluded)), { owner, number: Number(number), after }); }
+    catch (error) {
+      if (!first) throw error;
+      partial = true;
+      break;
+    }
+    const user = z.object({ login: z.string(), projectV2: project }).safeParse(response.data.user);
+    if (!user.success || user.data.login.toLowerCase() !== owner.toLowerCase()) {
+      if (first && response.partial) { partial = true; break; }
+      throw new Error('Could not read the selected personal GitHub Project.');
+    }
+    const current = user.data.projectV2;
+    if (!first && current.all) onExcluded?.(Math.max(0, current.all.totalCount - current.items.totalCount));
+    first ??= { id: current.id, updatedAt: current.updatedAt, totalCount: current.items.totalCount };
+    if (first.id !== current.id) throw new Error('GitHub Project identity changed during capture.');
+    partial ||= current.updatedAt !== first.updatedAt || current.items.totalCount !== first.totalCount || response.partial;
+    for (const node of current.items.nodes) {
+      const row = card.safeParse(node);
+      if (!row.success || cards.has(row.data.id)) { partial = true; continue; }
+      const captured = await captureCard(row.data, current.updatedAt, read, onLimit);
+      cards.set(row.data.id, captured);
+      characters += snapshotJson(captured.item).length;
+    }
+    // More cards than a snapshot can hold: the rest would be read only to be left out.
+    if (onLimit && characters > LIFECYCLE_SNAPSHOT_LIMIT) break;
+    const next = nextCursor(current.items.pageInfo, seen);
+    if (next === null || (next && seen.size >= LIFECYCLE_ITEM_LIMIT / pageSize)) {
+      if (next !== null) onLimit?.({ kind: 'cards', kept: cards.size, total: first.totalCount });
+      partial = true;
+      break;
+    }
+    after = next;
+  } while (after);
+  if (!first) throw new Error('Missing GitHub Project identity.');
+  const identity = first;
+  const linked = (rows: Awaited<ReturnType<typeof captureCard>>[]) => {
+    const byContent = new Map(rows.filter(row => row.contentId).map(row => [row.contentId, row.item.id]));
+    return rows.map(({ item, parent }): LifecycleItemV1 => {
+      if (!parent) return item;
+      const parentCard = byContent.get(parent);
+      return parentCard ? { ...item, fields: [...item.fields, observation('parent-project-item', parentCard, identity.updatedAt)] }
+        : { ...item, coverage: 'partial' };
+    });
+  };
+  const snapshot = (items: LifecycleItemV1[]): SourceSnapshotV1 => ({
+    schemaVersion: '1.0', origin: 'export', mode: 'external-only', language,
+    source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id },
+    capturedAt: new Date().toISOString(), // A filtered read is another scope: a card missing from it may only be closed.
+    scope: owner.toLowerCase() + '#' + number + (onExcluded ? ' is:open' : ''),
+    revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson(items)).digest('hex') },
+    coverage: !partial && items.length === identity.totalCount && items.every(item => item.coverage === 'observed') ? 'complete'
+      : items.length ? 'partial' : 'unknown',
+    items,
+  });
+  const rows = [...cards.values()];
+  let items = linked(rows);
+  // Without a caller to tell, a capture that does not fit is refused instead of cut.
+  const kept = onLimit ? fittingItems(items, snapshot(items)) : items.length;
+  if (kept < items.length) {
+    partial = true;
+    items = linked(rows.slice(0, kept));
+    onLimit?.({ kind: 'size', kept, total: identity.totalCount });
+  }
+  return parseSourceSnapshot(snapshotJson(snapshot(items.sort((a, b) => a.id.localeCompare(b.id, 'en')))));
+}

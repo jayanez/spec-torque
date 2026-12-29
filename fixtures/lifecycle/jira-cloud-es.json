@@ -1,0 +1,175 @@
+{
+  "schemaVersion": "1.0",
+  "origin": "synthetic",
+  "mode": "external-only",
+  "language": "es",
+  "source": {
+    "provider": "jira-cloud",
+    "origin": "https://example.atlassian.net",
+    "projectId": "fixture-jira"
+  },
+  "capturedAt": "2026-12-17T10:00:00Z",
+  "revision": {
+    "kind": "provider",
+    "value": "fixture-2"
+  },
+  "scope": "booking-and-billing",
+  "coverage": "partial",
+  "items": [
+    {
+      "id": "10042",
+      "kind": "requirement",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "Reserva",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "customfield_10032",
+          "coverage": "observed",
+          "evidence": {
+            "format": "adf-json",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "{\n  \"version\": 1,\n  \"type\": \"doc\",\n  \"content\": [\n    {\n      \"type\": \"paragraph\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"RF-001: El sistema DEBE mantener una reserva durante 60 minutos.\"\n        }\n      ]\n    },\n    {\n      \"type\": \"paragraph\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"El sistema NO DEBE cobrar una reserva caducada.\"\n        }\n      ]\n    }\n  ]\n}",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "state",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "Done",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [
+        "10043",
+        "10093"
+      ],
+      "key": "BOOK-42"
+    },
+    {
+      "id": "10043",
+      "kind": "requirement",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "Reserva",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "customfield_10032",
+          "coverage": "observed",
+          "evidence": {
+            "format": "adf-json",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "{\n  \"version\": 1,\n  \"type\": \"doc\",\n  \"content\": [\n    {\n      \"type\": \"paragraph\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"El servicio de facturación DEBE conciliar los pagos pendientes.\"\n        }\n      ]\n    }\n  ]\n}",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [],
+      "key": "BILL-43"
+    },
+    {
+      "id": "10052",
+      "kind": "task",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "Confirmar que la factura de una reserva caducada queda excluida.",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "state",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "To Do",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [
+        "10042"
+      ]
+    },
+    {
+      "id": "10093",
+      "kind": "requirement",
+      "coverage": "unknown",
+      "fields": [
+        {
+          "id": "customfield_10032",
+          "coverage": "unknown"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "10015",
+      "kind": "specification",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "design",
+          "coverage": "observed",
+          "evidence": {
+            "format": "markdown",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "El servicio de reservas emite un evento de caducidad que consume facturación.",
+            "firstLine": 3
+          }
+        }
+      ],
+      "dependencies": []
+    }
+  ]
+}

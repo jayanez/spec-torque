@@ -162,7 +162,8 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
   async function press(label) { await focus(label); await key('\r', 600); }
   async function propose(original, replacement) {
     await focus('input');
-    for (let i = 0; i < [...original].length + 4; i++) client.write('\x7f');
+    // The field keeps an unsent draft after Reject (#387), so clear whichever is longer: the source line or a kept draft.
+    for (let i = 0; i < Math.max([...original].length, [...replacement].length) + 4; i++) client.write('\x7f');
     await delay(300);
     await key(replacement, 400);
     await key('\r', 800);
@@ -289,6 +290,8 @@ try {
       await ui.see('Before: ' + evidenceLine.text);
       await ui.press('Reject proposal');
       await ui.absent('After: ' + replacement);
+      // The field keeps the unsent draft after Reject (#387); its start is unique on screen, where a narrow field may wrap the rest.
+      await ui.see(replacement.split(' [')[0].slice(0, 30));
       assert.deepEqual(await snapshot(workspace), before, 'Rejection must not change any file.');
       record(language + ': review and reject leaves every file byte-identical');
 

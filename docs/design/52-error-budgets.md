@@ -9,6 +9,14 @@ owner before the route-1 pre-registration, and they do not change after any T2/T
 Open points are marked **[B-n]** and collected at the end. No engine change from #52 lands before
 pilot #8 ends (2026-12-11, entry condition 6), and nothing merges before 2026-12-12 (#154).
 
+**Note, 2026-12-23. Closed.** [#65](https://github.com/jayanez/spec-torque/issues/65) was closed as not
+planned on 2026-12-09, so calibration run 3 did not run and `gpt-6-luna` does not count toward this
+gate: the same-model-family limit under [Labelers](#labelers) applies.
+[#52](https://github.com/jayanez/spec-torque/issues/52) was closed as stopped on 2026-12-10:
+a candidate was built, T2/T2b were opened, and the power gate was inconclusive before any label round
+([H52d](../precision-h52d.md)). The one attempt on T2/T2b is used. The text below is kept as written;
+resuming needs a dated amendment and a wider fresh set.
+
 ## How a budget is counted
 
 All budgets use the protocol of [requirement classification](../requirement-classification.md#gate-fixed-before-labeling):

@@ -23,9 +23,9 @@ async function workbenchFrame(browser: Browser, except = ''): Promise<Frame | un
   return undefined;
 }
 
-/** The workbench's listed files, once they match `expected` or after 15 s. */
+/** The documents listed below the open features, once they match `expected` or after 15 s. */
 async function listedFiles(frame: Frame, expected: string[]): Promise<(string | null)[]> {
-  const listed = () => frame.locator('.file-list button').evaluateAll(buttons => buttons.map(b => b.getAttribute('title')));
+  const listed = () => frame.locator('.document-list .nested').evaluateAll(rows => rows.map(row => row.getAttribute('title')));
   const deadline = Date.now() + 15_000;
   while (JSON.stringify(await listed()) !== JSON.stringify(expected) && Date.now() < deadline) await new Promise(done => setTimeout(done, 100));
   return listed();
@@ -33,8 +33,8 @@ async function listedFiles(frame: Frame, expected: string[]): Promise<(string | 
 
 /** The workbench's own text per display language; the English column is what #10 first exercised. */
 const WORKBENCH = {
-  en: { artifacts: 'Artifacts', second: 'Unbounded wording: “as needed”', staleReplacement: 'FR-003: It MUST send notifications [NEEDS CLARIFICATION: define as needed].', finding: 'Unbounded wording: “fast”', editor: 'Source text editor', replacementLabel: 'Proposed replacement', review: 'Review difference', reject: 'Reject', write: 'Write this change to the local workspace', accept: 'Accept change', accepted: 'Change accepted.', close: /Close/, replacementText: 'FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].' },
-  es: { artifacts: 'Documentos', second: 'Expresión sin límite: «cuando sea necesario»', staleReplacement: 'FR-003: Esto DEBE enviar notificaciones [NEEDS CLARIFICATION: definir cuando sea necesario].', finding: 'Expresión sin límite: «rápido»', editor: 'Editor del texto fuente', replacementLabel: 'Texto propuesto', review: 'Revisar diferencia', reject: 'Rechazar', write: 'Escribir este cambio en el proyecto local', accept: 'Aceptar cambio', accepted: 'Cambio aceptado', close: /Cerrar/, replacementText: 'FR-001: El sistema DEBE ser [NEEDS CLARIFICATION: definir rápido].' },
+  en: { artifacts: 'Documents', second: 'Unbounded wording: “as needed”', staleReplacement: 'FR-003: It MUST send notifications [NEEDS CLARIFICATION: define as needed].', finding: 'Unbounded wording: “fast”', editor: 'Document text editor', replacementLabel: 'Proposed replacement', review: 'Review difference', reject: 'Reject', write: 'Write this change to the local workspace', accept: 'Accept change', accepted: 'Change accepted.', close: /Close/, replacementText: 'FR-001: The system MUST be [NEEDS CLARIFICATION: define fast].' },
+  es: { artifacts: 'Documentos', second: 'Expresión sin límite: «cuando sea necesario»', staleReplacement: 'FR-003: Esto DEBE enviar notificaciones [NEEDS CLARIFICATION: definir cuando sea necesario].', finding: 'Expresión sin límite: «rápido»', editor: 'Editor del texto del documento', replacementLabel: 'Texto propuesto', review: 'Revisar diferencia', reject: 'Rechazar', write: 'Escribir este cambio en el proyecto local', accept: 'Aceptar cambio', accepted: 'Cambio aceptado', close: /Cerrar/, replacementText: 'FR-001: El sistema DEBE ser [NEEDS CLARIFICATION: definir rápido].' },
 } as const;
 
 export async function run() {
@@ -88,6 +88,9 @@ export async function run() {
     // The workbench loads the workspace it was started for on connect; no click is needed.
     assert.equal(new URL(frame.url()).searchParams.get('lang'), language, 'The workbench opens in the editor language.');
     assert.equal(await frame.locator('html').getAttribute('lang'), language);
+    // VS Code pads the body of a webview; the workbench must still fit the panel instead of being cut at its right edge.
+    const edges = await (await frame.frameElement()).evaluate(node => { const { left, right } = (node as Element).getBoundingClientRect(); return { left, right, width: node.ownerDocument!.documentElement.clientWidth }; });
+    assert.deepEqual([edges.left, edges.right], [0, edges.width], 'The workbench fills the panel from edge to edge.');
     const finding = frame.getByRole('button').filter({ hasText: words.finding });
     await finding.click();
     await vscode.commands.executeCommand('notifications.clearAll');

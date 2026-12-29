@@ -2,11 +2,15 @@
 
 ![SpecTorque icon](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/brand/icon-256.png)
 
-The package includes the inline viewer, project MCP server, skills and local workbench. The workbench's **Status and planning** section shows status, roadmap and impact reports; this host's MCP server does not include `spectorque_status`. Use Node 22.20 or later. The desktop scenario uses a local project or worktree.
+The package includes the inline viewer, project MCP server, skills and local workbench. The workbench's **Planning** tab shows status, roadmap and impact reports; this host's MCP server does not include `spectorque_status`. Use Node 22.20 or later. The desktop scenario uses a local project or worktree.
 
-**En español:** Vincula un worktree de confianza para abrir el visor integrado de Codex. Consulta la evidencia en la línea de origen y previsualiza cambios en el contexto. El motor local de análisis no necesita un modelo. La sección de estado y planificación del banco de trabajo muestra informes de estado, hoja de ruta e impacto; el servidor MCP de este host no incluye `spectorque_status`.
+**En español:** Vincula un worktree de confianza para abrir el visor integrado de Codex. Consulta la evidencia en la línea de origen y previsualiza cambios en el contexto. El motor local de análisis no necesita un modelo. La pestaña de planificación del banco de trabajo muestra informes de estado, hoja de ruta e impacto; el servidor MCP de este host no incluye `spectorque_status`.
 
-![SpecTorque inline viewer in Codex Desktop, from the 0.2.0 qualification capture](https://raw.githubusercontent.com/jayanez/spec-torque/c3c4ea58eb86ae891869c447a1d91a888a703506/docs/assets/panels/codex-desktop.jpg)
+Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the standalone workbench (`npx -y spectorque@latest serve --root .`), not in the one this plugin opens.
+
+**Español:** La conexión con Azure Boards, Jira Cloud o GitHub Projects solo está disponible en el Workbench independiente (`npx -y spectorque@latest serve --root .`), no en el que abre este plugin.
+
+![SpecTorque inline viewer in Codex Desktop, with the dimension scores and the first of five findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/17dfc82d391ace1b5834f3e712807fa56d677c7a/docs/assets/panels/codex-desktop.jpg)
 
 ## Install and bind a worktree
 

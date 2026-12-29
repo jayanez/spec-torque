@@ -14,8 +14,6 @@ export const bookingReportPath = (language: SiteLanguage, format: 'md' | 'json')
 export const planningReportPath = (language: SiteLanguage) => 'assets/examples/planning-' + language + '.json';
 /** The canonical page for connecting an assistant to the hosted MCP server, in each language: the documentation URL of every directory listing. */
 export const connectPath = { en: basePath + 'connect/', es: basePath + 'es/connect/' };
-/** The page's earlier address; it now only redirects to connectPath and stays out of the sitemap. */
-export const legacyHostedPath = { en: basePath + 'hosted-mcp/', es: basePath + 'es/hosted-mcp/' };
 /** The terms of use of the hosted MCP server, in each language. */
 export const termsPath = { en: basePath + 'terms/', es: basePath + 'es/terms/' };
 export const hostedServerUrl = 'https://mcp.spectorque.dev/mcp';
@@ -43,7 +41,7 @@ const same = (name: string): Localized => ({ en: name, es: name });
 export const channels: Channel[] = [
   { id: 'npm', group: 'local', logo: 'npm.svg', name: same('npm'), status: 'published', href: 'https://www.npmjs.com/package/spectorque' },
   { id: 'claude', group: 'agents', connector: true, logo: 'claude.png', name: { en: 'Claude directory', es: 'Directorio de Claude' }, status: 'published', href: 'https://claude.ai/directory/spectorque' },
-  { id: 'chatgpt', group: 'agents', connector: true, logo: 'codex.png', name: { en: 'ChatGPT plugins', es: 'Plugins de ChatGPT' }, status: 'coming-soon' },
+  { id: 'chatgpt', group: 'agents', connector: true, logo: 'codex.png', name: { en: 'ChatGPT plugins', es: 'Plugins de ChatGPT' }, status: 'in-review' },
   { id: 'pi', group: 'agents', logo: 'pi.svg', name: { en: 'Pi packages', es: 'Paquetes de Pi' }, status: 'published', href: 'https://pi.dev/packages/pi-spectorque' },
   { id: 'vscode', group: 'editors', logo: 'vscode.png', name: same('VS Code Marketplace'), status: 'published', href: 'https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque' },
   { id: 'open-vsx', group: 'editors', logo: 'openvsx.svg', name: same('Open VSX'), status: 'published', href: 'https://open-vsx.org/extension/jayanez/spectorque' },

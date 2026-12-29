@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ConnectClients } from './page.js';
 import { statusReportSchema } from '../src/node/schemas.js';
-import { basePath, bookingReportPath, channels, claudeCodeCommand, connectPath, demoVideo, hostedServerUrl, languagePath, languages, legacyHostedPath, origin, planningReportPath, termsPath } from './config.js';
+import { basePath, bookingReportPath, channels, claudeCodeCommand, connectPath, demoVideo, hostedServerUrl, languagePath, languages, origin, planningReportPath, termsPath } from './config.js';
 import { copy, galleryShots } from './copy.js';
 import { buildDemo } from './demo.js';
 import toolsList from '../tests/fixtures/remote/tools-list.json' with { type: 'json' };
@@ -294,7 +294,10 @@ test('locale navigation and Pages assets work without client JavaScript', async 
     await expect(page).toHaveURL(languagePath.en);
     const sitemap = await request.get(basePath + 'sitemap.xml');
     expect(sitemap.ok()).toBe(true);
-    expect(await sitemap.text()).toContain(origin + languagePath.es);
+    const sitemapText = await sitemap.text();
+    expect(sitemapText).toContain(origin + languagePath.es);
+    for (const language of languages) expect(sitemapText).toContain(origin + connectPath[language]);
+    expect(sitemapText).not.toContain('hosted-mcp/');
     for (const language of languages) {
       const share = await request.get(basePath + 'assets/social-' + language + '.jpg');
       expect(share.ok()).toBe(true);
@@ -441,30 +444,6 @@ for (const language of languages) {
     await expect(page).toHaveURL(connectPath[language]);
     await page.getByRole('link', { name: copy[language].back }).click();
     await expect(page).toHaveURL(languagePath[language] + '#hosted-mcp');
-  });
-
-  test(language + ' back link opens the home section after the earlier address redirects', async ({ page }) => {
-    await page.goto(legacyHostedPath[language], { referer: 'https://claude.ai/directory/spectorque' });
-    await expect(page).toHaveURL(connectPath[language]);
-    await page.getByRole('link', { name: copy[language].back }).click();
-    await expect(page).toHaveURL(languagePath[language] + '#hosted-mcp');
-  });
-
-  test(language + ' earlier hosted MCP address redirects to the connection page', async ({ page, request }) => {
-    const legacy = await request.get(legacyHostedPath[language]);
-    expect(legacy.ok()).toBe(true);
-    const html = await legacy.text();
-    expect(html).toContain('<meta name="robots" content="noindex"/>');
-    expect(html).not.toContain('rel="canonical"');
-    expect(html).toContain('href="' + connectPath[language] + '"');
-    await page.goto(legacyHostedPath[language]);
-    await expect(page).toHaveURL(connectPath[language]);
-    // A section anchor survives the redirect.
-    await page.goto(legacyHostedPath[language] + '#tools');
-    await expect(page).toHaveURL(connectPath[language] + '#tools');
-    const sitemap = await (await request.get(basePath + 'sitemap.xml')).text();
-    expect(sitemap).toContain(origin + connectPath[language]);
-    expect(sitemap).not.toContain('hosted-mcp/');
   });
 }
 

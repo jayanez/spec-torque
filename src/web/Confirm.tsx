@@ -4,6 +4,7 @@ import { isShown, MAX_REVIEWER, type ConfirmationView, type ShownConfirmation } 
 import { t, type MessageKey } from '../core/i18n.js';
 import { api } from './api.js';
 import { errorMessage, errorText, type ErrorMessage } from './errors.js';
+import { LimitHint } from './LimitHint.js';
 
 // The sentence for each state a confirmation of this scope can be in (the interface names them, as the reports do).
 const STATE_KEYS: Record<ShownConfirmation['state'], MessageKey> = {
@@ -66,7 +67,7 @@ export function PracticeConfirm({ practice, assessment, records, reviewer, langu
       <button type="submit" disabled={busy || dirty || !picked.size || !named} aria-describedby={dirty ? id + 'u' : undefined}>
         {busy ? t(language, 'ui.confirm.busy') : t(language, stale ? 'ui.confirm.submitAgain' : 'ui.confirm.submit', { practice: practice.id })}
       </button>
-      {refusal && <p role="alert" className="refusal">{errorText(language, refusal)}</p>}
+      {refusal && <div className="with-hint"><p role="alert" className="refusal">{errorText(language, refusal)}</p><LimitHint language={language} message={refusal}/></div>}
       {done && <p role="status">{t(language, 'ui.confirm.done', { practice: practice.id })}</p>}
     </form>}
   </div>;

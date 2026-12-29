@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { basePath, bookingReportPath, connectPath, demoVideo, languagePath, legacyHostedPath, languages, origin, outputDirectory, planningReportPath, termsPath } from './config.js';
+import { basePath, bookingReportPath, connectPath, demoVideo, languagePath, languages, origin, outputDirectory, planningReportPath, termsPath } from './config.js';
 import { buildDemo } from './demo.js';
 import { copy, galleryShots } from './copy.js';
-import { HostedPage, LegacyHostedPage, Page, TermsPage } from './page.js';
+import { HostedPage, Page, TermsPage } from './page.js';
 import { buildPlanning } from './planning.js';
 
 /** The boxes of an MP4 between `start` and `end`: type, payload start and box end. */
@@ -93,10 +93,6 @@ async function writeSite(directory: string) {
     const pageDirectory = join(directory, connectPath[language].slice(basePath.length));
     await mkdir(pageDirectory, { recursive: true });
     await writeFile(join(pageDirectory, 'index.html'), '<!doctype html>\n' + renderToStaticMarkup(<HostedPage language={language} tools={tools} videoSeconds={videoSeconds} />) + '\n');
-    // The earlier address redirects to the connection page; it stays out of the sitemap.
-    const legacyDirectory = join(directory, legacyHostedPath[language].slice(basePath.length));
-    await mkdir(legacyDirectory, { recursive: true });
-    await writeFile(join(legacyDirectory, 'index.html'), '<!doctype html>\n' + renderToStaticMarkup(<LegacyHostedPage language={language} />) + '\n');
   }
 
   for (const language of languages) {

@@ -1,0 +1,60 @@
+observed_at_utc,surface,query,method,url,http_status,reported_count,response_sha256
+2026-12-28T22:12:33Z,MCP Registry,Spec Torque,GET,https://registry.modelcontextprotocol.io/v0/servers?search=Spec+Torque&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:33Z,MCP Registry,SpecTorque,GET,https://registry.modelcontextprotocol.io/v0/servers?search=SpecTorque&limit=10&version=latest,200,1,f77e32e84dbed657f1fc8bc09a8e8d978ca312e5031c4e462a1cb7f59f34391a
+2026-12-28T22:12:33Z,MCP Registry,spec review,GET,https://registry.modelcontextprotocol.io/v0/servers?search=spec+review&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:33Z,Open VSX,Spec Torque,GET,https://open-vsx.org/api/-/search?query=Spec+Torque&size=10,200,191,b90995d49a7fad2bafa3adaf1865919ffa957afa61afaf93b27b2038caf5f3a8
+2026-12-28T22:12:33Z,Open VSX,SpecTorque,GET,https://open-vsx.org/api/-/search?query=SpecTorque&size=10,200,1,07f7a52bc9572fc8c131a5e4f992bde2e9a4d554fb668b6e486d909a78d928ed
+2026-12-28T22:12:33Z,Open VSX,spec review,GET,https://open-vsx.org/api/-/search?query=spec+review&size=10,200,1087,9908bc19e0e2c73d6d2826c750523c1fa11d8964ff457d32cd51412bc5acffbb
+2026-12-28T22:12:33Z,Pi,Spec Torque,GET,https://pi.dev/packages?name=Spec+Torque,403,,34485abb7e3058663ef59a6a41d5582c2d1aed964fee2131d5308f6aa6656c05
+2026-12-28T22:12:33Z,Pi,SpecTorque,GET,https://pi.dev/packages?name=SpecTorque,403,,35b98a6068a609d2fe51485ad16bb850966116d7b00879174aa57abda0276d37
+2026-12-28T22:12:33Z,npm,Spec Torque,GET,https://registry.npmjs.org/-/v1/search?text=Spec+Torque&size=10,200,44546,89ea998cff44db67c81f18bf7c2506df406fb3ad6a4951d9e5d9d5723215835b
+2026-12-28T22:12:33Z,npm,SpecTorque,GET,https://registry.npmjs.org/-/v1/search?text=SpecTorque&size=10,200,5,0f8ff7171f1eea88a120d68a3cdf9b62b57d2b3d7eef41cf5565e21734b474bc
+2026-12-28T22:12:33Z,npm,spec review,GET,https://registry.npmjs.org/-/v1/search?text=spec+review&size=10,200,102756,33a48682cbde13f8eb9c25eb5fb94bab7a83c9a3b934cad6e380e4fb987de287
+2026-12-28T22:12:34Z,MCP Registry,acceptance criteria,GET,https://registry.modelcontextprotocol.io/v0/servers?search=acceptance+criteria&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:34Z,MCP Registry,requirements traceability,GET,https://registry.modelcontextprotocol.io/v0/servers?search=requirements+traceability&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:34Z,MCP Registry,spec-driven development,GET,https://registry.modelcontextprotocol.io/v0/servers?search=spec-driven+development&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:34Z,Open VSX,acceptance criteria,GET,https://open-vsx.org/api/-/search?query=acceptance+criteria&size=10,200,23,05f93a9befa26abe8361586153b4346309e584e30d0b988669924ce05efe45f2
+2026-12-28T22:12:34Z,Open VSX,requirements traceability,GET,https://open-vsx.org/api/-/search?query=requirements+traceability&size=10,200,103,663b4da4453f61ea1f3caaff4d1f7fddb6e4df995b526bc61b0b848f4a9f8e84
+2026-12-28T22:12:34Z,Open VSX,spec-driven development,GET,https://open-vsx.org/api/-/search?query=spec-driven+development&size=10,200,1276,ca07ce7de74974edc74a0887a8e533a90fa45cac154712af7297a32b3cf33b34
+2026-12-28T22:12:34Z,Pi,requirements traceability,GET,https://pi.dev/packages?name=requirements+traceability,403,,796e904a3a36fedc9c668a1d7704383d54fddb5988a6e1ada47d06f43ba5e3c2
+2026-12-28T22:12:34Z,Pi,spec review,GET,https://pi.dev/packages?name=spec+review,403,,a97e46c08c6d95fba5433f659c2494b8633a8641565a98480c9ad65969ee5f1e
+2026-12-28T22:12:34Z,Pi,spec-driven development,GET,https://pi.dev/packages?name=spec-driven+development,403,,2b5b9100356be746cb36ab81776b409caffba1d70a0ebc139c089b9f733ce654
+2026-12-28T22:12:34Z,npm,acceptance criteria,GET,https://registry.npmjs.org/-/v1/search?text=acceptance+criteria&size=10,200,10606,c0d0452513e434c9bb3f140641d3a1454b567cbde2608138ad9aead4bf9b6d95
+2026-12-28T22:12:34Z,npm,requirements traceability,GET,https://registry.npmjs.org/-/v1/search?text=requirements+traceability&size=10,200,93440,440ae8438728a8bb4329fd9ad753f2a539c55f5bbebb8c9d062641600ef45040
+2026-12-28T22:12:34Z,npm,spec-driven development,GET,https://registry.npmjs.org/-/v1/search?text=spec-driven+development&size=10,200,388174,84053fbda4a0197524daad8f4bebf6d2c21ac5268a37c3906a4e188249710dca
+2026-12-28T22:12:35Z,MCP Registry,criterios de aceptación,GET,https://registry.modelcontextprotocol.io/v0/servers?search=criterios+de+aceptaci%C3%B3n&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:35Z,MCP Registry,desarrollo guiado por especificaciones,GET,https://registry.modelcontextprotocol.io/v0/servers?search=desarrollo+guiado+por+especificaciones&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:35Z,MCP Registry,revisión de especificaciones,GET,https://registry.modelcontextprotocol.io/v0/servers?search=revisi%C3%B3n+de+especificaciones&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:35Z,Open VSX,criterios de aceptación,GET,https://open-vsx.org/api/-/search?query=criterios+de+aceptaci%C3%B3n&size=10,200,222,dbe3dac5c1988926418c7046b340b6faf60f17794e6a2e75b16a3cfa67eda7ac
+2026-12-28T22:12:35Z,Open VSX,desarrollo guiado por especificaciones,GET,https://open-vsx.org/api/-/search?query=desarrollo+guiado+por+especificaciones&size=10,200,223,baec63d5b720f80de82b351cdb73bb320d9aa60c3f2afc43e12079150b9d6b48
+2026-12-28T22:12:35Z,Open VSX,revisión de especificaciones,GET,https://open-vsx.org/api/-/search?query=revisi%C3%B3n+de+especificaciones&size=10,200,251,c847112126f5652f1effe3b8d8fdb195a91a50110312d7816bfb598922ffa962
+2026-12-28T22:12:35Z,Pi,acceptance criteria,GET,https://pi.dev/packages?name=acceptance+criteria,403,,341a836cefa256a322df3f972dae21f1c51d81fe1f06b7b4710c1739191d0872
+2026-12-28T22:12:35Z,Pi,criterios de aceptación,GET,https://pi.dev/packages?name=criterios+de+aceptaci%C3%B3n,403,,1f1755f6f74507d2ecc26d50c010ce7c99d7e130550798578e9b8eac25c5af47
+2026-12-28T22:12:35Z,Pi,desarrollo guiado por especificaciones,GET,https://pi.dev/packages?name=desarrollo+guiado+por+especificaciones,403,,bdd323410576d5b44a3ce7b57000bb4e724334f23f251386098587f3e7297347
+2026-12-28T22:12:35Z,Pi,revisión de especificaciones,GET,https://pi.dev/packages?name=revisi%C3%B3n+de+especificaciones,403,,231e06bd69ab1b6f87a9eaafeba03ce52c154f6b860e479ae1604ae93bc8e5f0
+2026-12-28T22:12:35Z,npm,criterios de aceptación,GET,https://registry.npmjs.org/-/v1/search?text=criterios+de+aceptaci%C3%B3n&size=10,200,55501,682b7cc8a11f6aa823a7d1c9b411ba3077f93f1a28b0a1aad546e0cd5199239a
+2026-12-28T22:12:35Z,npm,desarrollo guiado por especificaciones,GET,https://registry.npmjs.org/-/v1/search?text=desarrollo+guiado+por+especificaciones&size=10,200,14692,19673edfbde97352088bd4d614cc267dbc84528a9f7605ef561f4ca4ad1237f4
+2026-12-28T22:12:35Z,npm,revisión de especificaciones,GET,https://registry.npmjs.org/-/v1/search?text=revisi%C3%B3n+de+especificaciones&size=10,200,55500,8e9d0333f6d137bf4fa770d1e2625131e317cd8485fb0ac3c5c3775050643de2
+2026-12-28T22:12:36Z,MCP Registry,trazabilidad de requisitos,GET,https://registry.modelcontextprotocol.io/v0/servers?search=trazabilidad+de+requisitos&limit=10&version=latest,200,0,bd77acb780201187e66256677f13e4145d6839a056c477181355b19589b40f23
+2026-12-28T22:12:36Z,Open VSX,trazabilidad de requisitos,GET,https://open-vsx.org/api/-/search?query=trazabilidad+de+requisitos&size=10,200,213,05da33a1032296d69cf45bda0052884767ad45675c66a1d7a9e7ae6297d04e46
+2026-12-28T22:12:36Z,Pi,trazabilidad de requisitos,GET,https://pi.dev/packages?name=trazabilidad+de+requisitos,403,,19943f868ddacdeb410f83f219d75e0d86c55f38f39dfad51c9489061f786261
+2026-12-28T22:12:36Z,VS Code Marketplace,Spec Torque,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,1748,6a22b740bfa3c205c4b15511f09cf4b5a20c6962ebc46f5bc24aa4757e6b5560
+2026-12-28T22:12:36Z,VS Code Marketplace,SpecTorque,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,1,8769f3267f808f3b3554f20879f97b59773e47c11892ee6961c6b34ed1930851
+2026-12-28T22:12:36Z,VS Code Marketplace,requirements traceability,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,344,f8f23247527a6a55ee8cb4bd6dc0ea359168fdf3838c953372b77310f7546d45
+2026-12-28T22:12:36Z,VS Code Marketplace,spec review,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,4880,d9f6815b6278eec5230bf1bc2b0a58368d36bcaa30263f55e0b023d1bc012494
+2026-12-28T22:12:36Z,VS Code Marketplace,spec-driven development,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,4910,8d83a0d1efa1971a5a9ce7fcb96853ddce0e6e0176a70d8c962d8c886e5d3e6b
+2026-12-28T22:12:36Z,npm,trazabilidad de requisitos,GET,https://registry.npmjs.org/-/v1/search?text=trazabilidad+de+requisitos&size=10,200,55584,a3c7ea16e564d1e4008962bb438b45cd6a2dd77ecb2a55f9d356e34454222f15
+2026-12-28T22:12:37Z,VS Code Marketplace,acceptance criteria,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,46,a78915998a921d98daa86fdb0af54ee6f5f419f765895f0173fbda50afa5f87a
+2026-12-28T22:12:37Z,VS Code Marketplace,criterios de aceptación,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,37342,d29c81b99caed915eeaa6652f26ba306e18242ae5900b1cd98fc687143466e55
+2026-12-28T22:12:37Z,VS Code Marketplace,revisión de especificaciones,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,37342,4c5d27be7915e77ef7c95057e520f9a7b41cd2591f7ca5c3a89ea514b79496ad
+2026-12-28T22:12:38Z,MCP Registry,,GET,https://registry.modelcontextprotocol.io/v0/servers/io.github.jayanez%2Fspectorque/versions/latest,200,,209e4af170820db2cc34ced5a767227dd9f77e593eedc0383ababd6173c0d49c
+2026-12-28T22:12:38Z,Open VSX,,GET,https://open-vsx.org/api/jayanez/spectorque/latest,200,,a3e0203d27850a6951eb00e46cf9d0b2dae96054d783db7b9d67e8a4474f700b
+2026-12-28T22:12:38Z,Pi,,GET,https://pi.dev/packages/pi-spectorque,200,,e1d71e9d7ba68b81272eb2e581827044ff1466e698587fd90b89ab99df573189
+2026-12-28T22:12:38Z,Pi,spec,GET,https://pi.dev/packages?name=spec,403,,d4906951358f0739f88a03b9db5f17f6050adfa9d7796f6a0aadd684a4a38f7e
+2026-12-28T22:12:38Z,Pi,specs,GET,https://pi.dev/packages?name=specs,403,,8ae0f356e31e8e8517c25991b7263855db4d54494ad73b08726d3c58675e0f74
+2026-12-28T22:12:38Z,VS Code Marketplace,,GET,https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque,200,,89375ff382d300a5688fab4792258c81b28106b900f9ec830beded0c0c1a0b30
+2026-12-28T22:12:38Z,VS Code Marketplace,SDD,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,47,a06e53413ba647e45344aac4f99c8eff6f39cc454fdcf30a8acd3497ae679854
+2026-12-28T22:12:38Z,VS Code Marketplace,desarrollo guiado por especificaciones,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,2162,f1bf14925ed231b11c0de9e266dd0f181a1b1015b5e25121fde8f692e8ebce3f
+2026-12-28T22:12:38Z,VS Code Marketplace,trazabilidad de requisitos,POST,https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery,200,37344,6d2c54eb616d65ec4ff9f37622ef177e410ed491ef68dd1014f146de76613598
+2026-12-28T22:14:33Z,Codex,,GET,https://raw.githubusercontent.com/jayanez/spec-torque/main/.agents/plugins/marketplace.json,200,,2ca5f023920eda5cec7f8949f4ac8639ea7096c607927a3fdd755991da08c6da
+2026-12-28T22:14:34Z,Claude Code,,GET,https://raw.githubusercontent.com/jayanez/spec-torque/main/.claude-plugin/marketplace.json,200,,809f913c6d1eb3620482dd32992b9e0017f2101e9822885d8409a92da998e2f4

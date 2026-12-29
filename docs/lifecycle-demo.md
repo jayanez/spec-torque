@@ -1,0 +1,68 @@
+# Replay the booking example offline
+
+[Guía en español](lifecycle-demo.es.md)
+
+For direct read-only provider connections in the standalone Workbench (0.6.0 or later), see the [Workbench walkthrough](workbench-providers.md).
+
+Use Node.js 22.20 or later and an installed CLI of the same version as these
+fixtures (0.6.0 or later). From the repository root or the unpacked CLI
+package, run the replay with the absolute path to the installed CLI entry point.
+
+```sh
+node fixtures/lifecycle/replay.mjs /path/to/installed/spectorque/dist/cli.js
+```
+
+The six output lines cover Azure DevOps, Jira Cloud and GitHub Projects in
+English and Spanish. The replay starts each CLI invocation with a network
+guard scoped to the Node process, supplies no provider credentials and removes its temporary files.
+
+1. **Inspect an external-only capture.** The booking item shows the 60-minute
+   rule and its separate prohibition on charging an expired booking. Azure
+   preserves the HTML, Jira preserves ADF and GitHub preserves Markdown. An
+   unknown dependency remains visible in the capture.
+2. **Compare in hybrid mode.** The replay derives a synthetic 30-minute common
+   capture and a matching current local copy. The external capture still has
+   60 minutes. The profile assigns authority for this field to the local side.
+   The report identifies an external change and proposes a local update for
+   review. Field values and profiles use stable item IDs.
+3. **Inspect the proposed batch.** The unknown predecessor blocks the update.
+   The plan has zero operations and reports `unobserved-predecessor`. This
+   demonstrates how an incomplete capture affects planning.
+
+The fixtures and replay use synthetic data. To check a live lab, follow the
+[installed CLI journey](lifecycle-sync.md). In that journey, the terminal shows
+the selected operations and their digest. Azure can write directly with a
+revision guard. Jira waits for a manual edit and verifies it by reading the
+field and history. After an interruption, supply the original inputs to
+`--recover` and review any remaining operations against a fresh capture.
+See the [capability matrix](lifecycle-provider-feasibility.md#observed-candidate-capabilities)
+for the scope of the service evidence.
+
+To inspect the same snapshots visually, choose **Inspect a Lifecycle snapshot**
+under **Sources** in the Workbench and select a fixture. See [offline inspection](planning.md#inspect-an-offline-lifecycle-snapshot).
+
+## Capture a personal GitHub Project
+
+Set `SPECTORQUE_GITHUB_TOKEN` in the local process environment. A classic
+personal access token can use `read:project` for the personal Project. The
+token also needs access to any underlying issues you intend to capture.
+Use a dedicated credential with the least access available for your setup.
+
+```sh
+spectorque lifecycle-read github-projects --tenant OWNER --project 7 --language en > github-capture.json
+spectorque lifecycle-snapshot github-capture.json
+```
+
+Open the file in the Workbench Lifecycle inspector. The capture records the
+Project item IDs separately from linked content and keeps Project field values
+separate from Issue state. Inaccessible content and unsupported field values
+produce partial coverage. Generate another capture to refresh the observation.
+The authenticated Project route is read-only and supports personal Projects on
+GitHub.com. The wider organization and relationship coverage is tracked in #281.
+
+A parent Issue is identified when it also appears in the capture. A sub-issue count does not imply full relationship coverage. Typed relationship traversal remains open in #281.
+
+For any of the three providers, open **Prepare a provider capture** in the
+Workbench Lifecycle inspector. Enter the provider scope and prepare the Bash
+or Zsh command. Set credentials in your terminal, run the command and import
+the resulting JSON. The generated command protects an existing output file.

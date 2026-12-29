@@ -14,14 +14,16 @@ import { classifyArtifact } from '../src/core/artifacts.js';
 import { buildArtifacts } from '../src/core/builder.js';
 import { DIMENSIONS, PRACTICES } from '../src/core/catalog.js';
 import { TEMPLATES_NOT_ANALYZED } from '../src/core/artifacts.js';
-import { featureLabel, LABELS } from '../src/core/presentation.js';
+import { LABELS } from '../src/core/presentation.js';
 
 type Tree = { [key: string]: string | Tree };
 const locales: Record<string, Tree> = { en, es };
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 // Keys built at render from an engine ID; each is checked against the engine catalog instead of the source.
 // 98b (#98): engine message groups are built from codes and checked against the engine below.
-const DYNAMIC = ['planning.', 'dimension.', 'practice.', 'status.', 'role.', 'finding.', 'reason.', 'fix.', 'report.', 'presentation.', 'builder.', 'clarify.', 'preservation.'];
+const DYNAMIC = ['planning.', 'dimension.', 'practice.', 'status.', 'role.', 'finding.', 'reason.', 'fix.', 'report.', 'presentation.', 'builder.', 'clarify.', 'preservation.',
+  // Chosen by a source, an item kind or a source status at run time.
+  'lifecycle.connection.about.', 'lifecycle.connection.kind.', 'ui.source.status.'];
 
 function leaves(tree: Tree, prefix = ''): Map<string, string> {
   const out = new Map<string, string>();
@@ -68,17 +70,23 @@ test('dimension, practice, status and role keys, and shared English text, match 
   assert.deepEqual(group('practice.'), PRACTICES.map(p => p.id).sort());
   assert.deepEqual(group('status.'), ['missing', 'not_applicable', 'partial', 'supported', 'unknown']);
   assert.deepEqual(group('role.'), ['context', 'instructions', 'plan', 'spec', 'tasks']);
+  // The Workbench builds these from a source, an item kind and a source status.
+  assert.deepEqual(group('lifecycle.connection.about.'), ['azure-devops', 'draft', 'examples', 'files', 'folder',
+    'github-projects', 'jira-cloud', 'public-github', 'repository', 'snapshot']);
+  assert.deepEqual(group('lifecycle.connection.kind.'), ['decision', 'requirement', 'specification', 'task']);
+  assert.deepEqual(group('ui.source.status.'), ['demo', 'disk', 'memory', 'noToken', 'offline', 'readOnly', 'unsaved']);
   // English display names are the engine's canonical titles, so the two cannot drift.
   for (const [id, title] of DIMENSIONS) assert.equal(label('en', 'dimension', id), title);
   for (const p of PRACTICES) assert.equal(label('en', 'practice', p.id), p.title);
   assert.ok(t('en', 'ui.source.onlyTemplates').endsWith(' ' + TEMPLATES_NOT_ANALYZED));
-  // The workbench and the host adapters name the same scope controls the same way.
+  // The workbench and the host adapters name the whole set the same way.
   assert.equal(t('en', 'ui.common.allDocuments'), LABELS.allDocuments);
-  assert.equal(t('en', 'ui.source.otherFeature', { id: 'x' }), featureLabel({ id: 'x', layout: false }));
 });
 
-test('every other key is used in src/web, and no key is unused', async () => {
-  const source = (await webSources()).map(f => f.text).join('\n');
+test('every static locale key is used by a surface or shared presenter', async () => {
+  const sources = await webSources();
+  for (const name of ['src/core/lifecycle.ts', 'src/core/lifecycle-profile.ts', 'src/core/lifecycle-inspection.ts', 'src/core/lifecycle-review.ts', 'src/cli.ts']) sources.push({ name, text: await readFile(name, 'utf8') });
+  const source = sources.map(f => f.text).join('\n');
   const unused = [...new Set([...leaves(en).keys()].map(base))]
     .filter(key => !DYNAMIC.some(prefix => key.startsWith(prefix)))
     .filter(key => !source.includes(`'${key}'`));
@@ -146,7 +154,7 @@ test('the catalogs hold exactly the finding, reason, fix and clarification codes
 });
 
 // The English text of engine 0.1.22, copied: a catalog edit fails here before it reaches the corpus.
-const SAMPLE = { term: 'fast', id: 'FR-001', path: 'specs/a/spec.md', line: 4, reason: 'Not part of this release scope.', roles: ['plan', 'tasks'] } as const;
+const SAMPLE = { term: 'fast', id: 'FR-001', path: 'specs/a/spec.md', line: 4, reason: 'Not part of this release scope.', roles: ['plan', 'tasks'], count: 2, ids: 'PERF-1, SEC-1' } as const;
 const ENGLISH: Record<string, string> = {
   'finding.E1.2.unbounded-wording.message': 'Unbounded wording: “fast”.',
   'finding.E1.2.unbounded-wording.suggestion': 'Specify observable behavior and its conditions. Ask for any missing limit.',
@@ -172,9 +180,13 @@ const ENGLISH: Record<string, string> = {
   'reason.check-satisfied': 'The deterministic check is satisfied; semantic review may still find gaps.',
   'reason.signals-found': 'Textual signals found. Presence does not establish completeness or correctness.',
   'reason.no-evidence': 'No evidence found by this check in the supplied artifacts.',
+  // H366 (#366, engine 0.1.38).
+  'reason.unrecognized-requirements': 'Identifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement lines or headings: 2 (up to five shown: PERF-1, SEC-1). Whether tasks reach them cannot be established; if they are requirements, use one of those forms.',
+  // H429 (#429, engine 0.1.40).
+  'reason.uncited-success-criteria': 'Success criteria with a normative modal that no task cites: 2 (up to five shown: PERF-1, SEC-1). Cite them in the tasks that meet or verify them.',
 };
 
-test('every finding and reason code renders its 0.1.22 English text, and Spanish without placeholders', () => {
+test('every finding and reason code renders its English text (0.1.22, or the engine that added it), and Spanish without placeholders', () => {
   const keys = [...FINDING_CODES, 'P2.5.open-decision'].flatMap(c => [`finding.${c}.message`, `finding.${c}.suggestion`]).concat(REASON_CODES);
   assert.deepEqual(keys.sort(), Object.keys(ENGLISH).sort());
   for (const key of keys) {

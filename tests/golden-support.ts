@@ -65,8 +65,25 @@ export async function goldenSets(): Promise<ArtifactSet[]> {
   }));
   // Several features: companion practices are unknown with the select-one-feature reason.
   sets.push(set('multi-feature', { 'specs/001-a/spec.md': '# A\n\n- FR-001: The system MUST be fast.\n', 'specs/002-b/spec.md': '# B\n\n- FR-001: El sistema DEBE responder.\n' }));
+  // H366 (#366): the fixture of the issue; every recognized ID is cited, two requirements are in an unrecognized family.
+  sets.push(set(UNRECOGNIZED_SET, {
+    '.kiro/specs/001-summary/requirements.md': '## Functional Requirements\n- [ ] REQ-1: The system MUST display the summary.\n\n## Non-Functional Requirements\n- [ ] PERF-1: The summary MUST render in less than two seconds.\n- [ ] SEC-1: The system MUST enforce the existing access checks.\n',
+    '.kiro/specs/001-summary/tasks.md': '- [ ] TASK-1: Display the summary (REQ-1).\n',
+  }));
+  // H366a (#366): the modal of an unrecognized requirement is on a hard-wrapped continuation line.
+  sets.push(set(WRAPPED_SET, {
+    '.kiro/specs/001-summary/requirements.md': '## Functional Requirements\n- [ ] REQ-1: The system MUST display the summary.\n\n## Non-Functional Requirements\nPERF-1: Page load under 2s for the\n  dashboard MUST hold at p95.\n',
+    '.kiro/specs/001-summary/tasks.md': '- [ ] TASK-1: Display the summary (REQ-1).\n',
+  }));
+  // H429 (#429): the example of the issue; no task cites the success criterion with a modal, and the one without a modal does not count.
+  sets.push(set(CRITERIA_SET, {
+    'specs/001-summary/spec.md': '# Summary\n\n## Requirements\n\n- FR-001: The system MUST show the summary.\n\n## Success Criteria\n\n- SC-001: 95% of responses MUST arrive in under 2 seconds.\n- SC-002: Users complete sign-up in under 2 minutes.\n',
+    'specs/001-summary/tasks.md': '# Tasks\n\n- [ ] T001 Show the summary (FR-001)\n',
+  }));
   return sets;
 }
+/** H366, H366a (#366) and H429 (#429): golden sets added after the earlier pins; their outputs are captured last, in the order of 366.json, 366a.json and 429.json (fixtures/golden). */
+const UNRECOGNIZED_SET = 'unrecognized-requirements', WRAPPED_SET = 'unrecognized-wrapped', CRITERIA_SET = 'success-criteria';
 
 export async function goldenAnswers(): Promise<BuilderAnswers[]> {
   const en = JSON.parse(await readFile(join(root, 'fixtures/builder-en.json'), 'utf8')) as BuilderAnswers;
@@ -107,5 +124,11 @@ export async function capture() {
   out.builder = (await goldenAnswers()).map(answers => buildArtifacts(answers).map(x => ({ path: x.path, content: x.content })));
   out.builderErrors = (['en', 'es'] as const).map(language => { try { buildArtifacts({ ...emptyAnswers, language }); return null; } catch (e) { return (e as Error).message; } });
   out.workbench = [workbenchLine('http://127.0.0.1:4317/'), workbenchLine('http://127.0.0.1:4317/', 'specs/001-a')];
+  // Sets added after the earlier pins come last, as their pin files add them to the golden outputs.
+  for (const name of [UNRECOGNIZED_SET, WRAPPED_SET, CRITERIA_SET]) {
+    const later = out[name];
+    delete out[name];
+    out[name] = later;
+  }
   return out;
 }

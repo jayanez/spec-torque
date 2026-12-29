@@ -1,4 +1,5 @@
 import type { Artifact, DecisionConfig, Framework, Role } from './types.js';
+import { trimTrailingSlashes } from './linear-match.js';
 
 const kittyMission = /(?:^|\/)kitty-specs\/[^/]+\//i;
 /** A Spec Kitty work package file; the group is its ID. Planning reads work packages by the same rule. */
@@ -127,7 +128,7 @@ export const isFrameworkTemplate = (path: string) => isFrameworkCommand(path) ||
 const inFolder = (pattern: RegExp, path: string) => { const p = path.replaceAll('\\', '/'); return pattern.test(p.endsWith('/') ? p : p + '/'); };
 // A trailing slash on an explicit scope (`--path …/speckit.plan.md/`) still names the file. H176: so does a preset or
 // extension command folder, and any path in one.
-const isFrameworkCommand = (path: string) => frameworkCommand.test(path.replaceAll('\\', '/').replace(/\/+$/, '')) || inFolder(presetCommands, path);
+const isFrameworkCommand = (path: string) => frameworkCommand.test(trimTrailingSlashes(path.replaceAll('\\', '/'))) || inFolder(presetCommands, path);
 /** The reason shown when an explicit choice names only framework templates. */
 export const TEMPLATES_NOT_ANALYZED = 'Spec Kit and Spec Kitty templates are not analyzed.';
 /** The reason shown when an explicit choice names framework scaffolding. */
@@ -212,4 +213,18 @@ export function listFeatures(artifacts: readonly Pick<PathClassification, 'role'
   for (const a of artifacts) if (!a.archived && a.role === 'spec' && !byId.has(a.featureId)) byId.set(a.featureId, { id: a.featureId, framework: a.framework, layout: a.framework !== 'generic', artifacts: 0 });
   for (const a of artifacts) { const f = byId.get(a.featureId); if (f && a.role !== 'instructions') f.artifacts++; }
   return [...byId.values()].sort((a, b) => Number(b.layout) - Number(a.layout) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** What a feature adds up to, in order. The other roles do not say how complete it is. */
+const UNIT_ROLES = ['spec', 'plan', 'tasks'] as const satisfies Role[];
+export interface DocumentUnit extends FeatureSummary { roles: Role[] }
+/** The selectable features with the roles they hold, decided by path, so an index that never read a document has them too. */
+export function documentUnits(artifacts: readonly Pick<PathClassification, 'role' | 'framework' | 'featureId' | 'archived'>[]): DocumentUnit[] {
+  const roles = new Map<string, Set<Role>>();
+  for (const { archived, featureId, role } of artifacts) {
+    if (archived) continue;
+    if (!roles.has(featureId)) roles.set(featureId, new Set());
+    roles.get(featureId)!.add(role);
+  }
+  return listFeatures(artifacts).map(feature => ({ ...feature, roles: UNIT_ROLES.filter(role => roles.get(feature.id)!.has(role)) }));
 }
