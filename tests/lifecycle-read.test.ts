@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { SourceSnapshotV1 } from '../src/core/lifecycle.js';
+import { lifecycleImpact } from '../src/core/lifecycle-impact.js';
+import { reviewLifecycleItem } from '../src/core/lifecycle-review.js';
+import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
+import { isBlank, missingFields } from '../src/web/capture-model.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const azure = { provider: 'azure-devops', tenant: 'sandbox', project: 'Lab', area: 'Lab\\Booking',
@@ -29,7 +34,7 @@ test('Azure sends one bounded batch, retains HTML and revisions, and excludes ou
   assert.equal(capture.coverage, 'partial');
   assert.deepEqual(capture.items.map(item => item.id), ['4']);
   assert.deepEqual(capture.items[0].dependencies, ['6']);
-  assert.deepEqual(capture.items[0].fields[2], {
+  assert.deepEqual(capture.items[0].fields[3], {
     id: 'Microsoft.VSTS.Common.AcceptanceCriteria', coverage: 'observed',
     evidence: { format: 'html', original: criteria, firstLine: 1, revision: { kind: 'provider', value: '7' } },
   });
@@ -44,7 +49,7 @@ test('criteria that Azure leaves out are empty where the type has the field, and
     if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
     if (url.pathname.includes('/workitemtypes/')) { asked.push(url.pathname); return answer(); }
     const row = (id: number, type: string) => ({ id, rev: 1, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': azure.area,
-      'System.WorkItemType': type, 'System.Title': 'Reservas', 'System.State': 'New' } });
+      'System.WorkItemType': type, 'System.Title': 'Reservas', 'System.State': 'New', 'System.Description': '<p>Texto</p>' } });
     return Response.json({ value: [row(4, 'User Story'), row(5, 'User Story'), row(6, 'Task')] });
   };
   const read = async () => {
@@ -77,7 +82,7 @@ test('Jira keeps ADF and stable IDs, including an issue whose key changed', asyn
       project: { id: '10' }, issuetype: unknownType ? undefined : { subtask: false, name: 'Story' }, parent: parentOnly ? { id: '456' } : undefined, summary: 'Booking', status: { name: 'To Do' },
       updated: '2026-12-17T10:00:00.000+0000',
       issuelinks: booking ? [{ type: { name: 'Blocks' }, inwardIssue: { id: '123' } }] : [],
-      customfield_10042: booking ? adf : null,
+      customfield_10042: booking ? adf : null, description: null,
     } });
   };
   const capture = await readLifecycleProvider({ ...jira, ids: [...jira.ids] },
@@ -85,7 +90,7 @@ test('Jira keeps ADF and stable IDs, including an issue whose key changed', asyn
   assert.equal(capture.coverage, 'complete');
   assert.deepEqual(capture.items.map(item => [item.id, item.key, item.dependencies]),
     [['111', 'LAB-1', ['123']], ['123', 'LAB-2', []]]);
-  const criteria = capture.items[0].fields[2];
+  const criteria = capture.items[0].fields[3];
   assert.ok(criteria.coverage === 'observed');
   assert.deepEqual(JSON.parse(criteria.evidence.original), adf);
   const readStory = () => readLifecycleProvider({ ...jira, ids: ['LAB-1'] },
@@ -118,6 +123,150 @@ test('Jira reads stories and tasks by their English or Spanish type name, and no
   assert.deepEqual(capture.items.map(item => [item.key, item.kind]), [['LAB-1', 'requirement'], ['LAB-2', 'requirement'],
     ['LAB-3', 'requirement'], ['LAB-4', 'task'], ['LAB-5', 'task'], ['LAB-6', 'task'], ['LAB-9', 'task']]);
   assert.equal(capture.coverage, 'partial');
+});
+
+/** One story that depends on another item, read from a mocked provider. `own` and `other` are what each item's description holds. */
+const texts = { en: 'The system MUST NOT charge an expired booking.', es: 'El sistema NO DEBE cobrar una reserva caducada.' };
+const document = (text: string) => ({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+interface Pair { type?: 'story' | 'task'; own?: object; other?: object; definition?: () => Response; language?: 'en' | 'es' }
+const described = {
+  'azure-devops': {
+    field: 'Microsoft.VSTS.Common.AcceptanceCriteria', format: 'html', text: (text: string) => '<p>' + text + '</p>',
+    with: (value: unknown) => ({ 'System.Description': value }), captured: (value: unknown) => value,
+    async read({ type = 'story', own = {}, other = {}, definition = () => new Response(null, { status: 404 }), language = 'en' }: Pair, asked: string[] = []) {
+      const row = (id: number, name: string, more: object, relations: object[]) => ({ id, rev: 3, relations, fields: { 'System.TeamProject': 'Lab',
+        'System.AreaPath': azure.area, 'System.WorkItemType': name, 'System.Title': 'Booking', 'System.State': 'New',
+        ...(name === 'Task' ? {} : { [this.field]: '<p>30 minutes</p>' }), ...more } });
+      return readLifecycleProvider({ ...azure, ids: ['4', '5'], language }, { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, async input => {
+        const url = String(input);
+        if (url.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+        if (url.includes('/workitemtypes/')) { asked.push(decodeURIComponent(url.split('/workitemtypes/')[1])); return definition(); }
+        return Response.json({ value: [
+          row(4, 'User Story', own, [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/5' }]),
+          row(5, type === 'task' ? 'Task' : 'User Story', other, [])] });
+      });
+    },
+  },
+  'jira-cloud': {
+    field: 'customfield_10042', format: 'adf-json', text: document,
+    with: (value: unknown) => ({ description: value }), captured: (value: unknown) => JSON.stringify(value),
+    async read({ type = 'story', own = {}, other = {}, language = 'en' }: Pair, asked: string[] = []) {
+      return readLifecycleProvider({ ...jira, ids: ['4', '5'], language }, { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, async input => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
+        const id = /\/issue\/(\d)$/.exec(url.pathname)?.[1];
+        if (!id) return new Response(null, { status: 404 });
+        asked.push(url.searchParams.get('fields')!);
+        return Response.json({ id, key: 'LAB-' + id, fields: { project: { id: '10' }, issuetype: { name: id === '5' && type === 'task' ? 'Task' : 'Story', subtask: false },
+          summary: 'Booking', status: { name: 'To Do' }, updated: '2026-12-17T10:00:00.000+0000', customfield_10042: document('30 minutes'),
+          issuelinks: id === '4' ? [{ type: { name: 'Blocks' }, inwardIssue: { id: '5' } }] : [], ...(id === '4' ? own : other) } });
+      });
+    },
+  },
+} as const;
+
+for (const provider of ['azure-devops', 'jira-cloud'] as const) {
+  const source = described[provider];
+  const body = (capture: SourceSnapshotV1, id = '4') => capture.items.find(item => item.id === id)?.fields.find(field => field.id === 'body');
+  for (const language of ['en', 'es'] as const) {
+    test(provider + ' ' + language + ' reads the description of stories and tasks as it was written', async () => {
+      const value = source.text(texts[language]);
+      const capture = await source.read({ type: 'task', own: source.with(value), other: source.with(value), language });
+      assert.equal(capture.coverage, 'complete');
+      for (const id of ['4', '5']) {
+        const field = body(capture, id);
+        assert.ok(field?.coverage === 'observed', 'the description of ' + id + ' is read');
+        assert.equal(field.evidence.format, source.format);
+        assert.equal(field.evidence.original, source.captured(value));
+        // The description shares the revision of its item.
+        assert.deepEqual(field.evidence.revision, capture.items.flatMap(item => item.id === id && item.fields[0].coverage === 'observed' ? [item.fields[0].evidence.revision] : [])[0]);
+      }
+    });
+  }
+
+  test(provider + ' keeps an empty, a missing and an unreadable description apart', async () => {
+    const other = source.with(source.text('Text'));
+    const empty = await source.read({ own: source.with(null), other });
+    assert.deepEqual([body(empty), empty.coverage], [{ id: 'body', coverage: 'absent' }, 'complete']);
+    assert.equal(isBlank(empty.items[0]), true);
+    const missing = await source.read({ other });
+    assert.deepEqual([body(missing), missing.items[0].coverage, missing.items[1].coverage], [{ id: 'body', coverage: 'unknown' }, 'partial', 'observed']);
+    // Never called empty: it is named as text that did not arrive.
+    assert.equal(isBlank(missing.items[0]), false);
+    assert.deepEqual(missingFields(missing.items[0]).map(field => field.id), ['body']);
+    const unreadable = await source.read({ own: source.with(source.text('x'.repeat(100_001))), other });
+    assert.deepEqual([body(unreadable), unreadable.items[0].coverage], [{ id: 'body', coverage: 'unsupported' }, 'partial']);
+  });
+
+  for (const type of ['story', 'task'] as const) {
+    test(provider + ' plans the same criteria update after a ' + type + ' whether descriptions hold text or are empty', async () => {
+      const plan = async (external: SourceSnapshotV1) => {
+        const local: SourceSnapshotV1 = { ...external, mode: 'hybrid', items: external.items.map(item => ({ ...item, fields: item.fields.map(field =>
+          item.id === '4' && field.id === source.field && field.coverage === 'observed'
+            ? { ...field, evidence: { ...field.evidence, original: field.evidence.original.replace('30', '60') } } : field) })) };
+        return planFieldUpdates({ schemaVersion: '1.0', mode: 'hybrid', source: external.source, scope: external.scope,
+          fields: [{ itemKind: 'requirement', fieldId: source.field, role: 'criteria' }], bindings: [{ itemId: '4' }] }, local, external, external,
+        { accountId: 'operator', workspace: '/lab' });
+      };
+      const text = source.with(source.text('Text'));
+      for (const other of [text, source.with(null)]) {
+        const planned = await plan(await source.read({ type, own: text, other }));
+        assert.deepEqual([planned.operations.length, planned.blockers], [1, []]);
+      }
+      // Its own missing description does not block an item. That of a predecessor does, as any other text that was not received.
+      assert.equal((await plan(await source.read({ type, other: text }))).operations.length, 1);
+      assert.deepEqual((await plan(await source.read({ type, own: text }))).blockers, [{ itemId: '4', reason: 'unobserved-predecessor' }]);
+    });
+  }
+
+  test(provider + ' compares descriptions with a base capture, and an older base without them reports no change', async () => {
+    const before = await source.read({ own: source.with(source.text('30 minutes')), other: source.with(source.text('Text')) });
+    const after = await source.read({ own: source.with(source.text('60 minutes')), other: source.with(source.text('Text')) });
+    assert.deepEqual(lifecycleImpact(after, before).fields, [{ itemId: '4', fieldId: 'body', state: 'changed' }]);
+    const old = { ...before, items: before.items.map(item => ({ ...item, dependencies: [], fields: item.fields.filter(field => field.id !== 'body') })) };
+    const impact = lifecycleImpact(after, old);
+    assert.deepEqual(impact.fields.map(field => [field.itemId, field.fieldId, field.state]), [['4', 'body', 'unknown'], ['5', 'body', 'unknown']]);
+    // A dependency that changed is still reported.
+    assert.deepEqual(impact.dependencyChanges, [{ itemId: '4', before: [], after: ['5'] }]);
+  });
+
+  test(provider + ' reviews the wording of a description only when the profile maps it', async () => {
+    const capture = await source.read({ own: source.with(source.text('The system should be fast.')), other: source.with(null) });
+    const review = async (fieldId: string) => (await reviewLifecycleItem(capture, { schemaVersion: '1.0', mode: 'external-only', source: capture.source,
+      scope: capture.scope, bindings: [], fields: [{ itemKind: 'requirement', fieldId, role: 'requirement' }] }, '4'));
+    assert.deepEqual((await review(source.field)).coverage.map(field => field.fieldId), [source.field]);
+    const mapped = await review('body');
+    assert.deepEqual(mapped.coverage, [{ fieldId: 'body', state: 'reviewed' }]);
+    assert.notEqual(mapped.findings.length, 0);
+  });
+}
+
+test('an Azure description that is left out is empty only where its type has the field, asked once per type', async () => {
+  const source = described['azure-devops'];
+  const asked: string[] = [];
+  const capture = await source.read({ type: 'task', definition: () => Response.json({ referenceName: 'System.Description' }) }, asked);
+  assert.deepEqual(capture.items.map(item => item.fields.find(field => field.id === 'body')?.coverage), ['absent', 'absent']);
+  assert.equal(capture.coverage, 'complete');
+  assert.deepEqual(asked, ['User Story', 'Task'].map(type => type + '/fields/System.Description?api-version=7.1'));
+});
+
+test('an Azure description written in Markdown is kept as Markdown', async () => {
+  const source = described['azure-devops'];
+  for (const [declared, format] of [['Markdown', 'markdown'], ['markdown', 'markdown'], ['html', 'html']] as const) {
+    const rows = { 'System.Description': '**MUST** hold' };
+    const capture = await readLifecycleProvider({ ...azure, ids: ['4'] }, { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, async input => String(input).includes('/_apis/projects/')
+      ? Response.json({ id: projectId, name: 'Lab' }) : Response.json({ value: [{ id: 4, rev: 1, multilineFieldsFormat: { 'System.Description': declared },
+        fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story', 'System.Title': 'Booking', 'System.State': 'New', [source.field]: '<p>Text</p>', ...rows } }] }));
+    const field = capture.items[0].fields.find(entry => entry.id === 'body');
+    assert.ok(field?.coverage === 'observed', 'the description is read');
+    assert.equal(field.evidence.format, format);
+  }
+});
+
+test('Jira asks for the description with the item and not to confirm the history of the criteria', async () => {
+  const asked: string[] = [];
+  await described['jira-cloud'].read({}, asked);
+  assert.equal(asked.filter(fields => fields.split(',').includes('description')).length, 2);
 });
 
 test('a credentials redirect is never followed or exposed in an error', async () => {
@@ -184,7 +333,7 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
   };
   const provider = await connectLifecycleUpdates({ ...azure, ids: ['4'] }, { AZURE_DEVOPS_PAT: 'mock' }, fetcher);
   assert.equal(provider.accountId, actor);
-  const field = provider.snapshot.items[0].fields[2];
+  const field = provider.snapshot.items[0].fields[3];
   assert.ok(field.coverage === 'observed');
   const op = { target: { itemId: '4', fieldId: criteriaField, destination: 'external' as const },
     before: field.evidence, after: { ...field.evidence, original: '<p>60 minutes</p>' } };
@@ -265,7 +414,7 @@ test('Jira requires edit metadata and independently reads the manually changed f
   };
   const provider = await connectLifecycleUpdates({ ...jira, ids: ['123'] },
     { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
-  const field = provider.snapshot.items[0].fields[2];
+  const field = provider.snapshot.items[0].fields[3];
   assert.ok(field.coverage === 'observed');
   const op = { target: { itemId: '123', fieldId: jira.criteriaField, destination: 'external' as const },
     before: field.evidence, after: { ...field.evidence, original: JSON.stringify({content: adf('60 minutes').content, type: 'doc', version: 1}, null, 2) } };
@@ -275,7 +424,7 @@ test('Jira requires edit metadata and independently reads the manually changed f
   baselineCount = 100;
   const capacityProvider = await connectLifecycleUpdates({ ...jira, ids: ['123'] },
     { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
-  const capacityField = capacityProvider.snapshot.items[0].fields[2];
+  const capacityField = capacityProvider.snapshot.items[0].fields[3];
   assert.ok(capacityField.coverage === 'observed');
   assert.equal(capacityField.evidence.historyIds?.length, 100);
   assert.equal(await capacityProvider.capability({ ...op, before: capacityField.evidence }), 'unknown');

@@ -10,12 +10,15 @@ export const webLabel = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
 const numericId = z.string().regex(/^[1-9][0-9]{0,14}$/);
 export const projectGuid = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
 const azureCriteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
+const azureDescription = 'System.Description';
 const fieldsObject = z.record(z.string(), z.unknown());
 const azureBatch = z.object({
   value: z.array(z.object({
     id: z.number().int().positive(),
     rev: z.number().int().positive(),
     fields: fieldsObject,
+    /** The multi-line fields that a person wrote in Markdown. HTML is the default. */
+    multilineFieldsFormat: fieldsObject.nullish().catch(undefined),
     relations: z.array(z.object({ rel: z.string(), url: z.string() })).optional(),
   })).max(200),
 });
@@ -41,6 +44,8 @@ export type LifecycleReadRequest = CommonRead & (
 );
 
 type Field = LifecycleItemV1['fields'][number];
+/** The description of an item has the name that it has in a GitHub capture. */
+const DESCRIPTION = 'body';
 
 /** An issue names its type as the project does, so the name can be in Spanish. Its other type fields do not tell a story from a task. */
 const jiraKinds = new Map<string, LifecycleItemV1['kind']>([
@@ -51,7 +56,7 @@ const jiraKinds = new Map<string, LifecycleItemV1['kind']>([
 /** What a Jira issue is read as. Undefined for a type that is not read, such as an epic or a bug. */
 export const jiraKind = (type: { name: string; subtask: boolean }) => type.subtask ? 'task' : jiraKinds.get(type.name);
 
-function field(id: string, value: unknown, revision: string, format: 'text' | 'html' | 'adf-json'): Field {
+function field(id: string, value: unknown, revision: string, format: 'text' | 'html' | 'markdown' | 'adf-json'): Field {
   if (value === undefined) return { id, coverage: 'unknown' };
   if (value === null || value === '') return { id, coverage: 'absent' };
   const original = format === 'adf-json'
@@ -120,16 +125,18 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
   }
   const items = new Map<string, LifecycleItemV1>();
   // Azure leaves an empty field out of the item, so an absent one is empty only where its type has the field.
-  const typesWithCriteria = new Map<string, boolean>();
-  const hasCriteria = async (type: string) => {
-    let known = typesWithCriteria.get(type);
+  const typeFields = new Map<string, boolean>();
+  /** What an item holds in a field: null when it is empty, and undefined when that is not known. */
+  const valueOf = async (fields: Record<string, unknown>, name: string) => {
+    if (fields[name] !== undefined) return fields[name];
+    const path = encodeURIComponent(String(fields['System.WorkItemType'])) + '/fields/' + name;
+    let known = typeFields.get(path);
     if (known === undefined) {
-      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + encodeURIComponent(type) +
-        '/fields/' + azureCriteria + '?api-version=7.1').catch(() => undefined);
-      known = z.object({ referenceName: z.literal(azureCriteria) }).safeParse(defined).success;
-      typesWithCriteria.set(type, known);
+      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + path + '?api-version=7.1').catch(() => undefined);
+      known = z.object({ referenceName: z.literal(name) }).safeParse(defined).success;
+      typeFields.set(path, known);
     }
-    return known;
+    return known ? null : undefined;
   };
   for (let offset = 0; offset < request.ids.length; offset += 200) {
     const ids = request.ids.slice(offset, offset + 200);
@@ -153,10 +160,9 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
         field('title', row.fields['System.Title'], revision, 'text'),
         field('state', row.fields['System.State'], revision, 'text'),
       ];
-      if (kind === 'requirement') {
-        const criteria = row.fields[azureCriteria];
-        fields.push(field(azureCriteria, criteria === undefined && await hasCriteria(String(type)) ? null : criteria, revision, 'html'));
-      }
+      const markdown = String(row.multilineFieldsFormat?.[azureDescription]).toLowerCase() === 'markdown';
+      fields.push(field(DESCRIPTION, await valueOf(row.fields, azureDescription), revision, markdown ? 'markdown' : 'html'));
+      if (kind === 'requirement') fields.push(field(azureCriteria, await valueOf(row.fields, azureCriteria), revision, 'html'));
       const dependencies = new Set<string>();
       let linksKnown = true;
       for (const link of row.relations ?? []) {
@@ -186,7 +192,7 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
   const project = z.object({ id: numericId }).safeParse(
     await get(base + '/project/' + encodeURIComponent(request.project)));
   if (!project.success) throw new Error('Could not resolve the selected Jira project.');
-  const fields = ['project', 'summary', 'status', 'issuetype', 'updated', 'parent', 'issuelinks', request.criteriaField];
+  const fields = ['project', 'summary', 'status', 'issuetype', 'updated', 'parent', 'issuelinks', 'description', request.criteriaField];
   const items = new Map<string, LifecycleItemV1>();
   for (const requested of request.ids) {
     const raw = await get(base + '/issue/' + encodeURIComponent(requested) + '?fields=' + fields.join(','));
@@ -209,6 +215,8 @@ async function readJira(request: Extract<LifecycleReadRequest, { provider: 'jira
     const observed = [
       field('title', values.summary, updated.data, 'text'),
       field('state', status.success ? status.data.name : undefined, updated.data, 'text'),
+      // Jira sends null for an empty field. One that it leaves out was not received.
+      field(DESCRIPTION, values.description, updated.data, 'adf-json'),
     ];
     if (kind === 'requirement') observed.push(field(request.criteriaField, values[request.criteriaField], updated.data, 'adf-json'));
     if (kind === 'requirement') {
