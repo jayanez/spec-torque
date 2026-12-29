@@ -1,6 +1,6 @@
 # Documentation images
 
-Every image in the README and guides, with its source. Regenerate the scripted ones after a UI change:
+Every image in the README and guides, with its source. The website's gallery states each image's version in `galleryShots` (`site/copy.ts`); it must match the table. Regenerate the scripted ones after a UI change:
 
 ```sh
 npm run package:integrations
