@@ -5,7 +5,7 @@
 For direct read-only provider connections in the standalone Workbench (0.6.0 or later), see the [Workbench walkthrough](workbench-providers.md).
 
 Use Node.js 22.20 or later and an installed CLI of the same version as these
-fixtures (0.6.0 or later). From the repository root or the unpacked CLI
+fixtures (0.6.0 or later), with `git` on the `PATH`. From the repository root or the unpacked CLI
 package, run the replay with the absolute path to the installed CLI entry point.
 
 ```sh
@@ -20,14 +20,20 @@ guard scoped to the Node process, supplies no provider credentials and removes i
    rule and its separate prohibition on charging an expired booking. Azure
    preserves the HTML, Jira preserves ADF and GitHub preserves Markdown. An
    unknown dependency remains visible in the capture.
-2. **Compare in hybrid mode.** The replay derives a synthetic 30-minute common
-   capture and a matching current local copy. The external capture still has
-   60 minutes. The profile assigns authority for this field to the local side.
-   The report identifies an external change and proposes a local update for
-   review. Field values and profiles use stable item IDs.
+2. **Compare in hybrid mode.** The replay commits the Markdown specification,
+   plan and task of each language (`fixtures/lifecycle/git/`) to a temporary Git
+   repository and reads them from that commit. The committed 30-minute rule
+   gives the common capture and the local copy. GitHub takes the Markdown lines
+   as written; Azure and Jira keep their own HTML and ADF markup around the Git
+   sentence. The external capture still has 60 minutes. The profile assigns
+   authority for the criteria to the local side. The report identifies an
+   external change, proposes a local update for review and finds the Git design
+   unchanged. Field values and profiles use stable item IDs.
 3. **Inspect the proposed batch.** The unknown predecessor blocks the update.
    The plan has zero operations and reports `unobserved-predecessor`. This
    demonstrates how an incomplete capture affects planning.
+
+Before it starts, the replay checks every fixture listed in `SHA256SUMS`.
 
 The fixtures and replay use synthetic data. To check a live lab, follow the
 [installed CLI journey](lifecycle-sync.md). In that journey, the terminal shows

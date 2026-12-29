@@ -480,7 +480,8 @@ function Gallery({ text }: { text: Copy }) {
             <a className="gallery-shot" href={src} aria-label={c.open + ' · ' + item.caption}>
               <img src={src} alt={item.alt} loading={index === 0 ? undefined : 'lazy'} decoding="async" width={shot.width} height={shot.height} />
             </a>
-            <figcaption><strong>{item.caption}</strong> {item.description}</figcaption>
+            <figcaption><strong>{item.caption}</strong> {item.description}
+              <span className="gallery-version">SpecTorque {shot.version}</span></figcaption>
           </figure>;
         })}
       </div>

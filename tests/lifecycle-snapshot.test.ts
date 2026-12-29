@@ -38,6 +38,13 @@ test('paired Lifecycle fixtures have stable hashes and preserve original field c
         assert.equal(booking.dependencies[1], hidden.id);
         assert.equal(hidden.fields[0].coverage, 'unknown');
         assert.equal(pending.dependencies[0], booking.id);
+        // A terminal item keeps an open task.
+        const state = (item: typeof booking) => {
+          const field = item.fields.find(entry => entry.id === 'state');
+          return field?.coverage === 'observed' ? field.evidence.original : undefined;
+        };
+        assert.match(state(booking) ?? '', /^(Closed|Done|CLOSED)$/);
+        assert.match(state(pending) ?? '', /^(Active|To Do|OPEN)$/);
         const [bookingTitle, billingTitle] = [booking.fields[0], billing.fields[0]];
         assert.equal(bookingTitle.coverage, 'observed');
         assert.equal(billingTitle.coverage, 'observed');

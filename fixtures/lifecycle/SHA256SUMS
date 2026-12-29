@@ -6,4 +6,10 @@ e31beb6b166eb2432ed02ba329bb87f9b06ffe6b641db81108dd68550bbd90dd  ./jira-cloud-b
 62cd9d4bb9af54c5a3bb81e884692e3b9994466a103071316923d13217f87336  ./jira-cloud-en.json
 1943bea33190f6c441a59de9116c9703a3f622715373d14f4ca44456109efb96  ./jira-cloud-es.json
 6a2333d90033c3028145303c93e95326cdaedbeb66650a5ad1bfa1643caba3a0  ./jira-profile.json
-3a67c7198dc94ac9ca4828225b02c220bf1125dca410dce64bcecf7accfd8475  ./reference.json
+2378adadb4c0f27f11245720a319dfccb730b711ca07ae26e85349c90a9a2469  ./reference.json
+52e1cdd6f2fb6c6a29abdea979ab67f171b243e50e794eff9ca490896324b017  ./git/en/specs/booking/plan.md
+7db4fb0925256a78e583c4eaafa2ffa5df09af2358e7194dc29d0b8dff0c689b  ./git/en/specs/booking/spec.md
+4aa176dbdb0fd0ca988067433e72e38eb926342a9f9289d8bd5ea8ef1203836e  ./git/en/specs/booking/tasks.md
+c76ff1a35508c762b7fa73d563fe431486c28a005f0ce83a15177feb366a92ea  ./git/es/specs/booking/plan.md
+8d373e7d43cb652612290e0121fb5c46ee333ce2844a84782b416614a8fc865d  ./git/es/specs/booking/spec.md
+1afd6bbf30f5eb5a23212919dcaf2fe09548164e5df61a39debad56fd1a4a7bb  ./git/es/specs/booking/tasks.md
