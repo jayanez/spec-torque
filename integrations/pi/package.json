@@ -63,8 +63,8 @@
     "skills": [
       "./skills"
     ],
-    "image": "https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/panels/pi.png",
-    "video": "https://cdn.jsdelivr.net/gh/jayanez/spec-torque@3c1747797cc198f2aca7956336852f394ffa86e6/docs/assets/listing/pi-booking-review.mp4"
+    "image": "https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/pi.png",
+    "video": "https://cdn.jsdelivr.net/gh/jayanez/spec-torque@ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/listing/pi-booking-review.mp4"
   },
   "dependencies": {
     "zod": "^4.0.0"

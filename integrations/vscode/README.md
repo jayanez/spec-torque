@@ -8,7 +8,7 @@ Connecting Azure Boards, Jira Cloud or GitHub Projects is available only in the 
 
 **Español:** La conexión con Azure Boards, Jira Cloud o GitHub Projects solo está disponible en el Workbench independiente (`npx -y spectorque@latest serve --root .`), no en el que abre esta extensión.
 
-![SpecTorque workbench in a VS Code editor tab, from the 0.5.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/d4625781358884abd5a3433f79950cfb0236136d/docs/assets/panels/vscode.png)
+![SpecTorque workbench in a VS Code editor tab, from the 0.6.0 capture](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)
 
 ## Use
 

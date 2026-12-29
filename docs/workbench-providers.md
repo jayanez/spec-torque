@@ -2,12 +2,12 @@
 
 [Guía en español](workbench-providers.es.md)
 
-This walkthrough applies to the installed 0.6.0 candidate. Use the reviewed
-package named in the [qualification record](https://github.com/jayanez/spec-torque/issues/421).
-Published 0.5.5 remains the stable version. Open the candidate's standalone
-Workbench at its loopback address. All provider steps take place in the browser. Connections need this
+Provider connections are available from SpecTorque 0.6.0. Start the standalone
+Workbench with `npx -y spectorque@latest serve --root .` and open the loopback
+address it prints. All provider steps take place in the browser. Connections need this
 standalone Workbench: the one that Claude Code, Codex, OpenCode or VS Code opens
-does not accept them.
+does not accept them. What was checked with real accounts is in
+[compatibility](compatibility.md#060-provider-sources-and-lifecycle).
 
 1. Open **Sources**. **Local repository** is the default and works with the
    current Markdown workspace. Choose a provider to open its assistant.

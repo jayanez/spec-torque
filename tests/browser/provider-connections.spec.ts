@@ -1626,13 +1626,14 @@ for (const language of ['en', 'es'] as const) {
         await noOverflow(view);
         return violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(node => node.target.join(' ') + ': ' + node.failureSummary) }));
       };
-      // With many labelled fields the page process of Firefox 1572 dies (signal 11) in about one scan of forty. Only that is
-      // tried again, on a new page: a violation or any other error fails at once.
-      const found = await scan(page).catch(async (error: Error) => {
-        if (browserName !== 'firefox' || !/(Page|Target) crashed/.test(error.message)) throw error;
+      // With many labelled fields the page process of Firefox 1572 dies (signal 11) in about one scan of forty, and in CI twice
+      // in a row once. Only that is tried again, twice at most and on a new page: a violation or any other error fails at once.
+      const retry = (crashes: number) => async (error: Error): Promise<Awaited<ReturnType<typeof scan>>> => {
+        if (crashes > 2 || browserName !== 'firefox' || !/(Page|Target) crashed/.test(error.message)) throw error;
         info.annotations.push({ type: 'firefox-crash', description: name });
-        return scan(await page.context().newPage());
-      });
+        return scan(await page.context().newPage()).catch(retry(crashes + 1));
+      };
+      const found = await scan(page).catch(retry(1));
       expect(found).toEqual([]);
     });
   }

@@ -86,9 +86,15 @@ prepare → candidate → qualify → approve → publish → verify → follow-
   git switch develop
   git merge --ff-only origin/develop
   npm ci --ignore-scripts
-  npm run release:prepare -- <version>
+  npm run release:prepare -- <version> --no-push
+  # Point the install documentation at <version> (see below), then:
+  npx tsx --test tests/docs.test.ts
+  git commit --amend --no-edit -a
+  npm run release:prepare -- <version> --resume
   npm run release:status -- <version>
   ```
+
+  Dating the CHANGELOG makes `<version>` the released version, so on that branch the install documentation must name it. `tests/docs.test.ts` checks the exact-version examples in [releases](releases.md) and the [Spanish guide](es.md), and the publication line of README and the Spanish guide; without this step the candidate fails `npm run check`. No test covers the other mentions of the stable version: the start of README and its install section, the opening lines of releases and the Spanish guide, and the first line of [compatibility](compatibility.md). None of this can change on `develop` before the cut, where the same test requires the published version. If the freeze date passed with `--date` is not today, pass it to `--resume` too.
 
   Do not run `release:readiness` on `develop` as a gate: before the cut its `changelog-dated` and `released-catalogs` errors are expected, and `candidate-wording` until the texts are reworded. `release:prepare` runs it on the release branch and stops before committing if any error remains.
 - **Automated.** `release:prepare` creates the branch, version, CHANGELOG date, tracking issue and pull request into `main`.
@@ -196,7 +202,7 @@ Upload a directory artifact (the OpenAI plugin directory ZIP or any other listin
 
 ## Hosted MCP server deployment
 
-The hosted MCP server ([design](design/hosted-mcp.md#deployment)) is deployed outside the release phases above, and only from a published release tag. The owner runs `deploy-remote-mcp.yml` manually with the input `tag` (`gh workflow run deploy-remote-mcp.yml -f tag=v<version>`); the run uses the environment `remote-mcp` (its secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), builds the Worker from that tag and writes the deployed tag, commit and wrangler version to the job summary, which is the record of what is live. A change to the hosted tools needs the fixture `tests/fixtures/remote/tools-list.json` updated in the same change and a plan for the directories' re-review. Operators do not run this workflow; it is an owner step, like approving an environment. In `qualification/surfaces.json` the `hosted-mcp` surface lists no `qualify-*` workflow and no interactive row: the hosted tests (`tests/remote*.test.ts`, the Worker bundle build) run in `npm run check`, which `release-build.yml` runs on both builds of every `release-candidate.yml` run, so a failing hosted test fails the candidate and `release-tag.yml` refuses the tag (it does not read `check.yml`); live checks against the deployed Worker belong to issue #354.
+The hosted MCP server ([design](design/hosted-mcp.md#deployment)) is deployed outside the release phases above, and only from a published release tag. The owner runs `deploy-remote-mcp.yml` manually with the input `tag` (`gh workflow run deploy-remote-mcp.yml -f tag=v<version>`); the run uses the environment `remote-mcp` (its secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), builds the Worker from that tag and writes the deployed tag, commit and wrangler version to the job summary, which is the record of what is live. After deploying a release, record the demo again with `npm run docs:capture -- --only demo` (real calls to the live server, so it cannot show a version before it is deployed) and update its version in the [image inventory](assets/README.md) and its pinned links in the README. A change to the hosted tools needs the fixture `tests/fixtures/remote/tools-list.json` updated in the same change and a plan for the directories' re-review. Operators do not run this workflow; it is an owner step, like approving an environment. In `qualification/surfaces.json` the `hosted-mcp` surface lists no `qualify-*` workflow and no interactive row: the hosted tests (`tests/remote*.test.ts`, the Worker bundle build) run in `npm run check`, which `release-build.yml` runs on both builds of every `release-candidate.yml` run, so a failing hosted test fails the candidate and `release-tag.yml` refuses the tag (it does not read `check.yml`); live checks against the deployed Worker belong to issue #354.
 
 ## Independent review
 

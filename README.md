@@ -99,18 +99,18 @@ node dist/cli.js serve --root fixtures/en-draft
 
 Open the printed loopback URL. Select the finding for `FR-001`, jump to its source line, and review the suggested clarification. To use your own Markdown workspace, replace `fixtures/en-draft` with its path. The [EN/ES pilot walkthrough](docs/pilot.md) ([Spanish](docs/pilot.es.md)) covers review and export step by step.
 
-Development candidates also have an [installed Lifecycle CLI journey](docs/lifecycle-sync.md)
+From 0.6.0 there is also an [installed Lifecycle CLI journey](docs/lifecycle-sync.md)
 ([español](docs/lifecycle-sync.es.md)) for acceptance-criteria synchronization in
 Azure DevOps and Jira Cloud labs, with explicit approval, independent readback
-and restoration. This journey requires the reviewed development archive; it is
-not part of the published releases.
+and restoration.
 Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/lifecycle-demo.es.md)).
 
 ## What's new in 0.6.0
 
 - **Offline Lifecycle inspection.** Inspect Azure DevOps, Jira Cloud and GitHub Projects snapshots in English or Spanish with the CLI or common workbench. The [booking demo](docs/lifecycle-demo.md) includes offline hybrid comparison and shows how unknown dependencies block proposals.
 - **Reviewed criteria synchronization in the CLI.** The [installed journey](docs/lifecycle-sync.md) covers revision-guarded Azure Boards edits and assisted team-managed Jira edits, with exact batch approval, independent readback and separate restoration. The [capability matrix](docs/lifecycle-provider-feasibility.md#observed-candidate-capabilities) records which routes have service evidence.
-- **Provider sources in the standalone Workbench.** Choose Azure Boards, Jira Cloud or a personal GitHub Project, connect with a credential kept in memory for up to 30 minutes, and read its items from the browser. See the [walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)).
+- **Provider sources in the standalone Workbench.** Choose Azure Boards, Jira Cloud or a personal GitHub Project, connect with a credential kept in memory for up to 30 minutes, and read its items from the browser. Captures can be searched and filtered, and say what was not read and why. See the [walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)).
+- **A clearer Workbench.** One searchable **Documents** panel serves every document source, **Sources** has its own page, and status, roadmap and impact are now the **Planning** tab of the review.
 - **Engines 0.1.38 to 0.1.40: C1.3 is no longer verified past unrecognized requirement IDs.** A specification requirement line or heading led by an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`) keeps C1.3 `partial`, and its reason names those IDs, so the C1 score and the total can fall where C1.3 read `supported` ([H366](docs/precision-h366.md)). Since 0.1.39 the modal that makes it a requirement can also be on an indented continuation line ([H366a](docs/precision-h366a.md)). Since 0.1.40 a success criterion with a normative modal (`SC-001: … MUST …`) is a requirement that a task must cite, and one without a modal does not count ([H429](docs/precision-h429.md)). Rubric `epic-heuristic-2` is unchanged.
 
 ## See the difference
@@ -127,13 +127,13 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 
 **Before and after, with the score.** The same booking feature as an early draft and after the team settled its decisions. This draft is not `fixtures/en-draft` above: it is derived from [`fixtures/en-complete`](fixtures/en-complete/specs/booking/spec.md) with those decisions removed, by `npm run docs:capture -- --only difference`. In the draft, FR-001 says "fast" and there are no acceptance criteria, glossary, dependencies or verification steps: 16.4/30, with E3 Verifiability at 0. The refined spec, plan and tasks ([`fixtures/en-complete`](fixtures/en-complete/specs/booking/spec.md)) reach 22.2 of the 23.1 a full scope can reach. Both scopes are fully assessed (10/10 dimensions), so the total is shown; the score is a heuristic signal that points to evidence, not a quality verdict ([rubric](docs/rubric.md)).
 
-![Before: the workbench scores an early draft of the booking feature 16.4 out of 30, with an uneven radar and E3 Verifiability at 0, and selects the unbounded wording "fast" in FR-001](https://raw.githubusercontent.com/jayanez/spec-torque/5cc30ab5de292fb621309b7df2e22a784938b1d4/docs/assets/listing/booking-before.jpg)
+![Before: the workbench scores an early draft of the booking feature 16.4 out of 30, with an uneven radar and E3 Verifiability at 0, and selects the unbounded wording "fast" in FR-001](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-before.jpg)
 
-![After: the refined booking spec, plan and tasks score 22.2 out of 30, with every dimension between 2 and 2.8 on a fuller radar](https://raw.githubusercontent.com/jayanez/spec-torque/5cc30ab5de292fb621309b7df2e22a784938b1d4/docs/assets/listing/booking-after.jpg)
+![After: the refined booking spec, plan and tasks score 22.2 out of 30, with every dimension between 2 and 2.8 on a fuller radar](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-after.jpg)
 
-![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/b4d86e053687a617e3dbcbae2f89eb7002e38f17/docs/assets/listing/booking-difference.png)
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-difference.png)
 
-Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/3c1747797cc198f2aca7956336852f394ffa86e6/docs/assets/listing/booking-review.mp4) for the full local workflow, followed by the status and roadmap reports. It uses the public booking fixture and a synthetic Spec Kit project; the capture is in English.
+Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-review.mp4) for the full local workflow, followed by the status and roadmap reports. It uses the public booking fixture and a synthetic Spec Kit project; the capture is in English.
 
 Once the team answers, it can write a testable requirement. For example, if the team chooses booking confirmation, a 500 ms limit at the 95th percentile and a load of 50 concurrent users, the requirement could read:
 
@@ -161,7 +161,7 @@ Expand a view to read its description and see the capture. Click the image for t
 
 Inspect findings at their exact source lines and see which dimensions are still unknown.
 
-[![Analyze view with the EPIC radar, dimension scores and findings](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/analyze.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/analyze.jpg)
+[![Analyze view with the EPIC radar, dimension scores and findings](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/analyze.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/analyze.jpg)
 
 </details>
 
@@ -170,16 +170,16 @@ Inspect findings at their exact source lines and see which dimensions are still 
 
 Choose what the workbench reads: the local repository, a project folder, files, a pasted draft, a saved Lifecycle snapshot, a public GitHub repository or an example. In the standalone workbench you can also connect Azure Boards, Jira Cloud or a personal GitHub Project, read-only and with a credential kept in memory for up to 30 minutes. See [provider sources](docs/workbench-providers.md).
 
-[![Sources page with local and online sources and the steps to connect Azure Boards](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/sources.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/sources.jpg)
+[![Sources page with local and online sources and the steps to connect Azure Boards](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/sources.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/sources.jpg)
 
 </details>
 
 <details>
 <summary><strong>Provider evidence</strong></summary>
 
-Read the captured items with their original fields, revision and coverage. A capture that is incomplete says so. This view shows evidence; it does not score provider items or write to the provider.
+Read each captured item with its original fields and whether each was read. An incomplete capture says so, and **Evidence as text** gives the revision. This view shows evidence; it does not score provider items or write to the provider.
 
-[![Captured work items with the fields, revision and coverage of the selected one](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/evidence.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/evidence.jpg)
+[![Captured work items in a list, with the fields of the selected one and whether each was read](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/evidence.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/evidence.jpg)
 
 </details>
 
@@ -188,7 +188,7 @@ Read the captured items with their original fields, revision and coverage. A cap
 
 Open the **Planning** tab in the Analyze view to see what needs review, the order from declared dependencies and what a change reaches, each with the line it cites. See [planning reports](docs/planning.md).
 
-[![Planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/planning.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/planning.jpg)
+[![Planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/planning.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/planning.jpg)
 
 </details>
 
@@ -197,7 +197,7 @@ Open the **Planning** tab in the Analyze view to see what needs review, the orde
 
 Answer guided questions to turn a project brief into a spec, plan and tasks.
 
-[![Guided builder showing the four steps and a sample project](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/build.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/build.jpg)
+[![Guided builder showing the four steps and a sample project](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/build.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/build.jpg)
 
 </details>
 
@@ -206,7 +206,7 @@ Answer guided questions to turn a project brief into a spec, plan and tasks.
 
 Revisit earlier assessments, check their revision and rubric version, and export the report you need. The analysis view compares an assessment only with an earlier one of the same documents, so another feature or the changed set of the same work tree is never shown as its previous assessment.
 
-[![Assessment history showing revisions and rubric versions](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/history.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/history.jpg)
+[![Assessment history showing revisions and rubric versions](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/history.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/history.jpg)
 
 </details>
 
@@ -215,38 +215,38 @@ Revisit earlier assessments, check their revision and rubric version, and export
 
 Find the host integration guides and copy the local MCP configuration for your project.
 
-[![Integration cards and local MCP configuration](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/connect.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/workbench/connect.jpg)
+[![Integration cards and local MCP configuration](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/connect.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/connect.jpg)
 
 </details>
 
 ## Native panels
 
-Each integration brings the same engine into the host you already use. `npm run docs:capture` regenerates the workbench, Codex viewer, Claude Code, OpenCode, Pi and VS Code captures from the bundled booking draft in real hosts with isolated profiles and no model calls; the desktop captures are recorded in [docs/assets](docs/assets/README.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
+Each integration brings the same engine into the host you already use. `npm run docs:capture` regenerates the workbench, Codex viewer, Claude Code, OpenCode, Pi and VS Code captures from the bundled booking draft in real hosts with isolated profiles and no model calls; the Claude Desktop, Codex Desktop and ThinkRail captures are taken in the installed apps, and [docs/assets](docs/assets/README.md) lists the source of every image. Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
 <details open>
 <summary><strong>Claude Code (CLI)</strong> · <code>/spectorque</code> pane</summary>
 
 Read dimension scores and the current finding beside the conversation, step through findings, propose a replacement, refresh the analysis or open the common workbench. The pane calls no model. [Install for Claude Code](docs/integrations.md#claude-code)
 
-[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/claude.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/claude.png)
+[![SpecTorque pane beside the Claude Code prompt, showing scope, dimension scores and the first of five findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/claude.png)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/claude.png)
 
 </details>
 
 <details>
 <summary><strong>Claude Code Desktop</strong> · <code>/spectorque</code> pane</summary>
 
-Install the plugin from the marketplace, start a session in the Code tab, then run `/spectorque` to view dimension scores and findings in the native pane. Starting the session takes a model turn. The pane runs its analysis locally. [Install for Claude Desktop](docs/integrations.md#claude-code) · capture from the 0.2.0 qualification
+Install the plugin from the marketplace, start a session in the Code tab, then run `/spectorque` to view dimension scores and findings in the native pane. Starting the session takes a model turn. The pane runs its analysis locally. [Install for Claude Desktop](docs/integrations.md#claude-code)
 
-[![SpecTorque pane in Claude Code Desktop showing dimension scores and the first of five findings](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/claude-desktop.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/claude-desktop.png)
+[![SpecTorque pane in Claude Code Desktop showing dimension scores and the first of five findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/39070151b1a18c2dbc0b8e4f51d0055d586c96b0/docs/assets/panels/claude-desktop.png)](https://raw.githubusercontent.com/jayanez/spec-torque/39070151b1a18c2dbc0b8e4f51d0055d586c96b0/docs/assets/panels/claude-desktop.png)
 
 </details>
 
 <details>
 <summary><strong>Codex</strong> · inline viewer</summary>
 
-Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/codex-desktop.jpg)
+Use `$spec-setup` to bind a trusted worktree, then open a new local chat and invoke `$spec-view`. The viewer opens in the conversation from the project's local MCP server. Choose a scope and finding, preview a change, then hand off to the local workbench to approve or export. Opening the inline viewer in Codex Desktop takes one model turn. Open the workbench directly with the environment action or the optional `$spec-workbench` skill. The capture shows the viewer as Codex renders it, driven by a local MCP Apps host. [Install for Codex](integrations/codex/README.md) · [Codex Desktop capture](https://raw.githubusercontent.com/jayanez/spec-torque/17dfc82d391ace1b5834f3e712807fa56d677c7a/docs/assets/panels/codex-desktop.jpg)
 
-[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/codex.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/codex.png)
+[![SpecTorque inline viewer with the summary, dimensions, finding card and change preview, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/codex.png)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/codex.png)
 
 </details>
 
@@ -255,7 +255,7 @@ Use `$spec-setup` to bind a trusted worktree, then open a new local chat and inv
 
 Press **s** for scope, **e** for the exact source line, **r** for reviewed changes and **w** for the local workbench URL. [Install for OpenCode](docs/integrations.md#opencode)
 
-[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/opencode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/opencode.png)
+[![SpecTorque panel in the OpenCode terminal UI with dimension scores and findings, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/opencode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/opencode.png)
 
 </details>
 
@@ -264,7 +264,7 @@ Press **s** for scope, **e** for the exact source line, **r** for reviewed chang
 
 The widget shows the scope and dimension scores; pick a finding to open its exact evidence, then review the before and after wording. Headless runs print the same report without a model turn. [Install for Pi](docs/integrations.md#pi)
 
-[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.5.0](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/pi.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/pi.png)
+[![SpecTorque widget and finding picker in the Pi terminal, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/pi.png)](https://raw.githubusercontent.com/jayanez/spec-torque/524d8b521495580de1261773f4418c4442a84361/docs/assets/panels/pi.png)
 
 </details>
 
@@ -273,7 +273,7 @@ The widget shows the scope and dimension scores; pick a finding to open its exac
 
 ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `npm:pi-spectorque`, a git URL or a folder. Its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. `/spectorque` runs as a project extension command without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
 
-[![SpecTorque finding picker and summary in ThinkRail running Pi](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/thinkrail.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/thinkrail.jpg)
+[![SpecTorque finding picker and summary in ThinkRail running Pi, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)
 
 </details>
 
@@ -282,7 +282,7 @@ ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `n
 
 The shared workbench opens in an editor tab, with findings that jump to source. The capture is the end of the automated extension-host walkthrough, after a reviewed change was applied. [Install for VS Code](docs/integrations.md#vs-code-workbench)
 
-[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/vscode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/8d6f1bfc709c85925bc824c7c2173db28002c186/docs/assets/panels/vscode.png)
+[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)
 
 </details>
 
