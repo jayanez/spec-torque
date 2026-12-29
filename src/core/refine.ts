@@ -171,6 +171,9 @@ function checkIdentifiers(original: string, replacement: string, defined: Readon
 }
 
 const negative = /(?<![\p{L}\p{N}_])(?:not|no|never|nunca|sin|without|unless|except|excluding|excepto|salvo|ni|neither|nor)(?![\p{L}\p{N}_])/iu;
+/** The modals and the first prohibition word of a text, such as `MUST NOT` or `never`; empty when it states neither. */
+export const obligationTerms = (text: string) =>
+  [...obligations(text), ...(negative.exec(text.normalize('NFC').replace(MODAL, ' ')) ?? [])].join(' ');
 // A sentence may be split at `, and` (`, y`, `, e`) only when the new sentence carries its own modal.
 const joiners = [', and ', ', y ', ', e '];
 /** Where the guard splits text into sentences. */

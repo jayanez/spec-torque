@@ -122,22 +122,34 @@ previa de `--plan-for` sin `--apply` muestra la misma lista en la salida de erro
 y no cambia el plan de la salida estándar. Pegar solo el digest ya no aprueba
 un lote así.
 
-Mover o añadir frases y cambiar el formato no hace preguntar. La comprobación
-compara palabras, así que también pregunta por algunos cambios que conservan el
-significado, como `60 minutos` por `1 hora`, una prohibición reformulada o una
-frase dividida en dos. También pregunta si se añade una cantidad o una obligación
-a una frase existente.
+Mover o añadir frases y cambiar el formato no hace preguntar. Un elemento de
+lista se lee con la obligación de la frase que lo introduce, así que moverlo de
+`El sistema NO DEBE:` a `El sistema DEBE:` sí hace preguntar, y se muestra como
+`[NO DEBE] cobrar tarjetas`. Esa frase tiene que terminar en dos puntos. Una fila
+de tabla se lee como una sola frase. La comprobación compara palabras, así que
+también pregunta por algunos cambios que conservan el significado, como
+`60 minutos` por `1 hora`, una prohibición reformulada o una frase dividida en
+dos. También pregunta si se añade una cantidad o una obligación a una frase
+existente.
 
-La comprobación no entiende el texto. Estos cambios **no** se avisan:
+La comprobación no entiende el texto. En general, **no** avisa si cambia
+cualquier otra palabra de una frase que conserva sus términos de la lista. Por
+ejemplo:
 
+- Otro sujeto, verbo o valor: `El administrador DEBE aprobar` por `El usuario DEBE aprobar`, también entre filas de una tabla.
 - Negaciones fuera de su lista: `cannot` por `can`, o quitar `jamás`.
-- Números escritos con palabras: `sesenta minutos` por `noventa minutos`.
 - Obligaciones sin un verbo modal de la lista: `es obligatorio` por `es opcional`.
-- Un sujeto o verbo cambiado: `El administrador DEBE aprobar` por `El usuario DEBE aprobar`.
+- Un matiz añadido: `si es posible`.
 - Una frase nueva que debilita otra: `Esto no se aplica a los pedidos premium.`
+- Números escritos con palabras, comparaciones, signos y superíndices: `sesenta` por `noventa`, `<` por `>`, `-5` por `5`, `10²`.
+- Unidades fuera de su lista (`%`, `ms`, segundos, minutos, horas, días, `MB`, `GB`): `5 semanas` por `5 años`.
+- Elementos movidos bajo otro título, o bajo una frase introductoria sin dos puntos.
+- Letras parecidas de otro alfabeto, caracteres de ancho cero y texto oculto de otras formas que `hidden`, `display: none` o `visibility: hidden`, como un tamaño de letra cero.
 - Destinos de enlaces, imágenes, menciones y otro contenido que no es texto.
 
-Lee en el plan los valores completos, el original y el nuevo, antes de escribir el digest.
+La terminal muestra, encima de las preguntas, el valor completo original y el
+nuevo de cada campo seleccionado. Léelos antes de escribir el digest: la lista de
+cambios es una ayuda y no los sustituye.
 El recibo registra el lote y su resultado, no estas aceptaciones.
 `--recover` solo observa, así que no las pide.
 

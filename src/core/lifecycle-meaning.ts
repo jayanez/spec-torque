@@ -2,40 +2,115 @@ import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterTypes } from 
 import type { MessageKey } from './i18n.js';
 import type { SourceEvidenceV1 } from './lifecycle.js';
 import { htmlInline } from './lifecycle-text.js';
-import { checkPreservation, PreservationError, sentenceBreak } from './refine.js';
+import { checkPreservation, obligationTerms, PreservationError, sentenceBreak } from './refine.js';
 
 /** One sentence that a field update removes or alters. `before` is empty when the field could not be compared. */
 export interface MeaningChange { before: string; after?: string; key: MessageKey; params: Record<string, string> }
 
+const DEPTH_LIMIT = 64;
+/** Sentence pairs to compare at most; a field with more differences is reported as not compared. */
+const PAIR_LIMIT = 1_000_000;
+const flat = (text: string) => text.replace(/\s+/gu, ' ').trim();
+
+/** A block as Markdown-like lines, so one reader serves every format: list items get a marker, a table row or definition pair is one line. */
+function block(tag: string, inner: string): string {
+  if (tag === 'li') return `\n- ${inner.trim().replace(/\n+/gu, '\n  ')}\n`;
+  if (tag === 'td' || tag === 'th' || tag === 'dd') return ` | ${flat(inner)}`;
+  if (tag === 'dt') return `\n| ${flat(inner)}`;
+  return `\n${tag === 'tr' ? inner.trim() : inner}\n`;
+}
+
 const goneTags = new Set(['s', 'strike', 'del', 'script', 'style', 'template']);
 const goneStyle = /display\s*:\s*none|visibility\s*:\s*hidden|line-through/i;
-function htmlText(node: DefaultTreeAdapterTypes.ChildNode): string {
-  if (defaultTreeAdapter.isTextNode(node)) return node.value.replace(/\s+/gu, ' ');
-  if (!defaultTreeAdapter.isElementNode(node) || goneTags.has(node.tagName) ||
-      node.attrs.some(attr => attr.name === 'hidden' || (attr.name === 'style' && goneStyle.test(attr.value)))) return '';
-  const text = node.childNodes.map(htmlText).join('');
-  return htmlInline.has(node.tagName) ? text : `\n${text}\n`;
+function htmlText(nodes: DefaultTreeAdapterTypes.ChildNode[], depth = 0): string {
+  if (depth > DEPTH_LIMIT) throw new Error('The field is nested too deeply.');
+  return nodes.map(node => {
+    if (defaultTreeAdapter.isTextNode(node)) return node.value.replace(/\s+/gu, ' ');
+    if (!defaultTreeAdapter.isElementNode(node) || goneTags.has(node.tagName) ||
+        node.attrs.some(attr => attr.name === 'hidden' || (attr.name === 'style' && goneStyle.test(attr.value)))) return '';
+    const text = htmlText(node.childNodes, depth + 1);
+    return htmlInline.has(node.tagName) || node.tagName === 'font' || node.tagName === 'img' ? text : block(node.tagName, text);
+  }).join('');
 }
 
 interface AdfNode { type: string; text?: string; content?: AdfNode[]; marks?: { type: string }[] }
-function adfText(node: AdfNode): string {
-  if (node.type === 'hardBreak') return ' ';
-  if (node.type === 'text') return node.marks?.some(mark => mark.type === 'strike') ? '' : node.text!;
-  return `\n${(node.content ?? []).map(adfText).join('')}\n`;
+const adfTags: Record<string, string> = { listItem: 'li', tableRow: 'tr', tableCell: 'td', tableHeader: 'th' };
+function adfText(node: AdfNode, depth = 0): string {
+  if (depth > DEPTH_LIMIT) throw new Error('The field is nested too deeply.');
+  if (node.type === 'text') return node.marks?.some(mark => mark.type === 'strike') ? '' : node.text!.replace(/\s+/gu, ' ');
+  if (!node.content) return node.type === 'hardBreak' ? '\n' : ' ';
+  return block(adfTags[node.type] ?? '', node.content.map(child => adfText(child, depth + 1)).join(''));
 }
 
-/** The sentences a reader sees. Unlike `lifecycleTextBlocks` it reads headings, quotes and code, and drops struck text. */
+const marker = /^\s*(?:(?:[-*+•]|\d+[.)]|#+|>)\s+)*/u;
+const emphasis = /(?<![\p{L}\p{N}*_])[*_]+(?=\S)|(?<=[^\s*_])[*_]+(?![\p{L}\p{N}*_])/gu;
+
+/**
+ * The sentences a reader sees. Unlike `lifecycleTextBlocks` it reads headings, quotes and code, and drops struck text.
+ * A list item under a lead-in such as `The system MUST NOT:` starts with that lead-in's terms, `[MUST NOT] charge cards`.
+ */
 function sentences({ format, original }: SourceEvidenceV1): string[] {
-  const text = format === 'html' ? parseFragment(original).childNodes.map(htmlText).join('')
+  const text = format === 'html' ? htmlText(parseFragment(original).childNodes)
     : format === 'adf-json' ? adfText(JSON.parse(original) as AdfNode)
-      : original.replace(/<!--[^]*?-->|~~.*?~~|\*\*/gu, '').replace(/^\s*(?:[-*+]|\d+[.)]|#+|>)\s+/gmu, '');
-  return text.split(/[\r\n]+/u).flatMap(line => line.split(sentenceBreak)).map(value => value.replace(/\s+/gu, ' ').trim()).filter(Boolean);
+      : original.replace(/<!--[^]*?(?:-->|$)|~~.*?~~/gu, '');
+  let leads: { indent: number; terms: string }[] = [];
+  return text.split(/[\r\n]+/u).flatMap(line => {
+    const prefix = marker.exec(line)![0];
+    const body = flat(line.slice(prefix.length).replace(emphasis, ''));
+    if (!body) return [];
+    const item = /[-*+•\d]/u.test(prefix);
+    const indent = item ? line.search(/\S/u) : -1;
+    if (item) leads = leads.filter(lead => lead.indent < indent);
+    else if (!line.startsWith('  ')) leads = [];
+    const context = item ? leads.at(-1)?.terms : undefined;
+    const parts = body.startsWith('|') ? [body] : body.split(sentenceBreak);
+    if (body.endsWith(':')) leads.push({ indent, terms: obligationTerms(parts.at(-1)!) });
+    return context ? parts.map(part => `[${context}] ${part}`) : parts;
+  });
 }
 
-// Numbers are left out, so a sentence pairs with its own subject when two sentences swap values.
-const words = (text: string) => new Set(text.toLowerCase().match(/\p{L}[\p{L}\p{N}-]*/gu));
-function similarity(a: Set<string>, b: Set<string>): number {
-  return 2 * [...a].filter(word => b.has(word)).length / (a.size + b.size || 1);
+const words = (text: string) => text.toLowerCase().match(/\p{L}[\p{L}\p{N}-]*/gu) ?? [];
+// Words that say little about which statement a sentence makes: modals, negations, articles, prepositions and the usual subject.
+const common = new Set(('must shall should may not no debe deben deberá deberán debería deberían puede pueden a an the of to in on at by for from with and or '
+  + 'el la los las un una unos unas de del al a en por para con y o the system sistema').split(' '));
+const content = (text: string) => words(text).filter(word => !common.has(word));
+
+/** For each old sentence, the index of the most similar new one that no earlier sentence took, when at least half of their words agree. */
+function pair(old: string[], next: string[], read: (text: string) => string[]): (number | undefined)[] {
+  const sets = next.map(text => new Set(read(text)));
+  const used = new Set<number>();
+  return old.map(text => {
+    const own = new Set(read(text));
+    let best: number | undefined;
+    let score = 0.5;
+    for (const [index, other] of sets.entries()) {
+      if (used.has(index)) continue;
+      let shared = 0;
+      for (const word of own) if (other.has(word)) shared++;
+      const size = own.size + other.size;
+      const value = size ? 2 * shared / size : 1;
+      if (value > score || (best === undefined && value === score)) [best, score] = [index, value];
+    }
+    if (best !== undefined) used.add(best);
+    return best;
+  });
+}
+
+/** Removes from `list` one occurrence for each in `other`. */
+function without(list: string[], other: string[]): string[] {
+  const left = new Map<string, number>();
+  for (const text of other) left.set(text, (left.get(text) ?? 0) + 1);
+  return list.filter(text => {
+    const count = left.get(text) ?? 0;
+    left.set(text, count - 1);
+    return count <= 0;
+  });
+}
+
+/** The same words and numbers, in another order: cells swapped within a row, or `refund before charge` turned round. */
+function reordered(before: string, after: string): boolean {
+  const [a, b] = [before, after].map(text => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  return a.join(' ') !== b.join(' ') && a.sort().join(' ') === b.sort().join(' ');
 }
 
 /**
@@ -45,29 +120,28 @@ function similarity(a: Set<string>, b: Set<string>): number {
  */
 export function meaningChanges(before: SourceEvidenceV1, after: SourceEvidenceV1): MeaningChange[] {
   if (before.original === after.original) return [];
-  let next: { text: string; words: Set<string> }[];
-  let old: string[];
+  const unread: MeaningChange[] = [{ before: '', key: 'lifecycle.meaning.unread', params: {} }];
+  let old: string[], next: string[];
   try {
-    next = sentences(after).map(text => ({ text, words: words(text) }));
-    old = sentences(before).filter(text => {
-      const at = next.findIndex(entry => entry.text === text);
-      if (at >= 0) next.splice(at, 1);
-      return at < 0;
-    });
-  } catch { return [{ before: '', key: 'lifecycle.meaning.unread', params: {} }]; }
-  return old.flatMap((text): MeaningChange[] => {
-    const own = words(text);
-    let [best, score] = [-1, 0.5];
-    for (const [index, entry] of next.entries()) {
-      const value = similarity(own, entry.words);
-      if (value >= score) [best, score] = [index, value];
-    }
-    if (best < 0) return [{ before: text, key: 'lifecycle.meaning.removed', params: {} }];
-    const [{ text: replacement }] = next.splice(best, 1);
-    try { checkPreservation(text, replacement, new Set()); return []; }
+    const [from, to] = [sentences(before), sentences(after)];
+    [old, next] = [without(from, to), without(to, from)];
+  } catch { return unread; }
+  if (old.length * next.length > PAIR_LIMIT) return unread;
+  const same = pair(old, next, content);
+  // A sentence whose statement is gone is shown beside the new one in its place, if any reads like it.
+  const lost = old.filter((_, index) => same[index] === undefined);
+  const added = next.filter((_, index) => !same.includes(index));
+  const instead = pair(lost, added, words);
+  const removed = lost.map((text, index): MeaningChange => ({ before: text, key: 'lifecycle.meaning.removed', params: {},
+    ...(instead[index] === undefined ? {} : { after: added[instead[index]] }) }));
+  return old.flatMap((text, index): MeaningChange[] => {
+    const match = same[index];
+    if (match === undefined) return [removed.shift()!];
+    try { checkPreservation(text, next[match], new Set()); }
     catch (error) {
       if (!(error instanceof PreservationError)) throw error;
-      return [{ before: text, after: replacement, key: `preservation.${error.code}`, params: error.params }];
+      return [{ before: text, after: next[match], key: `preservation.${error.code}`, params: error.params }];
     }
+    return reordered(text, next[match]) ? [{ before: text, after: next[match], key: 'lifecycle.meaning.reordered', params: {} }] : [];
   });
 }

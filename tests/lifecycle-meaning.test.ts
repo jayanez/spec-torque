@@ -8,7 +8,7 @@ import { parseSourceSnapshot, snapshotJson, type SourceEvidenceV1 } from '../src
 import { meaningChanges } from '../src/core/lifecycle-meaning.js';
 import { sealSyncPlan, selectSyncBatch } from '../src/core/lifecycle-sync-batch.js';
 import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
-import { confirmSyncBatch } from '../src/node/lifecycle-sync-confirm.js';
+import { confirmSyncBatch, describeMeaningChanges } from '../src/node/lifecycle-sync-confirm.js';
 import { executeSyncBatch } from '../src/node/lifecycle-sync-execution.js';
 import { makeRoundTrip } from '../src/node/lifecycle-round-trip.js';
 
@@ -50,9 +50,97 @@ test('values swapped between statements, struck text and unreadable content are 
   assert.deepEqual(codes('html', `<p>${charge}</p>`, `<p><s>${charge}</s></p>`), ['removed']);
   assert.deepEqual(codes('adf-json', adf([text(charge)]), adf([text(charge, 'strike')])), ['removed']);
   assert.deepEqual(codes('html', `<h2>${charge}</h2>`, `<h2>${charge.replace(' NOT', '')}</h2>`), ['obligationRemoved']);
-  assert.deepEqual(codes('text', 'The system MUST refund.', 'The system MUST refund except VIP orders.'), ['negativeAdded']);
+  assert.deepEqual(codes('text', 'The system MUST refund cancelled orders.', 'The system MUST refund cancelled orders except VIP orders.'), ['negativeAdded']);
   assert.deepEqual(codes('text', 'Then the booking is held.', 'Then a badge appears.'), ['removed']);
   assert.deepEqual(codes('adf-json', adf([text(charge)]), '{'), ['unread']);
+});
+
+test('a sentence replaced by an unrelated one is reported with both texts', () => {
+  for (const [before, after] of [['The system MUST encrypt the card.', 'The system MUST show the logo.'],
+    ['El sistema DEBE cifrar la tarjeta.', 'El sistema DEBE mostrar el logo.']]) {
+    const [change, ...rest] = meaningChanges(evidence('text', before), evidence('text', after));
+    assert.deepEqual([change.key, change.before, change.after, rest.length], ['lifecycle.meaning.removed', before, after, 0]);
+  }
+  // The kept sentence is not blamed for the removed one.
+  assert.deepEqual(codes('text', 'The system MUST encrypt the card.\nThe system MUST show the banner.', 'The system MUST show the banner now.'), ['removed']);
+});
+
+test('cells swapped between or within table rows and definition pairs are reported', () => {
+  const html = (...rows: string[][]) => `<table>${rows.map(row => `<tr>${row.map(cell => `<td><p>${cell}</p></td>`).join(' ')}</tr>`).join('\n')}</table>`;
+  const table = (...rows: string[][]) => JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'table', content: rows.map(row =>
+    ({ type: 'tableRow', content: row.map(cell => ({ type: 'tableCell', content: [{ type: 'paragraph', content: [text(cell)] }] })) })) }] });
+  const dl = (...rows: string[][]) => `<dl>${rows.map(([term, value]) => `<dt>${term}</dt><dd>${value}</dd>`).join('\n')}</dl>`;
+  const markdown = (...rows: string[][]) => rows.map(row => `| ${row.join(' | ')} |`).join('\n');
+  for (const [format, build] of [['html', html], ['adf-json', table], ['html', dl], ['markdown', markdown]] as const) {
+    // Two sentences in a cell do not split the row from its value.
+    const before = build(['Guests pay. Always', '5 days'], ['Members pay. Always', '30 days']);
+    assert.deepEqual(codes(format, before, build(['Members pay. Always', '30 days'], ['Guests pay. Always', '5 days'])), []);
+    assert.deepEqual(codes(format, before, build(['Guests pay. Always', '30 days'], ['Members pay. Always', '5 days'])), ['quantityRemoved', 'quantityRemoved']);
+  }
+  for (const [format, build] of [['html', html], ['adf-json', table], ['markdown', markdown]] as const) {
+    assert.deepEqual(codes(format, build(['Guests', '5', '30']), build(['Guests', '30', '5'])), ['reordered']);
+  }
+});
+
+test('a list item carries the obligation of its lead-in', () => {
+  const html = (deny: string[], allow: string[]) => `<p>The system MUST NOT:</p><ul>${deny.map(item => `<li><p>${item}</p></li>`).join('')}</ul><p>The system MUST:</p><ol>${allow.map(item => `<li>${item}</li>`).join('')}</ol>`;
+  const markdown = (deny: string[], allow: string[]) => `The system MUST NOT:\n\n${deny.map(item => '- ' + item).join('\n')}\n\nThe system MUST:\n${allow.map(item => '1. ' + item).join('\n')}`;
+  const list = (items: string[]) => ({ type: 'bulletList', content: items.map(item => ({ type: 'listItem', content: [{ type: 'paragraph', content: [text(item)] }] })) });
+  const lead = (value: string) => ({ type: 'paragraph', content: [text(value)] });
+  const jira = (deny: string[], allow: string[]) => JSON.stringify({ type: 'doc', version: 1, content: [lead('The system MUST NOT:'), list(deny), lead('The system MUST:'), list(allow)] });
+  for (const [format, build] of [['html', html], ['markdown', markdown], ['adf-json', jira]] as const) {
+    const before = build(['charge expired bookings', 'store cards'], ['send mail']);
+    assert.deepEqual(codes(format, before, build(['store cards', 'charge expired bookings'], ['log errors', 'send mail'])), []);
+    const [change, ...rest] = meaningChanges(evidence(format, before), evidence(format, build(['store cards'], ['send mail', 'charge expired bookings'])));
+    assert.deepEqual([change.key, change.before, change.after, rest.length],
+      ['preservation.obligationRemoved', '[MUST NOT] charge expired bookings', '[MUST] charge expired bookings', 0], format);
+  }
+  assert.deepEqual(codes('markdown', '- It MUST NOT:\n  - charge cards\n- log errors', '- It MUST NOT:\n- charge cards\n- log errors'), ['obligationRemoved']);
+  assert.deepEqual(codes('text', 'It MUST NOT:\n- charge cards\nNotes\n- log', 'It MUST NOT:\nNotes\n- log\n- charge cards'), ['obligationRemoved']);
+  assert.deepEqual(codes('text', 'It never:\n- charges cards\n\nNotes', 'It:\n- charges cards\n\nNotes'), ['negativeChanged', 'negativeChanged']);
+});
+
+test('what the comparison leaves out and what it keeps', () => {
+  // Duplicates cancel one by one, and one new sentence stands for one old one.
+  assert.deepEqual(codes('text', `${charge}\n${charge}`, charge), ['removed']);
+  assert.deepEqual(codes('text', 'It MUST send mail to admins.\nIt MUST send mail to users.', 'It MUST send a mail to users.'), ['removed']);
+  assert.deepEqual(codes('html', `<p>${charge}</p>`, `<p style="text-decoration: line-through">${charge}</p>`), ['removed']);
+  assert.deepEqual(codes('markdown', charge, `~~${charge}~~`), ['removed']);
+  assert.deepEqual(codes('markdown', `${hold}\n${charge}`, `${hold}\n<!--\n${charge}\n-->`), ['removed']);
+  assert.deepEqual(codes('markdown', charge, `<!-- ${charge}`), ['removed']);
+  for (const mark of ['*', '_', '**', '__', '***']) {
+    assert.deepEqual(codes('markdown', charge, charge.replace('NOT charge', `${mark}NOT charge${mark}`).replace('booking', `${mark}booking${mark}`)), [], mark);
+  }
+  const formula = 'Set max_hold_time to 2 * 3.';
+  assert.equal(meaningChanges(evidence('markdown', formula), evidence('markdown', 'Other.'))[0].before, formula);
+});
+
+test('the time to compare stays bounded at the size limit of a field', () => {
+  const fill = (unit: (index: number) => string) => { let out = ''; for (let i = 0; out.length < 99_000; i++) out += unit(i); return out; };
+  const cases: [SourceEvidenceV1['format'], string, string][] = [
+    ['text', '\n'.repeat(99_000), hold], ['markdown', fill(() => '<!-- '), hold], ['markdown', fill(() => ' *a'), fill(() => ' *b')],
+    ['markdown', '*'.repeat(99_000), hold], ['markdown', fill(() => '- '), hold], ['markdown', fill(() => '~~a '), hold],
+    ['text', fill(i => `a${i}. `), fill(i => `b${i}. `)], ['markdown', '| ' + fill(i => `no ${i}. `), '| ' + fill(i => `not ${i}. `)],
+    ['markdown', '| ' + fill(i => `It MUST ${i}. `), '| ' + fill(i => `It MUST be ${i}. `)],
+    ['html', fill(() => '<ul><li>'), hold], ['html', fill(() => '<div> '), hold],
+  ];
+  for (const [index, [format, before, after]] of cases.entries()) {
+    const start = performance.now();
+    meaningChanges(evidence(format, before), evidence(format, after));
+    const took = performance.now() - start;
+    assert.ok(took < 2_000, `case ${index} took ${Math.round(took)} ms`);
+  }
+});
+
+test('provider text never reaches the terminal as a control or direction character', () => {
+  const batch = [{ target: { itemId: '4\u001b[H', fieldId: 'f\u202e' },
+    before: evidence('html', '<p>It MUST NOT charge &#27;[H&#27;[J &#8238; cards.</p><p>It MUST wait 5 days &#27;[J&#8238;.</p>'),
+    after: evidence('html', '<p>It MUST NOT bill &#27;[H&#27;[J &#8238; cards.</p><p>It MUST wait 6 days &#27;[J&#8238;.</p>') }];
+  for (const language of ['en', 'es'] as const) {
+    const shown = describeMeaningChanges(batch, language).join('');
+    assert.match(shown, /\\u001b\[H\\u001b\[J \\u202e cards/);
+    assert.doesNotMatch(shown.replaceAll('\n', ''), /[\p{Cc}\p{Cf}]/u);
+  }
 });
 
 test('nothing is written before the last answer, and an interrupted question ends the batch', async t => {

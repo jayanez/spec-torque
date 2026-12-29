@@ -119,21 +119,31 @@ raise it to 60 minutes and to restore it. The `--plan-for` preview without
 `--apply` prints the same list on the error stream and leaves the plan on
 standard output unchanged. A pasted digest alone no longer approves such a batch.
 
-Moved or added sentences and new markup do not ask. The check compares words, so
-some changes that keep the meaning do ask, such as `60 minutes` to `1 hour`, a
-reworded prohibition, or a sentence split in two. A quantity or obligation added
-to an existing sentence asks as well.
+Moved or added sentences and new markup do not ask. A list item is read with the
+obligation of its lead-in, so an item moved from `The system MUST NOT:` to
+`The system MUST:` does ask, and is shown as `[MUST NOT] charge cards`. The
+lead-in has to end with a colon. A table row is read as one sentence. The check
+compares words, so some changes that keep the meaning do ask, such as
+`60 minutes` to `1 hour`, a reworded prohibition, or a sentence split in two. A
+quantity or obligation added to an existing sentence asks as well.
 
-The check does not understand the text. These changes are **not** reported:
+The check does not understand the text. In general, any other word changed in a
+sentence that keeps its listed terms is **not** reported. For example:
 
+- Another subject, verb or value: `Admins MUST approve` to `Users MUST approve`, also between table rows.
 - Negations outside its word list: `cannot` to `can`, or a removed `jamás`.
-- Numbers written as words: `sixty minutes` to `ninety minutes`.
 - Obligations without a listed modal: `is required` to `is optional`.
-- A changed subject or verb: `Admins MUST approve` to `Users MUST approve`.
+- An added qualifier: `if possible`.
 - A new sentence that weakens an existing one: `This does not apply to premium orders.`
+- Numbers written as words, comparisons, signs and superscripts: `sixty` to `ninety`, `<` to `>`, `-5` to `5`, `10²`.
+- Units outside its list (`%`, `ms`, seconds, minutes, hours, days, `MB`, `GB`): `5 weeks` to `5 years`.
+- Items moved under another heading, or under a lead-in without a colon.
+- Look-alike letters, zero-width characters, and text hidden in ways other than `hidden`, `display: none` or `visibility: hidden`, such as a zero font size.
 - Link targets, images, mentions and other content that is not text.
 
-Read the complete original and new values in the plan before typing the digest.
+The terminal prints the complete original and new value of each selected field
+above the questions. Read those before typing the digest: the list of changes is
+an aid, not a replacement.
 The receipt records the batch and its outcome, not these acknowledgements.
 `--recover` only observes, so it does not ask for them.
 

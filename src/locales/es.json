@@ -4,6 +4,7 @@
       "heading_one": "Este lote quita o cambia una obligación, cantidad, prohibición, identificador o frase entera en {{count}} lugar. No se ha escrito nada.",
       "heading_other": "Este lote quita o cambia obligaciones, cantidades, prohibiciones, identificadores o frases enteras en {{count}} lugares. No se ha escrito nada.",
       "removed": "Esta frase ya no está en el campo.",
+      "reordered": "Las mismas palabras están en otro orden.",
       "unread": "SpecTorque no pudo comparar este campo. Compara sus valores completos en el plan.",
       "accept": "aceptar {{number}}",
       "prompt": "Para aceptar este cambio, escribe \"{{word}}\". Cualquier otra respuesta cancela todo el lote:",
