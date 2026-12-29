@@ -78,3 +78,11 @@ Añade `--base-snapshot <archivo>` para comparar dos capturas del mismo origen, 
 ### Revisar la redacción de campos seleccionados
 
 Añade `--review-fields` con un `--item` exacto y un archivo `--profile`. El motor revisa la redacción de los campos asociados a requisitos y criterios de aceptación. Las citas identifican el campo y su revisión, con líneas del original en Markdown, líneas y desplazamientos en HTML, o un JSON Pointer al párrafo en ADF. Las estructuras no compatibles reducen la cobertura. La revisión de fragmentos no calcula una puntuación EPIC externa.
+
+Esta revisión no da hallazgos en las citas de texto, los bloques de código ni los encabezados. Bajo cada campo, el informe dice cuántos omitió, como en `Sin evaluar en esta revisión: 1 cita, 2 bloques de código`, y no dice nada cuando no hay ninguno. No hacen que la cobertura sea parcial. En Markdown, un ID en un encabezado sigue identificando el requisito que tiene debajo. El recuento solo se refiere a esta revisión: las prácticas de una especificación local sí leen ese texto.
+
+Con `--json`, cada entrada de `review.coverage` tiene un objeto opcional `notEvaluated` con `quotes`, `codeBlocks` y `headings`. Cero significa que no se omitió nada. Sin el objeto, el recuento es desconocido: el campo no se pudo leer o la revisión procede de una versión anterior. En un campo con cobertura parcial, el recuento abarca solo el marcado que se pudo leer.
+
+- Solo cuentan los bloques con texto, y solo el más externo: una cita que contiene un encabezado, código u otra cita es una cita.
+- En HTML son `<blockquote>`, `<pre>` y de `<h1>` a `<h6>`; en ADF, `blockquote`, `codeBlock` y `heading`.
+- En Markdown y texto sin formato, una cita es una serie de líneas que empiezan por `>`, un encabezado es una línea que empieza por `#` y un bloque de código va desde una línea de tres acentos graves o virgulillas hasta la siguiente, o hasta el final del texto. Un encabezado subrayado con `===` o `---` y el código marcado solo por su sangría se revisan como texto normal, así que no cuentan.

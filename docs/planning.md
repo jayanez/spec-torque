@@ -88,7 +88,15 @@ spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json \
 
 Add `--review-fields` with an exact `--item` and a `--profile`. The review applies the engine's line-local diagnostics to mapped requirement and acceptance criteria prose. It reports vague wording, pronoun subjects, missing identifiers and compound obligations. It keeps generated metadata outside the reviewed text and does not calculate an external EPIC score.
 
-Markdown and plain text citations use the original field line. HTML citations include the original source line range and UTF-16 offsets. ADF citations include a JSON Pointer to the relevant paragraph. Every citation records the provider field ID and its revision. Supported list and table contents are reviewed as separate prose blocks with their own locations. Code blocks and headings stay outside wording review. Unsupported or incomplete markup reduces the reported coverage.
+Markdown and plain text citations use the original field line. HTML citations include the original source line range and UTF-16 offsets. ADF citations include a JSON Pointer to the relevant paragraph. Every citation records the provider field ID and its revision. Supported list and table contents are reviewed as separate prose blocks with their own locations. Unsupported or incomplete markup reduces the reported coverage.
+
+This review gives no findings in quotes, code blocks and headings. Under each field the report says how many it left out, as in `Not evaluated by this review: 1 quote, 2 code blocks`, and says nothing when there are none. They do not make the coverage partial. In Markdown, an ID in a heading still identifies the requirement below it. The count is only about this review: the practices of a local specification do read that text.
+
+With `--json`, each entry of `review.coverage` has an optional `notEvaluated` object with `quotes`, `codeBlocks` and `headings`. Zero means that nothing was left out. Without the object the count is unknown: the field could not be read, or the review comes from an earlier version. In a field with partial coverage the count covers only the markup that could be read.
+
+- Only blocks with text count, and only the outermost: a quote with a heading, code or another quote inside is one quote.
+- In HTML these are `<blockquote>`, `<pre>` and `<h1>` to `<h6>`; in ADF, `blockquote`, `codeBlock` and `heading`.
+- In Markdown and plain text a quote is a run of lines that start with `>`, a heading is a line that starts with `#`, and a code block goes from a line of three backticks or tildes to the next one, or to the end of the text. A heading underlined with `===` or `---`, and code marked only by its indentation, are reviewed as prose, so they do not count.
 
 ### Reconcile mapped lifecycle fields
 

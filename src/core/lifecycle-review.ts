@@ -1,4 +1,4 @@
-import { analyze } from './analyze.js';
+import { analyze, type NotEvaluated } from './analyze.js';
 import { t } from './i18n.js';
 import { LifecycleSnapshotError, snapshotJson, sourceExcerpt, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
@@ -27,7 +27,9 @@ export interface LifecycleReviewV1 {
   engineVersion: string;
   rubricVersion: string;
   itemId: string;
-  coverage: { fieldId: string; state: FieldCoverage }[];
+  /** `notEvaluated`: the quotes, code blocks and headings of the field that the review skips, as `notEvaluatedIn` counts them. Zero
+   *  means none. Absent means unknown: the field was not read, or the review was made before the count existed. */
+  coverage: { fieldId: string; state: FieldCoverage; notEvaluated?: NotEvaluated }[];
   findings: (Pick<Finding, 'code' | 'params' | 'message' | 'suggestion' | 'practiceId' | 'severity'> & { evidence: ReviewCitation[] })[];
 }
 
@@ -69,7 +71,8 @@ export async function reviewLifecycleItem(snapshot: SourceSnapshotV1, profile: S
     const blocks = prose.slice(0, 500 - artifacts.length);
     const partial = result.partial || blocks.length < prose.length;
     coverage.push({ fieldId: field.id,
-      state: blocks.length ? partial ? 'partial' : 'reviewed' : partial ? 'unsupported' : 'empty' });
+      state: blocks.length ? partial ? 'partial' : 'reviewed' : partial ? 'unsupported' : 'empty',
+      ...result.notEvaluated && { notEvaluated: result.notEvaluated } });
     for (const block of blocks) {
       // The private analysis address never becomes a requirement ID, heading, task or public citation.
       const path = `external/field-${artifacts.length}.md`;
@@ -96,12 +99,25 @@ const reviewCoverageKeys = {
   empty: 'lifecycle.field-empty', absent: 'lifecycle.absent', unknown: 'lifecycle.unknown',
 } as const;
 
+const notEvaluatedKeys = {
+  quotes: 'lifecycle.not-evaluated.quotes', codeBlocks: 'lifecycle.not-evaluated.code-blocks', headings: 'lifecycle.not-evaluated.headings',
+} as const;
+/** "2 quotes, 1 code block", or nothing when no text was left out or the count is unknown. */
+function notEvaluatedList(counts: NotEvaluated | undefined, language: Language): string {
+  return (['quotes', 'codeBlocks', 'headings'] as const).flatMap(kind => {
+    const count = counts?.[kind];
+    return count ? [t(language, notEvaluatedKeys[kind], { count })] : [];
+  }).join(', ');
+}
+
 export function lifecycleReviewText(review: LifecycleReviewV1, language: Language) {
   const messages = presentation(language);
   const lines = [t(language, 'lifecycle.review-heading')];
   if (!review.coverage.length) lines.push(t(language, 'lifecycle.review-no-fields'));
   for (const field of review.coverage) {
     lines.push(`- ${snapshotJson(field.fieldId)} · ${t(language, reviewCoverageKeys[field.state])}`);
+    const skipped = notEvaluatedList(field.notEvaluated, language);
+    if (skipped) lines.push('  ' + t(language, 'lifecycle.not-evaluated.line', { list: skipped }));
   }
   for (const finding of review.findings) {
     lines.push(`- ${finding.practiceId} · ${messages.findingText(finding)}`);
