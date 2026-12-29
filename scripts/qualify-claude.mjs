@@ -13,6 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { unzipSync } from 'fflate';
 import { analyze, discoverWorkspace, selectFeature } from '../dist/integration.js';
+import { fieldText } from './pane-field.mjs';
 import { commitScratchRepository, initScratchRepository, scratchGit } from './scratch-git.mjs';
 
 // Opt-in real-client walkthrough of the installed Claude Code ZIP. It drives the
@@ -160,12 +161,24 @@ async function session(name, workspace, args, exercise, sessionEnv = env) {
     throw new Error(`${name}: could not focus ${label}\n${text()}`);
   }
   async function press(label) { await focus(label); await key('\r', 600); }
+  async function field(what, accept) {
+    for (const deadline = Date.now() + 20_000; Date.now() < deadline && !exited;) {
+      const value = fieldText(pane());
+      if (value !== undefined && accept(value.replace(/\s+/g, ''))) return;
+      await delay(50);
+    }
+    throw new Error(`${name}: the replacement field did not show ${what}${exited ? ` (${exitStatus})` : ''}\n${text()}`);
+  }
   async function propose(original, replacement) {
     await focus('input');
     // The field keeps an unsent draft after Reject (#387), so clear whichever is longer: the source line or a kept draft.
     for (let i = 0; i < Math.max([...original].length, [...replacement].length) + 4; i++) client.write('\x7f');
-    await delay(300);
-    await key(replacement, 400);
+    await field('an empty value', value => value === '');
+    client.write(replacement);
+    // Enter that reaches the client in the same read as the text is taken as a pasted line break, not as a submission, so
+    // it waits until the end of the text is drawn.
+    const end = replacement.replace(/\s+/g, '').slice(-20);
+    await field('the typed replacement', value => value.endsWith(end));
     await key('\r', 800);
     await see('After: ' + replacement);
   }
@@ -273,7 +286,9 @@ try {
 
       // Narrow through the command argument, the route every host shares.
       await ui.key('\x1b', 800);
+      await ui.gone('Select scope');
       await ui.key('/spectorque ' + scope, 800);
+      await ui.see('/spectorque ' + scope);
       await ui.key('\r', 1500);
       const scoped = await expected(workspace, scope);
       await ui.see('Scope: ' + scope);
