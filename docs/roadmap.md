@@ -39,20 +39,28 @@ From 0.7.0, each version must pass a parity check with the installed candidate, 
 
 | Version | Goal |
 |---|---|
-| 0.6.1 | Corrections, and the pending live checks on its exact candidate |
-| 0.7.0 | Read parity on the three providers: scope by milestone, epic or feature, work item types and hierarchy, status, impact, assessment, comparison and export |
-| 0.8.0 | Management parity on Azure DevOps: create, edit, link, move, close and reopen work items, and manage milestones |
+| 0.6.1 | Corrections, and the pending live checks on its exact candidate. Azure and Jira captures include the description, and synchronization asks the person to accept each change that removes a sentence or alters an obligation, a quantity, a prohibition or an identifier |
+| 0.7.0 | Read parity on the three providers, with evaluation and refinement: findings, score and evidence, private drafts, scope by milestone, epic or feature, work item types and hierarchy, status, impact, comparison and export. Nothing is written to a provider |
+| 0.8.0 | Management parity on Azure DevOps: apply an approved draft first, then create, edit, link, move, close and reopen work items, edit Wiki pages and manage milestones |
 | Final | Management parity on Jira and GitHub, the skills and the native hosts, then qualification |
 
-Beyond that field update, management writes come to Azure DevOps first, then to Jira and GitHub in parallel. They stay assisted wherever a protected direct write has not been demonstrated.
+Items of a provider go through the same analyzer as local files before SpecTorque creates items or changes states. A version does not pass its gate without this loop, observed with the installed candidate in both languages:
+
+| Version | Loop |
+|---|---|
+| 0.7.0, on each provider, from the CLI and the Workbench | The same text gives the same findings from a local file and from the provider, and the same score where the document roles match. Evaluate a feature and see its score and evidence, open a finding, clarify, refine, see the guard refuse a lost obligation, evaluate again with the draft and see the projected score next to the current one, and keep the draft. Nothing is written to the provider. The gate does not pass without the second score |
+| 0.8.0, on Azure DevOps | Capture, score, refine, approve, apply, read again and new score, from the CLI and the Workbench |
+| Final, on Jira and GitHub | The same loop, direct or assisted |
+
+Beyond the field update of 0.6.0, management writes come to Azure DevOps first, then to Jira and GitHub in parallel. They stay assisted wherever a protected direct write has not been demonstrated.
 
 | Milestone | Scope and exit evidence | Requirements |
 |---|---|---|
 | [M1 · Foundations and provider feasibility](https://github.com/jayanez/spec-torque/milestone/5) | Bilingual booking corpus and trust boundaries. Dated capability matrices distinguish documented and observed results by provider and operation. | FR-015–FR-020, NFR-008 |
-| [M2 · External specifications and evidence](https://github.com/jayanez/spec-torque/milestone/6) | Reproducible external and hybrid analysis, original field citations, explicit coverage and scoped offline replay for all providers. Standard and mapped types, hierarchy and milestones are read. | FR-015–FR-017, FR-022, NFR-008 |
+| [M2 · External specifications and evidence](https://github.com/jayanez/spec-torque/milestone/6) | Reproducible external and hybrid analysis, original field citations, explicit coverage and scoped offline replay for all providers. Items are evaluated with the local engine. Standard and mapped types, hierarchy and milestones are read. | FR-015–FR-017, FR-022, FR-023, NFR-008 |
 | [M3 · Bidirectional synchronization](https://github.com/jayanez/spec-torque/milestone/7) | Demonstrate reconciliation, exact approval, protected or assisted execution, interruption recovery, closure and reopening, for work items and milestones. | FR-017–FR-020, FR-022, NFR-008 |
-| [M4 · Workbench and native integrations](https://github.com/jayanez/spec-torque/milestone/8) | Deliver accessible evidence comparison, approval, assisted verification and recovery. MCP and agents transfer proposed actions to the trusted review surface. The optional Spec Kit extension detects existing bindings and keeps generated reports out of scored evidence. | FR-015, FR-016, FR-019–FR-021 |
-| [M5 · Qualification and release](https://github.com/jayanez/spec-torque/milestone/9) | Match independently reviewed code, reproducible packages, installed clients, authorized provider runs and the owner's acceptance in both languages to the candidate. Record the maintainer's release decision. | FR-015–FR-022, NFR-008–NFR-010 |
+| [M4 · Workbench and native integrations](https://github.com/jayanez/spec-torque/milestone/8) | Deliver refinement of provider fields with private drafts, accessible evidence comparison, approval, assisted verification and recovery. MCP and agents transfer proposed actions to the trusted review surface. The optional Spec Kit extension detects existing bindings and keeps generated reports out of scored evidence. | FR-015, FR-016, FR-019–FR-021, FR-024 |
+| [M5 · Qualification and release](https://github.com/jayanez/spec-torque/milestone/9) | Match independently reviewed code, reproducible packages, installed clients, authorized provider runs and the owner's acceptance in both languages to the candidate. Record the maintainer's release decision. | FR-015–FR-024, NFR-008–NFR-010 |
 | [M6 · Enterprise qualification](https://github.com/jayanez/spec-torque/milestone/10) | Verify restricted identities, process variants and partial visibility independently per provider. Publish observations specific to the tested policies. Safety defects block affected routes. | NFR-008–NFR-009 |
 
 The [implementation index](../tasks/plan.md#lifecycle-implementation-order) points to the native GitHub dependencies. Schedule by completed prerequisites. Start the workbench read path as soon as the CLI read slice is ready. Enterprise qualification can follow each provider's functional run independently.

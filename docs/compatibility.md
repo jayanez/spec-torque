@@ -90,6 +90,8 @@ The live reads below were made from 2026-12-25 to 2026-12-27 on macOS arm64 with
 
 ThinkRail was checked on 2026-12-29 after publication, with `pi-spectorque` 0.6.0 installed from npm by name (SHA-256 `49c876a59f9cf8013d60405467aa7dae3c1e35cd9753cc5c0b53406f0d4d00ca`), on macOS 27.2.1 arm64. The server and interface bundled with ThinkRail 0.5.0 ran in an empty profile and were used in a browser, not in the desktop window, with an English fixture and no model turn. Declared in the project, the package was installed only after trust, and `/spectorque` appeared only while the project was trusted; the scope picker, the findings and a rejected change behaved as expected. **Install package…** added only `/spectorque-review`. See the [evidence](https://github.com/jayanez/spec-torque/issues/455#issuecomment-8187809865).
 
+0.6.0 does not read the description of Azure and Jira items, and its captures do not say so. Its field update does not check whether a change removes an obligation, a quantity or an exclusion, so compare the complete before and after values before approving. Both corrections are planned for 0.6.1.
+
 The criteria edits of the Lifecycle CLI were checked on 2026-12-20 with an earlier build; see the [observed capabilities](lifecycle-provider-feasibility.md#observed-candidate-capabilities).
 
 ## 0.5.5 patch release

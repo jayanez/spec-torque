@@ -76,13 +76,13 @@ The [requirements](../docs/requirements.md#universal-specification-lifecycle) an
 
 | Order | Issue numbers | Observable increment |
 |---|---|---|
-| 1 | #269–#274, #306–#308, #419–#421, #466, #467 | 0.6.1: corrections and live checks on the installed candidate |
-| 2 | #470, then #275–#277, then #282 | One reader per provider, one capture format, assessment, planning and field comparison |
-| 3 | #279–#281, then #471, then #278 | Complete reads, work item types, hierarchy and the CLI |
-| 4 | #472, then #295, then #296 | 0.7.0: milestones and the Workbench views. The read part of #298 runs in parallel |
-| 5 | #283 to #286 in order, then #289; #298 | Workflow capabilities, plans, approval, receipts and creation in Azure DevOps |
-| 6 | #287, #290, then #288 and the Azure DevOps part of #473, then #297, then #476, then #310 | 0.8.0: Azure DevOps management and its gate |
-| 7 | #291–#294, #299–#305, #473–#475 | Jira and GitHub management, Azure Wiki, organization Projects, skills and native hosts |
+| 1 | #269–#274, #306–#308, #419–#421, #466, #467, #486, #487 | 0.6.1: corrections and live checks on the installed candidate |
+| 2 | #470, then #275–#277, then #282 | One reader per provider, one capture format, projection to the local analyzer, planning and field comparison |
+| 3 | #279–#281, then #471, then #488, then #278 and #489 | Complete reads, work item types and hierarchy, evaluation and refinement in the Workbench and the CLI |
+| 4 | #472, then #295, then #296 | 0.7.0: milestones, the Workbench views and the gate of the loop. The read part of #298 runs in parallel |
+| 5 | #283 to #286 in order, then #289 in two parts; #298 | Workflow capabilities, plans, approval and receipts. An approved draft updates Azure DevOps first, then creation |
+| 6 | #287, #290, then #288, #474 and the Azure DevOps part of #473, then #297, then #476, then #310 | 0.8.0: Azure DevOps management, Azure Wiki and its gate |
+| 7 | #291–#294, #299–#305, #473, #475 | Jira and GitHub management, organization Projects, skills and native hosts |
 | 8 | #477, then #309, #311, #312, then #313, then #314 | Final gate, qualification, the owner's acceptance and the release decision |
 
 #268 is closed. #306–#308 cover only the first delivery, so they come first even though GitHub still lists later issues as blocking them. #476 and #477 gate the routes that follow. The enterprise checks #315–#317 follow #310–#312 and do not block the functional track.
