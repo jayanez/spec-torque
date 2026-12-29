@@ -241,6 +241,7 @@ for (const language of languages) {
       await expect(gallery.getByRole('tabpanel')).toHaveCount(1);
       const image = page.locator('#gallery-' + index + ' img');
       await expect(image).toHaveAttribute('alt', item.alt);
+      await expect(page.locator('#gallery-' + index + ' .gallery-version')).toHaveText('SpecTorque ' + galleryShots[index].version);
       await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBe(galleryShots[index].width);
       expect(await image.evaluate((element: HTMLImageElement) => element.naturalHeight)).toBe(galleryShots[index].height);
     }

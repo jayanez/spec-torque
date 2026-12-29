@@ -165,6 +165,15 @@
     "field-empty": "no supported prose",
     "review-no-fields": "No requirement or acceptance criteria fields are mapped for this item type.",
     "review-no-findings": "The checks found no wording issues in the reviewed text.",
+    "not-evaluated": {
+      "line": "Not evaluated by this review: {{list}}",
+      "quotes_one": "{{count}} quote",
+      "quotes_other": "{{count}} quotes",
+      "code-blocks_one": "{{count}} code block",
+      "code-blocks_other": "{{count}} code blocks",
+      "headings_one": "{{count}} heading",
+      "headings_other": "{{count}} headings"
+    },
     "review-usage": "--review-fields requires an exact --item and a --profile file.",
     "profile-invalid": "The file is not a valid Lifecycle source profile.",
     "profile-scope-mismatch": "The Lifecycle observations must share provider, origin, project, mode and scope. Compared snapshots also need the same language and observation type.",

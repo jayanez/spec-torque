@@ -94,7 +94,7 @@ test('the documentation names every provider and says that connections need the 
   }
 });
 
-test('README shows every workbench page, and the site states the version its captures show', () => {
+test('README shows every workbench page, and the site states the version each of its captures shows', () => {
   const readme = readFileSync('README.md', 'utf8');
   const app = readFileSync('src/web/App.tsx', 'utf8');
   const labels = JSON.parse(readFileSync('src/locales/en.json', 'utf8'));
@@ -103,15 +103,16 @@ test('README shows every workbench page, and the site states the version its cap
   assert.ok(tabs.length >= 5 && tabs.every(Boolean), 'workbench pages read from App.tsx');
   for (const tab of tabs) assert.ok(readme.includes(`<summary><strong>${tab}</strong></summary>`), `README shows ${tab}`);
   const copy = readFileSync('site/copy.ts', 'utf8');
-  const stated = [...copy.matchAll(/(?:The screenshots show version|Las capturas muestran la versión) (\d+\.\d+\.\d+)/gu)].map(m => m[1]);
-  assert.equal(stated.length, 2, 'the site states the version in both languages');
+  // One intro sentence cannot be true for every image: a patch release can renew some of them only.
+  assert.doesNotMatch(copy, /(?:screenshots show|capturas muestran)[^'\n]*\d+\.\d+\.\d+/iu, 'no single version for the whole gallery');
   const rows = readFileSync('docs/assets/README.md', 'utf8').split(/\r?\n/u).filter(l => l.startsWith('| `'));
-  const shots = [...copy.matchAll(/\{ image: '(\w+)\/([\w.-]+)'/gu)];
+  const shots = [...copy.matchAll(/\{ image: '(\w+)\/([\w.-]+)'[^}]*\}/gu)];
   assert.ok(shots.length >= 11, 'gallery screenshots read from copy.ts');
-  for (const [, folder, file] of shots) {
+  for (const [entry, folder, file] of shots) {
     const row = rows.find(l => l.startsWith('| `' + folder + '/') && l.split(' | ')[0].includes(file + '`'));
     const shown = /^(\d+\.\d+\.\d+)/u.exec(row?.split(' | ').at(-1) ?? '')?.[1];
-    assert.deepEqual(stated, [shown, shown], `${folder}/${file} shows the stated version`);
+    assert.ok(shown, `docs/assets/README.md lists the version ${folder}/${file} shows`);
+    assert.equal(/ version: '([^']*)'/u.exec(entry)?.[1], shown, `${folder}/${file} states the version it shows`);
   }
 });
 

@@ -384,6 +384,7 @@ h3 { font-size: 1.23rem; letter-spacing: -.024em; }
 .gallery-shot img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100cqi * 1395 / 2040); }
 .gallery-panel figcaption { color: var(--muted); font-size: .95rem; }
 .gallery-panel figcaption strong { color: var(--ink); margin-inline-end: .35rem; }
+.gallery-version { display: block; margin-block-start: .25rem; font-size: .8rem; }
 .gallery-tabs { grid-area: tabs; display: flex; flex-direction: column; background: #f3f7f8; border-inline-end: 1px solid var(--line); padding-block: .5rem; }
 .gallery-tab {
   display: flex;
