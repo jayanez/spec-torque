@@ -91,8 +91,8 @@ if (language !== 'en') {
   }
   if (seen !== language) throw new Error(`VS Code still reports ${seen} to extensions after three starts with --locale=${language}.`);
 }
-// Copied only after the warm-up: a start in another language removes a folder it has no record of from the
-// extensions directory, and the warm-up starts have no use for Codex (nor its isolated CODEX_HOME).
+// Copied only after the warm-up: a start marks a folder its profile has no record of as removed, and a later
+// start deletes it. The warm-up starts have no use for Codex (nor its isolated CODEX_HOME).
 const codexExtension = process.env.CODEX_VSCODE_EXTENSION;
 if (withCodex) await cp(codexExtension, join(run, 'extensions', basename(codexExtension)), { recursive: true });
 const developmentPaths = [harness, ...(withCodex ? [join(run, 'extensions', basename(codexExtension))] : [])];
