@@ -294,6 +294,28 @@ test('a rejected proposal explains why next to Review difference', async ({ page
   expect(await readFile(join(workspace.root, 'spec.md'), 'utf8')).toBe(source);
 });
 
+for (const [language, source, expected] of [
+  ['EN', 'FR-001: The system MUST be fast without storing card numbers.',
+    'FR-001: The system MUST be fast without storing card numbers. [NEEDS CLARIFICATION: define fast]'],
+  ['ES', 'FR-001: El sistema DEBE ser rápido sin guardar tarjetas.',
+    'FR-001: El sistema DEBE ser rápido sin guardar tarjetas. [NEEDS CLARIFICATION: definir rápido]'],
+]) {
+  test(`${language} marking a clarification in a sentence with an exclusion reaches the proposed change (#445)`, async ({ page, workspace }) => {
+    const es = language === 'ES';
+    await writeFile(join(workspace.root, 'spec.md'), source + '\n');
+    await page.goto(workspace.url);
+    if (es) await page.getByRole('button', { name: 'Switch to Spanish', exact: true }).click();
+    await page.getByRole('button').filter({ hasText: es ? 'Expresión sin límite:' : 'Unbounded wording:' }).click();
+    const review = page.locator('.review-panel');
+    await review.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.review.markClarification'), exact: true }).click();
+    await expect(review.getByRole('textbox', { name: t(es ? 'es' : 'en', 'ui.review.proposedReplacement') })).toHaveValue(expected);
+    await review.getByRole('button', { name: t(es ? 'es' : 'en', 'ui.review.reviewDifference'), exact: true }).click();
+    await expect(review.getByRole('heading', { name: t(es ? 'es' : 'en', 'ui.review.proposedChange') })).toBeVisible();
+    await expect(review.getByRole('alert')).toHaveCount(0);
+    await expect(review.locator('.diff ins')).toHaveText(expected);
+  });
+}
+
 test('a model request replaces an earlier refusal instead of stacking alerts', async ({ page, workspace }) => {
   await writeFile(join(workspace.root, 'spec.md'), 'The system MUST be fast.\n');
   await page.goto(workspace.url);
