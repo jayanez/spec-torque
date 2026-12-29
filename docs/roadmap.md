@@ -33,9 +33,9 @@ publication and model-provider accounts do not determine delivery dates.
 
 ## Universal Specification Lifecycle
 
-[#267](https://github.com/jayanez/spec-torque/issues/267) extends the [0.5.1 baseline](https://github.com/jayanez/spec-torque/releases/tag/v0.5.1) after the [0.5.0 qualification](https://github.com/jayanez/spec-torque/issues/266). The first delivery, [0.6.0](https://github.com/jayanez/spec-torque/releases/tag/v0.6.0), was published on 2026-12-29. Use the same functional journey for Azure DevOps Services, Jira Cloud and GitHub Projects v2. Each provider supports one selected backlog and qualifies external-only and hybrid storage in English and Spanish. The repository-only workflow stays available offline.
+[#267](https://github.com/jayanez/spec-torque/issues/267) extends the [0.5.1 baseline](https://github.com/jayanez/spec-torque/releases/tag/v0.5.1) after the [0.5.0 qualification](https://github.com/jayanez/spec-torque/issues/266). The first delivery, [0.6.0](https://github.com/jayanez/spec-torque/releases/tag/v0.6.0), was published on 2026-12-29. It covers offline inspection, read-only capture from the three providers in the CLI and the standalone Workbench, and a reviewed update of one acceptance-criteria field in Azure Boards and Jira from the CLI. The rest of this section is planned work. The goal is the same functional journey for Azure DevOps Services, Jira Cloud and GitHub Projects v2, with one selected backlog per project and external-only and hybrid storage qualified in English and Spanish. The repository-only workflow stays available offline.
 
-Each version passes a parity check with the installed candidate, in English and Spanish: work against a provider must be as usable as work with local specifications (NFR-010). These versions are goals without a date.
+From 0.7.0, each version must pass a parity check with the installed candidate, in English and Spanish: work against a provider must be as usable as work with local specifications (NFR-010). These versions are goals without a date.
 
 | Version | Goal |
 |---|---|
@@ -44,7 +44,7 @@ Each version passes a parity check with the installed candidate, in English and 
 | 0.8.0 | Management parity on Azure DevOps: create, edit, link, move, close and reopen work items, and manage milestones |
 | Final | Management parity on Jira and GitHub, the skills and the native hosts, then qualification |
 
-Writes reach Azure DevOps first, then Jira and GitHub in parallel. They stay assisted wherever a protected direct write has not been demonstrated.
+Beyond that field update, management writes come to Azure DevOps first, then to Jira and GitHub in parallel. They stay assisted wherever a protected direct write has not been demonstrated.
 
 | Milestone | Scope and exit evidence | Requirements |
 |---|---|---|

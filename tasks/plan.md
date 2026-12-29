@@ -72,7 +72,7 @@ reverted. H106 (#106, engine 0.1.17) counts a labeled dependency field
 
 ## Lifecycle implementation order
 
-The [requirements](../docs/requirements.md#universal-specification-lifecycle) and [roadmap](../docs/roadmap.md#universal-specification-lifecycle) define the scope. [#267](https://github.com/jayanez/spec-torque/issues/267) indexes the functional issues and three independent enterprise checks. Its native GitHub dependency edges are authoritative.
+The [requirements](../docs/requirements.md#universal-specification-lifecycle) and [roadmap](../docs/roadmap.md#universal-specification-lifecycle) define the scope. [#267](https://github.com/jayanez/spec-torque/issues/267) indexes the functional issues and three independent enterprise checks. Its native GitHub dependency edges are authoritative, except for #306–#308 as noted below.
 
 | Order | Issue numbers | Observable increment |
 |---|---|---|
@@ -81,10 +81,10 @@ The [requirements](../docs/requirements.md#universal-specification-lifecycle) an
 | 3 | #279–#281, then #471, then #278 | Complete reads, work item types, hierarchy and the CLI |
 | 4 | #472, then #295, then #296 | 0.7.0: milestones and the Workbench views. The read part of #298 runs in parallel |
 | 5 | #283 to #286 in order, then #289; #298 | Workflow capabilities, plans, approval, receipts and creation in Azure DevOps |
-| 6 | #287, #290, then #288, then #297, then #476, then #310 | 0.8.0: Azure DevOps management and its gate. It includes the Azure DevOps part of #473 |
+| 6 | #287, #290, then #288 and the Azure DevOps part of #473, then #297, then #476, then #310 | 0.8.0: Azure DevOps management and its gate |
 | 7 | #291–#294, #299–#305, #473–#475 | Jira and GitHub management, Azure Wiki, organization Projects, skills and native hosts |
 | 8 | #477, then #309, #311, #312, then #313, then #314 | Final gate, qualification, the owner's acceptance and the release decision |
 
-#268 is closed. The enterprise checks #315–#317 follow #310–#312 and do not block the functional track.
+#268 is closed. #306–#308 cover only the first delivery, so they come first even though GitHub still lists later issues as blocking them. #476 and #477 gate the routes that follow. The enterprise checks #315–#317 follow #310–#312 and do not block the functional track.
 
 Use the [release runbook](../docs/release-runbook.md) for publication and follow-up. Record capability, execution mode, observed result and remaining scope separately in the owning issue.

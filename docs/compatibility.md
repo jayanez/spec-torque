@@ -201,6 +201,6 @@ Observed on 2026-12-08 (macOS 27.2.1 arm64, Node 22.20.0) with Codex CLI 0.174.0
 | Codex Desktop update and repair of a stale binding | Not observed. Packaged-CLI control only (2026-12-04, issue #117). | Owner-run checklist and record format in [Codex root binding](codex-binding.md#owner-run-codex-desktop-update-and-repair-observation). |
 
 
-## Lifecycle development candidate
+## Lifecycle capabilities and evidence
 
 The [Lifecycle capability matrix](lifecycle-provider-feasibility.md#observed-candidate-capabilities) records the verified CLI routes, provider permissions and evidence limits. The [offline replay](lifecycle-demo.md) covers synthetic captures for all three providers and both languages.
