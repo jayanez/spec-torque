@@ -82,7 +82,7 @@ function extractAdf(original: string): Extracted {
 
 const htmlContainers = new Set(['article', 'section', 'div', 'p', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th']);
-const htmlInline = new Set(['a', 'abbr', 'b', 'strong', 'i', 'em', 'u', 'span', 'sub', 'sup', 'small', 'code', 'mark', 'ins']);
+export const htmlInline = new Set(['a', 'abbr', 'b', 'strong', 'i', 'em', 'u', 'span', 'sub', 'sup', 'small', 'code', 'mark', 'ins']);
 const htmlNotEvaluated = new Map<string, keyof NotEvaluated>([['blockquote', 'quotes'], ['pre', 'codeBlocks'],
   ...['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map(tag => [tag, 'headings'] as const)]);
 const htmlExcluded = new Set(['script', 'style', 'template', 'hr', ...htmlNotEvaluated.keys()]);

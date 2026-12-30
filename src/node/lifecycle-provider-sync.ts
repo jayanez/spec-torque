@@ -10,6 +10,7 @@ import { connectLifecycleUpdates, type LifecycleReadRequest } from './lifecycle-
 import { resolveArtifactPath } from './workspace.js';
 import { localLifecycleUpdates } from './lifecycle-local-update.js';
 import { recoverSyncBatch } from './lifecycle-sync-recovery.js';
+import { confirmSyncBatch } from './lifecycle-sync-confirm.js';
 import { executeSyncBatch } from './lifecycle-sync-execution.js';
 
 export async function runLifecycleProviderSync(request: LifecycleReadRequest, profile: SourceProfileV1,
@@ -85,7 +86,7 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
       confirm: async (reviewed, batch) => {
         const { operations: _operations, ...context } = reviewed;
         process.stderr.write(snapshotJson({ context, batch }, 2) + '\n');
-        return await rl.question('Approve exactly this batch by typing its digest: ') === batch.digest;
+        return confirmSyncBatch(batch, external.language, text => { process.stderr.write(text); }, question => rl.question(question));
       },
       readCurrentPlan: async () => {
         provider = await connectLifecycleUpdates(request);
