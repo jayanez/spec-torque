@@ -429,7 +429,7 @@
         "other": "Some items or data were not available. The read does not record which.",
         "extra": "Its text was read. The provider also holds other data, such as labels, milestones or hierarchy, that the read does not fully include.",
         "blank": "The field exists at the source, but it is empty. This is not a reading failure.",
-        "fieldStates": "Read: the original text is kept here. Empty: the source holds no text. Not received: the provider did not send it. Not supported: it is too long or its format cannot be read.",
+        "fieldStates": "Read: the original text is kept here. Empty: the source holds no text. Not received: the provider did not send it. Not supported: it is too long or its format cannot be read. No permission: the provider did not let this account see it. Not part of this type: items of this type do not have it.",
         "recorded": "The read records why. See “Evidence as text”."
       }
     }

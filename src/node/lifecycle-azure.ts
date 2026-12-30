@@ -2,13 +2,56 @@
 import { z } from 'zod';
 import type { LifecycleItemV1 } from '../core/lifecycle.js';
 import {
-  DESCRIPTION, field, fieldsObject, itemCoverage, LifecycleWaitError, label, list, listLimit, numericId, projectGuid, readableProject,
-  type Account, type CommonRead, type Discovery, type DiscoveryOption, type ProviderFieldUpdate, type ProviderRequest,
-  type ProviderUpdates, type UpdateSession,
+  DESCRIPTION, field, fieldsObject, itemCoverage, itemType, LifecycleWaitError, label, linkList, list, listLimit, numericId, projectGuid,
+  readableProject,
+  type Account, type CommonRead, type Discovery, type DiscoveryOption, type LeftOut, type LifecycleLink, type ProviderFieldUpdate,
+  type ProviderRequest, type ProviderUpdates, type UpdateSession,
 } from '../core/lifecycle-provider.js';
 
 const azureCriteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
 const azureDescription = 'System.Description';
+/** The link types that have a kind of their own. A predecessor is recorded in `dependencies` and the parent in `parent`. */
+const azureLinks = new Map<string, LifecycleLink['kind']>([
+  ['System.LinkTypes.Hierarchy-Forward', 'child'], ['System.LinkTypes.Dependency-Forward', 'blocks'],
+  ['System.LinkTypes.Related', 'related'], ['System.LinkTypes.Duplicate-Forward', 'duplicate'],
+  ['System.LinkTypes.Duplicate-Reverse', 'duplicate'], ['Microsoft.VSTS.Common.TestedBy-Forward', 'test'],
+]);
+/** An artifact link says what it points to in its name, such as "Fixed in Commit" or "GitHub Pull Request". */
+const azureArtifacts: Array<[RegExp, LifecycleLink['kind']]> = [
+  [/Pull Request$/, 'pull-request'], [/Commit$|Changeset$/, 'commit'], [/Branch$/, 'branch'],
+];
+const azureTarget = (url: string) => /\/_apis\/wit\/workItems\/([1-9][0-9]*)$/i.exec(url)?.[1];
+
+/** What the relations of one work item say. Azure sends every relation of an item when they are expanded. */
+function azureRelations(relations: Array<{ rel: string; url: string; attributes?: { name?: string } }>) {
+  const dependencies = new Set<string>();
+  const parents = new Set<string | undefined>();
+  const links = linkList();
+  let dependenciesKnown = true;
+  for (const { rel, url, attributes } of relations) {
+    // An attachment is a file of the item itself, not a link to something else.
+    if (rel === 'AttachedFile') continue;
+    // A remote link or a hyperlink can point to another organization or site, where the number means something else: it keeps
+    // its whole address. A remote predecessor is not an item that `dependencies` can name.
+    const remote = rel.startsWith('System.LinkTypes.Remote.');
+    if (rel === 'System.LinkTypes.Remote.Dependency-Reverse') dependenciesKnown = false;
+    const target = remote || rel === 'Hyperlink' ? undefined : azureTarget(url);
+    if (rel === 'System.LinkTypes.Hierarchy-Reverse') parents.add(target);
+    else if (rel === 'System.LinkTypes.Dependency-Reverse') {
+      if (target) dependencies.add(target);
+      else dependenciesKnown = false;
+    } else if (rel === 'ArtifactLink') {
+      const name = attributes?.name;
+      links.add(azureArtifacts.find(([pattern]) => pattern.test(name ?? ''))?.[1] ?? 'other', name ?? rel, url);
+    } else links.add(azureLinks.get(rel) ?? 'other', rel, azureLinks.has(rel) ? target : target ?? url);
+  }
+  const [id] = parents;
+  const parent: NonNullable<LifecycleItemV1['parent']> = !parents.size ? { coverage: 'absent' }
+    : parents.size === 1 && id ? { coverage: 'observed', id } : { coverage: 'unknown' };
+  return { dependencies: [...dependencies], dependenciesKnown, parent, links: links.result(true) };
+}
+
+/** A batch holds `null`, or nothing, for an item that it omits. */
 const azureBatch = z.object({
   value: z.array(z.object({
     id: z.number().int().positive(),
@@ -17,8 +60,9 @@ const azureBatch = z.object({
     /** The multi-line fields that a person wrote in Markdown. Azure documents it for writes, and not in this answer: without it,
      *  or with a value that is not known, a text is recorded as HTML, the default. To be confirmed with a real account. */
     multilineFieldsFormat: fieldsObject.nullish().catch(undefined),
-    relations: z.array(z.object({ rel: z.string(), url: z.string() })).optional(),
-  })).max(200),
+    relations: z.array(z.object({ rel: z.string(), url: z.string(),
+      attributes: z.object({ name: z.string().optional().catch(undefined) }).optional().catch(undefined) })).optional(),
+  }).nullable()).max(200),
 });
 
 export type AzureReadRequest = CommonRead & { provider: 'azure-devops'; area: string };
@@ -44,6 +88,7 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
     throw new Error('Select an exact area within the Azure project.');
   }
   const items = new Map<string, LifecycleItemV1>();
+  const leftOut: LeftOut[] = [];
   // Azure leaves an empty field out of the item, so an absent one is empty only where its type has the field.
   const typeFields = new Map<string, boolean>();
   /** What an item holds in a field: null when it is empty, and undefined when that is not known. A type that could not be asked
@@ -67,10 +112,16 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
     const result = azureBatch.safeParse(await get(org + '/' + project.data.id + '/_apis/wit/workitemsbatch?api-version=7.1',
       { ids: ids.map(Number), $expand: 'Relations', errorPolicy: 'Omit' }));
     if (!result.success) throw new Error('Could not read the selected Azure work items.');
+    const received = new Set<string>();
     for (const row of result.data.value) {
+      if (!row) continue;
       const id = String(row.id);
       if (!ids.includes(id) || items.has(id)) throw new Error('Unexpected Azure work item identity.');
-      if (row.fields['System.TeamProject'] !== project.data.name || row.fields['System.AreaPath'] !== request.area) continue;
+      received.add(id);
+      if (row.fields['System.TeamProject'] !== project.data.name || row.fields['System.AreaPath'] !== request.area) {
+        leftOut.push({ reason: 'outside-scope', id });
+        continue;
+      }
       if (expectedActor !== undefined) {
         const editor = z.object({ id: projectGuid }).safeParse(row.fields['System.ChangedBy']);
         if (!editor.success || editor.data.id !== expectedActor) continue;
@@ -79,7 +130,10 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
       const type = row.fields['System.WorkItemType'];
       const kind = type === 'Task' ? 'task' :
         type === 'User Story' || type === 'Product Backlog Item' || type === 'Requirement' ? 'requirement' : undefined;
-      if (!kind) continue;
+      if (!kind) {
+        leftOut.push({ reason: 'type-not-mapped', id, type: itemType(type) });
+        continue;
+      }
       const fields = [
         field('title', row.fields['System.Title'], revision, 'text'),
         field('state', row.fields['System.State'], revision, 'text'),
@@ -87,19 +141,14 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
       const markdown = String(row.multilineFieldsFormat?.[azureDescription]).toLowerCase() === 'markdown';
       fields.push(field(DESCRIPTION, await valueOf(row.fields, azureDescription), revision, markdown ? 'markdown' : 'html'));
       if (kind === 'requirement') fields.push(field(azureCriteria, await valueOf(row.fields, azureCriteria), revision, 'html'));
-      const dependencies = new Set<string>();
-      let linksKnown = true;
-      for (const link of row.relations ?? []) {
-        if (link.rel === 'System.LinkTypes.Hierarchy-Reverse') linksKnown = false;
-        if (link.rel !== 'System.LinkTypes.Dependency-Reverse') continue;
-        const target = /\/_apis\/wit\/workItems\/([1-9][0-9]*)$/i.exec(link.url)?.[1];
-        if (!target) { linksKnown = false; continue; }
-        dependencies.add(target);
-      }
-      items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, linksKnown), dependencies: [...dependencies] });
+      const { dependencies, dependenciesKnown, parent, links } = azureRelations(row.relations ?? []);
+      items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, dependenciesKnown && parent.coverage !== 'unknown'),
+        dependencies, type: { name: String(type) }, parent, links, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
     }
+    // Not returned: deleted or not visible to this account, and Azure does not say which.
+    leftOut.push(...ids.filter(id => !received.has(id)).map(id => ({ reason: 'not-received' as const, id })));
   }
-  return { projectId: project.data.id, items };
+  return { projectId: project.data.id, items, leftOut };
 }
 
 /** Azure DevOps answers a caller it does not know with one of these accounts: a public organization names the second. */
@@ -159,12 +208,12 @@ export async function azureItems(get: ProviderRequest, tenant: string, project: 
       ' ORDER BY [System.Id]' }));
   const ids = found.workItems.slice(0, listLimit).map(item => item.id);
   if (!ids.length) return list([]);
-  const rows = z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) })).max(listLimit) })
+  const rows = z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) }).nullable()).max(listLimit) })
     .parse(await get(base + 'workitemsbatch?api-version=7.1',
       { ids, fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' }));
   const text = (value: unknown) => typeof value === 'string' ? value : '';
   // An item the provider leaves out of the batch is not offered, and the list says it is incomplete.
-  const readable = rows.value.filter(row => ids.includes(row.id));
+  const readable = rows.value.filter(row => row !== null).filter(row => ids.includes(row.id));
   return list(readable.map(row => ({
     id: String(row.id), name: text(row.fields['System.Title']) || String(row.id),
     detail: ['#' + row.id, text(row.fields['System.WorkItemType']), text(row.fields['System.State'])].filter(Boolean).join(' · '),

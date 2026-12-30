@@ -90,7 +90,7 @@ Con `--base-snapshot`, la comparación informa además de los cambios de padre y
 
 ### Versiones 1.0 y 1.1 del contrato
 
-Un snapshot y un perfil son de la versión 1.0 o 1.1. Se leen las dos, y un archivo 1.0 da la misma salida que antes. Los lectores en vivo siguen escribiendo 1.0. SpecTorque 0.6.x rechaza un archivo 1.1.
+Un snapshot y un perfil son de la versión 1.0 o 1.1. Se leen las dos, y un archivo 1.0 da la misma salida que antes. Los lectores en vivo escriben 1.1; lo que registra cada uno está en [las notas de proveedores](lifecycle-provider-feasibility.md#what-a-live-capture-records) (en inglés). SpecTorque 0.6.x rechaza un archivo 1.1.
 
 Un snapshot 1.1 registra más datos y dice cuándo no los conoce:
 

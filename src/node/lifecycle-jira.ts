@@ -4,9 +4,9 @@ import { z } from 'zod';
 import type { LifecycleItemV1, SourceEvidenceV1 } from '../core/lifecycle.js';
 import {
   LifecycleWaitError,
-  DESCRIPTION, field, fieldsObject, itemCoverage, label, list, listLimit, numericId, projectGuid,
-  type Account, type CommonRead, type Discovery, type ProviderFieldUpdate, type ProviderRequest, type ProviderUpdates,
-  type UpdateSession,
+  DESCRIPTION, field, fieldsObject, itemCoverage, itemType, label, linkList, list, listLimit, numericId, projectGuid, unknownLinks,
+  type Account, type CommonRead, type Discovery, type LeftOut, type LifecycleLink, type ProviderFieldUpdate, type ProviderRequest,
+  type ProviderUpdates, type UpdateSession,
 } from '../core/lifecycle-provider.js';
 import { boundedJson } from './http.js';
 import { send, transport } from './lifecycle-transport.js';
@@ -14,10 +14,36 @@ import { send, transport } from './lifecycle-transport.js';
 const jiraIssue = z.object({ id: numericId, key: z.string(), fields: fieldsObject });
 const linkedIssue = z.object({ id: numericId });
 const jiraLinks = z.array(z.object({
-  type: z.object({ name: z.string() }),
+  type: z.object({ name: z.string(), inward: z.string().optional().catch(undefined), outward: z.string().optional().catch(undefined) }),
   inwardIssue: linkedIssue.optional(),
   outwardIssue: linkedIssue.optional(),
 }));
+
+/** The link types of a Jira site that have a kind of their own. A site can rename them or add others. */
+const jiraLinkKinds = new Map<string, LifecycleLink['kind']>([['Blocks', 'blocks'], ['Relates', 'related'], ['Duplicate', 'duplicate']]);
+/** Jira puts every status in one of these categories, whatever the status is called. */
+const jiraStateCategories = new Map<string, NonNullable<LifecycleItemV1['stateCategory']>>([
+  ['new', 'open'], ['indeterminate', 'in-progress'], ['done', 'closed'],
+]);
+
+/** Issue links, apart from the ones that "depend on". Subtasks and development links are not asked for, so never whole. */
+function jiraItemLinks(links: z.infer<typeof jiraLinks>) {
+  const result = linkList();
+  for (const { type, inwardIssue, outwardIssue } of links) {
+    // An inward "Blocks" link says that this issue depends on the other one, which `dependencies` records.
+    if (inwardIssue && type.name === 'Blocks') continue;
+    const target = outwardIssue ?? inwardIssue;
+    if (target) result.add(jiraLinkKinds.get(type.name) ?? 'other', (outwardIssue ? type.outward : type.inward) ?? type.name, target.id);
+  }
+  return result.result(false);
+}
+
+/** Jira leaves `parent` out of an issue that has none. A subtask always has one, so without it that is unknown. */
+function jiraParent(value: unknown, subtask: boolean): NonNullable<LifecycleItemV1['parent']> {
+  if (value === undefined || value === null) return { coverage: subtask ? 'unknown' : 'absent' };
+  const parent = linkedIssue.safeParse(value);
+  return parent.success ? { coverage: 'observed', id: parent.data.id } : { coverage: 'unknown' };
+}
 
 // `apiBase` is set only by the local session after it verified the Atlassian gateway for a scoped token.
 export type JiraReadRequest = CommonRead & { provider: 'jira-cloud'; criteriaField: string; apiBase?: string };
@@ -59,24 +85,33 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
   if (!project.success) throw new Error('Could not resolve the selected Jira project.');
   const fields = ['project', 'summary', 'status', 'issuetype', 'updated', 'parent', 'issuelinks', 'description', request.criteriaField];
   const items = new Map<string, LifecycleItemV1>();
+  const leftOut: LeftOut[] = [];
   for (const requested of request.ids) {
-    const raw = await get(base + '/issue/' + encodeURIComponent(requested) + '?fields=' + fields.join(','));
-    if (raw === undefined) continue;
+    // Jira would otherwise answer without a field that it failed to load, and a missing `parent` or `issuetype` would be
+    // read as the issue having none. With `failFast` the request fails instead.
+    const raw = await get(base + '/issue/' + encodeURIComponent(requested) + '?fields=' + fields.join(',') + '&failFast=true');
+    // A 404 is an issue that was deleted or that this account cannot see, and Jira does not say which.
+    if (raw === undefined) { leftOut.push({ reason: 'not-received', id: requested }); continue; }
     const row = jiraIssue.safeParse(raw);
     if (!row.success) throw new Error('Invalid Jira issue response.');
     const { id, key, fields: values } = row.data;
     const projectRef = linkedIssue.safeParse(values.project);
-    if (!projectRef.success || projectRef.data.id !== project.data.id) continue;
+    if (!projectRef.success || projectRef.data.id !== project.data.id) { leftOut.push({ reason: 'outside-scope', id: requested }); continue; }
     if ((numericId.safeParse(requested).success ? id : key) !== requested || items.has(id)) {
       throw new Error('Unexpected Jira issue identity. Read renamed issues by stable ID.');
     }
     const updated = z.string().min(1).max(64).safeParse(values.updated);
     if (!updated.success) throw new Error('Missing Jira update timestamp.');
-    const issueType = z.object({ subtask: z.boolean(), name: z.string().min(1) }).safeParse(values.issuetype);
-    if (!issueType.success) continue;
-    const kind = jiraKind(issueType.data);
-    if (!kind) continue;
-    const status = z.object({ name: z.string() }).safeParse(values.status);
+    const issueType = z.object({ subtask: z.boolean(), name: z.string().min(1), id: z.string().optional().catch(undefined) })
+      .safeParse(values.issuetype);
+    const kind = issueType.success ? jiraKind(issueType.data) : undefined;
+    const type = issueType.success ? itemType(issueType.data.name, issueType.data.id) : undefined;
+    if (!issueType.success || !kind) {
+      leftOut.push({ reason: 'type-not-mapped', id: requested, ...(type ? { type } : {}) });
+      continue;
+    }
+    const status = z.object({ name: z.string(), statusCategory: z.object({ key: z.string() }).optional().catch(undefined) })
+      .safeParse(values.status);
     const observed = [
       field('title', values.summary, updated.data, 'text'),
       field('state', status.success ? status.data.name : undefined, updated.data, 'text'),
@@ -107,12 +142,15 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
     for (const link of links.success ? links.data : []) {
       if (link.type.name === 'Blocks' && link.inwardIssue) dependencies.add(link.inwardIssue.id);
     }
-    const linksKnown = links.success && !issueType.data.subtask && values.parent == null
-      && links.data.every(link => Boolean(link.inwardIssue || link.outwardIssue));
-    items.set(id, { id, key, kind, fields: observed, coverage: itemCoverage(observed, linksKnown),
-      dependencies: [...dependencies] });
+    const dependenciesKnown = links.success && links.data.every(link => Boolean(link.inwardIssue || link.outwardIssue));
+    const parent = jiraParent(values.parent, issueType.data.subtask);
+    items.set(id, { id, key, kind, fields: observed, coverage: itemCoverage(observed, dependenciesKnown && parent.coverage !== 'unknown'),
+      dependencies: [...dependencies], type: type ?? { name: 'REDACTED' }, parent,
+      links: links.success ? jiraItemLinks(links.data) : unknownLinks(),
+      stateCategory: jiraStateCategories.get(status.success ? status.data.statusCategory?.key ?? '' : '') ?? 'unknown',
+      milestones: { coverage: 'unknown' } });
   }
-  return { projectId: project.data.id, items };
+  return { projectId: project.data.id, items, leftOut };
 }
 
 /** The account that the writes are made as. */

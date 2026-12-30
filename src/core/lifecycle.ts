@@ -313,6 +313,8 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
   for (const entry of view.items) {
     lines.push(`- ${snapshotJson(entry.id)} ${t(language, coverageKeys[entry.coverage])}`);
     if (!('fields' in entry)) continue;
+    const parent = parentOf(entry);
+    if (parent.coverage === 'observed') lines.push(`  ${t(language, 'lifecycle.reading.partOf')} ${snapshotJson(parent.id)}`);
     for (const target of entry.dependencies) lines.push(t(language, 'lifecycle.dependency', { id: snapshotJson(target) }));
     for (const field of entry.fields) {
       if (dependenciesUnread(field)) { lines.push('  - ' + t(language, 'lifecycle.dependencies-unread')); continue; }

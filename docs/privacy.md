@@ -13,7 +13,8 @@ The standalone Workbench server can connect to Azure Boards, Jira Cloud or perso
 The explicit `lifecycle-read` CLI command reads selected work items or issues from
 `dev.azure.com` or the selected `<tenant>.atlassian.net` site. It uses the local
 credential environment and rejects HTTP redirects. The snapshot is written to
-standard output and can contain private text. This command makes no provider
+standard output and can contain private text. A capture also holds the identifiers of parent and linked items, and the
+addresses of linked branches, commits, pull requests and hyperlinks. This command makes no provider
 edits and is unavailable through MCP. See the [provider capture instructions](lifecycle-provider-feasibility.md#capture-selected-items-from-the-cli).
 
 Both the CLI and the Workbench observe `Retry-After`. A read that a provider refuses with 429 or 503 is sent again after the wait, three times at most. On a successful answer, the wait delays the next request. A single wait is at most 30 seconds and an operation waits at most 60; beyond that it stops and says so. A write is never sent again.

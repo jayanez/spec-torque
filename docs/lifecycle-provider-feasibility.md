@@ -81,7 +81,25 @@ Credentials and provider URLs are independent of any loaded file.
 
 The capture preserves HTML and ADF and reports incomplete coverage when requested
 records are omitted, excluded by scope or linked to an uncaptured dependency.
-Azure leaves empty fields out of its answer. A missing description, or missing acceptance criteria, are recorded as empty only when the item's type defines that field, which takes one more read per type and field; otherwise they stay unknown. A description is kept as Markdown when the answer of Azure declares that format and as HTML otherwise. Azure documents that flag for writes, not in the answer to a read, so a Markdown description can be recorded as HTML; this is still to be confirmed with a real account. Jira sends an empty description as `null`; one that is left out of the answer stays unknown. Azure uses exact Area Path membership and native predecessor links. Jira uses inward Blocks links. Dependency coverage refers to functional predecessor links among the selected items. These captures do not inventory hierarchy. A parent relationship detected in the requested data leaves coverage partial. Unrecognized or missing work types are omitted from the capture, which leaves it incomplete. Azure source identity uses the tenant organization URL on visualstudio.com. Authenticated REST requests use dev.azure.com with the same tenant.
+Azure leaves empty fields out of its answer. A missing description, or missing acceptance criteria, are recorded as empty only when the item's type defines that field, which takes one more read per type and field; otherwise they stay unknown. A description is kept as Markdown when the answer of Azure declares that format and as HTML otherwise. Azure documents that flag for writes, not in the answer to a read, so a Markdown description can be recorded as HTML; this is still to be confirmed with a real account. Jira sends an empty description as `null`; one that is left out of the answer stays unknown. Azure uses exact Area Path membership and native predecessor links. Jira uses inward Blocks links. Dependency coverage refers to functional predecessor links among the selected items. Azure source identity uses the tenant organization URL on visualstudio.com. Authenticated REST requests use dev.azure.com with the same tenant.
+
+## What a live capture records
+
+A live capture is version 1.1 of the contract. It keeps what the provider already sends for the fields it asks for, and makes no additional request.
+
+| | Azure DevOps | Jira Cloud | GitHub Projects |
+| --- | --- | --- | --- |
+| `type` | work item type name | issue type name and ID | `Issue`, `DraftIssue`, `PullRequest` or `REDACTED` |
+| `parent` | parent relation | `parent` field | the parent Issue, when its card is in the capture; otherwise unknown, or forbidden when GitHub says so |
+| `links` | every relation except attachments, parent and predecessors | issue links; partial, because subtasks and development links are not asked for | unknown |
+| `stateCategory` | unknown | status category | open or closed Issue; otherwise unknown |
+| `milestones` | unknown | unknown | unknown (forbidden for a redacted card) |
+
+`blocks` means that the item blocks its `target`. "Depends on" stays in `dependencies` only. A link without a work item or issue, such as a branch, a commit or a hyperlink, keeps its address as the provider sends it. So do the Azure links to a work item of another organization (`System.LinkTypes.Remote.*`), and a remote predecessor leaves the item partial because `dependencies` cannot name it.
+
+What is missing from an answer is read as none only when the answer is whole. A Jira issue is asked for with `failFast=true`: the [REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-get) states that the whole request then fails if one field fails to load, and otherwise it answers without that field. This rests on the published contract and was not reproduced against a site. A GitHub Issue with a `null` parent in a page that carried errors has an unknown parent, or a forbidden one when a `FORBIDDEN` error names it.
+
+`unread` names what the read did not capture: `type-not-mapped`, `outside-scope` and `limit`, and `not-received` for an item that was asked for and not returned. Azure and Jira do not say whether such an item was deleted or is hidden from the account, so it is never recorded as `forbidden`. A card that GitHub reports as `REDACTED` stays among the items, with unknown coverage and forbidden fields. A capture with something in `unread` is not complete.
 This CLI path covers explicitly selected items. Saved queries, JQL, Wiki, OAuth
 3LO and synchronization have their own acceptance checks.
 

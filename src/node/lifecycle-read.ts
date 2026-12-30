@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { fittingItems, LifecycleSnapshotError, parseSourceSnapshot, snapshotJson, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
 import {
-  numericId, readableProject, webLabel, type ProviderFieldUpdate, type UpdateCapability, type UpdateSession,
+  groupUnread, numericId, readableProject, unreadMilestones, webLabel, type ProviderFieldUpdate, type UpdateCapability, type UpdateSession,
 } from '../core/lifecycle-provider.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import {
@@ -40,26 +40,32 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
     throw new Error('Select a Jira custom field ID.');
   }
   const get = transport(credentials(request, env), paced(fetcher));
-  const { projectId, items } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor) : await readJira(request, get);
+  const { projectId, items, leftOut } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor) : await readJira(request, get);
   const origin = request.provider === 'azure-devops' ? azureOrigin(request.tenant) : jiraOrigin(request.tenant);
+  const all = [...items.values()];
   const snapshot = (entries: LifecycleItemV1[]): SourceSnapshotV1 => {
     const read = new Set(entries.map(entry => entry.id));
-    const complete = entries.length === request.ids.length && entries.every(entry =>
+    // What was read and does not fit is left out by the size limit. An ID that was captured is never named as left out.
+    const unread = groupUnread([...leftOut.filter(row => !items.has(row.id!)),
+      ...all.filter(entry => !read.has(entry.id)).map(entry => ({ reason: 'limit' as const, id: entry.id }))]);
+    const milestones = unreadMilestones();
+    const complete = !unread.length && entries.length === request.ids.length && entries.every(entry =>
       entry.coverage === 'observed' && entry.dependencies.every(id => read.has(id)));
     return {
-      schemaVersion: '1.0', origin: 'export', source: { provider: request.provider, origin, projectId },
+      schemaVersion: '1.1', origin: 'export', source: { provider: request.provider, origin, projectId },
       mode: 'external-only', language: request.language, capturedAt: new Date().toISOString(),
-      revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson(entries)).digest('hex') },
+      revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson({ items: entries, milestones, unread })).digest('hex') },
       scope: request.provider === 'azure-devops' ? request.area : projectId,
       coverage: complete ? 'complete' : entries.length ? 'partial' : 'unknown',
-      items: entries,
+      items: entries, milestones, unread,
     };
   };
-  const all = [...items.values()];
-  const kept = fittingItems(all, snapshot(all));
+  let kept = fittingItems(all, snapshot(all));
   if (kept < all.length) {
     // Without a caller to tell, as in a write, a capture that does not fit is refused instead of cut.
     if (!onLimit) throw new LifecycleSnapshotError('capture-too-large');
+    // Measured again with every item named as cut, so that the names that are added also fit.
+    kept = fittingItems(all, snapshot([]));
     onLimit({ kind: 'size', kept, total: all.length });
   }
   return parseSourceSnapshot(snapshotJson(snapshot(all.slice(0, kept).sort((a, b) => a.id.localeCompare(b.id, 'en')))));

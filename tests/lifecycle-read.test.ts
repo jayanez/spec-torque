@@ -98,7 +98,7 @@ test('Jira keeps ADF and stable IDs, including an issue whose key changed', asyn
   parentOnly = true;
   const withParent = await readStory();
   assert.deepEqual(withParent.items[0].dependencies, ['123']);
-  assert.equal(withParent.items[0].coverage, 'partial');
+  assert.deepEqual([withParent.items[0].parent, withParent.items[0].coverage], [{ coverage: 'observed', id: '456' }, 'observed']);
   unknownType = true;
   const withoutKind = await readStory();
   assert.deepEqual(withoutKind.items, []);

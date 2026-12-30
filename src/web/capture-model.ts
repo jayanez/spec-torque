@@ -72,7 +72,6 @@ export interface CaptureSummary {
 }
 
 export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'items' | 'coverage' | 'unread'>, limits?: CaptureLimits): CaptureSummary {
-  const leftOut = Boolean(unread?.length);
   const filters = Object.fromEntries(FILTERS.map(filter => [filter, items.filter(item => matchesFilter(item, filter)).length])) as Record<Filter, number>;
   const { sizeLimit, cardLimit, requested } = limits ?? {};
   const total = requested ?? sizeLimit?.total ?? cardLimit?.total;
@@ -80,6 +79,8 @@ export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'i
   const overLimit = !sizeLimit && cardLimit ? cardLimit.total - cardLimit.kept : 0;
   const notReturned = requested === undefined ? 0 : Math.max(0, requested - items.length - tooBig);
   const fieldLimited = Boolean(limits?.fieldLimited);
+  // A live read already counts what it left out: as not returned for a selection, and by the limit that cut it.
+  const leftOut = requested === undefined && Boolean(unread?.some(entry => entry.reason !== 'limit' || !(sizeLimit || cardLimit)));
   const extra = items.filter(item => itemReading(item) === 'extra').length;
   const lost = tooBig || overLimit || notReturned || fieldLimited || leftOut || filters.content || filters.hidden || filters.unread;
   return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, blank: blankText(items), filters,

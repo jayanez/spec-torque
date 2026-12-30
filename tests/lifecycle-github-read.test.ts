@@ -50,7 +50,7 @@ for (const language of ['en', 'es'] as const) {
     assert.equal(calls, 3);
     assert.equal(result.coverage, 'partial');
     assert.equal(result.items.length, 4);
-    assert.equal(result.items.find(item => item.id === 'hidden')?.coverage, 'partial');
+    assert.equal(result.items.find(item => item.id === 'hidden')?.coverage, 'unknown');
     assert.equal(result.items.find(item => item.id === 'pr')?.kind, 'task');
     const capture = JSON.stringify(result);
     assert.doesNotMatch(capture, /synthetic-read-token|private upstream detail|Discard/);
@@ -161,15 +161,16 @@ test('dependencies are not named as the cause for a card whose Issue was not rec
     state: 'OPEN', updatedAt: time, parent: null, subIssues: { totalCount: 1 }, issueDependenciesSummary: { totalBlockedBy: 0 } };
   for (const [name, card] of Object.entries({
     'no access': { content: null }, 'unreadable Issue': { content: { __typename: 'Issue', id: 'I_1', title: 'Booking' } },
-    'sub-issues': { content: received },
     // A Project field may have any name: its own prefix keeps it apart.
     'a Project field called dependencies': { content: received, fieldValues: { pageInfo, nodes: [
       { __typename: 'ProjectV2ItemFieldTextValue', text: 'None', field: { id: 'dependencies', name: 'dependencies' } }] } },
   })) {
     const item = await read(card);
-    assert.equal(item.coverage, 'partial', name);
+    assert.equal(item.coverage, name === 'a Project field called dependencies' ? 'observed' : 'partial', name);
     assert.ok(!item.fields.some(field => field.id === 'dependencies'), name);
   }
+  // Sub-issues are links, which have their own coverage: they no longer make the card partial.
+  assert.equal((await read({ content: received })).coverage, 'observed');
 });
 
 test('a Project larger than a snapshot keeps the first cards that fit, in Project order', async () => {
