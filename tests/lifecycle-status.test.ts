@@ -7,7 +7,7 @@ import { parseSourceSnapshot } from '../src/core/lifecycle.js';
 import { lifecycleImpact } from '../src/core/lifecycle-impact.js';
 import { inspectLifecycle, lifecycleInspectionText } from '../src/core/lifecycle-inspection.js';
 import { parseSourceProfile } from '../src/core/lifecycle-profile.js';
-import { lifecycleStatus } from '../src/core/lifecycle-status.js';
+import { lifecycleStatus, lifecycleStatusText } from '../src/core/lifecycle-status.js';
 
 type Raw = Record<string, any>;
 const read = async (file: string): Promise<Raw> => JSON.parse(await readFile('fixtures/lifecycle/' + file, 'utf8'));
@@ -181,4 +181,144 @@ test('both languages read the same report, and --view is a choice of status or r
   assert.deepEqual(json.status.items.map((entry: Raw) => entry.id), ['PVTI_task']);
   assert.ok(!('status' in JSON.parse((await cli('--json')).stdout)));
   await assert.rejects(cli('--view', 'impact'), /--view takes status or roadmap/);
+});
+
+const projectState = (value: string, name = 'Status', id = 'PVTSSF_1') =>
+  field('project-field:' + id, JSON.stringify({ name, value }));
+const closed = { stateCategory: 'closed' };
+const profileFor = (snapshot: ReturnType<typeof parse>, extra: Raw) => parseSourceProfile(JSON.stringify({
+  schemaVersion: '1.1', mode: 'external-only', source: snapshot.source, scope: snapshot.scope, fields: [], bindings: [], ...extra,
+}));
+
+test('a 1.0 GitHub capture reads its state field against the other declarations', async () => {
+  const raw = await read('github-projects-en.json');
+  const card = (id: string, state: string, status: string | undefined, dependencies: string[] = []) => ({
+    id, kind: 'task', coverage: 'observed', dependencies,
+    fields: [field('state', state), ...(status ? [projectState(status)] : [])],
+  });
+  const snapshot = parse({ ...raw, items: [
+    card('early', 'CLOSED', 'In Progress'), card('left', 'OPEN', 'Done'),
+    card('a', 'OPEN', undefined, ['early']), card('b', 'OPEN', undefined, ['left']),
+  ] });
+  const report = lifecycleStatus(snapshot, 'roadmap');
+  assert.deepEqual(entry(report, 'early').issues, ['issue-closed']);
+  assert.deepEqual(entry(report, 'left').issues, ['issue-open']);
+  assert.deepEqual([entry(report, 'a').blockedBy, entry(report, 'a').unknownBlockers], [[], ['early']]);
+  assert.deepEqual([entry(report, 'b').blockedBy, entry(report, 'b').unknownBlockers], [[], ['left']]);
+});
+
+test('a prerequisite that any declaration calls done or closed is never proven unfinished', async () => {
+  const snapshot = await capture([
+    item('source', { stateCategory: 'unknown', fields: [field('state', 'Closed'), projectState('In Progress')] }),
+    item('waits', { dependencies: ['source'] }),
+  ]);
+  const report = lifecycleStatus(snapshot, 'status');
+  assert.deepEqual([entry(report, 'waits').blockedBy, entry(report, 'waits').unknownBlockers], [[], ['source']]);
+});
+
+test('a mapped project field is read by its value, whatever its name', async () => {
+  const snapshot = await capture([item('a', { ...closed, fields: [projectState('In Progress', 'Stage', 'PVTSSF_9')] })]);
+  const profile = profileFor(snapshot, { fields: [{ itemKind: 'task', fieldId: 'project-field:PVTSSF_9', role: 'state' }] });
+  const report = lifecycleStatus(snapshot, 'status', undefined, profile);
+  assert.deepEqual(entry(report, 'a').states.map(state => state.value), ['In Progress']);
+  assert.deepEqual(entry(report, 'a').issues, ['issue-closed']);
+});
+
+test('every node of a cycle is named, also one that joins it late', async () => {
+  const snapshot = await capture([
+    item('a', { dependencies: ['b', 'd'] }), item('b', { dependencies: ['c'] }),
+    item('c', { dependencies: ['a'] }), item('d', { dependencies: ['c'] }), item('e', { dependencies: ['e'] }),
+    item('f', { dependencies: ['a'] }),
+  ]);
+  const report = lifecycleStatus(snapshot, 'status');
+  assert.deepEqual(report.items.filter(entry => entry.issues.includes('requires-cycle')).map(entry => entry.id),
+    ['a', 'b', 'c', 'd', 'e']);
+});
+
+test('--item keeps the dependency level of the whole capture', async () => {
+  const snapshot = await capture([item('a'), item('b', { dependencies: ['a'] }), item('c', { dependencies: ['b'] })]);
+  const report = lifecycleStatus(snapshot, 'roadmap', 'c');
+  assert.deepEqual(report.groups, [['c']]);
+  assert.deepEqual(report.levels, [3]);
+  assert.match(lifecycleStatusText(report, 'en'), /dependency level 3 · "c"/);
+  assert.deepEqual(lifecycleStatus(snapshot, 'roadmap').levels, [1, 2, 3]);
+});
+
+test('a closed item that is inconsistent does not finish what depends on it', async () => {
+  const snapshot = await capture([
+    item('open'),
+    item('early', { ...closed, dependencies: ['open'] }),
+    item('after', { ...closed, dependencies: ['early'] }),
+    item('last', { dependencies: ['after'] }),
+    item('epic', closed), item('child', under('epic')),
+    item('uses-epic', { dependencies: ['epic'] }),
+    item('x', { ...closed, dependencies: ['y'] }), item('y', { ...closed, dependencies: ['x'] }),
+    item('uses-x', { dependencies: ['x'] }),
+  ]);
+  const report = lifecycleStatus(snapshot, 'roadmap');
+  assert.deepEqual(entry(report, 'after').issues, ['inconsistent-dependency']);
+  for (const [id, prerequisite] of [['last', 'after'], ['uses-epic', 'epic'], ['uses-x', 'x']]) {
+    assert.deepEqual([entry(report, id).blockedBy, entry(report, id).unknownBlockers], [[], [prerequisite]], id);
+  }
+  assert.deepEqual(report.groups, [['child', 'open']]);
+});
+
+test('a cancelled item never satisfies what depends on it', async () => {
+  const snapshot = await capture([
+    item('dropped', { ...closed, fields: [projectState('Cancelled')] }),
+    item('parked', { fields: [projectState('Cancelled')] }),
+    item('a', { dependencies: ['dropped'] }), item('b', { dependencies: ['parked'] }),
+  ]);
+  const report = lifecycleStatus(snapshot, 'roadmap');
+  assert.deepEqual(entry(report, 'a').unknownBlockers, ['dropped']);
+  assert.deepEqual([entry(report, 'b').blockedBy, entry(report, 'b').unknownBlockers], [[], ['parked']]);
+  assert.deepEqual(report.groups, []);
+});
+
+test('the Todo of a GitHub Project is open work in a capture', async () => {
+  const snapshot = await capture([
+    item('closed-early', { ...closed, fields: [projectState('Todo')] }),
+    item('todo', { stateCategory: 'unknown', fields: [projectState('Todo')] }),
+    item('waits', { dependencies: ['todo'] }),
+  ]);
+  const report = lifecycleStatus(snapshot, 'status');
+  assert.deepEqual(entry(report, 'closed-early').issues, ['issue-closed']);
+  assert.deepEqual(entry(report, 'waits').blockedBy, ['todo']);
+});
+
+test('what is declared done is not ordered as pending work', async () => {
+  const snapshot = await capture([
+    item('done', { stateCategory: 'unknown', fields: [projectState('Done')] }),
+    item('native', { stateCategory: 'unknown', fields: [field('state', 'CLOSED')] }),
+    item('pending'),
+  ]);
+  assert.deepEqual(lifecycleStatus(snapshot, 'roadmap').groups, [['pending']]);
+});
+
+test('a cited milestone that is not captured, an item read in part and an unread one are said', async () => {
+  const snapshot = await capture([
+    item('epic', { kind: 'specification' }),
+    item('a', { ...under('epic'), ...closed, coverage: 'partial', milestones: { coverage: 'observed', ids: ['MI_gone'] } }),
+    item('b', { ...under('epic'), ...closed, coverage: 'unknown' }),
+  ]);
+  const report = lifecycleStatus(snapshot, 'roadmap');
+  assert.deepEqual(report.unseen, [{ from: 'a', relation: 'milestone', target: 'MI_gone' }]);
+  assert.deepEqual(entry(report, 'epic').progress, { closed: 1, total: 2, unknown: 1, removed: 0, atLeast: true });
+  const text = lifecycleStatusText(report, 'en');
+  assert.match(text, /Not in this capture: "MI_gone" \(milestone of "a"\)/);
+  assert.match(text, /- "a"[^\n]*\n  Coverage: partial/);
+  assert.match(text, /- "b"[^\n]*\n  Coverage: unknown/);
+  assert.doesNotMatch(text, /- "epic"[^\n]*\n  Coverage/);
+  assert.match(lifecycleStatusText(report, 'es'), /Cobertura: parcial/);
+});
+
+test('a blocking link added or removed reaches the item that it blocks', async () => {
+  const blocks = { coverage: 'observed', entries: [{ kind: 'blocks', name: 'blocks', target: 'target' }] };
+  const before = [item('source'), item('target'), item('after', { dependencies: ['target'] })];
+  const after = [item('source', { links: blocks }), ...before.slice(1)];
+  for (const [current, base, revision] of [[after, before, 'added'], [before, after, 'removed']] as const) {
+    const impact = lifecycleImpact(await capture(current), await capture(base));
+    assert.deepEqual(impact.affected.map(entry => [entry.itemId, entry.via, entry.evidence.through]),
+      [['target', 'source', 'blocks'], ['after', 'target', undefined]], revision);
+  }
 });

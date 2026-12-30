@@ -144,6 +144,20 @@ export function lifecycleImpact(current: SourceSnapshotV1, base: SourceSnapshotV
   const affected: LifecycleImpactV1['affected'] = [];
   const visited = new Set(changed);
   const queue = [...changed].map(id => ({ id, origin: id }));
+  // A blocking link that is added or removed changes the prerequisites of the item that it blocks.
+  for (const { itemId, added, removed } of linkChanges) {
+    for (const [links, snapshot, side] of [[added, current, items], [removed, base, oldItems]] as const) {
+      for (const link of links) {
+        const target = items.get(link.target);
+        if (link.kind !== 'blocks' || !target || target.coverage === 'unknown' || visited.has(target.id)) continue;
+        visited.add(target.id);
+        const index = side.get(itemId)!.links!.entries.indexOf(link);
+        affected.push({ itemId: target.id, via: itemId, origin: itemId,
+          evidence: { itemId, index, revision: snapshot.revision, through: 'blocks' } });
+        queue.push({ id: target.id, origin: itemId });
+      }
+    }
+  }
   for (const { id, origin } of queue) {
     for (const edge of reverse.get(id) ?? []) {
       if (visited.has(edge.from)) continue;

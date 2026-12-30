@@ -249,6 +249,7 @@
       "linksPartial": "Some links were not read.",
       "linksUnknown": "Its links are unknown.",
       "parentCycle": "parent cycle",
+      "coverage": "Coverage: {{coverage}}",
       "unseen": "Not in this capture: {{target}} ({{relation}} of {{from}})",
       "milestone": "Milestone {{name}}",
       "start": "start {{date}}",
@@ -272,7 +273,8 @@
         "child": "child",
         "blocks": "blocked item",
         "related": "related item",
-        "duplicate": "duplicate"
+        "duplicate": "duplicate",
+        "milestone": "milestone"
       }
     },
     "reading": {

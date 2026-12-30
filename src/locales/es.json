@@ -249,6 +249,7 @@
       "linksPartial": "No se leyeron algunos enlaces.",
       "linksUnknown": "Sus enlaces son desconocidos.",
       "parentCycle": "ciclo de padres",
+      "coverage": "Cobertura: {{coverage}}",
       "unseen": "No está en esta captura: {{target}} ({{relation}} de {{from}})",
       "milestone": "Hito {{name}}",
       "start": "inicio {{date}}",
@@ -272,7 +273,8 @@
         "child": "hijo",
         "blocks": "elemento bloqueado",
         "related": "elemento relacionado",
-        "duplicate": "duplicado"
+        "duplicate": "duplicado",
+        "milestone": "hito"
       }
     },
     "reading": {

@@ -77,16 +77,16 @@ Añade `--view status` o `--view roadmap` para informar sobre una captura. No us
 spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-es-1.1.json --view roadmap --language es
 ```
 
-- Cada elemento muestra el estado que declaran el proveedor y los campos asignados como `state`. Una issue de GitHub cerrada cuyo `Status` del Project dice otra cosa, o al revés, se señala y cuenta como desconocida.
+- Cada elemento muestra el estado que declaran el proveedor y los campos asignados como `state`. Una issue de GitHub cerrada cuyo `Status` del Project dice otra cosa, o al revés, se señala y cuenta como desconocida. Sin categoría de estado, el campo de estado del proveedor es una declaración más, y también se comparan `OPEN` y `CLOSED` de GitHub. En una captura, `Todo` cuenta como trabajo abierto. Un elemento que no se leyó entero lo dice.
 - El avance da los cerrados y el total, con los desconocidos aparte y los retirados fuera del total. Lo que la captura no leyó cuenta como desconocido; sin un número, el total es un mínimo.
-- Un requisito previo bloquea solo si la captura prueba que está sin terminar. El que falta en la captura, o tiene estado desconocido, se lista aparte.
+- Un requisito previo bloquea solo si la captura prueba que está sin terminar. El que falta en la captura, o tiene estado desconocido, se lista aparte. También el cancelado o declarado hecho o cerrado sin prueba, y el elemento cerrado con un requisito sin terminar, tareas abiertas o un ciclo, que además retiene a los cerrados que lo requieren.
 - La revisión y el siguiente paso usan las palabras del informe `status` de planificación. Los ciclos de padres o de dependencias se nombran.
 - Los enlaces a commits, pull requests o pruebas se citan tal como constan. No verifican la implementación.
-- `roadmap` añade los niveles de dependencia y agrupa los hitos capturados. El `milestone` del perfil deja solo ese objeto del proveedor.
+- `roadmap` añade los niveles de dependencia, sin los elementos declarados hechos o cerrados; `--item` conserva el nivel de la captura completa. Un hito que cita un elemento y la captura no tiene se lista como no capturado. También agrupa los hitos capturados. El `milestone` del perfil deja solo ese objeto del proveedor.
 
 Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo todavía escriben 1.0.
 
-Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1, y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias.
+Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1, y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias. Un enlace de bloqueo añadido o quitado alcanza al elemento que bloquea.
 
 ### Versiones 1.0 y 1.1 del contrato
 

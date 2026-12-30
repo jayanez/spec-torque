@@ -108,16 +108,16 @@ Add `--view status` or `--view roadmap` to report on one capture. No credential 
 spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-en-1.1.json --view roadmap
 ```
 
-- Each item shows the state that the provider and the mapped `state` fields declare. A GitHub Issue that is closed while its Project `Status` says otherwise, or the reverse, is reported and counts as unknown.
+- Each item shows the state that the provider and the mapped `state` fields declare. A GitHub Issue that is closed while its Project `Status` says otherwise, or the reverse, is reported and counts as unknown. Without a state category the provider's state field is one more declaration, and GitHub's `OPEN` and `CLOSED` are compared too. In a capture, `Todo` counts as open work. An item that was not read in full says so.
 - Progress gives closed items and the total, with unknown items apart and removed items outside the total. What the capture did not read counts as unknown; without a number for it, the total is a lower bound.
-- A prerequisite blocks only when the capture proves it unfinished. A prerequisite that is missing from the capture, or whose state is unknown, is listed apart.
+- A prerequisite blocks only when the capture proves it unfinished. A prerequisite that is missing from the capture, or whose state is unknown, is listed apart. So is one that is cancelled or declared done or closed without proof, and a closed item with an unfinished prerequisite, open tasks or a cycle, which also holds back the closed items that require it.
 - Review and next step use the words of the planning `status` report. Cycles of parents or of dependencies are named.
 - Links to commits, pull requests or tests are cited as recorded. They do not verify implementation.
-- `roadmap` adds the dependency levels and groups the captured milestones. A profile `milestone` keeps only that provider object.
+- `roadmap` adds the dependency levels, without the items declared done or closed; `--item` keeps the level of the whole capture. A milestone that an item cites and the capture lacks is listed as not captured. It also groups the captured milestones. A profile `milestone` keeps only that provider object.
 
 A 1.0 capture records no state category, type or links, so its items are reported as unknown. The live readers still write 1.0.
 
-With `--base-snapshot`, the comparison also reports changes of parent and of links between two 1.1 captures, and potential impact follows parents, child links and blocking links besides dependencies.
+With `--base-snapshot`, the comparison also reports changes of parent and of links between two 1.1 captures, and potential impact follows parents, child links and blocking links besides dependencies. A blocking link that is added or removed reaches the item that it blocks.
 
 ### Review wording in selected fields
 

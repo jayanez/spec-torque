@@ -48,7 +48,8 @@ const parent = z.discriminatedUnion('coverage', [
   z.strictObject({ coverage: z.literal('observed'), id: sourceIdentifier }),
   z.strictObject({ coverage: z.enum(['absent', 'unknown', 'forbidden']) }),
 ]);
-/** A provider link other than "depends on", which only `dependencies` records. */
+/** A provider link other than "depends on", which only `dependencies` records. `child`: `target` is a child of this
+ *  item. `blocks`: this item blocks `target`, so `target` depends on it. */
 const link = z.strictObject({
   kind: z.enum(['child', 'blocks', 'related', 'duplicate', 'branch', 'commit', 'pull-request', 'test', 'other']),
   name: sourceIdentifier,
