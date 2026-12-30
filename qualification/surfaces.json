@@ -4,7 +4,7 @@
     {
       "id": "engine",
       "title": "Shared engine, CLI and MCP server",
-      "paths": ["src/core/**", "src/node/**", "src/locales/**", "src/cli.ts", "src/mcp.ts", "src/core.ts", "src/integration.ts", "src/version.ts", "src/tool-schemas.ts", "package.json", "package-lock.json"],
+      "paths": ["src/core/**", "src/node/**", "src/locales/**", "src/cli.ts", "src/mcp.ts", "src/core.ts", "src/integration.ts", "src/version.ts", "src/tool-schemas.ts", "src/tool-server.ts", "package.json", "package-lock.json"],
       "workflows": ["qualify-mcp-routes.yml", "qualify-claude.yml", "qualify-opencode.yml", "qualify-pi.yml", "qualify-vscode.yml", "qualify-windows.yml"],
       "interactive": []
     },
@@ -80,7 +80,7 @@
     {
       "id": "hosted-mcp",
       "title": "Hosted remote MCP server (Cloudflare Worker), gated by the candidate build's npm run check",
-      "paths": ["src/remote/**", "src/tool-schemas.ts", "integrations/remote/**", "scripts/build-remote.mjs", ".github/workflows/deploy-remote-mcp.yml"],
+      "paths": ["src/remote/**", "src/tool-schemas.ts", "src/tool-server.ts", "integrations/remote/**", "scripts/build-remote.mjs", ".github/workflows/deploy-remote-mcp.yml"],
       "workflows": [],
       "interactive": []
     },
