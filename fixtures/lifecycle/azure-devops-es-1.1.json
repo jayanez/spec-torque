@@ -1,0 +1,289 @@
+{
+  "schemaVersion": "1.1",
+  "origin": "synthetic",
+  "mode": "external-only",
+  "language": "es",
+  "source": {
+    "provider": "azure-devops",
+    "origin": "https://dev.azure.com",
+    "projectId": "fixture-boards"
+  },
+  "capturedAt": "2026-12-17T10:00:00Z",
+  "revision": {
+    "kind": "provider",
+    "value": "fixture-3"
+  },
+  "scope": "booking-and-billing",
+  "coverage": "partial",
+  "items": [
+    {
+      "id": "42",
+      "kind": "requirement",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "Reserva",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
+          "coverage": "observed",
+          "evidence": {
+            "format": "html",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "<ul>\n<li>RF-001: El sistema DEBE mantener una reserva durante 60 minutos.</li>\n<li>El sistema NO DEBE cobrar una reserva caducada.</li>\n</ul>",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "state",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "Closed",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [
+        "43",
+        "93"
+      ],
+      "key": "42",
+      "type": {
+        "name": "User Story"
+      },
+      "parent": {
+        "coverage": "observed",
+        "id": "wiki-15"
+      },
+      "links": {
+        "coverage": "observed",
+        "entries": [
+          {
+            "kind": "child",
+            "name": "System.LinkTypes.Hierarchy-Forward",
+            "target": "52"
+          },
+          {
+            "kind": "pull-request",
+            "name": "Pull Request",
+            "target": "vstfs:///Git/PullRequestId/fixture%2Ffixture%2F1"
+          }
+        ]
+      },
+      "stateCategory": "unknown",
+      "milestones": {
+        "coverage": "observed",
+        "ids": [
+          "iteration-1"
+        ]
+      }
+    },
+    {
+      "id": "43",
+      "kind": "requirement",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "Reserva",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
+          "coverage": "observed",
+          "evidence": {
+            "format": "html",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "<ul>\n<li>El servicio de facturación DEBE conciliar los pagos pendientes.</li>\n</ul>",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [],
+      "key": "43",
+      "type": {
+        "name": "User Story"
+      },
+      "parent": {
+        "coverage": "observed",
+        "id": "wiki-15"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "unknown",
+      "milestones": {
+        "coverage": "unknown"
+      }
+    },
+    {
+      "id": "52",
+      "kind": "task",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "Confirmar que la factura de una reserva caducada queda excluida.",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "state",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "Active",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [
+        "42"
+      ],
+      "type": {
+        "name": "Task"
+      },
+      "parent": {
+        "coverage": "observed",
+        "id": "42"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "unknown",
+      "milestones": {
+        "coverage": "unknown"
+      }
+    },
+    {
+      "id": "93",
+      "kind": "requirement",
+      "coverage": "unknown",
+      "fields": [
+        {
+          "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
+          "coverage": "unknown"
+        }
+      ],
+      "dependencies": [],
+      "type": {
+        "name": "User Story"
+      },
+      "parent": {
+        "coverage": "unknown"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "unknown",
+      "milestones": {
+        "coverage": "unknown"
+      }
+    },
+    {
+      "id": "wiki-15",
+      "kind": "specification",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "design",
+          "coverage": "observed",
+          "evidence": {
+            "format": "markdown",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "El servicio de reservas emite un evento de caducidad que consume facturación.",
+            "firstLine": 3
+          }
+        }
+      ],
+      "dependencies": [],
+      "type": {
+        "name": "Feature"
+      },
+      "parent": {
+        "coverage": "absent"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "unknown",
+      "milestones": {
+        "coverage": "unknown"
+      }
+    }
+  ],
+  "milestones": [
+    {
+      "id": "iteration-1",
+      "object": "iteration",
+      "name": "Iteración 1",
+      "start": {
+        "coverage": "observed",
+        "value": "2026-12-01T00:00:00Z"
+      },
+      "due": {
+        "coverage": "observed",
+        "value": "2026-12-15T00:00:00Z"
+      },
+      "state": {
+        "coverage": "absent"
+      }
+    }
+  ],
+  "unread": [
+    {
+      "reason": "not-received",
+      "count": 1,
+      "itemIds": [
+        "99"
+      ]
+    }
+  ]
+}

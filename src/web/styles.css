@@ -236,7 +236,7 @@
 .provenance dd small { display: block; font-size: .75rem; font-weight: 400; color: var(--muted); margin-block-start: .15rem }
 .coverage { display: inline-block; font-size: .7rem; font-weight: 650; padding: .1rem .45rem; border-radius: 999px; border: 1px solid #c4d1d9; background: #f1f5f7; color: #3d5866; white-space: nowrap }
 .coverage.complete, .coverage.content, .coverage.observed { border-color: #b9d3c6; background: #e8f4ee; color: #1e5a49 }
-.coverage.incomplete, .coverage.none, .coverage.unknown, .coverage.unsupported { border-color: #e3cb9c; background: #fff4df; color: #7a5210 }
+.coverage.incomplete, .coverage.none, .coverage.unknown, .coverage.unsupported, .coverage.forbidden { border-color: #e3cb9c; background: #fff4df; color: #7a5210 }
 .capture-fields { list-style: none; margin: 0; padding: 0 }
 .capture-item h2 { margin-block-end: .3rem }
 .capture-item h3 { margin: 1.1rem 0 .5rem }

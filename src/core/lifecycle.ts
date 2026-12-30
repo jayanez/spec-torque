@@ -32,34 +32,99 @@ const sourceEvidenceSchema = z.strictObject({
 
 /** A field's original excerpt and the excerpt's first 1-based line in that field. */
 export type SourceEvidenceV1 = z.infer<typeof sourceEvidenceSchema>;
-const observableField = z.discriminatedUnion('coverage', [
-  z.strictObject({ id: sourceIdentifier, coverage: z.literal('observed'), evidence: sourceEvidenceSchema }),
-  z.strictObject({ id: sourceIdentifier, coverage: z.enum(['absent', 'unknown', 'unsupported']) }),
+const observedField = z.strictObject({ id: sourceIdentifier, coverage: z.literal('observed'), evidence: sourceEvidenceSchema });
+const unobservedField = <const T extends readonly string[]>(coverage: T) => z.strictObject({ id: sourceIdentifier, coverage: z.enum(coverage) });
+const fieldV10 = z.discriminatedUnion('coverage', [observedField, unobservedField(['absent', 'unknown', 'unsupported'])]);
+// 1.1: `forbidden` needs an explicit answer from the provider; `not-applicable`, a type that does not have the field.
+const fieldV11 = z.discriminatedUnion('coverage', [
+  observedField, unobservedField(['absent', 'unknown', 'unsupported', 'forbidden', 'not-applicable']),
 ]);
 
-const item = z.strictObject({
+/** A work item type as the provider calls it. `id` tells apart two types with the same name. */
+export const itemTypeSchema = z.strictObject({ name: sourceIdentifier, id: sourceIdentifier.optional() });
+const uniqueIds = z.array(sourceIdentifier).max(LIFECYCLE_ITEM_LIMIT).refine(ids => new Set(ids).size === ids.length);
+const parent = z.discriminatedUnion('coverage', [
+  z.strictObject({ coverage: z.literal('observed'), id: sourceIdentifier }),
+  z.strictObject({ coverage: z.enum(['absent', 'unknown', 'forbidden']) }),
+]);
+/** A provider link other than "depends on", which only `dependencies` records. */
+const link = z.strictObject({
+  kind: z.enum(['child', 'blocks', 'related', 'duplicate', 'branch', 'commit', 'pull-request', 'test', 'other']),
+  name: sourceIdentifier,
+  // A link to code or a test is an address, which can be longer than an identifier.
+  target: z.string().min(1).max(2048).refine(value => value === value.trim() && !/[\p{Cc}\p{Cf}]/u.test(value)),
+});
+const links = z.strictObject({ coverage: z.enum(['observed', 'partial', 'unknown']), entries: z.array(link).max(100) })
+  .refine(value => value.coverage !== 'unknown' || !value.entries.length);
+const stateCategory = z.enum(['open', 'in-progress', 'closed', 'removed', 'unknown']);
+const itemMilestones = z.discriminatedUnion('coverage', [
+  z.strictObject({ coverage: z.literal('observed'), ids: uniqueIds }),
+  z.strictObject({ coverage: z.enum(['unknown', 'forbidden']) }),
+]);
+/** The closed list of provider objects that can be a milestone. */
+export const milestoneObject = z.enum(['iteration', 'version', 'sprint', 'milestone', 'project-iteration', 'epic', 'feature', 'parent-issue']);
+const milestoneValue = z.discriminatedUnion('coverage', [
+  z.strictObject({ coverage: z.literal('observed'), value: sourceIdentifier }),
+  z.strictObject({ coverage: z.enum(['absent', 'unknown']) }),
+]);
+const milestone = z.strictObject({
+  id: sourceIdentifier, object: milestoneObject, name: sourceIdentifier,
+  start: milestoneValue, due: milestoneValue, state: milestoneValue,
+});
+/** What a read left out, and why. `count` can exceed the identifiers: some items are only counted. */
+const unreadEntry = z.strictObject({
+  reason: z.enum(['type-not-mapped', 'outside-scope', 'not-received', 'forbidden', 'limit']),
+  type: itemTypeSchema.optional(),
+  count: z.number().int().positive(),
+  itemIds: uniqueIds,
+}).refine(value => value.itemIds.length <= value.count);
+
+// The order of these members is the order of the parsed output: 1.1 only appends.
+const itemShape = {
   id: sourceIdentifier,
   key: sourceIdentifier.optional(),
   kind: z.enum(['specification', 'requirement', 'decision', 'task']),
   coverage: z.enum(['observed', 'partial', 'unknown']),
-  fields: z.array(observableField).max(100),
+  fields: z.array(fieldV10).max(100),
   dependencies: z.array(sourceIdentifier).max(100),
-}).refine(value => {
+};
+
+function consistentItem(value: {
+  coverage: string; fields: { id: string; coverage: string }[]; dependencies: string[]; parent?: { coverage: string };
+}) {
   const ids = value.fields.map(field => field.id);
   return new Set(ids).size === ids.length &&
     new Set(value.dependencies).size === value.dependencies.length &&
-    (value.coverage !== 'unknown' || value.fields.every(field => field.coverage === 'unknown')) &&
-    (value.coverage !== 'observed' || value.fields.every(field => field.coverage === 'observed' || field.coverage === 'absent'));
-});
+    (value.coverage !== 'unknown' || value.fields.every(field => field.coverage === 'unknown' || field.coverage === 'forbidden')) &&
+    // Links and milestones carry their own coverage: they never make an item partial.
+    (value.coverage !== 'observed' || (
+      value.fields.every(field => ['observed', 'absent', 'not-applicable'].includes(field.coverage)) &&
+      value.parent?.coverage !== 'unknown' && value.parent?.coverage !== 'forbidden'));
+}
 
-export type LifecycleItemV1 = z.infer<typeof item>;
+const itemV10 = z.strictObject(itemShape).refine(consistentItem);
+const itemV11 = z.strictObject({
+  ...itemShape,
+  fields: z.array(fieldV11).max(100),
+  type: itemTypeSchema,
+  parent,
+  links,
+  stateCategory,
+  milestones: itemMilestones,
+}).refine(consistentItem);
+
+type ItemV11 = z.infer<typeof itemV11>;
+type ItemAdditions = 'type' | 'parent' | 'links' | 'stateCategory' | 'milestones';
+/** An item of either version. The members that 1.1 adds are read with `typeOf`, `parentOf`, `linksOf`,
+ *  `stateCategoryOf` and `milestonesOf`, which answer "unknown" for a 1.0 item. */
+export type LifecycleItemV1 = Omit<ItemV11, ItemAdditions> & Partial<Pick<ItemV11, ItemAdditions>>;
 
 /** Recorded as unknown when an Issue was read and it has dependencies, or their count did not arrive. Not recorded when
  *  the Issue itself was not read. */
 export const DEPENDENCIES_FIELD = 'dependencies';
 export const dependenciesUnread = (field: LifecycleItemV1['fields'][number]) => field.id === DEPENDENCIES_FIELD && field.coverage === 'unknown';
 
-const snapshotSchema = z.strictObject({
+const snapshotShape = {
   schemaVersion: z.literal('1.0'),
   origin: z.enum(['synthetic', 'export']),
   source: sourceIdentitySchema,
@@ -69,17 +134,53 @@ const snapshotSchema = z.strictObject({
   revision,
   scope: sourceIdentifier,
   coverage: z.enum(['complete', 'partial', 'unknown']),
-  items: z.array(item).max(LIFECYCLE_ITEM_LIMIT),
-}).refine(value => {
-  const ids = new Set(value.items.map(entry => entry.id));
-  return ids.size === value.items.length &&
-    (value.coverage !== 'complete' || value.items.every(entry =>
-      entry.coverage === 'observed' && entry.dependencies.every(id => ids.has(id)))) &&
-    (value.coverage !== 'unknown' || value.items.every(entry => entry.coverage === 'unknown'));
-});
+  items: z.array(itemV10).max(LIFECYCLE_ITEM_LIMIT),
+};
 
-/** An imported observation. Parsing supplies neither consent nor proof of a live provider observation. */
-export type SourceSnapshotV1 = z.infer<typeof snapshotSchema>;
+function consistentSnapshot(value: {
+  coverage: string; items: LifecycleItemV1[]; unread?: unknown[]; milestones?: { id: string }[];
+}) {
+  const ids = new Set(value.items.map(entry => entry.id));
+  const milestoneIds = value.milestones?.map(entry => entry.id) ?? [];
+  return ids.size === value.items.length && new Set(milestoneIds).size === milestoneIds.length &&
+    (value.coverage !== 'complete' || (!value.unread?.length && value.items.every(entry =>
+      entry.coverage === 'observed' && entry.dependencies.every(id => ids.has(id))))) &&
+    (value.coverage !== 'unknown' || value.items.every(entry => entry.coverage === 'unknown'));
+}
+
+const snapshotSchema = z.discriminatedUnion('schemaVersion', [
+  z.strictObject(snapshotShape).refine(consistentSnapshot),
+  z.strictObject({
+    ...snapshotShape,
+    schemaVersion: z.literal('1.1'),
+    items: z.array(itemV11).max(LIFECYCLE_ITEM_LIMIT),
+    /** Without it, the milestones of the scope were not read. */
+    milestones: z.array(milestone).max(LIFECYCLE_ITEM_LIMIT).optional(),
+    unread: z.array(unreadEntry).max(LIFECYCLE_ITEM_LIMIT),
+  }).refine(consistentSnapshot),
+]);
+
+/** An imported observation, 1.0 or 1.1. Parsing supplies neither consent nor proof of a live provider observation. */
+export type SourceSnapshotV1 = Omit<z.infer<typeof snapshotSchema>, 'schemaVersion' | 'items' | 'unread' | 'milestones'> & {
+  schemaVersion: '1.0' | '1.1';
+  items: LifecycleItemV1[];
+  milestones?: z.infer<typeof milestone>[];
+  unread?: z.infer<typeof unreadEntry>[];
+};
+
+export const typeOf = (entry: LifecycleItemV1): ItemV11['type'] | undefined => entry.type;
+/** A 1.0 GitHub capture kept the parent as a field of the card. Anything else in 1.0 is unknown. */
+export function parentOf(entry: LifecycleItemV1): ItemV11['parent'] {
+  if (entry.parent) return entry.parent;
+  const recorded = entry.fields.find(field => field.id === 'parent-project-item');
+  return recorded?.coverage === 'observed' ? { coverage: 'observed', id: recorded.evidence.original } : { coverage: 'unknown' };
+}
+export const linksOf = (entry: LifecycleItemV1): ItemV11['links'] => entry.links ?? { coverage: 'unknown', entries: [] };
+export const stateCategoryOf = (entry: LifecycleItemV1): ItemV11['stateCategory'] => entry.stateCategory ?? 'unknown';
+export const milestonesOf = (entry: LifecycleItemV1): ItemV11['milestones'] => entry.milestones ?? { coverage: 'unknown' };
+/** `undefined` when the capture does not record them, which is not the same as none. */
+export const captureMilestonesOf = (snapshot: SourceSnapshotV1) => snapshot.milestones;
+export const unreadOf = (snapshot: SourceSnapshotV1) => snapshot.unread;
 
 type SnapshotErrorCode = 'snapshot-too-large' | 'capture-too-large' | 'snapshot-invalid' | 'snapshot-unreadable' | 'item-unknown';
 const snapshotErrorKeys = {
@@ -162,6 +263,7 @@ const coverageKeys = {
   complete: 'lifecycle.complete', partial: 'lifecycle.partial',
   observed: 'lifecycle.observed', absent: 'lifecycle.absent',
   unknown: 'lifecycle.unknown', unsupported: 'lifecycle.unsupported',
+  forbidden: 'lifecycle.forbidden', 'not-applicable': 'lifecycle.not-applicable',
 } as const;
 
 export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, language: Language, imported = true): string {

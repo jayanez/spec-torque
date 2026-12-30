@@ -20,7 +20,7 @@ export interface CaptureLimits { paginationLimited: boolean; /** The GitHub toke
 export type Reading = 'read' | 'extra' | 'content' | 'hidden' | 'unread';
 
 /** Dependencies are not part of the text of an item: they are named apart. */
-const missing = (field: Field) => !dependenciesUnread(field) && (field.coverage === 'unknown' || field.coverage === 'unsupported');
+const missing = (field: Field) => !dependenciesUnread(field) && (field.coverage === 'unknown' || field.coverage === 'unsupported' || field.coverage === 'forbidden');
 export const missingFields = (item: Item) => item.fields.filter(missing);
 
 export function itemReading(item: Item): Reading {

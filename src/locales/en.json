@@ -212,6 +212,8 @@
     "absent": "absent in snapshot",
     "unknown": "unknown",
     "unsupported": "unsupported",
+    "forbidden": "no permission",
+    "not-applicable": "not part of this type",
     "snapshot-too-large": "The snapshot exceeds 1 MB.",
     "capture-too-large": "The selected items exceed the 1 MB limit of a capture. Pass fewer --ids.",
     "snapshot-invalid": "The file is not a valid Lifecycle snapshot.",
@@ -267,7 +269,9 @@
         "observed": "Read",
         "absent": "Empty",
         "unknown": "Not received",
-        "unsupported": "Not supported"
+        "unsupported": "Not supported",
+        "forbidden": "No permission",
+        "not-applicable": "Not part of this type"
       },
       "status": {
         "complete": "Full read",

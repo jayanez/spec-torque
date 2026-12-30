@@ -65,6 +65,7 @@ export function LifecycleSnapshot({ language, onRead }: { language: Language; on
 const fieldStates = {
   observed: 'lifecycle.reading.field.observed', absent: 'lifecycle.reading.field.absent',
   unknown: 'lifecycle.reading.field.unknown', unsupported: 'lifecycle.reading.field.unsupported',
+  forbidden: 'lifecycle.reading.field.forbidden', 'not-applicable': 'lifecycle.reading.field.not-applicable',
 } as const satisfies Record<Field['coverage'], MessageKey>;
 const statuses = {
   complete: ['lifecycle.reading.status.complete', 'lifecycle.reading.why.complete'],

@@ -38,6 +38,7 @@ function comparison(before?: Field, after?: Field): FieldComparison['state'] | u
     return;
   }
   if (before?.coverage === 'absent' && after?.coverage === 'absent') return;
+  if (before?.coverage === 'not-applicable' && after?.coverage === 'not-applicable') return;
   if ((before?.coverage === 'observed' && after?.coverage === 'absent') ||
       (before?.coverage === 'absent' && after?.coverage === 'observed')) return 'presence-changed';
   return 'unknown';

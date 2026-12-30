@@ -71,6 +71,20 @@ In the Workbench, choose **Inspect a Lifecycle snapshot** under **Sources**, sel
 
 See the [synthetic booking fixtures](../fixtures/lifecycle/README.md) for all three provider formats. See the [provider matrix](lifecycle-provider-feasibility.md) for live operation prerequisites.
 
+### Contract versions 1.0 and 1.1
+
+A snapshot and a profile are version 1.0 or 1.1. Both are read, and a 1.0 file gives the same output as before. The live readers still write 1.0. SpecTorque 0.6.x rejects a 1.1 file.
+
+A 1.1 snapshot records more, and says when it does not know:
+
+- Each item has `type` (the name the provider uses, with its `id` when two types share a name), `parent`, `links`, `stateCategory` and `milestones`. `dependencies` is unchanged and stays the only record of "depends on".
+- The capture has `unread`, the items left out with their reason and count, and may have `milestones`.
+- A field can also be `forbidden`, which needs an explicit answer from the provider, or `not-applicable`, when the type does not have it. A missing item or an omitted value is not proof of either.
+- An item is `observed` when its text fields, parent and dependencies were read. Links and milestones have their own coverage. A capture is `complete` only if, in addition, `unread` is empty.
+- In 1.0 everything above is unknown, except the parent that a GitHub capture recorded as `parent-project-item`. Comparing a 1.0 capture with a 1.1 one reports no change in the new members.
+
+A 1.1 profile can also map provider types to kinds (`types`), record the items chosen as each feature and where its plan is (`features`), and name the milestone object (`milestone`). A plan can be a repository document or an item, also in external-only mode.
+
 ### Check mappings and compare revisions
 
 Pass `--profile <file>` to check a portable source profile against the selected snapshot. A profile identifies exactly one provider, project, scope and storage mode. It maps fields by item type and stable field ID. In hybrid mode technical design and planning default to local authority. Other mapped fields default to the external source. Override authority in the profile when needed. A binding can record former display keys and, in hybrid mode, a relative local path. Lookup uses the stable item ID. Ambiguous associations and omitted rows remain visible. This check parses no credentials, opens no mapped paths and establishes no provider consent.
