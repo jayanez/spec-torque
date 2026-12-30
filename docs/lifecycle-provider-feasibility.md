@@ -56,7 +56,7 @@ real accounts, with its limits, in [compatibility](compatibility.md#060-provider
 |---|---|---|
 | Azure Boards | Read selected work items from a single project and exact Area Path, chosen from lists in the Workbench, using Microsoft Entra or a read PAT | Read live with a PAT in one Agile project. Entra tokens, other processes and restricted Area Paths were not |
 | Jira Cloud | Read selected stories, tasks and subtasks and one criteria field, chosen from lists in the Workbench, with an API token with scopes through `api.atlassian.com` or one without scopes on the site | Read live in team-managed projects with an API token with scopes, through `api.atlassian.com`. A token without scopes, company-managed projects and restricted issues were not. The project style is not checked |
-| Personal GitHub Projects on GitHub.com | Read a selected personal project and visible linked Issues, preserving unknown and partial coverage | Read live with classic tokens, with and without `repo`. Access to private Projects and linked Issues varies by credential; organization Projects are tracked in #281 |
+| Personal GitHub Projects on GitHub.com | Read a selected personal project and visible linked Issues, preserving unknown and partial coverage | Read live with classic tokens, with and without `repo`. Access to private Projects and linked Issues varies by credential; organization Projects are tracked in #475 |
 | Local repository and capture files | Continue using repository specs or import a saved capture | A fixture or imported capture does not establish current provider access |
 
 ## Capture selected items from the CLI
