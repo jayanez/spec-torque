@@ -33,6 +33,7 @@ const errors: Record<string, MessageKey> = {
   'provider-access-denied': 'lifecycle.connection.refused',
   'read-project-missing': 'lifecycle.connection.readProjectMissing',
   'provider-rate-limited': 'lifecycle.connection.rate',
+  'provider-wait-too-long': 'lifecycle.connection.wait',
   'session-expired': 'lifecycle.connection.expired',
   'credential-rejected': 'lifecycle.connection.rejected',
   'scope-changed': 'lifecycle.connection.changed',

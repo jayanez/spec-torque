@@ -108,6 +108,7 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
       },
       verificationHash: operation => operation.target.destination === 'local'
         ? localUpdates.verificationHash(operation) : Promise.resolve(undefined),
+      report: text => { process.stderr.write(text); },
       apply: operation => operation.target.destination === 'local' ? localUpdates.apply(operation) : provider.apply(operation),
       awaitManualAction: async operation => {
         const key = provider.snapshot.items.find(item => item.id === operation.target.itemId)?.key;

@@ -173,6 +173,8 @@ La actualización directa también requiere una respuesta satisfactoria al PATCH
 
 En Azure, la verificación y la recuperación requieren el HTML exacto en la revisión inmediatamente posterior y la cuenta autenticada como autora de la edición. Sin evidencia de autoría el resultado queda sin verificar.
 
+Si Azure acepta la actualización pero pide, con `Retry-After`, una espera mayor de la que admite la verificación, el resultado queda incierto: espera ese tiempo y ejecuta el mismo comando con `--recover`.
+
 Azure valida el parche y condiciona la escritura a la revisión del work item.
 Jira comprueba que el campo sea editable y espera a que el operador haga el cambio
 manual. Después pulsa Enter para pedir la relectura independiente. El recibo solo

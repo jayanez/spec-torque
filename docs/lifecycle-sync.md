@@ -166,6 +166,8 @@ A direct Azure update also requires a successful PATCH response. If the response
 
 Azure verification and recovery require the exact HTML at the immediately following revision and the authenticated account as its editor. Missing editor evidence leaves the result unverified.
 
+If Azure accepts the update but asks, with `Retry-After`, for a longer wait than the verification can take, the result stays uncertain: wait that long, then run the same command with `--recover`.
+
 Azure validates its criteria patch and guards the write with the current work
 item revision. Jira checks field editability and pauses for the operator's manual
 edit. After that edit, press Enter to request independent readback. A verified

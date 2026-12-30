@@ -29,6 +29,7 @@ const TRANSPORT_IMPORTERS = [
   'src/node/lifecycle-github.ts',
   'src/node/lifecycle-jira.ts',
   'src/node/lifecycle-read.ts', // also re-exports `transport`
+  'src/node/lifecycle-session.ts', // the delay a provider asks for; it sends nothing through the transport itself
 ];
 const TRANSPORT_REEXPORT_IMPORTERS = ['src/node/lifecycle-session.ts'];
 const TRANSPORT_IMPORT = /(?:\bfrom|\bimport|\bimport\s*\()\s*['"\x60][^'"\x60]*lifecycle-transport(?:\.[jt]s)?['"\x60]/u;

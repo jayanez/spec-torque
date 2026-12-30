@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { LifecycleSnapshotError, type CaptureLimit } from '../core/lifecycle.js';
 import { CONNECTION_LIMIT, CONNECTION_MINUTES, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
+import { paced, type Hold } from './lifecycle-transport.js';
+import { LifecycleWaitError } from '../core/lifecycle-provider.js';
 import { GitHubAccessError, readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
   azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraAccount, jiraFields, jiraItems, jiraProjects,
@@ -45,6 +47,8 @@ type Session = {
   jiraBase?: string;
   /** The provider's identity for each project read in this session: a later read that finds another one is a change. */
   projects: Map<string, string>;
+  /** What the provider asked with Retry-After: the next request of the session waits for it. */
+  hold: Hold;
 };
 
 function credentialEnv(input: Credential): NodeJS.ProcessEnv {
@@ -93,7 +97,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       const timer = setTimeout(() => remove(id), ttl);
       timer.unref();
       entries.set(id, { input: request.data as Credential, controller: new AbortController(), timer,
-        expiresAt: Date.now() + ttl, busy: false, projects: new Map() });
+        expiresAt: Date.now() + ttl, busy: false, projects: new Map(),
+        hold: { until: 0 } });
     }
     const session = entries.get(id);
     if (!session || session.expiresAt <= Date.now()) {
@@ -106,7 +111,9 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
     const env = credentialEnv(input);
     const secret = input.token;
     // A Jira read asks the provider about one issue at a time, so a large selection needs minutes, not seconds.
-    const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(path === 'read' ? 300_000 : 30_000), ...(gone ? [gone] : [])]);
+    const duration = path === 'read' ? 300_000 : 30_000;
+    const ends = Math.min(Date.now() + duration, session.expiresAt);
+    const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(duration), ...(gone ? [gone] : [])]);
     // The status of the last provider response decides how a failure is reported.
     let upstreamStatus: number | undefined;
     let networkFailed = false;
@@ -137,7 +144,10 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       const spent = response.headers.get('x-ratelimit-remaining') === '0' && (!response.ok || input.provider === 'github-projects');
       const listed = input.provider === 'github-projects' ? response.headers.get('x-oauth-scopes') : null;
       if (listed !== null) granted = new Set(listed.split(',').map(scope => scope.trim()));
-      upstreamStatus = signIn || response.status === 401 ? 401 : spent ? 429 : response.ok ? undefined : response.status;
+      // A secondary limit of GitHub is a 200 or a 403 that asks for a wait, and not a lack of permission.
+      const secondary = input.provider === 'github-projects' && response.headers.has('retry-after')
+        && (response.ok || response.status === 403);
+      upstreamStatus = signIn || response.status === 401 ? 401 : spent || secondary ? 429 : response.ok ? undefined : response.status;
       // Only GitHub's reader carries on after a refused page. A refused optional request elsewhere (the Jira history
       // of a token without that scope) costs that evidence, not the session.
       refused ||= signIn || (upstreamStatus === 401 && input.provider === 'github-projects');
@@ -147,7 +157,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       }
       return response;
     };
-    const get = () => transport(credentials(input as Exclude<Credential, { provider: 'github-projects' }>, env), guardedFetch);
+    const operationFetch = paced(guardedFetch, { hold: session.hold, signal: deadline, deadline: ends });
+    const get = () => transport(credentials(input as Exclude<Credential, { provider: 'github-projects' }>, env), operationFetch);
     /**
      * Azure DevOps and Atlassian refuse a token that lacks a permission just as they refuse an expired one. The account
      * needs none of the permissions of a project, so its answer tells the two apart. Without that answer the session ends.
@@ -169,7 +180,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         let account: Account;
         let projects: Discovery;
         if (input.provider === 'github-projects') {
-          const access = await githubAccess(secret, guardedFetch);
+          const access = await githubAccess(secret, operationFetch);
           session.login = access.login;
           ({ account, projects } = access);
         } else if (input.provider === 'azure-devops') {
@@ -177,7 +188,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
           identified = true;
           projects = await azureProjects(get(), input.tenant);
         } else {
-          const access = await jiraAccess(input.tenant, input.auth === 'scoped', credentials(input, env), guardedFetch);
+          const access = await jiraAccess(input.tenant, input.auth === 'scoped', credentials(input, env), operationFetch);
           session.jiraBase = access.base;
           account = access.account;
           identified = true;
@@ -212,14 +223,14 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
           else limits[limit.kind === 'cards' ? 'cardLimit' : 'sizeLimit'] = { kept: limit.kept, total: limit.total };
         };
         const snapshot = input.provider === 'github-projects'
-          ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, guardedFetch, onLimit,
+          ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, operationFetch, onLimit,
             (scope.data as z.infer<typeof scopes['github-projects']>).openOnly ? count => { limits.excluded = count; } : undefined)
           : input.provider === 'azure-devops'
             ? await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
-              ...(scope.data as z.infer<typeof scopes['azure-devops']>) }, env, guardedFetch, onLimit)
+              ...(scope.data as z.infer<typeof scopes['azure-devops']>) }, env, operationFetch, onLimit)
             : await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
               ...(scope.data as z.infer<typeof scopes['jira-cloud']>),
-              ...(session.jiraBase?.startsWith('https://api.atlassian.com/') ? { apiBase: session.jiraBase } : {}) }, env, guardedFetch, onLimit);
+              ...(session.jiraBase?.startsWith('https://api.atlassian.com/') ? { apiBase: session.jiraBase } : {}) }, env, operationFetch, onLimit);
         // Pinned per project, not per selection: choosing other items or coming back to a project must still notice a replacement.
         const known = session.projects.get(scope.data.project);
         if (known && known !== snapshot.source.projectId) {
@@ -275,6 +286,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       if (expired) return failure(410, 'session-expired');
       // The session is gone with its credential, and the answer says so. A refusal on one project leaves it open.
       if (rejected) return failure(403, 'credential-rejected');
+      if (error instanceof LifecycleWaitError) return failure(429, 'provider-wait-too-long');
       if (answered === 429) return failure(429, 'provider-rate-limited');
       if (timedOut || offline || (answered !== undefined && answered >= 500)) return failure(502, 'provider-unavailable');
       if (error instanceof GitHubAccessError && granted && !granted.has('read:project') && !granted.has('project')) return failure(403, 'read-project-missing');

@@ -11,7 +11,7 @@ import {
 import {
   jiraCredentials, jiraCriteriaField, jiraIdentity, jiraItemId, jiraOrigin, jiraUpdates, jiraWritable, readJira, type JiraReadRequest,
 } from './lifecycle-jira.js';
-import { transport } from './lifecycle-transport.js';
+import { paced, renewWait, transport } from './lifecycle-transport.js';
 
 export { readableProject, webLabel, type ProviderFieldUpdate } from '../core/lifecycle-provider.js';
 export { jiraCriteriaField } from './lifecycle-jira.js';
@@ -39,7 +39,7 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
   if (request.provider === 'jira-cloud' && !jiraCriteriaField.test(request.criteriaField)) {
     throw new Error('Select a Jira custom field ID.');
   }
-  const get = transport(credentials(request, env), fetcher);
+  const get = transport(credentials(request, env), paced(fetcher));
   const { projectId, items } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor) : await readJira(request, get);
   const origin = request.provider === 'azure-devops' ? azureOrigin(request.tenant) : jiraOrigin(request.tenant);
   const snapshot = (entries: LifecycleItemV1[]): SourceSnapshotV1 => {
@@ -67,7 +67,10 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
 
 /** Bind update capabilities to the same explicitly selected source as the read path. */
 export async function connectLifecycleUpdates(request: LifecycleReadRequest,
-  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch) {
+  env: NodeJS.ProcessEnv = process.env, source: typeof fetch = fetch) {
+  // Every request of this connection observes the delay the provider asked for. Connecting has one total wait, and so
+  // does each later capability, update and verification.
+  const fetcher = paced(source);
   const snapshot = await readLifecycleProvider(request, env, fetcher);
   const get = transport(credentials(request, env), fetcher);
   const base = request.provider === 'azure-devops' ? azureBase(request.tenant) : snapshot.source.origin;
@@ -101,6 +104,7 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
     snapshot, accountId,
     async capability(operation: ProviderFieldUpdate): Promise<UpdateCapability> {
       if (!supported(operation)) return 'unknown';
+      renewWait(fetcher);
       if (await identity() !== accountId) return 'blocked';
       const current = await observe(operation);
       if (current?.format !== operation.before.format || current.original !== operation.before.original ||
@@ -108,8 +112,12 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
           current.revision.value !== operation.before.revision.value) return 'blocked';
       return provider.capability(operation, current);
     },
-    async apply(operation: ProviderFieldUpdate) { await provider.apply(operation); },
+    async apply(operation: ProviderFieldUpdate) {
+      renewWait(fetcher);
+      await provider.apply(operation);
+    },
     async verify(operation: ProviderFieldUpdate, acknowledged = false) {
+      renewWait(fetcher);
       if (await identity() !== accountId) return false;
       if (!supported(operation)) return false;
       const actual = await observe(operation, provider.editor);
