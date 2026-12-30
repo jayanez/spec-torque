@@ -23,7 +23,7 @@ export const CAPTURES = [
 
 /** What a person can see or do, and the texts that describe it. A date cannot tell whether a text is right, only that nobody has edited it since. */
 const INTERFACE = ['src/web/*.tsx', 'src/locales', 'src/cli.ts', 'src/tool-schemas.ts'];
-const PROVIDERS = ['src/web/ProviderConnection.tsx', 'src/web/SourcesPage.tsx', 'src/node/lifecycle-session.ts', 'src/node/lifecycle-discover.ts', 'src/node/lifecycle-read.ts', 'src/node/lifecycle-github-read.ts', 'src/node/server.ts'];
+const PROVIDERS = ['src/web/ProviderConnection.tsx', 'src/web/SourcesPage.tsx', 'src/node/lifecycle-session.ts', 'src/node/lifecycle-discover.ts', 'src/node/lifecycle-read.ts', 'src/node/lifecycle-github-read.ts', 'src/node/lifecycle-transport.ts', 'src/node/lifecycle-azure.ts', 'src/node/lifecycle-jira.ts', 'src/node/lifecycle-github.ts', 'src/core/lifecycle-provider.ts', 'src/node/server.ts'];
 const EMBEDDING = ['src/integration.ts', 'src/node/server.ts'];
 const host = name => [`integrations/${name}/README.md`, [`integrations/${name}`, `:(exclude)integrations/${name}/README.md`, `:(exclude)integrations/${name}/tests`, `:(exclude)integrations/${name}/package.json`, ...EMBEDDING]];
 export const DESCRIBED = Object.fromEntries([

@@ -1,0 +1,2799 @@
+{
+ "azure capture": {
+  "requests": [
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Task/fields/System.Description?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Product%20Backlog%20Item/fields/System.Description?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Product%20Backlog%20Item/fields/Microsoft.VSTS.Common.AcceptanceCriteria?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[201],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "schemaVersion": "1.0",
+   "origin": "export",
+   "source": {
+    "provider": "azure-devops",
+    "origin": "https://sandbox.visualstudio.com",
+    "projectId": "c9743f14-119f-4f66-95a7-18812c303e18"
+   },
+   "mode": "external-only",
+   "language": "es",
+   "capturedAt": "2026-12-30T10:00:00.000Z",
+   "revision": {
+    "kind": "sha256",
+    "value": "180228ad8ea57fdb52ad046d34650efe9c3e8e6837069ad9c78499ff5695ab99"
+   },
+   "scope": "Lab\\Booking",
+   "coverage": "partial",
+   "items": [
+    {
+     "id": "1",
+     "key": "1",
+     "kind": "requirement",
+     "coverage": "observed",
+     "fields": [
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "Reserva 1",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "New",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "observed",
+       "evidence": {
+        "format": "markdown",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "**DEBE** reservar",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
+       "coverage": "observed",
+       "evidence": {
+        "format": "html",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "<p>30 minutos</p>",
+        "firstLine": 1
+       }
+      }
+     ],
+     "dependencies": [
+      "2"
+     ]
+    },
+    {
+     "id": "2",
+     "key": "2",
+     "kind": "task",
+     "coverage": "partial",
+     "fields": [
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "Reserva 2",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "New",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "absent"
+      }
+     ],
+     "dependencies": []
+    },
+    {
+     "id": "3",
+     "key": "3",
+     "kind": "requirement",
+     "coverage": "partial",
+     "fields": [
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "Reserva 3",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "New",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "absent"
+      },
+      {
+       "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
+       "coverage": "unknown"
+      }
+     ],
+     "dependencies": []
+    }
+   ]
+  }
+ },
+ "jira capture": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1/changelog?startAt=0&maxResults=100",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=updated,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/2?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/LAB-3?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/4?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/5?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/6?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "schemaVersion": "1.0",
+   "origin": "export",
+   "source": {
+    "provider": "jira-cloud",
+    "origin": "https://sandbox.atlassian.net",
+    "projectId": "10"
+   },
+   "mode": "external-only",
+   "language": "en",
+   "capturedAt": "2026-12-30T10:00:00.000Z",
+   "revision": {
+    "kind": "sha256",
+    "value": "f769f3078a82dec8f488064b78a312d204a2b542be2bf0275e16c47e14962603"
+   },
+   "scope": "10",
+   "coverage": "partial",
+   "items": [
+    {
+     "id": "1",
+     "key": "LAB-1",
+     "kind": "requirement",
+     "coverage": "observed",
+     "fields": [
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "Booking 1",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "To Do",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "absent"
+      },
+      {
+       "id": "customfield_10042",
+       "coverage": "observed",
+       "evidence": {
+        "format": "adf-json",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "{\"version\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"30 minutes\"}]}]}",
+        "firstLine": 1,
+        "historyIds": [
+         "h1"
+        ]
+       }
+      }
+     ],
+     "dependencies": [
+      "2"
+     ]
+    },
+    {
+     "id": "2",
+     "key": "LAB-2",
+     "kind": "task",
+     "coverage": "partial",
+     "fields": [
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "Booking 2",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "To Do",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "absent"
+      }
+     ],
+     "dependencies": []
+    },
+    {
+     "id": "3",
+     "key": "LAB-3",
+     "kind": "task",
+     "coverage": "partial",
+     "fields": [
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "Booking 3",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "To Do",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "absent"
+      }
+     ],
+     "dependencies": []
+    }
+   ]
+  }
+ },
+ "jira capture through the gateway": {
+  "requests": [
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/issue/1/changelog?startAt=0&maxResults=100",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/issue/1?fields=updated,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "schemaVersion": "1.0",
+   "origin": "export",
+   "source": {
+    "provider": "jira-cloud",
+    "origin": "https://sandbox.atlassian.net",
+    "projectId": "10"
+   },
+   "mode": "external-only",
+   "language": "en",
+   "capturedAt": "2026-12-30T10:00:00.000Z",
+   "revision": {
+    "kind": "sha256",
+    "value": "35e3c90b05a61c9923f0d482efb0f7c9f9198242d36780d110d127e394fdb9ec"
+   },
+   "scope": "10",
+   "coverage": "partial",
+   "items": [
+    {
+     "id": "1",
+     "key": "LAB-1",
+     "kind": "requirement",
+     "coverage": "observed",
+     "fields": [
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "Booking 1",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "To Do",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "absent"
+      },
+      {
+       "id": "customfield_10042",
+       "coverage": "observed",
+       "evidence": {
+        "format": "adf-json",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00.000+0000"
+        },
+        "original": "{\"version\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"30 minutes\"}]}]}",
+        "firstLine": 1,
+        "historyIds": [
+         "h1"
+        ]
+       }
+      }
+     ],
+     "dependencies": [
+      "2"
+     ]
+    }
+   ]
+  }
+ },
+ "github capture of the open cards": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt all:items(first:1){totalCount}\\n    items(first:20,after:$after,query:\\\"is:open\\\"){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($id:ID!,$after:String!){\\n  node(id:$id){... on ProjectV2Item { id fieldValues(first:20,after:$after){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } } }}\\n}\",\"variables\":{\"id\":\"one\",\"after\":\"fields-next\"}}",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt all:items(first:1){totalCount}\\n    items(first:20,after:$after,query:\\\"is:open\\\"){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7,\"after\":\"next\"}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "snapshot": {
+    "schemaVersion": "1.0",
+    "origin": "export",
+    "source": {
+     "provider": "github-projects",
+     "origin": "https://github.com",
+     "projectId": "PVT_fixture"
+    },
+    "mode": "external-only",
+    "language": "en",
+    "capturedAt": "2026-12-30T10:00:00.000Z",
+    "revision": {
+     "kind": "sha256",
+     "value": "ad7533ce5c80b8ba78e8652d67177c3d938b93d4d08115e9038c6763b2aeb04a"
+    },
+    "scope": "fixture#7 is:open",
+    "coverage": "partial",
+    "items": [
+     {
+      "id": "draft",
+      "kind": "task",
+      "coverage": "observed",
+      "fields": [
+       {
+        "id": "project-item-type",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "DRAFT_ISSUE",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "project-archived",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "true",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "content-id",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "content-draft",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "title",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "Draft",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "body",
+        "coverage": "absent"
+       }
+      ],
+      "dependencies": []
+     },
+     {
+      "id": "hidden",
+      "kind": "task",
+      "coverage": "partial",
+      "fields": [
+       {
+        "id": "project-item-type",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "REDACTED",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "project-archived",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "false",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "content-id",
+        "coverage": "unknown"
+       }
+      ],
+      "dependencies": []
+     },
+     {
+      "id": "one",
+      "key": "fixture/one#42",
+      "kind": "requirement",
+      "coverage": "partial",
+      "fields": [
+       {
+        "id": "project-item-type",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "ISSUE",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "project-archived",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "false",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "content-id",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "content-one",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "title",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "Booking",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "body",
+        "coverage": "observed",
+        "evidence": {
+         "format": "markdown",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "MUST hold",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "state",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "OPEN",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "dependencies",
+        "coverage": "unknown"
+       },
+       {
+        "id": "project-field:status-id",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "{\"name\":\"Status\",\"value\":\"In Progress\"}",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "project-field:size-id",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "{\"name\":\"Size\",\"value\":3}",
+         "firstLine": 1
+        }
+       }
+      ],
+      "dependencies": []
+     },
+     {
+      "id": "pr",
+      "kind": "task",
+      "coverage": "observed",
+      "fields": [
+       {
+        "id": "project-item-type",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "PULL_REQUEST",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "project-archived",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "false",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "content-id",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "content-pr",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "title",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "PR",
+         "firstLine": 1
+        }
+       }
+      ],
+      "dependencies": []
+     },
+     {
+      "id": "two",
+      "key": "fixture/two#42",
+      "kind": "requirement",
+      "coverage": "partial",
+      "fields": [
+       {
+        "id": "project-item-type",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "ISSUE",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "project-archived",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "false",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "content-id",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "content-two",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "title",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "Booking",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "body",
+        "coverage": "observed",
+        "evidence": {
+         "format": "markdown",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "MUST hold",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "state",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "OPEN",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "dependencies",
+        "coverage": "unknown"
+       },
+       {
+        "id": "project-field:status-id",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "{\"name\":\"Status\",\"value\":\"In Progress\"}",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "parent-project-item",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00Z"
+         },
+         "original": "one",
+         "firstLine": 1
+        }
+       }
+      ],
+      "dependencies": []
+     }
+    ]
+   },
+   "excluded": 2
+  }
+ },
+ "github capture of every card": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($id:ID!,$after:String!){\\n  node(id:$id){... on ProjectV2Item { id fieldValues(first:20,after:$after){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } } }}\\n}\",\"variables\":{\"id\":\"one\",\"after\":\"fields-next\"}}",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7,\"after\":\"next\"}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "schemaVersion": "1.0",
+   "origin": "export",
+   "source": {
+    "provider": "github-projects",
+    "origin": "https://github.com",
+    "projectId": "PVT_fixture"
+   },
+   "mode": "external-only",
+   "language": "es",
+   "capturedAt": "2026-12-30T10:00:00.000Z",
+   "revision": {
+    "kind": "sha256",
+    "value": "ad7533ce5c80b8ba78e8652d67177c3d938b93d4d08115e9038c6763b2aeb04a"
+   },
+   "scope": "fixture#7",
+   "coverage": "partial",
+   "items": [
+    {
+     "id": "draft",
+     "kind": "task",
+     "coverage": "observed",
+     "fields": [
+      {
+       "id": "project-item-type",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "DRAFT_ISSUE",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "project-archived",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "true",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "content-id",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "content-draft",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "Draft",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "absent"
+      }
+     ],
+     "dependencies": []
+    },
+    {
+     "id": "hidden",
+     "kind": "task",
+     "coverage": "partial",
+     "fields": [
+      {
+       "id": "project-item-type",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "REDACTED",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "project-archived",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "false",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "content-id",
+       "coverage": "unknown"
+      }
+     ],
+     "dependencies": []
+    },
+    {
+     "id": "one",
+     "key": "fixture/one#42",
+     "kind": "requirement",
+     "coverage": "partial",
+     "fields": [
+      {
+       "id": "project-item-type",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "ISSUE",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "project-archived",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "false",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "content-id",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "content-one",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "Booking",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "observed",
+       "evidence": {
+        "format": "markdown",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "MUST hold",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "OPEN",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "dependencies",
+       "coverage": "unknown"
+      },
+      {
+       "id": "project-field:status-id",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "{\"name\":\"Status\",\"value\":\"In Progress\"}",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "project-field:size-id",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "{\"name\":\"Size\",\"value\":3}",
+        "firstLine": 1
+       }
+      }
+     ],
+     "dependencies": []
+    },
+    {
+     "id": "pr",
+     "kind": "task",
+     "coverage": "observed",
+     "fields": [
+      {
+       "id": "project-item-type",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "PULL_REQUEST",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "project-archived",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "false",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "content-id",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "content-pr",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "PR",
+        "firstLine": 1
+       }
+      }
+     ],
+     "dependencies": []
+    },
+    {
+     "id": "two",
+     "key": "fixture/two#42",
+     "kind": "requirement",
+     "coverage": "partial",
+     "fields": [
+      {
+       "id": "project-item-type",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "ISSUE",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "project-archived",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "false",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "content-id",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "content-two",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "Booking",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "observed",
+       "evidence": {
+        "format": "markdown",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "MUST hold",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "OPEN",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "dependencies",
+       "coverage": "unknown"
+      },
+      {
+       "id": "project-field:status-id",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "{\"name\":\"Status\",\"value\":\"In Progress\"}",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "parent-project-item",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "2026-12-17T10:00:00Z"
+        },
+        "original": "one",
+        "firstLine": 1
+       }
+      }
+     ],
+     "dependencies": []
+    }
+   ]
+  }
+ },
+ "azure discovery": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/myself",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/connectionData",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects?$top=201&api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/My%20Lab/_apis/wit/classificationnodes/areas?$depth=8&api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/My%20Lab/_apis/wit/wiql?$top=201&api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"query\":\"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] = 'Lab\\\\O''Hara' AND [System.WorkItemType] IN ('User Story', 'Product Backlog Item', 'Requirement', 'Task') ORDER BY [System.Id]\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/My%20Lab/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[4],\"fields\":[\"System.Title\",\"System.WorkItemType\",\"System.State\"],\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": [
+   {
+    "id": "41186335-61ee-46a1-b5af-6f7a244add04",
+    "name": "Ada"
+   },
+   {
+    "options": [
+     {
+      "id": "Lab",
+      "name": "Lab"
+     }
+    ],
+    "limited": false
+   },
+   {
+    "options": [
+     {
+      "id": "Lab",
+      "name": "Lab"
+     },
+     {
+      "id": "Lab\\Booking",
+      "name": "Lab\\Booking"
+     }
+    ],
+    "limited": false
+   },
+   {
+    "options": [
+     {
+      "id": "4",
+      "name": "Booking",
+      "detail": "#4 · Task · New"
+     }
+    ],
+    "limited": false
+   }
+  ]
+ },
+ "jira discovery": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/myself",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/myself",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/myself",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/project/search?maxResults=200&orderBy=name",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/field",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/search/jql",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"jql\":\"project = \\\"LAB\\\" ORDER BY key ASC\",\"maxResults\":200,\"fields\":[\"summary\",\"issuetype\",\"status\"]}",
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": [
+   {
+    "id": "a1",
+    "name": "Ada"
+   },
+   "https://sandbox.atlassian.net",
+   {
+    "id": "a1",
+    "name": "Ada"
+   },
+   "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18",
+   {
+    "id": "a1",
+    "name": "Ada"
+   },
+   {
+    "options": [
+     {
+      "id": "LAB",
+      "name": "Lab",
+      "detail": "LAB"
+     }
+    ],
+    "limited": false
+   },
+   {
+    "options": [
+     {
+      "id": "customfield_10042",
+      "name": "Acceptance criteria",
+      "detail": "customfield_10042",
+      "suggested": true
+     }
+    ],
+    "limited": false
+   },
+   {
+    "options": [
+     {
+      "id": "LAB-1",
+      "name": "Booking",
+      "detail": "LAB-1 · Epic · To Do",
+      "disabled": true
+     }
+    ],
+    "limited": false
+   }
+  ]
+ },
+ "github discovery": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query {\\n    viewer { login name projectsV2(first: 50, orderBy: { field: UPDATED_AT, direction: DESC }) {\\n      totalCount nodes { number title closed }\\n    } }\\n  }\",\"variables\":{}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "login": "reader",
+   "account": {
+    "id": "reader",
+    "name": "Ada"
+   },
+   "projects": {
+    "options": [
+     {
+      "id": "7",
+      "name": "Lab",
+      "detail": "reader #7"
+     }
+    ],
+    "limited": false
+   }
+  }
+ },
+ "azure field update": {
+  "requests": [
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[4],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/connectionData",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/connectionData",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[4],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/connectionData",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[4],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitems/4?api-version=7.1&validateOnly=true",
+    "method": "PATCH",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json-patch+json"
+    },
+    "body": "[{\"op\":\"test\",\"path\":\"/rev\",\"value\":7},{\"op\":\"replace\",\"path\":\"/fields/Microsoft.VSTS.Common.AcceptanceCriteria\",\"value\":\"<p>60 minutes</p>\"}]",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/connectionData",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[4],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitems/4?api-version=7.1",
+    "method": "PATCH",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json-patch+json"
+    },
+    "body": "[{\"op\":\"test\",\"path\":\"/rev\",\"value\":7},{\"op\":\"replace\",\"path\":\"/fields/Microsoft.VSTS.Common.AcceptanceCriteria\",\"value\":\"<p>60 minutes</p>\"}]",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/connectionData",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[4],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/connectionData",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"ids\":[4],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "accountId": "41186335-61ee-46a1-b5af-6f7a244add04",
+   "snapshot": {
+    "schemaVersion": "1.0",
+    "origin": "export",
+    "source": {
+     "provider": "azure-devops",
+     "origin": "https://sandbox.visualstudio.com",
+     "projectId": "c9743f14-119f-4f66-95a7-18812c303e18"
+    },
+    "mode": "external-only",
+    "language": "es",
+    "capturedAt": "2026-12-30T10:00:00.000Z",
+    "revision": {
+     "kind": "sha256",
+     "value": "d096e9882ffb20781f6eea36deb4233c46ddb3c8feb49cdfa4d2a90a28fedc59"
+    },
+    "scope": "Lab\\Booking",
+    "coverage": "complete",
+    "items": [
+     {
+      "id": "4",
+      "key": "4",
+      "kind": "requirement",
+      "coverage": "observed",
+      "fields": [
+       {
+        "id": "title",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "7"
+         },
+         "original": "Reserva 4",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "state",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "7"
+         },
+         "original": "New",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "body",
+        "coverage": "absent"
+       },
+       {
+        "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
+        "coverage": "observed",
+        "evidence": {
+         "format": "html",
+         "revision": {
+          "kind": "provider",
+          "value": "7"
+         },
+         "original": "<p>30 minutes</p>",
+         "firstLine": 1
+        }
+       }
+      ],
+      "dependencies": []
+     }
+    ]
+   },
+   "capability": "direct",
+   "unsupported": "unknown",
+   "verified": true,
+   "changedSince": "blocked"
+  }
+ },
+ "jira field update": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1/changelog?startAt=0&maxResults=100",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=updated,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/myself",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/myself",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1/changelog?startAt=0&maxResults=100",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=updated,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1/editmeta",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/myself",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1/changelog?startAt=0&maxResults=100",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=updated,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1/changelog?startAt=0&maxResults=100",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1/changelog?startAt=0&maxResults=100",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=updated,customfield_10042",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/myself",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "accountId": "a1",
+   "snapshot": {
+    "schemaVersion": "1.0",
+    "origin": "export",
+    "source": {
+     "provider": "jira-cloud",
+     "origin": "https://sandbox.atlassian.net",
+     "projectId": "10"
+    },
+    "mode": "external-only",
+    "language": "en",
+    "capturedAt": "2026-12-30T10:00:00.000Z",
+    "revision": {
+     "kind": "sha256",
+     "value": "4461a8c6c7520ead0a4b4a71fa68bf8802f76d4cf8c1b8ff2cffca6248bc438a"
+    },
+    "scope": "10",
+    "coverage": "complete",
+    "items": [
+     {
+      "id": "1",
+      "key": "LAB-1",
+      "kind": "requirement",
+      "coverage": "observed",
+      "fields": [
+       {
+        "id": "title",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00.000+0000"
+         },
+         "original": "Booking 1",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "state",
+        "coverage": "observed",
+        "evidence": {
+         "format": "text",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00.000+0000"
+         },
+         "original": "To Do",
+         "firstLine": 1
+        }
+       },
+       {
+        "id": "body",
+        "coverage": "absent"
+       },
+       {
+        "id": "customfield_10042",
+        "coverage": "observed",
+        "evidence": {
+         "format": "adf-json",
+         "revision": {
+          "kind": "provider",
+          "value": "2026-12-17T10:00:00.000+0000"
+         },
+         "original": "{\"version\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"30 minutes\"}]}]}",
+         "firstLine": 1,
+         "historyIds": [
+          "h1"
+         ]
+        }
+       }
+      ],
+      "dependencies": []
+     }
+    ]
+   },
+   "capability": "assisted",
+   "applied": "Unsupported Azure criteria update.",
+   "verified": true
+  }
+ },
+ "azure missing": {
+  "requests": [
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Could not resolve the selected Azure project."
+  }
+ },
+ "jira missing": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Could not resolve the selected Jira project."
+  }
+ },
+ "github missing": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "GitHub Projects returned HTTP 404. Try again after any service rate limit resets."
+  }
+ },
+ "jira site lookup missing": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Could not resolve the Jira site."
+  }
+ },
+ "azure redirected": {
+  "requests": [
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider returned HTTP 302."
+  }
+ },
+ "jira redirected": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider returned HTTP 302."
+  }
+ },
+ "github redirected": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "GitHub Projects returned HTTP 302. Try again after any service rate limit resets."
+  }
+ },
+ "jira site lookup redirected": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Could not resolve the Jira site."
+  }
+ },
+ "azure limited": {
+  "requests": [
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider returned HTTP 429."
+  }
+ },
+ "jira limited": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider returned HTTP 429."
+  }
+ },
+ "github limited": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "GitHub Projects returned HTTP 429. Try again after any service rate limit resets."
+  }
+ },
+ "jira site lookup limited": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Could not resolve the Jira site."
+  }
+ },
+ "azure unavailable": {
+  "requests": [
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider returned HTTP 503."
+  }
+ },
+ "jira unavailable": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider returned HTTP 503."
+  }
+ },
+ "github unavailable": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "GitHub Projects returned HTTP 503. Try again after any service rate limit resets."
+  }
+ },
+ "jira site lookup unavailable": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Could not resolve the Jira site."
+  }
+ },
+ "azure offline": {
+  "requests": [
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider request failed."
+  }
+ },
+ "jira offline": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider request failed."
+  }
+ },
+ "github offline": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "GitHub Projects request failed."
+  }
+ },
+ "jira site lookup offline": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "private"
+  }
+ },
+ "azure oversized": {
+  "requests": [
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Lifecycle provider response was invalid or exceeded the size limit."
+  }
+ },
+ "github oversized": {
+  "requests": [
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "GitHub Projects response was invalid or exceeded the size limit."
+  }
+ },
+ "jira site lookup oversized": {
+  "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   }
+  ],
+  "result": {
+   "error": "Error",
+   "message": "Response exceeds the configured size limit."
+  }
+ }
+}

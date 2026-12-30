@@ -7,18 +7,33 @@ import { CHILD_PROCESS, NETWORK } from '../scripts/network-patterns.mjs';
 // The documented outbound surface (integrations/claude/README.md, docs/privacy.md). Adding a module or a host here is a privacy change.
 const DOCUMENTED = [
   'src/node/github.ts',   // public GitHub import, no credentials
-  'src/node/lifecycle-discover.ts', // bounded lists a person picks a scope from, after an explicit connection
-  'src/node/lifecycle-github-read.ts', // explicit authenticated Projects CLI capture
+  'src/node/lifecycle-github.ts', // explicit authenticated Projects capture and discovery
   'src/node/lifecycle-read.ts', // explicit authenticated Lifecycle CLI capture
   'src/node/lifecycle-session.ts', // standalone local provider sessions reuse the CLI readers
+  'src/node/lifecycle-transport.ts', // the one place a Lifecycle provider request leaves from
   'src/node/provider.ts', // optional rewrite, through an injected `fetcher` that defaults to `fetch`
   'src/web/api.ts',       // the workbench page calling its own loopback server
+];
+// These name provider addresses and reach them only through the transport above, with a fetcher that a caller gives them.
+const ADDRESSES = [
+  'src/node/lifecycle-azure.ts', // Azure DevOps capture, discovery and criteria updates
+  'src/node/lifecycle-jira.ts', // Jira capture, discovery and assisted updates
 ];
 // src/node/server.ts imports node:http to listen on 127.0.0.1: a listener, never a client.
 const LISTENER = 'src/node/server.ts';
 // api.atlassian.com: where a Jira API token with scopes is sent, when the person selects that token type (Workbench sessions only).
 const HOSTS = ['127.0.0.1:11434', 'api.atlassian.com', 'api.github.com', 'api.openai.com', 'dev.azure.com'];
 const PANE = 'integrations/claude/hooks/register.js';
+// `send(fetcher, url, …)` and `transport(…)` leave through the transport without matching NETWORK, so who can call them is pinned.
+const TRANSPORT_IMPORTERS = [
+  'src/node/lifecycle-github.ts',
+  'src/node/lifecycle-jira.ts',
+  'src/node/lifecycle-read.ts', // also re-exports `transport`
+];
+const TRANSPORT_REEXPORT_IMPORTERS = ['src/node/lifecycle-session.ts'];
+const TRANSPORT_IMPORT = /(?:\bfrom|\bimport|\bimport\s*\()\s*['"\x60][^'"\x60]*lifecycle-transport(?:\.[jt]s)?['"\x60]/u;
+const REEXPORT_IMPORT = /\{[^{}]*\b(?:transport|send)\b[^{}]*\}\s*from\s*['"][^'"]*lifecycle-read(?:\.[jt]s)?['"]/u;
+const PROVIDER_HOST = /api\.openai\.com|127\.0\.0\.1:11434|github\.com|dev\.azure\.com|visualstudio\.com|atlassian\.(?:com|net)/u;
 
 const sources = async () => (await readdir('src', { recursive: true })).filter(file => /\.[cm]?[jt]sx?$/u.test(file) && !/\.test\./u.test(file)).map(file => join('src', file).split('\\').join('/'));
 const matching = async (files: string[], pattern: RegExp) => (await Promise.all(files.map(async file => pattern.test(await readFile(file, 'utf8')) ? file : ''))).filter(Boolean).sort();
@@ -26,11 +41,20 @@ const matching = async (files: string[], pattern: RegExp) => (await Promise.all(
 test('only the documented modules reach the network', async () => {
   assert.deepEqual(await matching([...await sources(), PANE], NETWORK), [...DOCUMENTED, LISTENER].sort());
 });
+test('only the pinned modules can call the Lifecycle transport', async () => {
+  assert.deepEqual(await matching(await sources(), TRANSPORT_IMPORT), TRANSPORT_IMPORTERS);
+  assert.deepEqual(await matching(await sources(), REEXPORT_IMPORT), TRANSPORT_REEXPORT_IMPORTERS);
+});
+test('every src/node module that names a provider host is listed', async () => {
+  const naming = await matching((await sources()).filter(file => file.startsWith('src/node/')), PROVIDER_HOST);
+  assert.ok(naming.length > 3, 'the pattern found too few files to mean anything');
+  assert.deepEqual(naming.filter(file => !DOCUMENTED.includes(file) && !ADDRESSES.includes(file)), []);
+});
 test('the documented modules name only the documented hosts', async () => {
   const hosts = new Set<string>();
-  for (const file of DOCUMENTED) {
+  for (const file of [...DOCUMENTED, ...ADDRESSES]) {
     let source = await readFile(file, 'utf8');
-    if (file === 'src/node/lifecycle-github-read.ts') {
+    if (file === 'src/node/lifecycle-github.ts') {
       // The snapshot's source identity is metadata. The transport URL is checked below.
       const identity = "source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id }";
       assert.ok(source.includes(identity));

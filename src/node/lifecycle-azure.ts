@@ -1,0 +1,213 @@
+// Azure DevOps: reading, discovery and field updates. Requests go through the transport that the caller built.
+import { z } from 'zod';
+import type { LifecycleItemV1 } from '../core/lifecycle.js';
+import {
+  DESCRIPTION, field, fieldsObject, itemCoverage, label, list, listLimit, numericId, projectGuid, readableProject,
+  type Account, type CommonRead, type Discovery, type DiscoveryOption, type ProviderFieldUpdate, type ProviderRequest,
+  type ProviderUpdates, type UpdateSession,
+} from '../core/lifecycle-provider.js';
+
+const azureCriteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
+const azureDescription = 'System.Description';
+const azureBatch = z.object({
+  value: z.array(z.object({
+    id: z.number().int().positive(),
+    rev: z.number().int().positive(),
+    fields: fieldsObject,
+    /** The multi-line fields that a person wrote in Markdown. Azure documents it for writes, and not in this answer: without it,
+     *  or with a value that is not known, a text is recorded as HTML, the default. To be confirmed with a real account. */
+    multilineFieldsFormat: fieldsObject.nullish().catch(undefined),
+    relations: z.array(z.object({ rel: z.string(), url: z.string() })).optional(),
+  })).max(200),
+});
+
+export type AzureReadRequest = CommonRead & { provider: 'azure-devops'; area: string };
+
+export function azureCredentials(env: NodeJS.ProcessEnv) {
+  const bearer = env.SPECTORQUE_AZURE_ACCESS_TOKEN;
+  if (bearer) return 'Bearer ' + bearer;
+  if (env.AZURE_DEVOPS_PAT) return 'Basic ' + Buffer.from(':' + env.AZURE_DEVOPS_PAT).toString('base64');
+  throw new Error('Provide SPECTORQUE_AZURE_ACCESS_TOKEN or AZURE_DEVOPS_PAT in the local environment.');
+}
+
+export const azureItemId = (id: string) => numericId.safeParse(id).success && Number(id) <= 2147483647;
+/** The tenant-specific Azure organization URL identifies the source. REST transport uses dev.azure.com/<tenant>. */
+export const azureOrigin = (tenant: string) => 'https://' + tenant + '.visualstudio.com';
+export const azureBase = (tenant: string) => 'https://dev.azure.com/' + tenant;
+
+export async function readAzure(request: AzureReadRequest, get: ProviderRequest, expectedActor?: string) {
+  const org = azureBase(request.tenant);
+  const project = z.object({ id: projectGuid, name: z.string() }).safeParse(
+    await get(org + '/_apis/projects/' + encodeURIComponent(request.project) + '?api-version=7.1'));
+  if (!project.success) throw new Error('Could not resolve the selected Azure project.');
+  if (request.area !== project.data.name && !request.area.startsWith(project.data.name + '\\')) {
+    throw new Error('Select an exact area within the Azure project.');
+  }
+  const items = new Map<string, LifecycleItemV1>();
+  // Azure leaves an empty field out of the item, so an absent one is empty only where its type has the field.
+  const typeFields = new Map<string, boolean>();
+  /** What an item holds in a field: null when it is empty, and undefined when that is not known. A type that could not be asked
+   *  about, for any reason, leaves the field unknown for the rest of the read: it is one optional question, so it never stops the read. */
+  const valueOf = async (fields: Record<string, unknown>, name: string) => {
+    if (fields[name] !== undefined) return fields[name];
+    const path = encodeURIComponent(String(fields['System.WorkItemType'])) + '/fields/' + name;
+    let known = typeFields.get(path);
+    if (known === undefined) {
+      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + path + '?api-version=7.1').catch(() => undefined);
+      known = z.object({ referenceName: z.literal(name) }).safeParse(defined).success;
+      typeFields.set(path, known);
+    }
+    return known ? null : undefined;
+  };
+  for (let offset = 0; offset < request.ids.length; offset += 200) {
+    const ids = request.ids.slice(offset, offset + 200);
+    const result = azureBatch.safeParse(await get(org + '/' + project.data.id + '/_apis/wit/workitemsbatch?api-version=7.1',
+      { ids: ids.map(Number), $expand: 'Relations', errorPolicy: 'Omit' }));
+    if (!result.success) throw new Error('Could not read the selected Azure work items.');
+    for (const row of result.data.value) {
+      const id = String(row.id);
+      if (!ids.includes(id) || items.has(id)) throw new Error('Unexpected Azure work item identity.');
+      if (row.fields['System.TeamProject'] !== project.data.name || row.fields['System.AreaPath'] !== request.area) continue;
+      if (expectedActor !== undefined) {
+        const editor = z.object({ id: projectGuid }).safeParse(row.fields['System.ChangedBy']);
+        if (!editor.success || editor.data.id !== expectedActor) continue;
+      }
+      const revision = String(row.rev);
+      const type = row.fields['System.WorkItemType'];
+      const kind = type === 'Task' ? 'task' :
+        type === 'User Story' || type === 'Product Backlog Item' || type === 'Requirement' ? 'requirement' : undefined;
+      if (!kind) continue;
+      const fields = [
+        field('title', row.fields['System.Title'], revision, 'text'),
+        field('state', row.fields['System.State'], revision, 'text'),
+      ];
+      const markdown = String(row.multilineFieldsFormat?.[azureDescription]).toLowerCase() === 'markdown';
+      fields.push(field(DESCRIPTION, await valueOf(row.fields, azureDescription), revision, markdown ? 'markdown' : 'html'));
+      if (kind === 'requirement') fields.push(field(azureCriteria, await valueOf(row.fields, azureCriteria), revision, 'html'));
+      const dependencies = new Set<string>();
+      let linksKnown = true;
+      for (const link of row.relations ?? []) {
+        if (link.rel === 'System.LinkTypes.Hierarchy-Reverse') linksKnown = false;
+        if (link.rel !== 'System.LinkTypes.Dependency-Reverse') continue;
+        const target = /\/_apis\/wit\/workItems\/([1-9][0-9]*)$/i.exec(link.url)?.[1];
+        if (!target) { linksKnown = false; continue; }
+        dependencies.add(target);
+      }
+      items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, linksKnown), dependencies: [...dependencies] });
+    }
+  }
+  return { projectId: project.data.id, items };
+}
+
+/** Azure DevOps answers a caller it does not know with one of these accounts: a public organization names the second. */
+const anonymousAzure = new Set(['00000000-0000-0000-0000-000000000000', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa']);
+
+/** The account that the writes are made as. Undefined when Azure does not know the caller. */
+export async function azureIdentity(get: ProviderRequest, base: string) {
+  const id = z.object({ authenticatedUser: z.object({ id: projectGuid }) })
+    .safeParse(await get(base + '/_apis/connectionData')).data?.authenticatedUser.id;
+  return id && anonymousAzure.has(id.toLowerCase()) ? undefined : id;
+}
+
+export async function azureAccount(get: ProviderRequest, tenant: string): Promise<Account> {
+  const user = z.object({ authenticatedUser: z.object({ id: projectGuid, providerDisplayName: label.optional() }) })
+    .safeParse(await get(azureBase(tenant) + '/_apis/connectionData')).data?.authenticatedUser;
+  if (!user || anonymousAzure.has(user.id.toLowerCase())) throw new Error('Could not establish the Azure account.');
+  return { id: user.id, name: user.providerDisplayName?.trim() || user.id };
+}
+
+export async function azureProjects(get: ProviderRequest, tenant: string): Promise<Discovery> {
+  const page = z.object({ value: z.array(z.object({ id: projectGuid, name: label.min(1) })).max(1000) })
+    .parse(await get(azureBase(tenant) + '/_apis/projects?$top=' + (listLimit + 1) + '&api-version=7.1'));
+  // A project the reader does not accept is not offered, and the list says it is incomplete.
+  const readable = page.value.filter(project => readableProject(project.name));
+  return list(readable.map(project => ({ id: project.name, name: project.name }))
+    .sort((a, b) => a.name.localeCompare(b.name)), readable.length < page.value.length);
+}
+
+interface AreaNode { name: string; hasChildren?: boolean; children?: AreaNode[] }
+const areaNode: z.ZodType<AreaNode> = z.lazy(() => z.object({ name: label.min(1), hasChildren: z.boolean().optional(), children: z.array(areaNode).max(500).optional() }));
+
+export async function azureAreas(get: ProviderRequest, tenant: string, project: string): Promise<Discovery> {
+  const root = areaNode.parse(await get(azureBase(tenant) + '/' + encodeURIComponent(project) +
+    '/_apis/wit/classificationnodes/areas?$depth=8&api-version=7.1'));
+  const options: DiscoveryOption[] = [];
+  // An area that is too deep or too long to list is not offered, and the list says it is incomplete.
+  let omitted = false;
+  const walk = (node: AreaNode, parent?: string) => {
+    if (options.length > listLimit) return;
+    const path = parent ? parent + '\\' + node.name : node.name;
+    if (path.length <= 512) options.push({ id: path, name: path });
+    else omitted = true;
+    if (node.hasChildren && !node.children?.length) omitted = true;
+    for (const child of node.children ?? []) walk(child, path);
+  };
+  walk(root);
+  return list(options, omitted);
+}
+
+export async function azureItems(get: ProviderRequest, tenant: string, project: string, area: string): Promise<Discovery> {
+  const base = azureBase(tenant) + '/' + encodeURIComponent(project) + '/_apis/wit/';
+  // The area is a WIQL string literal: a quote is doubled, and the query only reads what the credential can see.
+  const found = z.object({ workItems: z.array(z.object({ id: z.number().int().positive() })).max(20_000) }).parse(
+    await get(base + 'wiql?$top=' + (listLimit + 1) + '&api-version=7.1', { query:
+      "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] = '" +
+      area.replaceAll("'", "''") + "' AND [System.WorkItemType] IN ('User Story', 'Product Backlog Item', 'Requirement', 'Task')" +
+      ' ORDER BY [System.Id]' }));
+  const ids = found.workItems.slice(0, listLimit).map(item => item.id);
+  if (!ids.length) return list([]);
+  const rows = z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) })).max(listLimit) })
+    .parse(await get(base + 'workitemsbatch?api-version=7.1',
+      { ids, fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' }));
+  const text = (value: unknown) => typeof value === 'string' ? value : '';
+  // An item the provider leaves out of the batch is not offered, and the list says it is incomplete.
+  const readable = rows.value.filter(row => ids.includes(row.id));
+  return list(readable.map(row => ({
+    id: String(row.id), name: text(row.fields['System.Title']) || String(row.id),
+    detail: ['#' + row.id, text(row.fields['System.WorkItemType']), text(row.fields['System.State'])].filter(Boolean).join(' · '),
+  })), found.workItems.length > listLimit || readable.length < ids.length);
+}
+
+/** Only the criteria of a work item are written, in HTML. */
+export const azureWritable = (operation: ProviderFieldUpdate) =>
+  operation.target.fieldId === azureCriteria && operation.before.format === 'html' && operation.after.format === 'html';
+
+/** A patch that the revision guards. Azure validates it first without saving it. */
+export function azureUpdates({ get, base, projectId, accountId, identity, observe, supported }: UpdateSession): ProviderUpdates {
+  async function patch(operation: ProviderFieldUpdate, validate: boolean) {
+    const revision = Number(operation.before.revision.value);
+    if (!supported(operation) || !Number.isSafeInteger(revision) || revision <= 0 ||
+        String(revision) !== operation.before.revision.value) throw new Error('Unsupported Azure criteria update.');
+    if (await identity() !== accountId) throw new Error('Lifecycle account changed before update.');
+    const current = await observe(operation);
+    if (!current || current.format !== operation.before.format || current.original !== operation.before.original ||
+        current.revision.kind !== operation.before.revision.kind || current.revision.value !== operation.before.revision.value) {
+      throw new Error('Lifecycle source changed before update.');
+    }
+    const path = '/' + projectId + '/_apis/wit/workitems/' + operation.target.itemId + '?api-version=7.1';
+    const result = await get(base + path + (validate ? '&validateOnly=true' : ''), [
+      { op: 'test', path: '/rev', value: revision },
+      { op: 'replace', path: '/fields/' + azureCriteria, value: operation.after.original },
+    ], true);
+    const response = z.object({ id: z.number(), fields: fieldsObject.optional() }).safeParse(result);
+    if (!response.success || response.data.id !== Number(operation.target.itemId)) {
+      throw new Error('Azure did not return the expected work item identity.');
+    }
+    return response.data.fields?.[azureCriteria];
+  }
+
+  return {
+    editor: accountId,
+    async capability(operation) {
+      const preview = await patch(operation, true);
+      if (typeof preview !== 'string') return 'unknown';
+      return preview === operation.after.original ? 'direct' : 'blocked';
+    },
+    async apply(operation) { await patch(operation, false); },
+    async verify(operation, actual, acknowledged) {
+      const before = Number(operation.before.revision.value);
+      return acknowledged && Number.isSafeInteger(before) && before > 0 && String(before) === operation.before.revision.value &&
+        actual.revision.value === String(before + 1) && actual.original === operation.after.original;
+    },
+  };
+}
