@@ -138,6 +138,9 @@ test('what the comparison leaves out and what it keeps', () => {
   assert.deepEqual(codes('markdown', charge, `~~${charge}~~`), ['removed']);
   assert.deepEqual(codes('markdown', `${hold}\n${charge}`, `${hold}\n<!--\n${charge}\n-->`), ['removed']);
   assert.deepEqual(codes('markdown', charge, `<!-- ${charge}`), ['removed']);
+  // `<!-->` is a whole comment, so it hides nothing after it, and a comment mark after `-->` in a line is text.
+  assert.deepEqual(codes('markdown', `<!-->\n${charge}`, `<!-->\n${hold}`), ['removed']);
+  assert.deepEqual(codes('markdown', charge, `a --> <!--\n${charge}`), []);
   // An unclosed comment inside a line is text, and so are both marks outside Markdown.
   assert.deepEqual(codes('markdown', charge, `Note <!-- draft\n${charge}`), []);
   assert.deepEqual(codes('text', `~~${charge}~~\n<!-- cards -->`, hold), ['removed', 'removed']);

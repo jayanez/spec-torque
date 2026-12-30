@@ -54,9 +54,17 @@ const sentenceBreak = /(?<=[.!?;])\s+(?![\p{Ll}\p{N}])/u;
 
 /** Markdown without comments and struck text. Only a comment that starts its line may stay open, and it then runs to the end. */
 function visibleMarkdown(text: string): string {
-  const closed = text.lastIndexOf('-->') + 1;
-  return (text.slice(0, closed && closed + 2).replace(/<!--[^]*?-->/gu, '')
-    + text.slice(closed && closed + 2).replace(/^ {0,3}<!--[^]*/mu, '')).replace(/~~.*?~~/gu, '');
+  let kept = '', at = 0;
+  for (let open = text.indexOf('<!--'); open >= 0; open = text.indexOf('<!--', at)) {
+    // From `open + 2`: `<!-->` is a whole, empty comment.
+    const close = text.indexOf('-->', open + 2);
+    if (close < 0) break;
+    kept += text.slice(at, open);
+    at = close + 3;
+  }
+  const rest = text.slice(at);
+  const open = rest.search(/^ {0,3}<!--/mu);
+  return (kept + (open < 0 ? rest : rest.slice(0, open))).replace(/~~.*?~~/gu, '');
 }
 
 /**
