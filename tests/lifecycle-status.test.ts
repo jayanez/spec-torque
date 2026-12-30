@@ -58,6 +58,7 @@ test('an unmet dependency blocks only when it is proven, and a cycle of them is 
   assert.deepEqual(entry(report, 'waits').blockedBy, ['open']);
   assert.deepEqual(entry(report, 'waits').unknownBlockers, []);
   assert.deepEqual([entry(report, 'waits').review, entry(report, 'waits').next], ['blocked', 'resolve-dependency']);
+  assert.deepEqual(entry(report, 'ready').dependencies, ['done']);
   assert.deepEqual([entry(report, 'ready').review, entry(report, 'ready').next], ['prerequisites-recorded', 'review-evidence']);
   assert.deepEqual(entry(report, 'unsure').blockedBy, []);
   assert.deepEqual(entry(report, 'unsure').unknownBlockers, ['gone', 'quiet']);
@@ -97,8 +98,8 @@ test('the state of an issue against the state of its Project', async () => {
   assert.deepEqual(entry(report, 'closed-early').issues, ['issue-closed']);
   assert.deepEqual(entry(report, 'left-open').issues, ['issue-open']);
   assert.deepEqual(entry(report, 'agreed').issues, []);
-  assert.deepEqual(entry(report, 'closed-early').states, [{ fieldId: 'state', value: 'CLOSED' },
-    { fieldId: 'project-field:PVTSSF_1', value: 'In Progress' }]);
+  assert.deepEqual(entry(report, 'closed-early').states, [{ fieldId: 'state', value: 'CLOSED', revision: '2', line: 1 },
+    { fieldId: 'project-field:PVTSSF_1', value: 'In Progress', revision: '2', line: 1 }]);
   assert.equal(entry(report, 'stopped').review, 'blocked');
   // A disagreement is not a closed item.
   assert.deepEqual(report.progress, { closed: 1, total: 4, unknown: 2, removed: 0, atLeast: false });

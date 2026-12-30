@@ -29,7 +29,8 @@ export interface LifecycleStatusItem {
   coverage: LifecycleItemV1['coverage'];
   category: Category;
   /** The state as the provider and the mapped fields declare it. */
-  states: { fieldId: string; value: string }[];
+  states: { fieldId: string; value: string; revision: string; line: number }[];
+  dependencies: string[];
   parent: ReturnType<typeof parentOf>;
   progress?: Progress;
   /** Prerequisites that the capture proves unfinished. */
@@ -66,14 +67,15 @@ const unfinished = (category: Category) => category === 'open' || category === '
 function declarations(item: LifecycleItemV1, mapped: ReadonlySet<string>): LifecycleStatusItem['states'] {
   return item.fields.flatMap(field => {
     if (field.coverage !== 'observed') return [];
-    const fieldId = field.id, original = field.evidence.original;
-    if (fieldId === 'state' || mapped.has(JSON.stringify([item.kind, fieldId]))) return [{ fieldId, value: original }];
+    const fieldId = field.id, { original, revision, firstLine } = field.evidence;
+    const cited = (value: string) => [{ fieldId, value, revision: revision.value, line: firstLine }];
+    if (fieldId === 'state' || mapped.has(JSON.stringify([item.kind, fieldId]))) return cited(original);
     if (!fieldId.startsWith('project-field:')) return [];
     let stored: unknown;
     try { stored = JSON.parse(original); } catch { return []; }
     const { name, value } = (stored ?? {}) as { name?: unknown; value?: unknown };
     return typeof name === 'string' && typeof value === 'string' && /^(?:status|estado)$/i.test(name.trim())
-      ? [{ fieldId, value }] : [];
+      ? cited(value) : [];
   });
 }
 
@@ -204,7 +206,7 @@ export function lifecycleStatus(
       id: item.id, ...(item.key !== undefined && { key: item.key }), kind: item.kind, ...(type !== undefined && { type }),
       coverage: item.coverage, category, states, parent: parentOf(item),
       ...(below.length && { progress: progress(below, partial) }),
-      blockedBy, unknownBlockers, dependenciesRead, links: linksOf(item), issues, review,
+      dependencies: item.dependencies, blockedBy, unknownBlockers, dependenciesRead, links: linksOf(item), issues, review,
       next: issues.length ? 'reconcile' : review === 'blocked' ? 'resolve-dependency' : 'review-evidence',
     };
   });
@@ -273,11 +275,12 @@ export function lifecycleStatusText(report: LifecycleStatusV1, language: Languag
   const link = (entry: Link) => `${entry.kind} ${snapshotJson(entry.name)} ${snapshotJson(entry.target)}`;
   const lines = [say('lifecycle.view.header'), count(report.progress)];
   for (const item of report.items) {
-    lines.push(`- ${snapshotJson(item.id)}${item.key ? ' · ' + snapshotJson(item.key) : ''} · ${t(language, categoryKeys[item.category])} · ${label(item.review)}`);
-    for (const state of item.states) lines.push(`  ${snapshotJson(state.fieldId)}: ${snapshotJson(state.value)}`);
+    lines.push(`- ${snapshotJson(item.id)}${item.key ? ' · ' + snapshotJson(item.key) : ''} · ${t(language, ('lifecycle.connection.kind.' + item.kind) as MessageKey)} · ${t(language, categoryKeys[item.category])} · ${label(item.review)}`);
+    for (const state of item.states) lines.push(`  ${snapshotJson(state.fieldId)} ${state.line} @ ${snapshotJson(state.revision)} ${snapshotJson(state.value)}`);
     if (item.parent.coverage === 'observed') lines.push('  ' + say('lifecycle.view.partOf', { id: snapshotJson(item.parent.id) }));
     else if (item.parent.coverage !== 'absent') lines.push('  ' + say('lifecycle.view.parentUnknown'));
     if (item.progress) lines.push('  ' + count(item.progress));
+    for (const id of item.dependencies) lines.push(t(language, 'lifecycle.dependency', { id: snapshotJson(id) }));
     if (item.blockedBy.length) lines.push('  ' + say('lifecycle.view.blockedBy', { ids: names(item.blockedBy) }));
     if (item.unknownBlockers.length) lines.push('  ' + say('lifecycle.view.unknownBlockers', { ids: names(item.unknownBlockers) }));
     if (!item.dependenciesRead) lines.push('  ' + t(language, 'lifecycle.dependencies-unread'));
