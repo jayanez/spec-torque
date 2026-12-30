@@ -1,20 +1,41 @@
 import { z } from 'zod';
 import {
-  LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, sourceIdentifier, sourceIdentitySchema, type SourceSnapshotV1,
+  itemTypeSchema, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, milestoneObject, sourceIdentifier, sourceIdentitySchema,
+  type SourceSnapshotV1,
 } from './lifecycle.js';
+import { LIFECYCLE_ITEM_LIMIT } from './limits.js';
 import type { MessageKey } from './i18n.js';
 
 const itemKinds = ['specification', 'requirement', 'decision', 'task'] as const;
 const fieldRoles = ['requirement', 'criteria', 'decision', 'design', 'plan', 'priority', 'state'] as const;
+const repositoryPath = z.string().min(1).max(512).refine(path =>
+  !/[\\:\p{Cc}\p{Cf}]/u.test(path) && path.split('/').every(part =>
+    part && part !== '.' && part !== '..' && part === part.trim()));
 const binding = z.strictObject({
   itemId: sourceIdentifier,
   previousKeys: z.array(sourceIdentifier).max(50).optional(),
-  localPath: z.string().min(1).max(512).refine(path =>
-    !/[\\:\p{Cc}\p{Cf}]/u.test(path) && path.split('/').every(part =>
-      part && part !== '.' && part !== '..' && part === part.trim())),
+  localPath: repositoryPath,
 }).partial({ localPath: true });
 
-const profileSchema = z.strictObject({
+const distinct = (values: string[]) => new Set(values).size === values.length;
+const typeMappings = z.array(z.strictObject({ type: itemTypeSchema, kind: z.enum(itemKinds) })).max(100)
+  // Two types with one name need an id each, and no two entries name the same type, by name or by id.
+  .refine(entries => entries.every(({ type }, index) => entries.every(({ type: other }, at) =>
+    at === index || ((type.id === undefined || type.id !== other.id) &&
+      (type.name !== other.name || (type.id !== undefined && other.id !== undefined))))));
+/** The items a person chose as one feature, named by one of them, and its plan. A plan is a choice, not a binding, so
+ *  a document of the repository is also allowed without local files. */
+const feature = z.strictObject({
+  id: sourceIdentifier,
+  items: z.array(sourceIdentifier).min(1).max(LIFECYCLE_ITEM_LIMIT).refine(distinct).optional(),
+  plan: z.discriminatedUnion('from', [
+    z.strictObject({ from: z.literal('repository'), path: repositoryPath }),
+    z.strictObject({ from: z.literal('item'), itemId: sourceIdentifier }),
+  ]).optional(),
+});
+
+// The order of these members is the order of the parsed output: 1.1 only appends.
+const profileShape = {
   schemaVersion: z.literal('1.0'),
   mode: z.enum(['external-only', 'hybrid']),
   source: sourceIdentitySchema,
@@ -26,17 +47,34 @@ const profileSchema = z.strictObject({
     authority: z.enum(['local', 'external']).optional(),
   })).max(100),
   bindings: z.array(binding).max(500),
-}).refine(value => {
+};
+
+function consistentProfile(value: {
+  mode: string; fields: { itemKind: string; fieldId: string; authority?: string }[]; bindings: { localPath?: string }[];
+}) {
   const identities = value.fields.map(field => JSON.stringify([field.itemKind, field.fieldId]));
   if (new Set(identities).size !== identities.length) return false;
   return value.mode === 'hybrid' || (
     value.fields.every(field => field.authority !== 'local') &&
     value.bindings.every(entry => entry.localPath === undefined)
   );
-});
+}
 
-/** Portable mappings for offline inspection. The profile does not carry an actor, secrets or consent. */
-export type SourceProfileV1 = z.infer<typeof profileSchema>;
+const profileSchema = z.discriminatedUnion('schemaVersion', [
+  z.strictObject(profileShape).refine(consistentProfile),
+  z.strictObject({
+    ...profileShape,
+    schemaVersion: z.literal('1.1'),
+    types: typeMappings.optional(),
+    features: z.array(feature).max(LIFECYCLE_ITEM_LIMIT).refine(entries => distinct(entries.map(entry => entry.id))).optional(),
+    milestone: milestoneObject.optional(),
+  }).refine(consistentProfile),
+]);
+
+type ProfileV11 = Extract<z.infer<typeof profileSchema>, { schemaVersion: '1.1' }>;
+/** Portable mappings for offline inspection, 1.0 or 1.1. The profile does not carry an actor, secrets or consent. */
+export type SourceProfileV1 = Omit<ProfileV11, 'schemaVersion' | 'types' | 'features' | 'milestone'> &
+  Partial<Pick<ProfileV11, 'types' | 'features' | 'milestone'>> & { schemaVersion: '1.0' | '1.1' };
 
 type ProfileErrorCode = 'profile-invalid' | 'profile-scope-mismatch';
 const errorKeys = {

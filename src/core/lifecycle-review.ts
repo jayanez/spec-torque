@@ -21,7 +21,7 @@ interface ReviewCitation {
   startOffset?: number;
   endOffset?: number;
 }
-type FieldCoverage = 'reviewed' | 'partial' | 'unsupported' | 'empty' | 'absent' | 'unknown';
+type FieldCoverage = 'reviewed' | 'partial' | 'unsupported' | 'empty' | 'absent' | 'unknown' | 'forbidden' | 'not-applicable';
 export interface LifecycleReviewV1 {
   schemaVersion: '1.0';
   engineVersion: string;
@@ -97,6 +97,7 @@ export async function reviewLifecycleItem(snapshot: SourceSnapshotV1, profile: S
 const reviewCoverageKeys = {
   reviewed: 'lifecycle.field-reviewed', partial: 'lifecycle.partial', unsupported: 'lifecycle.unsupported',
   empty: 'lifecycle.field-empty', absent: 'lifecycle.absent', unknown: 'lifecycle.unknown',
+  forbidden: 'lifecycle.forbidden', 'not-applicable': 'lifecycle.not-applicable',
 } as const;
 
 const notEvaluatedKeys = {
