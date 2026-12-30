@@ -1,19 +1,26 @@
 import { t } from './i18n.js';
 import { inspectSourceSnapshot, snapshotJson, snapshotText, type SourceSnapshotV1 } from './lifecycle.js';
-import { checkSourceProfile, type SourceProfileV1 } from './lifecycle-profile.js';
+import { checkSourceProfile, type FileStates, type rebindProfile, type SourceProfileV1 } from './lifecycle-profile.js';
+import { checkFeatures } from './lifecycle-features.js';
 import { lifecycleImpact } from './lifecycle-impact.js';
 import { lifecycleStatus, lifecycleStatusText, type LifecycleView } from './lifecycle-status.js';
 import type { Language } from './types.js';
 
 export function inspectLifecycle(snapshot: SourceSnapshotV1, itemId?: string, profile?: SourceProfileV1, base?: SourceSnapshotV1,
-  report?: LifecycleView) {
+  report?: LifecycleView, files?: FileStates) {
   const view = inspectSourceSnapshot(snapshot, itemId);
-  const checks = profile && checkSourceProfile(profile, snapshot);
+  const checks = profile && {
+    ...checkSourceProfile(profile, snapshot, files),
+    ...(profile.features && { features: checkFeatures(profile, snapshot, files) }),
+  };
   return {
     ...view,
     ...(checks && { profile: itemId === undefined ? checks : {
       fields: checks.fields.filter(field => field.itemKind === view.items[0]?.kind),
       bindings: checks.bindings.filter(binding => binding.itemId === itemId),
+      ...(checks.features && { features: checks.features.filter(feature => feature.id === itemId ||
+        feature.items?.some(entry => entry.itemId === itemId) ||
+        (feature.plan?.from === 'item' && feature.plan.itemId === itemId)) }),
     } }),
     ...(base && { impact: lifecycleImpact(snapshot, base, itemId) }),
     ...(report && { status: lifecycleStatus(snapshot, report, itemId, profile) }),
@@ -26,6 +33,35 @@ const associationKeys = {
   unknown: 'lifecycle.unknown',
   missing: 'lifecycle.binding-missing',
 } as const;
+const memberKeys = { ...associationKeys, shared: 'lifecycle.feature-shared' } as const;
+const fileKeys = {
+  present: 'lifecycle.file-present',
+  missing: 'lifecycle.file-missing',
+  unreadable: 'lifecycle.file-unreadable',
+  unchecked: 'lifecycle.file-unchecked',
+} as const;
+const changeKeys = {
+  scope: 'lifecycle.rebind.kept',
+  origin: 'lifecycle.rebind.domain',
+  project: 'lifecycle.rebind.project',
+  provider: 'lifecycle.rebind.provider',
+} as const;
+
+export function lifecycleRebindText(result: ReturnType<typeof rebindProfile>, language: Language) {
+  if (result.change === 'none') return t(language, 'lifecycle.rebind.none');
+  const identity = ({ source, scope }: typeof result.previous) => t(language, 'lifecycle.rebind.identity', {
+    provider: snapshotJson(source.provider), origin: snapshotJson(source.origin),
+    project: snapshotJson(source.projectId), scope: snapshotJson(scope),
+  });
+  return [
+    t(language, 'lifecycle.rebind.previous', { identity: identity(result.previous) }),
+    t(language, 'lifecycle.rebind.next', { identity: identity(result.next) }),
+    t(language, changeKeys[result.change], { ...result.dropped }),
+    t(language, 'lifecycle.rebind.proposed'),
+    snapshotJson(result.profile, 2),
+  ].join('\n');
+}
+
 const fieldStateKeys = {
   changed: 'lifecycle.field-changed',
   'revision-changed': 'lifecycle.revision-changed',
@@ -42,13 +78,28 @@ export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle
     lines.push(t(language, 'lifecycle.profile-heading'));
     for (const entry of view.profile.bindings) {
       const label = entry.currentKey ? `${snapshotJson(entry.itemId)} · ${snapshotJson(entry.currentKey)}` : snapshotJson(entry.itemId);
-      lines.push(`- ${label} ${t(language, associationKeys[entry.state])}`);
+      const file = entry.file ? ` · ${snapshotJson(entry.localPath)}: ${t(language, fileKeys[entry.file])}` : '';
+      lines.push(`- ${label} ${t(language, associationKeys[entry.state])}${file}`);
     }
     for (const field of view.profile.fields) {
       lines.push(t(language, 'lifecycle.field-authority', {
         field: snapshotJson(field.fieldId), itemKind: field.itemKind,
         authority: t(language, field.authority === 'local' ? 'lifecycle.local-authority' : 'lifecycle.external-authority'),
       }));
+    }
+    if (view.profile.features?.length) lines.push(t(language, 'lifecycle.features-heading'));
+    for (const feature of view.profile.features ?? []) {
+      const member = (itemId: string, state: keyof typeof memberKeys) =>
+        ({ item: snapshotJson(itemId), state: t(language, memberKeys[state]) });
+      lines.push(t(language, 'lifecycle.feature', member(feature.id, feature.state)));
+      for (const entry of feature.items ?? []) lines.push(t(language, 'lifecycle.feature-item', member(entry.itemId, entry.state)));
+      if (!feature.items) lines.push(t(language, 'lifecycle.feature-default'));
+      const plan = feature.plan;
+      if (!plan) lines.push(t(language, 'lifecycle.feature-no-plan'));
+      else if (plan.from === 'item') lines.push(t(language, 'lifecycle.feature-plan-item', member(plan.itemId, plan.state)));
+      else {
+        lines.push(t(language, 'lifecycle.feature-plan-file', { path: snapshotJson(plan.path), state: t(language, fileKeys[plan.file]) }));
+      }
     }
   }
   if (view.impact) {
