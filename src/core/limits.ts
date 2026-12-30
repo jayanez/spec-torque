@@ -13,6 +13,8 @@ export const CONNECTION_MINUTES = 30;
 /** The longest single wait, and the longest total wait of one operation, when a provider sends Retry-After. */
 export const RETRY_WAIT_SECONDS = 30;
 export const RETRY_TOTAL_SECONDS = 60;
+/** The longest wait that a Retry-After is read as: a longer one holds the next request no longer than this. */
+export const RETRY_AFTER_LIMIT_SECONDS = 86_400;
 /** Files listed in a folder without git, documents indexed in any work tree, and entries of an imported folder. */
 export const FILE_LIST_LIMIT = 25_000;
 /** Levels of nested folders. */

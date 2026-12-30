@@ -1,6 +1,11 @@
 // Retry-After (#470). The clock and the timers are mocked: a wait is the time between two requests on that clock.
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { sealSyncPlan } from '../src/core/lifecycle-sync-batch.js';
+import { executeSyncBatch } from '../src/node/lifecycle-sync-execution.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 import { lifecycleSessions } from '../src/node/lifecycle-session.js';
@@ -214,5 +219,133 @@ test('a waiting read is cancelled by its caller and by disconnecting', async t =
       assert.equal(reasonOf(await reading), reason);
       assert.equal(calls.length, 1);
     });
+  }
+});
+
+// An optional request that may not leave stops the read: the capture is never cut without saying it.
+const jiraEnv = { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' };
+const githubPage = (cards: object, pageInfo: object) => Response.json({ data: { user: { login: 'fixture', projectV2: {
+  id: 'PVT_fixture', updatedAt: '2026-12-17T10:00:00Z', items: { totalCount: 2, pageInfo, nodes: [cards] } } } } });
+const githubCard = (fieldsPage: object) => ({ id: 'card', type: 'DRAFT_ISSUE', isArchived: false,
+  fieldValues: { nodes: [], pageInfo: fieldsPage },
+  content: { __typename: 'DraftIssue', id: 'content', title: 'Draft', body: '', updatedAt: '2026-12-17T10:00:00Z' } });
+const lastPage = { hasNextPage: false, endCursor: null };
+const nextPage = { hasNextPage: true, endCursor: 'next' };
+
+/** `answers` are successful ones, in order. The last asks for too long a wait, and the request after it must not leave. */
+async function stopsBeforeNext(operation: (fetcher: typeof fetch) => Promise<unknown>, ...answers: Response[]) {
+  holding(answers[answers.length - 1], '600');
+  let sent = 0;
+  await assert.rejects(operation(async () => answers[sent++] ?? Response.json({})), tooLong);
+  assert.equal(sent, answers.length);
+}
+
+test('a wait before asking Azure for a field of a type stops the read', async t => {
+  clock(t);
+  await stopsBeforeNext(read, Response.json({ id: projectId, name: 'Lab' }), Response.json({ value: [{ id: 4, rev: 7,
+    fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab', 'System.WorkItemType': 'Task' } }] }));
+});
+
+test('a wait before the history of a Jira issue stops the read', async t => {
+  clock(t);
+  await stopsBeforeNext(fetcher => readLifecycleProvider({ provider: 'jira-cloud', tenant: 'sandbox', project: 'LAB',
+    criteriaField: 'customfield_10042', ids: ['1'], language: 'en' }, jiraEnv, fetcher),
+  Response.json({ id: '10' }), Response.json({ id: '1', key: 'LAB-1', fields: { project: { id: '10' },
+    issuetype: { name: 'Story', subtask: false }, summary: 'Booking', updated: '2026-12-17T10:00:00.000+0000' } }));
+});
+
+const readGitHub = (fetcher: typeof fetch) => readPersonalGitHubProject('fixture', '7', 'en', { SPECTORQUE_GITHUB_TOKEN: 'mock' }, fetcher);
+
+test('a wait before the next field page of a GitHub card stops the read', async t => {
+  clock(t);
+  await stopsBeforeNext(readGitHub, githubPage(githubCard(nextPage), lastPage));
+});
+
+test('a wait before the next page of GitHub cards stops the read', async t => {
+  clock(t);
+  await stopsBeforeNext(readGitHub, githubPage(githubCard(lastPage), nextPage));
+});
+
+// Synchronization. `script` answers only once `active` is set: after connecting.
+type Updates = Awaited<ReturnType<typeof connectLifecycleUpdates>>;
+type Script = (url: URL, init: RequestInit) => Response | undefined;
+async function sync(t: TestContext, script: Script = () => undefined) {
+  clock(t);
+  let active = false;
+  let criteriaValue = '<p>30 minutes</p>';
+  let revision = 7;
+  const fetcherAnswer: Script = (url, init) => {
+    if (init.method === 'PATCH') {
+      const { value } = (JSON.parse(String(init.body)) as { value: string }[])[1];
+      if (!url.searchParams.has('validateOnly')) { criteriaValue = value; revision++; }
+      return Response.json({ id: 4, fields: { [criteria]: value } });
+    }
+    if (url.pathname.endsWith('/workitemsbatch')) return Response.json({ value: [{ id: 4, rev: revision, fields: {
+      'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab', 'System.WorkItemType': 'User Story', 'System.Title': 'Booking',
+      'System.State': 'New', 'System.Description': '', [criteria]: criteriaValue, 'System.ChangedBy': { id: actor } } }] });
+    return undefined;
+  };
+  const source = provider((_call, url, init) => {
+    const normal = fetcherAnswer(url, init) ?? answer(url);
+    const scripted = active ? script(url, init) : undefined;
+    if (!scripted) return normal;
+    const asked = scripted.headers.get('retry-after');
+    return asked === null ? scripted : holding(normal, asked);
+  });
+  const updates = await run(t, connectLifecycleUpdates({ ...azure, ids: ['4'] }, env, source.fetcher));
+  const field = updates.snapshot.items[0].fields.find(entry => entry.id === criteria);
+  assert.ok(field?.coverage === 'observed');
+  const operation = { target: { itemId: '4', fieldId: criteria, destination: 'external' as const },
+    before: field.evidence, after: { ...field.evidence, original: '<p>60 minutes</p>' } };
+  source.calls.length = 0;
+  active = true;
+  return { updates, operation, calls: source.calls };
+}
+const asksToWait = (seconds: string) => new Response(null, { headers: { 'retry-after': seconds } });
+const patches = (calls: Call[]) => calls.filter(call => call.method === 'PATCH').length;
+
+async function executeOne(t: TestContext, updates: Updates, operation: Parameters<Updates['apply']>[0], report?: (text: string) => void) {
+  const journalDirectory = await mkdtemp(join(tmpdir(), 'spectorque-wait-'));
+  t.after(() => rm(journalDirectory, { recursive: true, force: true }));
+  const plan = await sealSyncPlan({ operations: [{ ...operation, id: 'one', dependencies: [] as string[], mode: 'direct' as const }] });
+  return executeSyncBatch({ journalDirectory, plan, confirm: async () => true, readCurrentPlan: async () => plan,
+    canProceed: async () => true, apply: entry => updates.apply(entry), awaitManualAction: async () => assert.fail('direct'),
+    verify: (entry, acknowledged) => updates.verify(entry, acknowledged), report });
+}
+
+test('a wait that stops an update before its PATCH is recorded as blocked', async t => {
+  const { updates, operation, calls } = await sync(t, url => url.pathname.endsWith('/connectionData') ? asksToWait('600') : undefined);
+  const result = await executeOne(t, updates, operation);
+  assert.equal(patches(calls), 0);
+  assert.deepEqual(result?.operations.map(entry => entry.outcome), ['blocked']);
+});
+
+test('each capability, update and verification has its own total wait, and keeps the delay of the one before', async t => {
+  // Two answers of each operation ask for 25 seconds: 50 of its 60, and 150 in all.
+  let left = 0;
+  const { updates, operation, calls } = await sync(t, () => left > 0 ? (left--, asksToWait('25')) : undefined);
+  const waiting = <T>(next: () => Promise<T>) => { left = 2; return run(t, next()); };
+  assert.equal(await waiting(() => updates.capability(operation)), 'direct');
+  await waiting(() => updates.apply(operation));
+  assert.equal(await waiting(() => updates.verify(operation, true)), true);
+  assert.equal(patches(calls), 2);
+  assert.equal(calls[calls.length - 1].at - calls[0].at, 150);
+});
+
+test('an accepted update whose verification must wait is uncertain, and says to wait and recover', async t => {
+  const { updates, operation, calls } = await sync(t, (_url, init) => init.method === 'PATCH' ? asksToWait('600') : undefined);
+  const said: string[] = [];
+  const result = await executeOne(t, updates, operation, text => said.push(text));
+  assert.equal(patches(calls), 1);
+  assert.deepEqual(result?.operations.map(entry => entry.outcome), ['uncertain']);
+  assert.match(said.join(''), /wait 600 seconds.*--recover/s);
+});
+
+test('a wait longer than a day is read as one day', async t => {
+  clock(t);
+  for (const value of ['9'.repeat(400), 'Fri, 31 Dec 9999 23:59:59 GMT']) {
+    const { calls, fetcher } = provider(() => limited(value));
+    await assert.rejects(read(fetcher), /asked to wait 86400 seconds/);
+    assert.equal(calls.length, 1);
   }
 });

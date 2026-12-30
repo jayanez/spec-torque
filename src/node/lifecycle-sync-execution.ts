@@ -1,6 +1,7 @@
 import { open, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { reviewSyncApproval } from './lifecycle-sync-approval.js';
+import { LifecycleWaitError } from '../core/lifecycle-provider.js';
 import type { selectSyncBatch, OperationDependencies } from '../core/lifecycle-sync-batch.js';
 
 interface ExecutableOperation extends OperationDependencies {
@@ -40,6 +41,8 @@ interface SyncExecution<P extends ExecutablePlan> {
   awaitManualAction: (operation: P['operations'][number]) => Promise<void>;
   /** Read the original target independently and confirm the exact intended postcondition. */
   verify: (operation: P['operations'][number], acknowledged: boolean) => Promise<boolean>;
+  /** Tells the operator what a receipt cannot: why a sent update is still unresolved. */
+  report?: (text: string) => void;
 }
 
 /** Execute a reviewed batch once. Any unresolved receipt stops the batch. */
@@ -69,22 +72,37 @@ export async function executeSyncBatch<P extends ExecutablePlan>(execution: Sync
         let ready: boolean;
         try { ready = await execution.canProceed(operation); }
         catch { ready = false; }
-        if (!ready) {
+        const block = async () => {
           await record('blocked');
           receipts.push({ operationId: operation.id, outcome: 'blocked' });
+        };
+        if (!ready) {
+          await block();
           break;
         }
         let acknowledged = false;
         try {
           await (manual ? execution.awaitManualAction(operation) : execution.apply(operation));
           acknowledged = true;
-        } catch {
+        } catch (error) {
+          // A write is never refused for its wait once sent: this one did not leave.
+          if (error instanceof LifecycleWaitError) {
+            await block();
+            break;
+          }
           // The effect could have happened. Read the original target before doing anything else.
         }
         let outcome: SyncOutcome;
         try {
           outcome = await execution.verify(operation, acknowledged) ? 'verified' : acknowledged ? 'unverified' : 'uncertain';
-        } catch { outcome = 'uncertain'; }
+        } catch (error) {
+          outcome = 'uncertain';
+          if (acknowledged && !manual && error instanceof LifecycleWaitError) {
+            execution.report?.('The update was sent, but the provider asks to wait ' + error.seconds +
+              ' seconds before it can be verified, so its result is uncertain. Do not apply it again: ' +
+              'wait that long, then run the same command with --recover.\n');
+          }
+        }
         await record(outcome, undefined, acknowledged && !manual);
         receipts.push({ operationId: operation.id, outcome });
         if (outcome !== 'verified') break;

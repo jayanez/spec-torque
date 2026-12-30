@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type { LifecycleItemV1 } from '../core/lifecycle.js';
 import {
-  DESCRIPTION, field, fieldsObject, itemCoverage, label, list, listLimit, numericId, projectGuid, readableProject,
+  DESCRIPTION, field, fieldsObject, itemCoverage, LifecycleWaitError, label, list, listLimit, numericId, projectGuid, readableProject,
   type Account, type CommonRead, type Discovery, type DiscoveryOption, type ProviderFieldUpdate, type ProviderRequest,
   type ProviderUpdates, type UpdateSession,
 } from '../core/lifecycle-provider.js';
@@ -53,7 +53,10 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
     const path = encodeURIComponent(String(fields['System.WorkItemType'])) + '/fields/' + name;
     let known = typeFields.get(path);
     if (known === undefined) {
-      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + path + '?api-version=7.1').catch(() => undefined);
+      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + path + '?api-version=7.1').catch(error => {
+        if (error instanceof LifecycleWaitError) throw error;
+        return undefined;
+      });
       known = z.object({ referenceName: z.literal(name) }).safeParse(defined).success;
       typeFields.set(path, known);
     }

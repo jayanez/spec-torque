@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { LifecycleSnapshotError, type CaptureLimit } from '../core/lifecycle.js';
 import { CONNECTION_LIMIT, CONNECTION_MINUTES, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
-import { LifecycleWaitError, paced, type Hold } from './lifecycle-transport.js';
+import { paced, type Hold } from './lifecycle-transport.js';
+import { LifecycleWaitError } from '../core/lifecycle-provider.js';
 import { GitHubAccessError, readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
   azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraAccount, jiraFields, jiraItems, jiraProjects,

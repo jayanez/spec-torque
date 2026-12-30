@@ -2,11 +2,11 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DEPENDENCIES_FIELD, fittingItems, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, snapshotJson, sourceIdentifier, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
-import { label, list } from '../core/lifecycle-provider.js';
+import { label, LifecycleWaitError, list } from '../core/lifecycle-provider.js';
 import { DISCOVERY_PROJECT_LIMIT, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
-import { LifecycleWaitError, paced, RESPONSE_LIMIT, send } from './lifecycle-transport.js';
+import { paced, RESPONSE_LIMIT, send } from './lifecycle-transport.js';
 
 const endpoint = 'https://api.github.com/graphql';
 const pageSize = 20;
@@ -175,7 +175,8 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
       if (!parsed.success) { partial = true; break; }
       partial ||= next.partial;
       page = parsed.data.fieldValues;
-    } catch {
+    } catch (error) {
+      if (error instanceof LifecycleWaitError) throw error;
       partial = true;
       break;
     }
@@ -211,7 +212,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     let response: Awaited<ReturnType<typeof read>>;
     try { response = await read(projectQuery(Boolean(onExcluded)), { owner, number: Number(number), after }); }
     catch (error) {
-      if (!first) throw error;
+      if (!first || error instanceof LifecycleWaitError) throw error;
       partial = true;
       break;
     }

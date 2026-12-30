@@ -98,3 +98,14 @@ export interface ProviderUpdates {
   /** `actual` is what a reread found, in the format of the approved value. */
   verify(operation: ProviderFieldUpdate, actual: SourceEvidenceV1, acknowledged: boolean): Promise<boolean>;
 }
+
+/** A provider asked for a longer wait than the operation may spend. Its message is meant to be shown as it is. */
+export class LifecycleWaitError extends Error {
+  readonly seconds: number;
+  constructor(milliseconds: number) {
+    const seconds = Math.ceil(milliseconds / 1000);
+    super('The provider asked to wait ' + seconds +
+      ' seconds before the next request, more than SpecTorque waits in one operation. Try again after that time.');
+    this.seconds = seconds;
+  }
+}

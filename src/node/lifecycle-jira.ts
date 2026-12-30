@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import type { LifecycleItemV1, SourceEvidenceV1 } from '../core/lifecycle.js';
 import {
+  LifecycleWaitError,
   DESCRIPTION, field, fieldsObject, itemCoverage, label, list, listLimit, numericId, projectGuid,
   type Account, type CommonRead, type Discovery, type ProviderFieldUpdate, type ProviderRequest, type ProviderUpdates,
   type UpdateSession,
@@ -95,7 +96,10 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
             criteria?.coverage === 'observed') {
           criteria.evidence.historyIds = history.data.values.map(entry => entry.id);
         }
-      } catch { /* Missing history proof never grants assisted verification authority. */ }
+      } catch (error) {
+        if (error instanceof LifecycleWaitError) throw error;
+        // Missing history proof never grants assisted verification authority.
+      }
     }
 
     const links = jiraLinks.safeParse(values.issuelinks);

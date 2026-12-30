@@ -1,5 +1,5 @@
-import type { ProviderRequest } from '../core/lifecycle-provider.js';
-import { RETRY_TOTAL_SECONDS, RETRY_WAIT_SECONDS } from '../core/limits.js';
+import { LifecycleWaitError, type ProviderRequest } from '../core/lifecycle-provider.js';
+import { RETRY_AFTER_LIMIT_SECONDS, RETRY_TOTAL_SECONDS, RETRY_WAIT_SECONDS } from '../core/limits.js';
 import { boundedJson } from './http.js';
 
 /** The largest answer that a provider read accepts. */
@@ -7,14 +7,6 @@ export const RESPONSE_LIMIT = 4_000_000;
 
 /** How many times a read that a provider refused is repeated. */
 const RETRIES = 3;
-
-/** A provider asked for a longer wait than the operation may spend. Its message is meant to be shown as it is. */
-export class LifecycleWaitError extends Error {
-  constructor(milliseconds: number) {
-    super('The provider asked to wait ' + Math.ceil(milliseconds / 1000) +
-      ' seconds before the next request, more than SpecTorque waits in one operation. Try again after that time.');
-  }
-}
 
 /** When the next request may leave. A session keeps it from one operation to the next. */
 export interface Hold { until: number }
@@ -36,12 +28,19 @@ export function paced(fetcher: typeof fetch, options: { hold?: Hold; signal?: Ab
   return operation;
 }
 
+/** Gives the next operation of this fetcher its own total wait. The delay a provider asked for stays. */
+export function renewWait(fetcher: typeof fetch) {
+  const pace = paces.get(fetcher);
+  if (pace) pace.waited = 0;
+}
+
 /** Retry-After as seconds or as an HTTP date, in milliseconds from now. Any other value says nothing. */
 function retryAfter(value: string | null) {
   if (value === null) return undefined;
-  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const bounded = (milliseconds: number) => Math.min(milliseconds, RETRY_AFTER_LIMIT_SECONDS * 1000);
+  if (/^\d+$/.test(value)) return bounded(Number(value) * 1000);
   const date = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*, .* GMT$/.test(value) ? Date.parse(value) : NaN;
-  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+  return Number.isNaN(date) ? undefined : bounded(Math.max(0, date - Date.now()));
 }
 
 const allowed = (pace: Pace, milliseconds: number) => milliseconds <= RETRY_WAIT_SECONDS * 1000 &&
