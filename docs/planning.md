@@ -100,6 +100,25 @@ spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-en.json \
   --item 10042 --json
 ```
 
+### Status and roadmap of a capture
+
+Add `--view status` or `--view roadmap` to report on one capture. No credential or network access is used.
+
+```sh
+spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-en-1.1.json --view roadmap
+```
+
+- Each item shows the state that the provider and the mapped `state` fields declare. A GitHub Issue that is closed while its Project `Status` says otherwise, or the reverse, is reported and counts as unknown.
+- Progress gives closed items and the total, with unknown items apart and removed items outside the total. What the capture did not read counts as unknown; without a number for it, the total is a lower bound.
+- A prerequisite blocks only when the capture proves it unfinished. A prerequisite that is missing from the capture, or whose state is unknown, is listed apart.
+- Review and next step use the words of the planning `status` report. Cycles of parents or of dependencies are named.
+- Links to commits, pull requests or tests are cited as recorded. They do not verify implementation.
+- `roadmap` adds the dependency levels and groups the captured milestones. A profile `milestone` keeps only that provider object.
+
+A 1.0 capture records no state category, type or links, so its items are reported as unknown. The live readers still write 1.0.
+
+With `--base-snapshot`, the comparison also reports changes of parent and of links between two 1.1 captures, and potential impact follows parents, child links and blocking links besides dependencies.
+
 ### Review wording in selected fields
 
 Add `--review-fields` with an exact `--item` and a `--profile`. The review applies the engine's line-local diagnostics to mapped requirement and acceptance criteria prose. It reports vague wording, pronoun subjects, missing identifiers and compound obligations. It keeps generated metadata outside the reviewed text and does not calculate an external EPIC score.

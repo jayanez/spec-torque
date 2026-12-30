@@ -69,6 +69,25 @@ Ejecuta `spectorque lifecycle-snapshot fixtures/lifecycle/jira-cloud-es.json --l
 
 En el Workbench, elige **Inspeccionar un snapshot de Lifecycle** en **Fuentes**, selecciona el archivo y elige un elemento. El archivo se lee en la memoria del navegador. Usa **Quitar snapshot** para retirarlo de la vista. Los fragmentos HTML y ADF se muestran como texto. La importación acredita únicamente el contenido del archivo y queda fuera de la evaluación Markdown. Consulta los [ejemplos sintéticos](../fixtures/lifecycle/README.md) para probar los tres formatos.
 
+### Estado y roadmap de una captura
+
+Añade `--view status` o `--view roadmap` para informar sobre una captura. No usa credenciales ni red.
+
+```sh
+spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-es-1.1.json --view roadmap --language es
+```
+
+- Cada elemento muestra el estado que declaran el proveedor y los campos asignados como `state`. Una issue de GitHub cerrada cuyo `Status` del Project dice otra cosa, o al revés, se señala y cuenta como desconocida.
+- El avance da los cerrados y el total, con los desconocidos aparte y los retirados fuera del total. Lo que la captura no leyó cuenta como desconocido; sin un número, el total es un mínimo.
+- Un requisito previo bloquea solo si la captura prueba que está sin terminar. El que falta en la captura, o tiene estado desconocido, se lista aparte.
+- La revisión y el siguiente paso usan las palabras del informe `status` de planificación. Los ciclos de padres o de dependencias se nombran.
+- Los enlaces a commits, pull requests o pruebas se citan tal como constan. No verifican la implementación.
+- `roadmap` añade los niveles de dependencia y agrupa los hitos capturados. El `milestone` del perfil deja solo ese objeto del proveedor.
+
+Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo todavía escriben 1.0.
+
+Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1, y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias.
+
 ### Versiones 1.0 y 1.1 del contrato
 
 Un snapshot y un perfil son de la versión 1.0 o 1.1. Se leen las dos, y un archivo 1.0 da la misma salida que antes. Los lectores en vivo siguen escribiendo 1.0. SpecTorque 0.6.x rechaza un archivo 1.1.
