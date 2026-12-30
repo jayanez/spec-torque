@@ -199,13 +199,14 @@ export const captureMilestonesOf = (snapshot: SourceSnapshotV1): NonNullable<Sou
   snapshot.milestones ?? { coverage: 'unknown', entries: [] };
 export const unreadOf = (snapshot: SourceSnapshotV1) => snapshot.unread;
 
-type SnapshotErrorCode = 'snapshot-too-large' | 'capture-too-large' | 'snapshot-invalid' | 'snapshot-unreadable' | 'item-unknown';
+type SnapshotErrorCode = 'snapshot-too-large' | 'capture-too-large' | 'snapshot-invalid' | 'snapshot-unreadable' | 'item-unknown' | 'root-unreadable';
 const snapshotErrorKeys = {
   'snapshot-too-large': 'lifecycle.snapshot-too-large',
   'capture-too-large': 'lifecycle.capture-too-large',
   'snapshot-invalid': 'lifecycle.snapshot-invalid',
   'snapshot-unreadable': 'lifecycle.snapshot-unreadable',
   'item-unknown': 'lifecycle.item-unknown',
+  'root-unreadable': 'lifecycle.root-unreadable',
 } as const satisfies Record<SnapshotErrorCode, MessageKey>;
 
 export class LifecycleSnapshotError extends Error {

@@ -110,8 +110,12 @@ export function fieldAuthority(field: SourceProfileV1['fields'][number], mode: S
   );
 }
 
-/** Resolve using opaque project-scoped IDs. Paths are hints for later local reads, never opened here. */
-export function checkSourceProfile(profile: SourceProfileV1, snapshot: SourceSnapshotV1) {
+/** What a local read found at a path of the profile. `unreadable`: not a regular file of the chosen folder. */
+export type FileState = 'present' | 'missing' | 'unreadable';
+export type FileStates = ReadonlyMap<string, FileState>;
+
+/** Resolve using opaque project-scoped IDs. Paths are never opened here: without `files`, their state is not reported. */
+export function checkSourceProfile(profile: SourceProfileV1, snapshot: SourceSnapshotV1, files?: FileStates) {
   requireMatchingSource(snapshot, profile);
   const items = new Map(snapshot.items.map(item => [item.id, item]));
   const itemCounts = new Map<string, number>();
@@ -129,7 +133,41 @@ export function checkSourceProfile(profile: SourceProfileV1, snapshot: SourceSna
       const state = ambiguous ? 'ambiguous' : current === undefined
         ? snapshot.coverage === 'complete' ? 'missing' : 'unknown'
         : current.coverage === 'unknown' ? 'unknown' : 'matched';
-      return { ...entry, currentKey: current?.key, state } as const;
+      return {
+        ...entry, currentKey: current?.key, state,
+        ...(files && entry.localPath !== undefined && { file: files.get(entry.localPath) ?? 'unchecked' as const }),
+      } as const;
     }),
   };
+}
+
+export type IdentityChange = 'none' | 'scope' | 'origin' | 'project' | 'provider';
+
+/** Propose the profile for the identity of a capture, for a person to review: nothing is written. Item IDs belong to a
+ *  project, so another project or provider removes the bindings and features; another provider also removes the
+ *  mappings, which use its own field, type and milestone names. A new domain or scope of one project keeps them, except
+ *  a new Jira site: numeric IDs can repeat between sites, so it removes the bindings and features too. */
+export function rebindProfile(profile: SourceProfileV1, snapshot: SourceSnapshotV1) {
+  if (snapshot.mode !== profile.mode) throw new LifecycleProfileError('profile-scope-mismatch');
+  const previous = { source: profile.source, scope: profile.scope };
+  const next = { source: snapshot.source, scope: snapshot.scope };
+  const change: IdentityChange = previous.source.provider !== next.source.provider ? 'provider'
+    : previous.source.projectId !== next.source.projectId ? 'project'
+      : previous.source.origin !== next.source.origin ? 'origin'
+        : previous.scope !== next.scope ? 'scope' : 'none';
+  const proposed: SourceProfileV1 = { ...profile, ...next };
+  const dropped = { bindings: 0, features: 0, mappings: 0 };
+  if (change === 'project' || change === 'provider' || (change === 'origin' && next.source.provider === 'jira-cloud')) {
+    dropped.bindings = proposed.bindings.length;
+    dropped.features = proposed.features?.length ?? 0;
+    proposed.bindings = [];
+    delete proposed.features;
+  }
+  if (change === 'provider') {
+    dropped.mappings = proposed.fields.length + (proposed.types?.length ?? 0) + (proposed.milestone ? 1 : 0);
+    proposed.fields = [];
+    delete proposed.types;
+    delete proposed.milestone;
+  }
+  return { schemaVersion: '1.0' as const, change, previous, next, dropped, profile: proposed };
 }
