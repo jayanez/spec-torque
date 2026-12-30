@@ -63,7 +63,10 @@ lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
 una pull request solo se leen el título y los campos del proyecto. Las dependencias de
 una issue no se leen: si otras la bloquean, abiertas o cerradas, queda como parcial. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
-criterios de aceptación de cada historia. No se leen otros campos de texto, como los que
+criterios de aceptación de cada historia. Cada elemento registra además su tipo, su
+padre y sus enlaces cuando el proveedor los envía, y la captura nombra lo que no
+recogió: consulta [qué registra una captura en vivo](lifecycle-provider-feasibility.md#what-a-live-capture-records) (en inglés).
+No se leen otros campos de texto, como los que
 añade un equipo. Una descripción que Jira omite en su respuesta aparece como no recibida,
 nunca como vacía. Una captura
 contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos

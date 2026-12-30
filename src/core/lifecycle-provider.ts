@@ -1,7 +1,7 @@
 // What every provider reader shares and no provider owns: identifiers, how an observed value is recorded, the lists a person
 // picks a scope from and the shape of a field update. Host-independent; nothing here makes a request.
 import { z } from 'zod';
-import type { LifecycleItemV1, SourceEvidenceV1 } from './lifecycle.js';
+import { sourceIdentifier, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { DISCOVERY_LIMIT } from './limits.js';
 import type { Language } from './types.js';
 
@@ -45,6 +45,57 @@ export function itemCoverage(fields: CapturedField[], linksKnown: boolean): Life
   return linksKnown && fields.every(entry => entry.coverage === 'observed' || entry.coverage === 'absent')
     ? 'observed' : 'partial';
 }
+
+type Unread = NonNullable<SourceSnapshotV1['unread']>[number];
+type ItemType = NonNullable<LifecycleItemV1['type']>;
+type Links = NonNullable<LifecycleItemV1['links']>;
+export type LifecycleLink = Links['entries'][number];
+
+/** One thing that a read was asked for, or found, and did not capture. Without `id` it can only be counted. */
+export interface LeftOut { reason: Unread['reason']; id?: string; type?: ItemType }
+
+/** A type as the provider names it. Undefined when it gave none that can be recorded. */
+export function itemType(name: unknown, id?: unknown): ItemType | undefined {
+  const named = sourceIdentifier.safeParse(name);
+  if (!named.success) return undefined;
+  const known = sourceIdentifier.safeParse(id);
+  return known.success ? { name: named.data, id: known.data } : { name: named.data };
+}
+
+/** By reason and type, in the order first seen. Each identifier is named once. */
+export function groupUnread(rows: LeftOut[]): Unread[] {
+  const groups = new Map<string, Unread>();
+  const named = new Set<string>();
+  for (const { reason, id, type } of rows) {
+    if (id !== undefined && named.has(id)) continue;
+    const key = JSON.stringify([reason, type?.name, type?.id]);
+    let group = groups.get(key);
+    if (!group) groups.set(key, group = { reason, ...(type ? { type } : {}), count: 0, itemIds: [] });
+    group.count! += 1;
+    if (id !== undefined) { named.add(id); group.itemIds.push(id); }
+  }
+  return [...groups.values()];
+}
+
+/** The links of one item, within what a capture holds. One that cannot be recorded leaves them partial. */
+export function linkList() {
+  const entries: LifecycleLink[] = [];
+  let partial = false;
+  const target = /^[^\p{Cc}\p{Cf}]{1,2048}$/u;
+  return {
+    add(kind: LifecycleLink['kind'], name: unknown, to: string | undefined) {
+      const named = sourceIdentifier.safeParse(name);
+      if (!named.success || !to || to !== to.trim() || !target.test(to) || entries.length >= 100) partial = true;
+      else entries.push({ kind, name: named.data, target: to });
+    },
+    /** `whole`: the read asks for every link that the provider holds on an item. */
+    result: (whole: boolean): Links => ({ coverage: whole && !partial ? 'observed' : 'partial', entries }),
+  };
+}
+export const unknownLinks = (): Links => ({ coverage: 'unknown', entries: [] });
+
+/** No reader asks for milestones yet, so a capture says that they are unknown and never that there are none. */
+export const unreadMilestones = (): NonNullable<SourceSnapshotV1['milestones']> => ({ coverage: 'unknown', entries: [] });
 
 export interface DiscoveryOption { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean }
 export interface Discovery { options: DiscoveryOption[]; limited: boolean }

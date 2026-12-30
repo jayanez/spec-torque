@@ -361,7 +361,7 @@
         "other": "Algunos elementos o datos no estaban disponibles. La lectura no registra cuáles.",
         "extra": "Su texto está leído. El proveedor guarda además otros datos, como etiquetas, hitos o jerarquía, que la lectura no incluye del todo.",
         "blank": "El campo existe en el origen, pero está vacío. No es un fallo de lectura.",
-        "fieldStates": "Leído: el texto original está guardado aquí. Vacío: en el origen no hay texto. No recibido: el proveedor no lo envió. No compatible: es demasiado largo o su formato no se puede leer.",
+        "fieldStates": "Leído: el texto original está guardado aquí. Vacío: en el origen no hay texto. No recibido: el proveedor no lo envió. No compatible: es demasiado largo o su formato no se puede leer. Sin permiso: el proveedor no dejó que esta cuenta lo viera. No aplica a este tipo: los elementos de este tipo no lo tienen.",
         "recorded": "La lectura registra por qué. Consulta «Evidencia como texto»."
       }
     }

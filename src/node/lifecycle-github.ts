@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DEPENDENCIES_FIELD, fittingItems, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, snapshotJson, sourceIdentifier, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
-import { label, LifecycleWaitError, list } from '../core/lifecycle-provider.js';
+import { groupUnread, label, LifecycleWaitError, list, unknownLinks, unreadMilestones, type LeftOut } from '../core/lifecycle-provider.js';
 import { DISCOVERY_PROJECT_LIMIT, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
@@ -128,14 +128,26 @@ function nextCursor(page: z.infer<typeof pageInfo>, seen: Set<string>) {
   return page.endCursor;
 }
 
+const cardTypes = { ISSUE: 'Issue', DRAFT_ISSUE: 'DraftIssue', PULL_REQUEST: 'PullRequest', REDACTED: 'REDACTED' } as const;
+const stateCategories: Record<string, 'open' | 'closed'> = { OPEN: 'open', CLOSED: 'closed' };
+
 async function captureCard(row: z.infer<typeof card>, revision: string, read: (document: string, variables: object) => ReturnType<typeof query>, onLimit?: (limit: CaptureLimit) => void) {
+  const added = { type: { name: cardTypes[row.type] }, links: unknownLinks(), stateCategory: 'unknown' as const,
+    milestones: { coverage: 'unknown' as const } };
+  // GitHub says that the account cannot see the card: nothing of it is read, and its parent and milestone are forbidden too.
+  if (row.type === 'REDACTED') {
+    return { item: { id: row.id, kind: 'task', coverage: 'unknown',
+      fields: [{ id: 'content-id', coverage: 'forbidden' }, { id: 'body', coverage: 'forbidden' }], dependencies: [],
+      ...added, parent: { coverage: 'forbidden' }, milestones: { coverage: 'forbidden' } } satisfies LifecycleItemV1 };
+  }
   const fields: Observation[] = [
     observation('project-item-type', row.type, revision),
     observation('project-archived', String(row.isArchived), revision),
   ];
-  if (!row.content || row.type === 'REDACTED') {
+  if (!row.content) {
     return { item: { id: row.id, kind: 'task', coverage: 'partial',
-      fields: [...fields, { id: 'content-id', coverage: 'unknown' }], dependencies: [] } satisfies LifecycleItemV1 };
+      fields: [...fields, { id: 'content-id', coverage: 'unknown' }], dependencies: [],
+      ...added, parent: { coverage: 'unknown' } } satisfies LifecycleItemV1 };
   }
   const detail = issue.safeParse(row.content);
   const isIssue = row.type === 'ISSUE' && row.content.__typename === 'Issue';
@@ -149,7 +161,7 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
   if (isIssue || isDraft) fields.push(observation('body', written?.body, contentRevision, 'markdown'));
   if (isIssue) fields.push(observation('state', content?.state, contentRevision));
   if (content && content.issueDependenciesSummary?.totalBlockedBy !== 0) fields.push({ id: DEPENDENCIES_FIELD, coverage: 'unknown' });
-  let partial = !row.fieldValues || (isIssue && !content) || Boolean(content?.subIssues.totalCount);
+  let partial = !row.fieldValues || (isIssue && !content);
   let page = row.fieldValues;
   const seen = new Set<string>();
   const capturedFields = new Set<string>();
@@ -183,7 +195,10 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
   }
   const item: LifecycleItemV1 = { id: row.id, ...(key && key.success ? { key: key.data } : {}),
     kind: content && !row.isArchived ? 'requirement' : 'task', coverage: partial || fields.some(field => field.coverage === 'unknown' ||
-      field.coverage === 'unsupported') ? 'partial' : 'observed', fields, dependencies: [] };
+      field.coverage === 'unsupported') ? 'partial' : 'observed', fields, dependencies: [], ...added,
+    // A draft or a pull request has no parent. That of an Issue is linked to its card once the whole Project is read.
+    parent: { coverage: isIssue && !content ? 'unknown' : 'absent' },
+    stateCategory: (content && stateCategories[content.state]) || 'unknown' };
   return { item, contentId: content?.id, parent: content?.parent?.id };
 }
 
@@ -207,6 +222,8 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   let after: string | undefined;
   let first: { id: string; updatedAt: string; totalCount: number } | undefined;
   let partial = false;
+  let limited = false;
+  const invalid: (string | undefined)[] = [];
   let characters = 0;
   do {
     let response: Awaited<ReturnType<typeof read>>;
@@ -228,16 +245,24 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     partial ||= current.updatedAt !== first.updatedAt || current.items.totalCount !== first.totalCount || response.partial;
     for (const node of current.items.nodes) {
       const row = card.safeParse(node);
-      if (!row.success || cards.has(row.data.id)) { partial = true; continue; }
+      if (!row.success) {
+        invalid.push(sourceIdentifier.safeParse((node as { id?: unknown } | null)?.id).data);
+        partial = true;
+        continue;
+      }
+      if (cards.has(row.data.id)) { partial = true; continue; }
       const captured = await captureCard(row.data, current.updatedAt, read, onLimit);
       cards.set(row.data.id, captured);
       characters += snapshotJson(captured.item).length;
     }
     // More cards than a snapshot can hold: the rest would be read only to be left out.
-    if (onLimit && characters > LIFECYCLE_SNAPSHOT_LIMIT) break;
+    if (onLimit && characters > LIFECYCLE_SNAPSHOT_LIMIT) { limited = Boolean(current.items.pageInfo.hasNextPage); break; }
     const next = nextCursor(current.items.pageInfo, seen);
     if (next === null || (next && seen.size >= LIFECYCLE_ITEM_LIMIT / pageSize)) {
-      if (next !== null) onLimit?.({ kind: 'cards', kept: cards.size, total: first.totalCount });
+      if (next !== null) {
+        limited = true;
+        onLimit?.({ kind: 'cards', kept: cards.size, total: first.totalCount });
+      }
       partial = true;
       break;
     }
@@ -249,29 +274,48 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     const byContent = new Map(rows.filter(row => row.contentId).map(row => [row.contentId, row.item.id]));
     return rows.map(({ item, parent }): LifecycleItemV1 => {
       if (!parent) return item;
-      const parentCard = byContent.get(parent);
-      return parentCard ? { ...item, fields: [...item.fields, observation('parent-project-item', parentCard, identity.updatedAt)] }
-        : { ...item, coverage: 'partial' };
+      // Items are cards. A parent that is not among them has no ID that the capture could point to.
+      const card = byContent.get(parent);
+      return card ? { ...item, parent: { coverage: 'observed', id: card } }
+        : { ...item, parent: { coverage: 'unknown' }, coverage: item.coverage === 'observed' ? 'partial' : item.coverage };
     });
   };
-  const snapshot = (items: LifecycleItemV1[]): SourceSnapshotV1 => ({
-    schemaVersion: '1.0', origin: 'export', mode: 'external-only', language,
-    source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id },
-    capturedAt: new Date().toISOString(), // A filtered read is another scope: a card missing from it may only be closed.
-    scope: owner.toLowerCase() + '#' + number + (onExcluded ? ' is:open' : ''),
-    revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson(items)).digest('hex') },
-    coverage: !partial && items.length === identity.totalCount && items.every(item => item.coverage === 'observed') ? 'complete'
-      : items.length ? 'partial' : 'unknown',
-    items,
-  });
   const rows = [...cards.values()];
+  /** The cards of the scope that are not in the capture: cut by a limit, or not received. */
+  const leftOut = (held: Set<string>) => {
+    const cut = rows.filter(row => !held.has(row.item.id)).map(row => row.item.id);
+    const broken = invalid.filter((id): id is string => id !== undefined && !held.has(id));
+    // Cards that no page brought, or that could not be read.
+    const missing = Math.max(0, identity.totalCount - rows.length);
+    const byLimit: LeftOut[] = cut.map(id => ({ reason: 'limit', id }));
+    const unnamed = (reason: LeftOut['reason'], count: number): LeftOut[] => Array.from({ length: Math.max(0, count) }, () => ({ reason }));
+    // Beyond a limit no page is asked for, so what was not brought is left out by it. Cards that could not be read are not.
+    const notReceived = limited ? invalid.length : missing;
+    return groupUnread([...byLimit, ...unnamed('limit', limited ? missing - invalid.length : 0),
+      ...broken.map((id): LeftOut => ({ reason: 'not-received', id })), ...unnamed('not-received', notReceived - broken.length)]);
+  };
+  const snapshot = (items: LifecycleItemV1[]): SourceSnapshotV1 => {
+    const unread = leftOut(new Set(items.map(item => item.id)));
+    const milestones = unreadMilestones();
+    return {
+      schemaVersion: '1.1', origin: 'export', mode: 'external-only', language,
+      source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id },
+      capturedAt: new Date().toISOString(), // A filtered read is another scope: a card missing from it may only be closed.
+      scope: owner.toLowerCase() + '#' + number + (onExcluded ? ' is:open' : ''),
+      revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson({ items, milestones, unread })).digest('hex') },
+      coverage: !partial && !unread.length && items.length === identity.totalCount && items.every(item => item.coverage === 'observed')
+        ? 'complete' : items.length ? 'partial' : 'unknown',
+      items, milestones, unread,
+    };
+  };
   let items = linked(rows);
   // Without a caller to tell, a capture that does not fit is refused instead of cut.
-  const kept = onLimit ? fittingItems(items, snapshot(items)) : items.length;
-  if (kept < items.length) {
+  if (onLimit && fittingItems(items, snapshot(items)) < items.length) {
+    // Measured again with every card named as cut, so that the names that are added also fit.
+    const kept = fittingItems(items, snapshot([]));
     partial = true;
     items = linked(rows.slice(0, kept));
-    onLimit?.({ kind: 'size', kept, total: identity.totalCount });
+    onLimit({ kind: 'size', kept, total: identity.totalCount });
   }
   return parseSourceSnapshot(snapshotJson(snapshot(items.sort((a, b) => a.id.localeCompare(b.id, 'en')))));
 }

@@ -73,7 +73,7 @@ See the [synthetic booking fixtures](../fixtures/lifecycle/README.md) for all th
 
 ### Contract versions 1.0 and 1.1
 
-A snapshot and a profile are version 1.0 or 1.1. Both are read, and a 1.0 file gives the same output as before. The live readers still write 1.0. SpecTorque 0.6.x rejects a 1.1 file.
+A snapshot and a profile are version 1.0 or 1.1. Both are read, and a 1.0 file gives the same output as before. The live readers write 1.1; what each one records is in [the provider notes](lifecycle-provider-feasibility.md#what-a-live-capture-records). SpecTorque 0.6.x rejects a 1.1 file.
 
 A 1.1 snapshot records more, and says when it does not know:
 
