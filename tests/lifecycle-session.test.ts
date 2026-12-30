@@ -95,7 +95,7 @@ test('connection state is isolated and disconnect aborts an in-flight response',
   assert.equal(read.connectionId, b.connectionId);
   assert.equal(read.paginationLimited, false);
   assert.equal(read.snapshot.source.projectId, projectId);
-  const criteria = read.snapshot.items[0].fields[2];
+  const criteria = read.snapshot.items[0].fields[3];
   assert.ok(criteria.coverage === 'observed');
   assert.equal(criteria.evidence.original, '<p>La reserva se mantiene durante 30 minutos.</p>');
 });
@@ -270,7 +270,7 @@ test('Jira retains ADF and refuses credentials reflected through serialized evid
   const request = { connectionId: connected.connectionId,
     scope: { project: 'LAB', criteriaField: 'customfield_10042', ids: ['LAB-1'] } };
   const read = await ok(sessions, 'read', request);
-  const criteria = read.snapshot.items[0].fields[2];
+  const criteria = read.snapshot.items[0].fields[3];
   assert.ok(criteria.coverage === 'observed');
   assert.equal(criteria.evidence.format, 'adf-json');
   assert.equal(JSON.parse(criteria.evidence.original).content[0].content[0].text, 'Keep the hold for 30 minutes.');

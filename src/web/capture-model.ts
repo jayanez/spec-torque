@@ -37,7 +37,7 @@ const isProse = (id: string) => id === 'body' || isCriteria(id);
 const blankFields = (item: Item) => item.fields.filter(field => isProse(field.id) && field.coverage === 'absent');
 /** The provider holds the item and says that its description or its criteria are empty. */
 export const isBlank = (item: Item) => blankFields(item).length > 0;
-/** Which text is empty in these items. Only a field that was read is named: Azure and Jira descriptions are not. */
+/** Which text is empty in these items. Only a field that was read is named. */
 export function blankText(items: Item[]): 'body' | 'criteria' | 'both' {
   const fields = items.flatMap(blankFields);
   if (fields.every(field => field.id === 'body')) return 'body';
