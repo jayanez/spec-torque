@@ -176,8 +176,7 @@ export const obligationTerms = (text: string) =>
   [...obligations(text), ...(negative.exec(text.normalize('NFC').replace(MODAL, ' ')) ?? [])].join(' ');
 // A sentence may be split at `, and` (`, y`, `, e`) only when the new sentence carries its own modal.
 const joiners = [', and ', ', y ', ', e '];
-/** Where the guard splits text into sentences. */
-export const sentenceBreak = /(?<=[.!?;])\s+/u;
+const sentenceBreak = /(?<=[.!?;])\s+/u;
 function clauses(text: string): { text: string; key: string }[] {
   return text.split(sentenceBreak).map(clause => clause.replace(/\s+/gu, ' ').trim()).filter(Boolean)
     // The key ignores link targets, a closing `.` or `;` and the case of its first letter, so `; a` and `. A` end and

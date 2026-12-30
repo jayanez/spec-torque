@@ -100,6 +100,20 @@ test('a list item carries the obligation of its lead-in', () => {
   assert.deepEqual(codes('text', 'It never:\n- charges cards\n\nNotes', 'It:\n- charges cards\n\nNotes'), ['negativeChanged', 'negativeChanged']);
 });
 
+test('a neutral sub-lead-in and a numbered lead-in keep the obligation', () => {
+  const nested = (deny: string, allow: string) => `<p>The system MUST NOT:</p><ul><li>For guests:<ul>${deny}</ul></li></ul><p>The system MUST:</p><ul><li>For members:<ul>${allow}</ul></li></ul>`;
+  const nestedMarkdown = (deny: string, allow: string) => `The system MUST NOT:\n- For guests:\n${deny}\nThe system MUST:\n- For members:\n${allow}`;
+  const typed = (deny: string, allow: string) => `<p>1. The system MUST NOT:</p><ul>${deny}</ul><p>2. The system MUST:</p><ul>${allow}</ul>`;
+  const bullet = (deny: string, allow: string) => `<div>- The system MUST NOT:</div><ul>${deny}</ul><div>- The system MUST:</div><ul>${allow}</ul>`;
+  const numbered = (deny: string, allow: string) => `## 1. The system MUST NOT:\n${deny}\n## 2. The system MUST:\n${allow}`;
+  const item = '<li>charge cards</li>', mail = '<li>send mail</li>';
+  for (const [format, build, [moved, kept]] of [['html', nested, [item, mail]], ['html', typed, [item, mail]], ['html', bullet, [item, mail]],
+    ['markdown', nestedMarkdown, ['  - charge cards\n', '  - send mail\n']], ['markdown', numbered, ['- charge cards\n', '- send mail\n']]] as const) {
+    const before = build(moved, kept);
+    assert.deepEqual(codes(format, before, build('', kept + moved)), ['obligationRemoved'], before);
+  }
+});
+
 test('what the comparison leaves out and what it keeps', () => {
   // Duplicates cancel one by one, and one new sentence stands for one old one.
   assert.deepEqual(codes('text', `${charge}\n${charge}`, charge), ['removed']);
@@ -108,6 +122,18 @@ test('what the comparison leaves out and what it keeps', () => {
   assert.deepEqual(codes('markdown', charge, `~~${charge}~~`), ['removed']);
   assert.deepEqual(codes('markdown', `${hold}\n${charge}`, `${hold}\n<!--\n${charge}\n-->`), ['removed']);
   assert.deepEqual(codes('markdown', charge, `<!-- ${charge}`), ['removed']);
+  // An unclosed comment inside a line is text, and so are both marks outside Markdown.
+  assert.deepEqual(codes('markdown', charge, `Note <!-- draft\n${charge}`), []);
+  assert.deepEqual(codes('text', `~~${charge}~~\n<!-- cards -->`, hold), ['removed', 'removed']);
+  for (const tag of ['font', 'kbd', 'q', 'bdi']) assert.deepEqual(codes('html', `<p>${charge}</p>`, `<p>${charge.replace('NOT', `<${tag}>NOT</${tag}>`)}</p>`), [], tag);
+  const nest = (depth: number, value: string) => '<div>'.repeat(depth) + value + '</div>'.repeat(depth);
+  assert.deepEqual(codes('html', nest(64, charge), charge), []);
+  assert.deepEqual(codes('html', nest(65, charge), charge), ['unread']);
+  // An abbreviation does not cut a sentence from its prohibition.
+  const cards = (verb: string) => `The system ${verb} store cards, e.g. debit cards.`;
+  assert.equal(meaningChanges(evidence('text', cards('MUST NOT')), evidence('text', cards('MUST')))[0].before, cards('MUST NOT'));
+  assert.deepEqual(codes('text', 'Out of scope', 'In scope'), ['removed']);
+  assert.deepEqual(codes('text', 'Fuera de alcance', 'En alcance'), ['removed']);
   for (const mark of ['*', '_', '**', '__', '***']) {
     assert.deepEqual(codes('markdown', charge, charge.replace('NOT charge', `${mark}NOT charge${mark}`).replace('booking', `${mark}booking${mark}`)), [], mark);
   }
@@ -120,7 +146,7 @@ test('the time to compare stays bounded at the size limit of a field', () => {
   const cases: [SourceEvidenceV1['format'], string, string][] = [
     ['text', '\n'.repeat(99_000), hold], ['markdown', fill(() => '<!-- '), hold], ['markdown', fill(() => ' *a'), fill(() => ' *b')],
     ['markdown', '*'.repeat(99_000), hold], ['markdown', fill(() => '- '), hold], ['markdown', fill(() => '~~a '), hold],
-    ['text', fill(i => `a${i}. `), fill(i => `b${i}. `)], ['markdown', '| ' + fill(i => `no ${i}. `), '| ' + fill(i => `not ${i}. `)],
+    ['text', fill(i => `A${i}. `), fill(i => `B${i}. `)], ['markdown', '| ' + fill(i => `no ${i}. `), '| ' + fill(i => `not ${i}. `)],
     ['markdown', '| ' + fill(i => `It MUST ${i}. `), '| ' + fill(i => `It MUST be ${i}. `)],
     ['html', fill(() => '<ul><li>'), hold], ['html', fill(() => '<div> '), hold],
   ];

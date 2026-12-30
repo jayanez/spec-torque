@@ -122,7 +122,9 @@ standard output unchanged. A pasted digest alone no longer approves such a batch
 Moved or added sentences and new markup do not ask. A list item is read with the
 obligation of its lead-in, so an item moved from `The system MUST NOT:` to
 `The system MUST:` does ask, and is shown as `[MUST NOT] charge cards`. The
-lead-in has to end with a colon. A table row is read as one sentence. The check
+lead-in has to end with a colon, and only list items take its obligation. A table
+row is read as one sentence, and a sentence that continues on another line as
+separate sentences, so wrapping it differently can ask. The check
 compares words, so some changes that keep the meaning do ask, such as
 `60 minutes` to `1 hour`, a reworded prohibition, or a sentence split in two. A
 quantity or obligation added to an existing sentence asks as well.
@@ -131,13 +133,14 @@ The check does not understand the text. In general, any other word changed in a
 sentence that keeps its listed terms is **not** reported. For example:
 
 - Another subject, verb or value: `Admins MUST approve` to `Users MUST approve`, also between table rows.
+- A scope label with other words beside it: `Out of scope: refunds` to `In scope: refunds`, or items moved between those lists.
 - Negations outside its word list: `cannot` to `can`, or a removed `jamás`.
 - Obligations without a listed modal: `is required` to `is optional`.
 - An added qualifier: `if possible`.
 - A new sentence that weakens an existing one: `This does not apply to premium orders.`
 - Numbers written as words, comparisons, signs and superscripts: `sixty` to `ninety`, `<` to `>`, `-5` to `5`, `10²`.
 - Units outside its list (`%`, `ms`, seconds, minutes, hours, days, `MB`, `GB`): `5 weeks` to `5 years`.
-- Items moved under another heading, or under a lead-in without a colon.
+- Items moved under another heading, or under a lead-in without a colon, and paragraphs or table rows moved under any lead-in.
 - Look-alike letters, zero-width characters, and text hidden in ways other than `hidden`, `display: none` or `visibility: hidden`, such as a zero font size.
 - Link targets, images, mentions and other content that is not text.
 

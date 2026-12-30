@@ -125,8 +125,10 @@ un lote así.
 Mover o añadir frases y cambiar el formato no hace preguntar. Un elemento de
 lista se lee con la obligación de la frase que lo introduce, así que moverlo de
 `El sistema NO DEBE:` a `El sistema DEBE:` sí hace preguntar, y se muestra como
-`[NO DEBE] cobrar tarjetas`. Esa frase tiene que terminar en dos puntos. Una fila
-de tabla se lee como una sola frase. La comprobación compara palabras, así que
+`[NO DEBE] cobrar tarjetas`. Esa frase tiene que terminar en dos puntos, y solo
+los elementos de lista toman su obligación. Una fila de tabla se lee como una sola
+frase, y una frase que sigue en otra línea, como frases separadas, así que
+partirla de otra forma puede hacer preguntar. La comprobación compara palabras, así que
 también pregunta por algunos cambios que conservan el significado, como
 `60 minutos` por `1 hora`, una prohibición reformulada o una frase dividida en
 dos. También pregunta si se añade una cantidad o una obligación a una frase
@@ -137,13 +139,14 @@ cualquier otra palabra de una frase que conserva sus términos de la lista. Por
 ejemplo:
 
 - Otro sujeto, verbo o valor: `El administrador DEBE aprobar` por `El usuario DEBE aprobar`, también entre filas de una tabla.
+- Una etiqueta de alcance con otras palabras al lado: `Fuera de alcance: reembolsos` por `En alcance: reembolsos`, `Fuera del alcance` por `Dentro del alcance`, o elementos movidos entre esas listas.
 - Negaciones fuera de su lista: `cannot` por `can`, o quitar `jamás`.
 - Obligaciones sin un verbo modal de la lista: `es obligatorio` por `es opcional`.
 - Un matiz añadido: `si es posible`.
 - Una frase nueva que debilita otra: `Esto no se aplica a los pedidos premium.`
 - Números escritos con palabras, comparaciones, signos y superíndices: `sesenta` por `noventa`, `<` por `>`, `-5` por `5`, `10²`.
 - Unidades fuera de su lista (`%`, `ms`, segundos, minutos, horas, días, `MB`, `GB`): `5 semanas` por `5 años`.
-- Elementos movidos bajo otro título, o bajo una frase introductoria sin dos puntos.
+- Elementos movidos bajo otro título, o bajo una frase introductoria sin dos puntos, y párrafos o filas de tabla movidos bajo cualquier frase introductoria.
 - Letras parecidas de otro alfabeto, caracteres de ancho cero y texto oculto de otras formas que `hidden`, `display: none` o `visibility: hidden`, como un tamaño de letra cero.
 - Destinos de enlaces, imágenes, menciones y otro contenido que no es texto.
 
