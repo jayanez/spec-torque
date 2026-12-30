@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { promisify } from 'node:util';
 import { checkFeatures } from '../src/core/lifecycle-features.js';
-import { inspectLifecycle, lifecycleInspectionText } from '../src/core/lifecycle-inspection.js';
+import { inspectLifecycle, lifecycleInspectionText, lifecycleRebindText } from '../src/core/lifecycle-inspection.js';
 import { lifecycleImpact } from '../src/core/lifecycle-impact.js';
 import { checkSourceProfile, parseSourceProfile, rebindProfile, type SourceProfileV1 } from '../src/core/lifecycle-profile.js';
 import { profileFileStates } from '../src/node/lifecycle-profile-files.js';
@@ -59,20 +59,50 @@ test('a provider switch also removes the mappings, which use the names of the pr
   checkSourceProfile(parseSourceProfile(JSON.stringify(result.profile)), other);
 });
 
-test('a new domain or scope of the same project keeps the bindings', async () => {
+test('a new domain or scope of the same Azure DevOps or GitHub project keeps the bindings', async () => {
+  for (const name of ['azure-devops', 'github-projects']) {
+    const snapshot = await readSourceSnapshot(`fixtures/lifecycle/${name}-en-1.1.json`);
+    const profile: SourceProfileV1 = {
+      schemaVersion: '1.1', mode: 'external-only', source: snapshot.source, scope: snapshot.scope, fields: [],
+      bindings: [{ itemId: snapshot.items[0].id }], features: [{ id: snapshot.items[0].id }],
+    };
+    const domain = rebindProfile(profile, { ...snapshot, source: { ...snapshot.source, origin: 'https://renamed.example.com' } });
+    assert.equal(domain.change, 'origin');
+    assert.deepEqual(domain.profile.bindings, profile.bindings);
+    assert.deepEqual(domain.profile.features, profile.features);
+    assert.equal(domain.profile.source.origin, 'https://renamed.example.com');
+    assert.match(lifecycleRebindText(domain, 'en'), /bindings and features are kept, as are the field, type and milestone mappings/);
+    assert.match(lifecycleRebindText(domain, 'es'), /las asignaciones de campos, tipos e hitos/);
+  }
   const { snapshot, profile } = await read();
-  const moved = { ...snapshot, source: { ...snapshot.source, origin: 'https://renamed.atlassian.net' } };
-  const domain = rebindProfile(profile, moved);
-  assert.equal(domain.change, 'origin');
-  assert.deepEqual(domain.profile.bindings, profile.bindings);
-  assert.deepEqual(domain.profile.features, profile.features);
-  assert.equal(domain.profile.source.origin, 'https://renamed.atlassian.net');
   const scope = rebindProfile(profile, { ...snapshot, scope: 'another-scope' });
   assert.equal(scope.change, 'scope');
   assert.deepEqual(scope.profile.bindings, profile.bindings);
   assert.equal(rebindProfile(profile, snapshot).change, 'none');
   // The storage mode is a choice of the profile, not an identity to adopt from a capture.
   assert.throws(() => rebindProfile(profile, { ...snapshot, mode: 'hybrid' }), /profile-scope-mismatch/);
+});
+
+test('two Jira sites can give one numeric ID to different items: a new site removes bindings and features', async () => {
+  const { snapshot, profile } = await read();
+  const other = { ...snapshot, source: { ...snapshot.source, origin: 'https://other.atlassian.net' } };
+  assert.equal(other.source.projectId, profile.source.projectId);
+  const result = rebindProfile(profile, other);
+  assert.equal(result.change, 'origin');
+  assert.deepEqual(result.profile.bindings, []);
+  assert.equal(result.profile.features, undefined);
+  for (const key of ['fields', 'types', 'milestone'] as const) assert.deepEqual(result.profile[key], profile[key]);
+  assert.deepEqual(result.dropped, { bindings: 3, features: 2, mappings: 0 });
+  checkSourceProfile(parseSourceProfile(JSON.stringify(result.profile)), other);
+  assert.match(lifecycleRebindText(result, 'en'), /Another Jira site.*Removed bindings: 3\. Removed features: 2\. Field, type and milestone mappings are kept/);
+  assert.match(lifecycleRebindText(result, 'es'), /Otro sitio de Jira.*Vínculos quitados: 3\. Features quitadas: 2\. Se conservan las asignaciones de campos, tipos e hitos/);
+});
+
+test('another project names the three kept mappings', async () => {
+  const { snapshot, profile } = await read();
+  const result = rebindProfile(profile, { ...snapshot, source: { ...snapshot.source, projectId: 'another-project' } });
+  assert.match(lifecycleRebindText(result, 'en'), /Field, type and milestone mappings are kept/);
+  assert.match(lifecycleRebindText(result, 'es'), /asignaciones de campos, tipos e hitos/);
 });
 
 test('a renamed Jira key keeps its binding by ID, and a former key alone does not bind', async () => {
@@ -128,6 +158,24 @@ test('mapped files are reported as found, missing or not checkable, and only und
   await assert.rejects(profileFileStates(join(root, 'nowhere'), hybrid), /root-unreadable/);
 });
 
+test('a mapped path that leaves the folder or ends in a dangling link is not reported as missing', async t => {
+  const { profile } = await read();
+  const root = await workspace(t);
+  const outside = await mkdtemp(join(tmpdir(), 'spectorque-outside-'));
+  t.after(() => rm(outside, { force: true, recursive: true }));
+  await symlink(outside, join(root, 'specs/away'));
+  await symlink(join(root, 'nowhere'), join(root, 'specs/broken'));
+  await symlink(join(root, 'nowhere.md'), join(root, 'specs/dangling.md'));
+  await writeFile(join(root, 'specs/booking/plan.md'), '# Plan\n');
+  const paths = {
+    'specs/away/spec.md': 'unreadable', 'specs/away/sub/spec.md': 'unreadable', 'specs/broken/spec.md': 'unreadable',
+    'specs/dangling.md': 'unreadable', 'specs/gone/spec.md': 'missing', 'specs/booking/plan.md/spec.md': 'missing',
+  };
+  const chosen = { ...hybridProfile(profile), features: undefined,
+    bindings: Object.keys(paths).map((localPath, index) => ({ itemId: String(index), localPath })) };
+  assert.deepEqual(Object.fromEntries(await profileFileStates(root, chosen)), paths);
+});
+
 test('chosen features report items in two features, absent items and a plan that does not exist', async () => {
   const { snapshot, profile } = await read();
   const items = new Set(snapshot.items.map(item => item.id));
@@ -140,15 +188,23 @@ test('chosen features report items in two features, absent items and a plan that
   const complete = { ...snapshot, coverage: 'complete' as const };
   const [first, second, third] = checkFeatures(chosen, complete, new Map([['specs/booking/plan.md', 'missing']]));
   assert.equal(first.state, 'matched');
-  assert.deepEqual(first.items, [{ itemId: '10042', state: 'matched' }, { itemId: '10043', state: 'shared' }]);
+  assert.deepEqual(first.items, [{ itemId: '10042', state: 'matched' }, { itemId: '10043', state: 'matched', shared: true }]);
   assert.deepEqual(first.plan, { from: 'item', itemId: '99999', state: 'missing' });
   assert.equal(second.state, 'missing');
-  assert.deepEqual(second.items, [{ itemId: '10043', state: 'shared' }]);
+  assert.deepEqual(second.items, [{ itemId: '10043', state: 'matched', shared: true }]);
   assert.deepEqual(second.plan, { from: 'repository', path: 'specs/booking/plan.md', file: 'missing' });
   // The default members of a feature belong to #488: none are inferred here.
   assert.equal(third.items, undefined);
   assert.equal(third.plan, undefined);
   // A partial capture cannot tell that an item is gone, and an unchosen folder leaves the plan file unchecked.
+  // Being in more than one feature does not hide that an item is missing or unknown.
+  const twice: SourceProfileV1 = { ...profile, features: [{ id: '99999' }, { id: '10042', items: ['99999'] }] };
+  for (const [coverage, state] of [['complete', 'missing'], ['partial', 'unknown']] as const) {
+    const [alone, both] = checkFeatures(twice, { ...snapshot, coverage });
+    assert.deepEqual([alone.state, alone.shared, both.items], [state, true, [{ itemId: '99999', state, shared: true }]]);
+  }
+  const listed = lifecycleInspectionText(inspectLifecycle({ ...snapshot, coverage: 'complete' }, undefined, twice), 'en');
+  assert.match(listed, /Feature "99999" missing from this scope · is in more than one feature/);
   const partial = checkFeatures(chosen, { ...snapshot, coverage: 'partial' });
   assert.equal(partial[0].plan && 'state' in partial[0].plan && partial[0].plan.state, 'unknown');
   assert.equal(partial[1].plan && 'file' in partial[1].plan && partial[1].plan.file, 'unchecked');
@@ -194,4 +250,5 @@ test('CLI proposes a rebinding without writing, and checks mapped files only wit
   assert.match(checked, /specs\/booking\/spec\.md.*file not found/);
   assert.doesNotMatch((await run('lifecycle-snapshot', capture, '--profile', hybrid)).stdout, /file not found/);
   await assert.rejects(run('lifecycle-snapshot', capture, '--root', root), { code: 1 });
+  await assert.rejects(run('lifecycle-snapshot', capture, '--profile', hybrid, '--root', ''), { code: 1 });
 });

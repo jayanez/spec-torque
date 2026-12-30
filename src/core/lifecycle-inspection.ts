@@ -33,7 +33,6 @@ const associationKeys = {
   unknown: 'lifecycle.unknown',
   missing: 'lifecycle.binding-missing',
 } as const;
-const memberKeys = { ...associationKeys, shared: 'lifecycle.feature-shared' } as const;
 const fileKeys = {
   present: 'lifecycle.file-present',
   missing: 'lifecycle.file-missing',
@@ -56,7 +55,8 @@ export function lifecycleRebindText(result: ReturnType<typeof rebindProfile>, la
   return [
     t(language, 'lifecycle.rebind.previous', { identity: identity(result.previous) }),
     t(language, 'lifecycle.rebind.next', { identity: identity(result.next) }),
-    t(language, changeKeys[result.change], { ...result.dropped }),
+    t(language, result.change === 'origin' && result.next.source.provider === 'jira-cloud'
+      ? 'lifecycle.rebind.site' : changeKeys[result.change], { ...result.dropped }),
     t(language, 'lifecycle.rebind.proposed'),
     snapshotJson(result.profile, 2),
   ].join('\n');
@@ -89,10 +89,14 @@ export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle
     }
     if (view.profile.features?.length) lines.push(t(language, 'lifecycle.features-heading'));
     for (const feature of view.profile.features ?? []) {
-      const member = (itemId: string, state: keyof typeof memberKeys) =>
-        ({ item: snapshotJson(itemId), state: t(language, memberKeys[state]) });
-      lines.push(t(language, 'lifecycle.feature', member(feature.id, feature.state)));
-      for (const entry of feature.items ?? []) lines.push(t(language, 'lifecycle.feature-item', member(entry.itemId, entry.state)));
+      const member = (itemId: string, state: keyof typeof associationKeys, shared?: true) => ({
+        item: snapshotJson(itemId),
+        state: t(language, associationKeys[state]) + (shared ? ` · ${t(language, 'lifecycle.feature-shared')}` : ''),
+      });
+      lines.push(t(language, 'lifecycle.feature', member(feature.id, feature.state, feature.shared)));
+      for (const entry of feature.items ?? []) {
+        lines.push(t(language, 'lifecycle.feature-item', member(entry.itemId, entry.state, entry.shared)));
+      }
       if (!feature.items) lines.push(t(language, 'lifecycle.feature-default'));
       const plan = feature.plan;
       if (!plan) lines.push(t(language, 'lifecycle.feature-no-plan'));

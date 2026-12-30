@@ -16,11 +16,14 @@ export function checkFeatures(profile: SourceProfileV1, snapshot: SourceSnapshot
     if (!current) return snapshot.coverage === 'complete' ? 'missing' : 'unknown';
     return current.coverage === 'unknown' ? 'unknown' : 'matched';
   };
-  const memberState = (itemId: string): 'matched' | 'missing' | 'unknown' | 'shared' => (memberships.get(itemId) ?? 0) > 1 ? 'shared' : stateOf(itemId);
+  // Being in more than one feature is a mark of its own: it does not say whether the capture has the item.
+  const member = (itemId: string) => ({
+    state: stateOf(itemId), ...((memberships.get(itemId) ?? 0) > 1 && { shared: true as const }),
+  });
   return features.map(feature => ({
     id: feature.id,
-    state: memberState(feature.id),
-    ...(feature.items && { items: feature.items.map(itemId => ({ itemId, state: memberState(itemId) })) }),
+    ...member(feature.id),
+    ...(feature.items && { items: feature.items.map(itemId => ({ itemId, ...member(itemId) })) }),
     ...(feature.plan && {
       plan: feature.plan.from === 'item'
         ? { ...feature.plan, state: stateOf(feature.plan.itemId) }

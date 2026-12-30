@@ -145,7 +145,8 @@ export type IdentityChange = 'none' | 'scope' | 'origin' | 'project' | 'provider
 
 /** Propose the profile for the identity of a capture, for a person to review: nothing is written. Item IDs belong to a
  *  project, so another project or provider removes the bindings and features; another provider also removes the
- *  mappings, which use its own field, type and milestone names. A new domain or scope of one project keeps them. */
+ *  mappings, which use its own field, type and milestone names. A new domain or scope of one project keeps them, except
+ *  a new Jira site: numeric IDs can repeat between sites, so it removes the bindings and features too. */
 export function rebindProfile(profile: SourceProfileV1, snapshot: SourceSnapshotV1) {
   if (snapshot.mode !== profile.mode) throw new LifecycleProfileError('profile-scope-mismatch');
   const previous = { source: profile.source, scope: profile.scope };
@@ -156,7 +157,7 @@ export function rebindProfile(profile: SourceProfileV1, snapshot: SourceSnapshot
         : previous.scope !== next.scope ? 'scope' : 'none';
   const proposed: SourceProfileV1 = { ...profile, ...next };
   const dropped = { bindings: 0, features: 0, mappings: 0 };
-  if (change === 'project' || change === 'provider') {
+  if (change === 'project' || change === 'provider' || (change === 'origin' && next.source.provider === 'jira-cloud')) {
     dropped.bindings = proposed.bindings.length;
     dropped.features = proposed.features?.length ?? 0;
     proposed.bindings = [];

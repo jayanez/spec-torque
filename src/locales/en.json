@@ -202,8 +202,9 @@
       "previous": "Previous identity: {{identity}}",
       "next": "New identity: {{identity}}",
       "kept": "Same project, another scope: bindings and features are kept.",
-      "domain": "Another domain with the same project ID: bindings and features are kept. Check that it is the same project, because an ID alone does not prove it.",
-      "project": "Another project: its items are different items. Removed bindings: {{bindings}}. Removed features: {{features}}. Field and type mappings are kept; check them.",
+      "domain": "Another domain with the same project ID: bindings and features are kept, as are the field, type and milestone mappings. Check that it is the same project, because an ID alone does not prove it.",
+      "site": "Another Jira site: numeric IDs can repeat between sites, so its items are not taken to be the same. Removed bindings: {{bindings}}. Removed features: {{features}}. Field, type and milestone mappings are kept; check them.",
+      "project": "Another project: its items are different items. Removed bindings: {{bindings}}. Removed features: {{features}}. Field, type and milestone mappings are kept; check them.",
       "provider": "Another provider. Removed bindings: {{bindings}}. Removed features: {{features}}. Removed field, type and milestone mappings: {{mappings}}.",
       "proposed": "Proposed profile. Nothing was written."
     },

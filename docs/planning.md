@@ -101,7 +101,8 @@ A profile and a capture must share provider, origin, project, mode and scope. Wh
 spectorque lifecycle-rebind current.json --profile profile.json
 ```
 
-- Another scope, or another domain with the same project ID, keeps the bindings and features. Check that a project with a new domain is the same one: an ID alone does not prove it, and numeric project IDs can repeat between sites.
+- Another scope keeps the bindings and features. So does another Azure DevOps or GitHub domain with the same project ID, and the field, type and milestone mappings are kept too. Check that a project with a new domain is the same one: an ID alone does not prove it.
+- Another Jira site removes the bindings and features, even with the same project ID, because numeric IDs can repeat between sites. Field, type and milestone mappings are kept; check them.
 - Another project removes the bindings and features, because item 42 of another project is another item. Field, type and milestone mappings are kept; check them.
 - Another provider also removes those mappings.
 - The storage mode is not changed: a capture of the other mode is rejected.

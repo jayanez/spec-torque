@@ -202,8 +202,9 @@
       "previous": "Identidad anterior: {{identity}}",
       "next": "Identidad nueva: {{identity}}",
       "kept": "El mismo proyecto con otro ámbito: se conservan los vínculos y las features.",
-      "domain": "Otro dominio con el mismo ID de proyecto: se conservan los vínculos y las features. Comprueba que es el mismo proyecto, porque un ID por sí solo no lo demuestra.",
-      "project": "Otro proyecto: sus elementos son otros elementos. Vínculos quitados: {{bindings}}. Features quitadas: {{features}}. Se conservan las asignaciones de campos y tipos; revísalas.",
+      "domain": "Otro dominio con el mismo ID de proyecto: se conservan los vínculos y las features, y las asignaciones de campos, tipos e hitos. Comprueba que es el mismo proyecto, porque un ID por sí solo no lo demuestra.",
+      "site": "Otro sitio de Jira: los ID numéricos pueden repetirse entre sitios, así que no se da por hecho que sus elementos sean los mismos. Vínculos quitados: {{bindings}}. Features quitadas: {{features}}. Se conservan las asignaciones de campos, tipos e hitos; revísalas.",
+      "project": "Otro proyecto: sus elementos son otros elementos. Vínculos quitados: {{bindings}}. Features quitadas: {{features}}. Se conservan las asignaciones de campos, tipos e hitos; revísalas.",
       "provider": "Otro proveedor. Vínculos quitados: {{bindings}}. Features quitadas: {{features}}. Asignaciones de campos, tipos e hitos quitadas: {{mappings}}.",
       "proposed": "Perfil propuesto. No se ha escrito nada."
     },

@@ -157,7 +157,7 @@ async function main() {
   }
   if (command === 'lifecycle-snapshot') {
     const allowed = new Set(['item', 'profile', 'base-snapshot', 'review-fields', 'view', 'root', 'language', 'json']);
-    if (!explicitSource || positionals.length !== 2 || values.item === '' ||
+    if (!explicitSource || positionals.length !== 2 || values.item === '' || values.root === '' ||
         Object.keys(values).some(option => !allowed.has(option))) {
       throw new Error(t(language, 'lifecycle.snapshot-usage'));
     }

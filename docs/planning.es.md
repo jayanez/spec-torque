@@ -118,7 +118,8 @@ El perfil y la captura deben compartir proveedor, origen, proyecto, modo y ámbi
 spectorque lifecycle-rebind actual.json --profile perfil.json --language es
 ```
 
-- Otro ámbito, u otro dominio con el mismo ID de proyecto, conserva los vínculos y las features. Comprueba que un proyecto con dominio nuevo es el mismo: un ID por sí solo no lo demuestra, y los ID numéricos de proyecto pueden repetirse entre sitios.
+- Otro ámbito conserva los vínculos y las features. También los conserva otro dominio de Azure DevOps o GitHub con el mismo ID de proyecto, junto con las asignaciones de campos, tipos e hitos. Comprueba que un proyecto con dominio nuevo es el mismo: un ID por sí solo no lo demuestra.
+- Otro sitio de Jira quita los vínculos y las features, aunque el ID de proyecto coincida, porque los ID numéricos pueden repetirse entre sitios. Se conservan las asignaciones de campos, tipos e hitos; revísalas.
 - Otro proyecto quita los vínculos y las features, porque el elemento 42 de otro proyecto es otro elemento. Las asignaciones de campos, tipos e hitos se conservan; revísalas.
 - Otro proveedor quita también esas asignaciones.
 - El modo de almacenamiento no cambia: una captura del otro modo se rechaza.
