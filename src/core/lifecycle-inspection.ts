@@ -2,9 +2,11 @@ import { t } from './i18n.js';
 import { inspectSourceSnapshot, snapshotJson, snapshotText, type SourceSnapshotV1 } from './lifecycle.js';
 import { checkSourceProfile, type SourceProfileV1 } from './lifecycle-profile.js';
 import { lifecycleImpact } from './lifecycle-impact.js';
+import { lifecycleStatus, lifecycleStatusText, type LifecycleView } from './lifecycle-status.js';
 import type { Language } from './types.js';
 
-export function inspectLifecycle(snapshot: SourceSnapshotV1, itemId?: string, profile?: SourceProfileV1, base?: SourceSnapshotV1) {
+export function inspectLifecycle(snapshot: SourceSnapshotV1, itemId?: string, profile?: SourceProfileV1, base?: SourceSnapshotV1,
+  report?: LifecycleView) {
   const view = inspectSourceSnapshot(snapshot, itemId);
   const checks = profile && checkSourceProfile(profile, snapshot);
   return {
@@ -14,6 +16,7 @@ export function inspectLifecycle(snapshot: SourceSnapshotV1, itemId?: string, pr
       bindings: checks.bindings.filter(binding => binding.itemId === itemId),
     } }),
     ...(base && { impact: lifecycleImpact(snapshot, base, itemId) }),
+    ...(report && { status: lifecycleStatus(snapshot, report, itemId, profile) }),
   };
 }
 
@@ -31,7 +34,10 @@ const fieldStateKeys = {
 } as const;
 
 export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle>, language: Language) {
-  const lines = [snapshotText(view, language)];
+  // A report lists the items itself, under the header of the capture.
+  const lines = view.status
+    ? [snapshotText({ ...view, items: [] }, language), lifecycleStatusText(view.status, language)]
+    : [snapshotText(view, language)];
   if (view.profile) {
     lines.push(t(language, 'lifecycle.profile-heading'));
     for (const entry of view.profile.bindings) {
@@ -55,6 +61,14 @@ export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle
     }
     for (const link of view.impact.links.filter(link => link.coverage === 'unknown')) {
       lines.push(t(language, 'lifecycle.link-unknown', { from: snapshotJson(link.from), to: snapshotJson(link.to) }));
+    }
+    for (const { itemId, before, after } of view.impact.parentChanges ?? []) {
+      const none = t(language, 'lifecycle.view.noParent');
+      lines.push(t(language, 'lifecycle.view.parentChanged',
+        { item: snapshotJson(itemId), before: before === null ? none : snapshotJson(before), after: after === null ? none : snapshotJson(after) }));
+    }
+    for (const { itemId, added, removed } of view.impact.linkChanges ?? []) {
+      lines.push(t(language, 'lifecycle.view.linksChanged', { item: snapshotJson(itemId), added: added.length, removed: removed.length }));
     }
     for (const entry of view.impact.affected) {
       lines.push(t(language, 'lifecycle.affected', { item: snapshotJson(entry.itemId), via: snapshotJson(entry.via) }));
