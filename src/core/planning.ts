@@ -77,7 +77,7 @@ const STATES = {
 type StateClass = keyof typeof STATES;
 const CLASSES = Object.keys(STATES) as StateClass[];
 /** The class of a recorded state (done, active, stopped, inactive), or its normalized text when no class names it. */
-const stateClass = (value: string): string => {
+export const stateClass = (value: string): string => {
   const v = normalizeState(value);
   return CLASSES.find((k) => STATES[k].has(v)) ?? v;
 };
@@ -592,7 +592,7 @@ function decide(u: Unit, map: Map<string, Unit>, complete: Set<string>) {
 }
 
 /** Topological layers of the eligible units: each layer depends only on complete units and earlier layers. */
-function dependencyLevels(eligible: { u: Unit; deps: PlanningUnit['links'] }[], complete: Set<string>) {
+export function dependencyLevels(eligible: { u: { id: string }; deps: { target: string }[] }[], complete: Set<string>) {
   const pending = new Map<string, number>(),
     children = new Map<string, string[]>();
   for (const { u, deps } of eligible) {

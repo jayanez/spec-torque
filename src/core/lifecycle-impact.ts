@@ -1,5 +1,5 @@
 import { byCodePoint } from './artifacts.js';
-import { LifecycleSnapshotError, type LifecycleItemV1, type SourceSnapshotV1 } from './lifecycle.js';
+import { LifecycleSnapshotError, linksOf, type LifecycleItemV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { LifecycleProfileError, requireMatchingSource } from './lifecycle-profile.js';
 
 type Field = LifecycleItemV1['fields'][number];
@@ -11,6 +11,10 @@ interface Dependency {
   coverage: 'observed' | 'unknown';
   evidence: { itemId: string; index: number; revision: Revision };
 }
+/** A recorded relation other than "depends on" through which a change may reach an item. */
+type Evidence = Dependency['evidence'] & { through?: 'parent' | 'child' | 'blocks' };
+type Link = ReturnType<typeof linksOf>['entries'][number];
+type Parent = string | null | undefined;
 interface FieldComparison {
   itemId: string;
   fieldId: string;
@@ -27,7 +31,16 @@ export interface LifecycleImpactV1 {
   dependencyChanges: { itemId: string; before: string[]; after: string[] }[];
   itemsUnavailable: string[];
   links: Dependency[];
-  affected: { itemId: string; via: string; origin: string; evidence: Dependency['evidence'] }[];
+  affected: { itemId: string; via: string; origin: string; evidence: Evidence }[];
+  /** Only between items that record them, so a comparison with a 1.0 capture has neither. `null` is no parent. */
+  parentChanges?: { itemId: string; before: string | null; after: string | null }[];
+  linkChanges?: { itemId: string; added: Link[]; removed: Link[] }[];
+}
+
+/** The parent of an item that says whether it has one. */
+function knownParent(item: LifecycleItemV1): Parent {
+  if (item.parent?.coverage === 'observed') return item.parent.id;
+  return item.parent?.coverage === 'absent' ? null : undefined;
 }
 
 function comparison(before?: Field, after?: Field): FieldComparison['state'] | undefined {
@@ -57,6 +70,8 @@ export function lifecycleImpact(current: SourceSnapshotV1, base: SourceSnapshotV
   const fields: FieldComparison[] = [], itemsUnavailable: string[] = [];
   const dependencyChanges: LifecycleImpactV1['dependencyChanges'] = [];
   const changed = new Set<string>();
+  const parentChanges: NonNullable<LifecycleImpactV1['parentChanges']> = [];
+  const linkChanges: NonNullable<LifecycleImpactV1['linkChanges']> = [];
   for (const id of ids) {
     const before = oldItems.get(id), after = items.get(id);
     if (!before || !after || before.coverage === 'unknown' || after.coverage === 'unknown' || after.kind !== before.kind) {
@@ -79,10 +94,29 @@ export function lifecycleImpact(current: SourceSnapshotV1, base: SourceSnapshotV
       dependencyChanges.push({ itemId: id, before: beforeDeps, after: afterDeps });
       changed.add(id);
     }
+    const [wasUnder, isUnder] = [knownParent(before), knownParent(after)];
+    if (wasUnder !== undefined && isUnder !== undefined && wasUnder !== isUnder) {
+      parentChanges.push({ itemId: id, before: wasUnder, after: isUnder });
+      changed.add(id);
+    }
+    if (before.links?.coverage === 'observed' && after.links?.coverage === 'observed') {
+      const key = (link: Link) => JSON.stringify([link.kind, link.name, link.target]);
+      const [was, is] = [new Set(before.links.entries.map(key)), new Set(after.links.entries.map(key))];
+      const added = after.links.entries.filter(link => !was.has(key(link)));
+      const removed = before.links.entries.filter(link => !is.has(key(link)));
+      // A new link to code or a test changes no requirement, so it is listed and does not spread.
+      if (added.length || removed.length) linkChanges.push({ itemId: id, added, removed });
+    }
   }
 
   const links: Dependency[] = [];
-  const reverse = new Map<string, Dependency[]>();
+  const reverse = new Map<string, { from: string; evidence: Evidence }[]>();
+  const reaches = (cause: string, from: string, evidence: Evidence) => {
+    if ((items.get(cause)?.coverage ?? 'unknown') === 'unknown' || (items.get(from)?.coverage ?? 'unknown') === 'unknown') return;
+    const inbound = reverse.get(cause) ?? [];
+    inbound.push({ from, evidence });
+    reverse.set(cause, inbound);
+  };
   for (const item of [...items.values()].sort((a, b) => byCodePoint(a.id, b.id))) {
     for (const [index, to] of item.dependencies.entries()) {
       const target = items.get(to);
@@ -92,17 +126,38 @@ export function lifecycleImpact(current: SourceSnapshotV1, base: SourceSnapshotV
         evidence: { itemId: item.id, index, revision: current.revision },
       };
       links.push(edge);
-      if (edge.coverage === 'observed') {
-        const inbound = reverse.get(to) ?? [];
-        inbound.push(edge);
-        reverse.set(to, inbound);
-      }
+      if (edge.coverage === 'observed') reaches(to, item.id, edge.evidence);
+    }
+  }
+  // After the dependencies, which are the stronger reason for an item that both reach.
+  for (const item of [...items.values()].sort((a, b) => byCodePoint(a.id, b.id))) {
+    const evidence = (through: Evidence['through'], index: number): Evidence =>
+      ({ itemId: item.id, index, revision: current.revision, through });
+    const parent = knownParent(item);
+    if (parent) reaches(parent, item.id, evidence('parent', 0));
+    for (const [index, link] of (item.links?.entries ?? []).entries()) {
+      if (link.kind === 'child') reaches(item.id, link.target, evidence('child', index));
+      if (link.kind === 'blocks') reaches(item.id, link.target, evidence('blocks', index));
     }
   }
 
   const affected: LifecycleImpactV1['affected'] = [];
   const visited = new Set(changed);
   const queue = [...changed].map(id => ({ id, origin: id }));
+  // A blocking link that is added or removed changes the prerequisites of the item that it blocks.
+  for (const { itemId, added, removed } of linkChanges) {
+    for (const [links, snapshot, side] of [[added, current, items], [removed, base, oldItems]] as const) {
+      for (const link of links) {
+        const target = items.get(link.target);
+        if (link.kind !== 'blocks' || !target || target.coverage === 'unknown' || visited.has(target.id)) continue;
+        visited.add(target.id);
+        const index = side.get(itemId)!.links!.entries.indexOf(link);
+        affected.push({ itemId: target.id, via: itemId, origin: itemId,
+          evidence: { itemId, index, revision: snapshot.revision, through: 'blocks' } });
+        queue.push({ id: target.id, origin: itemId });
+      }
+    }
+  }
   for (const { id, origin } of queue) {
     for (const edge of reverse.get(id) ?? []) {
       if (visited.has(edge.from)) continue;
@@ -115,5 +170,7 @@ export function lifecycleImpact(current: SourceSnapshotV1, base: SourceSnapshotV
     schemaVersion: '1.0', baseline: base.revision, fields, dependencyChanges, itemsUnavailable,
     links: links.filter(edge => focus === undefined || visited.has(edge.from) || edge.from === focus || edge.to === focus),
     affected,
+    ...(parentChanges.length && { parentChanges }),
+    ...(linkChanges.length && { linkChanges }),
   };
 }
