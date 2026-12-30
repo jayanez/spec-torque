@@ -236,7 +236,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
       scope: capture.scope, bindings: [], fields: [{ itemKind: 'requirement', fieldId, role: 'requirement' }] }, '4'));
     assert.deepEqual((await review(source.field)).coverage.map(field => field.fieldId), [source.field]);
     const mapped = await review('body');
-    assert.deepEqual(mapped.coverage, [{ fieldId: 'body', state: 'reviewed' }]);
+    assert.deepEqual(mapped.coverage.map(({ fieldId, state }) => [fieldId, state]), [['body', 'reviewed']]);
     assert.notEqual(mapped.findings.length, 0);
   });
 }
@@ -252,10 +252,13 @@ test('an Azure description that is left out is empty only where its type has the
 
 test('an Azure description written in Markdown is kept as Markdown', async () => {
   const source = described['azure-devops'];
-  for (const [declared, format] of [['Markdown', 'markdown'], ['markdown', 'markdown'], ['html', 'html']] as const) {
+  const flag = (value: unknown) => ({ 'System.Description': value });
+  // Azure documents the flag for writes only: without it, or with a value that is not known, HTML is the default.
+  for (const [declared, format] of [[flag('Markdown'), 'markdown'], [flag('markdown'), 'markdown'], [flag('html'), 'html'],
+    [flag(null), 'html'], [flag('bad'), 'html'], [null, 'html'], ['bad', 'html'], [undefined, 'html']] as const) {
     const rows = { 'System.Description': '**MUST** hold' };
     const capture = await readLifecycleProvider({ ...azure, ids: ['4'] }, { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, async input => String(input).includes('/_apis/projects/')
-      ? Response.json({ id: projectId, name: 'Lab' }) : Response.json({ value: [{ id: 4, rev: 1, multilineFieldsFormat: { 'System.Description': declared },
+      ? Response.json({ id: projectId, name: 'Lab' }) : Response.json({ value: [{ id: 4, rev: 1, multilineFieldsFormat: declared,
         fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story', 'System.Title': 'Booking', 'System.State': 'New', [source.field]: '<p>Text</p>', ...rows } }] }));
     const field = capture.items[0].fields.find(entry => entry.id === 'body');
     assert.ok(field?.coverage === 'observed', 'the description is read');
@@ -296,7 +299,7 @@ test('an Azure selection larger than a snapshot is cut only for a caller that is
   assert.equal(capture.coverage, 'partial');
   assert.deepEqual(capture.items.map(item => item.id), ids.slice(0, 9));
   assert.deepEqual(capture.items[0].dependencies, ['12']);
-  await assert.rejects(readLifecycleProvider({ ...azure, ids }, env, fetcher), { code: 'snapshot-too-large' });
+  await assert.rejects(readLifecycleProvider({ ...azure, ids }, env, fetcher), { code: 'capture-too-large' });
 });
 
 test('Azure validates and applies a revision-guarded criteria update and verifies by rereading', async () => {

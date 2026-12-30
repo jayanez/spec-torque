@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { fittingItems, parseSourceSnapshot, snapshotJson, type CaptureLimit, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { fittingItems, LifecycleSnapshotError, parseSourceSnapshot, snapshotJson, type CaptureLimit, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
@@ -17,7 +17,8 @@ const azureBatch = z.object({
     id: z.number().int().positive(),
     rev: z.number().int().positive(),
     fields: fieldsObject,
-    /** The multi-line fields that a person wrote in Markdown. HTML is the default. */
+    /** The multi-line fields that a person wrote in Markdown. Azure documents it for writes, and not in this answer: without it,
+     *  or with a value that is not known, a text is recorded as HTML, the default. To be confirmed with a real account. */
     multilineFieldsFormat: fieldsObject.nullish().catch(undefined),
     relations: z.array(z.object({ rel: z.string(), url: z.string() })).optional(),
   })).max(200),
@@ -126,7 +127,8 @@ async function readAzure(request: Extract<LifecycleReadRequest, { provider: 'azu
   const items = new Map<string, LifecycleItemV1>();
   // Azure leaves an empty field out of the item, so an absent one is empty only where its type has the field.
   const typeFields = new Map<string, boolean>();
-  /** What an item holds in a field: null when it is empty, and undefined when that is not known. */
+  /** What an item holds in a field: null when it is empty, and undefined when that is not known. A type that could not be asked
+   *  about, for any reason, leaves the field unknown for the rest of the read: it is one optional question, so it never stops the read. */
   const valueOf = async (fields: Record<string, unknown>, name: string) => {
     if (fields[name] !== undefined) return fields[name];
     const path = encodeURIComponent(String(fields['System.WorkItemType'])) + '/fields/' + name;
@@ -292,9 +294,12 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
     };
   };
   const all = [...items.values()];
-  // Without a caller to tell, as in a write, a capture that does not fit is refused instead of cut.
-  const kept = onLimit ? fittingItems(all, snapshot(all)) : all.length;
-  if (kept < all.length) onLimit?.({ kind: 'size', kept, total: all.length });
+  const kept = fittingItems(all, snapshot(all));
+  if (kept < all.length) {
+    // Without a caller to tell, as in a write, a capture that does not fit is refused instead of cut.
+    if (!onLimit) throw new LifecycleSnapshotError('capture-too-large');
+    onLimit({ kind: 'size', kept, total: all.length });
+  }
   return parseSourceSnapshot(snapshotJson(snapshot(all.slice(0, kept).sort((a, b) => a.id.localeCompare(b.id, 'en')))));
 }
 

@@ -106,6 +106,16 @@ for story_id in "${story_ids[@]}"; do
 done
 ```
 
+A capture holds at most 1 MB, and this route needs all the selected items: `--account-id`,
+`--apply` and `--recover` stop when they do not fit. To apply, capture again with fewer
+`--ids`, keep the predecessors of each story among them, and prepare the change again. A
+plan belongs to its capture, so fewer IDs with the earlier files are refused.
+
+A predecessor whose description could not be read blocks the stories that depend on it, as
+`unobserved-predecessor`. It happens when Jira leaves the description out, when Azure does
+not confirm that an empty one is empty, or when it is longer than 100,000 characters as
+captured. Inspect that item, correct its access or shorten its text, and capture again.
+
 A direct Azure update also requires a successful PATCH response. If the response or its receipt is lost, recovery still reads the field but leaves the result uncertain, even for an identical edit by the same account.
 
 Azure verification and recovery require the exact HTML at the immediately following revision and the authenticated account as its editor. Missing editor evidence leaves the result unverified.
@@ -160,6 +170,10 @@ spectorque lifecycle-reconcile raise/desired.json baseline.json \
   --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
   "${provider_args[@]}" --recover
 ```
+
+If the selected items no longer fit in 1 MB, keep the original files and pass in `--ids`
+only the items that the batch changes. Recovery takes the plan from those files and reads
+only its operations. An operation whose ID is left out stays uncertain.
 
 For an interrupted restoration, use its original restoration inputs instead.
 Recovery checks the existing receipt and independently reads started operations.

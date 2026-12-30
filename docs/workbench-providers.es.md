@@ -67,7 +67,9 @@ criterios de aceptación de cada historia. No se leen otros campos de texto, com
 añade un equipo. Una descripción que Jira omite en su respuesta aparece como no recibida,
 nunca como vacía. Una captura
 contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos
-que caben e indica cuántos son. Con descripciones largas caben menos. El resumen conserva la cobertura incompleta
+que caben e indica cuántos son. Con descripciones largas caben menos.
+La CLI hace lo mismo al escribir una captura; en cambio, `--account-id`, `--apply` y `--recover`
+[se detienen](lifecycle-sync.es.md#revisar-y-aplicar). El resumen conserva la cobertura incompleta
 aunque se hayan leído algunos elementos. Una captura de Jira se nombra con la
 clave del proyecto y conserva también su número interno. Usa el origen, el ámbito, la fecha y la
 revisión para identificar la observación.
