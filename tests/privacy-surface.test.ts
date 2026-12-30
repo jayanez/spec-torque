@@ -7,12 +7,17 @@ import { CHILD_PROCESS, NETWORK } from '../scripts/network-patterns.mjs';
 // The documented outbound surface (integrations/claude/README.md, docs/privacy.md). Adding a module or a host here is a privacy change.
 const DOCUMENTED = [
   'src/node/github.ts',   // public GitHub import, no credentials
-  'src/node/lifecycle-discover.ts', // bounded lists a person picks a scope from, after an explicit connection
-  'src/node/lifecycle-github-read.ts', // explicit authenticated Projects CLI capture
+  'src/node/lifecycle-github.ts', // explicit authenticated Projects capture and discovery
   'src/node/lifecycle-read.ts', // explicit authenticated Lifecycle CLI capture
   'src/node/lifecycle-session.ts', // standalone local provider sessions reuse the CLI readers
+  'src/node/lifecycle-transport.ts', // the one place a Lifecycle provider request leaves from
   'src/node/provider.ts', // optional rewrite, through an injected `fetcher` that defaults to `fetch`
   'src/web/api.ts',       // the workbench page calling its own loopback server
+];
+// These name provider addresses and reach them only through the transport above, with a fetcher that a caller gives them.
+const ADDRESSES = [
+  'src/node/lifecycle-azure.ts', // Azure DevOps capture, discovery and criteria updates
+  'src/node/lifecycle-jira.ts', // Jira capture, discovery and assisted updates
 ];
 // src/node/server.ts imports node:http to listen on 127.0.0.1: a listener, never a client.
 const LISTENER = 'src/node/server.ts';
@@ -28,9 +33,9 @@ test('only the documented modules reach the network', async () => {
 });
 test('the documented modules name only the documented hosts', async () => {
   const hosts = new Set<string>();
-  for (const file of DOCUMENTED) {
+  for (const file of [...DOCUMENTED, ...ADDRESSES]) {
     let source = await readFile(file, 'utf8');
-    if (file === 'src/node/lifecycle-github-read.ts') {
+    if (file === 'src/node/lifecycle-github.ts') {
       // The snapshot's source identity is metadata. The transport URL is checked below.
       const identity = "source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id }";
       assert.ok(source.includes(identity));
