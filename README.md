@@ -34,7 +34,7 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-060) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-061) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
@@ -105,13 +105,12 @@ Azure DevOps and Jira Cloud labs, with explicit approval, independent readback
 and restoration.
 Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/lifecycle-demo.es.md)).
 
-## What's new in 0.6.0
+## What's new in 0.6.1
 
-- **Offline Lifecycle inspection.** Inspect Azure DevOps, Jira Cloud and GitHub Projects snapshots in English or Spanish with the CLI or common workbench. The [booking demo](docs/lifecycle-demo.md) includes offline hybrid comparison and shows how unknown dependencies block proposals.
-- **Reviewed criteria synchronization in the CLI.** The [installed journey](docs/lifecycle-sync.md) covers revision-guarded Azure Boards edits and assisted team-managed Jira edits, with exact batch approval, independent readback and separate restoration. The [capability matrix](docs/lifecycle-provider-feasibility.md#observed-candidate-capabilities) records which routes have service evidence.
-- **Provider sources in the standalone Workbench.** Choose Azure Boards, Jira Cloud or a personal GitHub Project, connect with a credential kept in memory for up to 30 minutes, and read its items from the browser. Captures can be searched and filtered, and say what was not read and why. See the [walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)).
-- **A clearer Workbench.** One searchable **Documents** panel serves every document source, **Sources** has its own page, and status, roadmap and impact are now the **Planning** tab of the review.
-- **Engines 0.1.38 to 0.1.40: C1.3 is no longer verified past unrecognized requirement IDs.** A specification requirement line or heading led by an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`) keeps C1.3 `partial`, and its reason names those IDs, so the C1 score and the total can fall where C1.3 read `supported` ([H366](docs/precision-h366.md)). Since 0.1.39 the modal that makes it a requirement can also be on an indented continuation line ([H366a](docs/precision-h366a.md)). Since 0.1.40 a success criterion with a normative modal (`SC-001: … MUST …`) is a requirement that a task must cite, and one without a modal does not count ([H429](docs/precision-h429.md)). Rubric `epic-heuristic-2` is unchanged.
+- **Descriptions in Azure Boards and Jira captures.** Captures now include the description of stories and tasks. Large selections may hold fewer items. Capture again before applying a plan saved with 0.6.0. See [provider sources](docs/workbench-providers.md).
+- **Synchronization asks before it changes meaning.** A change that removes a sentence or alters an obligation, a quantity, a prohibition or an identifier needs its own typed acknowledgement before the batch digest. The check compares words, not meaning; see [what is not reported](docs/lifecycle-sync.md#accept-each-change-of-meaning).
+- **What was not checked is named.** The CLI review of a captured item counts the quotes, code blocks and headings it did not evaluate, and a GitHub capture says when the dependencies of an issue were not read, so such an item is partial.
+- **Smaller fixes.** **Mark clarification** keeps a sentence with an exclusion word for word, an empty workspace offers a provider connection, and the Connect tab says how ThinkRail gets `/spectorque`.
 
 ## See the difference
 
