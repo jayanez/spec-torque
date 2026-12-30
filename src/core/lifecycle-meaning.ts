@@ -17,7 +17,7 @@ const flat = (text: string) => text.replace(/\s+/gu, ' ').trim();
 function block(tag: string, inner: string): string {
   if (tag === 'li') return `\n• ${inner.trim().replace(/\n+/gu, '\n  ')}\n`;
   if (tag === 'ul' || tag === 'ol') return `\n  ${(tag === 'ol' ? inner.replace(/^•/gmu, '1.') : inner).trim().replace(/\n+/gu, '\n  ')}\n`;
-  if (tag === 'td' || tag === 'th' || tag === 'dd') return ` | ${flat(inner)}`;
+  if (tag === 'td' || tag === 'th' || tag === 'dd') return ` | ${flat(inner.replace(/^\s*(?:•|1\.)\s+/gmu, ' '))}`;
   if (tag === 'dt') return `\n| ${flat(inner)}`;
   return `\n${tag === 'tr' ? inner.trim() : inner}\n`;
 }

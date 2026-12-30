@@ -124,6 +124,10 @@ test('a lead-in that is a list item keeps its obligation when its list is beside
   const jira = (deny: string[], allow: string[]) => JSON.stringify({ type: 'doc', version: 1, content: [list('orderedList', ['It MUST NOT:']), list('bulletList', deny), list('orderedList', ['It MUST:']), list('bulletList', allow)] });
   assert.deepEqual(codes('adf-json', jira(['log cards', 'charge cards'], ['send mail']), jira(['log cards'], ['send mail', 'charge cards'])), ['obligationRemoved']);
   assert.deepEqual(codes('html', `<ul>${item}</ul>`, `<ol>${item}</ol>`), []);
+  // In a table cell the list marker is not part of the sentence: it would stand for a quantity.
+  const cell = (tag: string, ...items: string[]) => `<table><tr><td>Retries</td><td><${tag}>${items.map(value => `<li>${value}</li>`).join('')}</${tag}></td></tr></table>`;
+  assert.deepEqual(codes('html', cell('ol', 'try 1 time then stop'), cell('ol', 'try many times', 'then stop')), ['quantityRemoved']);
+  assert.deepEqual(codes('html', cell('ul', 'try many times', 'then stop'), cell('ol', 'try many times', 'then stop')), []);
 });
 
 test('what the comparison leaves out and what it keeps', () => {
