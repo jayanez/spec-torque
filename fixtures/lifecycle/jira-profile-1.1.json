@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "1.1",
+  "mode": "external-only",
+  "source": {
+    "provider": "jira-cloud",
+    "origin": "https://example.atlassian.net",
+    "projectId": "fixture-jira"
+  },
+  "scope": "booking-and-billing",
+  "fields": [
+    {
+      "itemKind": "requirement",
+      "fieldId": "customfield_10032",
+      "role": "criteria"
+    },
+    {
+      "itemKind": "requirement",
+      "fieldId": "state",
+      "role": "state"
+    },
+    {
+      "itemKind": "task",
+      "fieldId": "state",
+      "role": "state"
+    },
+    {
+      "itemKind": "specification",
+      "fieldId": "design",
+      "role": "design"
+    }
+  ],
+  "bindings": [
+    {
+      "itemId": "10042",
+      "previousKeys": [
+        "OLD-42"
+      ]
+    },
+    {
+      "itemId": "10043"
+    },
+    {
+      "itemId": "10093"
+    }
+  ],
+  "types": [
+    {
+      "type": {
+        "name": "Story",
+        "id": "10001"
+      },
+      "kind": "requirement"
+    },
+    {
+      "type": {
+        "name": "Epic",
+        "id": "10000"
+      },
+      "kind": "specification"
+    }
+  ],
+  "features": [
+    {
+      "id": "10015",
+      "items": [
+        "10042",
+        "10043",
+        "10052"
+      ],
+      "plan": {
+        "from": "repository",
+        "path": "specs/booking/plan.md"
+      }
+    },
+    {
+      "id": "10093"
+    }
+  ],
+  "milestone": "version"
+}

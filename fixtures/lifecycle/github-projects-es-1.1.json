@@ -1,0 +1,287 @@
+{
+  "schemaVersion": "1.1",
+  "origin": "synthetic",
+  "mode": "external-only",
+  "language": "es",
+  "source": {
+    "provider": "github-projects",
+    "origin": "https://github.com",
+    "projectId": "PVT_fixture"
+  },
+  "capturedAt": "2026-12-17T10:00:00Z",
+  "revision": {
+    "kind": "provider",
+    "value": "fixture-3"
+  },
+  "scope": "booking-and-billing",
+  "coverage": "partial",
+  "items": [
+    {
+      "id": "PVTI_booking",
+      "kind": "requirement",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "Reserva",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "body",
+          "coverage": "observed",
+          "evidence": {
+            "format": "markdown",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "- RF-001: El sistema DEBE mantener una reserva durante 60 minutos.\n- El sistema NO DEBE cobrar una reserva caducada.",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "state",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "2"
+            },
+            "original": "CLOSED",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [
+        "PVTI_billing",
+        "PVTI_hidden"
+      ],
+      "key": "booking#42",
+      "type": {
+        "name": "Issue"
+      },
+      "parent": {
+        "coverage": "observed",
+        "id": "PVTI_design"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "closed",
+      "milestones": {
+        "coverage": "observed",
+        "ids": [
+          "MI_fixture"
+        ]
+      }
+    },
+    {
+      "id": "PVTI_billing",
+      "kind": "requirement",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "Reserva",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "body",
+          "coverage": "observed",
+          "evidence": {
+            "format": "markdown",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "- El servicio de facturación DEBE conciliar los pagos pendientes.",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [],
+      "key": "billing#42",
+      "type": {
+        "name": "Issue"
+      },
+      "parent": {
+        "coverage": "observed",
+        "id": "PVTI_design"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "unknown",
+      "milestones": {
+        "coverage": "unknown"
+      }
+    },
+    {
+      "id": "PVTI_task",
+      "kind": "task",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "title",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "Confirmar que la factura de una reserva caducada queda excluida.",
+            "firstLine": 1
+          }
+        },
+        {
+          "id": "state",
+          "coverage": "observed",
+          "evidence": {
+            "format": "text",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "OPEN",
+            "firstLine": 1
+          }
+        }
+      ],
+      "dependencies": [
+        "PVTI_booking"
+      ],
+      "type": {
+        "name": "DraftIssue"
+      },
+      "parent": {
+        "coverage": "observed",
+        "id": "PVTI_booking"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "open",
+      "milestones": {
+        "coverage": "unknown"
+      }
+    },
+    {
+      "id": "PVTI_hidden",
+      "kind": "requirement",
+      "coverage": "unknown",
+      "fields": [
+        {
+          "id": "content-id",
+          "coverage": "forbidden"
+        },
+        {
+          "id": "body",
+          "coverage": "forbidden"
+        }
+      ],
+      "dependencies": [],
+      "type": {
+        "name": "REDACTED"
+      },
+      "parent": {
+        "coverage": "forbidden"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "unknown",
+      "milestones": {
+        "coverage": "forbidden"
+      }
+    },
+    {
+      "id": "PVTI_design",
+      "kind": "specification",
+      "coverage": "observed",
+      "fields": [
+        {
+          "id": "design",
+          "coverage": "observed",
+          "evidence": {
+            "format": "markdown",
+            "revision": {
+              "kind": "provider",
+              "value": "1"
+            },
+            "original": "El servicio de reservas emite un evento de caducidad que consume facturación.",
+            "firstLine": 3
+          }
+        }
+      ],
+      "dependencies": [],
+      "type": {
+        "name": "Issue"
+      },
+      "parent": {
+        "coverage": "absent"
+      },
+      "links": {
+        "coverage": "unknown",
+        "entries": []
+      },
+      "stateCategory": "unknown",
+      "milestones": {
+        "coverage": "unknown"
+      }
+    }
+  ],
+  "milestones": {
+    "coverage": "observed",
+    "entries": [
+      {
+        "id": "MI_fixture",
+        "object": "milestone",
+        "name": "Hito 1",
+        "start": {
+          "coverage": "absent"
+        },
+        "due": {
+          "coverage": "unknown"
+        },
+        "state": {
+          "coverage": "observed",
+          "value": "OPEN"
+        }
+      }
+    ]
+  },
+  "unread": [
+    {
+      "reason": "type-not-mapped",
+      "type": {
+        "name": "PullRequest"
+      },
+      "count": 1,
+      "itemIds": [
+        "PVTI_review"
+      ]
+    }
+  ]
+}

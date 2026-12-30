@@ -213,6 +213,24 @@
     "absent": "absent in snapshot",
     "unknown": "unknown",
     "unsupported": "unsupported",
+    "forbidden": "no permission",
+    "not-applicable": "not part of this type",
+    "notRead": {
+      "line": "Not read: {{reason}} · {{amount}}",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "atLeast_one": "at least {{count}} item",
+      "atLeast_other": "at least {{count}} items",
+      "unknownCount": "number unknown",
+      "type": "type {{type}}",
+      "reason": {
+        "type-not-mapped": "type not mapped",
+        "outside-scope": "outside the scope",
+        "not-received": "not received",
+        "forbidden": "no permission",
+        "limit": "limit reached"
+      }
+    },
     "snapshot-too-large": "The snapshot exceeds 1 MB.",
     "capture-too-large": "The selected items exceed the 1 MB limit of a capture. Pass fewer --ids.",
     "snapshot-invalid": "The file is not a valid Lifecycle snapshot.",
@@ -268,7 +286,9 @@
         "observed": "Read",
         "absent": "Empty",
         "unknown": "Not received",
-        "unsupported": "Not supported"
+        "unsupported": "Not supported",
+        "forbidden": "No permission",
+        "not-applicable": "Not part of this type"
       },
       "status": {
         "complete": "Full read",
@@ -312,7 +332,8 @@
         "blankBody_one": "{{count}} without a description",
         "blankBody_other": "{{count}} without a description",
         "blankCriteria_one": "{{count}} without criteria",
-        "blankCriteria_other": "{{count}} without criteria"
+        "blankCriteria_other": "{{count}} without criteria",
+        "recorded": "Some items were left out"
       },
       "title": {
         "size": "Limit of {{size}} MB per read",
@@ -340,7 +361,8 @@
         "other": "Some items or data were not available. The read does not record which.",
         "extra": "Its text was read. The provider also holds other data, such as labels, milestones or hierarchy, that the read does not fully include.",
         "blank": "The field exists at the source, but it is empty. This is not a reading failure.",
-        "fieldStates": "Read: the original text is kept here. Empty: the source holds no text. Not received: the provider did not send it. Not supported: it is too long or its format cannot be read."
+        "fieldStates": "Read: the original text is kept here. Empty: the source holds no text. Not received: the provider did not send it. Not supported: it is too long or its format cannot be read.",
+        "recorded": "The read records why. See “Evidence as text”."
       }
     }
   },
