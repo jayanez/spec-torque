@@ -87,14 +87,16 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
   const items = new Map<string, LifecycleItemV1>();
   const leftOut: LeftOut[] = [];
   for (const requested of request.ids) {
-    const raw = await get(base + '/issue/' + encodeURIComponent(requested) + '?fields=' + fields.join(','));
+    // Jira would otherwise answer without a field that it failed to load, and a missing `parent` or `issuetype` would be
+    // read as the issue having none. With `failFast` the request fails instead.
+    const raw = await get(base + '/issue/' + encodeURIComponent(requested) + '?fields=' + fields.join(',') + '&failFast=true');
     // A 404 is an issue that was deleted or that this account cannot see, and Jira does not say which.
     if (raw === undefined) { leftOut.push({ reason: 'not-received', id: requested }); continue; }
     const row = jiraIssue.safeParse(raw);
     if (!row.success) throw new Error('Invalid Jira issue response.');
     const { id, key, fields: values } = row.data;
     const projectRef = linkedIssue.safeParse(values.project);
-    if (!projectRef.success || projectRef.data.id !== project.data.id) { leftOut.push({ reason: 'outside-scope', id }); continue; }
+    if (!projectRef.success || projectRef.data.id !== project.data.id) { leftOut.push({ reason: 'outside-scope', id: requested }); continue; }
     if ((numericId.safeParse(requested).success ? id : key) !== requested || items.has(id)) {
       throw new Error('Unexpected Jira issue identity. Read renamed issues by stable ID.');
     }
@@ -105,7 +107,7 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
     const kind = issueType.success ? jiraKind(issueType.data) : undefined;
     const type = issueType.success ? itemType(issueType.data.name, issueType.data.id) : undefined;
     if (!issueType.success || !kind) {
-      leftOut.push({ reason: 'type-not-mapped', id, type: type ?? { name: 'REDACTED' } });
+      leftOut.push({ reason: 'type-not-mapped', id: requested, ...(type ? { type } : {}) });
       continue;
     }
     const status = z.object({ name: z.string(), statusCategory: z.object({ key: z.string() }).optional().catch(undefined) })

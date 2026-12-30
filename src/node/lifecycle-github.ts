@@ -118,7 +118,7 @@ async function query(fetcher: typeof fetch, token: string, document: string, var
     const message = 'GitHub Projects did not return capture data. Verify access and rate limits.';
     throw denied ? new GitHubAccessError(message) : new Error(message);
   }
-  return { data: envelope.data.data, partial: Boolean(envelope.data.errors?.length), denied };
+  return { data: envelope.data.data, partial: Boolean(envelope.data.errors?.length), denied, errors: envelope.data.errors ?? [] };
 }
 
 function nextCursor(page: z.infer<typeof pageInfo>, seen: Set<string>) {
@@ -128,10 +128,21 @@ function nextCursor(page: z.infer<typeof pageInfo>, seen: Set<string>) {
   return page.endCursor;
 }
 
+const forbiddenError = z.object({ type: z.literal('FORBIDDEN'), path: z.array(z.union([z.string(), z.number()])) });
+
+/** What a `null` parent of the Issue on the card at `index` of a page says. With errors on the page it may only have failed to
+ *  load, and it is forbidden only when an error names it. */
+function nullParent(errors: unknown[], index: number): 'absent' | 'unknown' | 'forbidden' {
+  if (!errors.length) return 'absent';
+  const path = JSON.stringify(['user', 'projectV2', 'items', 'nodes', index, 'content', 'parent']);
+  return errors.some(error => JSON.stringify(forbiddenError.safeParse(error).data?.path) === path) ? 'forbidden' : 'unknown';
+}
+
 const cardTypes = { ISSUE: 'Issue', DRAFT_ISSUE: 'DraftIssue', PULL_REQUEST: 'PullRequest', REDACTED: 'REDACTED' } as const;
 const stateCategories: Record<string, 'open' | 'closed'> = { OPEN: 'open', CLOSED: 'closed' };
 
-async function captureCard(row: z.infer<typeof card>, revision: string, read: (document: string, variables: object) => ReturnType<typeof query>, onLimit?: (limit: CaptureLimit) => void) {
+async function captureCard(row: z.infer<typeof card>, revision: string, read: (document: string, variables: object) => ReturnType<typeof query>,
+  missingParent: ReturnType<typeof nullParent>, onLimit?: (limit: CaptureLimit) => void) {
   const added = { type: { name: cardTypes[row.type] }, links: unknownLinks(), stateCategory: 'unknown' as const,
     milestones: { coverage: 'unknown' as const } };
   // GitHub says that the account cannot see the card: nothing of it is read, and its parent and milestone are forbidden too.
@@ -193,11 +204,13 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
       break;
     }
   }
+  // A draft or a pull request has no parent. That of an Issue is linked to its card once the whole Project is read.
+  const parent = !isIssue ? 'absent' : !content ? 'unknown' : content.parent ? 'absent' : missingParent;
+  partial ||= parent !== 'absent';
   const item: LifecycleItemV1 = { id: row.id, ...(key && key.success ? { key: key.data } : {}),
     kind: content && !row.isArchived ? 'requirement' : 'task', coverage: partial || fields.some(field => field.coverage === 'unknown' ||
       field.coverage === 'unsupported') ? 'partial' : 'observed', fields, dependencies: [], ...added,
-    // A draft or a pull request has no parent. That of an Issue is linked to its card once the whole Project is read.
-    parent: { coverage: isIssue && !content ? 'unknown' : 'absent' },
+    parent: { coverage: parent },
     stateCategory: (content && stateCategories[content.state]) || 'unknown' };
   return { item, contentId: content?.id, parent: content?.parent?.id };
 }
@@ -243,7 +256,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     first ??= { id: current.id, updatedAt: current.updatedAt, totalCount: current.items.totalCount };
     if (first.id !== current.id) throw new Error('GitHub Project identity changed during capture.');
     partial ||= current.updatedAt !== first.updatedAt || current.items.totalCount !== first.totalCount || response.partial;
-    for (const node of current.items.nodes) {
+    for (const [index, node] of current.items.nodes.entries()) {
       const row = card.safeParse(node);
       if (!row.success) {
         invalid.push(sourceIdentifier.safeParse((node as { id?: unknown } | null)?.id).data);
@@ -251,7 +264,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
         continue;
       }
       if (cards.has(row.data.id)) { partial = true; continue; }
-      const captured = await captureCard(row.data, current.updatedAt, read, onLimit);
+      const captured = await captureCard(row.data, current.updatedAt, read, nullParent(response.errors, index), onLimit);
       cards.set(row.data.id, captured);
       characters += snapshotJson(captured.item).length;
     }

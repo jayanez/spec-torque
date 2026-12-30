@@ -1,7 +1,7 @@
 // What the three live readers record in a 1.1 capture, on mocked provider answers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIFECYCLE_SNAPSHOT_LIMIT, snapshotJson, type CaptureLimit, type SourceSnapshotV1 } from '../src/core/lifecycle.js';
+import { inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, snapshotJson, snapshotText, type CaptureLimit, type SourceSnapshotV1 } from '../src/core/lifecycle.js';
 import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { azureItems } from '../src/node/lifecycle-discover.js';
 import { readLifecycleProvider } from '../src/node/lifecycle-read.js';
@@ -92,6 +92,18 @@ test('an Azure link that cannot be recorded leaves the links partial and the ite
   for (const id of ['4', '5']) assert.deepEqual([item(capture, id).links?.coverage, item(capture, id).coverage], ['partial', 'observed']);
 });
 
+test('an Azure remote link or hyperlink keeps its whole address, and a remote predecessor leaves dependencies unknown', async () => {
+  const remote = 'https://dev.azure.com/other-org/_apis/wit/workItems/77';
+  const relations = ['System.LinkTypes.Remote.Related', 'System.LinkTypes.Remote.Dependency-Forward', 'Hyperlink']
+    .map(rel => ({ rel, url: remote }));
+  const capture = await readAzure(['4', '5'], [azureRow(4, 'User Story', relations),
+    azureRow(5, 'User Story', [{ rel: 'System.LinkTypes.Remote.Dependency-Reverse', url: remote }])]);
+  assert.deepEqual(item(capture, '4').links?.entries.map(link => link.target), [remote, remote, remote]);
+  assert.equal(item(capture, '4').coverage, 'observed');
+  assert.deepEqual([item(capture, '5').dependencies, item(capture, '5').coverage], [[], 'partial']);
+  assert.deepEqual(item(capture, '5').links?.entries.map(link => link.target), [remote]);
+});
+
 test('Azure names what it was asked for and did not capture, with a null entry in the batch', async () => {
   const capture = await readAzure(['4', '5', '6', '7'], [azureRow(4), null, azureRow(5, 'Bug'),
     azureRow(6, 'User Story', undefined, { 'System.AreaPath': 'Lab' })]);
@@ -140,6 +152,29 @@ test('an Azure item with a parent is planned for a criteria update', async () =>
   assert.deepEqual([plan.operations.length, plan.blockers], [1, []]);
 });
 
+test('a synchronization plan compares a saved 1.0 base with a live 1.1 read', async () => {
+  const external = await readAzure(['4'], [azureRow(4, 'User Story', [{ rel: 'System.LinkTypes.Hierarchy-Reverse', url: workItem(1) }])]);
+  const { milestones: _milestones, unread: _unread, ...members } = external;
+  const base: SourceSnapshotV1 = { ...members, schemaVersion: '1.0', mode: 'hybrid', coverage: 'partial',
+    items: external.items.map(({ id, key, kind, fields, dependencies }) => ({ id, key, kind, fields, dependencies, coverage: 'partial' })) };
+  const local: SourceSnapshotV1 = { ...base, items: base.items.map(entry => ({ ...entry, fields: entry.fields.map(field =>
+    field.id === criteria && field.coverage === 'observed' ? { ...field, evidence: { ...field.evidence, original: '<p>60 minutes</p>' } } : field) })) };
+  assert.doesNotThrow(() => parseSourceSnapshot(JSON.stringify(base)));
+  const plan = await planFieldUpdates({ schemaVersion: '1.0', mode: 'hybrid', source: external.source, scope: external.scope,
+    fields: [{ itemKind: 'requirement', fieldId: criteria, role: 'criteria' }], bindings: [{ itemId: '4' }] }, local, external, base,
+  { accountId: 'operator', workspace: '/lab' });
+  assert.deepEqual([plan.operations.map(operation => operation.target), plan.blockers],
+    [[{ itemId: '4', fieldId: criteria, destination: 'external' }], []]);
+});
+
+test('the text of an item names the parent that was observed, and no other', async () => {
+  const capture = await readAzure(['4', '5'], [azureRow(4, 'User Story', [{ rel: 'System.LinkTypes.Hierarchy-Reverse', url: workItem(1) }]),
+    azureRow(5)]);
+  assert.match(snapshotText(inspectSourceSnapshot(capture, '4'), 'en'), /^  Part of "1"$/m);
+  assert.match(snapshotText(inspectSourceSnapshot(capture, '4'), 'es'), /^  Parte de "1"$/m);
+  assert.doesNotMatch(snapshotText(inspectSourceSnapshot(capture, '5'), 'en'), /Part of/);
+});
+
 test('Jira records type, parent, state category and links', async () => {
   const link = (name: string, direction: 'inwardIssue' | 'outwardIssue', id: string, phrase: object = {}) =>
     ({ type: { name, ...phrase }, [direction]: { id } });
@@ -176,15 +211,33 @@ test('Jira keeps unknown what it could not read of the parent and the links', as
   assert.deepEqual(item(capture, '2').parent, { coverage: 'unknown' });
 });
 
-test('Jira names what it was asked for and did not capture, by its ID when it is known', async () => {
+test('Jira asks for a whole issue or none, so a field that fails is never read as empty', async () => {
+  const reads: string[] = [];
+  await readLifecycleProvider({ ...jira, ids: ['1'] }, { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' },
+    async input => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
+      if (url.pathname.endsWith('/issue/1') && url.searchParams.get('fields')?.includes('parent')) reads.push(url.searchParams.get('failFast') ?? '');
+      return Response.json(jiraIssue('1'));
+    });
+  assert.deepEqual(reads, ['true']);
+});
+
+test('Jira gives no type to an unread issue whose type it did not send', async () => {
+  const capture = await readJira(['1', '2', '3'], { 1: jiraIssue('1'), 2: jiraIssue('2', { issuetype: undefined }),
+    3: jiraIssue('3', { issuetype: { name: 'Story' } }) });
+  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', count: 2, itemIds: ['2', '3'] }]);
+});
+
+test('Jira names what it was asked for and did not capture, by the identifier that was requested', async () => {
   const capture = await readJira(['LAB-1', 'LAB-2', 'LAB-3', 'LAB-4'], {
     'LAB-1': jiraIssue('1'),
     'LAB-2': jiraIssue('2', {}, { id: '10000', name: 'Bug', subtask: false }),
     'LAB-3': jiraIssue('3', { project: { id: '11' } }),
   });
   assert.deepEqual(capture.unread, [
-    { reason: 'type-not-mapped', type: { name: 'Bug', id: '10000' }, count: 1, itemIds: ['2'] },
-    { reason: 'outside-scope', count: 1, itemIds: ['3'] },
+    { reason: 'type-not-mapped', type: { name: 'Bug', id: '10000' }, count: 1, itemIds: ['LAB-2'] },
+    { reason: 'outside-scope', count: 1, itemIds: ['LAB-3'] },
     { reason: 'not-received', count: 1, itemIds: ['LAB-4'] },
   ]);
 });
@@ -220,6 +273,17 @@ test('GitHub records type, parent and state category, and leaves links unknown',
   assert.deepEqual(one.milestones, { coverage: 'unknown' });
   assert.deepEqual(capture.milestones, { coverage: 'unknown', entries: [] });
   assert.deepEqual(capture.unread, []);
+});
+
+test('a GitHub parent that a page with errors leaves null is not absent', async () => {
+  const page = { totalCount: 3, pageInfo: lastPage, nodes: [card('one'), card('two'), card('three')] };
+  const capture = await readPersonalGitHubProject('fixture', '7', 'en', { SPECTORQUE_GITHUB_TOKEN: 'mock' }, async () => Response.json({
+    data: { user: { login: 'fixture', projectV2: { id: 'PVT_fixture', updatedAt: time, items: page } } },
+    errors: [{ type: 'FORBIDDEN', path: ['user', 'projectV2', 'items', 'nodes', 1, 'content', 'parent'] },
+      { type: 'NOT_FOUND', path: ['user', 'projectV2', 'items', 'nodes', 2, 'content', 'parent'] }],
+  }));
+  assert.deepEqual(['one', 'two', 'three'].map(id => [item(capture, id).parent?.coverage, item(capture, id).coverage]),
+    [['unknown', 'partial'], ['forbidden', 'partial'], ['unknown', 'partial']]);
 });
 
 test('a redacted card stays among the items, with what was forbidden', async () => {

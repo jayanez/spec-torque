@@ -90,12 +90,14 @@ A live capture is version 1.1 of the contract. It keeps what the provider alread
 | | Azure DevOps | Jira Cloud | GitHub Projects |
 | --- | --- | --- | --- |
 | `type` | work item type name | issue type name and ID | `Issue`, `DraftIssue`, `PullRequest` or `REDACTED` |
-| `parent` | parent relation | `parent` field | the parent Issue, when its card is in the capture; otherwise unknown |
+| `parent` | parent relation | `parent` field | the parent Issue, when its card is in the capture; otherwise unknown, or forbidden when GitHub says so |
 | `links` | every relation except attachments, parent and predecessors | issue links; partial, because subtasks and development links are not asked for | unknown |
 | `stateCategory` | unknown | status category | open or closed Issue; otherwise unknown |
 | `milestones` | unknown | unknown | unknown (forbidden for a redacted card) |
 
-`blocks` means that the item blocks its `target`. "Depends on" stays in `dependencies` only. A link without a work item or issue, such as a branch, a commit or a hyperlink, keeps its address as the provider sends it.
+`blocks` means that the item blocks its `target`. "Depends on" stays in `dependencies` only. A link without a work item or issue, such as a branch, a commit or a hyperlink, keeps its address as the provider sends it. So do the Azure links to a work item of another organization (`System.LinkTypes.Remote.*`), and a remote predecessor leaves the item partial because `dependencies` cannot name it.
+
+What is missing from an answer is read as none only when the answer is whole. A Jira issue is asked for with `failFast=true`: the [REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-get) states that the whole request then fails if one field fails to load, and otherwise it answers without that field. This rests on the published contract and was not reproduced against a site. A GitHub Issue with a `null` parent in a page that carried errors has an unknown parent, or a forbidden one when a `FORBIDDEN` error names it.
 
 `unread` names what the read did not capture: `type-not-mapped`, `outside-scope` and `limit`, and `not-received` for an item that was asked for and not returned. Azure and Jira do not say whether such an item was deleted or is hidden from the account, so it is never recorded as `forbidden`. A card that GitHub reports as `REDACTED` stays among the items, with unknown coverage and forbidden fields. A capture with something in `unread` is not complete.
 This CLI path covers explicitly selected items. Saved queries, JQL, Wiki, OAuth

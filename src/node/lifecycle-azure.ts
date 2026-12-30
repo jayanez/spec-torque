@@ -31,7 +31,11 @@ function azureRelations(relations: Array<{ rel: string; url: string; attributes?
   for (const { rel, url, attributes } of relations) {
     // An attachment is a file of the item itself, not a link to something else.
     if (rel === 'AttachedFile') continue;
-    const target = azureTarget(url);
+    // A remote link or a hyperlink can point to another organization or site, where the number means something else: it keeps
+    // its whole address. A remote predecessor is not an item that `dependencies` can name.
+    const remote = rel.startsWith('System.LinkTypes.Remote.');
+    if (rel === 'System.LinkTypes.Remote.Dependency-Reverse') dependenciesKnown = false;
+    const target = remote || rel === 'Hyperlink' ? undefined : azureTarget(url);
     if (rel === 'System.LinkTypes.Hierarchy-Reverse') parents.add(target);
     else if (rel === 'System.LinkTypes.Dependency-Reverse') {
       if (target) dependencies.add(target);

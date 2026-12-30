@@ -513,7 +513,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -543,7 +543,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/2?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/2?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -553,7 +553,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/LAB-3?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/LAB-3?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -563,7 +563,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/4?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/4?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -573,7 +573,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/5?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/5?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -583,7 +583,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/6?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/6?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -835,7 +835,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://api.atlassian.com/ex/jira/c9743f14-119f-4f66-95a7-18812c303e18/rest/api/3/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -2551,7 +2551,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -2611,7 +2611,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -2671,7 +2671,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
@@ -2721,7 +2721,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042",
+    "url": "https://sandbox.atlassian.net/rest/api/3/issue/1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description,customfield_10042&failFast=true",
     "method": "GET",
     "headers": {
      "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
