@@ -24,12 +24,31 @@ const LISTENER = 'src/node/server.ts';
 // api.atlassian.com: where a Jira API token with scopes is sent, when the person selects that token type (Workbench sessions only).
 const HOSTS = ['127.0.0.1:11434', 'api.atlassian.com', 'api.github.com', 'api.openai.com', 'dev.azure.com'];
 const PANE = 'integrations/claude/hooks/register.js';
+// `send(fetcher, url, …)` and `transport(…)` leave through the transport without matching NETWORK, so who can call them is pinned.
+const TRANSPORT_IMPORTERS = [
+  'src/node/lifecycle-github.ts',
+  'src/node/lifecycle-jira.ts',
+  'src/node/lifecycle-read.ts', // also re-exports `transport`
+];
+const TRANSPORT_REEXPORT_IMPORTERS = ['src/node/lifecycle-session.ts'];
+const TRANSPORT_IMPORT = /(?:\bfrom|\bimport|\bimport\s*\()\s*['"\x60][^'"\x60]*lifecycle-transport(?:\.[jt]s)?['"\x60]/u;
+const REEXPORT_IMPORT = /\{[^{}]*\b(?:transport|send)\b[^{}]*\}\s*from\s*['"][^'"]*lifecycle-read(?:\.[jt]s)?['"]/u;
+const PROVIDER_HOST = /api\.openai\.com|127\.0\.0\.1:11434|github\.com|dev\.azure\.com|visualstudio\.com|atlassian\.(?:com|net)/u;
 
 const sources = async () => (await readdir('src', { recursive: true })).filter(file => /\.[cm]?[jt]sx?$/u.test(file) && !/\.test\./u.test(file)).map(file => join('src', file).split('\\').join('/'));
 const matching = async (files: string[], pattern: RegExp) => (await Promise.all(files.map(async file => pattern.test(await readFile(file, 'utf8')) ? file : ''))).filter(Boolean).sort();
 
 test('only the documented modules reach the network', async () => {
   assert.deepEqual(await matching([...await sources(), PANE], NETWORK), [...DOCUMENTED, LISTENER].sort());
+});
+test('only the pinned modules can call the Lifecycle transport', async () => {
+  assert.deepEqual(await matching(await sources(), TRANSPORT_IMPORT), TRANSPORT_IMPORTERS);
+  assert.deepEqual(await matching(await sources(), REEXPORT_IMPORT), TRANSPORT_REEXPORT_IMPORTERS);
+});
+test('every src/node module that names a provider host is listed', async () => {
+  const naming = await matching((await sources()).filter(file => file.startsWith('src/node/')), PROVIDER_HOST);
+  assert.ok(naming.length > 3, 'the pattern found too few files to mean anything');
+  assert.deepEqual(naming.filter(file => !DOCUMENTED.includes(file) && !ADDRESSES.includes(file)), []);
 });
 test('the documented modules name only the documented hosts', async () => {
   const hosts = new Set<string>();
