@@ -24,8 +24,11 @@ const missing = (field: Field) => !dependenciesUnread(field) && (field.coverage 
 export const missingFields = (item: Item) => item.fields.filter(missing);
 
 export function itemReading(item: Item): Reading {
+  const content = item.fields.find(field => field.id === 'content-id')?.coverage;
+  // Forbidden content is hidden also when nothing else of the card was read.
+  if (content === 'forbidden') return 'hidden';
   if (item.coverage === 'unknown') return 'unread';
-  if (item.fields.some(field => field.id === 'content-id' && field.coverage === 'unknown')) return 'hidden';
+  if (content === 'unknown') return 'hidden';
   if (item.fields.some(missing)) return 'content';
   return item.coverage === 'partial' ? 'extra' : 'read';
 }
@@ -58,6 +61,8 @@ export interface CaptureSummary {
   /** Items that were left out, by cause. */
   tooBig: number; overLimit: number; notReturned: number;
   fieldLimited: boolean;
+  /** The capture records items that it left out. */
+  leftOut: boolean;
   /** Left out because a person asked for it, so not missing. Undefined when the whole scope was asked for. */
   excluded?: number;
   extra: number;
@@ -66,7 +71,8 @@ export interface CaptureSummary {
   filters: Record<Filter, number>;
 }
 
-export function summarize({ items, coverage }: Pick<SourceSnapshotV1, 'items' | 'coverage'>, limits?: CaptureLimits): CaptureSummary {
+export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'items' | 'coverage' | 'unread'>, limits?: CaptureLimits): CaptureSummary {
+  const leftOut = Boolean(unread?.length);
   const filters = Object.fromEntries(FILTERS.map(filter => [filter, items.filter(item => matchesFilter(item, filter)).length])) as Record<Filter, number>;
   const { sizeLimit, cardLimit, requested } = limits ?? {};
   const total = requested ?? sizeLimit?.total ?? cardLimit?.total;
@@ -75,8 +81,8 @@ export function summarize({ items, coverage }: Pick<SourceSnapshotV1, 'items' | 
   const notReturned = requested === undefined ? 0 : Math.max(0, requested - items.length - tooBig);
   const fieldLimited = Boolean(limits?.fieldLimited);
   const extra = items.filter(item => itemReading(item) === 'extra').length;
-  const lost = tooBig || overLimit || notReturned || fieldLimited || filters.content || filters.hidden || filters.unread;
-  return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, excluded: limits?.excluded, extra, blank: blankText(items), filters,
+  const lost = tooBig || overLimit || notReturned || fieldLimited || leftOut || filters.content || filters.hidden || filters.unread;
+  return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, blank: blankText(items), filters,
     status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !extra ? 'incomplete' : 'content' };
 }
 

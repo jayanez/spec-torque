@@ -40,7 +40,8 @@ const fieldV11 = z.discriminatedUnion('coverage', [
   observedField, unobservedField(['absent', 'unknown', 'unsupported', 'forbidden', 'not-applicable']),
 ]);
 
-/** A work item type as the provider calls it. `id` tells apart two types with the same name. */
+/** A work item type as the provider calls it. `id` tells apart two types with the same name. The name `REDACTED`
+ *  means that the provider did not disclose the type. */
 export const itemTypeSchema = z.strictObject({ name: sourceIdentifier, id: sourceIdentifier.optional() });
 const uniqueIds = z.array(sourceIdentifier).max(LIFECYCLE_ITEM_LIMIT).refine(ids => new Set(ids).size === ids.length);
 const parent = z.discriminatedUnion('coverage', [
@@ -51,7 +52,8 @@ const parent = z.discriminatedUnion('coverage', [
 const link = z.strictObject({
   kind: z.enum(['child', 'blocks', 'related', 'duplicate', 'branch', 'commit', 'pull-request', 'test', 'other']),
   name: sourceIdentifier,
-  // A link to code or a test is an address, which can be longer than an identifier.
+  // A link to code or a test is an address, which can be longer than an identifier. `target` is untrusted data: a
+  // surface may make only an https: destination clickable.
   target: z.string().min(1).max(2048).refine(value => value === value.trim() && !/[\p{Cc}\p{Cf}]/u.test(value)),
 });
 const links = z.strictObject({ coverage: z.enum(['observed', 'partial', 'unknown']), entries: z.array(link).max(100) })
@@ -67,17 +69,27 @@ const milestoneValue = z.discriminatedUnion('coverage', [
   z.strictObject({ coverage: z.literal('observed'), value: sourceIdentifier }),
   z.strictObject({ coverage: z.enum(['absent', 'unknown']) }),
 ]);
+const milestoneDate = z.discriminatedUnion('coverage', [
+  z.strictObject({ coverage: z.literal('observed'), value: z.union([z.iso.date(), z.iso.datetime({ offset: true })]) }),
+  z.strictObject({ coverage: z.enum(['absent', 'unknown']) }),
+]);
 const milestone = z.strictObject({
   id: sourceIdentifier, object: milestoneObject, name: sourceIdentifier,
-  start: milestoneValue, due: milestoneValue, state: milestoneValue,
+  start: milestoneDate, due: milestoneDate, state: milestoneValue,
 });
-/** What a read left out, and why. `count` can exceed the identifiers: some items are only counted. */
+const captureMilestones = z.strictObject({
+  coverage: z.enum(['observed', 'partial', 'unknown', 'forbidden']),
+  entries: z.array(milestone).max(LIFECYCLE_ITEM_LIMIT),
+}).refine(value => value.coverage === 'observed' || value.coverage === 'partial' || !value.entries.length);
+/** What a read left out, and why. It names only items that are not in `items`, each once, by the identifier that was
+ *  requested: a redacted card stays among the items with what was forbidden. `count` can exceed the identifiers, as
+ *  some items are only counted; without it there are at least the listed items and the total is unknown. */
 const unreadEntry = z.strictObject({
   reason: z.enum(['type-not-mapped', 'outside-scope', 'not-received', 'forbidden', 'limit']),
   type: itemTypeSchema.optional(),
-  count: z.number().int().positive(),
+  count: z.number().int().positive().optional(),
   itemIds: uniqueIds,
-}).refine(value => value.itemIds.length <= value.count);
+}).refine(value => value.count === undefined || value.itemIds.length <= value.count);
 
 // The order of these members is the order of the parsed output: 1.1 only appends.
 const itemShape = {
@@ -122,7 +134,8 @@ export type LifecycleItemV1 = Omit<ItemV11, ItemAdditions> & Partial<Pick<ItemV1
 /** Recorded as unknown when an Issue was read and it has dependencies, or their count did not arrive. Not recorded when
  *  the Issue itself was not read. */
 export const DEPENDENCIES_FIELD = 'dependencies';
-export const dependenciesUnread = (field: LifecycleItemV1['fields'][number]) => field.id === DEPENDENCIES_FIELD && field.coverage === 'unknown';
+export const dependenciesUnread = (field: LifecycleItemV1['fields'][number]) =>
+  field.id === DEPENDENCIES_FIELD && (field.coverage === 'unknown' || field.coverage === 'forbidden');
 
 const snapshotShape = {
   schemaVersion: z.literal('1.0'),
@@ -138,11 +151,13 @@ const snapshotShape = {
 };
 
 function consistentSnapshot(value: {
-  coverage: string; items: LifecycleItemV1[]; unread?: unknown[]; milestones?: { id: string }[];
+  coverage: string; items: LifecycleItemV1[]; unread?: { itemIds: string[] }[]; milestones?: { entries: { id: string }[] };
 }) {
   const ids = new Set(value.items.map(entry => entry.id));
-  const milestoneIds = value.milestones?.map(entry => entry.id) ?? [];
+  const milestoneIds = value.milestones?.entries.map(entry => entry.id) ?? [];
+  const unreadIds = value.unread?.flatMap(entry => entry.itemIds) ?? [];
   return ids.size === value.items.length && new Set(milestoneIds).size === milestoneIds.length &&
+    new Set(unreadIds).size === unreadIds.length && !unreadIds.some(id => ids.has(id)) &&
     (value.coverage !== 'complete' || (!value.unread?.length && value.items.every(entry =>
       entry.coverage === 'observed' && entry.dependencies.every(id => ids.has(id))))) &&
     (value.coverage !== 'unknown' || value.items.every(entry => entry.coverage === 'unknown'));
@@ -154,8 +169,7 @@ const snapshotSchema = z.discriminatedUnion('schemaVersion', [
     ...snapshotShape,
     schemaVersion: z.literal('1.1'),
     items: z.array(itemV11).max(LIFECYCLE_ITEM_LIMIT),
-    /** Without it, the milestones of the scope were not read. */
-    milestones: z.array(milestone).max(LIFECYCLE_ITEM_LIMIT).optional(),
+    milestones: captureMilestones,
     unread: z.array(unreadEntry).max(LIFECYCLE_ITEM_LIMIT),
   }).refine(consistentSnapshot),
 ]);
@@ -164,7 +178,7 @@ const snapshotSchema = z.discriminatedUnion('schemaVersion', [
 export type SourceSnapshotV1 = Omit<z.infer<typeof snapshotSchema>, 'schemaVersion' | 'items' | 'unread' | 'milestones'> & {
   schemaVersion: '1.0' | '1.1';
   items: LifecycleItemV1[];
-  milestones?: z.infer<typeof milestone>[];
+  milestones?: z.infer<typeof captureMilestones>;
   unread?: z.infer<typeof unreadEntry>[];
 };
 
@@ -173,13 +187,15 @@ export const typeOf = (entry: LifecycleItemV1): ItemV11['type'] | undefined => e
 export function parentOf(entry: LifecycleItemV1): ItemV11['parent'] {
   if (entry.parent) return entry.parent;
   const recorded = entry.fields.find(field => field.id === 'parent-project-item');
-  return recorded?.coverage === 'observed' ? { coverage: 'observed', id: recorded.evidence.original } : { coverage: 'unknown' };
+  const id = sourceIdentifier.safeParse(recorded?.coverage === 'observed' ? recorded.evidence.original : undefined);
+  return id.success ? { coverage: 'observed', id: id.data } : { coverage: 'unknown' };
 }
 export const linksOf = (entry: LifecycleItemV1): ItemV11['links'] => entry.links ?? { coverage: 'unknown', entries: [] };
 export const stateCategoryOf = (entry: LifecycleItemV1): ItemV11['stateCategory'] => entry.stateCategory ?? 'unknown';
 export const milestonesOf = (entry: LifecycleItemV1): ItemV11['milestones'] => entry.milestones ?? { coverage: 'unknown' };
-/** `undefined` when the capture does not record them, which is not the same as none. */
-export const captureMilestonesOf = (snapshot: SourceSnapshotV1) => snapshot.milestones;
+/** A 1.0 capture does not record them, which is not the same as none. */
+export const captureMilestonesOf = (snapshot: SourceSnapshotV1): NonNullable<SourceSnapshotV1['milestones']> =>
+  snapshot.milestones ?? { coverage: 'unknown', entries: [] };
 export const unreadOf = (snapshot: SourceSnapshotV1) => snapshot.unread;
 
 type SnapshotErrorCode = 'snapshot-too-large' | 'capture-too-large' | 'snapshot-invalid' | 'snapshot-unreadable' | 'item-unknown';
@@ -266,6 +282,22 @@ const coverageKeys = {
   forbidden: 'lifecycle.forbidden', 'not-applicable': 'lifecycle.not-applicable',
 } as const;
 
+const unreadReasonKeys = {
+  'type-not-mapped': 'lifecycle.notRead.reason.type-not-mapped', 'outside-scope': 'lifecycle.notRead.reason.outside-scope',
+  'not-received': 'lifecycle.notRead.reason.not-received', forbidden: 'lifecycle.notRead.reason.forbidden',
+  limit: 'lifecycle.notRead.reason.limit',
+} as const satisfies Record<NonNullable<SourceSnapshotV1['unread']>[number]['reason'], MessageKey>;
+
+function unreadText({ reason, type, count, itemIds }: NonNullable<SourceSnapshotV1['unread']>[number], language: Language): string {
+  const amount = count !== undefined ? t(language, 'lifecycle.notRead.items', { count })
+    : itemIds.length ? t(language, 'lifecycle.notRead.atLeast', { count: itemIds.length })
+      : t(language, 'lifecycle.notRead.unknownCount');
+  const parts = [t(language, 'lifecycle.notRead.line', { reason: t(language, unreadReasonKeys[reason]), amount })];
+  if (type) parts.push(t(language, 'lifecycle.notRead.type', { type: snapshotJson(type.name) }));
+  if (itemIds.length) parts.push(itemIds.map(id => snapshotJson(id)).join(', '));
+  return parts.join(' · ');
+}
+
 export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, language: Language, imported = true): string {
   const lines = [
     t(language, 'lifecycle.snapshot', { provider: view.source.provider, project: snapshotJson(view.source.projectId), origin: snapshotJson(view.source.origin) }),
@@ -275,6 +307,7 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
     t(language, 'lifecycle.captured', { at: view.capturedAt, revision: snapshotJson(view.revision.value) }),
   ];
   if (view.origin === 'synthetic') lines.push(t(language, 'lifecycle.synthetic'));
+  for (const entry of view.unread ?? []) lines.push(unreadText(entry, language));
   for (const entry of view.items) {
     lines.push(`- ${snapshotJson(entry.id)} ${t(language, coverageKeys[entry.coverage])}`);
     if (!('fields' in entry)) continue;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
-  captureMilestonesOf, inspectSourceSnapshot, linksOf, LifecycleSnapshotError, milestonesOf, parentOf, parseSourceSnapshot,
+  captureMilestonesOf, dependenciesUnread, inspectSourceSnapshot, linksOf, LifecycleSnapshotError, milestonesOf, parentOf, parseSourceSnapshot,
   snapshotText, stateCategoryOf, typeOf, unreadOf,
 } from '../src/core/lifecycle.js';
 import { lifecycleImpact } from '../src/core/lifecycle-impact.js';
@@ -28,7 +28,7 @@ test('1.1 captures of the three providers are read whole, in both languages', as
       assert.equal(typeOf(booking)?.name, raw.items[0].type.name);
       assert.deepEqual(unreadOf(snapshot), raw.unread);
       assert.deepEqual(captureMilestonesOf(snapshot), raw.milestones);
-      assert.deepEqual(milestonesOf(booking), { coverage: 'observed', ids: [raw.milestones[0].id] });
+      assert.deepEqual(milestonesOf(booking), { coverage: 'observed', ids: [raw.milestones.entries[0].id] });
       for (const output of ['en', 'es'] as const) {
         assert.doesNotMatch(snapshotText(inspectSourceSnapshot(snapshot, snapshot.items[3].id), output), /undefined/);
       }
@@ -40,7 +40,7 @@ test('a capture without the new members answers "unknown", and keeps the GitHub 
   const old = parse(await read('jira-cloud-en.json'));
   const [booking] = old.items;
   assert.equal(unreadOf(old), undefined);
-  assert.equal(captureMilestonesOf(old), undefined);
+  assert.deepEqual(captureMilestonesOf(old), { coverage: 'unknown', entries: [] });
   assert.equal(typeOf(booking), undefined);
   assert.deepEqual(parentOf(booking), { coverage: 'unknown' });
   assert.deepEqual(linksOf(booking), { coverage: 'unknown', entries: [] });
@@ -66,14 +66,17 @@ test('1.0 refuses every member and coverage of 1.1, and 1.1 requires them', asyn
     assert.throws(() => parse(withFirst(next, item => { delete item[member]; })), invalid, `1.1 without ${member}`);
   }
   assert.throws(() => parse({ ...old, unread: [] }), invalid);
-  assert.throws(() => parse({ ...old, milestones: [] }), invalid);
+  assert.throws(() => parse({ ...old, milestones: { coverage: 'unknown', entries: [] } }), invalid);
   for (const coverage of ['forbidden', 'not-applicable']) {
     const field = (item: Raw) => { item.coverage = 'partial'; item.fields[1] = { id: 'customfield_10032', coverage }; };
     assert.throws(() => parse(withFirst(old, field)), invalid);
     parse(withFirst(next, field));
   }
-  const { unread, ...without } = next;
-  assert.throws(() => parse(without), invalid);
+  for (const member of ['unread', 'milestones']) {
+    const without = { ...next };
+    delete without[member];
+    assert.throws(() => parse(without), invalid, `1.1 without ${member}`);
+  }
 });
 
 test('1.1 item coverage follows text fields, parent and dependencies, and no other new member', async () => {
@@ -110,7 +113,7 @@ test('1.1 item coverage follows text fields, parent and dependencies, and no oth
 test('a 1.1 capture cannot be complete while something was not read', async () => {
   const next: Raw = await read('jira-cloud-en-1.1.json');
   const item = { ...next.items[1], parent: { coverage: 'absent' } };
-  const whole = { ...next, coverage: 'complete', items: [item], unread: [], milestones: [] };
+  const whole = { ...next, coverage: 'complete', items: [item], unread: [], milestones: { coverage: 'observed', entries: [] } };
   assert.equal(parse(whole).coverage, 'complete');
   assert.throws(() => parse({ ...whole, unread: next.unread }), invalid);
   // Links and milestones have their own coverage.
@@ -118,17 +121,45 @@ test('a 1.1 capture cannot be complete while something was not read', async () =
   for (const entry of [
     { reason: 'other', count: 1, itemIds: [] },
     { reason: 'limit', count: 0, itemIds: [] },
-    { reason: 'limit', count: 1, itemIds: ['1', '2'] },
-    { reason: 'limit', count: 2, itemIds: ['1', '1'] },
+    { reason: 'limit', count: 1, itemIds: ['901', '902'] },
+    { reason: 'limit', count: 2, itemIds: ['901', '901'] },
   ]) assert.throws(() => parse({ ...next, unread: [entry] }), invalid);
   parse({ ...next, unread: [{ reason: 'outside-scope', count: 7, itemIds: [] }] });
-  const [milestone] = next.milestones;
-  for (const milestones of [
-    [milestone, milestone],
-    [{ ...milestone, object: 'release' }],
-    [{ ...milestone, due: { coverage: 'observed' } }],
-    [{ ...milestone, state: undefined }],
-  ]) assert.throws(() => parse({ ...next, milestones }), invalid);
+  // Without `count` there are at least the listed items, and how many more is unknown.
+  for (const entry of [{ reason: 'limit', itemIds: [] }, { reason: 'limit', itemIds: ['901'] }]) {
+    assert.deepEqual(unreadOf(parse({ ...next, unread: [entry] })), [entry]);
+  }
+  // Only items that are not in `items`, each one once.
+  for (const unread of [
+    [{ reason: 'forbidden', count: 1, itemIds: [next.items[0].id] }],
+    [{ reason: 'limit', itemIds: ['901'] }, { reason: 'not-received', itemIds: ['901'] }],
+  ]) assert.throws(() => parse({ ...next, unread }), invalid);
+});
+
+test('the milestones of a 1.1 capture say how much of them was read', async () => {
+  const next: Raw = await read('jira-cloud-en-1.1.json');
+  const [milestone] = next.milestones.entries;
+  const listed = (coverage: string, entries: unknown[]) => () => parse({ ...next, milestones: { coverage, entries } });
+  for (const coverage of ['observed', 'partial']) listed(coverage, [milestone])();
+  for (const coverage of ['unknown', 'forbidden']) {
+    listed(coverage, [])();
+    assert.throws(listed(coverage, [milestone]), invalid);
+  }
+  for (const broken of [
+    listed('absent', []),
+    listed('observed', [milestone, milestone]),
+    listed('observed', [{ ...milestone, object: 'release' }]),
+    listed('observed', [{ ...milestone, due: { coverage: 'observed' } }]),
+    listed('observed', [{ ...milestone, state: undefined }]),
+    () => parse({ ...next, milestones: [milestone] }),
+  ]) assert.throws(broken, invalid);
+  // Dates are ISO dates or date-times; the state is the provider's own word.
+  const dated = (member: 'start' | 'due' | 'state', value: string) => listed('observed', [{ ...milestone, [member]: { coverage: 'observed', value } }]);
+  for (const member of ['start', 'due'] as const) {
+    for (const value of ['2026-12-15', '2026-12-15T10:30:00Z', '2026-12-15T10:30:00.000+10:00']) dated(member, value)();
+    for (const value of ['soon', '15/12/2026', '2026-13-01', '2026-12-15T10:30', 'December 2026']) assert.throws(dated(member, value), invalid, value);
+  }
+  dated('state', 'Sprint in flight')();
 });
 
 test('two types with the same name stay apart by their id', async () => {
@@ -143,6 +174,8 @@ test('two types with the same name stay apart by their id', async () => {
     types({ type: { name: 'Story', id: '1' }, kind: 'requirement' }, { type: { name: 'Story', id: '1' }, kind: 'task' }),
     types({ type: { name: 'Story', id: '1' }, kind: 'requirement' }, { type: { name: 'Story' }, kind: 'task' }),
     types({ type: { name: 'Story' }, kind: 'story' }),
+    // One id is one type, whatever it is called.
+    types({ type: { name: 'Story', id: '1' }, kind: 'requirement' }, { type: { name: 'Task', id: '1' }, kind: 'task' }),
   ]) assert.throws(broken, /^Error: profile-invalid$/);
 });
 
@@ -197,4 +230,76 @@ test('a field that its type does not have is no change between two reads', async
   next.items[0].fields[1] = { id: 'customfield_10032', coverage: 'not-applicable' };
   const capture = parse(next);
   assert.deepEqual(lifecycleImpact(capture, capture).fields.filter(field => field.itemId === '10042'), []);
+});
+
+test('a redacted card stays among the items, and is not also listed as unread', async () => {
+  for (const language of ['en', 'es']) {
+    const snapshot = parse(await read(`github-projects-${language}-1.1.json`));
+    const card = snapshot.items.find(item => item.id === 'PVTI_hidden')!;
+    assert.equal(card.coverage, 'unknown');
+    assert.deepEqual(card.fields, [{ id: 'content-id', coverage: 'forbidden' }, { id: 'body', coverage: 'forbidden' }]);
+    assert.ok(unreadOf(snapshot)!.every(entry => !entry.itemIds.includes('PVTI_hidden')));
+  }
+});
+
+test('a parent that 1.0 recorded as something other than an identifier is unknown', async () => {
+  const raw: Raw = await read('github-projects-en.json');
+  for (const original of [' PVTI_design', 'PVTI_design\n', 'x'.repeat(257)]) {
+    raw.items[0].fields.push({ id: 'parent-project-item', coverage: 'observed',
+      evidence: { format: 'text', revision: { kind: 'provider', value: '2' }, original, firstLine: 1 } });
+    assert.deepEqual(parentOf(parse(raw).items[0]), { coverage: 'unknown' }, original);
+    raw.items[0].fields.pop();
+  }
+});
+
+test('dependencies that may not be read without permission are named as unread', async () => {
+  assert.equal(dependenciesUnread({ id: 'dependencies', coverage: 'forbidden' }), true);
+  assert.equal(dependenciesUnread({ id: 'body', coverage: 'forbidden' }), false);
+});
+
+test('impact reads "not part of this type" as empty, and a 1.0 unknown stays unknown', async () => {
+  const next: Raw = await read('jira-cloud-en-1.1.json');
+  const capture = (field: unknown) => {
+    const copy = structuredClone(next);
+    copy.items[0].coverage = 'partial';
+    copy.items[0].fields[1] = field;
+    return parse(copy);
+  };
+  const states = (before: unknown, after: unknown) => lifecycleImpact(capture(after), capture(before)).fields
+    .filter(field => field.itemId === '10042').map(field => field.state);
+  const gone = { id: 'customfield_10032', coverage: 'not-applicable' };
+  const empty = { id: 'customfield_10032', coverage: 'absent' };
+  const unknown = { id: 'customfield_10032', coverage: 'unknown' };
+  assert.deepEqual(states(gone, empty), []);
+  assert.deepEqual(states(empty, gone), []);
+  assert.deepEqual(states(gone, next.items[0].fields[1]), ['presence-changed']);
+  assert.deepEqual(states(unknown, gone), ['unknown']);
+  assert.deepEqual(states(gone, unknown), ['unknown']);
+});
+
+test('the text of a capture has one line for each thing that was not read', async () => {
+  const next: Raw = await read('jira-cloud-en-1.1.json');
+  next.unread = [
+    { reason: 'type-not-mapped', type: { name: 'Bug', id: '10004' }, count: 1, itemIds: ['901'] },
+    { reason: 'outside-scope', count: 7, itemIds: [] },
+    { reason: 'not-received', itemIds: ['902', '903'] },
+    { reason: 'forbidden', itemIds: ['904'] },
+    { reason: 'limit', itemIds: [] },
+  ];
+  const lines = (language: 'en' | 'es') => snapshotText(inspectSourceSnapshot(parse(next)), language)
+    .split('\n').filter(line => line.startsWith(language === 'en' ? 'Not read' : 'Sin leer'));
+  assert.deepEqual(lines('en'), [
+    'Not read: type not mapped · 1 item · type "Bug" · "901"',
+    'Not read: outside the scope · 7 items',
+    'Not read: not received · at least 2 items · "902", "903"',
+    'Not read: no permission · at least 1 item · "904"',
+    'Not read: limit reached · number unknown',
+  ]);
+  assert.deepEqual(lines('es'), [
+    'Sin leer: tipo sin asignar · 1 elemento · tipo "Bug" · "901"',
+    'Sin leer: fuera del ámbito · 7 elementos',
+    'Sin leer: no recibido · al menos 2 elementos · "902", "903"',
+    'Sin leer: sin permiso · al menos 1 elemento · "904"',
+    'Sin leer: límite alcanzado · número desconocido',
+  ]);
 });

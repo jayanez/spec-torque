@@ -37,10 +37,11 @@ function comparison(before?: Field, after?: Field): FieldComparison['state'] | u
     if (a.revision.kind !== b.revision.kind || a.revision.value !== b.revision.value) return 'revision-changed';
     return;
   }
-  if (before?.coverage === 'absent' && after?.coverage === 'absent') return;
-  if (before?.coverage === 'not-applicable' && after?.coverage === 'not-applicable') return;
-  if ((before?.coverage === 'observed' && after?.coverage === 'absent') ||
-      (before?.coverage === 'absent' && after?.coverage === 'observed')) return 'presence-changed';
+  // A field that its type does not have holds nothing, as an empty one does.
+  const coverageOf = (field?: Field) => field?.coverage === 'not-applicable' ? 'absent' : field?.coverage;
+  const [was, is] = [coverageOf(before), coverageOf(after)];
+  if (was === 'absent' && is === 'absent') return;
+  if ((was === 'observed' && is === 'absent') || (was === 'absent' && is === 'observed')) return 'presence-changed';
   return 'unknown';
 }
 

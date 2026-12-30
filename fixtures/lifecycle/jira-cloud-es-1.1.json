@@ -259,24 +259,27 @@
       }
     }
   ],
-  "milestones": [
-    {
-      "id": "20001",
-      "object": "version",
-      "name": "Versión 1",
-      "start": {
-        "coverage": "absent"
-      },
-      "due": {
-        "coverage": "observed",
-        "value": "2026-12-15"
-      },
-      "state": {
-        "coverage": "observed",
-        "value": "unreleased"
+  "milestones": {
+    "coverage": "observed",
+    "entries": [
+      {
+        "id": "20001",
+        "object": "version",
+        "name": "Versión 1",
+        "start": {
+          "coverage": "absent"
+        },
+        "due": {
+          "coverage": "observed",
+          "value": "2026-12-15"
+        },
+        "state": {
+          "coverage": "observed",
+          "value": "unreleased"
+        }
       }
-    }
-  ],
+    ]
+  },
   "unread": [
     {
       "reason": "type-not-mapped",

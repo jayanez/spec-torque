@@ -116,7 +116,7 @@ const whyHidden = (withoutRepo?: boolean) => withoutRepo ? 'lifecycle.reading.wh
 function ReadingSummary({ language, summary, github, withoutRepo, onFilter }: {
   language: Language; summary: CaptureSummary; github: boolean; withoutRepo?: boolean; onFilter: (filter: Filter) => void;
 }) {
-  const { count, total, tooBig, overLimit, notReturned, fieldLimited, excluded, extra, blank, filters, status } = summary;
+  const { count, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded, extra, blank, filters, status } = summary;
   // A filter that keeps every item shows nothing new.
   const open = (filter: Filter) => filters[filter] < count ? () => onFilter(filter) : undefined;
   const size = LIFECYCLE_SNAPSHOT_LIMIT / 1_000_000;
@@ -136,6 +136,8 @@ function ReadingSummary({ language, summary, github, withoutRepo, onFilter }: {
     title={t(language, 'lifecycle.reading.filter.unread')} onOpen={open('unread')}/>);
   if (fieldLimited) gaps.push(<Gap key="fields" language={language} text={t(language, 'lifecycle.reading.gap.fields')}
     title={t(language, 'lifecycle.reading.title.fields')} why={t(language, 'lifecycle.reading.why.fields')}/>);
+  if (leftOut) gaps.push(<Gap key="recorded" language={language} text={t(language, 'lifecycle.reading.gap.recorded')}
+    title={t(language, 'lifecycle.reading.status.incomplete')} why={t(language, 'lifecycle.reading.why.recorded')}/>);
   if (status === 'incomplete' && !gaps.length) gaps.push(<Gap key="other" language={language} text={t(language, 'lifecycle.reading.gap.other')}
     title={t(language, 'lifecycle.reading.status.incomplete')} why={t(language, 'lifecycle.reading.why.other')}/>);
   if (extra) gaps.push(<Gap key="extra" quiet language={language} text={t(language, 'lifecycle.reading.gap.extra', { count: extra })}

@@ -77,13 +77,15 @@ A snapshot and a profile are version 1.0 or 1.1. Both are read, and a 1.0 file g
 
 A 1.1 snapshot records more, and says when it does not know:
 
-- Each item has `type` (the name the provider uses, with its `id` when two types share a name), `parent`, `links`, `stateCategory` and `milestones`. `dependencies` is unchanged and stays the only record of "depends on".
-- The capture has `unread`, the items left out with their reason and count, and may have `milestones`.
+- Each item has `type` (the name the provider uses, with its `id` when two types share a name; `REDACTED` means the provider did not disclose the type), `parent`, `links`, `stateCategory` and `milestones`. `dependencies` is unchanged and stays the only record of "depends on".
+- The capture has `unread`, the items left out with their reason. It names only items that are not in `items`, each one once, by the identifier that was requested; a redacted card stays in `items` with what was forbidden. Without `count` there are at least the listed items and the total is unknown.
+- The capture has `milestones` with their own coverage (`observed`, `partial`, `unknown` or `forbidden`; the last two list none). `start` and `due` are ISO dates or date-times, and `state` is the provider's own word.
+- A link `target` is untrusted data: only an `https:` destination may be made clickable.
 - A field can also be `forbidden`, which needs an explicit answer from the provider, or `not-applicable`, when the type does not have it. A missing item or an omitted value is not proof of either.
 - An item is `observed` when its text fields, parent and dependencies were read. Links and milestones have their own coverage. A capture is `complete` only if, in addition, `unread` is empty.
 - In 1.0 everything above is unknown, except the parent that a GitHub capture recorded as `parent-project-item`. Comparing a 1.0 capture with a 1.1 one reports no change in the new members.
 
-A 1.1 profile can also map provider types to kinds (`types`), record the items chosen as each feature and where its plan is (`features`), and name the milestone object (`milestone`). A plan can be a repository document or an item, also in external-only mode.
+A 1.1 profile can also map provider types to kinds (`types`; two entries cannot have the same type `id`), record the items chosen as each feature and where its plan is (`features`), and name the milestone object (`milestone`). A plan can be a repository document or an item, also in external-only mode.
 
 ### Check mappings and compare revisions
 

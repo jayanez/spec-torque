@@ -192,6 +192,10 @@
       "coverage": "unknown",
       "fields": [
         {
+          "id": "content-id",
+          "coverage": "forbidden"
+        },
+        {
           "id": "body",
           "coverage": "forbidden"
         }
@@ -248,29 +252,35 @@
       }
     }
   ],
-  "milestones": [
-    {
-      "id": "MI_fixture",
-      "object": "milestone",
-      "name": "Milestone 1",
-      "start": {
-        "coverage": "absent"
-      },
-      "due": {
-        "coverage": "unknown"
-      },
-      "state": {
-        "coverage": "observed",
-        "value": "OPEN"
+  "milestones": {
+    "coverage": "observed",
+    "entries": [
+      {
+        "id": "MI_fixture",
+        "object": "milestone",
+        "name": "Milestone 1",
+        "start": {
+          "coverage": "absent"
+        },
+        "due": {
+          "coverage": "unknown"
+        },
+        "state": {
+          "coverage": "observed",
+          "value": "OPEN"
+        }
       }
-    }
-  ],
+    ]
+  },
   "unread": [
     {
-      "reason": "forbidden",
+      "reason": "type-not-mapped",
+      "type": {
+        "name": "PullRequest"
+      },
       "count": 1,
       "itemIds": [
-        "PVTI_hidden"
+        "PVTI_review"
       ]
     }
   ]

@@ -141,3 +141,21 @@ test('a Jira text keeps the words that its nodes carry as attributes, in order',
     { type: 'decisionList', content: [{ type: 'decisionItem', attrs: { state: 'DECIDED' }, content: [word('Use cards')] }] }, { type: 'embedCard', attrs: { url: 'https://example.com/d' } }, paragraph(word('After'))),
   'Before\nBuy milk\nCall Ana\nUse cards\nhttps://example.com/d\nAfter');
 });
+
+test('no permission reads as unknown does: a hidden card, or missing content', () => {
+  const card = (coverage: 'partial' | 'unknown') => item('card', { coverage, fields: [{ id: 'content-id', coverage: 'forbidden' }, { id: 'body', coverage: 'forbidden' }] });
+  assert.equal(itemReading(card('partial')), 'hidden');
+  assert.equal(itemReading(card('unknown')), 'hidden');
+  const denied = item('denied', { coverage: 'partial', fields: [text('title', 'Hold'), { id: 'body', coverage: 'forbidden' }] });
+  assert.equal(itemReading(denied), 'content');
+  assert.deepEqual(missingFields(denied).map(field => field.id), ['body']);
+  assert.deepEqual(missingFields({ ...denied, fields: [...denied.fields, { id: 'dependencies', coverage: 'forbidden' }] }).map(field => field.id), ['body']);
+});
+
+test('a capture that records something unread is not reported as its content being read', () => {
+  const card = item('card', { coverage: 'partial' });
+  const unread = [{ reason: 'outside-scope' as const, itemIds: [] }];
+  assert.deepEqual([summarize({ coverage: 'partial', items: [card], unread: [] }).status, summarize({ coverage: 'partial', items: [card] }).status], ['content', 'content']);
+  const summary = summarize({ coverage: 'partial', items: [card], unread });
+  assert.deepEqual([summary.status, summary.leftOut], ['incomplete', true]);
+});

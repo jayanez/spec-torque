@@ -259,24 +259,27 @@
       }
     }
   ],
-  "milestones": [
-    {
-      "id": "iteration-1",
-      "object": "iteration",
-      "name": "Iteración 1",
-      "start": {
-        "coverage": "observed",
-        "value": "2026-12-01T00:00:00Z"
-      },
-      "due": {
-        "coverage": "observed",
-        "value": "2026-12-15T00:00:00Z"
-      },
-      "state": {
-        "coverage": "absent"
+  "milestones": {
+    "coverage": "observed",
+    "entries": [
+      {
+        "id": "iteration-1",
+        "object": "iteration",
+        "name": "Iteración 1",
+        "start": {
+          "coverage": "observed",
+          "value": "2026-12-01T00:00:00Z"
+        },
+        "due": {
+          "coverage": "observed",
+          "value": "2026-12-15T00:00:00Z"
+        },
+        "state": {
+          "coverage": "absent"
+        }
       }
-    }
-  ],
+    ]
+  },
   "unread": [
     {
       "reason": "not-received",

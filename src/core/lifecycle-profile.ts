@@ -19,9 +19,10 @@ const binding = z.strictObject({
 
 const distinct = (values: string[]) => new Set(values).size === values.length;
 const typeMappings = z.array(z.strictObject({ type: itemTypeSchema, kind: z.enum(itemKinds) })).max(100)
-  // Two types with one name need an id each, and no two entries name the same type.
+  // Two types with one name need an id each, and no two entries name the same type, by name or by id.
   .refine(entries => entries.every(({ type }, index) => entries.every(({ type: other }, at) =>
-    at === index || type.name !== other.name || (type.id !== undefined && other.id !== undefined && type.id !== other.id))));
+    at === index || ((type.id === undefined || type.id !== other.id) &&
+      (type.name !== other.name || (type.id !== undefined && other.id !== undefined))))));
 /** The items a person chose as one feature, named by one of them, and its plan. A plan is a choice, not a binding, so
  *  a document of the repository is also allowed without local files. */
 const feature = z.strictObject({

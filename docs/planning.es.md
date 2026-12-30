@@ -75,13 +75,15 @@ Un snapshot y un perfil son de la versión 1.0 o 1.1. Se leen las dos, y un arch
 
 Un snapshot 1.1 registra más datos y dice cuándo no los conoce:
 
-- Cada elemento tiene `type` (el nombre que usa el proveedor, con su `id` cuando dos tipos comparten nombre), `parent`, `links`, `stateCategory` y `milestones`. `dependencies` no cambia y sigue siendo el único registro de «depende de».
-- La captura tiene `unread`, los elementos que se han dejado fuera con su motivo y su número, y puede tener `milestones`.
+- Cada elemento tiene `type` (el nombre que usa el proveedor, con su `id` cuando dos tipos comparten nombre; `REDACTED` significa que el proveedor no reveló el tipo), `parent`, `links`, `stateCategory` y `milestones`. `dependencies` no cambia y sigue siendo el único registro de «depende de».
+- La captura tiene `unread`, los elementos que se han dejado fuera con su motivo. Solo nombra elementos que no están en `items`, cada uno una vez, con el identificador que se pidió; una tarjeta redactada se queda en `items` con lo que no se pudo ver. Sin `count` hay al menos los elementos listados y el total es desconocido.
+- La captura tiene `milestones` con su propia cobertura (`observed`, `partial`, `unknown` o `forbidden`; las dos últimas no listan ninguno). `start` y `due` son fechas o fechas con hora ISO, y `state` es la palabra del proveedor.
+- El `target` de un enlace es un dato no fiable: solo se puede hacer clicable un destino `https:`.
 - Un campo puede ser además `forbidden`, que exige una respuesta explícita del proveedor, o `not-applicable`, cuando el tipo no lo tiene. Un elemento ausente o un valor omitido no prueban ninguna de las dos cosas.
 - Un elemento es `observed` cuando se han leído sus campos de texto, su padre y sus dependencias. Los enlaces y los hitos tienen su propia cobertura. Una captura es `complete` solo si, además, `unread` está vacío.
 - En 1.0 todo lo anterior es desconocido, salvo el padre que una captura de GitHub registró como `parent-project-item`. Comparar una captura 1.0 con una 1.1 no señala ningún cambio en los datos nuevos.
 
-Un perfil 1.1 puede además asignar los tipos del proveedor a las clases de SpecTorque (`types`), guardar los elementos elegidos como cada feature y dónde está su plan (`features`) e indicar el objeto que hace de hito (`milestone`). El plan puede ser un documento del repositorio o un elemento, también en modo externo.
+Un perfil 1.1 puede además asignar los tipos del proveedor a las clases de SpecTorque (`types`; dos entradas no pueden tener el mismo `id` de tipo), guardar los elementos elegidos como cada feature y dónde está su plan (`features`) e indicar el objeto que hace de hito (`milestone`). El plan puede ser un documento del repositorio o un elemento, también en modo externo.
 
 ### Comprobar asociaciones y comparar revisiones
 

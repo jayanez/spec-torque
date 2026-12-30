@@ -214,6 +214,22 @@
     "unsupported": "no compatible",
     "forbidden": "sin permiso",
     "not-applicable": "no aplica a este tipo",
+    "notRead": {
+      "line": "Sin leer: {{reason}} · {{amount}}",
+      "items_one": "{{count}} elemento",
+      "items_other": "{{count}} elementos",
+      "atLeast_one": "al menos {{count}} elemento",
+      "atLeast_other": "al menos {{count}} elementos",
+      "unknownCount": "número desconocido",
+      "type": "tipo {{type}}",
+      "reason": {
+        "type-not-mapped": "tipo sin asignar",
+        "outside-scope": "fuera del ámbito",
+        "not-received": "no recibido",
+        "forbidden": "sin permiso",
+        "limit": "límite alcanzado"
+      }
+    },
     "snapshot-too-large": "El snapshot supera 1 MB.",
     "capture-too-large": "Los elementos seleccionados superan el límite de 1 MB de una captura. Indica menos --ids.",
     "snapshot-invalid": "El archivo no es un snapshot de Lifecycle válido.",
@@ -315,7 +331,8 @@
         "blankBody_one": "{{count}} sin descripción",
         "blankBody_other": "{{count}} sin descripción",
         "blankCriteria_one": "{{count}} sin criterios",
-        "blankCriteria_other": "{{count}} sin criterios"
+        "blankCriteria_other": "{{count}} sin criterios",
+        "recorded": "Se han dejado elementos fuera"
       },
       "title": {
         "size": "Límite de {{size}} MB por lectura",
@@ -343,7 +360,8 @@
         "other": "Algunos elementos o datos no estaban disponibles. La lectura no registra cuáles.",
         "extra": "Su texto está leído. El proveedor guarda además otros datos, como etiquetas, hitos o jerarquía, que la lectura no incluye del todo.",
         "blank": "El campo existe en el origen, pero está vacío. No es un fallo de lectura.",
-        "fieldStates": "Leído: el texto original está guardado aquí. Vacío: en el origen no hay texto. No recibido: el proveedor no lo envió. No compatible: es demasiado largo o su formato no se puede leer."
+        "fieldStates": "Leído: el texto original está guardado aquí. Vacío: en el origen no hay texto. No recibido: el proveedor no lo envió. No compatible: es demasiado largo o su formato no se puede leer.",
+        "recorded": "La lectura registra por qué. Consulta «Evidencia como texto»."
       }
     }
   },
