@@ -231,7 +231,7 @@ const scenarios: Scenario[] = [
 const failures: [string, () => Answer][] = [
   ['missing', () => () => new Response('private', { status: 404 })],
   ['redirected', () => () => new Response(null, { status: 302, headers: { location: 'https://example.invalid/' } })],
-  ['limited', () => () => new Response('private', { status: 429, headers: { 'retry-after': '1' } })],
+  ['limited', () => () => new Response('private', { status: 429, headers: { 'retry-after': '0' } })],
   ['unavailable', () => () => new Response('private', { status: 503 })],
   ['offline', () => () => { throw new Error('private'); }],
 ];

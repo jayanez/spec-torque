@@ -2537,6 +2537,36 @@
     },
     "redirect": "manual",
     "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/_apis/projects/Lab?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
    }
   ],
   "result": {
@@ -2546,6 +2576,36 @@
  },
  "jira limited": {
   "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic b3BlcmF0b3JAZXhhbXBsZS5pbnZhbGlkOm1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
    {
     "url": "https://sandbox.atlassian.net/rest/api/3/project/LAB",
     "method": "GET",
@@ -2575,6 +2635,42 @@
     },
     "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
     "timeout": 15000
+   },
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
+   },
+   {
+    "url": "https://api.github.com/graphql",
+    "method": "POST",
+    "redirect": "manual",
+    "headers": {
+     "Authorization": "Bearer mock",
+     "Content-Type": "application/json",
+     "Accept": "application/json"
+    },
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "timeout": 15000
    }
   ],
   "result": {
@@ -2584,6 +2680,30 @@
  },
  "jira site lookup limited": {
   "requests": [
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://sandbox.atlassian.net/_edge/tenant_info",
+    "headers": {
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
    {
     "url": "https://sandbox.atlassian.net/_edge/tenant_info",
     "headers": {

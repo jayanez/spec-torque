@@ -4,6 +4,7 @@ import { t, type MessageKey, type Params } from '../core/i18n.js';
 import {
   CONNECTION_LIMIT, CONNECTION_MINUTES, DISCOVERY_LIMIT, DISCOVERY_PROJECT_LIMIT, FILE_LIST_LIMIT, FOLDER_DEPTH_LIMIT, HISTORY_LIMIT,
   LIFECYCLE_ITEM_LIMIT, LIFECYCLE_SNAPSHOT_LIMIT, PUBLIC_REPOSITORY_LIMIT, REPLACEMENT_LIMIT, REQUEST_LIMIT,
+  RETRY_TOTAL_SECONDS, RETRY_WAIT_SECONDS,
 } from '../core/limits.js';
 import { PLANNING_SCOPE_LIMIT } from '../core/planning.js';
 import type { Language } from '../core/types.js';
@@ -33,7 +34,10 @@ export const LIMIT_HINTS = {
   'lifecycle.connection.listLimited': { title: 'ui.limit.title.list', why: 'ui.limit.why.itemList', figures: { options: DISCOVERY_LIMIT, items } },
   'lifecycle.connection.cut': { title: 'ui.limit.title.selection', why: 'ui.limit.why.selection', figures: { items } },
   'lifecycle.connection.tooManyIds': { title: 'ui.limit.title.selection', why: 'ui.limit.why.selection', figures: { items } },
-  'lifecycle.connection.rate': { title: 'ui.limit.title.requests', why: 'ui.limit.why.providerRequests' },
+  'lifecycle.connection.rate': { title: 'ui.limit.title.requests', why: 'ui.limit.why.providerRequests',
+    figures: { seconds: RETRY_WAIT_SECONDS, total: RETRY_TOTAL_SECONDS } },
+  'lifecycle.connection.wait': { title: 'ui.limit.title.requests', why: 'ui.limit.why.providerRequests',
+    figures: { seconds: RETRY_WAIT_SECONDS, total: RETRY_TOTAL_SECONDS } },
   'lifecycle.connection.limit': { title: 'ui.limit.title.connections', why: 'ui.limit.why.connections',
     figures: { connections: CONNECTION_LIMIT, minutes: CONNECTION_MINUTES } },
   'lifecycle.snapshot-too-large': { title: 'ui.limit.title.snapshot', why: 'ui.limit.why.snapshot', figures: { size: LIFECYCLE_SNAPSHOT_LIMIT / MB } },

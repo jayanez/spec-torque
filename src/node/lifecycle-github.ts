@@ -6,7 +6,7 @@ import { label, list } from '../core/lifecycle-provider.js';
 import { DISCOVERY_PROJECT_LIMIT, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
-import { RESPONSE_LIMIT, send } from './lifecycle-transport.js';
+import { LifecycleWaitError, paced, RESPONSE_LIMIT, send } from './lifecycle-transport.js';
 
 const endpoint = 'https://api.github.com/graphql';
 const pageSize = 20;
@@ -98,9 +98,15 @@ async function query(fetcher: typeof fetch, token: string, document: string, var
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query: document, variables }),
     });
-  } catch { throw new Error('GitHub Projects request failed.'); }
+  } catch (error) {
+    if (error instanceof LifecycleWaitError) throw error;
+    throw new Error('GitHub Projects request failed.');
+  }
   if (!response.ok) {
     await response.body?.cancel();
+    if (response.status === 403 && response.headers.has('retry-after')) {
+      throw new Error('GitHub Projects is limiting requests (HTTP 403). Try again after the limit resets.');
+    }
     throw new Error('GitHub Projects returned HTTP ' + response.status + '. Try again after any service rate limit resets.');
   }
   let raw: unknown;
@@ -193,7 +199,8 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   checkPersonalProject(owner, number);
   const token = env.SPECTORQUE_GITHUB_TOKEN;
   if (!token || /\s/.test(token)) throw new Error('Provide SPECTORQUE_GITHUB_TOKEN in the local environment.');
-  const read = (document: string, variables: object) => query(fetcher, token, document, variables);
+  const operation = paced(fetcher);
+  const read = (document: string, variables: object) => query(operation, token, document, variables);
   const seen = new Set<string>();
   const cards = new Map<string, Awaited<ReturnType<typeof captureCard>>>();
   let after: string | undefined;
