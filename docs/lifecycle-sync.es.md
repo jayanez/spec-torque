@@ -108,6 +108,17 @@ for story_id in "${story_ids[@]}"; do
 done
 ```
 
+Una captura contiene como máximo 1 MB y esta ruta necesita todos los elementos
+seleccionados: `--account-id`, `--apply` y `--recover` se detienen si no caben. Para
+aplicar, captura de nuevo con menos `--ids`, conserva entre ellos los predecesores de cada
+historia y vuelve a preparar el cambio. Un plan pertenece a su captura: con los archivos
+anteriores y menos IDs se rechaza.
+
+Un predecesor cuya descripción no se pudo leer bloquea las historias que dependen de él,
+como `unobserved-predecessor`. Ocurre cuando Jira omite la descripción, cuando Azure no
+confirma que una vacía lo está o cuando supera los 100.000 caracteres tal como se captura.
+Inspecciona ese elemento, corrige su acceso o acorta su texto y captura de nuevo.
+
 ### Aceptar cada cambio de significado
 
 Desde la 0.6.1 la protección del significado también lee cada actualización
@@ -213,6 +224,10 @@ spectorque lifecycle-reconcile raise/desired.json baseline.json \
   --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
   "${provider_args[@]}" --recover
 ```
+
+Si los elementos seleccionados ya no caben en 1 MB, conserva los archivos originales e
+indica en `--ids` solo los elementos que cambia el lote. La recuperación toma el plan de
+esos archivos y relee solo sus operaciones. Una operación cuyo ID falte queda incierta.
 
 Para una restauración interrumpida usa sus entradas originales de restauración.
 La recuperación comprueba el recibo y relee las operaciones iniciadas.

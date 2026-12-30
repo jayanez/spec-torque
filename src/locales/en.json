@@ -131,8 +131,8 @@
         "draft": "Paste a draft and review it before it is a file.",
         "snapshot": "Inspect a capture that was exported earlier, offline.",
         "public-github": "Read the Markdown of a public repository. No token.",
-        "azure-devops": "Read user stories and tasks from one area, with their acceptance criteria.",
-        "jira-cloud": "Read stories and tasks from one project, with their acceptance criteria.",
+        "azure-devops": "Read user stories and tasks from one area, with their descriptions and acceptance criteria.",
+        "jira-cloud": "Read stories and tasks from one project, with their descriptions and acceptance criteria.",
         "github-projects": "Read the cards and issues of one of your personal Projects.",
         "examples": "Try the Workbench with sample specs."
       },
@@ -213,6 +213,7 @@
     "unknown": "unknown",
     "unsupported": "unsupported",
     "snapshot-too-large": "The snapshot exceeds 1 MB.",
+    "capture-too-large": "The selected items exceed the 1 MB limit of a capture. Pass fewer --ids.",
     "snapshot-invalid": "The file is not a valid Lifecycle snapshot.",
     "snapshot-unreadable": "Could not read the snapshot as a regular file.",
     "item-unknown": "The selected item is outside the snapshot scope.",

@@ -81,9 +81,10 @@ const snapshotSchema = z.strictObject({
 /** An imported observation. Parsing supplies neither consent nor proof of a live provider observation. */
 export type SourceSnapshotV1 = z.infer<typeof snapshotSchema>;
 
-type SnapshotErrorCode = 'snapshot-too-large' | 'snapshot-invalid' | 'snapshot-unreadable' | 'item-unknown';
+type SnapshotErrorCode = 'snapshot-too-large' | 'capture-too-large' | 'snapshot-invalid' | 'snapshot-unreadable' | 'item-unknown';
 const snapshotErrorKeys = {
   'snapshot-too-large': 'lifecycle.snapshot-too-large',
+  'capture-too-large': 'lifecycle.capture-too-large',
   'snapshot-invalid': 'lifecycle.snapshot-invalid',
   'snapshot-unreadable': 'lifecycle.snapshot-unreadable',
   'item-unknown': 'lifecycle.item-unknown',

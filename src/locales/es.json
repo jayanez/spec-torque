@@ -131,8 +131,8 @@
         "draft": "Pega un borrador y revísalo antes de que sea un archivo.",
         "snapshot": "Inspecciona sin conexión una captura exportada antes.",
         "public-github": "Lee el Markdown de un repositorio público. Sin token.",
-        "azure-devops": "Lee historias y tareas de un área, con sus criterios de aceptación.",
-        "jira-cloud": "Lee historias y tareas de un proyecto, con sus criterios de aceptación.",
+        "azure-devops": "Lee historias y tareas de un área, con sus descripciones y criterios de aceptación.",
+        "jira-cloud": "Lee historias y tareas de un proyecto, con sus descripciones y criterios de aceptación.",
         "github-projects": "Lee las tarjetas e issues de uno de tus Projects personales.",
         "examples": "Prueba el Workbench con specs de ejemplo."
       },
@@ -213,6 +213,7 @@
     "unknown": "desconocida",
     "unsupported": "no compatible",
     "snapshot-too-large": "El snapshot supera 1 MB.",
+    "capture-too-large": "Los elementos seleccionados superan el límite de 1 MB de una captura. Indica menos --ids.",
     "snapshot-invalid": "El archivo no es un snapshot de Lifecycle válido.",
     "snapshot-unreadable": "No se pudo leer el snapshot como archivo regular.",
     "item-unknown": "El elemento seleccionado queda fuera del ámbito del snapshot.",
