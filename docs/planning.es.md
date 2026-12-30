@@ -106,7 +106,25 @@ Un perfil 1.1 puede además asignar los tipos del proveedor a las clases de Spec
 
 ### Comprobar asociaciones y comparar revisiones
 
-Añade `--profile <archivo>` para comprobar un perfil de fuente contra el snapshot seleccionado. El perfil identifica un proveedor, proyecto, ámbito y modo de almacenamiento. Usa IDs estables para resolver asociaciones. Las claves antiguas sirven como historial y pueden cambiar. El perfil puede declarar qué fuente tiene autoridad sobre un campo, sin otorgar permisos de acceso al proveedor.
+Añade `--profile <archivo>` para comprobar un perfil de fuente contra el snapshot seleccionado. El perfil identifica un proveedor, proyecto, ámbito y modo de almacenamiento. Usa IDs estables para resolver asociaciones. Las claves antiguas sirven como historial y pueden cambiar. El perfil puede declarar qué fuente tiene autoridad sobre un campo, sin otorgar permisos de acceso al proveedor. No abre ninguna ruta asociada salvo que pases `--root <carpeta>`: entonces informa, sin leer el contenido, de si cada documento asociado y cada plan del repositorio es un archivo de esa carpeta (encontrado, no encontrado, por ejemplo en otra rama, o no comprobable, como una carpeta o un enlace que sale de ella). La asociación por ID de elemento no cambia con el archivo.
+
+Un perfil con `features` muestra además cada feature elegida, sus elementos y su plan. Se señalan un elemento que está en más de una feature, un elemento ausente de una captura completa y un documento de plan que no existe. En una captura parcial, un elemento ausente es desconocido. No se deducen los elementos de una feature sin `items`.
+
+### Revincular un perfil con otra fuente
+
+El perfil y la captura deben compartir proveedor, origen, proyecto, modo y ámbito. Cuando la fuente cambia, `lifecycle-rebind` enseña la identidad anterior y la nueva e imprime un perfil propuesto. No escribe nada: revisa la propuesta y guárdala tú.
+
+```sh
+spectorque lifecycle-rebind actual.json --profile perfil.json --language es
+```
+
+- Otro ámbito conserva los vínculos y las features. También los conserva otro dominio de Azure DevOps o GitHub con el mismo ID de proyecto, junto con las asignaciones de campos, tipos e hitos. Comprueba que un proyecto con dominio nuevo es el mismo: un ID por sí solo no lo demuestra.
+- Otro sitio de Jira quita los vínculos y las features, aunque el ID de proyecto coincida, porque los ID numéricos pueden repetirse entre sitios. Se conservan las asignaciones de campos, tipos e hitos; revísalas.
+- Otro proyecto quita los vínculos y las features, porque el elemento 42 de otro proyecto es otro elemento. Las asignaciones de campos, tipos e hitos se conservan; revísalas.
+- Otro proveedor quita también esas asignaciones.
+- El modo de almacenamiento no cambia: una captura del otro modo se rechaza.
+
+Un borrador convertido conserva el ID de su tarjeta, así que su vínculo se mantiene. `--base-snapshot` muestra el cambio de contenido.
 
 Añade `--base-snapshot <archivo>` para comparar dos capturas del mismo origen, modo, idioma y ámbito. Se distinguen cambios de contenido, revisión y presencia. Los elementos omitidos permanecen desconocidos. El impacto potencial sigue las dependencias observadas. Selecciona un ID exacto con `--item` y usa `--json` para consultar los fragmentos anterior y actual de ese elemento.
 

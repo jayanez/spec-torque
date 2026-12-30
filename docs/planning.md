@@ -89,7 +89,25 @@ A 1.1 profile can also map provider types to kinds (`types`; two entries cannot 
 
 ### Check mappings and compare revisions
 
-Pass `--profile <file>` to check a portable source profile against the selected snapshot. A profile identifies exactly one provider, project, scope and storage mode. It maps fields by item type and stable field ID. In hybrid mode technical design and planning default to local authority. Other mapped fields default to the external source. Override authority in the profile when needed. A binding can record former display keys and, in hybrid mode, a relative local path. Lookup uses the stable item ID. Ambiguous associations and omitted rows remain visible. This check parses no credentials, opens no mapped paths and establishes no provider consent.
+Pass `--profile <file>` to check a portable source profile against the selected snapshot. A profile identifies exactly one provider, project, scope and storage mode. It maps fields by item type and stable field ID. In hybrid mode technical design and planning default to local authority. Other mapped fields default to the external source. Override authority in the profile when needed. A binding can record former display keys and, in hybrid mode, a relative local path. Lookup uses the stable item ID. Ambiguous associations and omitted rows remain visible. This check parses no credentials and establishes no provider consent. It opens no mapped path unless you pass `--root <folder>`: then it reports, without reading content, whether each mapped document and repository plan is a file of that folder (found, not found, for example on another branch, or not checkable, such as a folder or a link that leads outside). The association by item ID does not change with the file.
+
+A profile with `features` also lists each chosen feature, its items and its plan. An item in more than one feature, an item absent from a complete capture and a plan document that does not exist are reported. In a partial capture an absent item is unknown. The members of a feature without `items` are not inferred.
+
+### Rebind a profile to another source
+
+A profile and a capture must share provider, origin, project, mode and scope. When the source changes, `lifecycle-rebind` shows the previous and the new identity and prints a proposed profile. It writes nothing: review the proposal and save it yourself.
+
+```sh
+spectorque lifecycle-rebind current.json --profile profile.json
+```
+
+- Another scope keeps the bindings and features. So does another Azure DevOps or GitHub domain with the same project ID, and the field, type and milestone mappings are kept too. Check that a project with a new domain is the same one: an ID alone does not prove it.
+- Another Jira site removes the bindings and features, even with the same project ID, because numeric IDs can repeat between sites. Field, type and milestone mappings are kept; check them.
+- Another project removes the bindings and features, because item 42 of another project is another item. Field, type and milestone mappings are kept; check them.
+- Another provider also removes those mappings.
+- The storage mode is not changed: a capture of the other mode is rejected.
+
+A converted draft keeps its card ID, so its binding stays. `--base-snapshot` shows the change of content.
 
 Pass `--base-snapshot <file>` to compare two captures of the same provider, origin, project, scope, mode, language and observation type. The report records observed content, revision and explicit presence changes. Omitted or unreadable data stays unknown. Potential impact follows observed dependency edges and their positions in the snapshot. A dependency link cannot establish implemented behavior. Select an exact `--item` with `--json` to include before and after original fragments for changed fields on that item.
 
