@@ -129,7 +129,7 @@ lista se lee con la obligación de la frase que lo introduce, así que moverlo d
 los elementos de lista toman su obligación. Una fila de tabla se lee como una sola
 frase, y una frase que sigue en otra línea, como frases separadas, así que
 partirla de otra forma puede hacer preguntar. La comprobación compara palabras, así que
-también pregunta por algunos cambios que conservan el significado, como
+también puede preguntar por algunos cambios que conservan el significado, como
 `60 minutos` por `1 hora`, una prohibición reformulada o una frase dividida en
 dos. También pregunta si se añade una cantidad o una obligación a una frase
 existente.

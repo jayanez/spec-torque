@@ -12,9 +12,11 @@ const DEPTH_LIMIT = 64;
 const PAIR_LIMIT = 1_000_000;
 const flat = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
-/** A block as Markdown-like lines, so one reader serves every format: list items get a marker, a table row or definition pair is one line. */
+/** A block as Markdown-like lines, so one reader serves every format: list items get a marker and lists an indent,
+ *  so a lead-in item and a list beside it differ; a table row or definition pair is one line. */
 function block(tag: string, inner: string): string {
   if (tag === 'li') return `\n• ${inner.trim().replace(/\n+/gu, '\n  ')}\n`;
+  if (tag === 'ul' || tag === 'ol') return `\n  ${(tag === 'ol' ? inner.replace(/^•/gmu, '1.') : inner).trim().replace(/\n+/gu, '\n  ')}\n`;
   if (tag === 'td' || tag === 'th' || tag === 'dd') return ` | ${flat(inner)}`;
   if (tag === 'dt') return `\n| ${flat(inner)}`;
   return `\n${tag === 'tr' ? inner.trim() : inner}\n`;
@@ -35,7 +37,7 @@ function htmlText(nodes: DefaultTreeAdapterTypes.ChildNode[], depth = 0): string
 }
 
 interface AdfNode { type: string; text?: string; content?: AdfNode[]; marks?: { type: string }[] }
-const adfTags: Record<string, string> = { listItem: 'li', tableRow: 'tr', tableCell: 'td', tableHeader: 'th' };
+const adfTags: Record<string, string> = { listItem: 'li', bulletList: 'ul', orderedList: 'ol', tableRow: 'tr', tableCell: 'td', tableHeader: 'th' };
 function adfText(node: AdfNode, depth = 0): string {
   if (depth > DEPTH_LIMIT) throw new Error('The field is nested too deeply.');
   if (node.type === 'text') return node.marks?.some(mark => mark.type === 'strike') ? '' : node.text!.replace(/\s+/gu, ' ');

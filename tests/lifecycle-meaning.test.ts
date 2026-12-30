@@ -114,6 +114,18 @@ test('a neutral sub-lead-in and a numbered lead-in keep the obligation', () => {
   }
 });
 
+test('a lead-in that is a list item keeps its obligation when its list is beside it', () => {
+  const direct = (deny: string, allow: string) => `<ul><li>The system MUST NOT:</li><ul>${deny}</ul><li>The system MUST:</li><ul>${allow}</ul></ul>`;
+  const sibling = (deny: string, allow: string) => `<ol><li>It MUST NOT:</li></ol><ul>${deny}</ul><ol start="2"><li>It MUST:</li></ol><ul>${allow}</ul>`;
+  const typed = (deny: string, allow: string) => `<p>• It MUST NOT:</p><ul>${deny}</ul><p>• It MUST:</p><ul>${allow}</ul>`;
+  const item = '<li>charge cards</li>', mail = '<li>send mail</li>';
+  for (const build of [direct, sibling, typed]) assert.deepEqual(codes('html', build(item, mail), build('', mail + item)), ['obligationRemoved'], build(item, mail));
+  const list = (type: string, items: string[]) => ({ type, content: items.map(value => ({ type: 'listItem', content: [{ type: 'paragraph', content: [text(value)] }] })) });
+  const jira = (deny: string[], allow: string[]) => JSON.stringify({ type: 'doc', version: 1, content: [list('orderedList', ['It MUST NOT:']), list('bulletList', deny), list('orderedList', ['It MUST:']), list('bulletList', allow)] });
+  assert.deepEqual(codes('adf-json', jira(['log cards', 'charge cards'], ['send mail']), jira(['log cards'], ['send mail', 'charge cards'])), ['obligationRemoved']);
+  assert.deepEqual(codes('html', `<ul>${item}</ul>`, `<ol>${item}</ol>`), []);
+});
+
 test('what the comparison leaves out and what it keeps', () => {
   // Duplicates cancel one by one, and one new sentence stands for one old one.
   assert.deepEqual(codes('text', `${charge}\n${charge}`, charge), ['removed']);

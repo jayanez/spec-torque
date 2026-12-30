@@ -125,7 +125,7 @@ obligation of its lead-in, so an item moved from `The system MUST NOT:` to
 lead-in has to end with a colon, and only list items take its obligation. A table
 row is read as one sentence, and a sentence that continues on another line as
 separate sentences, so wrapping it differently can ask. The check
-compares words, so some changes that keep the meaning do ask, such as
+compares words, so some changes that keep the meaning can ask, such as
 `60 minutes` to `1 hour`, a reworded prohibition, or a sentence split in two. A
 quantity or obligation added to an existing sentence asks as well.
 
