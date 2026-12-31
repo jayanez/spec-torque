@@ -58,6 +58,43 @@ A practice is verified automatically when it is `supported`, which means a deter
 
 The Markdown report, terminal summaries, host panels and the workbench show this reachable maximum next to the score, and draw each dimension as a segmented bar: signal (the first two points), verified (the third point) and missing. The text hosts draw 15 cells, 5 per point (`▓` signal, `█` verified, `░` missing), followed by the score; the workbench draws the same segments in color and names them for assistive technology. The reachable maximum is computed from the catalog for the assessed scope (`summary.reachable` in the assessment, null when a dimension has no applicable practice), so a practice marked not applicable can change it. Choose a CI `--min` at or below it.
 
+## Unread provider text
+
+An assessment of a provider capture ([#276](https://github.com/jayanez/spec-torque/issues/276)) never lets text that was not read move a score. It runs the same engine and rubric, and then takes out what that text could change.
+
+| Not read | Documents it could belong to |
+| --- | --- |
+| A mapped field that is unknown, forbidden or unsupported, or read in part: hidden or unknown content was left out, or the value is an excerpt that starts after line 1 | The one of its item |
+| An item for which the profile maps no assessed field | The one of its item |
+| A chosen member that the capture does not hold, or a card whose kind GitHub did not send: redacted, without content, or with an Issue that could not be read. Such a card gives no document and makes no role present | Specification, tasks, context |
+| A chosen plan item that the capture does not hold, such a card chosen as the plan, or a chosen repository plan without content | Plan |
+| Items that the capture counts or cannot count without naming them, except those outside the scope | Specification, tasks, context |
+| A 1.0 capture that is not complete, which never recorded what it left out | Specification, tasks, context |
+
+A field that is absent or not applicable is known to hold no text: it leaves its item read. A named item that the capture left out and that is not a member is only listed, as is design or plan text of a member that is not the chosen plan.
+
+A GitHub Projects card that is a pull request, or that is archived, was read and cannot be part of a feature, whether it is chosen as a member or as the plan. It gives no document, makes no role present, defines no ID for other items and is not unread text: the result lists it apart with its reason, and no status, dimension, total or finding differs from those of a capture without the card. They can differ from those of the same card before it was archived, which counted then. A card outside the feature is listed too, with the IDs, when it defines an ID that the feature cites and does not define; the finding stays. An archived card whose content GitHub did not send, redacted ones included, stays unread text instead, which credits less. Drafts can be part of a feature. An imported capture without the card's item type is read by its type name. A limit: a card whose archive state was not received can be part of a feature.
+
+A practice looks in one of those documents when the catalog gives it one of those roles. Then:
+
+- `missing` and `supported` become `unknown`, with the reason `reason.unread-text`. A practice that the analyzer already leaves `unknown` takes that reason only when an unread role has no document at all.
+- `partial` becomes `unknown` for I1.1, C1.1, C1.3, C2.1, C2.2 and C2.3, which more text can make `supported`.
+- `partial` stays for I1.2, I2.2 and P2.1 only if the documents with no unread text also give `partial` by themselves.
+- `partial` stays for every other practice only if the analyzer also gives `partial` without the documents that have a field read in part, because any line of them can be incomplete: a table row, a heading or a code block can lose a part. A field that was not received leaves the other lines as they are, but it could follow a heading that ends a field of the same item, so in that run such a heading is written as a bare `#`: it stays a heading and says nothing.
+
+Dimensions and the total then follow the rules above. A total still needs the specification, the plan and the tasks.
+
+Some findings are withheld and counted instead of reported:
+
+- `I2.3.undefined-reference`, when specification text of the feature is unread, or an item outside the feature may define the ID in text that was not read: a specification or requirement with unread text, a card without a known kind, or a named item that the capture left out for a reason other than its type or the scope.
+- `I2.3.defined-outside-scope`, when specification text of the feature is unread. The unresolved entries of `traceability` are then left out too.
+- Those two, on a line of a field read in part: it may have lost the words that name another specification.
+- `I1.2.duplicate-identifier`, when a specification line of a field read in part opens with the ID: a heading can lose what set the two definitions apart.
+- `I1.2.missing-identifier`, in a document with unread text.
+- `I2.3.opposite-obligations`, when either of its two lines comes from a field read in part: what was lost may set them apart, as two table rows that differ in a lost cell.
+
+Limits. A plan item whose kind maps a design or plan field, and leaves it empty, gives an empty plan, as a blank `plan.md` does: its description is not read as the plan. The findings that name words on a line are reported also from a field read in part, although a table row, a heading or a code block can lose a part of its line: `E1.2.unbounded-wording` and `E2.1.compound-obligation` name words of a requirement line that were read, and `E1.3.pronoun-subject` needs a line that opens with the pronoun, while a row opens with `|`, a heading with `#` and a line of code is no requirement. The exception is a `[NEEDS CLARIFICATION: …]` marker split over two cells: if the cell that opens it or the one that closes it is lost, what is left of the marker is read as text, which can give a false `E1.2.unbounded-wording` or `E2.1.compound-obligation` warning, with no change of status or score.
+
 ## Human confirmation of practices
 
 Increment 2 of #172 (#216) lets a person verify what no deterministic check can: a reviewer confirms a practice in the workbench. A confirmation is a person's act, never a model's, and it changes no automatic result: an assessment without confirmations scores exactly as before, so neither `ENGINE_VERSION` nor `RUBRIC_VERSION` changed for it.

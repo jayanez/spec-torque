@@ -742,16 +742,16 @@ export const hostGroups: HostGroup[] = [
  * (as in the table of docs/assets/README.md; a recaptured image takes its new version). */
 export const galleryShots = [
   { image: 'workbench/analyze.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.1' },
-  { image: 'workbench/planning.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
-  { image: 'workbench/sources.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
+  { image: 'workbench/planning.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.1' },
+  { image: 'workbench/sources.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.1' },
   { image: 'workbench/build.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
-  { image: 'workbench/connect.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
+  { image: 'workbench/connect.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.1' },
   { image: 'panels/claude.png', width: 2404, height: 1484, logo: 'claude.png', version: '0.6.0' },
   { image: 'panels/codex.png', width: 1520, height: 1230, logo: 'codex.png', version: '0.6.0' },
   { image: 'panels/opencode.png', width: 2404, height: 1484, logo: 'opencode.png', version: '0.6.0' },
   { image: 'panels/pi.png', width: 2404, height: 1484, logo: 'pi.svg', version: '0.6.0' },
   { image: 'panels/thinkrail.jpg', width: 2400, height: 1533, logo: 'thinkrail.png', version: '0.6.0' },
-  { image: 'panels/vscode.png', width: 2880, height: 1800, logo: 'vscode.png', version: '0.6.0' },
+  { image: 'panels/vscode.png', width: 2880, height: 1800, logo: 'vscode.png', version: '0.6.1' },
 ];
 
 export const links = {

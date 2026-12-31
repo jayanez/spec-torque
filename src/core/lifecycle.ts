@@ -47,6 +47,30 @@ export const itemTypeSchema = z.strictObject({ name: sourceIdentifier, id: sourc
 export const redactedCard = (provider: z.infer<typeof sourceIdentitySchema>['provider'], item: LifecycleItemV1 | undefined) =>
   provider === 'github-projects' && item?.coverage === 'unknown' && item.fields.length > 0 &&
   item.fields.every(field => field.coverage === 'forbidden');
+
+const records = (item: LifecycleItemV1, id: string, value: string) =>
+  item.fields.some(field => field.id === id && field.coverage === 'observed' && field.evidence.original === value);
+const unreadField = (item: LifecycleItemV1, id: string) =>
+  item.fields.some(field => field.id === id && (field.coverage === 'unknown' || field.coverage === 'forbidden'));
+
+/** A card whose real kind was not received, so that the kind the reader records is a placeholder: a redacted card, one
+ *  whose content GitHub did not send (no `content-id`) or one whose Issue could not be read (no `state`). An archived card
+ *  with no `content-id` is one whatever its kind, which an imported capture may record otherwise. */
+export const undisclosedCard = (provider: SourceSnapshotV1['source']['provider'], item: LifecycleItemV1 | undefined) =>
+  redactedCard(provider, item) || provider === 'github-projects' && item !== undefined &&
+  (item.kind === 'task' && (unreadField(item, 'content-id') || unreadField(item, 'state')) ||
+    records(item, 'project-archived', 'true') && unreadField(item, 'content-id'));
+
+/** Why a card that was read cannot be part of a feature: it is a pull request, or it is archived, by what the capture
+ *  records. A redacted or undisclosed card gets no reason, archived or not: it stays unread text, which credits less.
+ *  Drafts are eligible. Without an observed `project-item-type`, as an imported capture may be, the type name `PullRequest`
+ *  says that the card is a pull request. A limit: a card whose archive state was not received is eligible. */
+export function ineligibleCard(provider: SourceSnapshotV1['source']['provider'], item: LifecycleItemV1 | undefined) {
+  if (provider !== 'github-projects' || !item || undisclosedCard(provider, item)) return undefined;
+  const typed = item.fields.some(field => field.id === 'project-item-type' && field.coverage === 'observed');
+  return (typed ? records(item, 'project-item-type', 'PULL_REQUEST') : item.type?.name === 'PullRequest') ? 'pull-request' as const
+    : records(item, 'project-archived', 'true') ? 'archived' as const : undefined;
+}
 const uniqueIds = z.array(sourceIdentifier).max(LIFECYCLE_ITEM_LIMIT).refine(ids => new Set(ids).size === ids.length);
 const parent = z.discriminatedUnion('coverage', [
   z.strictObject({ coverage: z.literal('observed'), id: sourceIdentifier }),
@@ -321,7 +345,8 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
   if (view.origin === 'synthetic') lines.push(t(language, 'lifecycle.synthetic'));
   for (const entry of view.unread ?? []) lines.push(unreadText(entry, language));
   for (const entry of view.items) {
-    lines.push(`- ${snapshotJson(entry.id)} ${t(language, coverageKeys[entry.coverage])}`);
+    // An item is masculine in Spanish, as in the bindings; the scope coverage keeps its own word.
+    lines.push(`- ${snapshotJson(entry.id)} ${t(language, entry.coverage === 'unknown' ? 'lifecycle.binding-unknown' : coverageKeys[entry.coverage])}`);
     if (!('fields' in entry)) continue;
     const parent = parentOf(entry);
     if (parent.coverage === 'observed') lines.push(`  ${t(language, 'lifecycle.reading.partOf')} ${snapshotJson(parent.id)}`);

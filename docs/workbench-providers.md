@@ -26,7 +26,7 @@ does not accept them. What was checked with real accounts is in
    `User Story`, `Product Backlog Item`, `Requirement` or `Task`. It does not
    list the `Issue` items of the Basic process. Items in an area below the
    chosen one are not included: choose that area to read them. Jira
-   lists the first 200 issues of the project; only subtasks and issues of type
+   lists up to 200 issues of the project, with at most 10 result pages; only subtasks and issues of type
    `Story` or `Task`, or their Spanish names `Historia`, `Historia de usuario`
    and `Tarea`, can be selected. A type with any other name is not read.
    Filter the list and select the items to read, or add identifiers by hand.
@@ -58,13 +58,22 @@ For Jira, project and issue visibility can differ. For GitHub, a visible Project
 can contain redacted cards, and the capture can reach a pagination limit. If a
 classic token does not have `repo`, the summary says so next to those cards.
 Draft cards are read with their description. For a pull request, only the title
-and the Project fields are read. The dependencies of an issue are not read: an issue
+and the Project fields are read. A pull request or an archived card will not be part
+of a feature when a capture is assessed, which no command or screen does yet; a draft
+can be. The dependencies of an issue are not read: an issue
 blocked by others, open or closed, is marked partial. For Azure and Jira, a capture
 holds the title, state and description of each item, and the acceptance criteria of each story.
+For Jira the criteria field is optional in the CLI: without `--criteria-field` the
+specification is the description, and nothing says that criteria are missing. The
+Workbench form still requires it. A capture never records that field as not
+applicable: when Jira leaves it out, it is unknown. The list of issues is incomplete
+when Jira does not end it, repeats or empties its page token, sends a page that
+adds no issue, or fails on a later page.
 Each item also records its type,
 parent and links where the provider sends them, and the capture names what it did not
 capture: see [what a live capture records](lifecycle-provider-feasibility.md#what-a-live-capture-records).
-Other text fields, such as those a team adds, are not read. A description that Jira leaves out of its
+Other text fields, such as those a team adds, are not read. A field that does not apply to an item's
+type counts as read. A description that Jira leaves out of its
 answer is shown as not received, never as empty. A capture holds at most 1 MB: when the scope is
 larger, it keeps the first items that fit and says how many. Long descriptions fill it with fewer
 items. The CLI does the same when it writes a capture; `--account-id`, `--apply` and `--recover`

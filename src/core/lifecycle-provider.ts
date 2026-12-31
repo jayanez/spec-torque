@@ -42,7 +42,7 @@ export function field(id: string, value: unknown, revision: string, format: 'tex
 }
 
 export function itemCoverage(fields: CapturedField[], linksKnown: boolean): LifecycleItemV1['coverage'] {
-  return linksKnown && fields.every(entry => entry.coverage === 'observed' || entry.coverage === 'absent')
+  return linksKnown && fields.every(entry => ['observed', 'absent', 'not-applicable'].includes(entry.coverage))
     ? 'observed' : 'partial';
 }
 

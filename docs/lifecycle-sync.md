@@ -53,7 +53,8 @@ story_keys=4,5
 ```
 
 For Jira, replace that connection with the following values. The test helper
-expects the lab criteria field `customfield_10042`.
+expects the lab criteria field `customfield_10042`. A Jira read works without
+`--criteria-field`, but a write or `--recover` is refused without it.
 ```sh
 provider=jira-cloud
 provider_args=(--tenant sandbox --project LAB --criteria-field customfield_10042 --ids LAB-1,LAB-2,LAB-3,LAB-4,LAB-5,LAB-6)
@@ -134,8 +135,12 @@ sentence that loses or changes an obligation, a quantity, a prohibition or an
 identifier, and for every sentence that is removed, the terminal shows the
 current and the new text and asks you to type `accept 1`, `accept 2` and so on
 (`aceptar 1` for a Spanish capture). It asks for the batch digest last. Any other
-answer cancels the whole batch, and Ctrl+C or Ctrl+D stops the command. Nothing
-is written in either case. The booking change asks once per story, both to
+answer, including Ctrl+D or a closed input, cancels the whole batch: the command
+says so, reports `declined` and exits 2. Ctrl+C stops the command. Nothing is
+written in either case. At the manual Jira step the batch has already started:
+when input ends there, or on Ctrl+C, the issue is read back. The change stays
+`uncertain` and the batch stops, unless the saved edit is verified; then the batch
+goes on to its next operation. The booking change asks once per story, both to
 raise it to 60 minutes and to restore it. The `--plan-for` preview without
 `--apply` prints the same list on the error stream and leaves the plan on
 standard output unchanged. A pasted digest alone no longer approves such a batch.

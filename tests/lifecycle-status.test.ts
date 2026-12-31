@@ -80,7 +80,7 @@ test('a target that the capture does not hold stays visible and proves nothing',
   assert.deepEqual(report.unseen.map(entry => `${entry.relation}:${entry.target}`),
     ['depends-on:dep', 'parent:epic', 'child:sub', 'related:other']);
   assert.deepEqual(entry(report, 'story').progress, { closed: 0, total: 1, unknown: 1, removed: 0, atLeast: true });
-  const text = lifecycleInspectionText(inspectLifecycle(snapshot, undefined, undefined, undefined, 'status'), 'en');
+  const text = lifecycleInspectionText(inspectLifecycle(snapshot, undefined, undefined, undefined, 'status'), 'en', snapshot);
   assert.match(text, /Not in this capture: "epic"/);
   assert.match(text, /pull-request "Pull Request" "https:\/\/example.com\/pr\/1"/);
   assert.match(text, /do not verify implementation/);

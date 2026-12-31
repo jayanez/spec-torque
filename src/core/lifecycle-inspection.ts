@@ -30,7 +30,7 @@ export function inspectLifecycle(snapshot: SourceSnapshotV1, itemId?: string, pr
 const associationKeys = {
   matched: 'lifecycle.binding-matched',
   ambiguous: 'lifecycle.binding-ambiguous',
-  unknown: 'lifecycle.unknown',
+  unknown: 'lifecycle.binding-unknown',
   missing: 'lifecycle.binding-missing',
 } as const;
 const fileKeys = {
@@ -69,7 +69,13 @@ const fieldStateKeys = {
   unknown: 'lifecycle.unknown',
 } as const;
 
-export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle>, language: Language) {
+/** `capture` is the snapshot that the view comes from: the view of a selected item does not list the other items. */
+export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle>, language: Language,
+  capture: Pick<SourceSnapshotV1, 'items'>) {
+  // One state, two facts: the capture does not hold the item, or holds it without its content.
+  const captured = new Set(capture.items.map(item => item.id));
+  const association = (itemId: string, state: keyof typeof associationKeys) => t(language,
+    state === 'unknown' && !captured.has(itemId) ? 'lifecycle.binding-uncaptured' : associationKeys[state]);
   // A report lists the items itself, under the header of the capture.
   const lines = view.status
     ? [snapshotText({ ...view, items: [] }, language), lifecycleStatusText(view.status, language)]
@@ -79,7 +85,7 @@ export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle
     for (const entry of view.profile.bindings) {
       const label = entry.currentKey ? `${snapshotJson(entry.itemId)} · ${snapshotJson(entry.currentKey)}` : snapshotJson(entry.itemId);
       const file = entry.file ? ` · ${snapshotJson(entry.localPath)}: ${t(language, fileKeys[entry.file])}` : '';
-      lines.push(`- ${label} ${t(language, associationKeys[entry.state])}${file}`);
+      lines.push(`- ${label} ${association(entry.itemId, entry.state)}${file}`);
     }
     for (const field of view.profile.fields) {
       lines.push(t(language, 'lifecycle.field-authority', {
@@ -91,7 +97,7 @@ export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle
     for (const feature of view.profile.features ?? []) {
       const member = (itemId: string, state: keyof typeof associationKeys, shared?: true) => ({
         item: snapshotJson(itemId),
-        state: t(language, associationKeys[state]) + (shared ? ` · ${t(language, 'lifecycle.feature-shared')}` : ''),
+        state: association(itemId, state) + (shared ? ` · ${t(language, 'lifecycle.feature-shared')}` : ''),
       });
       lines.push(t(language, 'lifecycle.feature', member(feature.id, feature.state, feature.shared)));
       for (const entry of feature.items ?? []) {

@@ -55,7 +55,8 @@ story_keys=4,5
 ```
 
 Para Jira, sustituye la conexión por estos valores. El comando de preparación
-espera el campo de laboratorio `customfield_10042`.
+espera el campo de laboratorio `customfield_10042`. Una lectura de Jira funciona
+sin `--criteria-field`, pero una escritura o `--recover` se rechazan sin él.
 ```sh
 provider=jira-cloud
 provider_args=(--tenant sandbox --project LAB --criteria-field customfield_10042 --ids LAB-1,LAB-2,LAB-3,LAB-4,LAB-5,LAB-6)
@@ -138,8 +139,12 @@ seleccionada. Por cada frase que pierde o cambia una obligación, una cantidad,
 una prohibición o un identificador, y por cada frase que se quita, la terminal
 muestra el texto actual y el nuevo y pide escribir `aceptar 1`, `aceptar 2`, etc.
 (`accept 1` si la captura está en inglés). El digest del lote se pide al final.
-Cualquier otra respuesta cancela todo el lote, y Ctrl+C o Ctrl+D detiene el
-comando. En ambos casos no se escribe nada. El cambio de la reserva pregunta una
+Cualquier otra respuesta, también Ctrl+D o una entrada cerrada, cancela todo el
+lote: el comando lo dice, informa `declined` y sale con código 2. Ctrl+C detiene
+el comando. En ambos casos no se escribe nada. En el paso manual de Jira el lote
+ya ha empezado: si la entrada termina ahí, o con Ctrl+C, la incidencia se vuelve a
+leer. El cambio queda `uncertain` y el lote se detiene, salvo que la edición
+guardada se verifique; entonces el lote sigue con la operación siguiente. El cambio de la reserva pregunta una
 vez por historia, tanto al subirla a 60 minutos como al restaurarla. La vista
 previa de `--plan-for` sin `--apply` muestra la misma lista en la salida de error
 y no cambia el plan de la salida estándar. Pegar solo el digest ya no aprueba
