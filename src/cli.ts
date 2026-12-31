@@ -96,7 +96,8 @@ async function main() {
         : { ...request, provider: 'jira-cloud', criteriaField: criteriaField! },
       mapping, local, external, base, accountId, values['select-operation'], values.recover);
       console.log(snapshotJson(result ?? { outcome: 'declined' }, 2));
-      if (result && !result.complete) process.exitCode = 2;
+      // A batch that was cancelled, or that did not finish verified, is not an applied one.
+      if (!result?.complete) process.exitCode = 2;
       return;
     }
     if (accountId && base) {

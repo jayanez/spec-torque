@@ -10,7 +10,7 @@ import { connectLifecycleUpdates, type LifecycleReadRequest } from './lifecycle-
 import { resolveArtifactPath } from './workspace.js';
 import { localLifecycleUpdates } from './lifecycle-local-update.js';
 import { recoverSyncBatch } from './lifecycle-sync-recovery.js';
-import { confirmSyncBatch } from './lifecycle-sync-confirm.js';
+import { confirmSyncBatch, questioner } from './lifecycle-sync-confirm.js';
 import { executeSyncBatch } from './lifecycle-sync-execution.js';
 
 export async function runLifecycleProviderSync(request: LifecycleReadRequest, profile: SourceProfileV1,
@@ -80,13 +80,14 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
   }
 
   const rl = createInterface({ input: process.stdin, output: process.stderr });
+  const ask = questioner(rl, () => { process.stderr.write('\n'); });
   try {
     return await executeSyncBatch({
       journalDirectory: directory, plan, selection,
       confirm: async (reviewed, batch) => {
         const { operations: _operations, ...context } = reviewed;
         process.stderr.write(snapshotJson({ context, batch }, 2) + '\n');
-        return confirmSyncBatch(batch, external.language, text => { process.stderr.write(text); }, question => rl.question(question));
+        return confirmSyncBatch(batch, external.language, text => { process.stderr.write(text); }, ask);
       },
       readCurrentPlan: async () => {
         provider = await connectLifecycleUpdates(request);
@@ -118,7 +119,8 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         const target = plan.source.origin + '/browse/' + key;
         process.stderr.write('Compare the complete current field and revision with the approved original before saving. Cancel and re-plan on any mismatch.\n');
         process.stderr.write('Apply the approved value in Jira: ' + target + '\n');
-        await rl.question('Press Enter to reread the issue: ');
+        // The batch has started, so there is nothing to cancel: the change stays unconfirmed, as after Ctrl+C.
+        if (await ask('Press Enter to reread the issue: ') === undefined) throw new Error('Input ended before the manual step was confirmed.');
       },
       verify: (operation, acknowledged) => operation.target.destination === 'local' ? localUpdates.verify(operation) : provider.verify(operation, acknowledged),
     });

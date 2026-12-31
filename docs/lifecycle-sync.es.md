@@ -138,8 +138,11 @@ seleccionada. Por cada frase que pierde o cambia una obligación, una cantidad,
 una prohibición o un identificador, y por cada frase que se quita, la terminal
 muestra el texto actual y el nuevo y pide escribir `aceptar 1`, `aceptar 2`, etc.
 (`accept 1` si la captura está en inglés). El digest del lote se pide al final.
-Cualquier otra respuesta cancela todo el lote, y Ctrl+C o Ctrl+D detiene el
-comando. En ambos casos no se escribe nada. El cambio de la reserva pregunta una
+Cualquier otra respuesta, también Ctrl+D o una entrada cerrada, cancela todo el
+lote: el comando lo dice, informa `declined` y sale con código 2. Ctrl+C detiene
+el comando. En ambos casos no se escribe nada. En el paso manual de Jira el lote
+ya ha empezado, así que una entrada que termina ahí lo detiene y deja ese cambio
+sin confirmar, como Ctrl+C. El cambio de la reserva pregunta una
 vez por historia, tanto al subirla a 60 minutos como al restaurarla. La vista
 previa de `--plan-for` sin `--apply` muestra la misma lista en la salida de error
 y no cambia el plan de la salida estándar. Pegar solo el digest ya no aprueba

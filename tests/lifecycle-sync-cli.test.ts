@@ -15,45 +15,61 @@ const booking = {
     lost: ' NO', prohibition: 'El sistema NO DEBE cobrar', obligation: 'El sistema DEBE cobrar', accept: 'aceptar', cancelled: /Lote cancelado\. No se ha escrito nada\./ },
 } as const;
 
-async function lab(t: TestContext, ids: string, language: keyof typeof booking = 'en') {
+/** The connection of each provider: the arguments of the CLI and the field that holds the criteria. */
+const providers = {
+  'azure-devops': { args: ['--project', 'Lab', '--area', 'Lab'], field: criteria },
+  'jira-cloud': { args: ['--project', 'LAB', '--criteria-field', 'customfield_10042'], field: 'customfield_10042' },
+} as const;
+const questionsShown = /(?:whole batch|todo el lote|its digest|reread the issue): /g;
+
+async function lab(t: TestContext, ids: string, language: keyof typeof booking = 'en', provider: keyof typeof providers = 'azure-devops') {
   const { html, lost } = booking[language];
+  const { field } = providers[provider];
+  const adf = JSON.stringify({ type: 'doc', version: 1, content: [...html.matchAll(/<p>(.*?)<\/p>/g)]
+    .map(([, text]) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) });
+  const stored_ = provider === 'jira-cloud' ? adf : html;
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'spectorque-sync-')));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const state = join(directory, 'state.json');
-  await writeFile(state, JSON.stringify({ html, revision: 7, writes: 0 }));
+  await writeFile(state, JSON.stringify({ html: stored_, revision: 7, writes: 0 }));
   /** Runs the CLI and gives the next answer whenever a question is waiting. */
-  const cli = (args: string[], answer?: (shown: string, asked: number) => string | undefined) => new Promise<{ code: number | null; out: string; err: string }>((done, fail) => {
+  const cli = (args: string[], answer?: (shown: string, asked: number) => string | undefined, closed = false) => new Promise<{ code: number | null; out: string; err: string }>((done, fail) => {
     const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), '--import', pathToFileURL(resolve('tests/fixtures/lifecycle-sync-lab.mjs')).href,
-      resolve('src/cli.ts'), ...args, '--tenant', 'sandbox', '--project', 'Lab', '--area', 'Lab', '--ids', ids].slice(0, answer || args[0] === 'lifecycle-read' ? undefined : -8),
+      resolve('src/cli.ts'), ...args,
+      ...(answer || args[0] === 'lifecycle-read' ? ['--tenant', 'sandbox', ...providers[provider].args, '--ids', ids] : [])],
     { cwd: directory, timeout: 60_000, env: { ...process.env, HOME: directory, USERPROFILE: directory, LAB_STATE: state,
-      AZURE_DEVOPS_PAT: 'mock', SPECTORQUE_AZURE_ACCESS_TOKEN: '', NODE_TEST_CONTEXT: '' } });
+      AZURE_DEVOPS_PAT: 'mock', SPECTORQUE_AZURE_ACCESS_TOKEN: '', SPECTORQUE_JIRA_EMAIL: 'mock@example.com',
+      SPECTORQUE_JIRA_API_TOKEN: 'mock', NODE_TEST_CONTEXT: '' } });
+    if (closed) child.stdin.end();
     let [out, err, asked, seen] = ['', '', 0, 0];
     child.on('error', fail);
     child.stdout.on('data', chunk => { out += String(chunk); });
     child.stderr.on('data', chunk => {
       err += String(chunk);
-      if (!answer || !/(?:whole batch|todo el lote|its digest): /.test(err.slice(seen))) return;
+      if (!answer || !err.slice(seen).match(questionsShown)) return;
       seen = err.length;
       const reply = answer(err, asked++);
       // No reply closes standard input, as Ctrl+D does.
       if (reply === undefined) child.stdin.end();
+      // After Ctrl+C or Ctrl+D nothing else is typed. The pipe is closed because, unlike a terminal, it keeps the process alive.
+      else if (reply === '\u0003' || reply === '\u0004') child.stdin.end(reply);
       else child.stdin.write(reply + '\n');
     });
     child.on('close', code => done({ code, out, err }));
   });
   const read = async (file: string) => {
-    const result = await cli(['lifecycle-read', 'azure-devops', '--language', language]);
+    const result = await cli(['lifecycle-read', provider, '--language', language]);
     assert.equal(result.code, 0, result.err);
     await writeFile(join(directory, file), result.out);
     return result;
   };
   const capture = await read('base.json');
   const base = JSON.parse(capture.out);
-  const items = base.items.map((item: { fields: { id: string; evidence?: { original: string } }[] }) => ({ ...item, fields: item.fields.filter(field => field.id === criteria)
-    .map(field => ({ ...field, evidence: { ...field.evidence, original: html.replace('30', '60').replace(lost, '') } })) }));
+  const items = base.items.map((item: { fields: { id: string; evidence?: { original: string } }[] }) => ({ ...item, fields: item.fields.filter(entry => entry.id === field)
+    .map(entry => ({ ...entry, evidence: { ...entry.evidence, original: stored_.replace('30 min', '60 min').replace(lost, '') } })) }));
   await writeFile(join(directory, 'desired.json'), JSON.stringify({ ...base, mode: 'hybrid', items }));
   await writeFile(join(directory, 'profile.json'), JSON.stringify({ schemaVersion: '1.0', mode: 'hybrid', source: base.source, scope: base.scope,
-    fields: [{ itemKind: 'requirement', fieldId: criteria, role: 'criteria' }], bindings: base.items.map((item: { id: string }) => ({ itemId: item.id })) }));
+    fields: [{ itemKind: 'requirement', fieldId: field, role: 'criteria' }], bindings: base.items.map((item: { id: string }) => ({ itemId: item.id })) }));
   const reconcile = ['lifecycle-reconcile', 'desired.json', 'base.json', '--profile', 'profile.json', '--base-snapshot', 'base.json', '--plan-for', account];
   const stored = async () => JSON.parse(await readFile(state, 'utf8')) as { html: string; writes: number };
   return { cli, reconcile, read, directory, stored, writes: async () => (await stored()).writes };
@@ -77,15 +93,56 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-test('closed standard input writes nothing, at any question', async t => {
+const receipts = (directory: string) => readdir(join(directory, '.local', 'state', 'spectorque', 'lifecycle-receipts'));
+
+for (const language of ['en', 'es'] as const) {
+  test(language + ': closed standard input cancels at every question like any other answer', async t => {
+    const { cli, reconcile, writes, directory } = await lab(t, '4', language);
+    const { accept, cancelled } = booking[language];
+    const run = async (questions: number, last: string | undefined, closed = false) => {
+      const result = await cli([...reconcile, '--apply'], (_shown, asked) => asked < questions ? `${accept} ${asked + 1}` : last, closed);
+      assert.equal(result.code, 2, result.err);
+      assert.match(result.err, cancelled);
+      assert.deepEqual(JSON.parse(result.out), { outcome: 'declined' });
+      assert.equal(await writes(), 0);
+      assert.deepEqual(await receipts(directory), []);
+      return result;
+    };
+    // Closed before the first question, then each of the three (two changes and the digest) gets no more input, a typed
+    // refusal or Ctrl+D.
+    await run(0, undefined, true);
+    for (const questions of [0, 1, 2]) {
+      for (const last of [undefined, 'no', '\u0004']) {
+        const { err } = await run(questions, last);
+        assert.equal(err.match(questionsShown)?.length, questions + 1, err);
+      }
+    }
+  });
+}
+
+test('Ctrl+C at a question still aborts the command', async t => {
   const { cli, reconcile, writes, directory } = await lab(t, '4');
-  for (const questions of [0, 1, 2]) {
-    const closed = await cli([...reconcile, '--apply'], (_shown, asked) => asked < questions ? `accept ${asked + 1}` : undefined);
-    // It was asked that far, and no batch is reported. The exit code is 0 today, so it is not asserted.
-    assert.equal(closed.err.match(/(?:whole batch|its digest): /g)?.length, questions + 1, closed.err);
-    assert.equal(closed.out, '');
+  for (const questions of [0, 2]) {
+    const result = await cli([...reconcile, '--apply'], (_shown, asked) => asked < questions ? `accept ${asked + 1}` : '\u0003');
+    assert.deepEqual([result.code, result.out], [1, ''], result.err);
+    assert.match(result.err, /Aborted with Ctrl\+C/);
+    assert.doesNotMatch(result.err, /Batch cancelled/);
     assert.equal(await writes(), 0);
-    assert.deepEqual(await readdir(join(directory, '.local', 'state', 'spectorque', 'lifecycle-receipts')), []);
+    assert.deepEqual(await receipts(directory), []);
+  }
+});
+
+// The batch has started by then, so its receipt stays and the field is read back, as after Ctrl+C.
+test('closed standard input at the manual Jira step is an interruption, not a success', async t => {
+  for (const last of [undefined, '\u0004', '\u0003']) {
+    const { cli, reconcile, directory } = await lab(t, '4', 'en', 'jira-cloud');
+    const result = await cli([...reconcile, '--apply'], (shown, asked) => asked < 2 ? `accept ${asked + 1}` : asked === 2 ? lastDigest(shown) : last);
+    assert.match(result.err, /Press Enter to reread the issue: /);
+    assert.equal(result.code, 2, result.err);
+    const report = JSON.parse(result.out) as { complete: boolean; operations: { outcome: string }[] };
+    assert.deepEqual([report.complete, report.operations.map(entry => entry.outcome)], [false, ['uncertain']]);
+    // One receipt and no leftover recovery lock.
+    assert.match((await receipts(directory)).join(), /^[0-9a-f]{64}\.jsonl$/);
   }
 });
 
