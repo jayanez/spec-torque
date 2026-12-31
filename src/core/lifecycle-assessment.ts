@@ -27,6 +27,12 @@ export interface UnreadText {
     | 'type-not-mapped' | 'outside-scope' | 'not-received' | 'limit';
   itemIds: string[]; fieldId?: string; path?: string; count?: number; type?: { name: string; id?: string };
 }
+export interface IneligibleCard {
+  itemId: string; reason: NonNullable<ReturnType<typeof ineligibleCard>>;
+  /** Only on a card outside the feature, neither a member nor the chosen plan: the IDs that it defines and that the
+   *  feature cites without defining them. */
+  defines?: string[];
+}
 export interface LifecycleAssessment {
   featureId: string;
   /** The analyzer's result without what unread text could change. Its `id` is the hash of `identity`. */
@@ -34,8 +40,8 @@ export interface LifecycleAssessment {
   identity: AssessmentIdentity;
   missing: ('spec' | 'plan' | 'tasks')[];
   unread: UnreadText[];
-  /** Members and the chosen plan item that were read and cannot be part of a feature. They are no part of the assessment. */
-  ineligible: { itemId: string; reason: NonNullable<ReturnType<typeof ineligibleCard>> }[];
+  /** Cards that were read and cannot be part of a feature: they are no part of the assessment. */
+  ineligible: IneligibleCard[];
   /** Findings that unread text could contradict: code and number. */
   withheld: Record<string, number>;
   documents: ProjectedDocument[];
@@ -48,6 +54,7 @@ export interface AssessmentIdentity {
   members: [id: string, kind: string | null, fields: FieldIdentity[]][];
   plan: { from: 'item'; itemId: string; fields: FieldIdentity[] } | { from: 'repository'; path: string; hash: string | null } | null;
   unread: UnreadText[];
+  ineligible: IneligibleCard[];
   outsideUnread: boolean;
   content: string;
 }
@@ -165,7 +172,8 @@ function unreadFields(document: ProjectedDocument, role: Role): UnreadText[] {
 }
 
 async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV1, feature: FeatureChoice,
-  projected: ReadonlyMap<string, ProjectedDocument>, specDefinitions: ReturnType<typeof definitionsIn>): Promise<() => Promise<LifecycleAssessment>> {
+  projected: ReadonlyMap<string, ProjectedDocument>, specDefinitions: ReturnType<typeof definitionsIn>,
+  cardDefinitions: ReadonlyMap<string, readonly string[]>): Promise<() => Promise<LifecycleAssessment>> {
   // A card whose kind was not received is no item that was seen: its placeholder kind gives it no role.
   const cards = new Set(snapshot.items.filter(item => undisclosedCard(snapshot.source.provider, item)).map(item => item.id));
   // Decided here, so that no caller can skip it: a card that was read and cannot be part of a feature, however it was chosen.
@@ -301,10 +309,23 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
       ...raw, ...totals(raw, practices), findings,
       traceability: specUnread ? raw.traceability.filter(entry => entry.resolved) : raw.traceability,
     };
+    // The cards that were chosen, and those outside that define an ID that the feature cites and does not define.
+    const cited = new Set(raw.findings.flatMap(({ code, params }) =>
+      code === 'I2.3.undefined-reference' || code === 'I2.3.defined-outside-scope' ? [String(params!.id).toUpperCase()] : []));
+    const isChosen = (itemId: string) => members.includes(itemId) || itemId === chosen;
+    const defines = new Map<string, string[]>();
+    for (const id of [...cited].sort(byCodePoint)) for (const itemId of cardDefinitions.get(id) ?? []) {
+      if (isChosen(itemId)) continue;
+      const ids = defines.get(itemId);
+      if (ids) ids.push(id); else defines.set(itemId, [id]);
+    }
+    const ineligible: IneligibleCard[] = [...excluded].filter(([itemId]) => isChosen(itemId) || defines.has(itemId))
+      .sort(([a], [b]) => byCodePoint(a, b))
+      .map(([itemId, reason]) => ({ itemId, reason, ...defines.has(itemId) && { defines: defines.get(itemId) } }));
     const identity: AssessmentIdentity = {
       projection: PROJECTION_VERSION, engine: ENGINE_VERSION, rubric: RUBRIC_VERSION,
       source: { provider: snapshot.source.provider, origin: snapshot.source.origin, projectId: snapshot.source.projectId },
-      scope: snapshot.scope, feature: featureId, members: identities, plan, unread, outsideUnread, content: raw.id,
+      scope: snapshot.scope, feature: featureId, members: identities, plan, unread, ineligible, outsideUnread, content: raw.id,
     };
     return {
       featureId,
@@ -312,8 +333,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
       identity,
       missing: REQUIRED.filter(role => !parts.some(part => part.role === role) && !unreadRoles.has(role)),
       unread,
-      ineligible: [...new Set([...members, ...chosen === undefined ? [] : [chosen]])].sort(byCodePoint)
-        .flatMap(itemId => { const reason = excluded.get(itemId); return reason ? [{ itemId, reason }] : []; }),
+      ineligible,
       withheld,
       documents: parts.flatMap(part => part.document ? [part.document] : []),
       ...repositoryPlan && { repositoryPlan },
@@ -331,11 +351,24 @@ export async function assessLifecycle(snapshot: SourceSnapshotV1, profile: Sourc
   // An item that cannot be part of a feature defines no ID for the others.
   const specIds = new Set(snapshot.items.filter(item => roleOfKind[item.kind] === 'spec' &&
     !ineligibleCard(snapshot.source.provider, item)).map(item => item.id));
-  const specDefinitions = definitionsIn([...projected.values()].filter(document => specIds.has(document.itemId))
-    .sort((a, b) => byCodePoint(a.path, b.path))
+  const definitions = (documents: ProjectedDocument[]) => definitionsIn(documents.sort((a, b) => byCodePoint(a.path, b.path))
     .map(({ path, content }) => ({ path, content, role: 'spec', framework: 'generic', featureId: sourcePath(snapshot.source), archived: false })));
+  const specDefinitions = definitions([...projected.values()].filter(document => specIds.has(document.itemId)));
+  // Which excluded cards define each ID. A card is read with the mappings of its kind and of a requirement: the GitHub
+  // reader records an archived Issue as a task, and what it defines is still what a person would look for.
+  const cardDefinitions = new Map<string, string[]>();
+  for (const item of snapshot.items) {
+    if (!ineligibleCard(snapshot.source.provider, item)) continue;
+    const asRequirement = projectLifecycle({ ...snapshot, items: [{ ...item, kind: 'requirement' }] }, profile);
+    const ids = new Set([projected.get(item.id)!, ...asRequirement]
+      .flatMap(document => definitions([document]).map(definition => definition.id.toUpperCase())));
+    for (const id of ids) {
+      const cards = cardDefinitions.get(id);
+      if (cards) cards.push(item.id); else cardDefinitions.set(id, [item.id]);
+    }
+  }
   const runs = [];
-  for (const feature of features) runs.push(await assessFeature(snapshot, profile, feature, projected, specDefinitions));
+  for (const feature of features) runs.push(await assessFeature(snapshot, profile, feature, projected, specDefinitions, cardDefinitions));
   const results = [];
   for (const run of runs) results.push(await run());
   return results;
