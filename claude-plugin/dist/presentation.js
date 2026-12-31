@@ -1,6 +1,16 @@
 // src/locales/en.json
 var en_default = {
   lifecycle: {
+    meaning: {
+      heading_one: "This batch removes or changes an obligation, quantity, prohibition, identifier or whole sentence in {{count}} place. Nothing has been written.",
+      heading_other: "This batch removes or changes obligations, quantities, prohibitions, identifiers or whole sentences in {{count}} places. Nothing has been written.",
+      removed: "This sentence is no longer in the field.",
+      reordered: "The same words are in a different order.",
+      unread: "SpecTorque could not compare this field. Compare its complete values in the plan.",
+      accept: "accept {{number}}",
+      prompt: 'To accept this change, type "{{word}}". Anything else cancels the whole batch:',
+      cancelled: "Batch cancelled. Nothing was written."
+    },
     connection: {
       sources: "Sources",
       changeSource: "Change source\u2026",
@@ -122,8 +132,8 @@ var en_default = {
         draft: "Paste a draft and review it before it is a file.",
         snapshot: "Inspect a capture that was exported earlier, offline.",
         "public-github": "Read the Markdown of a public repository. No token.",
-        "azure-devops": "Read user stories and tasks from one area, with their acceptance criteria.",
-        "jira-cloud": "Read stories and tasks from one project, with their acceptance criteria.",
+        "azure-devops": "Read user stories and tasks from one area, with their descriptions and acceptance criteria.",
+        "jira-cloud": "Read stories and tasks from one project, with their descriptions and acceptance criteria.",
         "github-projects": "Read the cards and issues of one of your personal Projects.",
         examples: "Try the Workbench with sample specs."
       },
@@ -157,6 +167,15 @@ var en_default = {
     "field-empty": "no supported prose",
     "review-no-fields": "No requirement or acceptance criteria fields are mapped for this item type.",
     "review-no-findings": "The checks found no wording issues in the reviewed text.",
+    "not-evaluated": {
+      line: "Not evaluated by this review: {{list}}",
+      quotes_one: "{{count}} quote",
+      quotes_other: "{{count}} quotes",
+      "code-blocks_one": "{{count}} code block",
+      "code-blocks_other": "{{count}} code blocks",
+      headings_one: "{{count}} heading",
+      headings_other: "{{count}} headings"
+    },
     "review-usage": "--review-fields requires an exact --item and a --profile file.",
     "profile-invalid": "The file is not a valid Lifecycle source profile.",
     "profile-scope-mismatch": "The Lifecycle observations must share provider, origin, project, mode and scope. Compared snapshots also need the same language and observation type.",
@@ -177,6 +196,7 @@ var en_default = {
     "external-only": "External-only snapshot",
     hybrid: "Hybrid snapshot",
     dependency: "  Dependency {{id}}",
+    "dependencies-unread": "Its dependencies were not read.",
     heading: "Inspect a Lifecycle snapshot",
     localImport: "The selected file is read in this browser session.",
     file: "Snapshot file",
@@ -194,6 +214,7 @@ var en_default = {
     unknown: "unknown",
     unsupported: "unsupported",
     "snapshot-too-large": "The snapshot exceeds 1 MB.",
+    "capture-too-large": "The selected items exceed the 1 MB limit of a capture. Pass fewer --ids.",
     "snapshot-invalid": "The file is not a valid Lifecycle snapshot.",
     "snapshot-unreadable": "Could not read the snapshot as a regular file.",
     "item-unknown": "The selected item is outside the snapshot scope.",
@@ -409,6 +430,8 @@ var en_default = {
         folder: "Open folder:",
         new: "Answer a few questions and get a first draft.",
         import: "Review Markdown files from this computer.",
+        providerName: "Connect a provider",
+        provider: "Read work items from Azure Boards, Jira Cloud or GitHub Projects.",
         example: "See a finished review before you use your own documents."
       },
       overview: "Assessment overview",
@@ -529,7 +552,7 @@ var en_default = {
       opencodeSurface: "Tools + terminal panel",
       opencodeThen: "Add the entry to plugins in ~/.config/opencode/cli.json, restart OpenCode, then /spectorque",
       piSurface: "Commands + widgets",
-      piThen: "Or install pi-spectorque from ThinkRail\u2019s extensions; then /spectorque",
+      piThen: 'Then /spectorque. In ThinkRail, first add "npm:pi-spectorque" to packages in the project\u2019s .pi/settings.json and trust the project',
       vscodeSurface: "Extension + workbench panel",
       vscodeThen: "Run SpecTorque: Open Specification Workbench",
       mcpTitle: "MCP server",
@@ -1222,6 +1245,16 @@ var en_default = {
 // src/locales/es.json
 var es_default = {
   lifecycle: {
+    meaning: {
+      heading_one: "Este lote quita o cambia una obligaci\xF3n, cantidad, prohibici\xF3n, identificador o frase entera en {{count}} lugar. No se ha escrito nada.",
+      heading_other: "Este lote quita o cambia obligaciones, cantidades, prohibiciones, identificadores o frases enteras en {{count}} lugares. No se ha escrito nada.",
+      removed: "Esta frase ya no est\xE1 en el campo.",
+      reordered: "Las mismas palabras est\xE1n en otro orden.",
+      unread: "SpecTorque no pudo comparar este campo. Compara sus valores completos en el plan.",
+      accept: "aceptar {{number}}",
+      prompt: 'Para aceptar este cambio, escribe "{{word}}". Cualquier otra respuesta cancela todo el lote:',
+      cancelled: "Lote cancelado. No se ha escrito nada."
+    },
     connection: {
       sources: "Fuentes",
       changeSource: "Cambiar fuente\u2026",
@@ -1343,8 +1376,8 @@ var es_default = {
         draft: "Pega un borrador y rev\xEDsalo antes de que sea un archivo.",
         snapshot: "Inspecciona sin conexi\xF3n una captura exportada antes.",
         "public-github": "Lee el Markdown de un repositorio p\xFAblico. Sin token.",
-        "azure-devops": "Lee historias y tareas de un \xE1rea, con sus criterios de aceptaci\xF3n.",
-        "jira-cloud": "Lee historias y tareas de un proyecto, con sus criterios de aceptaci\xF3n.",
+        "azure-devops": "Lee historias y tareas de un \xE1rea, con sus descripciones y criterios de aceptaci\xF3n.",
+        "jira-cloud": "Lee historias y tareas de un proyecto, con sus descripciones y criterios de aceptaci\xF3n.",
         "github-projects": "Lee las tarjetas e issues de uno de tus Projects personales.",
         examples: "Prueba el Workbench con specs de ejemplo."
       },
@@ -1378,6 +1411,15 @@ var es_default = {
     "field-empty": "sin texto analizable",
     "review-no-fields": "Este tipo de elemento no tiene campos asociados a requisitos o criterios de aceptaci\xF3n.",
     "review-no-findings": "Las comprobaciones no detectaron problemas de redacci\xF3n en el texto revisado.",
+    "not-evaluated": {
+      line: "Sin evaluar en esta revisi\xF3n: {{list}}",
+      quotes_one: "{{count}} cita",
+      quotes_other: "{{count}} citas",
+      "code-blocks_one": "{{count}} bloque de c\xF3digo",
+      "code-blocks_other": "{{count}} bloques de c\xF3digo",
+      headings_one: "{{count}} encabezado",
+      headings_other: "{{count}} encabezados"
+    },
     "review-usage": "--review-fields requiere un --item exacto y un archivo --profile.",
     "profile-invalid": "El archivo no es un perfil de fuente v\xE1lido para Lifecycle.",
     "profile-scope-mismatch": "Las observaciones de Lifecycle deben compartir proveedor, origen, proyecto, modo y \xE1mbito. Para comparar snapshots tambi\xE9n deben coincidir el idioma y el tipo de observaci\xF3n.",
@@ -1398,6 +1440,7 @@ var es_default = {
     "external-only": "Snapshot externo",
     hybrid: "Snapshot h\xEDbrido",
     dependency: "  Dependencia {{id}}",
+    "dependencies-unread": "Sus dependencias no se han le\xEDdo.",
     heading: "Inspeccionar un snapshot de Lifecycle",
     localImport: "El archivo seleccionado se lee en esta sesi\xF3n del navegador.",
     file: "Archivo de snapshot",
@@ -1415,6 +1458,7 @@ var es_default = {
     unknown: "desconocida",
     unsupported: "no compatible",
     "snapshot-too-large": "El snapshot supera 1 MB.",
+    "capture-too-large": "Los elementos seleccionados superan el l\xEDmite de 1 MB de una captura. Indica menos --ids.",
     "snapshot-invalid": "El archivo no es un snapshot de Lifecycle v\xE1lido.",
     "snapshot-unreadable": "No se pudo leer el snapshot como archivo regular.",
     "item-unknown": "El elemento seleccionado queda fuera del \xE1mbito del snapshot.",
@@ -1630,6 +1674,8 @@ var es_default = {
         folder: "Carpeta abierta:",
         new: "Responde a unas preguntas y obt\xE9n un primer borrador.",
         import: "Revisa archivos Markdown de este ordenador.",
+        providerName: "Conectar un proveedor",
+        provider: "Lee elementos de trabajo de Azure Boards, Jira Cloud o GitHub Projects.",
         example: "Mira una revisi\xF3n terminada antes de usar tus documentos."
       },
       overview: "Resumen de la evaluaci\xF3n",
@@ -1750,7 +1796,7 @@ var es_default = {
       opencodeSurface: "Herramientas + panel de terminal",
       opencodeThen: "A\xF1ade la entrada a plugins en ~/.config/opencode/cli.json, reinicia OpenCode y luego /spectorque",
       piSurface: "Comandos + widgets",
-      piThen: "O instala pi-spectorque desde las extensiones de ThinkRail; luego /spectorque",
+      piThen: 'Luego /spectorque. En ThinkRail, a\xF1ade antes "npm:pi-spectorque" a packages en el .pi/settings.json del proyecto y conf\xEDa en el proyecto',
       vscodeSurface: "Extensi\xF3n + banco de trabajo",
       vscodeThen: "Ejecuta SpecTorque: Open Specification Workbench",
       mcpTitle: "Servidor MCP",
