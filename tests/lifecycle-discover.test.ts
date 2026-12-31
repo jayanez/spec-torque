@@ -702,7 +702,7 @@ test('a Jira token without access to the history reads the item without that pro
     for (let time = 0; time < 2; time++) {
       const { status, value } = await run('read', { connectionId, scope: jiraScope });
       assert.equal(status, 200, name + JSON.stringify(value));
-      const criteria = value.snapshot.items[0].fields[2];
+      const criteria = value.snapshot.items[0].fields[3];
       assert.equal(criteria.coverage, 'observed', name);
       assert.deepEqual(criteria.evidence.historyIds, historyIds, name);
     }

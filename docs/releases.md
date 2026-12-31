@@ -1,6 +1,6 @@
 # Releases and installation
 
-SpecTorque 0.6.0 is the current **stable** release. npm dist-tag `latest` points to 0.6.0; the GitHub release, the VS Code Marketplace listing and the Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.5.5](https://github.com/jayanez/spec-torque/releases/tag/v0.5.5), [0.5.4](https://github.com/jayanez/spec-torque/releases/tag/v0.5.4), [0.5.3](https://github.com/jayanez/spec-torque/releases/tag/v0.5.3), [0.5.2](https://github.com/jayanez/spec-torque/releases/tag/v0.5.2), [0.5.1](https://github.com/jayanez/spec-torque/releases/tag/v0.5.1), [0.5.0](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0), [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
+SpecTorque 0.6.1 is the current **stable** release. npm dist-tag `latest` points to 0.6.1; the GitHub release, the VS Code Marketplace listing and the Open VSX listing are not marked as prereleases. Earlier versions remain available: [0.6.0](https://github.com/jayanez/spec-torque/releases/tag/v0.6.0), [0.5.5](https://github.com/jayanez/spec-torque/releases/tag/v0.5.5), [0.5.4](https://github.com/jayanez/spec-torque/releases/tag/v0.5.4), [0.5.3](https://github.com/jayanez/spec-torque/releases/tag/v0.5.3), [0.5.2](https://github.com/jayanez/spec-torque/releases/tag/v0.5.2), [0.5.1](https://github.com/jayanez/spec-torque/releases/tag/v0.5.1), [0.5.0](https://github.com/jayanez/spec-torque/releases/tag/v0.5.0), [0.4.0](https://github.com/jayanez/spec-torque/releases/tag/v0.4.0), [0.3.2](https://github.com/jayanez/spec-torque/releases/tag/v0.3.2), [0.3.1](https://github.com/jayanez/spec-torque/releases/tag/v0.3.1), [0.3.0 marketplace prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.3.0), [0.2.0 pilot prerelease](https://github.com/jayanez/spec-torque/releases/tag/v0.2.0) and [0.1.0 executable preview](https://github.com/jayanez/spec-torque/releases/tag/v0.1.0). Check the release's qualification record for supported host versions, operating systems and architectures.
 
 ## Install from the marketplaces
 
@@ -11,7 +11,7 @@ SpecTorque 0.6.0 is the current **stable** release. npm dist-tag `latest` points
 | Codex (CLI and Desktop) | `spectorque-codex` through `.agents/plugins/marketplace.json` | `codex plugin marketplace add jayanez/spec-torque`, then `codex plugin add spectorque@spectorque` and [bind a worktree](../integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` |
 | OpenCode | `opencode-spectorque` | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` |
 | Pi | `pi-spectorque` | `pi install npm:pi-spectorque` |
-| ThinkRail | `pi-spectorque` | Install by npm package name in ThinkRail. See the [ThinkRail guide](integrations.md#thinkrail). |
+| ThinkRail | `pi-spectorque` | Declare `npm:pi-spectorque` in the project's `.pi/settings.json` for `/spectorque`, or install it by name for `/spectorque-review`. See the [ThinkRail guide](integrations.md#thinkrail). |
 | VS Code | `jayanez.spectorque` | Marketplace, *Install*; or `code --install-extension jayanez.spectorque` |
 | Cursor, Windsurf, VSCodium | `jayanez.spectorque` on Open VSX, or `spectorque-<version>.vsix` from the GitHub release | The editor's extension view, or *Install from VSIX…* (installable, not yet qualified) |
 
@@ -19,7 +19,7 @@ The Claude Code and Codex catalogs pin their npm package versions. Update those 
 
 ### Install an exact npm version
 
-For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. `npx -y spectorque@0.6.0 mcp` selects 0.6.0 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
+For CI, pilot retests, or bug reports, replace `@latest` in the CLI commands with `@<version>`, or append `@<version>` to the OpenCode or Pi package name. `npx -y spectorque@0.6.1 mcp` selects 0.6.1 even after `latest` moves. To reproduce a pilot run, use the recorded version and verify the corresponding artifact digest.
 
 ## Install from release assets
 

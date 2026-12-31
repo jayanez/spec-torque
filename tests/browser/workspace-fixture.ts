@@ -14,7 +14,7 @@ export const test = base.extend<{ workspace: { root: string; url: string }; prov
     try {
       const cli = process.env.SPECTORQUE_INSTALLED_CLI;
       if (cli) {
-        const child = spawn(process.execPath, [cli, 'serve', '--root', root, '--port', '0'], { cwd: root });
+        const child = spawn(process.execPath, [cli, 'serve', '--root', root, '--port', '0', ...(providerConnections ? [] : ['--embedded'])], { cwd: root });
         const closed = once(child, 'close');
         const output = createInterface({ input: child.stdout });
         let stderr = '';

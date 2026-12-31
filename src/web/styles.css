@@ -226,7 +226,7 @@
 .connect-review dd, .provenance dd { margin: 0; font-size: .88rem; font-weight: 600; overflow-wrap: anywhere }
 .connect-status { min-block-size: 1.3rem; margin: 0; font-size: .82rem; color: var(--muted) }
 .provider-connection .refusal { margin: 0 0 1rem }
-@media (max-width: 640px) { .sources-detail-heading { flex-wrap: wrap } .sources-detail-heading .pill { margin-inline-start: 3.25rem } }
+@media (max-width: 640px) { .sources-detail-heading { flex-wrap: wrap } .sources-detail-heading .pill { margin-inline-start: 0 } }
 @media (max-width: 860px) { .connect-credential { grid-template-columns: minmax(0, 1fr) } }
 
 /* Capture evidence: provenance first, then the items a person can open. */

@@ -828,6 +828,78 @@ test('a selection that did not arrive whole says how many are missing', async ({
   expect(await explained(page, gap)).toContain('Comprueba sus IDs y tus permisos.');
 });
 
+for (const [language, text] of [['en', 'Its dependencies were not read.'], ['es', 'Sus dependencias no se han leído.']] as const) {
+  test(`${language} an Issue says that its dependencies were not read, and one without them does not`, async ({ page, workspace: { url } }) => {
+    const snapshot = manyCards(5);
+    // Requirement 5 also has a body that is too long to be captured.
+    for (const item of snapshot.items) if (item.id === 'card-2' || item.id === 'card-5') item.fields.push({ id: 'dependencies', coverage: 'unknown' });
+    await lifecycle(page, 'github-projects', ({ path }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } } : undefined, language);
+    await openProvider(page, url, 'github-projects', language);
+    await readGitHub(page, language);
+    const item = page.locator('.capture-item');
+    const line = item.getByText(text, { exact: true });
+    for (const [number, shown] of [[1, 0], [2, 1], [5, 1]] as const) {
+      await showList(page);
+      await captured(page).filter({ hasText: `Requirement ${number}#` }).click();
+      await expect(item.getByRole('heading', { level: 2, name: `Requirement ${number}` })).toBeVisible();
+      await expect(line).toHaveCount(shown);
+      // Said in words, and not listed again as a field with a technical name.
+      await expect(item.locator('.capture-fields li').filter({ hasText: 'dependencies' })).toHaveCount(0);
+      await expect(item.locator('.item-note')).toHaveCount(1 + shown);
+      if (!shown) continue;
+      await expect(line).toBeVisible();
+      const [first, own] = await Promise.all([item.locator('.item-note').first().boundingBox(), line.boundingBox()]);
+      expect(Math.abs(first!.x - own!.x)).toBeLessThan(1);
+    }
+    await noOverflow(page);
+  });
+}
+
+const descriptionWords = {
+  en: { name: 'Description', empty: '1 without a description', missing: '1 with content not read', itemEmpty: 'At the source, the description is empty.', itemMissing: 'Not read: Description.', read: 'Read' },
+  es: { name: 'Descripción', empty: '1 sin descripción', missing: '1 con contenido no leído', itemEmpty: 'En el origen, la descripción está vacía.', itemMissing: 'Sin leer: Descripción.', read: 'Leído' },
+} as const;
+for (const language of ['en', 'es'] as const) for (const provider of ['azure-devops', 'jira-cloud'] as const) {
+  test(`${language} ${provider} shows the description of an item, and tells an empty one from one that did not arrive`, async ({ page, workspace: { url } }) => {
+    const w = descriptionWords[language];
+    const base = await snapshotOf(provider, language);
+    const seen = (id: string, format: 'text' | 'html' | 'adf-json', original: string) =>
+      ({ id, coverage: 'observed' as const, evidence: { format, original, firstLine: 1, revision: { kind: 'provider' as const, value: '1' } } });
+    const written = 'The guest keeps the room.';
+    const body = provider === 'azure-devops' ? seen('body', 'html', `<p>${written}</p>`)
+      : seen('body', 'adf-json', JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: written }] }] }));
+    const item = (number: number, field: SourceSnapshotV1['items'][number]['fields'][number]): SourceSnapshotV1['items'][number] => ({ id: String(number), key: provider === 'azure-devops' ? String(number) : 'LAB-' + number,
+      kind: 'task', coverage: field.coverage === 'unknown' ? 'partial' : 'observed', dependencies: [], fields: [seen('title', 'text', 'Item ' + number), field] });
+    const snapshot: SourceSnapshotV1 = { ...base, coverage: 'partial', items: [item(1, body), item(2, { id: 'body', coverage: 'absent' }), item(3, { id: 'body', coverage: 'unknown' })] };
+    await lifecycle(page, provider, ({ path }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } } : undefined, language);
+    await openProvider(page, url, provider, language);
+    await authenticate(page, provider, language);
+    if (provider === 'azure-devops') await pick(page, words[language].project, 'Lab');
+    await page.getByRole('checkbox').first().check();
+    await page.getByRole('button', { name: words[language].read }).click();
+    await showSummary(page);
+    await expect(page.getByRole('button', { name: w.empty })).toBeVisible();
+    await expect(page.getByRole('button', { name: w.missing })).toBeVisible();
+    const detail = page.locator('.capture-item');
+    const open = async (number: number) => {
+      await showList(page);
+      await captured(page).filter({ hasText: 'Item ' + number }).click();
+      await expect(detail.getByRole('heading', { level: 2, name: 'Item ' + number })).toBeVisible();
+    };
+    await open(1);
+    const row = detail.locator('.capture-fields li').filter({ hasText: w.name });
+    await expect(row.locator('blockquote')).toHaveText(written);
+    await expect(row.locator('.coverage')).toHaveText(w.read);
+    await expect(detail.locator('.item-note')).toHaveCount(0);
+    await open(2);
+    await expect(detail.locator('.item-note')).toHaveText(w.itemEmpty);
+    await open(3);
+    await expect(detail.locator('.item-note')).toContainText(w.itemMissing);
+    await expect(detail.getByText(w.itemEmpty)).toHaveCount(0);
+    await noOverflow(page);
+  });
+}
+
 async function openMany(page: Page, url: string, count: number) {
   const snapshot = manyCards(count);
   const result = await lifecycle(page, 'github-projects', ({ path }, reads) => path === 'read'

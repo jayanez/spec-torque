@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { fittingItems, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, snapshotJson, sourceIdentifier, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { DEPENDENCIES_FIELD, fittingItems, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, snapshotJson, sourceIdentifier, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
@@ -26,6 +26,8 @@ const issue = z.object({
   title: z.string(), body: z.string(), state: z.string(), updatedAt: z.iso.datetime(),
   parent: z.object({ id: sourceIdentifier }).nullable(),
   subIssues: z.object({ totalCount: z.number().int().nonnegative() }),
+  /** Open and closed blockers. The links are not read, so a missing count is unknown and never zero. */
+  issueDependenciesSummary: z.object({ totalBlockedBy: z.number().int().nonnegative().nullish() }).nullish(),
 });
 const draft = z.object({ body: z.string(), updatedAt: z.iso.datetime() });
 const card = z.object({
@@ -59,7 +61,7 @@ const projectQuery = (openOnly: boolean) => `query($owner:String!,$number:Int!,$
       fieldValues(first:${pageSize}){ ${fieldSelection} }
       content {
         __typename
-        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } }
+        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }
         ... on DraftIssue { id title body updatedAt }
         ... on PullRequest { id title }
       }
@@ -137,6 +139,7 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
     observation('title', row.content.title, contentRevision));
   if (isIssue || isDraft) fields.push(observation('body', written?.body, contentRevision, 'markdown'));
   if (isIssue) fields.push(observation('state', content?.state, contentRevision));
+  if (content && content.issueDependenciesSummary?.totalBlockedBy !== 0) fields.push({ id: DEPENDENCIES_FIELD, coverage: 'unknown' });
   let partial = !row.fieldValues || (isIssue && !content) || Boolean(content?.subIssues.totalCount);
   let page = row.fieldValues;
   const seen = new Set<string>();

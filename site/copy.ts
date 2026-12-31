@@ -145,7 +145,7 @@ const en = {
   gallery: {
     label: 'In your tools',
     title: 'The same review, wherever you work.',
-    intro: 'Analyze, plan and hand off in the workbench, or review without leaving your coding agent. The screenshots show version 0.6.0.',
+    intro: 'Analyze, plan and hand off in the workbench, or review without leaving your coding agent.',
     open: 'Open full size',
     items: [
       { tab: 'Analyze', caption: 'Workbench · Analyze', description: 'Score a feature against EPIC and open each finding at its source line.', alt: 'SpecTorque workbench showing a booking specification, its EPIC score and findings with source lines.' },
@@ -460,7 +460,7 @@ const es: typeof en = {
   gallery: {
     label: 'En tus herramientas',
     title: 'La misma revisión, allí donde trabajes.',
-    intro: 'Analiza, planifica y entrega desde el banco de trabajo, o revisa sin salir de tu agente de programación. Las capturas muestran la versión 0.6.0.',
+    intro: 'Analiza, planifica y entrega desde el banco de trabajo, o revisa sin salir de tu agente de programación.',
     open: 'Abrir a tamaño completo',
     items: [
       { tab: 'Análisis', caption: 'Banco de trabajo · Análisis', description: 'Puntúa una feature con EPIC y abre cada hallazgo en su línea de origen.', alt: 'Banco de trabajo de SpecTorque con una especificación de reservas, su puntuación EPIC y los hallazgos con sus líneas. Interfaz en inglés.' },
@@ -738,19 +738,20 @@ export const hostGroups: HostGroup[] = [
 ];
 
 /** Gallery screenshots, in the order of the gallery items: the file under docs/assets (the build copies it),
- * its pixel size and the product logo in site/logos shown on its tab. */
+ * its pixel size, the product logo in site/logos shown on its tab and the product version it shows
+ * (as in the table of docs/assets/README.md; a recaptured image takes its new version). */
 export const galleryShots = [
-  { image: 'workbench/analyze.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
-  { image: 'workbench/planning.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
-  { image: 'workbench/sources.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
-  { image: 'workbench/build.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
-  { image: 'workbench/connect.jpg', width: 2040, height: 1395, logo: 'spectorque.svg' },
-  { image: 'panels/claude.png', width: 2404, height: 1484, logo: 'claude.png' },
-  { image: 'panels/codex.png', width: 1520, height: 1230, logo: 'codex.png' },
-  { image: 'panels/opencode.png', width: 2404, height: 1484, logo: 'opencode.png' },
-  { image: 'panels/pi.png', width: 2404, height: 1484, logo: 'pi.svg' },
-  { image: 'panels/thinkrail.jpg', width: 2400, height: 1533, logo: 'thinkrail.png' },
-  { image: 'panels/vscode.png', width: 2880, height: 1800, logo: 'vscode.png' },
+  { image: 'workbench/analyze.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.1' },
+  { image: 'workbench/planning.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
+  { image: 'workbench/sources.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
+  { image: 'workbench/build.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
+  { image: 'workbench/connect.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
+  { image: 'panels/claude.png', width: 2404, height: 1484, logo: 'claude.png', version: '0.6.0' },
+  { image: 'panels/codex.png', width: 1520, height: 1230, logo: 'codex.png', version: '0.6.0' },
+  { image: 'panels/opencode.png', width: 2404, height: 1484, logo: 'opencode.png', version: '0.6.0' },
+  { image: 'panels/pi.png', width: 2404, height: 1484, logo: 'pi.svg', version: '0.6.0' },
+  { image: 'panels/thinkrail.jpg', width: 2400, height: 1533, logo: 'thinkrail.png', version: '0.6.0' },
+  { image: 'panels/vscode.png', width: 2880, height: 1800, logo: 'vscode.png', version: '0.6.0' },
 ];
 
 export const links = {

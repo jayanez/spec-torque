@@ -5,7 +5,7 @@
 Para las conexiones directas de solo lectura del Workbench independiente (0.6.0 o posterior), consulta la [guía de proveedores](workbench-providers.es.md).
 
 Usa Node.js 22.20 o posterior y una CLI instalada de la misma versión que las
-fixtures (0.6.0 o posterior). Desde la raíz del repositorio o del paquete de la
+fixtures (0.6.0 o posterior), con `git` en el `PATH`. Desde la raíz del repositorio o del paquete de la
 CLI descomprimido, ejecuta la demostración con la ruta absoluta de la CLI.
 
 ```sh
@@ -20,15 +20,21 @@ bloqueo de red aplicado al proceso de Node, prescinde de credenciales y elimina 
    60 minutos y la prohibición separada de cobrar una reserva caducada. Azure
    conserva HTML, Jira conserva ADF y GitHub conserva Markdown. La dependencia
    desconocida sigue visible en la captura.
-2. **Compara en modo híbrido.** La demostración deriva una captura común
-   sintética a 30 minutos y una copia local actual con el mismo valor. La
-   captura externa sigue a 60 minutos. El perfil asigna la autoridad de este
-   campo al lado local. El informe identifica un cambio externo y propone una
-   actualización local para revisión. Los valores y perfiles usan IDs estables.
+2. **Compara en modo híbrido.** La demostración confirma la especificación, el
+   plan y la tarea en Markdown de cada idioma (`fixtures/lifecycle/git/`) en un
+   repositorio Git temporal y los lee desde ese commit. La regla de 30 minutos
+   confirmada da la captura común y la copia local. GitHub toma las líneas
+   Markdown tal como están; Azure y Jira conservan su propio marcado HTML y ADF
+   alrededor de la frase de Git. La captura externa sigue a 60 minutos. El
+   perfil asigna la autoridad de los criterios al lado local. El informe
+   identifica un cambio externo, propone una actualización local para revisión
+   y da por igual el diseño de Git. Los valores y perfiles usan IDs estables.
 3. **Inspecciona el lote propuesto.** El predecesor desconocido bloquea la
    actualización. El plan tiene cero operaciones e indica
    `unobserved-predecessor`. Esto muestra cómo una captura incompleta afecta
    a la planificación.
+
+Antes de empezar, la demostración comprueba cada fixture de `SHA256SUMS`.
 
 Las fixtures y la demostración usan datos sintéticos. Para verificar un
 laboratorio real, sigue el [recorrido de la CLI instalada](lifecycle-sync.es.md).
@@ -61,9 +67,9 @@ los IDs de las tarjetas y el contenido asociado, y distingue los campos del
 Project del estado del Issue. El contenido inaccesible y los valores de campos
 sin soporte producen cobertura parcial. Genera otra captura para actualizar
 la observación. La ruta autenticada es de lectura para Projects personales
-en GitHub.com. #281 conserva el alcance de organizaciones y relaciones.
+en GitHub.com. #475 cubre los Projects de organización y #281 las relaciones.
 
-El Issue padre se identifica cuando también aparece en la captura. El recuento de subissues no acredita la cobertura de relaciones. El recorrido de relaciones tipadas sigue abierto en #281.
+El Issue padre se identifica cuando también aparece en la captura. El recuento de subissues no acredita la cobertura de relaciones. Los Issues que bloquean a otro se cuentan, abiertos o cerrados, pero no se leen: un Issue con bloqueos, o sin ese recuento, queda como parcial. El recorrido de relaciones tipadas sigue abierto en #281.
 
 Para cualquiera de los tres proveedores, abre **Preparar una captura del
 proveedor** en el inspector Lifecycle del Workbench. Configura el ámbito y

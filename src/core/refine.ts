@@ -30,15 +30,18 @@ const linkTarget = /\]\([^\s()]*\)/g;
 // prohibition. IDs inside one are still compared.
 const clarification = /\[NEEDS CLARIFICATION:/giu;
 const comparable = (text: string) => text.replace(linkTarget, ']()');
-/** `text` without its `[NEEDS CLARIFICATION: …]` spans, each ending at the first `]`; linear (a regex rescans to the end per unclosed start). */
-function prose(text: string): string {
+/**
+ * `text` without its `[NEEDS CLARIFICATION: …]` spans, each ending at the first `]`; linear (a regex rescans to the end per unclosed start).
+ * `blank` gives what stands in each span's place.
+ */
+function prose(text: string, blank: (span: string) => string = () => ' '): string {
   let out = '';
   let from = 0;
   clarification.lastIndex = 0;
   for (let start = clarification.exec(text); start; start = clarification.exec(text)) {
     const end = text.indexOf(']', clarification.lastIndex);
     if (end < 0) break;
-    out += text.slice(from, start.index) + ' ';
+    out += text.slice(from, start.index) + blank(text.slice(start.index, end + 1));
     from = clarification.lastIndex = end + 1;
   }
   return out + text.slice(from);
@@ -168,10 +171,14 @@ function checkIdentifiers(original: string, replacement: string, defined: Readon
 }
 
 const negative = /(?<![\p{L}\p{N}_])(?:not|no|never|nunca|sin|without|unless|except|excluding|excepto|salvo|ni|neither|nor)(?![\p{L}\p{N}_])/iu;
+/** The modals and the first prohibition word of a text, such as `MUST NOT` or `never`; empty when it states neither. */
+export const obligationTerms = (text: string) =>
+  [...obligations(text), ...(negative.exec(text.normalize('NFC').replace(MODAL, ' ')) ?? [])].join(' ');
 // A sentence may be split at `, and` (`, y`, `, e`) only when the new sentence carries its own modal.
 const joiners = [', and ', ', y ', ', e '];
+const sentenceBreak = /(?<=[.!?;])\s+/u;
 function clauses(text: string): { text: string; key: string }[] {
-  return text.split(/(?<=[.!?;])\s+/u).map(clause => clause.replace(/\s+/gu, ' ').trim()).filter(Boolean)
+  return text.split(sentenceBreak).map(clause => clause.replace(/\s+/gu, ' ').trim()).filter(Boolean)
     // The key ignores link targets, a closing `.` or `;` and the case of its first letter, so `; a` and `. A` end and
     // start alike; `text` keeps the source wording for the refusal.
     .map(clause => ({ text: clause, key: comparable(clause).replace(/[.;]$/u, '').replace(/^\p{Lu}/u, letter => letter.toLowerCase()) }));
@@ -202,6 +209,45 @@ function checkNegativeClauses(original: string, replacement: string): void {
   }
   const added = after.find((c, index) => !used[index] && negative.test(c.key));
   if (added) throw new PreservationError('negativeAdded', { clause: quote(added.text) });
+}
+
+/**
+ * Marks the words of a line that `words` (a global pattern) matches as open questions, so that the guard accepts
+ * the result in ordinary lines (a compact table row, a repeated statement or an unclosed clarification can still be
+ * refused): a word is replaced by its question, except in a sentence with a prohibition or exclusion, which stays word for word and
+ * is followed by one question per word. Sentences and negative ones are those of `checkNegativeClauses`. Words inside an
+ * existing clarification are left alone, and a question the line already holds is not asked again.
+ */
+export function markVagueWords(line: string, words: RegExp, question: (word: string) => string): string {
+  // Same length as the line, so sentence and word positions found here are positions of the line.
+  const masked = prose(line, span => ' '.repeat(span.length));
+  let at = 0;
+  // The capture keeps the separators, so the parts are the whole line.
+  return masked.split(new RegExp(`(${sentenceBreak.source})`, 'u')).map(part => {
+    const from = at;
+    at += part.length;
+    const source = line.slice(from, at);
+    const matches = [...part.matchAll(words)];
+    if (!negative.test(comparable(part).normalize('NFC'))) {
+      let out = '';
+      let done = 0;
+      for (const match of matches) {
+        out += source.slice(done, match.index) + question(match[0]);
+        done = match.index + match[0].length;
+      }
+      return out + source.slice(done);
+    }
+    // The first spelling of a repeated word is the one asked about.
+    const asked = new Map<string, string>();
+    for (const [word] of matches) if (!asked.has(word.toLowerCase())) asked.set(word.toLowerCase(), word);
+    const questions = [...asked.values()].map(question).filter(value => !line.includes(value));
+    if (!questions.length) return source;
+    // Before trailing whitespace; in a table row, at the end of the cell that holds the last marked word.
+    const last = matches[matches.length - 1];
+    const pipe = /^\s*\|/u.test(line) ? part.indexOf('|', last.index + last[0].length) : -1;
+    const end = part.slice(0, pipe < 0 ? part.length : pipe).trimEnd().length;
+    return source.slice(0, end) + ' ' + questions.join(' ') + source.slice(end);
+  }).join('');
 }
 
 /**

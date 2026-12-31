@@ -38,6 +38,13 @@ test('paired Lifecycle fixtures have stable hashes and preserve original field c
         assert.equal(booking.dependencies[1], hidden.id);
         assert.equal(hidden.fields[0].coverage, 'unknown');
         assert.equal(pending.dependencies[0], booking.id);
+        // A terminal item keeps an open task.
+        const state = (item: typeof booking) => {
+          const field = item.fields.find(entry => entry.id === 'state');
+          return field?.coverage === 'observed' ? field.evidence.original : undefined;
+        };
+        assert.match(state(booking) ?? '', /^(Closed|Done|CLOSED)$/);
+        assert.match(state(pending) ?? '', /^(Active|To Do|OPEN)$/);
         const [bookingTitle, billingTitle] = [booking.fields[0], billing.fields[0]];
         assert.equal(bookingTitle.coverage, 'observed');
         assert.equal(billingTitle.coverage, 'observed');
@@ -148,4 +155,13 @@ test('a capture written to a file can be read back, also when it is as large as 
   assert.equal(size(full), LIFECYCLE_SNAPSHOT_LIMIT);
   assert.throws(() => parseSourceSnapshot(snapshotJson(full, 2)), LifecycleSnapshotError);
   assert.deepEqual(parseSourceSnapshot(snapshotFile(full)), full);
+});
+
+test('the text output says that dependencies were not read, in both languages', async () => {
+  const { snapshotText } = await import('../src/core/lifecycle.js');
+  const view: Parameters<typeof snapshotText>[0] = { schemaVersion: '1.0', origin: 'export', mode: 'external-only', language: 'en', scope: 'fixture#7', capturedAt: '2026-12-17T10:00:00Z',
+    coverage: 'partial', source: { provider: 'github-projects', origin: 'https://github.com', projectId: 'PVT_1' }, revision: { kind: 'provider', value: '1' },
+    items: [{ id: 'PVTI_1', kind: 'requirement', coverage: 'partial', dependencies: [], fields: [{ id: 'dependencies', coverage: 'unknown' }] }] };
+  assert.equal(snapshotText(view, 'en').split('\n').at(-1), '  - Its dependencies were not read.');
+  assert.equal(snapshotText(view, 'es').split('\n').at(-1), '  - Sus dependencias no se han leído.');
 });

@@ -1,4 +1,4 @@
-import type { SourceSnapshotV1 } from '../core/lifecycle.js';
+import { dependenciesUnread, type SourceSnapshotV1 } from '../core/lifecycle.js';
 
 export type Item = SourceSnapshotV1['items'][number];
 export type Field = Item['fields'][number];
@@ -14,12 +14,13 @@ export interface CaptureLimits { paginationLimited: boolean; /** The GitHub toke
 
 /**
  * How much of one item was read, from what the capture records.
- * `extra`: all its text was read, and the provider holds more about it, such as labels or hierarchy.
+ * `extra`: all its text was read, and the provider holds more about it, such as labels, hierarchy or dependencies.
  * `content`: part of its own text is missing. `hidden`: the provider gave no content. `unread`: nothing was observed.
  */
 export type Reading = 'read' | 'extra' | 'content' | 'hidden' | 'unread';
 
-const missing = (field: Field) => field.coverage === 'unknown' || field.coverage === 'unsupported';
+/** Dependencies are not part of the text of an item: they are named apart. */
+const missing = (field: Field) => !dependenciesUnread(field) && (field.coverage === 'unknown' || field.coverage === 'unsupported');
 export const missingFields = (item: Item) => item.fields.filter(missing);
 
 export function itemReading(item: Item): Reading {
@@ -36,7 +37,7 @@ const isProse = (id: string) => id === 'body' || isCriteria(id);
 const blankFields = (item: Item) => item.fields.filter(field => isProse(field.id) && field.coverage === 'absent');
 /** The provider holds the item and says that its description or its criteria are empty. */
 export const isBlank = (item: Item) => blankFields(item).length > 0;
-/** Which text is empty in these items. Only a field that was read is named: Azure and Jira descriptions are not. */
+/** Which text is empty in these items. Only a field that was read is named. */
 export function blankText(items: Item[]): 'body' | 'criteria' | 'both' {
   const fields = items.flatMap(blankFields);
   if (fields.every(field => field.id === 'body')) return 'body';

@@ -106,6 +106,62 @@ for story_id in "${story_ids[@]}"; do
 done
 ```
 
+A capture holds at most 1 MB, and this route needs all the selected items: `--account-id`,
+`--apply` and `--recover` stop when they do not fit. To apply, capture again with fewer
+`--ids`, keep the predecessors of each story among them, and prepare the change again. A
+plan belongs to its capture, so fewer IDs with the earlier files are refused.
+
+A predecessor whose description could not be read blocks the stories that depend on it, as
+`unobserved-predecessor`. It happens when Jira leaves the description out, when Azure does
+not confirm that an empty one is empty, or when it is longer than 100,000 characters as
+captured. Inspect that item, correct its access or shorten its text, and capture again.
+
+### Accept each change of meaning
+
+Since 0.6.1 the preservation guard also reads each selected update. For every
+sentence that loses or changes an obligation, a quantity, a prohibition or an
+identifier, and for every sentence that is removed, the terminal shows the
+current and the new text and asks you to type `accept 1`, `accept 2` and so on
+(`aceptar 1` for a Spanish capture). It asks for the batch digest last. Any other
+answer cancels the whole batch, and Ctrl+C or Ctrl+D stops the command. Nothing
+is written in either case. The booking change asks once per story, both to
+raise it to 60 minutes and to restore it. The `--plan-for` preview without
+`--apply` prints the same list on the error stream and leaves the plan on
+standard output unchanged. A pasted digest alone no longer approves such a batch.
+
+Moved or added sentences and new markup do not ask. A list item is read with the
+obligation of its lead-in, so an item moved from `The system MUST NOT:` to
+`The system MUST:` does ask, and is shown as `[MUST NOT] charge cards`. The
+lead-in has to end with a colon, and only list items take its obligation. A table
+row is read as one sentence, and a sentence that continues on another line as
+separate sentences, so wrapping it differently can ask. The check
+compares words, so some changes that keep the meaning can ask, such as
+`60 minutes` to `1 hour`, a reworded prohibition, or a sentence split in two. A
+quantity or obligation added to an existing sentence asks as well.
+
+The check does not understand the text. In general, any other word changed in a
+sentence that keeps its listed terms is **not** reported. For example:
+
+- Another subject, verb or value: `Admins MUST approve` to `Users MUST approve`, also between table rows.
+- A scope label with other words beside it: `Out of scope: refunds` to `In scope: refunds`, or items moved between those lists.
+- Negations outside its word list: `cannot` to `can`, or a removed `jamás`.
+- Obligations without a listed modal: `is required` to `is optional`.
+- An added qualifier: `if possible`.
+- A new sentence that weakens an existing one: `This does not apply to premium orders.`
+- Numbers written as words, comparisons, signs and superscripts: `sixty` to `ninety`, `<` to `>`, `-5` to `5`, `10²`.
+- Units outside its list (`%`, `ms`, seconds, minutes, hours, days, `MB`, `GB`): `5 weeks` to `5 years`.
+- Items moved under another heading, or under a lead-in without a colon, and paragraphs or table rows moved under any lead-in.
+- Look-alike letters, zero-width characters, and text hidden in ways other than `hidden`, `display: none` or `visibility: hidden`, such as a zero font size.
+- Link targets, images, mentions and other content that is not text.
+
+The terminal prints the complete original and new value of each selected field
+above the questions. Read those before typing the digest: the list of changes is
+an aid, not a replacement.
+The receipt records the batch and its outcome, not these acknowledgements.
+`--recover` only observes, so it does not ask for them.
+
+### Verify the update
+
 A direct Azure update also requires a successful PATCH response. If the response or its receipt is lost, recovery still reads the field but leaves the result uncertain, even for an identical edit by the same account.
 
 Azure verification and recovery require the exact HTML at the immediately following revision and the authenticated account as its editor. Missing editor evidence leaves the result unverified.
@@ -160,6 +216,10 @@ spectorque lifecycle-reconcile raise/desired.json baseline.json \
   --profile raise/profile.json --base-snapshot baseline.json --plan-for "$actor_id" \
   "${provider_args[@]}" --recover
 ```
+
+If the selected items no longer fit in 1 MB, keep the original files and pass in `--ids`
+only the items that the batch changes. Recovery takes the plan from those files and reads
+only its operations. An operation whose ID is left out stays uncertain.
 
 For an interrupted restoration, use its original restoration inputs instead.
 Recovery checks the existing receipt and independently reads started operations.

@@ -34,11 +34,11 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-060) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-061) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
-**0.6.0 stable** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md).
+**0.6.1 stable** · [Explore status, roadmap and change impact in Spec Kit, Spec Kitty, OpenSpec, BMAD, Kiro, ZeeSpec and plain Markdown projects](docs/planning.md) (Kiro and ZeeSpec: checkboxes and declared links only) · [Guía en español](docs/planning.es.md).
 
 ## Try it in one command
 
@@ -60,13 +60,13 @@ codex mcp add spectorque -- npx -y spectorque@latest mcp
 
 Other MCP clients take the same command (`npx -y spectorque@latest mcp`) as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)). Assistants that accept a remote server, such as Claude and ChatGPT, can instead add the [hosted server](docs/connect.md) at `https://mcp.spectorque.dev/mcp`: seven read-only tools on the text you paste, with no account and nothing stored, but no work tree or git. This standalone MCP command uses its process working directory unless `SPECTORQUE_ROOT` is set. The Codex Desktop viewer uses a separate project-local MCP binding configured with `$spec-setup`. The npm package is published from [`release.yml`](.github/workflows/release.yml) with npm provenance. For the native panels (`/spectorque` in Claude Code, OpenCode and Pi, the Codex viewer, the VS Code workbench), install the plugin for your host below.
 
-[![The hosted MCP server called for real: analyze_specs lists the unbounded wording "fast", "etc" and "as needed" in a booking spec, each with its source line](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.gif)](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.mp4)
+[![The hosted MCP server called for real: analyze_specs lists the unbounded wording "fast", "etc" and "as needed" in a booking spec, each with its source line](https://raw.githubusercontent.com/jayanez/spec-torque/42a1cdf5f7c1aaeb19e9d1a97ffd433e678c9dda/docs/assets/demo/connect.gif)](https://raw.githubusercontent.com/jayanez/spec-torque/42a1cdf5f7c1aaeb19e9d1a97ffd433e678c9dda/docs/assets/demo/connect.mp4)
 
-The [hosted server demo (MP4, 86 s, silent)](https://raw.githubusercontent.com/jayanez/spec-torque/0091780d7c5cce8578ebf5621a58828b6e441afb/docs/assets/demo/connect.mp4) runs its five main use cases (analyze, export, draft, refine, compare) and three out-of-scope requests with real calls to `https://mcp.spectorque.dev/mcp`.
+The [hosted server demo (MP4, 86 s, silent)](https://raw.githubusercontent.com/jayanez/spec-torque/42a1cdf5f7c1aaeb19e9d1a97ffd433e678c9dda/docs/assets/demo/connect.mp4) runs its five main use cases (analyze, export, draft, refine, compare) and three out-of-scope requests with real calls to `https://mcp.spectorque.dev/mcp`.
 
 ## Install
 
-SpecTorque 0.6.0 is the current **stable** release on every channel. Every route except the hosted server runs the same engine locally and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
+SpecTorque 0.6.1 is the current **stable** release on every channel. Every route except the hosted server runs the same engine locally and needs **Node.js 22.20+** on `PATH`. No account, model or telemetry is needed for analysis. For reproducible installs, see [Install an exact npm version](docs/releases.md#install-an-exact-npm-version).
 
 | Platform | Install | Then |
 |---|---|---|
@@ -74,14 +74,14 @@ SpecTorque 0.6.0 is the current **stable** release on every channel. Every route
 | **Codex** (CLI and Desktop) | `codex plugin marketplace add jayanez/spec-torque`<br>`codex plugin add spectorque@spectorque` | [Bind a worktree](integrations/codex/README.md#install-and-bind-a-worktree), then `$spec-view` (inline viewer: Desktop only) |
 | **OpenCode** | Add `"opencode-spectorque"` to `plugins` in `~/.config/opencode/cli.json` (a terminal-only plugin) | `/spectorque` in a session |
 | **Pi** | `pi install npm:pi-spectorque` | `/spectorque` |
-| **ThinkRail** (runs Pi) | Install `npm:pi-spectorque` (or a git URL) from **Install package…** in ThinkRail; see the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
+| **ThinkRail** (runs Pi) | For `/spectorque`, add `{ "packages": ["npm:pi-spectorque"] }` to the project's `.pi/settings.json` and trust the project; for `/spectorque-review` in every project, install `npm:pi-spectorque` from **Install package…**. See the [ThinkRail guide](docs/integrations.md#thinkrail) | `/spectorque` in a trusted project |
 | **VS Code** | Extensions view → search **SpecTorque** → *Install*, or `code --install-extension jayanez.spectorque` | **SpecTorque: Open Specification Workbench** |
 | **Cursor, Windsurf, VSCodium** | [Open VSX](https://open-vsx.org/extension/jayanez/spectorque) (`jayanez.spectorque`), or the VSIX from the [GitHub release](https://github.com/jayanez/spec-torque/releases) (*Install from VSIX…*). Installable, not yet qualified | Same command |
 | **Any MCP client** | `npx -y spectorque@latest mcp` as a stdio server ([configuration](docs/integrations.md#mcp-and-skills)); listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque) as `io.github.jayanez/spectorque` | Eight read-only tools |
 | **Claude, ChatGPT and other remote MCP clients** | In Claude, connect it from the [Claude directory listing](https://claude.ai/directory/spectorque); elsewhere, add `https://mcp.spectorque.dev/mcp` as a custom connector or remote MCP server, no authentication ([hosted server](docs/connect.md)). Runs on Cloudflare, not locally | Seven read-only tools on pasted text |
 | **Browser workbench / CLI** | `npx -y spectorque@latest serve --root .` | Open the printed loopback URL |
 
-**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), the [Claude directory](https://claude.ai/directory/spectorque) (the hosted MCP server), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [0.6.0 GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.6.0). ThinkRail's public gallery listing is still being prepared.
+**Where it is published:** [npm](https://www.npmjs.com/package/spectorque) (`spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque`), the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jayanez.spectorque), [Open VSX](https://open-vsx.org/extension/jayanez/spectorque), the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jayanez/spectorque), the [Claude directory](https://claude.ai/directory/spectorque) (the hosted MCP server), this repository's Claude Code and Codex catalogs, the [Pi package page](https://pi.dev/packages/pi-spectorque), and the [0.6.1 GitHub release](https://github.com/jayanez/spec-torque/releases/tag/v0.6.1). ThinkRail's public gallery listing is still being prepared.
 
 Install details, updates and removal for each host are in the [integration guides](docs/integrations.md). Offline or air-gapped installs use the ZIP, VSIX and tarball assets of each [GitHub release](docs/releases.md). Check [tested compatibility](docs/compatibility.md) for the host versions we observed.
 
@@ -105,13 +105,12 @@ Azure DevOps and Jira Cloud labs, with explicit approval, independent readback
 and restoration.
 Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/lifecycle-demo.es.md)).
 
-## What's new in 0.6.0
+## What's new in 0.6.1
 
-- **Offline Lifecycle inspection.** Inspect Azure DevOps, Jira Cloud and GitHub Projects snapshots in English or Spanish with the CLI or common workbench. The [booking demo](docs/lifecycle-demo.md) includes offline hybrid comparison and shows how unknown dependencies block proposals.
-- **Reviewed criteria synchronization in the CLI.** The [installed journey](docs/lifecycle-sync.md) covers revision-guarded Azure Boards edits and assisted team-managed Jira edits, with exact batch approval, independent readback and separate restoration. The [capability matrix](docs/lifecycle-provider-feasibility.md#observed-candidate-capabilities) records which routes have service evidence.
-- **Provider sources in the standalone Workbench.** Choose Azure Boards, Jira Cloud or a personal GitHub Project, connect with a credential kept in memory for up to 30 minutes, and read its items from the browser. Captures can be searched and filtered, and say what was not read and why. See the [walkthrough](docs/workbench-providers.md) ([español](docs/workbench-providers.es.md)).
-- **A clearer Workbench.** One searchable **Documents** panel serves every document source, **Sources** has its own page, and status, roadmap and impact are now the **Planning** tab of the review.
-- **Engines 0.1.38 to 0.1.40: C1.3 is no longer verified past unrecognized requirement IDs.** A specification requirement line or heading led by an ID outside FR, NFR, REQ, R, RF and RNF (`PERF-1:`) keeps C1.3 `partial`, and its reason names those IDs, so the C1 score and the total can fall where C1.3 read `supported` ([H366](docs/precision-h366.md)). Since 0.1.39 the modal that makes it a requirement can also be on an indented continuation line ([H366a](docs/precision-h366a.md)). Since 0.1.40 a success criterion with a normative modal (`SC-001: … MUST …`) is a requirement that a task must cite, and one without a modal does not count ([H429](docs/precision-h429.md)). Rubric `epic-heuristic-2` is unchanged.
+- **Descriptions in Azure Boards and Jira captures.** Captures now include the description of stories and tasks. Large selections may hold fewer items. Capture again before applying a plan saved with 0.6.0. See [provider sources](docs/workbench-providers.md).
+- **Synchronization asks before it changes meaning.** A change that removes a sentence or alters an obligation, a quantity, a prohibition or an identifier needs its own typed acknowledgement before the batch digest. The check compares words, not meaning; see [what is not reported](docs/lifecycle-sync.md#accept-each-change-of-meaning).
+- **What was not checked is named.** The CLI review of a captured item counts the quotes, code blocks and headings it did not evaluate, and a GitHub capture says when the dependencies of an issue were not read, so such an item is partial.
+- **Smaller fixes.** **Mark clarification** keeps a sentence with an exclusion word for word, an empty workspace offers a provider connection, and the Connect tab says how ThinkRail gets `/spectorque`.
 
 ## See the difference
 
@@ -127,13 +126,13 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 
 **Before and after, with the score.** The same booking feature as an early draft and after the team settled its decisions. This draft is not `fixtures/en-draft` above: it is derived from [`fixtures/en-complete`](fixtures/en-complete/specs/booking/spec.md) with those decisions removed, by `npm run docs:capture -- --only difference`. In the draft, FR-001 says "fast" and there are no acceptance criteria, glossary, dependencies or verification steps: 16.4/30, with E3 Verifiability at 0. The refined spec, plan and tasks ([`fixtures/en-complete`](fixtures/en-complete/specs/booking/spec.md)) reach 22.2 of the 23.1 a full scope can reach. Both scopes are fully assessed (10/10 dimensions), so the total is shown; the score is a heuristic signal that points to evidence, not a quality verdict ([rubric](docs/rubric.md)).
 
-![Before: the workbench scores an early draft of the booking feature 16.4 out of 30, with an uneven radar and E3 Verifiability at 0, and selects the unbounded wording "fast" in FR-001](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-before.jpg)
+![Before: the workbench scores an early draft of the booking feature 16.4 out of 30, with an uneven radar and E3 Verifiability at 0, and selects the unbounded wording "fast" in FR-001](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/listing/booking-before.jpg)
 
-![After: the refined booking spec, plan and tasks score 22.2 out of 30, with every dimension between 2 and 2.8 on a fuller radar](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-after.jpg)
+![After: the refined booking spec, plan and tasks score 22.2 out of 30, with every dimension between 2 and 2.8 on a fuller radar](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/listing/booking-after.jpg)
 
-![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-difference.png)
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/listing/booking-difference.png)
 
-Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-review.mp4) for the full local workflow, followed by the status and roadmap reports. It uses the public booking fixture and a synthetic Spec Kit project; the capture is in English.
+Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/listing/booking-review.mp4) for the full local workflow, followed by the status and roadmap reports. It uses the public booking fixture and a synthetic Spec Kit project; the capture is in English.
 
 Once the team answers, it can write a testable requirement. For example, if the team chooses booking confirmation, a 500 ms limit at the 95th percentile and a load of 50 concurrent users, the requirement could read:
 
@@ -161,7 +160,7 @@ Expand a view to read its description and see the capture. Click the image for t
 
 Inspect findings at their exact source lines and see which dimensions are still unknown.
 
-[![Analyze view with the EPIC radar, dimension scores and findings](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/analyze.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/analyze.jpg)
+[![Analyze view with the EPIC radar, dimension scores and findings](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/analyze.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/analyze.jpg)
 
 </details>
 
@@ -170,7 +169,7 @@ Inspect findings at their exact source lines and see which dimensions are still 
 
 Choose what the workbench reads: the local repository, a project folder, files, a pasted draft, a saved Lifecycle snapshot, a public GitHub repository or an example. In the standalone workbench you can also connect Azure Boards, Jira Cloud or a personal GitHub Project, read-only and with a credential kept in memory for up to 30 minutes. See [provider sources](docs/workbench-providers.md).
 
-[![Sources page with local and online sources and the steps to connect Azure Boards](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/sources.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/sources.jpg)
+[![Sources page with local and online sources and the steps to connect Azure Boards](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/sources.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/sources.jpg)
 
 </details>
 
@@ -188,7 +187,7 @@ Read each captured item with its original fields and whether each was read. An i
 
 Open the **Planning** tab in the Analyze view to see what needs review, the order from declared dependencies and what a change reaches, each with the line it cites. See [planning reports](docs/planning.md).
 
-[![Planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/planning.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/planning.jpg)
+[![Planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/planning.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/planning.jpg)
 
 </details>
 
@@ -215,7 +214,7 @@ Revisit earlier assessments, check their revision and rubric version, and export
 
 Find the host integration guides and copy the local MCP configuration for your project.
 
-[![Integration cards and local MCP configuration](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/connect.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/connect.jpg)
+[![Integration cards and local MCP configuration](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/connect.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/connect.jpg)
 
 </details>
 
@@ -271,7 +270,7 @@ The widget shows the scope and dimension scores; pick a finding to open its exac
 <details>
 <summary><strong>ThinkRail</strong> · Pi package in a desktop host</summary>
 
-ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `npm:pi-spectorque`, a git URL or a folder. Its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. `/spectorque` runs as a project extension command without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
+ThinkRail runs Pi natively and uses the same `pi-spectorque` package. Installed from **Install package…**, its `thinkrail` manifest adds `/spectorque-review`, a local read-only review with file and line evidence. Declared in a trusted project's `.pi/settings.json`, it adds `/spectorque`, a project extension command that runs without a model turn: the widget line and the finding picker appear above the message box. [Install in ThinkRail](docs/integrations.md#thinkrail)
 
 [![SpecTorque finding picker and summary in ThinkRail running Pi, captured from 0.6.0](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/ba9818aa366e2c42749ac929a0e2ce21c6fd9222/docs/assets/panels/thinkrail.jpg)
 
@@ -282,7 +281,7 @@ ThinkRail runs Pi natively and installs the same `pi-spectorque` package from `n
 
 The shared workbench opens in an editor tab, with findings that jump to source. The capture is the end of the automated extension-host walkthrough, after a reviewed change was applied. [Install for VS Code](docs/integrations.md#vs-code-workbench)
 
-[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)
+[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/panels/vscode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/panels/vscode.png)
 
 </details>
 

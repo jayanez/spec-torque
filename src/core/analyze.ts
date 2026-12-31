@@ -42,6 +42,7 @@ interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirem
 const blockStart = /^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/;
 const closedBlock = /^\s*(?:#{1,6}(?:[ \t]|$)|\||>|<|```|~~~)/;
 const thematicBreak = /^\s*(?:[-*_=][ \t]*){3,}$/;
+const fenceStart = /^\s*(?:```|~~~)/;
 function linesOf(artifact: Artifact, matcher?: DecisionMatcher): Line[] {
   const scope = lineScope(artifact.path);
   let fenced = false;
@@ -50,7 +51,7 @@ function linesOf(artifact: Artifact, matcher?: DecisionMatcher): Line[] {
   let unit: Unit = { defined: false };
   let section = '';
   return artifact.content.split(/\r?\n/).map((text, index) => {
-    const fenceRun = /^\s*(?:```|~~~)/.test(text);
+    const fenceRun = fenceStart.test(text);
     if (fenceRun) fenced = !fenced;
     const scenario = /^\s*(?:[-*]\s*)?(?:GIVEN|WHEN|THEN|DADO|CUANDO|ENTONCES)\b/i.test(text);
     // H52c (#52): a scenario step that carries a normative modal is a requirement (label guide v2); one
@@ -77,6 +78,33 @@ function linesOf(artifact: Artifact, matcher?: DecisionMatcher): Line[] {
     if (heading) section = text;
     return { path: artifact.path, line: index + 1, text, artifact, scope, requirement, admitted, decision, heading, continuation, unit, fenced: fenced || fenceRun, section };
   });
+}
+/** How many quotes, code blocks and headings of a text a wording review skips. */
+export interface NotEvaluated { quotes: number; codeBlocks: number; headings: number }
+/**
+ * #467: the quotes, code blocks and headings whose lines `linesOf` never admits as requirements, so the four checks of a wording
+ * review (lifecycle-review.ts) give no findings in them. Practices still read them, and an ID in a heading still identifies the lines below it.
+ * It counts blocks that hold text, and only the outermost: what a quote or a code block contains belongs to it.
+ * - Quote: consecutive lines that start with `>`. A line without it ends the quote and is evaluated, also where Markdown would continue the quote.
+ * - Code block: from a run of ``` or ~~~ to the next run of either, or to the end.
+ * - Heading: a line that starts with `#`.
+ * An underlined (setext) heading and code marked only by indentation are evaluated as prose, so they are not counted.
+ * lifecycle-text.ts counts the elements of HTML and ADF that it leaves out in the same way.
+ */
+export function notEvaluatedIn(content: string): NotEvaluated {
+  const counts: NotEvaluated = { quotes: 0, codeBlocks: 0, headings: 0 };
+  let open: 'quotes' | 'codeBlocks' | undefined;
+  let counted = false;
+  for (const { text, fenced } of linesOf({ path: 'text.md', content, role: 'spec', featureId: '', framework: 'generic', archived: false })) {
+    const fenceRun = fenced && fenceStart.test(text);
+    const kind = fenceRun && open === 'codeBlocks' ? undefined : fenced ? 'codeBlocks' : /^\s*>/.test(text) ? 'quotes' : undefined;
+    if (kind !== open) { open = kind; counted = false; }
+    // The words after an opening run name a language, unless the run closes on its own line.
+    const holdsText = fenceRun ? /^\s*`{3,}[^`]+`/.test(text) : /[^\s>]/.test(text);
+    if (open && holdsText && !counted) { counts[open]++; counted = true; }
+    if (!fenced && /^\s*#/.test(text) && /[^\s#]/.test(text)) counts.headings++;
+  }
+  return counts;
 }
 // H52 (#52, Amendment H52-1): a spec heading that defines one FR, NFR or REQ requirement and has content
 // under it is an identified requirement unit for I1.2 and I2.2, even when no admitted line follows
