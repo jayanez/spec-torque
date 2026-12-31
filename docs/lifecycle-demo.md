@@ -67,7 +67,7 @@ The authenticated Project route is read-only and supports personal Projects on
 GitHub.com. Organization Projects are tracked in #475 and wider relationship
 coverage in #281.
 
-A parent Issue is identified when it also appears in the capture. A sub-issue count does not imply full relationship coverage. The Issues that block another one are counted, open or closed, and not read: an Issue with blockers, or without that count, is partial. Typed relationship traversal remains open in #281.
+A parent Issue is identified when it also appears in the capture. Each Issue records its issue type and ID as its `type`, and reads its sub-issues, the Issues that block it or that it blocks, and the one it duplicates, up to 100 per relation and 100 links per item. A related Issue without a card in the Project is named by repository and number and is not read. A relation that was cut, refused or not received is partial or unknown, never empty; an Issue whose blockers were not all read is partial. The evidence is synthetic: no live read has used these fields yet (#281).
 
 For any of the three providers, open **Prepare a provider capture** in the
 Workbench Lifecycle inspector. Enter the provider scope and prepare the Bash

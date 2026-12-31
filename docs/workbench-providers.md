@@ -62,8 +62,15 @@ classic token does not have `repo`, the summary says so next to those cards.
 Draft cards are read with their description. For a pull request, only the title
 and the Project fields are read. A pull request or an archived card will not be part
 of a feature when a capture is assessed, which no command or screen does yet; a draft
-can be. The dependencies of an issue are not read: an issue
-blocked by others, open or closed, is marked partial. For Azure and Jira, a capture
+can be. The blockers of an issue are read as its dependencies; an issue
+whose blockers were not all read is marked partial. Its issue type, sub-issues, the issues
+it blocks and the one it duplicates are read too. These relations can put into a capture the
+names of repositories outside the Project, private ones included, that the token can read;
+check them before you share a capture. An issue type that was not received is shown as
+`REDACTED`; the rest of the issue is read as usual. A read takes one request for every 20 cards (5 for
+100 cards, 25 for 500), one more for each further page of field values or of relations, and
+at most 100 of the latter. At worst, 500 cards take 1,650 requests; the Workbench discards
+a read that lasts over 300 seconds, so select open cards or a smaller Project if it does. For Azure and Jira, a capture
 holds the title, state and description of each item, and the acceptance criteria of each story.
 Azure marks which of those texts are Markdown; acceptance criteria written in Markdown are not
 updated directly. Test Plans content is not read.
@@ -82,7 +89,8 @@ Other text fields, such as those a team adds, are not read. A field that does no
 type counts as read. A description that Jira leaves out of its
 answer is shown as not received, never as empty. A capture holds at most 1 MB: when the scope is
 larger, it keeps the first items that fit and says how many. Long descriptions fill it with fewer
-items. The CLI does the same when it writes a capture; `--account-id`, `--apply` and `--recover`
+items. A GitHub capture first drops links between issues, whole relations at a time, and marks them as
+not fully read; only then does it leave items out. The CLI does the same when it writes a capture; `--account-id`, `--apply` and `--recover`
 [stop instead](lifecycle-sync.md#review-and-apply). The
 summary exposes incomplete coverage, even when some items read successfully.
 A Jira capture is named by its project key and also keeps the internal project number.

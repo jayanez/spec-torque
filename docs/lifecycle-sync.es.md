@@ -120,6 +120,12 @@ como `unobserved-predecessor`. Ocurre cuando Jira omite la descripción, cuando 
 confirma que una vacía lo está o cuando supera los 100.000 caracteres tal como se captura.
 Inspecciona ese elemento, corrige su acceso o acorta su texto y captura de nuevo.
 
+Un predecesor que no está en la captura bloquea los elementos que dependen de él, como
+`unobserved-predecessor`, con todos los proveedores y también cuando está cerrado. Una
+captura de GitHub Projects registra como dependencias las issues que bloquean a otra, así
+que una issue bloqueada por otra sin tarjeta en el Project, cerrada o no, no tiene ninguna
+actualización planificada.
+
 Un campo que una captura registra como `forbidden` (sin permiso) se distingue de uno
 desconocido: tiene su propio estado, bloquea las operaciones de ese elemento con el motivo
 `forbidden` y el terminal lo indica. Solo las capturas de GitHub Projects pueden

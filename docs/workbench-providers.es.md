@@ -64,8 +64,16 @@ alcanzar un límite de paginación. Si a un token classic le falta `repo`, el re
 lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
 una pull request solo se leen el título y los campos del proyecto. Una pull request o
 una tarjeta archivada no formarán parte de una feature al evaluar una captura, algo que
-todavía no hace ningún comando ni pantalla; un borrador sí puede. Las dependencias de
-una issue no se leen: si otras la bloquean, abiertas o cerradas, queda como parcial. En Azure y Jira,
+todavía no hace ningún comando ni pantalla; un borrador sí puede. Los bloqueos de una
+issue se leen como sus dependencias; si no se leyeron todos, queda como parcial. También
+se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. Estas
+relaciones pueden meter en una captura nombres de repositorios ajenos al Project, privados
+incluidos, que el token pueda leer; revísalos antes de compartir una captura. Un tipo de
+issue no recibido se muestra como `REDACTED`; el resto de la issue se lee como siempre. Una lectura hace una
+petición por cada 20 tarjetas (5 para 100 tarjetas, 25 para 500), una más por cada página
+adicional de valores de campos o de relaciones, y de estas como máximo 100. En el peor caso,
+500 tarjetas requieren 1.650 peticiones; el Workbench descarta una lectura que dure más de
+300 segundos: si ocurre, elige solo las tarjetas abiertas o un Project más pequeño. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
 criterios de aceptación de cada historia.
 Azure marca cuáles de esos textos son Markdown; los criterios de aceptación escritos en Markdown
@@ -87,6 +95,8 @@ elemento cuenta como leído. Una descripción que Jira omite en su respuesta apa
 nunca como vacía. Una captura
 contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos
 que caben e indica cuántos son. Con descripciones largas caben menos.
+Una captura de GitHub quita antes los enlaces entre issues, por relaciones enteras, y las marca como
+no leídas del todo; solo después deja elementos fuera.
 La CLI hace lo mismo al escribir una captura; en cambio, `--account-id`, `--apply` y `--recover`
 [se detienen](lifecycle-sync.es.md#revisar-y-aplicar). El resumen conserva la cobertura incompleta
 aunque se hayan leído algunos elementos. Una captura de Jira se nombra con la

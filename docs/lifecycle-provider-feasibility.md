@@ -112,19 +112,29 @@ Test Plans content is not read: a link to it, such as a test result, is kept as 
 
 ## What a live capture records
 
-A live capture is version 1.1 of the contract. It keeps what the provider already sends for the fields it asks for, and makes no additional request.
+A live capture is version 1.1 of the contract. It keeps what the provider already sends for the fields it asks for, and makes no additional request, except for the further pages of a GitHub relation.
 
 | | Azure DevOps | Jira Cloud | GitHub Projects |
 | --- | --- | --- | --- |
-| `type` | work item type name | issue type name and ID | `Issue`, `DraftIssue`, `PullRequest` or `REDACTED` |
+| `type` | work item type name | issue type name and ID | issue type name and ID; without one, `Issue`, `DraftIssue`, `PullRequest` or `REDACTED` |
 | `parent` | parent relation | `parent` field | the parent Issue, when its card is in the capture; otherwise unknown, or forbidden when GitHub says so |
-| `links` | every relation except attachments, parent and predecessors | issue links; partial, because subtasks and development links are not asked for | unknown |
+| `links` | every relation except attachments, parent and predecessors | issue links; partial, because subtasks and development links are not asked for | sub-issues (`child`), issues it blocks (`blocks`) and `duplicateOf` (`duplicate`); unknown for drafts and pull requests |
 | `stateCategory` | unknown | status category | open or closed Issue; otherwise unknown |
 | `milestones` | unknown | unknown | unknown (forbidden for a redacted card) |
 
 `blocks` means that the item blocks its `target`. "Depends on" stays in `dependencies` only. A link without a work item or issue, such as a branch, a commit or a hyperlink, keeps its address as the provider sends it. So do the Azure links to a work item of another organization (`System.LinkTypes.Remote.*`), and a remote predecessor leaves the item partial because `dependencies` cannot name it.
 
 What is missing from an answer is read as none only when the answer is whole. A Jira issue is asked for with `failFast=true`: the [REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-get) states that the whole request then fails if one field fails to load, and otherwise it answers without that field. This rests on the published contract and was not reproduced against a site. A GitHub Issue with a `null` parent in a page that carried errors has an unknown parent, or a forbidden one when a `FORBIDDEN` error names it.
+
+### GitHub relations
+
+The GitHub reader asks each Issue for [`issueType`, `subIssues`, `blockedBy`, `blocking` and `duplicateOf`](https://docs.github.com/en/graphql/reference/issues). `blockedBy` fills `dependencies`. A related Issue with a card in the capture is named by the card ID; any other one by `owner/repository#number`, and it is not read as part of the Project.
+
+Each connection has its own cursor: 50 entries with the card and at most two further pages, up to 100 per relation, and at most 100 further pages in one capture, those of `blockedBy` first. An item holds at most 100 links. `links` is `observed` only when its three relations were read whole, `unknown` when none was received and `partial` otherwise: a limit, a `null` entry, a count larger than the entries received, an error of GitHub or a repeated cursor. Links carry no reason. Blockers that were not read whole add the `dependencies` field, `forbidden` when a `FORBIDDEN` error names them and `unknown` otherwise. A count of no blockers keeps `dependencies` empty and known. An issue type that was not received is the type `REDACTED` without an ID; it does not change the coverage of the item, and the capture does not record why. When the items do not fit in 1 MB, links are cut before any card and marked `partial`; cutting only links changes no coverage of an item or of the capture, and no notice says so.
+
+When GitHub refuses the query, or answers it with a 502, a 504 or more than 4 MB, or does not answer it within 15 seconds, the page and the rest are read as before these fields were asked for. A refused field that takes its Issue with it has that page read both ways, and every error of both answers stays; if the second read fails, the first is kept. A 401, a 403 or a rate limit, primary or secondary, is not retried this way, and after a refused or limited further page no more relations are asked for; the capture is then partial.
+
+A read takes one request per 20 cards, 5 for 100 and 25 for 500, plus one per further page of fields or relations. The worst case for 500 cards is 1,650 requests, without counting the repeats that a `Retry-After` asks for: 25 pages of cards, each asked for twice, 3 further pages of fields per card and 100 of relations. The Workbench discards a read that lasts over 300 seconds, so the worst case fits only below 0.18 seconds per request, which has not been measured. A page of cards asks for at most 3,420 nodes, under the [limit of 500,000](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api). GitHub allows 5,000 points an hour; by its published formula each of these requests costs about one point. `rateLimit.cost` is not recorded: the capture contract has no member for it. Token permissions for the new fields are not published per field, and resource limits and the real cost can only be confirmed with a live read, which has not been made.
 
 `unread` names what the read did not capture: `type-not-mapped`, `outside-scope` and `limit`, and `not-received` for an item that was asked for and not returned. Azure and Jira do not say whether such an item was deleted or is hidden from the account, so it is never recorded as `forbidden`. A card that GitHub reports as `REDACTED` stays among the items, with unknown coverage and forbidden fields. A capture with something in `unread` is not complete.
 This CLI path covers explicitly selected items. Saved queries, JQL, Wiki, OAuth
