@@ -53,7 +53,8 @@ story_keys=4,5
 ```
 
 For Jira, replace that connection with the following values. The test helper
-expects the lab criteria field `customfield_10042`.
+expects the lab criteria field `customfield_10042`. A Jira read works without
+`--criteria-field`, but a write or `--recover` is refused without it.
 ```sh
 provider=jira-cloud
 provider_args=(--tenant sandbox --project LAB --criteria-field customfield_10042 --ids LAB-1,LAB-2,LAB-3,LAB-4,LAB-5,LAB-6)

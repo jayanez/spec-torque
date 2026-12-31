@@ -62,7 +62,7 @@ async function main() {
   if (values['account-id'] && command !== 'lifecycle-read') throw new Error('--account-id requires lifecycle-read.');
   language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-read azure-devops|jira-cloud --tenant name --project id --ids id,id [--area path | --criteria-field id] [--language en|es] [--account-id]\n  spectorque lifecycle-read github-projects --tenant owner --project number [--language en|es]\n  spectorque lifecycle-round-trip raise|restore <baseline.json> <keys.csv> <new-output-dir> [observed.json]\n  spectorque lifecycle-reconcile <local.json> <external.json> --profile file (--base-snapshot file | --first-binding) [--retire-item id --retire-field id] [--plan-for account-id [--select-operation id ...]] [--apply|--recover with provider arguments]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--review-fields] [--view status|roadmap] [--root folder] [--language en|es] [--json]\n  spectorque lifecycle-rebind <file> --profile file [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nlifecycle-reconcile --apply exits 2 when the batch is cancelled or a selected change is not verified; --recover exits 2 when a selected change is not verified.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-read azure-devops|jira-cloud --tenant name --project id --ids id,id [--area path | --criteria-field id] [--language en|es] [--account-id]\n      Azure DevOps needs --area. For Jira Cloud --criteria-field is optional: without it the specification is the description.\n  spectorque lifecycle-read github-projects --tenant owner --project number [--language en|es]\n  spectorque lifecycle-round-trip raise|restore <baseline.json> <keys.csv> <new-output-dir> [observed.json]\n  spectorque lifecycle-reconcile <local.json> <external.json> --profile file (--base-snapshot file | --first-binding) [--retire-item id --retire-field id] [--plan-for account-id [--select-operation id ...]] [--apply|--recover with provider arguments]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--review-fields] [--view status|roadmap] [--root folder] [--language en|es] [--json]\n  spectorque lifecycle-rebind <file> --profile file [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nlifecycle-reconcile --apply exits 2 when the batch is cancelled or a selected change is not verified; --recover exits 2 when a selected change is not verified.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'lifecycle-round-trip') {
     if (Object.keys(values).length) throw new Error('lifecycle-round-trip accepts positional arguments only.');
     await prepareLifecycleRoundTrip(positionals.slice(1));
@@ -87,13 +87,15 @@ async function main() {
     if (values.apply || values.recover) {
       if (values.apply && values.recover) throw new Error('Choose either --apply or --recover.');
       const { tenant, project, ids, area, 'criteria-field': criteriaField } = values;
-      if (!base || !accountId || !tenant || !project || !ids || Boolean(area) === Boolean(criteriaField)) {
+      // A Jira plan without its field goes on to the refusal that names it.
+      if (!base || !accountId || !tenant || !project || !ids || (area && criteriaField) ||
+          (!area && !criteriaField && external.source.provider !== 'jira-cloud')) {
         throw new Error('Applying a Lifecycle plan requires --plan-for, --base-snapshot, --tenant, --project, --ids and one provider scope.');
       }
       const request = { tenant, project, ids: ids.split(','), language: external.language };
       const result = await runLifecycleProviderSync(area
         ? { ...request, provider: 'azure-devops', area }
-        : { ...request, provider: 'jira-cloud', criteriaField: criteriaField! },
+        : { ...request, provider: 'jira-cloud', criteriaField },
       mapping, local, external, base, accountId, values['select-operation'], values.recover);
       console.log(snapshotJson(result ?? { outcome: 'declined' }, 2));
       // A batch that was cancelled, or that did not finish verified, is not an applied one.
@@ -138,11 +140,15 @@ async function main() {
       throw new Error('Use spectorque lifecycle-read --help for the required provider arguments.');
     }
     const common = { tenant, project, ids: ids.split(','), language };
-    const request = explicitSource === 'azure-devops' && area && !criteriaField
+    const request = explicitSource === 'azure-devops' && area && criteriaField === undefined
       ? { ...common, provider: 'azure-devops' as const, area }
-      : explicitSource === 'jira-cloud' && criteriaField && !area
+      : explicitSource === 'jira-cloud' && area === undefined
         ? { ...common, provider: 'jira-cloud' as const, criteriaField } : undefined;
-    if (!request) throw new Error('Azure requires --area. Jira requires --criteria-field.');
+    if (!request) throw new Error('Azure requires --area and takes no --criteria-field. Jira takes no --area.');
+    // On stderr, so the capture that scripts read on stdout keeps its shape.
+    if (request.provider === 'jira-cloud' && request.criteriaField === undefined && !values['account-id']) {
+      console.error(t(language, 'lifecycle.connection.noCriteriaField'));
+    }
     process.stdout.write(values['account-id'] ? snapshotJson({ accountId: (await connectLifecycleUpdates(request)).accountId }, 2) + '\n'
       : snapshotFile(await readLifecycleProvider(request, undefined, undefined, onLimit)));
     return;

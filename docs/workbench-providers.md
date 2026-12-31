@@ -26,7 +26,7 @@ does not accept them. What was checked with real accounts is in
    `User Story`, `Product Backlog Item`, `Requirement` or `Task`. It does not
    list the `Issue` items of the Basic process. Items in an area below the
    chosen one are not included: choose that area to read them. Jira
-   lists the first 200 issues of the project; only subtasks and issues of type
+   lists up to 200 issues of the project, with at most 10 result pages; only subtasks and issues of type
    `Story` or `Task`, or their Spanish names `Historia`, `Historia de usuario`
    and `Tarea`, can be selected. A type with any other name is not read.
    Filter the list and select the items to read, or add identifiers by hand.
@@ -70,6 +70,12 @@ check them before you share a capture. An issue type that was not received is sh
 at most 100 of the latter. At worst, 500 cards take 1,650 requests; the Workbench discards
 a read that lasts over 300 seconds, so select open cards or a smaller Project if it does. For Azure and Jira, a capture
 holds the title, state and description of each item, and the acceptance criteria of each story.
+For Jira the criteria field is optional in the CLI: without `--criteria-field` the
+specification is the description, and nothing says that criteria are missing. The
+Workbench form still requires it. A capture never records that field as not
+applicable: when Jira leaves it out, it is unknown. The list of issues is incomplete
+when Jira does not end it, repeats or empties its page token, sends a page that
+adds no issue, or fails on a later page.
 Each item also records its type,
 parent and links where the provider sends them, and the capture names what it did not
 capture: see [what a live capture records](lifecycle-provider-feasibility.md#what-a-live-capture-records).
