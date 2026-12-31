@@ -107,11 +107,11 @@ Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/l
 
 ## What's new in 0.7.0
 
-Version 0.7.0 is in development and not published; the [stable release](https://github.com/jayanez/spec-torque/releases/tag/v0.6.1) is 0.6.1.
+This section describes the 0.7.0 candidate, which is in development and not published; the [stable release](https://github.com/jayanez/spec-torque/releases/tag/v0.6.1) is 0.6.1.
 
 - **Captures say more, and say what is missing.** A capture from Azure DevOps, Jira Cloud or GitHub Projects records each item's type, parent, links and state category where the provider sends them, and names what was not read. SpecTorque 0.6.x cannot open these captures.
-- **Status and roadmap of a capture.** `lifecycle-snapshot --view status` or `--view roadmap` shows declared state, progress, proven and unknown blockers and the next step.
-- **Move a source profile.** `lifecycle-rebind` proposes a profile for another provider, project, domain or scope without writing it.
+- **Status and roadmap of a capture.** `lifecycle-snapshot --view status` or `--view roadmap` shows declared state, progress, proven and unknown blockers and the next step. In an Azure capture, progress is unknown for now.
+- **Move a source profile.** `lifecycle-rebind` proposes a profile for another provider, project, domain or scope without writing it. Another provider, project or Jira site removes the file bindings and the chosen features.
 - **Provider limits are respected.** Reads wait as long as the provider asks with `Retry-After`, within a limit. Writes are never repeated.
 
 ## See the difference
