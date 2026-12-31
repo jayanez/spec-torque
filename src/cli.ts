@@ -102,10 +102,10 @@ async function main() {
     if (accountId && base) {
       const plan = await planFieldUpdates(mapping, local, external, base,
         { accountId, workspace: await realpath(process.cwd()) });
+      // On stderr, so the plan that scripts read on stdout keeps its shape. Said before a selection that may be refused.
+      process.stderr.write(describeMissingAccess(plan.blockers, external.language));
       const selected = values['select-operation'];
       const batch = selected && await selectSyncBatch(plan, selected);
-      // On stderr, so the plan that scripts read on stdout keeps its shape.
-      process.stderr.write(describeMissingAccess(plan.blockers, external.language));
       process.stderr.write(describeMeaningChanges((batch ?? plan).operations, external.language).join(''));
       console.log(snapshotJson(batch ? { plan, batch } : plan, 2));
       return;

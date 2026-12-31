@@ -119,13 +119,17 @@ como `unobserved-predecessor`. Ocurre cuando Jira omite la descripción, cuando 
 confirma que una vacía lo está o cuando supera los 100.000 caracteres tal como se captura.
 Inspecciona ese elemento, corrige su acceso o acorta su texto y captura de nuevo.
 
-Un campo que una captura registra como `forbidden` (sin permiso, según dice el proveedor)
-se distingue de uno desconocido. Tiene su propio estado `forbidden`, bloquea las
-operaciones de ese elemento con el motivo `forbidden` y el terminal lo indica. No se puede
-confirmar una retirada sin acceso o sin lectura: `--retire-item` con `--retire-field`
-necesita una captura del proveedor que registre el campo como vacío, o una captura completa
-que no contenga el elemento. Una captura es completa para los IDs pedidos, así que quita un
-ID de `--ids` solo si sabes que ese elemento ya no existe.
+Un campo que una captura registra como `forbidden` (sin permiso) se distingue de uno
+desconocido: tiene su propio estado, bloquea las operaciones de ese elemento con el motivo
+`forbidden` y el terminal lo indica. Solo las capturas de GitHub Projects pueden
+registrarlo. Las lecturas de Jira y Azure DevOps registran la falta de acceso como
+desconocida, o fallan.
+
+No se puede confirmar una retirada sin acceso o sin lectura. `--retire-item` con
+`--retire-field` necesita una captura del proveedor que registre el campo como vacío, o una
+captura completa y sin filtro de GitHub Projects que no contenga el elemento. La retirada
+de un elemento de Jira o Azure DevOps que ya no existe no se puede confirmar, porque el
+proveedor no distingue un borrado de una pérdida de acceso.
 
 ### Aceptar cada cambio de significado
 

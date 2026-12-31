@@ -1,4 +1,4 @@
-import type { LifecycleItemV1, SourceSnapshotV1 } from './lifecycle.js';
+import { absenceProvesRemoval, redactedCard, type LifecycleItemV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { fieldAuthority, requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
 
 /** A missing observation never proves that a provider or local field was deleted. `forbidden`: the provider said that
@@ -49,13 +49,9 @@ export function reconcileField(
 }
 
 
-/** A redacted card: the provider discloses nothing of it, not even its kind, so the reader records a placeholder kind. */
-const redacted = (item: LifecycleItemV1 | undefined) => item?.coverage === 'unknown' && item.fields.length > 0 &&
-  item.fields.every(field => field.coverage === 'forbidden');
-
 /** A field that a redacted card does not list is as hidden as the ones it lists. */
-function observe(item: LifecycleItemV1 | undefined, field: LifecycleItemV1['fields'][number] | undefined): FieldObservation {
-  if (field?.coverage === 'forbidden' || redacted(item)) return { state: 'forbidden' };
+function observe(redacted: boolean, field: LifecycleItemV1['fields'][number] | undefined): FieldObservation {
+  if (redacted || field?.coverage === 'forbidden') return { state: 'forbidden' };
   if (field?.coverage !== 'observed') return { state: 'unknown' };
   return { state: 'observed', value: JSON.stringify([field.evidence.format, field.evidence.original]) };
 }
@@ -71,6 +67,7 @@ export function reconcileSnapshots(profile: SourceProfileV1, local: SourceSnapsh
     capture.language !== local.language || capture.origin !== local.origin)) {
     throw new Error('Reconciliation requires matching capture language and provenance.');
   }
+  const redacted = (item: LifecycleItemV1 | undefined) => redactedCard(profile.source.provider, item);
   const localItems = new Map(local.items.map(item => [item.id, item]));
   const externalItems = new Map(external.items.map(item => [item.id, item]));
   const baseItems = new Map(base?.items.map(item => [item.id, item]));
@@ -97,21 +94,20 @@ export function reconcileSnapshots(profile: SourceProfileV1, local: SourceSnapsh
       const authority = fieldAuthority(mapping, profile.mode);
       if (confirmed) {
         // Only an answer proves a retirement: missing access and an unread field or item do not.
-        const emptied = externalField?.coverage === 'absent' || (!currentExternal && external.coverage === 'complete');
+        const emptied = externalField?.coverage === 'absent' || (!currentExternal && absenceProvesRemoval(external));
         if (baseField?.coverage !== 'observed' || !emptied) {
           throw new Error('Retirement requires a previously observed field and a provider capture that records it as empty, ' +
-            'or a complete capture without the item. Missing access or an unread field is not a retirement.');
+            'or a complete, unfiltered GitHub Project capture without the item. Jira and Azure DevOps do not distinguish ' +
+            'a deleted item from lost access.');
         }
         retirementMatched = true;
         return { fieldId, state: 'retired', authority } as const;
       }
       const formats = new Set([localField, externalField, baseField].flatMap(field =>
         field?.coverage === 'observed' ? [field.evidence.format] : []));
-      const observed = [observe(currentLocal, localField), observe(currentExternal, externalField)] as const;
-      const previous = base ? observe(common, baseField) : undefined;
-      const hidden = [previous, ...observed].some(entry => entry?.state === 'forbidden');
-      const result = formats.size > 1 && !hidden ? { state: 'unknown' as const, authority }
-        : reconcileField(previous, ...observed, authority);
+      const compared = reconcileField(base ? observe(redacted(common), baseField) : undefined,
+        observe(redacted(currentLocal), localField), observe(redacted(currentExternal), externalField), authority);
+      const result = formats.size > 1 && compared.state !== 'forbidden' ? { state: 'unknown' as const, authority } : compared;
       return { fieldId, ...result };
     });
     const coverage = kinds.size === 1 ? 'mapped' : captured.some(redacted) ? 'forbidden' : 'unknown';

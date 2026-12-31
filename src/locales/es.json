@@ -1,7 +1,7 @@
 {
   "lifecycle": {
     "reconcile": {
-      "forbidden": "Bloqueado: una captura indica que no había permiso para leerlo. Recupera el acceso y vuelve a capturar."
+      "forbidden": "Sin acceso: una captura indica que no había permiso para leerlo. Recupera el acceso y vuelve a capturar."
     },
     "meaning": {
       "heading_one": "Este lote quita o cambia una obligación, cantidad, prohibición, identificador o frase entera en {{count}} lugar. No se ha escrito nada.",

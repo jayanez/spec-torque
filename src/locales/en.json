@@ -1,7 +1,7 @@
 {
   "lifecycle": {
     "reconcile": {
-      "forbidden": "Blocked: a capture records no permission to read it. Restore access and capture again."
+      "forbidden": "No access: a capture records no permission to read it. Restore access and capture again."
     },
     "meaning": {
       "heading_one": "This batch removes or changes an obligation, quantity, prohibition, identifier or whole sentence in {{count}} place. Nothing has been written.",

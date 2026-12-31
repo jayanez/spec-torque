@@ -189,7 +189,7 @@ test('a permission loss blocks the operation with its own reason', async () => {
   assert.equal(stateOf(reconcileSnapshots(profile, reformatted, lost, common)), 'forbidden');
 });
 
-test('a retirement needs a field recorded as empty or a complete capture without the item', () => {
+test('a retirement needs a field recorded as empty: a Jira capture without the item proves nothing', () => {
   const { profile, common, local, change } = story();
   const current = local();
   const confirm = (external: ReturnType<typeof change>) =>
@@ -204,7 +204,29 @@ test('a retirement needs a field recorded as empty or a complete capture without
     change((_item, copy) => { copy.items = []; copy.coverage = 'unknown'; }),
   ]) assert.throws(() => confirm(external), /Retirement requires/);
   assert.equal(confirm(change(setCoverage('absent'))), 'retired');
-  assert.equal(confirm(change((_item, copy) => { copy.items = []; copy.coverage = 'complete'; })), 'retired');
+  // Complete only says that every requested ID arrived: the item may simply not have been requested.
+  assert.throws(() => confirm(change((_item, copy) => { copy.items = []; copy.coverage = 'complete'; })), /Retirement requires/);
+});
+
+test('only an unfiltered GitHub Project capture proves a retirement by leaving the item out', () => {
+  const confirm = (scope: string, coverage: string, provider = 'github-projects') => {
+    const capture: Json = JSON.parse(fixtureText('github-projects-en-1.1.json'));
+    const card = capture.items.find((item: Json) => item.id === 'PVTI_booking');
+    card.dependencies = [];
+    Object.assign(capture, { mode: 'hybrid', scope, items: [card], unread: [] });
+    capture.source.provider = provider;
+    const profile = parseSourceProfile(JSON.stringify({ schemaVersion: '1.0', mode: 'hybrid', source: capture.source, scope,
+      fields: [{ itemKind: 'requirement', fieldId: 'body', role: 'criteria' }], bindings: [{ itemId: 'PVTI_booking' }] }));
+    const common = parse(capture);
+    return stateOf(reconcileSnapshots(profile, common, parse({ ...capture, items: [], coverage }), common,
+      { itemId: 'PVTI_booking', fieldId: 'body' }), 'body');
+  };
+  assert.equal(confirm('octocat#3', 'complete'), 'retired');
+  assert.throws(() => confirm('octocat#3', 'partial'), /Retirement requires/);
+  // A closed card is missing from a filtered read without being gone.
+  assert.throws(() => confirm('octocat#3 is:open', 'complete'), /Retirement requires/);
+  assert.throws(() => confirm('booking-and-billing', 'complete'), /Retirement requires/);
+  assert.throws(() => confirm('octocat#3', 'complete', 'azure-devops'), /Retirement requires/);
 });
 
 test('a redacted card is missing access, not another kind of item', async () => {
@@ -230,6 +252,15 @@ test('a redacted card is missing access, not another kind of item', async () => 
   // With no other capture to say what it is, the item itself is what cannot be read.
   const alone = await planFieldUpdates(profile, parse(hidden), parse(hidden), parse(hidden), context);
   assert.deepEqual(alone.blockers, [{ itemId: 'PVTI_booking', reason: 'forbidden' }]);
+});
+
+test('only a GitHub card is redacted as a whole', () => {
+  const { profile, common, local, change } = story();
+  const hidden = change(asVersion11(item => { Object.assign(item, { coverage: 'unknown', fields: [{ id: criteria, coverage: 'forbidden' }] }); }));
+  const report = reconcileSnapshots(profile, local(), hidden, common);
+  assert.equal(stateOf(report), 'forbidden');
+  // Jira says nothing about a field that it did not list.
+  assert.equal(stateOf(report, 'state'), 'unknown');
 });
 
 test('second edits, equal edits, moved keys and missing IDs keep their own states in any input order', async () => {
@@ -276,8 +307,8 @@ test('the CLI says why missing access blocks, in the language of the capture', t
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const { profile, common, local, change } = story();
   for (const [language, message] of [
-    ['en', /"10042" · "customfield_10032": Blocked: a capture records no permission to read it\. Restore access and capture again\./],
-    ['es', /"10042" · "customfield_10032": Bloqueado: una captura indica que no había permiso para leerlo\. Recupera el acceso y vuelve a capturar\./],
+    ['en', /"10042" · "customfield_10032": No access: a capture records no permission to read it\. Restore access and capture again\./],
+    ['es', /"10042" · "customfield_10032": Sin acceso: una captura indica que no había permiso para leerlo\. Recupera el acceso y vuelve a capturar\./],
   ] as const) {
     const files = { 'profile.json': profile, 'base.json': { ...common, language }, 'local.json': { ...local(), language },
       'external.json': { ...change(asVersion11(setCoverage('forbidden'))), language } };
@@ -290,5 +321,11 @@ test('the CLI says why missing access blocks, in the language of the capture', t
       assert.match(run.stderr, message);
       JSON.parse(run.stdout);
     }
+    // A forbidden field has no operation to select: the reason is still said before the refusal.
+    const refused = spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('src/cli.ts'), 'lifecycle-reconcile',
+      'local.json', 'external.json', '--profile', 'profile.json', '--base-snapshot', 'base.json', '--plan-for', 'lab-operator',
+      '--select-operation', JSON.stringify(['10042', criteria])], { cwd: directory, encoding: 'utf8' });
+    assert.equal(refused.status, 1, refused.stderr);
+    assert.match(refused.stderr, message);
   }
 });
