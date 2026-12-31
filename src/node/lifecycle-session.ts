@@ -29,7 +29,7 @@ const discovery = z.strictObject({ connectionId, kind: z.enum(['areas', 'fields'
 const reading = z.strictObject({ connectionId, scope: z.unknown() });
 const scopes = {
   'azure-devops': z.strictObject({ project, area, ids }),
-  'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField), ids }),
+  'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField).optional(), ids }),
   'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/), openOnly: z.boolean().optional() }),
 };
 const lifetime = CONNECTION_MINUTES * 60_000;

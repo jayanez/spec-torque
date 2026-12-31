@@ -212,3 +212,13 @@ test('the preview lists what --apply will ask about on stderr and leaves the pla
   for (const entry of listed.trim().split('\n\n').slice(1)) assert.ok(asked.err.includes(entry), entry);
   assert.equal(await writes(), 0);
 });
+
+test('--apply and --recover of a Jira plan are refused without --criteria-field, and say so', async t => {
+  const { cli, reconcile, writes } = await lab(t, '4', 'en', 'jira-cloud');
+  for (const mode of ['--apply', '--recover']) {
+    const refused = await cli([...reconcile, mode, '--tenant', 'sandbox', '--project', 'LAB', '--ids', '4']);
+    assert.equal(refused.code, 1, refused.err);
+    assert.match(refused.err, /A Jira write needs the acceptance criteria field\. Add --criteria-field/);
+  }
+  assert.equal(await writes(), 0);
+});

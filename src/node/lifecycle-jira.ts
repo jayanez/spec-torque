@@ -46,7 +46,8 @@ function jiraParent(value: unknown, subtask: boolean): NonNullable<LifecycleItem
 }
 
 // `apiBase` is set only by the local session after it verified the Atlassian gateway for a scoped token.
-export type JiraReadRequest = CommonRead & { provider: 'jira-cloud'; criteriaField: string; apiBase?: string };
+// Without `criteriaField` the specification of an issue is its description: no criteria are asked for or recorded.
+export type JiraReadRequest = CommonRead & { provider: 'jira-cloud'; criteriaField?: string; apiBase?: string };
 
 export function jiraCredentials(env: NodeJS.ProcessEnv) {
   if (env.SPECTORQUE_JIRA_EMAIL && env.SPECTORQUE_JIRA_API_TOKEN) {
@@ -83,7 +84,9 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
   const project = z.object({ id: numericId }).safeParse(
     await get(base + '/project/' + encodeURIComponent(request.project)));
   if (!project.success) throw new Error('Could not resolve the selected Jira project.');
-  const fields = ['project', 'summary', 'status', 'issuetype', 'updated', 'parent', 'issuelinks', 'description', request.criteriaField];
+  const { criteriaField } = request;
+  const fields = ['project', 'summary', 'status', 'issuetype', 'updated', 'parent', 'issuelinks', 'description',
+    ...(criteriaField ? [criteriaField] : [])];
   const items = new Map<string, LifecycleItemV1>();
   const leftOut: LeftOut[] = [];
   for (const requested of request.ids) {
@@ -115,18 +118,20 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
     const observed = [
       field('title', values.summary, updated.data, 'text'),
       field('state', status.success ? status.data.name : undefined, updated.data, 'text'),
-      // Jira sends null for an empty field. One that it leaves out was not received.
+      // Jira sends null for an empty field. One that it leaves out was not received. No request that is made here proves
+      // that a field does not apply to an issue, so none is recorded as `not-applicable`.
       field(DESCRIPTION, values.description, updated.data, 'adf-json'),
     ];
-    if (kind === 'requirement') observed.push(field(request.criteriaField, values[request.criteriaField], updated.data, 'adf-json'));
-    if (kind === 'requirement') {
+    // The history is only proof of a change to the criteria, so without that field neither is read.
+    if (kind === 'requirement' && criteriaField) {
+      observed.push(field(criteriaField, values[criteriaField], updated.data, 'adf-json'));
       try {
         const history = jiraHistory.safeParse(await get(base + '/issue/' + id + '/changelog?startAt=0&maxResults=100'));
-        const confirmation = jiraIssue.safeParse(await get(base + '/issue/' + id + '?fields=updated,' + request.criteriaField));
-        const criteria = observed.find(entry => entry.id === request.criteriaField);
+        const confirmation = jiraIssue.safeParse(await get(base + '/issue/' + id + '?fields=updated,' + criteriaField));
+        const criteria = observed.find(entry => entry.id === criteriaField);
         if (history.success && confirmation.success && confirmation.data.id === id &&
             confirmation.data.fields.updated === updated.data &&
-            isDeepStrictEqual(confirmation.data.fields[request.criteriaField], values[request.criteriaField]) &&
+            isDeepStrictEqual(confirmation.data.fields[criteriaField], values[criteriaField]) &&
             history.data.values.every(entry => Date.parse(entry.created) <= Date.parse(updated.data)) &&
             criteria?.coverage === 'observed') {
           criteria.evidence.historyIds = history.data.values.map(entry => entry.id);
@@ -202,25 +207,44 @@ export async function jiraFields(get: ProviderRequest, base: string): Promise<Di
   return list(options);
 }
 
+/** One list of issues asks Jira for at most this many pages, whatever its tokens say. */
+const jiraListPages = 10;
+const jiraSearchPage = z.object({ isLast: z.boolean().optional(), nextPageToken: z.string().optional(), issues: z.array(z.object({
+  key: z.string().min(1).max(100),
+  fields: z.object({ summary: label.nullish(), status: z.object({ name: label }).nullish(),
+    issuetype: z.object({ name: label, subtask: z.boolean() }).nullish() }),
+})).max(listLimit) });
+
+/** The issues of a project, page by page up to the list limit. The list is incomplete unless Jira ended it. */
 export async function jiraItems(get: ProviderRequest, base: string, project: string): Promise<Discovery> {
   if (!jiraProjectKeyPattern.test(project)) throw new Error('Select a Jira project key.');
-  const page = z.object({ nextPageToken: z.string().optional(), issues: z.array(z.object({
-    key: z.string().min(1).max(100),
-    fields: z.object({ summary: label.nullish(), status: z.object({ name: label }).nullish(),
-      issuetype: z.object({ name: label, subtask: z.boolean() }).nullish() }),
-  })).max(listLimit) }).parse(await get(base + '/rest/api/3/search/jql', {
-    jql: 'project = "' + project + '" ORDER BY key ASC', maxResults: listLimit, fields: ['summary', 'issuetype', 'status'] }));
-  return list(page.issues.map(({ key, fields }) => {
+  const found = new Map<string, z.infer<typeof jiraSearchPage>['issues'][number]['fields']>();
+  const tokens = new Set<string>();
+  let nextPageToken: string | undefined;
+  let complete = false;
+  for (let request = 0; request < jiraListPages && found.size < listLimit; request++) {
+    const page = jiraSearchPage.parse(await get(base + '/rest/api/3/search/jql', {
+      jql: 'project = "' + project + '" ORDER BY key ASC', maxResults: listLimit, fields: ['summary', 'issuetype', 'status'],
+      ...(nextPageToken ? { nextPageToken } : {}) }));
+    const before = found.size;
+    for (const { key, fields } of page.issues) found.set(key, fields);
+    nextPageToken = page.nextPageToken;
+    if (nextPageToken === undefined) { complete = page.isLast !== false; break; }
+    // An empty or repeated token, or a page that adds nothing, could go on for ever.
+    if (!nextPageToken || tokens.has(nextPageToken) || found.size === before) break;
+    tokens.add(nextPageToken);
+  }
+  return list([...found].map(([key, fields]) => {
     const type = fields.issuetype;
     return { id: key, name: fields.summary || key,
       detail: [key, type?.name, fields.status?.name].filter(Boolean).join(' · '),
       // The reader observes stories, tasks and subtasks. Other types stay visible, not selectable.
       ...(type && jiraKind(type) ? {} : { disabled: true }) };
-  }), Boolean(page.nextPageToken));
+  }), !complete);
 }
 
 /** Only the selected criteria field is written, as an Atlassian document. */
-export const jiraWritable = (operation: ProviderFieldUpdate, criteriaField: string) =>
+export const jiraWritable = (operation: ProviderFieldUpdate, criteriaField?: string) =>
   operation.target.fieldId === criteriaField && operation.before.format === 'adf-json' && operation.after.format === 'adf-json';
 
 /** A person saves the change in Jira. The history of the issue shows whether it was that change and no other. */

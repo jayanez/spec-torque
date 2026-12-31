@@ -55,7 +55,7 @@ real accounts, with its limits, in [compatibility](compatibility.md#060-provider
 | Route | Included in 0.6.1 | Evidence boundary |
 |---|---|---|
 | Azure Boards | Read selected work items, with their descriptions, from a single project and exact Area Path, chosen from lists in the Workbench, using Microsoft Entra or a read PAT | Read live with a PAT in one Agile project. Entra tokens, other processes and restricted Area Paths were not. The reads were made with 0.6.0 development packages, before descriptions were read |
-| Jira Cloud | Read selected stories, tasks and subtasks, their descriptions and one criteria field, chosen from lists in the Workbench, with an API token with scopes through `api.atlassian.com` or one without scopes on the site | Read live in team-managed projects with an API token with scopes, through `api.atlassian.com`. A token without scopes, company-managed projects and restricted issues were not. The project style is not checked. The reads were made with 0.6.0 development packages, before descriptions were read |
+| Jira Cloud | Read selected stories, tasks and subtasks, their descriptions and one optional criteria field (the Workbench still asks for it), chosen from lists in the Workbench, with an API token with scopes through `api.atlassian.com` or one without scopes on the site | Read live in team-managed projects with an API token with scopes, through `api.atlassian.com`. A token without scopes, company-managed projects and restricted issues were not. The project style is not checked. The reads were made with 0.6.0 development packages, before descriptions were read |
 | Personal GitHub Projects on GitHub.com | Read a selected personal project and visible linked Issues, preserving unknown and partial coverage | Read live with classic tokens, with and without `repo`. Access to private Projects and linked Issues varies by credential; organization Projects are tracked in #475 |
 | Local repository and capture files | Continue using repository specs or import a saved capture | A fixture or imported capture does not establish current provider access |
 
@@ -77,6 +77,24 @@ or a PAT in `AZURE_DEVOPS_PAT`. Use the token for the selected organization. For
 Jira use `SPECTORQUE_JIRA_EMAIL` and `SPECTORQUE_JIRA_API_TOKEN` from the local
 credential environment. This Jira route uses Basic authentication on the Jira site.
 Use numeric issue IDs to continue following an issue after a key change.
+
+For Jira, `--criteria-field` is optional. A project without a paragraph field for
+acceptance criteria is read without it: the specification of an issue is then its
+description, and the capture records no criteria field and does not say that
+criteria are missing or unread. No changelog is read either. With the field, a
+story records it as before: `null` is empty, and a field that Jira leaves out of
+the answer is unknown. A capture never records it as `not-applicable`, because
+none of the requests that are made gives documented proof that a field does not
+apply to an issue. A write needs the field: `lifecycle-reconcile --apply` and
+`--recover` refuse to run without it. The local session accepts a scope without
+it; the Workbench form still requires one.
+
+The Workbench list of issues follows `nextPageToken` of
+[the JQL search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/)
+up to 200 issues, with at most 10 requests. It says that it is incomplete when
+there are more, when Jira does not end it, or when a token is empty or repeated or
+a page adds no issue. This rests on the published contract and has been tested with
+fixtures only.
 Credentials and provider URLs are independent of any loaded file.
 
 The capture preserves HTML and ADF and reports incomplete coverage when requested

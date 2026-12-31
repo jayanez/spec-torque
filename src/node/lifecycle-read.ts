@@ -36,7 +36,7 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
       !request.ids.every(request.provider === 'azure-devops' ? azureItemId : jiraItemId)) {
     throw new Error('Invalid Lifecycle tenant, project or item IDs.');
   }
-  if (request.provider === 'jira-cloud' && !jiraCriteriaField.test(request.criteriaField)) {
+  if (request.provider === 'jira-cloud' && request.criteriaField !== undefined && !jiraCriteriaField.test(request.criteriaField)) {
     throw new Error('Select a Jira custom field ID.');
   }
   const get = transport(credentials(request, env), paced(fetcher));
