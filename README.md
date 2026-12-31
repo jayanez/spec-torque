@@ -113,7 +113,7 @@ This section describes the 0.7.0 candidate, which is in development and not publ
 - **Status and roadmap of a capture.** `lifecycle-snapshot --view status` or `--view roadmap` shows declared state, progress, proven and unknown blockers and the next step. In an Azure capture, progress is unknown for now.
 - **Move a source profile.** `lifecycle-rebind` proposes a profile for another provider, project, domain or scope without writing it. Another provider, project or Jira site removes the file bindings and the chosen features.
 - **Provider limits are respected.** Reads wait as long as the provider asks with `Retry-After`, within a limit. Writes are never repeated.
-- **Kiro acceptance criteria count.** C1.3 and C2.3 read numbered acceptance criteria and their `_Requirements: …_` citations, so in Kiro specs both can rise or fall.
+- **Kiro acceptance criteria count.** C1.3 and C2.3 read numbered acceptance criteria and their `_Requirements: …_` citations, so in Kiro specs both can rise or fall. Expect more `partial` than `supported` where they read `missing` before: one task without a citation, or one criterion that is uncited or unread, is enough.
 
 ## See the difference
 
