@@ -183,3 +183,56 @@ ancestor readings disagreed; the reason order contradicted B367 on `missing`; an
 above settles them.
 
 ## Amendments
+
+### A1, 2026-12-31, before the candidate and before any fresh content was read
+
+A reviewer other than the author read the freeze (`48906992`, sources `563e989c`), asked to amend it and read no content of the fresh set. The judge, the twins and the harness carry these changes. The source
+selection does not change. Each replaced sentence and its new text:
+
+**R2.** Replaced: "A requirement heading is *unread* when some of its criteria may not have been read: it holds neither a criterion nor a recognized definition (R3); or a criteria heading in it holds, among its own
+lines at the least indentation of its list items or anywhere below a deeper heading, a list item that is neither a criterion nor a recognized definition. It is named `Requirement N`." New:
+
+> A requirement heading is *unread* when some of its criteria may not have been read: it holds neither a criterion nor a recognized definition (R3); or a criteria heading in it holds, among its own lines at the
+> least indentation of its list items or anywhere below a deeper heading, a list item that is neither a criterion nor a recognized definition; or an ordered list item in its section, outside every criteria
+> heading, is not a recognized definition. A list item above the least indentation is also unread, unless it is indented at least to the text column of an earlier item of the same own lines. It is named
+> `Requirement N`. A criteria heading that no requirement heading holds is also *unread* when it holds, among its own lines or below a deeper heading, a list item that is not a recognized definition. It is named
+> by the nearest heading above it of a higher level, or by its own text.
+
+"Its section" is what the heading holds and no inner requirement heading holds. The text column of an item is where its text starts, a tab counting four.
+
+**R4.** Replaced: "`N.k`: a citation of that criterion;". New: "`N.k`: a citation of that criterion, its numbers read without leading zeros, as in R2 (the ends of a range too);".
+Replaced: "The part is unresolved when it holds an ID that does not resolve and that B367 does not read as a reference;". New: "The part is unresolved when it holds an ID that does not resolve;" (in any position of the
+annotation). Replaced: "anything else (`2`, `All`, `1.1 and 1.2`): unresolved." New: "anything else (`2`, `All`, `1.1 and 1.2`, or `FR-001 SC-001` without a comma): unresolved."
+
+**R5.** Replaced: "A checkbox item here is a list item whose text starts with `[`, one character and `]` (Kiro also writes `[-]`, `[~]` and `[ ]*`)." New: "A checkbox item here is a list item whose text starts with `[`,
+one character and `]`, followed by the end of the line, a space, a tab or `*` (Kiro also writes `[-]`, `[~]` and `[ ]*`)."
+
+**R7.** Replaced: "no part is unresolved and no requirement heading is unread." New: "no part is unresolved and nothing is unread (R2)."
+
+**R9.** Replaced: "`reason.unread-kiro-criteria`, for C1.3 when it is `partial` and a requirement heading is unread. The IDs are `Requirement N`, unique, in numeric order." New: "`reason.unread-kiro-criteria`, for C1.3
+when it is `partial` and a requirement heading, or a criteria heading that no requirement heading holds, is unread. The IDs are `Requirement N` in numeric order and then the names of those criteria headings in line
+order, each once." The English text and the reason order do not change.
+
+**Recorded limits, added:**
+
+- C2.3 can rise: a task that cites a recognized ID through a sub-bullet annotation now holds that citation. Only an annotation in a Kiro `tasks.md` does this.
+- These forms are still not read, and can leave C1.3 `supported`: a numbered line without a space (`2.WHEN`); bullets, bold text or a table under a bold `**Acceptance Criteria**` or under another heading that is not a criteria
+  heading, in a requirement that has a criterion or a recognized definition; criteria outside every requirement heading and every criteria heading; `_Requirements: 9.9_.` or another line that is no annotation,
+  beside a valid one; a nonexistent `SC-999` or `PERF-9`, which R4 ignores; and an annotation inside an HTML comment, which is read as any other line.
+
+**Gate 3, added:** it hardly exercises Kiro. The 30 earlier roots have no `.kiro/specs/` path, and the four Kiro features it judges are calibration fixtures.
+
+**Gate 4.** Replaced: "the judge: **0 violations** over every feature of the fresh set, at least 15 repositories read, and at least 30 features with a native criterion and an annotation". New: "the judge: **0 violations**
+over every feature of the fresh set, at least 15 repositories read, at least 30 features with a native criterion and an annotation, of which at least 20 have a native citation that resolves, and no Kiro feature
+skipped for size". The judge prints the counts of a run over the fresh set and exits with an error when a minimum is not met.
+
+**The fresh set, added:** agreement between the judge and the engine cannot reveal a blind spot that they share.
+
+**Power.** Replaced: "unresolved parts by form, annotation-like lines that R4 does not read, and unread requirement headings by form." New: "unresolved parts by form, annotation-like lines that R4 does not read,
+unread requirement and criteria headings by form, and numbered lists under headings the rule does not recognize, by heading form."
+
+**Harness.** P1 does not change, but the judge now compares every field of the assessment and of its summary except the engine version, the time of the run, the practices, the dimension scores and the known
+summary keys. `scripts/precision/h217.ts` returns its report, so that the judge can read the roots read and the scopes over the limit.
+
+**Twins.** The count above is that of the freeze. With this amendment `tests/precision-h367.test.ts` has 115 constructs in two languages; on B367, 214 of the 230 cases fail the candidate expectations, and the 16
+that pass are the same eight constructs as before.

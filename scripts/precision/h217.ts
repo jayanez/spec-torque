@@ -172,6 +172,8 @@ export async function runCheck(check: Check, usage: string) {
   const { results: _r, ...printed } = report;
   console.log(JSON.stringify(printed, null, 2));
   process.exitCode = !results.length || report.violations.length || roots.unreadable.length ? 1 : 0;
+  // H367 (#367): its gate 4 also reads how many roots were read and which scopes were over the limit.
+  return report;
 }
 
 /** Whether the file is the process entry point, compared as real paths. */

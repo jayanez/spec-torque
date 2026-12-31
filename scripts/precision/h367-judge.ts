@@ -3,17 +3,19 @@
  * criteria of `requirements.md` and the `_Requirements: …_` annotations of `tasks.md` are read by C1.3 and C2.3; nothing else moves.
  *
  * The judge has its own reading of R1 to R5, scanned by hand, and predicts status, reason code, params, English text and evidence of both
- * practices (R6 to R9). From the baseline engine it takes the definitions (`definitionsIn`), the references and their resolution
+ * practices (R6 to R9), with amendment A1. From the baseline engine it takes the definitions (`definitionsIn`), the references and their resolution
  * (`traceability`) and `lineScope`; unrecognized IDs and uncited success criteria come from the H429 judge's reader and the H217a task
  * items from its judge. The same prediction without the Kiro reading must reproduce what the baseline says (J0).
  *
  *   node --import tsx scripts/precision/h367-judge.ts --baseline <ref> [--candidate <ref>] [--roots <roots.json>] [--out <file>]
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { DIMENSIONS } from '../../src/core/catalog.js';
 import { render } from '../../src/core/i18n.js';
 import type { Assessment, Evidence, MessageParams, Status } from '../../src/core/types.js';
+import { repository } from './engines.js';
 import { predictedTenths } from './h172-judge.js';
 import { invalidEvidence } from './h187-judge.js';
 import { isMain, runCheck, type Check, type Selection } from './h217.js';
@@ -39,7 +41,8 @@ const byId = (a: string, b: string) => { const [n, k] = a.split('.'), [m, j] = b
 const byCode = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
 // ---- Lines -----------------------------------------------------------------------------------------------------------
-interface Item { indent: number; ordered: boolean; number: string; rest: string }
+/** `column`: where the item's text starts (A1, indentation drift). */
+interface Item { indent: number; column: number; ordered: boolean; number: string; rest: string }
 /** `fenced`: in a fenced block, fence runs included. */
 interface Line { text: string; fenced: boolean; blank: boolean; rule: boolean; level: number; heading: string; item: Item | undefined }
 const isRule = (t: string) => { const marks = [...t].filter(c => !gap(c)); return marks.length >= 3 && marks.every(c => '-*_='.includes(c)); };
@@ -63,7 +66,10 @@ function itemOf(text: string): Item | undefined {
   else if ('-*+'.includes(text[at] ?? ' ')) after = at + 1;
   else return undefined;
   if (after < text.length && !gap(text[after])) return undefined;
-  return { indent, ordered: number !== '', number, rest: text.slice(skipGaps(text, after)) };
+  const start = skipGaps(text, after);
+  let column = indent + after - at;
+  for (const c of text.slice(after, start)) column += c === '\t' ? 4 : 1;
+  return { indent, column: start > after ? column : column + 1, ordered: number !== '', number, rest: text.slice(start) };
 }
 export function linesOf(content: string): Line[] {
   let open = false;
@@ -95,20 +101,37 @@ export const isCriteriaHeading = (text: string) => { const t = text.normalize('N
 
 export interface Criterion { line: number; id: string }
 export interface Requirement { n: string; criteria: number; definitions: number; bad: boolean }
+/** A criteria heading that no requirement heading holds (A1), named by the nearest heading above it of a higher level, or by its own text. */
+export interface Orphan { name: string; line: number; bad: boolean }
+/** The heading form of a numbered list that no requirement or criteria heading names (A1, power only). */
+function formOf(heading: string | undefined): string {
+  if (heading === undefined) return 'no heading';
+  const t = heading.toLowerCase();
+  return /^\W*(requirement|requisito|requerimiento)/u.test(t) ? 'another requirement form' : /criteri/u.test(t) ? 'another criteria form' : /^\W*\d/u.test(t) ? 'numbered heading' : 'other heading';
+}
 /** The criteria and requirement headings of one `requirements.md`; `defined`: its lines that are defining positions on the baseline. */
 export function readRequirements(content: string, defined: ReadonlySet<number> = new Set()) {
-  const criteria: Criterion[] = [], requirements: Requirement[] = [];
+  const criteria: Criterion[] = [], requirements: Requirement[] = [], orphans: Orphan[] = [], lists: string[] = [];
   let open: { level: number; requirement: Requirement }[] = [];
   let headings: { level: number; requirement: Requirement }[] = [];
+  let outside: { level: number; orphan: Orphan }[] = [];
+  let above: { level: number; text: string }[] = [];
   let current: { owner: Requirement; items: { line: number; item: Item }[] } | undefined;
+  /** The text of the nearest heading when it is neither a requirement nor a criteria heading, and whether its list was counted. */
+  let other: { text: string | undefined } | undefined = { text: undefined };
+  let counted = false;
   const flush = () => {
     if (!current) return;
     const { owner, items } = current;
     const least = Math.min(...items.map(i => i.item.indent));
     const outer = headings.slice(0, -1);
+    let column = Infinity;
     for (const { line, item } of items) {
       const criterion = item.ordered && item.indent === least && item.rest.trim() !== '';
       if (criterion) { criteria.push({ line, id: `${owner.n}.${plain(item.number)}` }); owner.criteria++; }
+      // A1: an item above the least indentation that reaches no earlier item's text column is no sub-item.
+      if (item.indent > least && item.indent < column) owner.bad = true;
+      column = Math.min(column, item.column);
       if (criterion || defined.has(line)) continue;
       if (item.indent === least) owner.bad = true;
       // Below a deeper heading of an outer criteria heading, at any indentation.
@@ -123,24 +146,40 @@ export function readRequirements(content: string, defined: ReadonlySet<number> =
       flush();
       open = open.filter(r => r.level < line.level);
       headings = headings.filter(h => h.level < line.level);
+      outside = outside.filter(o => o.level < line.level);
+      above = above.filter(h => h.level < line.level);
       const n = requirementNumber(line.heading);
+      other = undefined;
+      counted = false;
       if (n !== undefined) {
         const requirement = { n, criteria: 0, definitions: 0, bad: false };
         requirements.push(requirement);
         open.push({ level: line.level, requirement });
-      } else if (open.length && isCriteriaHeading(line.heading)) {
+      } else if (!isCriteriaHeading(line.heading)) other = { text: line.heading };
+      else if (open.length) {
         const owner = open.at(-1)!.requirement;
         headings.push({ level: line.level, requirement: owner });
         current = { owner, items: [] };
+      } else {
+        const orphan = { name: above.at(-1)?.text ?? line.heading, line: number, bad: false };
+        orphans.push(orphan);
+        outside.push({ level: line.level, orphan });
       }
+      above.push({ level: line.level, text: line.heading });
     } else if (line.item) {
       if (current) current.items.push({ line: number, item: line.item });
-      else if (!defined.has(number)) for (const h of headings) h.requirement.bad = true;
+      else if (!defined.has(number)) {
+        for (const h of headings) h.requirement.bad = true;
+        // A1: a numbered item of a requirement's section, outside every criteria heading.
+        if (line.item.ordered && !headings.length && !outside.length && open.length) open.at(-1)!.requirement.bad = true;
+      }
+      if (!defined.has(number)) for (const o of outside) o.orphan.bad = true;
+      if (line.item.ordered && other && !counted) { lists.push(formOf(other.text)); counted = true; }
     }
     if (defined.has(number) && open.length) open.at(-1)!.requirement.definitions++;
   });
   flush();
-  return { criteria, requirements };
+  return { criteria, requirements, orphans, lists };
 }
 export const unread = (r: Requirement) => r.bad || (!r.criteria && !r.definitions);
 
@@ -180,7 +219,7 @@ const textLine = (l: Line) => !l.fenced && !l.blank && !l.rule;
 const startsBlock = (l: Line) => { const t = l.text.trimStart(); return Boolean(l.level || itemOf(l.text) || '|><'.includes(t[0] ?? ' ') || /^#{1,6}$/.test(t) || t.startsWith('```') || t.startsWith('~~~')); };
 /** A list item is a block start but can be continued; a heading, a table row, a quote, HTML and a fence cannot. */
 const continuable = (l: Line) => { const t = l.text.trimStart(); return textLine(l) && !l.level && !'|><'.includes(t[0] ?? ' ') && !/^#{1,6}$/.test(t); };
-const checkbox = (l: Line) => { if (!l.item) return false; const chars = [...l.item.rest.slice(0, 4)]; return chars[0] === '[' && chars[2] === ']'; };
+const checkbox = (l: Line) => { if (!l.item) return false; const chars = [...l.item.rest.slice(0, 5)]; return chars[0] === '[' && chars[2] === ']' && [undefined, ' ', '\t', '*'].includes(chars[3]); };
 
 export interface Annotation { line: number; body: string; item: number | undefined }
 /** The body of an annotation line, or undefined. */
@@ -315,18 +354,13 @@ function ignorableAt(text: string, at: number): number | undefined {
 
 export type Form = 'whole-requirement' | 'all' | 'range' | 'missing-criterion' | 'ambiguous' | 'recognized-id' | 'no-task' | 'other';
 export interface Read { unresolved: { part: string; form: Form }[]; native: string[]; ids: string[] }
-export interface Context { criteria: Map<string, number>; specs: SpecIds; feature: string; reads: string[] }
+export interface Context { criteria: Map<string, number>; specs: SpecIds; feature: string }
 /**
  * The parts of one annotation (R4): the criteria and IDs it cites and its unresolved parts. `criteria`: how many items have each ID.
- * `reads`: the IDs the baseline reads as references on this line, one entry per reference.
  */
 export function readAnnotation(body: string, hasTask: boolean, context: Context): Read {
   const out: Read = { unresolved: [], native: [], ids: [] };
   const { criteria, specs, feature } = context;
-  const reads = new Map<string, number>(), seen = new Map<string, number>();
-  for (const id of context.reads) reads.set(id, (reads.get(id) ?? 0) + 1);
-  /** Whether the baseline reads this occurrence: it misses only the last ones, directly before the closing `_`. */
-  const read = (id: string) => { seen.set(id, (seen.get(id) ?? 0) + 1); return seen.get(id)! <= (reads.get(id) ?? 0); };
   let nativeLeft = 200, idLeft = 200;
   const cite = (part: string, form: Form, ids: string[]) => {
     if (!hasTask) out.unresolved.push({ part, form: 'no-task' });
@@ -385,19 +419,17 @@ export function readAnnotation(body: string, hasTask: boolean, context: Context)
       else at = skipGaps(part, end);
     }
     const own = recognized.filter(r => !r.external), foreign = recognized.length - own.length;
-    if (!other && !own.length) { for (const r of recognized) r.ids.forEach(read); continue; }
+    if (!other && !own.length) continue;
     if (!other && !ignored && !foreign) {
       let missed = false;
       for (const id of own.flatMap(r => r.ids)) {
-        const baseline = read(id);
         if (specs.resolvable.has(`${feature}:${id}`)) { if (hasTask) out.ids.push(id); }
-        else if (!baseline) missed = true;
+        else missed = true;
       }
       if (!hasTask) out.unresolved.push({ part, form: 'no-task' });
       else if (missed) out.unresolved.push({ part, form: 'recognized-id' });
       continue;
     }
-    idsIn(part).forEach(x => read(x.id));
     const lower = part.toLowerCase();
     out.unresolved.push({ part, form: !hasTask ? 'no-task' : /^\d+$/.test(part) ? 'whole-requirement' : lower === 'all' || lower === 'todos' ? 'all' : 'other' });
   }
@@ -408,7 +440,7 @@ export function readAnnotation(body: string, hasTask: boolean, context: Context)
 export interface Reading { status: Status; reasonCode: string; reasonParams: MessageParams; reason: string; evidence: Evidence[] }
 export interface Facts {
   nativeCriteria: number; annotations: number; unresolved: { part: string; form: Form }[]; unreadForms: string[]; unreadLines: Record<string, number>;
-  resolution: string[];
+  resolution: string[]; nativeCited: boolean; otherLists: string[];
 }
 export interface Prediction { c13: Reading; c23: Reading; facts: Facts }
 
@@ -436,7 +468,7 @@ export function readKiro(engine: Engine, selection: Selection, before: Assessmen
   const byPath = new Map(active.map(a => [a.path, a]));
   const definitions = engine.definitionsIn(selection.artifacts).map(d => ({ ...d, feature: byPath.get(d.path)!.featureId }));
   const specs = specIds(engine, selection.artifacts, definitions);
-  const facts: Facts = { nativeCriteria: 0, annotations: 0, unresolved: [], unreadForms: [], unreadLines: {}, resolution: [] };
+  const facts: Facts = { nativeCriteria: 0, annotations: 0, unresolved: [], unreadForms: [], unreadLines: {}, resolution: [], nativeCited: false, otherLists: [] };
   // Baseline references from tasks documents, and its disagreements with the judge's own reading of what resolves.
   const references = before.traceability.filter(t => byPath.get(t.from)?.role === 'tasks');
   // Where the baseline read an ID somewhere in the feature, its resolution is the fact; the judge's own reading serves the others.
@@ -452,10 +484,12 @@ export function readKiro(engine: Engine, selection: Selection, before: Assessmen
 
   // R2 and R3: criteria per feature, and the requirement headings not read in full.
   const items = new Map<string, Map<string, { path: string; line: number; defined: boolean }[]>>();
-  const unreadNames = new Set<string>();
+  const unreadNames = new Set<string>(), orphanNames = new Set<string>();
   for (const a of kiro ? active.filter(x => directly(x, 'requirements.md')) : []) {
     const defined = new Set(definitions.filter(d => d.path === a.path).map(d => d.line));
-    const { criteria, requirements } = readRequirements(a.content, defined);
+    const { criteria, requirements, orphans, lists } = readRequirements(a.content, defined);
+    facts.otherLists.push(...lists);
+    for (const o of orphans.filter(x => x.bad)) { orphanNames.add(o.name); facts.unreadForms.push('criteria heading outside a requirement'); }
     const map = items.get(a.featureId) ?? new Map();
     items.set(a.featureId, map);
     for (const c of criteria) map.set(c.id, [...map.get(c.id) ?? [], { path: a.path, line: c.line, defined: defined.has(c.line) }]);
@@ -472,10 +506,10 @@ export function readKiro(engine: Engine, selection: Selection, before: Assessmen
     const counts = new Map([...items.get(a.featureId) ?? []].map(([id, list]) => [id, list.length]));
     for (const annotation of annotationsIn(a.content)) {
       facts.annotations++;
-      const reads = references.filter(t => t.from === a.path && t.evidence.line === annotation.line).map(t => t.to.toUpperCase());
-      const read = readAnnotation(annotation.body, annotation.item !== undefined, { criteria: counts, specs, feature: a.featureId, reads });
+      const read = readAnnotation(annotation.body, annotation.item !== undefined, { criteria: counts, specs, feature: a.featureId });
       for (const u of read.unresolved) { unresolved.push(u.part); facts.unresolved.push(u); }
       for (const id of read.native) cited.add(`${a.featureId}:${id}`);
+      if (read.native.length) facts.nativeCited = true;
       for (const id of read.ids) citedIds.add(`${a.featureId}:${id}`);
       if (read.native.length || read.ids.length) { hitLines.add(`${a.path}:${annotation.line}`); citing.add(`${a.path}:${annotation.item}`); }
     }
@@ -507,7 +541,7 @@ export function readKiro(engine: Engine, selection: Selection, before: Assessmen
   const hits: Evidence[] = active.filter(a => a.role === 'tasks').flatMap(a => a.content.split(/\r?\n/).flatMap((text, i) => hitLines.has(`${a.path}:${i + 1}`) ? [{ path: a.path, line: i + 1, text: text.slice(0, 300) }] : []));
 
   const scope = readScope(engine, selection);
-  const unreadList = [...unreadNames].sort(byNumber).map(n => `Requirement ${n}`);
+  const unreadList = [...new Set([...[...unreadNames].sort(byNumber).map(n => `Requirement ${n}`), ...orphanNames])];
   const unresolvedList = [...new Set(unresolved)];
   // R8: every task holds a citation that resolves.
   const resolvedAt = new Set(resolved.map(t => `${t.from}:${t.evidence.line}`));
@@ -535,8 +569,18 @@ export function readKiro(engine: Engine, selection: Selection, before: Assessmen
 export const power = {
   moves: {} as Record<string, number>, reasons: {} as Record<string, number>, unresolvedByForm: {} as Record<string, number>,
   unreadAnnotationLines: {} as Record<string, number>, unreadHeadings: {} as Record<string, number>, movedOutsideKiro: 0,
-  gate4: { repositories: new Set<string>(), featuresWithCriterionAndAnnotation: 0 },
+  numberedListsUnderOtherHeadings: {} as Record<string, number>,
+  gate4: { featuresWithCriterionAndAnnotation: 0, featuresWithResolvedNativeCitation: 0 },
 };
+/** Gate 4 (A1): what the fresh set must reach, beside 0 violations; the minimums it misses. */
+export function gate4Failures(run: { repositoriesRead: number; features: number; resolved: number; kiroSkipped: string[] }): string[] {
+  return [
+    ...run.repositoriesRead < 15 ? [`${run.repositoriesRead} repositories read, fewer than 15`] : [],
+    ...run.features < 30 ? [`${run.features} features with a native criterion and an annotation, fewer than 30`] : [],
+    ...run.resolved < 20 ? [`${run.resolved} of them with a native citation that resolves, fewer than 20`] : [],
+    ...run.kiroSkipped.length ? [`Kiro features skipped for size: ${run.kiroSkipped.join(', ')}`] : [],
+  ];
+}
 /** The roots of `--roots`, whose scopes gate 4 counts. */
 const rootIds = new Set<string>();
 const count = (into: Record<string, number>, key: string, by = 1) => { into[key] = (into[key] ?? 0) + by; };
@@ -550,10 +594,13 @@ export function judgeH367(engine: Engine, selection: Selection, before: Assessme
   const v = (text: string) => violations.push(text);
   if (before.engineVersion !== '0.1.40') throw new Error(`H367 is judged against engine 0.1.40, not ${before.engineVersion}`);
   if (after.engineVersion !== '0.1.41') v(`P1: the candidate is engine ${after.engineVersion}, not 0.1.41`);
-  // P1: nothing but the two practices' status, reason and evidence moves.
-  const stable = (a: Assessment) => ({ schemaVersion: a.schemaVersion, rubricVersion: a.rubricVersion, artifacts: a.artifacts, id: a.id, name: a.name, findings: a.findings,
-    traceability: a.traceability, decisions: a.decisions, dimensions: a.dimensions.map(({ score: _s, ...d }) => d) });
-  if (!same(stable(before), stable(after))) v('P1: schema, rubric, artifacts, id, findings, traceability, decisions or dimension shape changed');
+  // P1: nothing but the two practices' status, reason and evidence moves. Every other field is compared (A1), but the time of the run;
+  // the scores and counts P3 judges are set aside.
+  const stable = ({ engineVersion: _e, createdAt: _t, practices: _p, dimensions, summary, ...rest }: Assessment) => {
+    const { score: _s, maximum: _m, reachable: _r, assessedDimensions: _d, supported: _a, partial: _b, missing: _c, unknown: _u, notApplicable: _n, ...more } = summary;
+    return { ...rest, summary: more, dimensions: dimensions.map(({ score: _score, ...d }) => d) };
+  };
+  if (!same(stable(before), stable(after))) v('P1: a field beside the practices, the scores and the counts changed');
   if (!same(before.practices.map(p => p.id), after.practices.map(p => p.id))) v('P1: the practices or their order changed');
   const predicted = readKiro(engine, selection, before), today = readKiro(engine, selection, before, false);
   for (const t of predicted.facts.resolution) v(`J0: the judge and the baseline disagree on what resolves: ${t}`);
@@ -596,9 +643,10 @@ export function judgeH367(engine: Engine, selection: Selection, before: Assessme
   for (const u of predicted.facts.unresolved) count(power.unresolvedByForm, u.form);
   for (const form of predicted.facts.unreadForms) count(power.unreadHeadings, form);
   for (const [form, n] of Object.entries(predicted.facts.unreadLines)) count(power.unreadAnnotationLines, form, n);
-  if (rootIds.has(selection.name)) {
-    power.gate4.repositories.add(selection.name);
-    if (predicted.facts.nativeCriteria && predicted.facts.annotations) power.gate4.featuresWithCriterionAndAnnotation++;
+  for (const form of predicted.facts.otherLists) count(power.numberedListsUnderOtherHeadings, form);
+  if (rootIds.has(selection.name) && predicted.facts.nativeCriteria && predicted.facts.annotations) {
+    power.gate4.featuresWithCriterionAndAnnotation++;
+    if (predicted.facts.nativeCited) power.gate4.featuresWithResolvedNativeCitation++;
   }
   return violations;
 }
@@ -611,8 +659,22 @@ export const check: Check = {
 
 if (isMain(import.meta.url)) {
   const { values } = parseArgs({ strict: false, options: { roots: { type: 'string' } } });
-  if (typeof values.roots === 'string') for (const root of JSON.parse(readFileSync(values.roots, 'utf8')) as { id: string }[]) rootIds.add(root.id);
-  await runCheck(check, 'Use: h367-judge.ts --baseline <ref> [--candidate <ref>] [--roots <roots.json>] [--out <file>]');
-  const { repositories, ...gate4 } = power.gate4;
-  console.log(JSON.stringify({ kind: 'h367-power', ...power, gate4: { repositoriesWithFeatures: repositories.size, ...gate4 } }, null, 2));
+  // The run is gate 4's when its roots are the fresh set's.
+  let fresh = false;
+  if (typeof values.roots === 'string') {
+    const roots = JSON.parse(readFileSync(values.roots, 'utf8')) as { id: string; repository: string }[];
+    for (const root of roots) rootIds.add(root.id);
+    const sources = join(repository, 'fixtures/precision/h367-sources.json');
+    const selected = new Set(existsSync(sources) ? (JSON.parse(readFileSync(sources, 'utf8')) as { sources: { repository: string }[] }).sources.map(x => x.repository) : []);
+    fresh = values.roots.endsWith('h367-roots.json') || roots.some(r => selected.has(r.repository));
+  }
+  const report = await runCheck(check, 'Use: h367-judge.ts --baseline <ref> [--candidate <ref>] [--roots <roots.json>] [--out <file>]');
+  console.log(JSON.stringify({ kind: 'h367-power', ...power }, null, 2));
+  if (fresh) {
+    const counts = { repositoriesRead: report.roots.read, features: power.gate4.featuresWithCriterionAndAnnotation, resolved: power.gate4.featuresWithResolvedNativeCitation,
+      kiroSkipped: report.overLimit.filter(scope => /\.kiro\/specs\//i.test(scope)) };
+    const failures = gate4Failures(counts);
+    console.log(JSON.stringify({ kind: 'h367-gate4', ...counts, failures }, null, 2));
+    if (failures.length) process.exitCode = 1;
+  }
 }

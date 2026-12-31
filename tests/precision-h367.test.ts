@@ -4,15 +4,16 @@ import { analyze, classifyArtifact, ENGINE_VERSION } from '../src/core.js';
 import type { Assessment, Evidence, MessageParams, Status } from '../src/core.js';
 import { render } from '../src/core/i18n.js';
 import { predictedTenths } from '../scripts/precision/h172-judge.js';
-import { annotationBody, annotationsIn, check, judgeH367, readAnnotation, readKiro, readRequirements, requirementNumber, unread as unreadHeading } from '../scripts/precision/h367-judge.js';
+import { annotationBody, annotationsIn, check, gate4Failures, judgeH367, readAnnotation, readKiro, readRequirements, requirementNumber, unread as unreadHeading } from '../scripts/precision/h367-judge.js';
 
 // H367 (#367): in a feature under `.kiro/specs/`, C1.3 and C2.3 read the numbered acceptance criteria of `requirements.md` and the
 // `_Requirements: …_` annotations of `tasks.md` (docs/precision-h367.md). Frozen before the candidate. Every expectation is derived by hand
-// from R1–R10. Every twin also pins what B367 (230667b8, engine 0.1.40) says; that pin runs with SPECTORQUE_H367_BASELINE=1 on a B367
+// from R1–R10 and amendment A1. Every twin also pins what B367 (230667b8, engine 0.1.40) says; that pin runs with SPECTORQUE_H367_BASELINE=1 on a B367
 // engine. The candidate expectations run from engine 0.1.41, or with SPECTORQUE_H367_TESTS=1.
 type Lang = 'en' | 'es';
 type Kind = 'unresolved' | 'uncited' | 'unread';
-type Reason = 'check-satisfied' | 'signals-found' | 'no-evidence' | 'select-one-feature' | readonly ['missing-roles', role: 'spec' | 'tasks'] | readonly [Kind, count: number, ids: string];
+type Reason = 'check-satisfied' | 'signals-found' | 'no-evidence' | 'select-one-feature' | readonly ['missing-roles', role: 'spec' | 'tasks'] | readonly [Kind, count: number, ids: string] | readonly [Older, count: number, ids: string];
+type Older = 'unrecognized-requirements' | 'uncited-success-criteria';
 type Reading = readonly [Status, Reason];
 interface Expected { c13: Reading; c23: Reading; hits: number[] }
 interface Twin { id: string; lang: Lang; files: Record<string, string>; want: Expected; was: Expected }
@@ -25,8 +26,8 @@ const TEXT: Record<Kind, [code: string, text: (count: number, ids: string) => st
 };
 
 const words = {
-  en: { req: 'Requirement', ac: 'Acceptance Criteria', story: '**User Story:** As a user, I want a summary.', c: (i: number) => `WHEN case ${i} happens THEN the system SHALL handle it.`, label: '_Requirements:', task: 'Do the work', id: 'FR', must: 'The system MUST show the summary.', all: 'All', and: 'and', to: 'to', note: 'Notes' },
-  es: { req: 'Requisito', ac: 'Criterios de aceptación', story: '**Historia de usuario:** Como usuario quiero un resumen.', c: (i: number) => `CUANDO ocurre el caso ${i} EL sistema DEBE atenderlo.`, label: '_Requisitos:', task: 'Hacer el trabajo', id: 'RF', must: 'El sistema DEBE mostrar el resumen.', all: 'Todos', and: 'y', to: 'a', note: 'Notas' },
+  en: { req: 'Requirement', ac: 'Acceptance Criteria', story: '**User Story:** As a user, I want a summary.', c: (i: number) => `WHEN case ${i} happens THEN the system SHALL handle it.`, label: '_Requirements:', task: 'Do the work', id: 'FR', must: 'The system MUST show the summary.', all: 'All', and: 'and', to: 'to', note: 'Notes', reqs: 'Requirements', one: 'Acceptance Criterion', plain: 'Acceptance Criteria' },
+  es: { req: 'Requisito', ac: 'Criterios de aceptación', story: '**Historia de usuario:** Como usuario quiero un resumen.', c: (i: number) => `CUANDO ocurre el caso ${i} EL sistema DEBE atenderlo.`, label: '_Requisitos:', task: 'Hacer el trabajo', id: 'RF', must: 'El sistema DEBE mostrar el resumen.', all: 'Todos', and: 'y', to: 'a', note: 'Notas', reqs: 'Requisitos', one: 'Criterio de aceptacion', plain: 'Criterios de aceptacion' },
 } as const;
 const dir = '.kiro/specs/summary/';
 const doc = (title: string, lines: string[]) => [title, '', ...lines, ''].join('\n');
@@ -36,6 +37,8 @@ const items = (l: Lang, of: number | string[]) => typeof of === 'number' ? Array
 const requirement = (l: Lang, n: number, of: number | string[] = 2) => [`### ${words[l].req} ${n}`, '', words[l].story, '', `#### ${words[l].ac}`, '', ...items(l, of), ''];
 const own = (l: Lang, number: number, id = 1) => `${number}. ${words[l].id}-00${id}: ${words[l].must}`;
 const listed = (l: Lang) => ['## Glossary', '', `- ${words[l].id}-001: ${words[l].must}`, ''];
+/** An unrecognized requirement ID (H366). */
+const unlisted = (l: Lang) => ['## Glossary', '', `- PERF-1: ${words[l].must}`, ''];
 /** The annotation of these parts, as a sub-bullet of a task. */
 const note = (l: Lang, parts: string, indent = '  ') => `${indent}- ${words[l].label} ${parts}_`;
 /** A checkbox item; `mark` is what stands in its brackets and after them. */
@@ -44,9 +47,11 @@ const cites = (l: Lang, parts: string) => [item(l, '1'), note(l, parts)];
 /** A feature: the lines of requirements.md and of tasks.md. The first line of `tasks` is line 3 of its file. */
 const files = (spec: string[], tasks: string[], at = dir): Record<string, string> => ({ [at + 'requirements.md']: doc('# Requirements Document', spec), [at + 'tasks.md']: doc('# Implementation Plan', tasks) });
 const basic = (l: Lang, parts: string) => files(requirement(l, 1), cites(l, parts));
+/** Requirement 1, cited in full, and after it a criteria heading under this heading with one uncited item. */
+const beside = (l: Lang, heading: string) => files([...requirement(l, 1), heading, '', `#### ${words[l].ac}`, '', ...items(l, 1)], cites(l, '1.1, 1.2'));
 
 const met: Reading = ['supported', 'check-satisfied'], signals: Reading = ['partial', 'signals-found'], none: Reading = ['missing', 'no-evidence'];
-const listing = (status: Status, kind: Kind, ids: string[]): Reading => [status, [kind, ids.length, ids.slice(0, 5).join(', ')]];
+const listing = (status: Status, kind: Kind | Older, ids: string[]): Reading => [status, [kind, ids.length, ids.slice(0, 5).join(', ')] as Reason];
 const unresolved = (...parts: string[]) => listing('partial', 'unresolved', parts);
 const lost = (...parts: string[]) => listing('missing', 'unresolved', parts);
 const uncited = (...ids: string[]) => listing('partial', 'uncited', ids);
@@ -146,6 +151,52 @@ const constructs: Construct[] = [
   ['missing-with-unrecognized', l => files([...listed(l).map(x => x.replace(`${words[l].id}-001`, 'PERF-1')), ...requirement(l, 1)], cites(l, '1.9')), at(lost('1.9'), lost('1.9'))],
   // Only letters, digits, spaces and `.-–_` are shown, and at most 40 code points.
   ['markup-and-long', l => basic(l, `1.1, 1.2, **1.1**, ${'abcdefghij'.repeat(5)}`), at(listing('partial', 'unresolved', ['??1.1??', 'abcdefghij'.repeat(4)]), listing('partial', 'unresolved', ['??1.1??', 'abcdefghij'.repeat(4)]), 4)],
+  // ---- Amendment A1 ----
+  // A criteria heading that no requirement heading holds, named by the heading above it, is unread.
+  ['orphan-numbered-heading', l => beside(l, '### 2. Export'), at(unread('2. Export'), met, 4)],
+  ['orphan-bold-heading', l => beside(l, `### **${words[l].req} 2: Export**`), l => at(unread(`??${words[l].req} 2? Export??`), met, 4)],
+  ['orphan-dotted-heading', l => beside(l, `### ${words[l].req} 1.1: Export`), l => at(unread(`${words[l].req} 1.1? Export`), met, 4)],
+  ['orphan-same-level', l => files([...requirement(l, 2), `## ${words[l].reqs}`, '', `### ${words[l].req} 1`, '', `### ${words[l].ac}`, '', ...items(l, 2)], cites(l, '2.1, 2.2')), l => at(unread('Requirement 1', words[l].reqs), met, 4)],
+  ['orphans-after-numbered', l => files([...requirement(l, 1), '### Zeta', '', `#### ${words[l].ac}`, '', ...items(l, 1), '', '### Alpha', '', `#### ${words[l].ac}`, '', `- ${words[l].note}`, '', `### ${words[l].req} 3`, '', words[l].story], cites(l, '1.1, 1.2')), at(unread('Requirement 3', 'Zeta', 'Alpha'), met, 4)],
+  ['orphan-with-definitions', l => files([...requirement(l, 1), '## Export', '', `### ${words[l].ac}`, '', own(l, 1)], cites(l, `1.1, 1.2, ${words[l].id}-001`)), supported(4)],
+  // Indentation drift: an item above the least indentation that reaches no earlier item's text column.
+  ['drift-one-space', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, ` 2. ${words[l].c(2)}`]), cites(l, '1.1')), at(unread('Requirement 1'), met, 4)],
+  ['drift-two-spaces', l => files(requirement(l, 1, [...items(l, 2), `  3. ${words[l].c(3)}`]), cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  ['drift-bullet', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, `  - ${words[l].note}`, `2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  ['nested-ordered', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, `   1. ${words[l].note}`, `2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), supported(4)],
+  ['nested-tab', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, `\t- ${words[l].note}`, `2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), supported(4)],
+  ['tab-counts-four', l => files(requirement(l, 1, [`    1. ${words[l].c(1)}`, `\t2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), supported(4)],
+  // A numbered item of a requirement's section outside every criteria heading.
+  ['additional-criteria', l => files([...requirement(l, 1), `#### ${words[l].note}: ${words[l].ac}`, '', `1. ${words[l].c(3)}`], cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  ['numbered-before-criteria', l => files([`### ${words[l].req} 1`, '', `1. ${words[l].c(3)}`, '', `#### ${words[l].ac}`, '', ...items(l, 2)], cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  ['bold-label-with-definition', l => files([...requirement(l, 1), `### ${words[l].req} 2`, '', `- ${words[l].id}-001: ${words[l].must}`, '', `**${words[l].ac}**`, '', ...items(l, 1)], cites(l, `1.1, 1.2, ${words[l].id}-001`)), at(unread('Requirement 2'), met, 4)],
+  ['numbered-under-bullet', l => files([...requirement(l, 1), `- ${words[l].note}`, `  1. ${words[l].c(3)}`], cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  ['numbered-definition-outside', l => files([...requirement(l, 1), `#### ${words[l].note}`, '', own(l, 1)], cites(l, `1.1, 1.2, ${words[l].id}-001`)), supported(4)],
+  ['prose-bullets-table-outside', l => files([...requirement(l, 1), `#### ${words[l].note}`, '', words[l].story, `- ${words[l].note}`, '', '| a | b |', '|---|---|'], cites(l, '1.1, 1.2')), supported(4)],
+  // A recognized ID that does not resolve, in any position.
+  ['broken-id-first', l => files([...listed(l), ...requirement(l, 1)], cites(l, `${words[l].id}-999, ${words[l].id}-001, 1.1, 1.2`)), l => at(unresolved(`${words[l].id}-999`), unresolved(`${words[l].id}-999`), 4), at(met, signals, 4)],
+  ['broken-id-last', l => files([...listed(l), ...requirement(l, 1)], cites(l, `${words[l].id}-001, 1.1, 1.2, ${words[l].id}-999`)), l => at(unresolved(`${words[l].id}-999`), unresolved(`${words[l].id}-999`), 4), at(met, signals, 4)],
+  ['two-ids-one-part', l => files([...listed(l), ...requirement(l, 1)], cites(l, `${words[l].id}-001 SC-001, 1.1, 1.2`)), l => at(unresolved(`${words[l].id}-001 SC-001`), unresolved(`${words[l].id}-001 SC-001`), 4), at(met, signals, 4)],
+  // R5: the nearest item, its own indentation and what is no checkbox item.
+  ['parent-and-child', l => files(requirement(l, 1), [...cites(l, '1.1'), item(l, '1.1', '[ ]', '  '), note(l, '1.2', '    ')]), supported(4, 6)],
+  ['own-indentation', l => files(requirement(l, 1), [item(l, '1'), note(l, '1.1, 1.2', '')]), at(lost('1.1', '1.2'), lost('1.1', '1.2'))],
+  ['link-item', l => files(requirement(l, 1), ['- [x](http://a)', note(l, '1.1, 1.2')]), at(lost('1.1', '1.2'), lost('1.1', '1.2'))],
+  ['reference-item', l => files(requirement(l, 1), ['- [1](http://a)', note(l, '1.1, 1.2')]), at(lost('1.1', '1.2'), lost('1.1', '1.2'))],
+  ['tab-after-checkbox', l => files(requirement(l, 1), [`- [ ]\t1. ${words[l].task}`, note(l, '1.1, 1.2')]), supported(4)],
+  // The other forms of the headings and of the numbers.
+  ['requerimiento-singular', l => files([`### Requerimiento 1`, '', `#### ${words[l].one}:`, '', ...items(l, 2)], cites(l, '1.1, 1.2')), supported(4)],
+  ['unaccented-upper', l => files([`### ${words[l].req} 1`, '', `#### ${words[l].plain.toUpperCase()}:`, '', ...items(l, 2)], cites(l, '1.1, 1.2')), supported(4)],
+  ['closing-parenthesis', l => files(requirement(l, 1, [`1) ${words[l].c(1)}`, `2) ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), supported(4)],
+  ['leading-zeros', l => files(requirement(l, 1, [`01. ${words[l].c(1)}`, `02. ${words[l].c(2)}`]), cites(l, '1.01, 01.2')), supported(4)],
+  ['leading-zeros-range', l => files(requirement(l, 1), cites(l, '01.01-1.002')), supported(4)],
+  // The older blockers and the order of the reasons.
+  ['unrecognized-beside-complete', l => files([...unlisted(l), ...requirement(l, 1)], cites(l, '1.1, 1.2')), at(listing('partial', 'unrecognized-requirements', ['PERF-1']), met, 4)],
+  ['success-criterion-beside-complete', l => files([...requirement(l, 1), '## Success Criteria', '', `- SC-001: ${words[l].must}`], cites(l, '1.1, 1.2')), at(listing('partial', 'uncited-success-criteria', ['SC-001']), met, 4)],
+  ['unread-before-uncited', l => files([...requirement(l, 1), ...requirement(l, 2, [`- ${words[l].c(1)}`])], cites(l, '1.1')), at(unread('Requirement 2'), met, 4)],
+  ['unrecognized-before-unresolved', l => files([...unlisted(l), ...requirement(l, 1)], cites(l, '1.1, 1.2, 1.9')), at(listing('partial', 'unrecognized-requirements', ['PERF-1']), unresolved('1.9'), 4)],
+  ['repeated-part', l => basic(l, '1.9, 1.1, 1.2, 1.9'), at(unresolved('1.9'), unresolved('1.9'), 4)],
+  ['five-hits', l => files(requirement(l, 1), ['1', '2', '3', '4', '5'].flatMap(n => [item(l, n), note(l, '1.1, 1.2')])), supported(4, 6, 8, 10)],
+  ['definition-only-requirement', l => files([...requirement(l, 1), `### ${words[l].req} 2`, '', `- ${words[l].id}-001: ${words[l].must}`], cites(l, `1.1, 1.2, ${words[l].id}-001`)), supported(4)],
   // Controls: the same on B367 and on the candidate.
   ['numbers-in-prose', l => files(requirement(l, 1), [`- [ ] 1.1 ${words[l].task} v1.2 (1.1)`, `  - ${words[l].note}: 1.2`]), nothing],
   ['fenced-annotation', l => files(requirement(l, 1), [item(l, '1'), '```', note(l, '1.1, 1.2'), '```']), nothing],
@@ -168,6 +219,7 @@ function practice(twin: Twin, expected: Expected, reading: Reading) {
   let reasonCode: string, reasonParams: MessageParams = {}, text: string | undefined;
   if (typeof reason === 'string') reasonCode = 'reason.' + reason;
   else if (reason[0] === 'missing-roles') { reasonCode = 'reason.missing-roles'; reasonParams = { roles: [reason[1]] }; }
+  else if (reason[0] === 'unrecognized-requirements' || reason[0] === 'uncited-success-criteria') { reasonCode = 'reason.' + reason[0]; reasonParams = { count: reason[1], ids: reason[2] }; }
   else { const [kind, count, ids] = reason; reasonCode = TEXT[kind][0]; reasonParams = { count, ids }; text = TEXT[kind][1](count, ids); }
   return { status, reasonCode, reasonParams, reason: text ?? render('en', reasonCode as 'reason.no-evidence', reasonParams), evidence };
 }
@@ -231,8 +283,11 @@ test('the judge rejects a reading that breaks a prediction', async () => {
   const change = (id: string, patch: object) => ({ ...after, practices: after.practices.map(p => p.id === id ? { ...p, ...patch } : p) }) as Assessment;
   assert.equal(judged(after), '');
   assert.match(judged({ ...after, engineVersion: '0.1.40' }), /P1: the candidate is engine 0\.1\.40/);
-  assert.match(judged({ ...after, rubricVersion: 'other' } as unknown as Assessment), /P1: schema, rubric/);
-  assert.match(judged({ ...after, decisions: [{ path: 'x', line: 1, text: 'x' }] }), /P1: schema, rubric/);
+  assert.match(judged({ ...after, rubricVersion: 'other' } as unknown as Assessment), /P1: a field/);
+  assert.match(judged({ ...after, extra: 1 } as unknown as Assessment), /P1: a field/);
+  assert.match(judged({ ...after, summary: { ...after.summary, extra: 1 } } as unknown as Assessment), /P1: a field/);
+  assert.equal(judged({ ...after, createdAt: 'later' }), '');
+  assert.match(judged({ ...after, decisions: [{ path: 'x', line: 1, text: 'x' }] }), /P1: a field/);
   assert.match(judged(change('C2.3', { title: 'Other' })), /P1: C2\.3 title or suggestion/);
   assert.match(judged(change('I2.3', { status: 'supported' })), /P1: practice I2\.3 changed/);
   assert.match(judged(change('C1.3', { status: 'supported' })), /P2: C1\.3 status "supported"/);
@@ -257,9 +312,21 @@ test('the judge reads requirement headings, criteria and annotations', () => {
   assert.deepEqual(read.requirements.filter(unreadHeading).map(r => r.n), ['1']);
   for (const [text, body] of [['  - _Requirements: 1.1_', ' 1.1'], ['_requisitos:1.1_  ', '1.1'], ['* _Requerimientos: _', ' '], ['- - _Requirements: 1.1_', undefined], ['- _Requirements: 1.1_.', undefined], ['- _Requirements: a_b_', undefined], ['- [ ] _Requirements: 1.1_', undefined], ['1. _Requirements: 1.1_', undefined]] as const) assert.equal(annotationBody(text), body, text);
   assert.deepEqual(annotationsIn('- [ ] a\n\n  ---\n\n  _Requirements: 1.1_').map(a => a.item), [1]);
-  const context = { criteria: new Map(Array.from({ length: 300 }, (_, i) => [`1.${i + 1}`, 1])), specs: { resolvable: new Set(['f:FR-001']), own: new Set<string>() }, feature: 'f', reads: [] };
+  const context = { criteria: new Map(Array.from({ length: 300 }, (_, i) => [`1.${i + 1}`, 1])), specs: { resolvable: new Set(['f:FR-001']), own: new Set<string>() }, feature: 'f' };
   const parts = readAnnotation('1.1-1.201, 1.1-1.200, , XY-1 SC-2, OTHER-FR-009, FR-001..FR-002, FR-001 SC-1', true, context);
   assert.equal(parts.native.length, 200);
   assert.deepEqual(parts.unresolved.map(u => u.part), ['1.1-1.201', 'FR-001..FR-002', 'FR-001 SC-1']);
   assert.deepEqual(parts.ids, ['FR-001']);
+});
+
+test('the judge reads criteria headings outside a requirement and numbered lists under other headings', () => {
+  const read = readRequirements(['## Acceptance Criteria', '- loose', '# Spec', '### 2. Export', '1. a', '#### Acceptance Criteria', '1. b', '##### Deeper', '- c'].join('\n'));
+  assert.deepEqual(read.orphans.map(o => [o.name, o.bad]), [['Acceptance Criteria', true], ['2. Export', true]]);
+  assert.deepEqual(read.lists, ['numbered heading']);
+});
+
+test('gate 4 holds only with every minimum', () => {
+  const enough = { repositoriesRead: 15, features: 30, resolved: 20, kiroSkipped: [] };
+  assert.deepEqual(gate4Failures(enough), []);
+  for (const short of [{ repositoriesRead: 14 }, { features: 29 }, { resolved: 19 }, { kiroSkipped: ['r#.kiro/specs/a'] }]) assert.equal(gate4Failures({ ...enough, ...short }).length, 1);
 });
