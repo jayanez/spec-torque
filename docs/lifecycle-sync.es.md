@@ -55,7 +55,8 @@ story_keys=4,5
 ```
 
 Para Jira, sustituye la conexión por estos valores. El comando de preparación
-espera el campo de laboratorio `customfield_10042`.
+espera el campo de laboratorio `customfield_10042`. Una lectura de Jira funciona
+sin `--criteria-field`, pero una escritura o `--recover` se rechazan sin él.
 ```sh
 provider=jira-cloud
 provider_args=(--tenant sandbox --project LAB --criteria-field customfield_10042 --ids LAB-1,LAB-2,LAB-3,LAB-4,LAB-5,LAB-6)

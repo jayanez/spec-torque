@@ -16,6 +16,10 @@ import { executeSyncBatch } from './lifecycle-sync-execution.js';
 export async function runLifecycleProviderSync(request: LifecycleReadRequest, profile: SourceProfileV1,
   local: SourceSnapshotV1, external: SourceSnapshotV1, common: SourceSnapshotV1,
   accountId: string, selection?: readonly string[], recover = false) {
+  // Reading works without it. A write goes to that field, and `--recover` rereads it.
+  if (request.provider === 'jira-cloud' && !request.criteriaField) {
+    throw new Error('A Jira write needs the acceptance criteria field. Add --criteria-field with its custom field ID.');
+  }
   if (!recover && (!process.stdin.isTTY || !process.stderr.isTTY)) {
     throw new Error('Lifecycle sync requires an interactive terminal for approval.');
   }

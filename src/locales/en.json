@@ -44,6 +44,7 @@
       "project": "Project",
       "area": "Area path",
       "criteria": "Acceptance criteria field",
+      "noCriteriaField": "No criteria field was chosen: only the description of each issue is read.",
       "ids": "Item IDs, separated by commas",
       "authentication": "Credential type",
       "entra": "Microsoft Entra access token",
