@@ -82,6 +82,8 @@ elemento cuenta como leído. Una descripción que Jira omite en su respuesta apa
 nunca como vacía. Una captura
 contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos
 que caben e indica cuántos son. Con descripciones largas caben menos.
+Una captura de GitHub quita antes los enlaces entre issues, por relaciones enteras, y las marca como
+no leídas del todo; solo después deja elementos fuera.
 La CLI hace lo mismo al escribir una captura; en cambio, `--account-id`, `--apply` y `--recover`
 [se detienen](lifecycle-sync.es.md#revisar-y-aplicar). El resumen conserva la cobertura incompleta
 aunque se hayan leído algunos elementos. Una captura de Jira se nombra con la

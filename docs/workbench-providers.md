@@ -77,7 +77,8 @@ Other text fields, such as those a team adds, are not read. A field that does no
 type counts as read. A description that Jira leaves out of its
 answer is shown as not received, never as empty. A capture holds at most 1 MB: when the scope is
 larger, it keeps the first items that fit and says how many. Long descriptions fill it with fewer
-items. The CLI does the same when it writes a capture; `--account-id`, `--apply` and `--recover`
+items. A GitHub capture first drops links between issues, whole relations at a time, and marks them as
+not fully read; only then does it leave items out. The CLI does the same when it writes a capture; `--account-id`, `--apply` and `--recover`
 [stop instead](lifecycle-sync.md#review-and-apply). The
 summary exposes incomplete coverage, even when some items read successfully.
 A Jira capture is named by its project key and also keeps the internal project number.
