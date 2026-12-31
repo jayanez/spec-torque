@@ -71,7 +71,8 @@ const slice = (field: Written, from: number, to?: number): Written =>
 
 /**
  * The fields in the order in which the engine reads them: the description before the criteria. A heading governs what
- * follows it, also in the next field, so fields without headings go inside the first field that has them. Limit: when
+ * follows it, also in the next field, so fields without headings go before those that have them; only when the
+ * description has headings do they go inside it. Limit: when
  * two fields have headings, text of the second stays in the last section of the first until a heading of the same or a
  * higher level, so also after its own heading when that one is deeper (`### Criteria` after `## Open decisions`).
  */
@@ -81,7 +82,7 @@ function arrange(written: Written[]): Written[] {
   const [host, ...rest] = ordered.filter(field => headingLines(field.text).length);
   if (!host) return plain;
   if (!plain.length) return [host, ...rest];
-  const at = insertionPoint(host.text);
+  const at = ordered[0] === host ? insertionPoint(host.text) : 0;
   return [slice(host, 0, at), ...plain, slice(host, at), ...rest];
 }
 

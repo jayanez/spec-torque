@@ -309,7 +309,7 @@ test('a paragraph that starts with a list marker and a requirement ID stays as t
 });
 
 /** The practice statuses of a specification with its tasks, which trace FR-009. */
-const statuses = async (spec: string) => (await analyze({ name: 'x', artifacts: [
+const statuses = async (spec: string, decisions?: { markers: string[]; headings: string[] }) => (await analyze({ name: 'x', decisions, artifacts: [
   { path: 'external/x.md', content: spec, role: 'spec', framework: 'generic', featureId: 'item', archived: false },
   { path: 'external/tasks.md', content: '# Tasks\n\n## Booking\n\n- [ ] T001 Book it. FR-009', role: 'tasks', framework: 'generic', featureId: 'item', archived: false },
 ] })).practices.map(p => `${p.id} ${p.status}`);
@@ -363,6 +363,59 @@ test('fields without headings go before the first section, after the title and i
   }
   const titled = project(['markdown', `# Booking\n\n## Requirements\n\n${traced}`], ['markdown', criteria]);
   assert.ok((await statuses(titled.content)).includes('I1.1 supported'));
+});
+
+test('text without headings goes first unless the description is the field with headings', async () => {
+  const fr = 'FR-009: The system MUST save 3 items.';
+  const decisions = { markers: [], headings: ['Open decisions'] };
+  for (const [description, criteria] of [
+    [fr, '# Open decisions\n\nWho pays?'],
+    [fr, '# Acceptance criteria\n\n- Given a, when b, then c.\n\n## Edge\n\nNone.'],
+    [`Booking\n====\n\n${fr}`, '# Acceptance criteria\n\n## Edge\n\nNone.'],
+  ]) {
+    const projected = project(['markdown', description], ['markdown', criteria]);
+    assert.equal(projected.content, `${description}\n\n${criteria}`);
+    assert.deepEqual(await statuses(projected.content, decisions), await statuses(`${description}\n\n${criteria}`, decisions));
+  }
+});
+
+test('the criteria are inserted only before a heading that splits no block', () => {
+  const at = (description: string) => project(['markdown', description], ['markdown', 'b']).content;
+  for (const [head, tail] of [
+    // An indented heading belongs to the list item before it.
+    ['# T\n\n- item\n\n  ## Inside', '## Next'],
+    // A fence line with text does not close a block, and a shorter tilde line does not either.
+    ['# T\n\n````\n````js\n# code\n```\n````', '## Next'],
+    ['# T\n\n~~~~\n~~~\n# code\n~~~\n~~~~', '## Next'],
+  ]) assert.equal(at(`${head}\n\n${tail}`), `${head}\n\nb\n\n${tail}`);
+  // Neither an opening title nor a usable heading.
+  assert.equal(at('- item\n\n  ## Inside'), 'b\n\n- item\n\n  ## Inside');
+});
+
+test('a protected line after a line break does not join the requirement before it', async () => {
+  const fr = 'FR-009: The system MUST save 3 items.';
+  for (const [typed, escaped] of [
+    ['- The API MUST log.', '\\- The API MUST log.'], ['* The API MUST log.', '\\* The API MUST log.'], ['1. The API MUST log.', '1\\. The API MUST log.'],
+    ['- [ ] The API MUST log.', '\\- [ ] The API MUST log.'],
+  ]) {
+    const local = await statuses(`${fr}\n${typed}`);
+    for (const projected of [one('html', `<p>${fr}<br>${typed}</p>`), one('adf-json', doc(para(text(fr), node('hardBreak'), text(typed))))]) {
+      assert.equal(projected.content, `${fr}\n\n${escaped}`);
+      assert.equal(projected.lines[1], null);
+      assert.deepEqual(await statuses(projected.content), local, typed);
+    }
+  }
+  // A typed heading is a paragraph of its own too: it states an obligation without an ID.
+  const heading = one('html', `<p>${fr}<br># The API MUST log.</p>`);
+  assert.equal(heading.content, `${fr}\n\n\\# The API MUST log.`);
+  assert.ok((await statuses(heading.content)).includes('I1.2 partial'));
+  // Inside a list item and a quote the paragraph stays one block of theirs; a table cell has no lines to separate.
+  assert.equal(content('html', `<ul><li>a<br>- b</li><li>c</li></ul>`), '- a\n\n  \\- b\n- c');
+  assert.equal(content('html', '<blockquote><p>a<br>- b</p></blockquote>'), '> a\n>\n> \\- b');
+  assert.equal(content('html', '<table><tr><td>a<br>- b</td></tr></table>'), '| a - b |');
+  // Text that would not start a block stays with its paragraph.
+  assert.equal(content('html', '<ul><li>a<br>[ ] b<br>#42</li></ul>'), '- a\n  \\[ ] b\n  \\#42');
+  assert.equal(content('html', '<p>a<br>30 EUR</p>'), 'a\n30 EUR');
 });
 
 test('ordered lists and tasks keep the numbers and states that the author gave', () => {

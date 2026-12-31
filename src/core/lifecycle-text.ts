@@ -302,7 +302,11 @@ function paragraph(pieces: Piece[], escape: ((text: string) => string) | undefin
       if (!link || !part.text.trim()) return part.text;
       return wrap(part.text, first.get(link) === part ? '[' : '', last.get(link) === part ? `](${link.href})` : '');
     }).join('').replace(/[ \t\r\n\f\u00a0]+/g, ' ').trim();
-    if (text) lines.push({ text: escape ? escape(text) : text, at });
+    if (!text) continue;
+    const written = escape ? escape(text) : text;
+    // Escaped, a line that would start a block continues the line before for the engine: a blank line keeps it apart.
+    if (lines.length && written !== text && /^(?:[-*+_=>|<]|\d|#{1,6}(?:[ \t]|$)|```|~~~)/.test(text)) lines.push({ text: '' });
+    lines.push({ text: written, at });
   }
   return lines;
 }
