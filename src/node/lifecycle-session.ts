@@ -29,7 +29,7 @@ const discovery = z.strictObject({ connectionId, kind: z.enum(['areas', 'fields'
 const reading = z.strictObject({ connectionId, scope: z.unknown() });
 const scopes = {
   'azure-devops': z.strictObject({ project, area, ids }),
-  'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField), ids }),
+  'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField).optional(), ids }),
   'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/), openOnly: z.boolean().optional() }),
 };
 const lifetime = CONNECTION_MINUTES * 60_000;
@@ -153,6 +153,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
       refused ||= signIn || (upstreamStatus === 401 && input.provider === 'github-projects');
       if (signIn) {
         await response.body?.cancel();
+        // Jira's list keeps its earlier pages when a request fails, and must not take this refusal for a failure.
+        if (input.provider === 'jira-cloud') return new Response(null, { status: 401 });
         throw new Error('The provider answered with a sign-in page.');
       }
       return response;
