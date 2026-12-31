@@ -123,8 +123,7 @@ Un predecesor que no está en la captura bloquea los elementos que dependen de �
 `unobserved-predecessor`, con todos los proveedores y también cuando está cerrado. Una
 captura de GitHub Projects registra como dependencias las issues que bloquean a otra, así
 que una issue bloqueada por otra sin tarjeta en el Project, cerrada o no, no tiene ninguna
-actualización planificada. Un elemento cuyo tipo de issue no se recibió queda parcial y
-bloquea también a los que dependen de él.
+actualización planificada.
 
 Un campo que una captura registra como `forbidden` (sin permiso) se distingue de uno
 desconocido: tiene su propio estado, bloquea las operaciones de ese elemento con el motivo

@@ -119,8 +119,7 @@ captured. Inspect that item, correct its access or shorten its text, and capture
 A predecessor that is not in the capture blocks the items that depend on it, as
 `unobserved-predecessor`, with every provider and also when the predecessor is closed.
 A GitHub Projects capture records the blockers of an Issue as dependencies, so an Issue
-blocked by one without a card in the Project, closed or not, has no planned update. An item
-whose issue type was not received is partial and blocks the items that depend on it too.
+blocked by one without a card in the Project, closed or not, has no planned update.
 
 A field that a capture records as `forbidden` (no permission) stays apart from an unknown
 one: it has its own state, blocks that item's operations with the reason `forbidden`, and

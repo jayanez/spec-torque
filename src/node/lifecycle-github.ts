@@ -119,8 +119,8 @@ export class GitHubAccessError extends Error {}
 /** A primary or secondary rate limit. GitHub can report one in a 200 with a message and no type. */
 const limitError = z.union([z.object({ type: z.string().regex(/RATE_LIMIT/) }), z.object({ message: z.string().regex(/rate limit|abuse/i) })]);
 const rateLimited = (errors: unknown[]) => errors.some(error => limitError.safeParse(error).success);
-/** The failures after which a lighter query may be answered: no data for another reason than a rate limit, a 502, a 504
- *  or an answer over the size limit. */
+/** The failures after which a lighter query may be answered: no data for another reason than a rate limit, a 502, a 504,
+ *  no answer in time or an answer over the size limit. */
 const lighterMayWork = new WeakSet<Error>();
 const accessError = z.object({ type: z.string().optional(), message: z.string().optional() })
   .refine(({ type, message }) => type === 'INSUFFICIENT_SCOPES' || type === 'FORBIDDEN' || message?.includes('required scopes'));
@@ -135,7 +135,11 @@ async function query(fetcher: typeof fetch, token: string, document: string, var
     });
   } catch (error) {
     if (error instanceof LifecycleWaitError) throw error;
-    throw new Error('GitHub Projects request failed.');
+    const failed = new Error('GitHub Projects request failed.');
+    // The time limit of one request: nothing was answered, so no rate limit is passed over. An abort has another name, and
+    // once the time of the whole operation is over its next request fails too.
+    if (error instanceof Error && error.name === 'TimeoutError') lighterMayWork.add(failed);
+    throw failed;
   }
   if (!response.ok) {
     await response.body?.cancel();
@@ -295,13 +299,13 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
     observation('title', row.content.title, contentRevision));
   if (isIssue || isDraft) fields.push(observation('body', written?.body, contentRevision, 'markdown'));
   if (isIssue) fields.push(observation('state', content?.state, contentRevision));
-  // A type that was not received is never recorded as "no type": the contract names it REDACTED.
-  let untyped = false;
   if (content) {
     const issueType = z.object({ id: sourceIdentifier, name: z.string() }).safeParse(content.issueType).data;
     const typed = issueType && itemType(issueType.name, issueType.id);
-    untyped = !typed && (unasked || content.issueType != null || failure(errors, [...cardPath(index), 'issueType']).failed);
-    added.type = typed || (untyped ? { name: 'REDACTED' } : added.type);
+    // For step 3.4 (#471): REDACTED without an ID is a type that was not read, never "no type". It does not make the item
+    // partial, as in Jira: what was read of it is all there.
+    const unread = !typed && (unasked || content.issueType != null || failure(errors, [...cardPath(index), 'issueType']).failed);
+    added.type = typed || (unread ? { name: 'REDACTED' } : added.type);
   }
   // Where the field for unread blockers goes, once the relations are read.
   const blockedAt = fields.length;
@@ -339,7 +343,7 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
   }
   // A draft or a pull request has no parent. That of an Issue is linked to its card once the whole Project is read.
   const parent = !isIssue ? 'absent' : !content ? 'unknown' : content.parent ? 'absent' : missingParent;
-  partial ||= parent !== 'absent' || untyped;
+  partial ||= parent !== 'absent';
   const item: LifecycleItemV1 = { id: row.id, ...(key && key.success ? { key: key.data } : {}),
     kind: content && !row.isArchived ? 'requirement' : 'task', coverage: partial || fields.some(field => field.coverage !== 'observed' &&
       field.coverage !== 'absent') ? 'partial' : 'observed', fields, dependencies: [], ...added,
@@ -579,7 +583,6 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   };
   let items = linked(rows);
   if (fittingItems(items, snapshot(items)) < items.length) {
-    partial = true;
     // Links never leave a card out: they are dropped first, the largest of them before the others, until the cards fit.
     let excess = byteLength(snapshot(items)) - LIFECYCLE_SNAPSHOT_LIMIT;
     const largest = items.map((item, index) => ({ index, bytes: byteLength(item.links) })).sort((a, b) => b.bytes - a.bytes);
@@ -592,6 +595,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     }
     // Without a caller to tell, a capture that still does not fit is refused instead of cut.
     if (onLimit && fittingItems(items, snapshot(items)) < items.length) {
+      // Cards are named as left out, so the capture is not complete. Links alone, as their own errors, leave its coverage.
       const held = (count: number) => linked(rows.slice(0, count)).map(withoutLinks);
       // Measured again with every card named as cut, so that the names that are added also fit.
       let kept = fittingItems(held(rows.length), snapshot([]));

@@ -67,7 +67,7 @@ issue se leen como sus dependencias; si no se leyeron todos, queda como parcial.
 se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. Estas
 relaciones pueden meter en una captura nombres de repositorios ajenos al Project, privados
 incluidos, que el token pueda leer; revísalos antes de compartir una captura. Un tipo de
-issue no recibido se muestra como `REDACTED` y deja la issue parcial. Una lectura hace una
+issue no recibido se muestra como `REDACTED`; el resto de la issue se lee como siempre. Una lectura hace una
 petición por cada 20 tarjetas (5 para 100 tarjetas, 25 para 500), una más por cada página
 adicional de valores de campos o de relaciones, y de estas como máximo 100. En el peor caso,
 500 tarjetas requieren 1.650 peticiones; el Workbench descarta una lectura que dure más de

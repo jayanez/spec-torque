@@ -65,7 +65,7 @@ whose blockers were not all read is marked partial. Its issue type, sub-issues, 
 it blocks and the one it duplicates are read too. These relations can put into a capture the
 names of repositories outside the Project, private ones included, that the token can read;
 check them before you share a capture. An issue type that was not received is shown as
-`REDACTED` and leaves the issue partial. A read takes one request for every 20 cards (5 for
+`REDACTED`; the rest of the issue is read as usual. A read takes one request for every 20 cards (5 for
 100 cards, 25 for 500), one more for each further page of field values or of relations, and
 at most 100 of the latter. At worst, 500 cards take 1,650 requests; the Workbench discards
 a read that lasts over 300 seconds, so select open cards or a smaller Project if it does. For Azure and Jira, a capture
