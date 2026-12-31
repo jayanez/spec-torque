@@ -17,3 +17,8 @@ export { checkSourceProfile, parseSourceProfile } from './core/lifecycle-profile
 export type { SourceProfileV1 } from './core/lifecycle-profile.js';
 export { lifecycleImpact, type LifecycleImpactV1 } from './core/lifecycle-impact.js';
 export { reviewLifecycleItem, type LifecycleReviewV1 } from './core/lifecycle-review.js';
+export { PROJECTION_VERSION, projectLifecycle, projectPlan, type LineOrigin, type ProjectedDocument } from './core/lifecycle-projection.js';
+export {
+  assessLifecycle, confirmLifecyclePractice, evidenceOrigin,
+  type AssessmentIdentity, type FeatureChoice, type LifecycleAssessment, type LifecycleConfirmation, type UnreadText,
+} from './core/lifecycle-assessment.js';

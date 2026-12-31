@@ -421,7 +421,7 @@ test('a protected line after a line break does not join the requirement before i
   assert.equal(content('html', '<p>a<br>30 EUR</p>'), 'a\n30 EUR');
 });
 
-test('no escape raises a practice status above the local text', async () => {
+test('no escape raises a practice status above the local text, in a specification that always includes a traced requirement', async () => {
   const fr = 'FR-009: The system MUST book a room.';
   const markers = ['', '# ', '## ', '###### ', '####### ', '#', '> ', '>', '<', '| ', '``` ', '~~~ ', '- ', '* ', '+ ', '1. ', '1) ', '[ ] ',
     '- [ ] ', '1. [x] ', '## - ', '## [ ] ', '= ', '=== ', '--- ', '*** ', '___ '];

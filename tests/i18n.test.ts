@@ -146,7 +146,8 @@ const codesOf = (prefix: string, suffix: string) => group(prefix).filter(k => k.
 test('the catalogs hold exactly the finding, reason, fix and clarification codes the engine uses', () => {
   assert.deepEqual(codesOf('finding.', '.message'), [...FINDING_CODES, 'P2.5.open-decision'].sort());
   assert.deepEqual(codesOf('finding.', '.suggestion'), [...FINDING_CODES, 'P2.5.open-decision'].sort());
-  assert.deepEqual(group('reason.').map(k => 'reason.' + k).sort(), [...REASON_CODES].sort());
+  // `reason.unread-text` is added by the assessment of provider text (#276), not by the engine.
+  assert.deepEqual(group('reason.').map(k => 'reason.' + k).sort(), [...REASON_CODES, 'reason.unread-text'].sort());
   assert.deepEqual(group('fix.').sort(), PRACTICES.map(p => p.id).sort());
   assert.deepEqual(group('clarify.reason.').sort(), [...CLARIFY_REASONS, 'open'].sort());
   assert.deepEqual(group('clarify.question.').sort(), [...CLARIFY_QUESTIONS, 'disappearance'].sort());
@@ -184,10 +185,11 @@ const ENGLISH: Record<string, string> = {
   'reason.unrecognized-requirements': 'Identifiers in no recognized form (FR, NFR, REQ, R, RF or RNF and a number) on requirement lines or headings: 2 (up to five shown: PERF-1, SEC-1). Whether tasks reach them cannot be established; if they are requirements, use one of those forms.',
   // H429 (#429, engine 0.1.40).
   'reason.uncited-success-criteria': 'Success criteria with a normative modal that no task cites: 2 (up to five shown: PERF-1, SEC-1). Cite them in the tasks that meet or verify them.',
+  'reason.unread-text': 'Not assessed: some plan, tasks text was not read.',
 };
 
 test('every finding and reason code renders its English text (0.1.22, or the engine that added it), and Spanish without placeholders', () => {
-  const keys = [...FINDING_CODES, 'P2.5.open-decision'].flatMap(c => [`finding.${c}.message`, `finding.${c}.suggestion`]).concat(REASON_CODES);
+  const keys = [...FINDING_CODES, 'P2.5.open-decision'].flatMap(c => [`finding.${c}.message`, `finding.${c}.suggestion`]).concat(REASON_CODES, 'reason.unread-text');
   assert.deepEqual(keys.sort(), Object.keys(ENGLISH).sort());
   for (const key of keys) {
     assert.equal(render('en', key, SAMPLE), ENGLISH[key], key);
