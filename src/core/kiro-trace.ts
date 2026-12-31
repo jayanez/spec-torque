@@ -4,7 +4,7 @@
  * line a bounded number of times: the heading stack holds at most six levels, the list stack is searched by bisection, and
  * no pattern retries a run.
  */
-import { headingLevel, listItem, requirementId, thematicBreak, unrecognizedId } from './line-start.js';
+import { criterionId, headingLevel, listItem, requirementId, thematicBreak, unrecognizedId } from './line-start.js';
 import { idRanges, qualifierLength, textBefore } from './references.js';
 
 /** What this module reads of an engine line: `heading`, `fenced`, the H5a `continuation` and `unit`. */
@@ -33,14 +33,14 @@ interface Item<L> { line: L; indent: number; column: number; ordinal?: string; h
 interface Criteria<L> { owner?: Requirement; name: string; items: Item<L>[]; below: boolean }
 interface Heading<L> { level: number; text: string; requirement?: Requirement; criteria?: Criteria<L> }
 
-const requirementHeading = /^(?:requirement|requisito|requerimiento)[ \t]+(\d+)(?=$|[ \t:–—-]|\.(?!\d))/i;
+const requirementHeading = /^(?:requirement|requisito|requerimiento) +(\d+)(?=$|[ \t:–—-]|\.(?!\d))/i;
 const criteriaHeading = /^(?:acceptance criteri(?:a|on)|criterios? de aceptaci[oó]n):?$/i;
 // R5: a checkbox item here also holds `[-]`, `[~]` and `[ ]*`.
 const checkbox = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[^\n]\](?=$|[ \t*])/u;
 const orderedMarker = /^\s*(\d+)[.)]/;
 const annotationLead = /^_(?:requirements|requisitos|requerimientos):/i;
 const nativeId = /^(\d+)\.(\d+)$/;
-const nativeRange = /^(\d+)\.(\d+)(?:[ \t]*(?:–|-|\.\.)[ \t]*|[ \t]+(?:to|a)[ \t]+)(\d+)\.(\d+)$/i;
+const nativeRange = /^(\d+)\.(\d+)(?: *(?:–|-|\.\.) *| +(?:to|a) +)(\d+)\.(\d+)$/i;
 const successCriterion = /^SC-\d+$/i;
 /** At most this many criteria from the ranges of one line, and fewer than this apart. */
 const RANGE_BUDGET = 200;
@@ -61,12 +61,21 @@ function headingText(text: string): string {
   return end < body.length && (end === 0 || body[end - 1] === ' ' || body[end - 1] === '\t') ? body.slice(0, end).trimEnd() : body;
 }
 
+/** A list item of the engine's shape whose indentation is only spaces and tabs. */
+function itemMatch(text: string): RegExpExecArray | null {
+  const match = thematicBreak.test(text) ? null : listItem.exec(text);
+  return match && /^[ \t]*$/.test(match[1]) ? match : null;
+}
+
 function itemOf<L extends KiroLine>(line: L): Item<L> | undefined {
-  const match = thematicBreak.test(line.text) ? null : listItem.exec(line.text);
+  const match = itemMatch(line.text);
   if (!match) return undefined;
   let start = match[0].length;
   while (line.text[start] === ' ' || line.text[start] === '\t') start++;
-  return { line, indent: width(match[1]), column: width(line.text.slice(0, start)), ordinal: orderedMarker.exec(line.text)?.[1], hasText: line.text.slice(start).trim() !== '' };
+  const hasText = line.text.slice(start).trim() !== '';
+  // The text of an empty item would start after its marker and one space.
+  const column = hasText ? width(line.text.slice(0, start)) : width(match[1]) + match[0].trim().length + 1;
+  return { line, indent: width(match[1]), column, ordinal: orderedMarker.exec(line.text)?.[1], hasText };
 }
 
 /** R2: the criteria of one `requirements.md`, added to `criteria` by `featureId:N.k`, and the headings not read in full. */
@@ -97,9 +106,9 @@ function readRequirements<L extends KiroLine>(lines: L[], defined: Set<L>, crite
     const own = stack[stack.length - 1]?.criteria;
     if (own) own.items.push(item);
     else if (!defined.has(line)) for (const { criteria: above } of stack) if (above) above.below = true;
-    // A numbered item of a requirement's section, outside its criteria headings and nested under nothing.
+    // A numbered item of a requirement's section, outside every criteria heading and nested under nothing.
     const at = nearest();
-    if (at >= 0 && item.ordinal !== undefined && !defined.has(line) && item.indent < column && !stack.slice(at + 1).some(h => h.criteria)) stack[at].requirement!.unread = true;
+    if (at >= 0 && item.ordinal !== undefined && !defined.has(line) && item.indent < column && !stack.some(h => h.criteria)) stack[at].requirement!.unread = true;
     column = Math.min(column, item.column);
   }
   const featureId = lines[0].artifact.featureId;
@@ -124,9 +133,11 @@ function readRequirements<L extends KiroLine>(lines: L[], defined: Set<L>, crite
   for (const requirement of requirements) if (!requirement.holds || requirement.unread) numbers.add(requirement.number);
 }
 
-/** R4: the text of an annotation line, or undefined when the line is none. */
+/** R4: the text of an annotation line, or undefined when the line is none. Only spaces may end it. */
 function annotationBody(text: string): string | undefined {
-  const line = text.replace(/^\s*(?:[-*+][ \t]+)?/, '').trimEnd();
+  let end = text.length;
+  while (text[end - 1] === ' ') end--;
+  const line = text.slice(0, end).replace(/^[ \t]*(?:[-*+][ \t]+)?/, '');
   const lead = annotationLead.exec(line);
   return lead && line.length > lead[0].length && line.indexOf('_', 1) === line.length - 1 ? line.slice(lead[0].length, -1) : undefined;
 }
@@ -146,55 +157,110 @@ function annotationsOf<L extends KiroLine>(lines: L[]): { line: L; body: string;
     if (line.heading) { stack.length = 0; head = line; continue; }
     if (line.fenced) continue;
     if (!line.continuation) head = line;
-    const indent = width(/^\s*/.exec(line.text)![0]);
-    if (!thematicBreak.test(line.text) && listItem.test(line.text)) {
+    const indent = width(/^[ \t]*/.exec(line.text)![0]);
+    if (itemMatch(line.text)) {
       while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
       stack.push({ indent, box: checkbox.test(line.text) ? line : stack[stack.length - 1]?.box });
     } else if (!line.continuation && indent === 0 && line.text.trim() !== '' && !thematicBreak.test(line.text)) stack.length = 0;
     const body = annotationBody(line.text);
-    if (body !== undefined) found.push({ line, body, item: line.continuation && checkbox.test(head!.text) ? head : above(indent) });
+    if (body !== undefined) found.push({ line, body, item: line.continuation && itemMatch(head!.text) && checkbox.test(head!.text) ? head : above(indent) });
   }
   return found;
 }
 
+/** The criteria `n.first` to `n.(first + count - 1)` of one feature. */
+interface Criterion { n: string; first: bigint; count: number }
+
+/**
+ * The last criterion of the unbroken run of criteria that resolve from `scope.first` (`scope` is `featureId:N`). Each
+ * criterion is walked once, so a range that does not resolve costs no more than its ends.
+ */
+function runs(resolves: (key: string) => boolean): (scope: string, first: bigint) => bigint {
+  const ends = new Map<string, bigint>();
+  return (scope, first) => {
+    const walked: string[] = [];
+    let k = first, key = `${scope}.${k}`;
+    while (!ends.has(key) && resolves(key)) { walked.push(key); key = `${scope}.${++k}`; }
+    const last = ends.get(key) ?? k - 1n;
+    for (const passed of walked) ends.set(passed, last);
+    return last;
+  };
+}
+
 /** The criteria a native part names (`N.k` or a range), taking a range's from `budget`; null when it does not resolve. */
-function nativeCitation(part: string, resolves: (id: string) => boolean, budget: { left: number }): string[] | null | undefined {
+function nativeCitation(part: string, featureId: string, resolves: (key: string) => boolean, run: (scope: string, first: bigint) => bigint,
+  budget: { left: number }): Criterion | null | undefined {
   const single = nativeId.exec(part);
-  if (single) { const id = `${unpadded(single[1])}.${unpadded(single[2])}`; return resolves(id) ? [id] : null; }
+  if (single) {
+    const n = unpadded(single[1]), k = unpadded(single[2]);
+    return resolves(`${featureId}:${n}.${k}`) ? { n, first: BigInt(k), count: 1 } : null;
+  }
   const range = nativeRange.exec(part);
   if (!range) return undefined;
   const [n, low, m, high] = range.slice(1).map(unpadded);
-  if (n !== m || !resolves(`${n}.${low}`) || !resolves(`${n}.${high}`)) return null;
+  if (n !== m || !resolves(`${featureId}:${n}.${low}`) || !resolves(`${featureId}:${n}.${high}`)) return null;
   const first = BigInt(low), apart = BigInt(high) - first;
-  if (apart <= 0n || apart >= BigInt(RANGE_BUDGET) || Number(apart) >= budget.left) return null;
-  const ids: string[] = [];
-  for (let k = first; k <= first + apart; k++) {
-    if (!resolves(`${n}.${k}`)) return null;
-    ids.push(`${n}.${k}`);
-  }
-  budget.left -= ids.length;
-  return ids;
+  if (apart <= 0n || apart >= BigInt(RANGE_BUDGET) || Number(apart) >= budget.left || run(`${featureId}:${n}`, first) < first + apart) return null;
+  const count = Number(apart) + 1;
+  budget.left -= count;
+  return { n, first, count };
 }
 
-/** A part that is no native citation: the recognized IDs to cite and whether it is unresolved. */
+/** The matches that no range holds; both are in the order of the text and ranges do not overlap. */
+function outside(matches: RegExpMatchArray[], ranges: { index: number; end: number }[]): RegExpMatchArray[] {
+  let at = 0;
+  return matches.filter(m => {
+    while (at < ranges.length && ranges[at].end <= m.index!) at++;
+    return !(at < ranges.length && ranges[at].index <= m.index!);
+  });
+}
+
+const broken = { ids: [] as string[], unresolved: true };
+/** A requirement or success-criterion ID and its hyphen, at the end of a text. */
+const joinedId = new RegExp(`(?:${requirementId.source}|${criterionId.source})-$`, 'i');
+
+/**
+ * A part that is no native citation: the recognized IDs to cite and whether it is unresolved. A part that holds more than
+ * IDs and their ranges, or both IDs of the feature and of another specification, cites nothing and takes nothing from the
+ * line's budget.
+ */
 function idCitation(part: string, featureId: string, read: ReadId, range: RegExp, budget: { left: number }): { ids: string[]; unresolved: boolean } {
-  const ranges = idRanges(part, range, budget.left);
-  const expanded = ranges.filter(r => r.covered.length);
-  const direct = [...part.matchAll(requirementId)].filter(m => !expanded.some(r => m.index >= r.index && m.index < r.end));
-  budget.left -= expanded.reduce((n, r) => n + r.covered.length, 0);
   const readAt = (index: number, id: string) => read(featureId, textBefore(part, index), id);
-  const found = [...direct.map(m => readAt(m.index, m[0])), ...expanded.flatMap(r => r.covered.map(id => readAt(r.index, id)))];
+  const qualified = (index: number, id: string) => index - qualifierLength(textBefore(part, index), id);
+  const matches = [...part.matchAll(requirementId)];
+  // The ranges as written, not yet expanded.
+  const written = idRanges(part, range, 0);
+  // `RF-001-FR-003`: an ID hyphen-joined to another, outside a range, is neither two IDs nor a range.
+  const starts = [...outside(matches, written), ...written].map(found => found.index!);
+  if (starts.some(index => joinedId.test(textBefore(part, index)))) return broken;
   // What is left once every ID, range and qualifier is taken out.
-  const spans = [...ranges.map(r => [r.index, r.end, r.first] as const), ...direct.map(m => [m.index, m.index + m[0].length, m[0]] as const)]
-    .map(([start, end, id]) => [start - qualifierLength(textBefore(part, start), id), end]).sort((a, b) => a[0] - b[0]);
+  const spans = [...written.map(r => [qualified(r.index, r.first), r.end]), ...matches.map(m => [qualified(m.index, m[0]), m.index + m[0].length])].sort((a, b) => a[0] - b[0]);
   let rest = '', at = 0;
   for (const [start, end] of spans) {
     if (start > at) rest += part.slice(at, start) + ' ';
     at = Math.max(at, end);
   }
   const tokens = (rest + part.slice(at)).split(/\s+/).filter(Boolean);
-  if (found.every(r => r.external)) return { ids: [], unresolved: !tokens.every(token => successCriterion.test(token) || unrecognizedId(token)) };
-  if (tokens.length) return { ids: [], unresolved: true };
+  if (!tokens.every(token => successCriterion.test(token) || unrecognizedId(token))) return broken;
+  /** Whether some of these are of another specification and some are not, or some are not and the part holds another token. */
+  const mixed = (found: ReturnType<ReadId>[]) => {
+    const own = found.filter(r => !r.external).length;
+    return own > 0 && (own < found.length || tokens.length > 0);
+  };
+  // What the written ends already show is rejected before any range is expanded: it would be read again on every part.
+  if (mixed([...outside(matches, written).map(m => readAt(m.index!, m[0])), ...written.map(r => readAt(r.index, r.first))])) return broken;
+  const ranges = idRanges(part, range, budget.left);
+  const expanded = ranges.filter(r => r.covered.length);
+  const ends = new Set(matches.map(m => m.index + m[0].length));
+  const found = [
+    ...outside(matches, expanded).map(m => readAt(m.index!, m[0])),
+    ...expanded.flatMap(r => r.covered.map(id => readAt(r.index, id))),
+    // A bare second number is an ID of its range, also when the range does not expand.
+    ...ranges.filter(r => !r.covered.length && !ends.has(r.end)).map(r => readAt(r.index, r.last)),
+  ];
+  if (mixed(found)) return broken;
+  budget.left -= expanded.reduce((n, r) => n + r.covered.length, 0);
+  if (found.every(r => r.external)) return { ids: [], unresolved: false };
   return { ids: found.filter(r => r.resolved).map(r => r.id), unresolved: found.some(r => !r.resolved) };
 }
 
@@ -214,22 +280,29 @@ export function kiroTrace<L extends KiroLine>(lines: L[], definitions: Map<strin
   const defined = new Set([...definitions.values()].flat());
   const criteria = new Map<string, L[]>(), numbers = new Set<string>(), names = new Set<string>();
   for (const document of documents(lines, 'requirements.md')) readRequirements(document, defined, criteria, numbers, names);
-  const resolves = (featureId: string) => (id: string) => criteria.get(`${featureId}:${id}`)?.length === 1;
+  const resolves = (key: string) => criteria.get(key)?.length === 1;
+  const run = runs(resolves);
+  // The native ranges already added to `natively`: a file may repeat one on every line.
+  const added = new Set<string>();
   const cited = new Set<L>(), covered = new Set<object>(), reached = new Set<string>(), unresolved = new Set<string>(), natively = new Set<string>();
   for (const { line, body, item } of documents(lines, 'tasks.md').flatMap(document => annotationsOf(document))) {
     const { featureId } = line.artifact;
     const native = { left: RANGE_BUDGET }, recognized = { left: RANGE_BUDGET };
     for (const part of body.split(',').map(p => p.trim()).filter(Boolean)) {
-      const numbered = nativeCitation(part, resolves(featureId), native);
+      const numbered = nativeCitation(part, featureId, resolves, run, native);
       const other = numbered === undefined ? idCitation(part, featureId, read, idRange, recognized) : undefined;
-      const ids = numbered ?? other?.ids ?? [];
-      const broken = numbered === null || other?.unresolved;
+      const cites = Boolean(numbered || other?.ids.length);
       // An annotation without a checkbox item cites nothing, and whatever it would cite is unresolved.
-      if (broken || (!item && (numbered || other?.ids.length))) unresolved.add(part);
-      if (!item || !ids.length) continue;
+      if (numbered === null || other?.unresolved || (!item && cites)) unresolved.add(part);
+      if (!item || !cites) continue;
       cited.add(line);
       covered.add(item.unit);
-      for (const id of ids) (numbered ? natively : reached).add(`${featureId}:${id}`);
+      for (const id of other?.ids ?? []) reached.add(`${featureId}:${id}`);
+      if (!numbered) continue;
+      const scope = `${featureId}:${numbered.n}`, span = `${scope}.${numbered.first}+${numbered.count}`;
+      if (added.has(span)) continue;
+      added.add(span);
+      for (let i = 0; i < numbered.count; i++) natively.add(`${scope}.${numbered.first + BigInt(i)}`);
     }
   }
   // R3: a criterion that is a defining line is that requirement; every other one is a native unit.
