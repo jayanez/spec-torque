@@ -22,6 +22,7 @@ const text = (value: string, mark?: string) => ({ type: 'text', text: value, ...
 
 const hold = 'FR-001: The system MUST hold a booking for 60 minutes.';
 const charge = 'The system MUST NOT charge an expired booking.';
+const cobro = 'El sistema NO DEBE cobrar una reserva caducada.';
 
 test('a lost prohibition or a changed quantity is found in every format', () => {
   const formats: [SourceEvidenceV1['format'], (a: string, b: string) => string][] = [
@@ -32,6 +33,7 @@ test('a lost prohibition or a changed quantity is found in every format', () => 
     const before = build(hold, charge);
     assert.deepEqual(codes(format, before, before), []);
     assert.deepEqual(codes(format, before, build(hold, charge.replace(' NOT', ''))), ['obligationRemoved'], format);
+    assert.deepEqual(codes(format, build(hold, cobro), build(hold, cobro.replace('NO DEBE', 'DEBE'))), ['obligationRemoved'], format);
     assert.deepEqual(codes(format, before, build(hold.replace('60', '90'), charge)), ['quantityRemoved'], format);
     assert.deepEqual(codes(format, before, build(hold, '')), ['removed'], format);
     assert.deepEqual(codes(format, before, ''), format === 'adf-json' ? ['unread'] : ['removed', 'removed'], format);
