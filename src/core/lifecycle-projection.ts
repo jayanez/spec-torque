@@ -1,6 +1,6 @@
 import { LifecycleSnapshotError, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
-import { lifecycleMarkdown, type MarkdownLine, type TextPosition } from './lifecycle-text.js';
+import { lifecycleMarkdown, type TextPosition } from './lifecycle-text.js';
 
 /** Where a projected line comes from: its item, field, revision and original position. */
 export interface LineOrigin extends TextPosition {
@@ -35,20 +35,61 @@ const itemSegment = (id: string) => {
   return /^(?:agents|claude|gemini|copilot-instructions)$/i.test(name) ? encode(name) + name.slice(1) : name;
 };
 
-/** Whether the engine reads a heading in these lines: not one inside a fenced block. */
-function holdsHeading(lines: MarkdownLine[]): boolean {
+/** The lines that the engine reads as headings: not those inside a fenced block. */
+function headingLines(lines: readonly string[]): number[] {
   let fenced = false;
-  return lines.some(({ text }) => {
+  return lines.flatMap((text, index) => {
     if (/^\s*(?:```|~~~)/.test(text)) fenced = !fenced;
-    return !fenced && /^\s*#{1,6}[ \t]/.test(text);
+    return !fenced && /^\s*#{1,6}[ \t]/.test(text) ? [index] : [];
   });
+}
+
+/**
+ * Where text without headings goes in a field that has them: before its first heading, not counting a level-1 heading
+ * that opens the field, so that the title and its introduction stay first; after the title when it is the only one.
+ * Only an unindented `#` line outside a Markdown fence is taken, as no other block can hold it.
+ */
+function insertionPoint(lines: readonly string[]): number {
+  let fence = '';
+  const headings = headingLines(lines).filter(index => lines[index].startsWith('#'));
+  const real = new Set<number>();
+  for (const [index, text] of lines.entries()) {
+    const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
+    if (!fence) {
+      if (mark) fence = mark[1];
+      else real.add(index);
+    } else if (mark && mark[1].startsWith(fence) && !mark[2].trim()) fence = '';
+  }
+  const first = lines.findIndex(text => text.trim());
+  const titled = /^ {0,3}#[ \t]/.test(lines[first] ?? '');
+  return headings.find(index => real.has(index) && !(titled && index === first)) ?? (titled ? lines.length : 0);
+}
+
+type Written = { role: Role; text: string[]; lines: (LineOrigin | null)[] };
+const slice = (field: Written, from: number, to?: number): Written =>
+  ({ role: field.role, text: field.text.slice(from, to), lines: field.lines.slice(from, to) });
+
+/**
+ * The fields in the order in which the engine reads them: the description before the criteria. A heading governs what
+ * follows it, also in the next field, so fields without headings go inside the first field that has them. Limit: when
+ * two fields have headings, text of the second stays in the last section of the first until a heading of the same or a
+ * higher level, so also after its own heading when that one is deeper (`### Criteria` after `## Open decisions`).
+ */
+function arrange(written: Written[]): Written[] {
+  const ordered = [...written].sort((a, b) => Number(a.role === 'criteria') - Number(b.role === 'criteria'));
+  const plain = ordered.filter(field => !headingLines(field.text).length);
+  const [host, ...rest] = ordered.filter(field => headingLines(field.text).length);
+  if (!host) return plain;
+  if (!plain.length) return [host, ...rest];
+  const at = insertionPoint(host.text);
+  return [slice(host, 0, at), ...plain, slice(host, at), ...rest];
 }
 
 function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item: LifecycleItemV1): ProjectedDocument {
   const { provider, origin, projectId } = snapshot.source;
   const observed = new Map(item.fields.map(field => [field.id, field]));
   const fields: ProjectedField[] = [];
-  const written: { role: Role; headings: boolean; text: string[]; lines: (LineOrigin | null)[] }[] = [];
+  const written: Written[] = [];
   for (const mapping of profile.fields) {
     const { fieldId, role, itemKind } = mapping;
     if (itemKind !== item.kind || (role !== 'requirement' && role !== 'criteria')) continue;
@@ -66,21 +107,19 @@ function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item:
     if (!markdown.lines.some(line => line.text.trim())) continue;
     const { revision, format } = field.evidence;
     written.push({
-      role, headings: holdsHeading(markdown.lines),
+      role,
       text: markdown.lines.map(line => line.text),
       lines: markdown.lines.map(line => line.at ? { itemId: item.id, fieldId, revision, format, ...line.at } : null),
     });
   }
-  // The engine lets a heading govern what follows it, also the next field: fields without headings go first, and then
-  // the description before the criteria. Limit: when two fields have headings, the text of the second before its own
-  // first heading still falls under the last heading of the first.
-  written.sort((a, b) => Number(a.headings) - Number(b.headings) || Number(a.role === 'criteria') - Number(b.role === 'criteria'));
   const text: string[] = [];
   const lines: (LineOrigin | null)[] = [];
-  for (const field of written) {
-    if (text.length) { text.push(''); lines.push(null); }
-    for (const line of field.text) text.push(line);
-    for (const line of field.lines) lines.push(line);
+  for (const part of arrange(written)) {
+    if (!part.text.length) continue;
+    // A blank line between two parts, unless the author already left one there.
+    if (text.at(-1)?.trim() && part.text[0].trim()) { text.push(''); lines.push(null); }
+    for (const line of part.text) text.push(line);
+    for (const line of part.lines) lines.push(line);
   }
   const title = observed.get('title');
   return {

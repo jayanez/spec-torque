@@ -267,6 +267,7 @@ test('a link is written once around its text, and the output stays linear in the
   assert.equal(content('adf-json', doc(para(text('a ', { type: 'link', attrs: { href: url } }),
     text('b', { type: 'strong' }, { type: 'link', attrs: { href: url } })))), `[a **b**](${url})`);
   const long = url + 'z'.repeat(49_000);
+  assert.equal(content('html', `<p><a href="${url}">x<br> </a></p>`), `[x](${url})`);
   for (const body of ['<b>x</b>y'.repeat(5_000), 'x<br>'.repeat(10_000)]) {
     const original = `<p><a href="${long}">${body}</a></p>`;
     const projected = content('html', original);
@@ -302,9 +303,66 @@ test('a paragraph that starts with a list marker and a requirement ID stays as t
     }
   }
   assert.equal(content('html', '<p>- <strong>FR-006</strong>: text</p>'), '- **FR-006**: text');
-  for (const [line, escaped] of [['- see FR-001', '\\- see FR-001'], ['- [ ] FR-001 x', '\\- [ ] FR-001 x'], ['# FR-001', '\\# FR-001'], ['1. step', '1\\. step']]) {
+  for (const [line, escaped] of [['- see FR-001', '\\- see FR-001'], ['- [ ] see FR-001', '\\- [ ] see FR-001'], ['# FR-001', '\\# FR-001'], ['1. step', '1\\. step']]) {
     assert.equal(content('adf-json', run(line)), escaped);
   }
+});
+
+/** The practice statuses of a specification with its tasks, which trace FR-009. */
+const statuses = async (spec: string) => (await analyze({ name: 'x', artifacts: [
+  { path: 'external/x.md', content: spec, role: 'spec', framework: 'generic', featureId: 'item', archived: false },
+  { path: 'external/tasks.md', content: '# Tasks\n\n## Booking\n\n- [ ] T001 Book it. FR-009', role: 'tasks', framework: 'generic', featureId: 'item', archived: false },
+] })).practices.map(p => `${p.id} ${p.status}`);
+
+test('a typed list marker before any definition that the engine reads stays, with or without a checkbox', async () => {
+  const traced = 'FR-009: The system MUST book a room.';
+  for (const [line, ...expected] of [
+    ['- PERF-1: The system MUST answer in 3 s.', 'C1.3 partial'],
+    ['- [ ] FR-001: The system MUST retry 3 times.', 'C1.3 partial'],
+    ['- [ ] RF-001: Reintento de 3 veces', 'C1.3 partial', 'E1.4 partial'],
+    ['1. [x] SC-1: The system MUST answer.'], ['* SC-2 - The system MUST answer.'], ['+ [x] **NF-1.2**: fast'],
+  ]) {
+    const typed = line.replaceAll('**', '');
+    const local = await statuses(`${traced}\n\n${typed}`);
+    for (const status of expected) assert.ok(local.includes(status), `${typed} ${status}`);
+    for (const projected of [project(['html', `<p>${traced}</p><p>${typed}</p>`]), project(['adf-json', doc(para(text(traced)), para(text(typed)))])]) {
+      assert.equal(projected.content, `${traced}\n\n${typed}`);
+      assert.deepEqual(await statuses(projected.content), local, typed);
+    }
+  }
+  // A checkbox typed inside a real list item follows the same rule.
+  const inside = content('html', '<ul><li><p>[ ] PERF-1: The system MUST answer.</p></li></ul>');
+  assert.equal(inside, '- [ ] PERF-1: The system MUST answer.');
+});
+
+test('fields without headings go before the first section, after the title and its introduction', async () => {
+  const criteria = '- Given a user, when payment fails, then an error is shown.';
+  const traced = 'FR-009: The system MUST book a room.';
+  for (const [description, expected] of [
+    [`# Booking\n\n## Requirements\n\n${traced}`, `# Booking\n\n${criteria}\n\n## Requirements\n\n${traced}`],
+    [`# Booking\n\nIntro.\n\n\`\`\`\n# code\n\`\`\`\n## Requirements\n${traced}`,
+      `# Booking\n\nIntro.\n\n\`\`\`\n# code\n\`\`\`\n\n${criteria}\n\n## Requirements\n${traced}`],
+    // A heading line inside a longer fence, which the engine reads as open: the block is not split.
+    [`# Booking\n\n\`\`\`\`\n\`\`\`\n# code\n\`\`\`\n\`\`\`\`\n## Requirements\n${traced}`,
+      `# Booking\n\n\`\`\`\`\n\`\`\`\n# code\n\`\`\`\n\`\`\`\`\n\n${criteria}\n\n## Requirements\n${traced}`],
+    [`# Booking\n\n${traced}`, `# Booking\n\n${traced}\n\n${criteria}`],
+    [`Intro.\n\n## Requirements\n\n${traced}`, `Intro.\n\n${criteria}\n\n## Requirements\n\n${traced}`],
+    [`## Requirements\n\n${traced}`, `${criteria}\n\n## Requirements\n\n${traced}`],
+  ]) {
+    const projected = project(['markdown', description], ['markdown', criteria]);
+    assert.equal(projected.content, expected);
+    assert.deepEqual(await statuses(projected.content), await statuses(expected));
+    // Every authored line keeps its field and its line there, on both sides of the insertion.
+    const sources = [description.split('\n'), criteria.split('\n')];
+    for (const [index, value] of projected.content.split('\n').entries()) {
+      const origin = projected.lines[index];
+      if (!origin) { assert.equal(value, ''); continue; }
+      assert.equal(sources[Number(origin.fieldId.slice(1))][origin.firstLine - 1], value, `line ${index + 1} of ${expected}`);
+    }
+    assert.equal(projected.lines.filter(Boolean).length, sources.flat().length);
+  }
+  const titled = project(['markdown', `# Booking\n\n## Requirements\n\n${traced}`], ['markdown', criteria]);
+  assert.ok((await statuses(titled.content)).includes('I1.1 supported'));
 });
 
 test('ordered lists and tasks keep the numbers and states that the author gave', () => {

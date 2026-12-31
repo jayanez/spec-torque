@@ -1,6 +1,6 @@
 import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import { notEvaluatedIn, type NotEvaluated } from './analyze.js';
-import { definingId } from './line-start.js';
+import { criterionDefiningId, definingId, unrecognizedDefiningId } from './line-start.js';
 import type { SourceEvidenceV1 } from './lifecycle.js';
 
 type Location =
@@ -228,8 +228,10 @@ function merge(a: TextPosition | undefined, b: TextPosition | undefined): TextPo
 
 /** A paragraph that starts like Markdown structure is escaped, so that the engine reads it as a paragraph. */
 function protect(text: string, inItem: boolean): string {
-  // A list marker before a requirement ID that the engine reads as defined stays, as the same line reads in a local file.
-  if (/^(?:[-*+]|\d+[.)])[ \t]+(?!\[)/.test(text) && definingId(text) !== undefined) return text;
+  // A typed list marker or checkbox before anything that the engine reads as a definition stays, as the same line reads
+  // in a local file: an escape would hide the requirement.
+  if (/^(?:(?:[-*+]|\d+[.)])[ \t]|\[[ xX]\])/.test(text) &&
+      (definingId(text) ?? unrecognizedDefiningId(text) ?? criterionDefiningId(text)) !== undefined) return text;
   if (/^(?:#|>|<(?!su[bp]>)|\||```|~~~|[-*+](?:[ \t]|$)|=+[ \t]*$|-+[ \t]*$|(?:[-_*][ \t]*){3,}$)/.test(text) || (inItem && /^\[[ xX]\]/.test(text))) return '\\' + text;
   return text.replace(/^(\d+)([.)])(?=[ \t]|$)/, '$1\\$2');
 }
