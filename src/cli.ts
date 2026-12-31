@@ -14,7 +14,7 @@ import { selectSyncBatch } from './core/lifecycle-sync-batch.js';
 import { planFieldUpdates } from './core/lifecycle-sync-plan.js';
 import { reconcileSnapshots } from './core/lifecycle-reconciliation.js';
 import { prepareLifecycleRoundTrip } from './node/lifecycle-round-trip.js';
-import { describeMeaningChanges } from './node/lifecycle-sync-confirm.js';
+import { describeMeaningChanges, describeMissingAccess } from './node/lifecycle-sync-confirm.js';
 import { runLifecycleProviderSync } from './node/lifecycle-provider-sync.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from './node/lifecycle-read.js';
 import { readPersonalGitHubProject } from './node/lifecycle-github-read.js';
@@ -105,12 +105,17 @@ async function main() {
       const selected = values['select-operation'];
       const batch = selected && await selectSyncBatch(plan, selected);
       // On stderr, so the plan that scripts read on stdout keeps its shape.
+      process.stderr.write(describeMissingAccess(plan.blockers, external.language));
       process.stderr.write(describeMeaningChanges((batch ?? plan).operations, external.language).join(''));
       console.log(snapshotJson(batch ? { plan, batch } : plan, 2));
       return;
     }
-    console.log(snapshotJson(reconcileSnapshots(mapping, local, external, base,
-      itemId && fieldId ? { itemId, fieldId } : undefined), 2));
+    const report = reconcileSnapshots(mapping, local, external, base,
+      itemId && fieldId ? { itemId, fieldId } : undefined);
+    process.stderr.write(describeMissingAccess(report.items.flatMap(item => item.coverage === 'forbidden'
+      ? [{ itemId: item.id, reason: item.coverage }]
+      : item.fields.map(field => ({ itemId: item.id, fieldId: field.fieldId, reason: field.state }))), external.language));
+    console.log(snapshotJson(report, 2));
     return;
   }
   if (command === 'lifecycle-read') {

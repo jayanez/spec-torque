@@ -166,9 +166,11 @@ spectorque lifecycle-reconcile local.json provider.json --profile hybrid.json --
 ```
 
 For an explicit first binding, use `--first-binding` in place of
-`--base-snapshot`. Missing observations remain unknown. For a confirmed
-retirement, select the previously observed field with `--retire-item` and
-`--retire-field`. Reconciliation prints a report. A proposal destination indicates
+`--base-snapshot`. Missing observations remain unknown, and a field without
+permission is `forbidden`. For a confirmed retirement, select the previously
+observed field with `--retire-item` and `--retire-field`; the provider snapshot
+must record the field as empty, or be complete and not contain the item.
+Reconciliation prints a report. A proposal destination indicates
 that an edit came from the side that does not own the field.
 
 Add `--plan-for <account-id>` to preview field updates against the common snapshot.

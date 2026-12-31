@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reconcileField, reconcileSnapshots, type FieldObservation } from '../src/core/lifecycle-reconciliation.js';
 
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { parseSourceSnapshot } from '../src/core/lifecycle.js';
 import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { parseSourceProfile } from '../src/core/lifecycle-profile.js';
@@ -42,8 +45,7 @@ test('snapshot reconciliation uses stable IDs and never infers retirement from o
   const omitted = { ...external, coverage: 'partial' as const, items: external.items.filter(item => item.id !== '10042') };
   assert.equal(reconcileSnapshots(profile, base, omitted, base).items[0].fields
     .find(field => field.fieldId === 'customfield_10032')?.state, 'unknown');
-  assert.equal(reconcileSnapshots(profile, base, omitted, base, { itemId: '10042', fieldId: 'customfield_10032' })
-    .items[0].fields.find(field => field.fieldId === 'customfield_10032')?.state, 'retired');
+  assert.throws(() => reconcileSnapshots(profile, base, omitted, base, { itemId: '10042', fieldId: 'customfield_10032' }), /Retirement requires/);
   assert.throws(() => reconcileSnapshots(profile, base, { ...external, scope: 'different' }, base), /profile-scope-mismatch/);
 });
 
@@ -113,4 +115,180 @@ test('field update plans retain the exact values, scope, and account and have de
     withParent(local), cyclic, cyclic, context);
   assert.deepEqual(cyclePlan.operations, []);
   assert.deepEqual(cyclePlan.blockers.map(blocker => blocker.reason), ['unresolved-predecessor', 'unresolved-predecessor']);
+});
+
+const fixtureText = (name: string) => readFileSync(new URL('../fixtures/lifecycle/' + name, import.meta.url), 'utf8');
+type Json = any;
+const parse = (capture: Json) => parseSourceSnapshot(JSON.stringify(capture));
+const criteria = 'customfield_10032';
+const retirement = { itemId: '10042', fieldId: criteria };
+
+/** One Jira story: a common 1.0 capture, the same values in the local files, and a profile bound to it. */
+function story() {
+  const capture: Json = JSON.parse(fixtureText('jira-cloud-base.json'));
+  const booking = capture.items.find((item: Json) => item.id === '10042');
+  booking.dependencies = [];
+  capture.items = [booking];
+  const profile = { ...parseSourceProfile(fixtureText('jira-profile.json')), mode: 'hybrid' as const,
+    bindings: [{ itemId: '10042' }] };
+  const change = (edit: (item: Json, copy: Json) => void = () => {}) => {
+    const copy = structuredClone(capture);
+    edit(copy.items[0], copy);
+    return parse(copy);
+  };
+  const local = (edit: (item: Json) => void = () => {}) => change((item, copy) => { copy.mode = 'hybrid'; edit(item); });
+  return { profile, common: change(), local, change };
+}
+const fieldOf = (item: Json, id = criteria) => item.fields.find((field: Json) => field.id === id);
+const setCoverage = (coverage: string) => (item: Json) => {
+  item.fields = item.fields.map((field: Json) => field.id === criteria ? { id: criteria, coverage } : field);
+  if (coverage !== 'absent') item.coverage = 'partial';
+};
+const setValue = (text: string) => (item: Json) => { fieldOf(item).evidence.original = text; };
+const stateOf = (report: ReturnType<typeof reconcileSnapshots>, id = criteria) =>
+  report.items[0].fields.find(field => field.fieldId === id)?.state;
+/** The capture as 1.1, where `forbidden` exists. */
+const asVersion11 = (edit: (item: Json) => void = () => {}) => (item: Json, copy: Json) => {
+  copy.schemaVersion = '1.1';
+  copy.unread = [];
+  copy.milestones = { coverage: 'unknown', entries: [] };
+  for (const entry of copy.items) {
+    Object.assign(entry, { type: { name: 'Story' }, parent: { coverage: 'unknown' }, links: { coverage: 'unknown', entries: [] },
+      stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
+    if (entry.coverage === 'observed') entry.coverage = 'partial';
+  }
+  edit(item);
+};
+const context = { accountId: 'lab-operator', workspace: '/lab' };
+
+test('missing access is its own state, ahead of unknown, on every side', () => {
+  const base = value('5');
+  const forbidden: FieldObservation = { state: 'forbidden' };
+  for (const authority of ['local', 'external'] as const) {
+    assert.deepEqual(reconcileField(base, base, forbidden, authority), { state: 'forbidden', authority });
+    assert.deepEqual(reconcileField(base, forbidden, base, authority), { state: 'forbidden', authority });
+    assert.deepEqual(reconcileField(forbidden, base, base, authority), { state: 'forbidden', authority });
+    assert.deepEqual(reconcileField(undefined, base, forbidden, authority), { state: 'forbidden', authority });
+    assert.deepEqual(reconcileField(base, { state: 'unknown' }, forbidden, authority), { state: 'forbidden', authority });
+    assert.deepEqual(reconcileField(base, { state: 'retired' }, forbidden, authority), { state: 'forbidden', authority });
+  }
+});
+
+test('a permission loss blocks the operation with its own reason', async () => {
+  const { profile, common, local, change } = story();
+  const edited = local(setValue('3'));
+  const lost = change(asVersion11(setCoverage('forbidden')));
+  assert.equal(stateOf(reconcileSnapshots(profile, edited, lost, common)), 'forbidden');
+  const plan = await planFieldUpdates(profile, edited, lost, common, context);
+  assert.deepEqual(plan.blockers, [{ itemId: '10042', fieldId: criteria, reason: 'forbidden' }]);
+  assert.deepEqual(plan.operations, []);
+  const unread = change(setCoverage('unknown'));
+  assert.equal(stateOf(reconcileSnapshots(profile, edited, unread, common)), 'unknown');
+  // Without the access of a different format comparison, it stays missing access.
+  const reformatted = local(item => { fieldOf(item).evidence.format = 'markdown'; });
+  assert.equal(stateOf(reconcileSnapshots(profile, reformatted, lost, common)), 'forbidden');
+});
+
+test('a retirement needs a field recorded as empty or a complete capture without the item', () => {
+  const { profile, common, local, change } = story();
+  const current = local();
+  const confirm = (external: ReturnType<typeof change>) =>
+    stateOf(reconcileSnapshots(profile, current, external, common, retirement));
+  for (const external of [
+    change(asVersion11(setCoverage('forbidden'))),
+    change(setCoverage('unknown')),
+    change(setCoverage('unsupported')),
+    change(asVersion11(setCoverage('not-applicable'))),
+    change((item, copy) => { item.fields = item.fields.filter((field: Json) => field.id !== criteria); copy.coverage = 'partial'; }),
+    change((_item, copy) => { copy.items = []; copy.coverage = 'partial'; }),
+    change((_item, copy) => { copy.items = []; copy.coverage = 'unknown'; }),
+  ]) assert.throws(() => confirm(external), /Retirement requires/);
+  assert.equal(confirm(change(setCoverage('absent'))), 'retired');
+  assert.equal(confirm(change((_item, copy) => { copy.items = []; copy.coverage = 'complete'; })), 'retired');
+});
+
+test('a redacted card is missing access, not another kind of item', async () => {
+  const capture: Json = JSON.parse(fixtureText('github-projects-en-1.1.json'));
+  const card = capture.items.find((item: Json) => item.id === 'PVTI_booking');
+  card.dependencies = [];
+  capture.items = [card];
+  capture.mode = 'hybrid';
+  const common = parse(capture);
+  const profile = parseSourceProfile(JSON.stringify({ schemaVersion: '1.0', mode: 'hybrid', source: capture.source,
+    scope: capture.scope, fields: [{ itemKind: 'requirement', fieldId: 'body', role: 'criteria' },
+      { itemKind: 'requirement', fieldId: 'state', role: 'state' }], bindings: [{ itemId: 'PVTI_booking' }] }));
+  const hidden = structuredClone(capture);
+  Object.assign(hidden.items[0], { kind: 'task', coverage: 'unknown', key: undefined, type: { name: 'REDACTED' },
+    fields: [{ id: 'content-id', coverage: 'forbidden' }, { id: 'body', coverage: 'forbidden' }],
+    parent: { coverage: 'forbidden' }, milestones: { coverage: 'forbidden' }, stateCategory: 'unknown' });
+  const report = reconcileSnapshots(profile, common, parse(hidden), common);
+  assert.equal(report.items[0].coverage, 'mapped');
+  // `state` is not listed on the redacted card: nothing of it was read.
+  assert.deepEqual(report.items[0].fields.map(field => field.state), ['forbidden', 'forbidden']);
+  assert.throws(() => reconcileSnapshots(profile, common, parse(hidden), common,
+    { itemId: 'PVTI_booking', fieldId: 'body' }), /Retirement requires/);
+  // With no other capture to say what it is, the item itself is what cannot be read.
+  const alone = await planFieldUpdates(profile, parse(hidden), parse(hidden), parse(hidden), context);
+  assert.deepEqual(alone.blockers, [{ itemId: 'PVTI_booking', reason: 'forbidden' }]);
+});
+
+test('second edits, equal edits, moved keys and missing IDs keep their own states in any input order', async () => {
+  const { profile, common, local, change } = story();
+  const withValue = (text: string) => ({ local: local(setValue(text)), external: change(setValue(text)) });
+  const five = withValue('5');
+  const state = (localText: string, externalText: string) => stateOf(reconcileSnapshots(profile,
+    withValue(localText).local, withValue(externalText).external, five.external));
+  assert.equal(state('3', '2'), 'conflict');
+  assert.equal(state('3', '3'), 'equal-change');
+  assert.equal(state('5', '5'), 'unchanged');
+  assert.equal(state('3', '5'), 'local-change');
+  assert.equal(state('5', '2'), 'external-change');
+
+  const moved = change(item => { item.key = 'MOVED-7'; });
+  const report = reconcileSnapshots(profile, local(), moved, common);
+  assert.equal(report.items[0].key, 'MOVED-7');
+  assert.equal(stateOf(report), 'unchanged');
+
+  const gone = change((_item, copy) => { copy.items = []; copy.coverage = 'partial'; });
+  assert.equal(stateOf(reconcileSnapshots(profile, local(), gone, common)), 'unknown');
+
+  const shuffle = (snapshot: ReturnType<typeof change>) => ({ ...snapshot,
+    items: [...snapshot.items].reverse().map(item => ({ ...item, fields: [...item.fields].reverse() })) });
+  const full = { ...parseSourceProfile(fixtureText('jira-profile.json')), mode: 'hybrid' as const };
+  const capture: Json = JSON.parse(fixtureText('jira-cloud-base.json'));
+  const everyLocal = parse({ ...capture, mode: 'hybrid' });
+  const lost: Json = structuredClone(capture);
+  asVersion11(setCoverage('forbidden'))(lost.items[0], lost);
+  const reversed = { ...full, bindings: [...full.bindings].reverse(), fields: [...full.fields].reverse() };
+  const expected = await planFieldUpdates(full, everyLocal, parse(lost), parse(capture), context);
+  assert.ok(expected.blockers.some(blocker => blocker.reason === 'forbidden'), 'no forbidden blocker');
+  assert.deepEqual(await planFieldUpdates(reversed, shuffle(everyLocal), shuffle(parse(lost)), shuffle(parse(capture)), context), expected);
+});
+
+test('a 1.0 capture against a 1.1 one reports nothing new as changed', () => {
+  const { profile, common, local, change } = story();
+  const report = reconcileSnapshots(profile, local(), change(asVersion11()), common);
+  assert.deepEqual(report.items[0].fields.map(field => field.state), ['unchanged', 'unchanged']);
+});
+
+test('the CLI says why missing access blocks, in the language of the capture', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'st-reconcile-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { profile, common, local, change } = story();
+  for (const [language, message] of [
+    ['en', /"10042" · "customfield_10032": Blocked: a capture records no permission to read it\. Restore access and capture again\./],
+    ['es', /"10042" · "customfield_10032": Bloqueado: una captura indica que no había permiso para leerlo\. Recupera el acceso y vuelve a capturar\./],
+  ] as const) {
+    const files = { 'profile.json': profile, 'base.json': { ...common, language }, 'local.json': { ...local(), language },
+      'external.json': { ...change(asVersion11(setCoverage('forbidden'))), language } };
+    for (const [name, data] of Object.entries(files)) writeFileSync(join(directory, name), JSON.stringify(data));
+    for (const extra of [[], ['--plan-for', 'lab-operator']]) {
+      const run = spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('src/cli.ts'), 'lifecycle-reconcile',
+        'local.json', 'external.json', '--profile', 'profile.json', '--base-snapshot', 'base.json', ...extra],
+      { cwd: directory, encoding: 'utf8' });
+      assert.equal(run.status, 0, run.stderr);
+      assert.match(run.stderr, message);
+      JSON.parse(run.stdout);
+    }
+  }
 });

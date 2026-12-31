@@ -1,14 +1,16 @@
 import type { LifecycleItemV1, SourceSnapshotV1 } from './lifecycle.js';
 import { fieldAuthority, requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
 
-/** A missing observation never proves that a provider or local field was deleted. */
+/** A missing observation never proves that a provider or local field was deleted. `forbidden`: the provider said that
+ *  the account cannot see it. */
 export type FieldObservation =
   | { state: 'observed'; value: string }
   | { state: 'retired' }
-  | { state: 'unknown' };
+  | { state: 'unknown' }
+  | { state: 'forbidden' };
 
 export type ReconciliationState =
-  | 'unbound' | 'unknown' | 'unchanged' | 'equal-change'
+  | 'unbound' | 'unknown' | 'forbidden' | 'unchanged' | 'equal-change'
   | 'local-change' | 'external-change' | 'conflict' | 'retired';
 
 export interface FieldReconciliation {
@@ -24,6 +26,9 @@ export function reconcileField(
   external: FieldObservation,
   authority: 'local' | 'external',
 ): FieldReconciliation {
+  if (base?.state === 'forbidden' || local.state === 'forbidden' || external.state === 'forbidden') {
+    return { state: 'forbidden', authority };
+  }
   if (base?.state === 'unknown' || local.state === 'unknown' || external.state === 'unknown') {
     return { state: 'unknown', authority };
   }
@@ -44,7 +49,13 @@ export function reconcileField(
 }
 
 
-function observe(field: LifecycleItemV1['fields'][number] | undefined): FieldObservation {
+/** A redacted card: the provider discloses nothing of it, not even its kind, so the reader records a placeholder kind. */
+const redacted = (item: LifecycleItemV1 | undefined) => item?.coverage === 'unknown' && item.fields.length > 0 &&
+  item.fields.every(field => field.coverage === 'forbidden');
+
+/** A field that a redacted card does not list is as hidden as the ones it lists. */
+function observe(item: LifecycleItemV1 | undefined, field: LifecycleItemV1['fields'][number] | undefined): FieldObservation {
+  if (field?.coverage === 'forbidden' || redacted(item)) return { state: 'forbidden' };
   if (field?.coverage !== 'observed') return { state: 'unknown' };
   return { state: 'observed', value: JSON.stringify([field.evidence.format, field.evidence.original]) };
 }
@@ -72,7 +83,8 @@ export function reconcileSnapshots(profile: SourceProfileV1, local: SourceSnapsh
     const currentLocal = localItems.get(id);
     const currentExternal = externalItems.get(id);
     const common = baseItems.get(id);
-    const kinds = new Set([currentLocal?.kind, currentExternal?.kind, common?.kind].filter(Boolean));
+    const captured = [currentLocal, currentExternal, common];
+    const kinds = new Set(captured.flatMap(item => item && !redacted(item) ? [item.kind] : []));
     const kind = kinds.size === 1 ? kinds.values().next().value : undefined;
     const mappings = profile.fields.filter(field => field.itemKind === kind)
       .sort((a, b) => a.fieldId < b.fieldId ? -1 : a.fieldId === b.fieldId ? 0 : 1);
@@ -84,19 +96,26 @@ export function reconcileSnapshots(profile: SourceProfileV1, local: SourceSnapsh
       const confirmed = retired?.itemId === id && retired.fieldId === fieldId;
       const authority = fieldAuthority(mapping, profile.mode);
       if (confirmed) {
-        if (!baseField || baseField.coverage !== 'observed' || externalField?.coverage === 'observed') {
-          throw new Error('Retirement requires a previously observed field and no current external value.');
+        // Only an answer proves a retirement: missing access and an unread field or item do not.
+        const emptied = externalField?.coverage === 'absent' || (!currentExternal && external.coverage === 'complete');
+        if (baseField?.coverage !== 'observed' || !emptied) {
+          throw new Error('Retirement requires a previously observed field and a provider capture that records it as empty, ' +
+            'or a complete capture without the item. Missing access or an unread field is not a retirement.');
         }
         retirementMatched = true;
         return { fieldId, state: 'retired', authority } as const;
       }
       const formats = new Set([localField, externalField, baseField].flatMap(field =>
         field?.coverage === 'observed' ? [field.evidence.format] : []));
-      const result = formats.size > 1 ? { state: 'unknown' as const, authority }
-        : reconcileField(base ? observe(baseField) : undefined, observe(localField), observe(externalField), authority);
+      const observed = [observe(currentLocal, localField), observe(currentExternal, externalField)] as const;
+      const previous = base ? observe(common, baseField) : undefined;
+      const hidden = [previous, ...observed].some(entry => entry?.state === 'forbidden');
+      const result = formats.size > 1 && !hidden ? { state: 'unknown' as const, authority }
+        : reconcileField(previous, ...observed, authority);
       return { fieldId, ...result };
     });
-    return { id, key: currentExternal?.key, coverage: kinds.size === 1 ? 'mapped' : 'unknown', fields };
+    const coverage = kinds.size === 1 ? 'mapped' : captured.some(redacted) ? 'forbidden' : 'unknown';
+    return { id, key: currentExternal?.key, coverage, fields };
   });
   if (retired && !retirementMatched) throw new Error('Retirement must target a mapped field.');
   return { schemaVersion: '1.0', source: profile.source, scope: profile.scope,
