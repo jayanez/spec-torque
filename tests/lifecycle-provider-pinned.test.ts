@@ -60,7 +60,7 @@ const azureRow = (id: number, type: string, fields: object = {}, more: object = 
 
 const azureCapture: Answer = (url, init) => {
   if (url.pathname.includes('/_apis/projects/')) return { id: projectId, name: 'Lab' };
-  if (url.pathname.includes('/workitemtypes/')) return url.pathname.endsWith('System.Description') ? { referenceName: 'System.Description' } : undefined;
+  if (url.pathname.includes('/workitemtypes/')) return url.pathname.endsWith('/fields') ? { value: [{ referenceName: 'System.Description' }] } : undefined;
   const { ids } = JSON.parse(String(init.body)) as { ids: number[] };
   if (!ids.includes(1)) return { value: [] };
   return { value: [

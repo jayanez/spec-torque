@@ -189,6 +189,12 @@ Azure verification and recovery require the exact HTML at the immediately follow
 
 If Azure accepts the update but asks, with `Retry-After`, for a longer wait than the verification can take, the result stays uncertain: wait that long, then run the same command with `--recover`.
 
+Acceptance criteria written in Markdown are not updated directly: preparing,
+approving and writing them is refused with that reason. The same applies to
+criteria whose format Azure did not prove, because the read fell back to 7.1 or
+the mark is not one that SpecTorque knows: a plan lists them as blocked with
+`unproven-format`, in either direction. Edit them in Azure Boards.
+
 Azure validates its criteria patch and guards the write with the current work
 item revision. Jira checks field editability and pauses for the operator's manual
 edit. After that edit, press Enter to request independent readback. A verified

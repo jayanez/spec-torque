@@ -1,5 +1,5 @@
 import { byCodePoint } from './artifacts.js';
-import { LifecycleSnapshotError, linksOf, type LifecycleItemV1, type SourceSnapshotV1 } from './lifecycle.js';
+import { LifecycleSnapshotError, linksOf, type LifecycleItemV1, type SourceSnapshotV1, formatUnproven } from './lifecycle.js';
 import { LifecycleProfileError, requireMatchingSource } from './lifecycle-profile.js';
 
 type Field = LifecycleItemV1['fields'][number];
@@ -78,8 +78,9 @@ export function lifecycleImpact(current: SourceSnapshotV1, base: SourceSnapshotV
       itemsUnavailable.push(id);
       continue;
     }
-    const beforeFields = new Map(before.fields.map(field => [field.id, field]));
-    const afterFields = new Map(after.fields.map(field => [field.id, field]));
+    // The mark of an unproven format says how a text was read: it is not a field of the item.
+    const compared = (item: typeof before) => new Map(item.fields.filter(field => !formatUnproven(field, item)).map(field => [field.id, field]));
+    const beforeFields = compared(before), afterFields = compared(after);
     for (const fieldId of [...new Set([...beforeFields.keys(), ...afterFields.keys()])].sort(byCodePoint)) {
       const previous = beforeFields.get(fieldId), next = afterFields.get(fieldId);
       const state = comparison(previous, next);

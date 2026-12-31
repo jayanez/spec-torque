@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { lifecycleTextBlocks } from '../core/lifecycle-text.js';
 import { contentHash } from '../core/artifacts.js';
-import { snapshotJson, type SourceEvidenceV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { snapshotJson, unprovenFormat, type SourceEvidenceV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
 import { requireMatchingSource, type SourceProfileV1 } from '../core/lifecycle-profile.js';
+import { azureMarkdownCriteria, azureUnprovenCriteria } from './lifecycle-azure.js';
 import { readSourceSnapshot } from './lifecycle-snapshot.js';
 
 type Capture = SourceSnapshotV1;
@@ -49,6 +50,10 @@ export async function makeRoundTrip(baseline: Capture, keys: string[], captured?
     const matches = baseline.items.filter(item => item.key === key);
     const item = matches[0];
     const criterion = item?.fields.find(field => field.id === fieldId);
+    if (provider === 'azure-devops' && criterion?.coverage === 'observed' && criterion.evidence.format === 'markdown') {
+      throw new Error(azureMarkdownCriteria);
+    }
+    if (provider === 'azure-devops' && unprovenFormat(item, fieldId)) throw new Error(azureUnprovenCriteria);
     if (matches.length !== 1 || item.kind !== 'requirement' || criterion?.coverage !== 'observed' ||
         criterion.evidence.format !== format) {
       throw new Error('A selected story lacks an observed acceptance-criteria field.');
@@ -61,6 +66,12 @@ export async function makeRoundTrip(baseline: Capture, keys: string[], captured?
     }
     if (captured) {
       const current = captured.items.find(entry => entry.id === item.id)?.fields.find(field => field.id === fieldId);
+      if (provider === 'azure-devops' && unprovenFormat(captured.items.find(entry => entry.id === item.id), fieldId)) {
+        throw new Error(azureUnprovenCriteria);
+      }
+      if (provider === 'azure-devops' && current?.coverage === 'observed' && current.evidence.format === 'markdown') {
+        throw new Error(azureMarkdownCriteria);
+      }
       if (current?.coverage !== 'observed' || current.evidence.format !== format) {
         throw new Error('The captured field is unavailable. Reconcile this story before proceeding.');
       }
