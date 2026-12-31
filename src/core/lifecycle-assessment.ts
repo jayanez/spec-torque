@@ -73,7 +73,8 @@ const rolesOf = new Map(PRACTICES.map(practice => [practice.id, practice.roles])
 const readInFull = (document: ProjectedDocument) =>
   document.fields.every(field => field.read ? !field.partial : field.coverage === 'absent' || field.coverage === 'not-applicable');
 
-/** A part without the headings that end a field of a document with a field that was not read: what follows may differ. */
+/** A part where each heading that ends a field of a document with a field that was not read says nothing, as what follows
+ *  may differ. It stays a heading, so that the one above is not read as followed by the text below it. */
 function withoutLooseHeadings(part: Part): Part {
   const document = part.document;
   if (!document || readInFull(document)) return part;
@@ -83,7 +84,7 @@ function withoutLooseHeadings(part: Part): Part {
     const next = lines.findIndex((other, at) => at > index && other.trim());
     return next < 0 || document.lines[next]?.fieldId !== document.lines[index]?.fieldId;
   };
-  const content = lines.map((text, index) => loose(text, index) ? '' : text).join('\n');
+  const content = lines.map((text, index) => loose(text, index) ? '#' : text).join('\n');
   return { ...part, artifact: { ...part.artifact, content } };
 }
 
@@ -264,13 +265,20 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     const unreadRoles = new Set(unread.flatMap(entry => entry.roles));
     const holed = new Set(parts.filter(part => part.document && !readInFull(part.document)).map(part => part.artifact.path));
     const practices = await withoutUnread(raw, parts, unreadRoles, run);
-    // A definition of a requirement, or the ID of a heading, may be in the unread text: what would deny it is withheld.
+    const fromPartialField = ({ path, line }: { path: string; line: number }) => {
+      const document = parts.find(part => part.artifact.path === path)?.document;
+      return Boolean(document?.fields.some(field => field.read && field.partial && field.fieldId === document.lines[line - 1]?.fieldId));
+    };
+    // A definition of a requirement, or the ID of a heading, may be in the unread text, and a line of a field read in part
+    // may have lost what set it apart from another: what would deny either is withheld.
     const specUnread = unreadRoles.has('spec');
     const withheld: Record<string, number> = {};
     const findings = raw.findings.filter(finding => {
       const contradicted = finding.code === 'I2.3.undefined-reference' && (specUnread || outsideUnread) ||
         finding.code === 'I2.3.defined-outside-scope' && specUnread ||
-        finding.code === 'I1.2.missing-identifier' && holed.has(finding.evidence[0].path);
+        finding.code === 'I1.2.missing-identifier' && holed.has(finding.evidence[0].path) ||
+        finding.code === 'I2.3.opposite-obligations' &&
+          [finding.evidence[0], finding.params as { path: string; line: number }].some(fromPartialField);
       if (contradicted) withheld[finding.code] = (withheld[finding.code] ?? 0) + 1;
       return !contradicted;
     });

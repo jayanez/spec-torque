@@ -51,7 +51,7 @@ export const redactedCard = (provider: z.infer<typeof sourceIdentitySchema>['pro
 /** A card whose real kind was not received, so that the kind the reader records is a placeholder: a redacted card, one
  *  whose content GitHub did not send (no `content-id`) or one whose Issue could not be read (no `state`). */
 export const undisclosedCard = (provider: SourceSnapshotV1['source']['provider'], item: LifecycleItemV1 | undefined) =>
-  redactedCard(provider, item) || provider === 'github-projects' && Boolean(item?.fields.some(field =>
+  redactedCard(provider, item) || provider === 'github-projects' && item?.kind === 'task' && Boolean(item.fields.some(field =>
     (field.id === 'content-id' || field.id === 'state') && (field.coverage === 'unknown' || field.coverage === 'forbidden')));
 const uniqueIds = z.array(sourceIdentifier).max(LIFECYCLE_ITEM_LIMIT).refine(ids => new Set(ids).size === ids.length);
 const parent = z.discriminatedUnion('coverage', [

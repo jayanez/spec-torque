@@ -232,7 +232,13 @@ function composed(format: Format, blocks: readonly Block[], holes: ReadonlyMap<n
 }
 
 test('5. seeded: no kept status, dimension or undefined reference differs from what the full text gives', async () => {
-  const without = profileOf(baseFields.filter(m => m.itemKind !== 'specification'));
+  // A requirement has three fields, read in this order.
+  const three = profileOf([baseFields[0], mapping('requirement', 'mid', 'requirement'), ...baseFields.slice(1)]);
+  const without = profileOf(three.fields.filter(m => m.itemKind !== 'specification'));
+  const headings = pool.filter(entry => entry.startsWith('#'));
+  // Words that are a sign of little, so that a heading can be the only sign of a practice.
+  const quiet = ['Book rooms.', 'Why.', 'Users see it.'];
+  const run = () => Array.from({ length: 2 + rng.below(2) }, () => rng.pick(headings));
   const rng = random(276);
   let kept = 0, numbers = 0, lost = 0;
   const seen = new Set<string>();
@@ -242,16 +248,22 @@ test('5. seeded: no kept status, dimension or undefined reference differs from w
       const pair: [string, string] = [plain(rng.pick(pool)), plain(rng.pick(pool))];
       return rng.chance(0.5) ? { row: pair } : { split: pair, list: rng.chance(0.5) };
     };
-    const blocks = () => Array.from({ length: rng.below(5) + (rng.chance(0.9) ? 1 : 0) }, block);
+    // Some cases hold little but headings: each field ends with them, and only the one in the middle, which starts with
+    // one, is not received.
+    const sparse = rng.chance(0.3);
+    const blocks = (name?: string): Block[] => sparse
+      ? [...name === 'mid' ? [rng.pick(headings)] : [], rng.pick(quiet), ...name === 'mid' ? [] : run()]
+      // A field often ends with a run of headings.
+      : [...Array.from({ length: rng.below(5) + (rng.chance(0.9) ? 1 : 0) }, block), ...rng.chance(0.4) ? run() : []];
     const member = (id: string, kind: Kind, ...fields: string[]): Member =>
-      ({ id, kind, fields: fields.map(name => ({ id: name, format: rng.pick(['markdown', 'html', 'adf-json'] as const), blocks: blocks() })) });
-    const members: Member[] = [member('a', 'requirement', 'body', 'criteria')];
+      ({ id, kind, fields: fields.map(name => ({ id: name, format: rng.pick(['markdown', 'html', 'adf-json'] as const), blocks: blocks(name) })) });
+    const members: Member[] = [member('a', 'requirement', 'body', 'mid', 'criteria')];
     if (rng.chance(0.3)) members.push(member('b', 'specification', 'body', 'criteria'));
     if (rng.chance(0.8)) members.push(member('t', 'task', 'body'));
     if (rng.chance(0.3)) members.push(member('c', 'decision', 'body'));
     const planMember = member('p', 'requirement', 'design');
     // An item of the capture outside the feature, which may define what the feature cites.
-    const outside = rng.chance(0.4) ? [member('o', 'requirement', 'body')] : [];
+    const outside = rng.chance(0.4) ? [member('o', 'requirement', 'body', 'mid', 'criteria')] : [];
     const repository = rng.chance(0.3) ? composed('markdown', blocks()) : undefined;
     const hasPlan = repository !== undefined || rng.chance(0.8);
     // One in `rate` pieces of text is unread, so that some cases hide little and some hide a lot.
@@ -281,7 +293,13 @@ test('5. seeded: no kept status, dimension or undefined reference differs from w
       if (m.id === 'b' && rng.chance(rate)) { notMapped = true; seen.add('not-mapped'); }
       items.push(item(m.id, m.kind, ...m.fields.map((f): Field => {
         const original = composed(f.format, f.blocks) || ' ';
-        if (!rng.chance(rate)) return value(f.id, f.format, original);
+        if (sparse) {
+          if (f.id !== 'mid') return value(f.id, f.format, original);
+          seen.add('unknown');
+          return { id: f.id, coverage: 'unknown' };
+        }
+        // The field in the middle is unread more often than the others.
+        if (!rng.chance(f.id === 'mid' ? Math.max(rate, 0.4) : rate)) return value(f.id, f.format, original);
         if (f.format === 'markdown' && original.includes('\n') && rng.chance(0.6)) {
           seen.add('excerpt');
           const lines = original.split('\n'), from = 1 + rng.below(lines.length - 1);
@@ -313,8 +331,8 @@ test('5. seeded: no kept status, dimension or undefined reference differs from w
       ...repository !== undefined ? { plan: { from: 'repository' as const, path: 'docs/plan.md', ...content !== undefined && { content } } }
         : hasPlan ? { plan: { from: 'item' as const, itemId: 'p' } } : {},
     });
-    const actual = await assess(capture(items, unread), choice(chosen, contentHidden ? undefined : repository), notMapped ? without : profile);
-    const expected = await assess(capture(full), choice(members.map(m => m.id), repository));
+    const actual = await assess(capture(items, unread), choice(chosen, contentHidden ? undefined : repository), notMapped ? without : three);
+    const expected = await assess(capture(full), choice(members.map(m => m.id), repository), three);
     const all = statuses(expected.assessment), allScores = scores(expected.assessment);
     const { practices, dimensions, summary } = actual.assessment;
     for (const practice of practices) if (practice.reasonCode === 'reason.unread-text') assert.deepEqual(practice.evidence, []);
@@ -753,4 +771,62 @@ test('P2.1 is kept only from documents with no text unread', async () => {
     field('body', 'markdown', 'The system MUST store it.\n\nThe operator reviews it.'), criteria)]), { id: 'booking' }), 'P2.1');
   assert.equal(await run({ id: 'criteria', coverage: 'absent' }), 'partial');
   assert.equal(await run(unknownField('criteria')), 'unknown');
+});
+
+test('leaving out a heading that ends a field gives no evidence to the heading above it', async () => {
+  const mappings = profileOf(['body', 'mid', 'crit'].map(id => mapping('requirement', id, id === 'crit' ? 'criteria' : 'requirement')));
+  for (const [ending, id] of [['## Acceptance criteria\n\n## Success criteria', 'E3.1'], ['## Purpose\n\n## Example', 'I3.3']] as const) {
+    const body = field('body', 'markdown', `Glossary: x\n\nExit criteria: y\n\nRun npm test for invalid input\n\n${ending}`);
+    const run = (mid: Field) => assess(capture([item('booking', 'requirement', body, mid, field('crit', 'markdown', 'Book rooms.\n\n## Overview'))]),
+      { id: 'booking' }, mappings);
+    const [seen, full] = [await run(unknownField('mid')), await run(field('mid', 'markdown', '## Context\n\nRooms.'))];
+    assert.equal(status(full, id), 'missing', id);
+    assert.equal(status(seen, id), 'unknown', id);
+    agrees(seen, full);
+  }
+});
+
+test('a bare # is evidence of no practice', async () => {
+  for (const role of ['spec', 'plan', 'tasks', 'context'] as const) {
+    const result = await local([['doc', role, '#\n\n#']]);
+    assert.deepEqual(result.practices.filter(p => p.status === 'supported' || p.status === 'partial'), [], role);
+    assert.deepEqual(result.findings, [], role);
+  }
+});
+
+test('opposite obligations are withheld when one of the two lines comes from a field read in part', async () => {
+  const pairs = [['The system MUST charge the user', 'on a monthly plan'], ['The system MUST NOT charge the user', 'on a free plan']] as const;
+  for (const format of ['html', 'adf-json'] as const) for (const lost of [[0, 1], [0], [1]]) {
+    // Each row in its own field, so that only the lines of a field that lost a cell are read in part. A row that lost
+    // none has an empty cell, so that it reads like the other.
+    const rows = pairs.map(([words, plan], at) => value(at ? 'criteria' : 'body', format,
+      table(format, [], [[words, lost.includes(at) ? [plan, true] : '']])));
+    const result = await assess(capture([item('booking', 'requirement', ...rows)]), { id: 'booking' });
+    assert.ok(!result.assessment.findings.some(f => f.code === 'I2.3.opposite-obligations'), `${format} ${lost}`);
+    assert.equal(result.withheld['I2.3.opposite-obligations'], 1);
+  }
+  // Both lines read in full: the contradiction stands, whatever else was not read.
+  const whole = await assess(capture([item('booking', 'requirement',
+    field('body', 'markdown', 'The system MUST charge the user.\n\nThe system MUST NOT charge the user.'),
+    value('criteria', 'html', written('html', ['Why.'], new Set([0]))))]), { id: 'booking' });
+  assert.ok(whole.assessment.findings.some(f => f.code === 'I2.3.opposite-obligations'));
+});
+
+test('an imported requirement with an unknown state keeps its document, and so does a Jira issue', async () => {
+  const state = unknownField('state');
+  const github = await assess(capture([item('booking', 'requirement', field('body', 'markdown', description), state)]), { id: 'booking' });
+  assert.deepEqual(github.documents.map(d => d.itemId), ['booking']);
+  const jira = { ...source, provider: 'jira-cloud' } as const;
+  const result = await assess({ ...capture([item('booking', 'task', field('body', 'markdown', tasksText), state)]), source: jira },
+    { id: 'booking' }, { ...profile, source: jira });
+  assert.deepEqual(result.documents.map(d => d.itemId), ['booking']);
+});
+
+test('the item chosen as the plan is not one outside the feature', async () => {
+  // Its description is not recorded: as a specification outside the feature it could define any ID.
+  const result = await assess(capture([only(field('body', 'markdown', 'Why.')),
+    item('work', 'task', field('body', 'markdown', '- [ ] T001 Log (FR-009)')), design()]),
+    { id: 'booking', items: ['work'], plan: { from: 'item', itemId: 'design' } });
+  assert.ok(result.assessment.findings.some(f => f.code === 'I2.3.undefined-reference' && f.params?.id === 'FR-009'));
+  assert.equal(result.withheld['I2.3.undefined-reference'], undefined);
 });
