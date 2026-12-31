@@ -228,9 +228,9 @@ function merge(a: TextPosition | undefined, b: TextPosition | undefined): TextPo
 
 /** A paragraph that starts like Markdown structure is escaped, so that the engine reads it as a paragraph. */
 function protect(text: string, inItem: boolean): string {
-  // A typed list marker or checkbox before anything that the engine reads as a definition stays, as the same line reads
+  // A typed heading, list marker or checkbox before anything that the engine reads as a definition stays, as the same line reads
   // in a local file: an escape would hide the requirement.
-  if (/^(?:(?:[-*+]|\d+[.)])[ \t]|\[[ xX]\])/.test(text) &&
+  if (/^(?:(?:[-*+]|\d+[.)]|#{1,6})[ \t]|\[[ xX]\])/.test(text) &&
       (definingId(text) ?? unrecognizedDefiningId(text) ?? criterionDefiningId(text)) !== undefined) return text;
   if (/^(?:#|>|<(?!su[bp]>)|\||```|~~~|[-*+](?:[ \t]|$)|=+[ \t]*$|-+[ \t]*$|(?:[-_*][ \t]*){3,}$)/.test(text) || (inItem && /^\[[ xX]\]/.test(text))) return '\\' + text;
   return text.replace(/^(\d+)([.)])(?=[ \t]|$)/, '$1\\$2');

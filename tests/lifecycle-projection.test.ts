@@ -303,7 +303,7 @@ test('a paragraph that starts with a list marker and a requirement ID stays as t
     }
   }
   assert.equal(content('html', '<p>- <strong>FR-006</strong>: text</p>'), '- **FR-006**: text');
-  for (const [line, escaped] of [['- see FR-001', '\\- see FR-001'], ['- [ ] see FR-001', '\\- [ ] see FR-001'], ['# FR-001', '\\# FR-001'], ['1. step', '1\\. step']]) {
+  for (const [line, escaped] of [['- see FR-001', '\\- see FR-001'], ['- [ ] see FR-001', '\\- [ ] see FR-001'], ['# see FR-001', '\\# see FR-001'], ['1. step', '1\\. step']]) {
     assert.equal(content('adf-json', run(line)), escaped);
   }
 });
@@ -405,6 +405,9 @@ test('a protected line after a line break does not join the requirement before i
       assert.deepEqual(await statuses(projected.content), local, typed);
     }
   }
+  for (const typed of ['> q', '| c', '<tag>', '```', '~~~ x', '===', '___']) {
+    assert.equal(content('html', `<p>a<br>${typed.replaceAll('<', '&lt;')}</p>`), `a\n\n\\${typed}`);
+  }
   // A typed heading is a paragraph of its own too: it states an obligation without an ID.
   const heading = one('html', `<p>${fr}<br># The API MUST log.</p>`);
   assert.equal(heading.content, `${fr}\n\n\\# The API MUST log.`);
@@ -416,6 +419,30 @@ test('a protected line after a line break does not join the requirement before i
   // Text that would not start a block stays with its paragraph.
   assert.equal(content('html', '<ul><li>a<br>[ ] b<br>#42</li></ul>'), '- a\n  \\[ ] b\n  \\#42');
   assert.equal(content('html', '<p>a<br>30 EUR</p>'), 'a\n30 EUR');
+});
+
+test('no escape raises a practice status above the local text', async () => {
+  const fr = 'FR-009: The system MUST book a room.';
+  const markers = ['', '# ', '## ', '###### ', '####### ', '#', '> ', '>', '<', '| ', '``` ', '~~~ ', '- ', '* ', '+ ', '1. ', '1) ', '[ ] ',
+    '- [ ] ', '1. [x] ', '## - ', '## [ ] ', '= ', '=== ', '--- ', '*** ', '___ '];
+  const definitions = ['FR-002: The system MUST cancel.', 'RF-002: Cancelar reserva', 'PERF-1: The system MUST answer.', 'SC-1: The system MUST answer.'];
+  const rank = ['unknown', 'missing', 'partial', 'supported'];
+  const raised: string[] = [];
+  for (const marker of markers) for (const definition of definitions) {
+    const typed = marker + definition;
+    const html = typed.replaceAll('<', '&lt;');
+    for (const [place, original, local] of [
+      ['paragraph', `<p>${fr}</p><p>${html}</p>`, `${fr}\n\n${typed}`],
+      ['break', `<p>${fr}<br>${html}</p>`, `${fr}\n${typed}`],
+      ['item', `<p>${fr}</p><ul><li>${html}</li></ul>`, `${fr}\n\n- ${typed}`],
+    ]) {
+      const expected = await statuses(local);
+      const higher = (await statuses(content('html', original))).filter((entry, i) =>
+        rank.indexOf(entry.split(' ')[1]) > rank.indexOf(expected[i].split(' ')[1]));
+      if (higher.length) raised.push(`${place} ${JSON.stringify(typed)} ${higher.join(', ')}`);
+    }
+  }
+  assert.deepEqual(raised, []);
 });
 
 test('ordered lists and tasks keep the numbers and states that the author gave', () => {
