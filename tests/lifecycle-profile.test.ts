@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
+import { checkFeatures } from '../src/core/lifecycle-features.js';
 import { lifecycleImpact } from '../src/core/lifecycle-impact.js';
 import { checkSourceProfile, parseSourceProfile } from '../src/core/lifecycle-profile.js';
 import { readLifecycleFile, readSourceSnapshot } from '../src/node/lifecycle-snapshot.js';
@@ -50,7 +51,27 @@ test('same IDs, duplicate associations and lost coverage cannot silently rebind 
   ] }, { ...snapshot, mode: 'hybrid' });
   assert.deepEqual(same.bindings.map(entry => entry.state), ['ambiguous', 'ambiguous', 'ambiguous', 'unknown']);
   const noItems = checkSourceProfile(profile, { ...snapshot, coverage: 'complete', items: [] });
-  assert.equal(noItems.bindings[0].state, 'missing');
+  assert.equal(noItems.bindings[0].state, 'unknown');
+});
+
+test('an item absent from a complete capture is missing only when the capture is a whole GitHub Project', async () => {
+  const snapshot = await readSourceSnapshot(currentFile);
+  const profile = await readProfile();
+  for (const [provider, scope, state] of [
+    ['jira-cloud', snapshot.scope, 'unknown'],
+    ['azure-devops', snapshot.scope, 'unknown'],
+    ['github-projects', 'owner#1 is:open', 'unknown'],
+    ['github-projects', 'owner#1', 'missing'],
+  ] as const) {
+    const source = { ...snapshot.source, provider };
+    const capture = { ...snapshot, source, scope, coverage: 'complete' as const, items: [] };
+    const chosen = { ...profile, source, scope,
+      features: [{ id: '10042', items: ['10043'], plan: { from: 'item' as const, itemId: '10093' } }] };
+    assert.equal(checkSourceProfile(chosen, capture).bindings[0].state, state, `${provider} ${scope}`);
+    const [feature] = checkFeatures(chosen, capture);
+    assert.deepEqual([feature.state, feature.items?.[0].state, feature.plan && 'state' in feature.plan && feature.plan.state],
+      [state, state, state], `${provider} ${scope}`);
+  }
 });
 
 test('runtime profiles refuse embedded credentials, multi-source configuration and non-portable paths', async () => {

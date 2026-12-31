@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  itemTypeSchema, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, milestoneObject, sourceIdentifier, sourceIdentitySchema,
+  absenceProvesRemoval, itemTypeSchema, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, milestoneObject, sourceIdentifier, sourceIdentitySchema,
   type SourceSnapshotV1,
 } from './lifecycle.js';
 import { LIFECYCLE_ITEM_LIMIT } from './limits.js';
@@ -131,7 +131,7 @@ export function checkSourceProfile(profile: SourceProfileV1, snapshot: SourceSna
       const ambiguous = itemCounts.get(entry.itemId)! > 1 ||
         (entry.localPath !== undefined && pathCounts.get(entry.localPath)! > 1);
       const state = ambiguous ? 'ambiguous' : current === undefined
-        ? snapshot.coverage === 'complete' ? 'missing' : 'unknown'
+        ? absenceProvesRemoval(snapshot) ? 'missing' : 'unknown'
         : current.coverage === 'unknown' ? 'unknown' : 'matched';
       return {
         ...entry, currentKey: current?.key, state,

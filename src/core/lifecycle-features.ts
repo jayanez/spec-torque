@@ -1,4 +1,4 @@
-import type { SourceSnapshotV1 } from './lifecycle.js';
+import { absenceProvesRemoval, type SourceSnapshotV1 } from './lifecycle.js';
 import { requireMatchingSource, type FileStates, type SourceProfileV1 } from './lifecycle-profile.js';
 
 /** Check the features and plans that a person chose against one capture. The members of a feature without chosen items
@@ -13,7 +13,7 @@ export function checkFeatures(profile: SourceProfileV1, snapshot: SourceSnapshot
   }
   const stateOf = (itemId: string): 'matched' | 'missing' | 'unknown' => {
     const current = items.get(itemId);
-    if (!current) return snapshot.coverage === 'complete' ? 'missing' : 'unknown';
+    if (!current) return absenceProvesRemoval(snapshot) ? 'missing' : 'unknown';
     return current.coverage === 'unknown' ? 'unknown' : 'matched';
   };
   // Being in more than one feature is a mark of its own: it does not say whether the capture has the item.
