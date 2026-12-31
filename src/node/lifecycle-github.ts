@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DEPENDENCIES_FIELD, fittingItems, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, snapshotJson, sourceIdentifier, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
-import { groupUnread, label, LifecycleWaitError, list, unknownLinks, unreadMilestones, type LeftOut } from '../core/lifecycle-provider.js';
+import { groupUnread, itemType, label, LifecycleWaitError, linkList, list, unknownLinks, unreadMilestones, type LeftOut } from '../core/lifecycle-provider.js';
 import { DISCOVERY_PROJECT_LIMIT, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import type { Language } from '../core/types.js';
 import { boundedJson } from './http.js';
@@ -11,6 +11,17 @@ import { paced, RESPONSE_LIMIT, send } from './lifecycle-transport.js';
 const endpoint = 'https://api.github.com/graphql';
 const pageSize = 20;
 const maxFieldPages = 4;
+/** The most entries of one relation, and of the links of one item: what a capture holds. */
+const maxRelationLinks = 100;
+const relationPageSize = 50;
+const maxRelationPages = 3;
+/** Further pages of relations in one whole capture. What is left then stays partial. */
+const maxLinkPages = 100;
+const relationNames = ['duplicateOf', 'blocking', 'subIssues', 'blockedBy'] as const;
+type Relation = (typeof relationNames)[number];
+const connectionNames = ['subIssues', 'blockedBy', 'blocking'] as const;
+/** What a token or an older GitHub may refuse. The query without them is the one that captures used before. */
+const addedFields: readonly string[] = ['issueType', ...relationNames];
 const cursor = z.string().min(1).max(2048);
 const pageInfo = z.object({ hasNextPage: z.boolean(), endCursor: cursor.nullable() });
 const fieldValue = z.object({
@@ -28,10 +39,17 @@ const issue = z.object({
   repository: z.object({ nameWithOwner: sourceIdentifier }),
   title: z.string(), body: z.string(), state: z.string(), updatedAt: z.iso.datetime(),
   parent: z.object({ id: sourceIdentifier }).nullable(),
-  subIssues: z.object({ totalCount: z.number().int().nonnegative() }),
-  /** Open and closed blockers. The links are not read, so a missing count is unknown and never zero. */
-  issueDependenciesSummary: z.object({ totalBlockedBy: z.number().int().nonnegative().nullish() }).nullish(),
+  /** Open and closed blockers. A missing count is unknown and never zero. */
+  issueDependenciesSummary: z.object({ totalBlockedBy: z.number().int().nonnegative().nullish(),
+    totalBlocking: z.number().int().nonnegative().nullish() }).nullish(),
+  // Read one by one, so that one that did not arrive does not take the Issue with it.
+  issueType: z.unknown().optional(), subIssues: z.unknown().optional(), blockedBy: z.unknown().optional(), blocking: z.unknown().optional(), duplicateOf: z.unknown().optional(),
 });
+/** An Issue that a relation names. */
+const related = z.object({ id: sourceIdentifier, number: z.number().int().positive().nullish(),
+  repository: z.object({ nameWithOwner: sourceIdentifier }).nullish() });
+const connection = z.object({ totalCount: z.number().int().nonnegative().nullish(),
+  nodes: z.array(related.nullable().catch(null)).max(maxRelationLinks), pageInfo });
 const draft = z.object({ body: z.string(), updatedAt: z.iso.datetime() });
 const card = z.object({
   id: sourceIdentifier, type: z.enum(['ISSUE', 'DRAFT_ISSUE', 'PULL_REQUEST', 'REDACTED']),
@@ -56,20 +74,31 @@ const fieldSelection = `nodes {
   ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }
   ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }
 } pageInfo { hasNextPage endCursor }`;
-/** GitHub filters the cards itself, so closed ones are not downloaded. Drafts have no state and count as open. */
-const projectQuery = (openOnly: boolean) => `query($owner:String!,$number:Int!,$after:String){
+const relatedSelection = 'id number repository { nameWithOwner }';
+const relationSelection = (name: string, after = '') => `${name}(first:${relationPageSize}${after}){ totalCount nodes { ${relatedSelection} } pageInfo { hasNextPage endCursor } }`;
+const issueRelations = {
+  subIssues: `issueType { id name } ${connectionNames.map(name => relationSelection(name)).join(' ')} duplicateOf { ${relatedSelection} }`,
+  /** As before the relations were read: only the count of sub-issues. */
+  count: 'subIssues(first:1) { totalCount }',
+};
+/** GitHub filters the cards itself, so closed ones are not downloaded. Drafts have no state and count as open.
+ *  `plain` leaves out the issue type and the relations. */
+const projectQuery = (openOnly: boolean, plain: boolean) => `query($owner:String!,$number:Int!,$after:String){
   user(login:$owner){login projectV2(number:$number){id updatedAt${openOnly ? ' all:items(first:1){totalCount}' : ''}
     items(first:${pageSize},after:$after${openOnly ? ',query:"is:open"' : ''}){totalCount pageInfo{hasNextPage endCursor} nodes {
       id type isArchived
       fieldValues(first:${pageSize}){ ${fieldSelection} }
       content {
         __typename
-        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }
+        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } ${plain ? issueRelations.count : issueRelations.subIssues} issueDependenciesSummary { totalBlockedBy${plain ? '' : ' totalBlocking'} } }
         ... on DraftIssue { id title body updatedAt }
         ... on PullRequest { id title }
       }
     }}
   }}
+}`;
+const relationQuery = (name: string) => `query($id:ID!,$after:String!){
+  node(id:$id){... on Issue { id ${relationSelection(name, ',after:$after')} }}
 }`;
 const fieldQuery = `query($id:ID!,$after:String!){
   node(id:$id){... on ProjectV2Item { id fieldValues(first:${pageSize},after:$after){ ${fieldSelection} } }}
@@ -87,6 +116,12 @@ function observation(id: string, value: string | undefined, revision: string, fo
 
 /** GitHub refused the query itself, for a scope the token lacks or access the account lacks. It says so in a 200. */
 export class GitHubAccessError extends Error {}
+/** A primary or secondary rate limit. GitHub can report one in a 200 with a message and no type. */
+const limitError = z.union([z.object({ type: z.string().regex(/RATE_LIMIT/) }), z.object({ message: z.string().regex(/rate limit|abuse/i) })]);
+const rateLimited = (errors: unknown[]) => errors.some(error => limitError.safeParse(error).success);
+/** The failures after which a lighter query may be answered: no data for another reason than a rate limit, a 502, a 504,
+ *  no answer in time or an answer over the size limit. */
+const lighterMayWork = new WeakSet<Error>();
 const accessError = z.object({ type: z.string().optional(), message: z.string().optional() })
   .refine(({ type, message }) => type === 'INSUFFICIENT_SCOPES' || type === 'FORBIDDEN' || message?.includes('required scopes'));
 
@@ -100,23 +135,37 @@ async function query(fetcher: typeof fetch, token: string, document: string, var
     });
   } catch (error) {
     if (error instanceof LifecycleWaitError) throw error;
-    throw new Error('GitHub Projects request failed.');
+    const failed = new Error('GitHub Projects request failed.');
+    // The time limit of one request: nothing was answered, so no rate limit is passed over. An abort has another name, and
+    // once the time of the whole operation is over its next request fails too.
+    if (error instanceof Error && error.name === 'TimeoutError') lighterMayWork.add(failed);
+    throw failed;
   }
   if (!response.ok) {
     await response.body?.cancel();
     if (response.status === 403 && response.headers.has('retry-after')) {
       throw new Error('GitHub Projects is limiting requests (HTTP 403). Try again after the limit resets.');
     }
-    throw new Error('GitHub Projects returned HTTP ' + response.status + '. Try again after any service rate limit resets.');
+    const failed = new Error('GitHub Projects returned HTTP ' + response.status + '. Try again after any service rate limit resets.');
+    if (response.status === 502 || response.status === 504) lighterMayWork.add(failed);
+    throw failed;
   }
   let raw: unknown;
   try { raw = await boundedJson(response, RESPONSE_LIMIT); }
-  catch { throw new Error('GitHub Projects response was invalid or exceeded the size limit.'); }
+  catch (error) {
+    const failed = new Error('GitHub Projects response was invalid or exceeded the size limit.');
+    if (error instanceof Error && error.message.includes('size limit')) lighterMayWork.add(failed);
+    throw failed;
+  }
   const envelope = z.object({ data: z.record(z.string(), z.unknown()).nullish(), errors: z.array(z.unknown()).optional() }).safeParse(raw);
   const denied = Boolean(envelope.data?.errors?.some(error => accessError.safeParse(error).success));
   if (!envelope.success || !envelope.data.data) {
     const message = 'GitHub Projects did not return capture data. Verify access and rate limits.';
-    throw denied ? new GitHubAccessError(message) : new Error(message);
+    const refusal = denied ? new GitHubAccessError(message) : new Error(message);
+    if (envelope.success && envelope.data.errors?.length && !rateLimited(envelope.data.errors)) {
+      lighterMayWork.add(refusal);
+    }
+    throw refusal;
   }
   return { data: envelope.data.data, partial: Boolean(envelope.data.errors?.length), denied, errors: envelope.data.errors ?? [] };
 }
@@ -128,22 +177,101 @@ function nextCursor(page: z.infer<typeof pageInfo>, seen: Set<string>) {
   return page.endCursor;
 }
 
-const forbiddenError = z.object({ type: z.literal('FORBIDDEN'), path: z.array(z.union([z.string(), z.number()])) });
+const pathError = z.object({ type: z.string().optional(), path: z.array(z.union([z.string(), z.number()])) });
+const cardPath = (index: number) => ['user', 'projectV2', 'items', 'nodes', index, 'content'];
+const under = (path: (string | number)[], prefix: (string | number)[]) => prefix.every((part, at) => path[at] === part);
+
+/** An error that only concerns a field that was not asked for before. */
+const onlyAdded = (error: unknown) => {
+  const path = pathError.safeParse(error).data?.path;
+  return Boolean(path && path[3] === 'nodes' && path[5] === 'content' && addedFields.includes(String(path[6])));
+};
 
 /** What a `null` parent of the Issue on the card at `index` of a page says. With errors on the page it may only have failed to
  *  load, and it is forbidden only when an error names it. */
 function nullParent(errors: unknown[], index: number): 'absent' | 'unknown' | 'forbidden' {
   if (!errors.length) return 'absent';
-  const path = JSON.stringify(['user', 'projectV2', 'items', 'nodes', index, 'content', 'parent']);
-  return errors.some(error => JSON.stringify(forbiddenError.safeParse(error).data?.path) === path) ? 'forbidden' : 'unknown';
+  const path = JSON.stringify([...cardPath(index), 'parent']);
+  return errors.some(error => {
+    const { data } = pathError.safeParse(error);
+    return data?.type === 'FORBIDDEN' && JSON.stringify(data.path) === path;
+  }) ? 'forbidden' : 'unknown';
+}
+
+/** Whether the errors of an answer touch the value at `prefix`, and whether one says that it is forbidden. An error that
+ *  names no place may concern any value. */
+function failure(errors: unknown[], prefix: (string | number)[]) {
+  let failed = false;
+  let forbidden = false;
+  for (const error of errors) {
+    const { data } = pathError.safeParse(error);
+    if (!data) failed = true;
+    else if (under(data.path, prefix) || under(prefix, data.path)) {
+      failed = true;
+      forbidden ||= data.type === 'FORBIDDEN';
+    }
+  }
+  return { failed, forbidden };
+}
+
+type Related = z.infer<typeof related>;
+/** Asks for a further page of a relation. Undefined once one was refused. */
+type MorePages = (document: string, variables: object) => Promise<Awaited<ReturnType<typeof query>> | undefined>;
+/** A relation of one Issue. `missing`: nothing of it was received. */
+interface Reading { entries: Related[]; state: 'read' | 'partial' | 'missing'; forbidden: boolean }
+const missing: Reading = { entries: [], state: 'missing', forbidden: false };
+
+/** `name#number`, as an item key; the node ID when GitHub does not give the repository. */
+function issueName(issue: Related) {
+  const key = issue.repository && issue.number ? sourceIdentifier.safeParse(issue.repository.nameWithOwner + '#' + issue.number) : undefined;
+  return key?.success ? key.data : issue.id;
+}
+
+function duplicate(value: unknown, errors: unknown[], index: number): Reading {
+  const { failed, forbidden } = failure(errors, [...cardPath(index), 'duplicateOf']);
+  if (value === null) return { entries: [], state: failed ? 'missing' : 'read', forbidden };
+  const parsed = related.safeParse(value);
+  return parsed.success ? { entries: [parsed.data], state: failed ? 'partial' : 'read', forbidden } : { ...missing, forbidden };
+}
+
+/** Follows the cursor of one connection of one Issue. */
+async function relation(name: (typeof connectionNames)[number], first: unknown, issueId: string, errors: unknown[], index: number,
+  more: MorePages): Promise<Reading> {
+  let { failed, forbidden } = failure(errors, [...cardPath(index), name]);
+  let page = connection.safeParse(first).data;
+  if (!page) return { ...missing, forbidden };
+  const entries = new Map<string, Related>();
+  const seen = new Set<string>();
+  let total = 0;
+  for (let pageNumber = 1; ; pageNumber++) {
+    total = Math.max(total, page.totalCount ?? 0);
+    for (const node of page.nodes) {
+      if (node) entries.set(node.id, node);
+      else failed = true;
+    }
+    const after = nextCursor(page.pageInfo, seen);
+    if (after === undefined) break;
+    const next = after === null || pageNumber >= maxRelationPages || entries.size >= maxRelationLinks
+      ? undefined : await more(relationQuery(name), { id: issueId, after });
+    const parsed = next && z.object({ id: z.literal(issueId), [name]: connection }).safeParse(next.data.node);
+    if (!next || !parsed?.success) { failed = true; break; }
+    const then = failure(next.errors, ['node', name]);
+    failed ||= then.failed;
+    forbidden ||= then.forbidden;
+    page = parsed.data[name] as z.infer<typeof connection>;
+  }
+  const kept = [...entries.values()].slice(0, maxRelationLinks);
+  return { entries: kept, state: failed || total > kept.length || entries.size > kept.length ? 'partial' : 'read', forbidden };
 }
 
 const cardTypes = { ISSUE: 'Issue', DRAFT_ISSUE: 'DraftIssue', PULL_REQUEST: 'PullRequest', REDACTED: 'REDACTED' } as const;
 const stateCategories: Record<string, 'open' | 'closed'> = { OPEN: 'open', CLOSED: 'closed' };
 
+/** `unasked`: the content of this card comes from the query that does not ask for the issue type or the relations. */
 async function captureCard(row: z.infer<typeof card>, revision: string, read: (document: string, variables: object) => ReturnType<typeof query>,
-  missingParent: ReturnType<typeof nullParent>, onLimit?: (limit: CaptureLimit) => void) {
-  const added = { type: { name: cardTypes[row.type] }, links: unknownLinks(), stateCategory: 'unknown' as const,
+  errors: unknown[], index: number, unasked: boolean, onLimit?: (limit: CaptureLimit) => void) {
+  const missingParent = nullParent(errors.filter(error => !onlyAdded(error)), index);
+  const added = { type: { name: cardTypes[row.type] } as NonNullable<LifecycleItemV1['type']>, links: unknownLinks(), stateCategory: 'unknown' as const,
     milestones: { coverage: 'unknown' as const } };
   // GitHub says that the account cannot see the card: nothing of it is read, and its parent and milestone are forbidden too.
   if (row.type === 'REDACTED') {
@@ -171,7 +299,16 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
     observation('title', row.content.title, contentRevision));
   if (isIssue || isDraft) fields.push(observation('body', written?.body, contentRevision, 'markdown'));
   if (isIssue) fields.push(observation('state', content?.state, contentRevision));
-  if (content && content.issueDependenciesSummary?.totalBlockedBy !== 0) fields.push({ id: DEPENDENCIES_FIELD, coverage: 'unknown' });
+  if (content) {
+    const issueType = z.object({ id: sourceIdentifier, name: z.string() }).safeParse(content.issueType).data;
+    const typed = issueType && itemType(issueType.name, issueType.id);
+    // For step 3.4 (#471): REDACTED without an ID is a type that was not read, never "no type". It does not make the item
+    // partial, as in Jira: what was read of it is all there.
+    const unread = !typed && (unasked || content.issueType != null || failure(errors, [...cardPath(index), 'issueType']).failed);
+    added.type = typed || (unread ? { name: 'REDACTED' } : added.type);
+  }
+  // Where the field for unread blockers goes, once the relations are read.
+  const blockedAt = fields.length;
   let partial = !row.fieldValues || (isIssue && !content);
   let page = row.fieldValues;
   const seen = new Set<string>();
@@ -208,12 +345,61 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
   const parent = !isIssue ? 'absent' : !content ? 'unknown' : content.parent ? 'absent' : missingParent;
   partial ||= parent !== 'absent';
   const item: LifecycleItemV1 = { id: row.id, ...(key && key.success ? { key: key.data } : {}),
-    kind: content && !row.isArchived ? 'requirement' : 'task', coverage: partial || fields.some(field => field.coverage === 'unknown' ||
-      field.coverage === 'unsupported') ? 'partial' : 'observed', fields, dependencies: [], ...added,
+    kind: content && !row.isArchived ? 'requirement' : 'task', coverage: partial || fields.some(field => field.coverage !== 'observed' &&
+      field.coverage !== 'absent') ? 'partial' : 'observed', fields, dependencies: [], ...added,
     parent: { coverage: parent },
     stateCategory: (content && stateCategories[content.state]) || 'unknown' };
-  return { item, contentId: content?.id, parent: content?.parent?.id };
+  return { item, contentId: content?.id, parent: content?.parent?.id,
+    source: content && { content, errors, index, blockedAt, relations: { subIssues: missing, blockedBy: missing, blocking: missing,
+      duplicateOf: duplicate(content.duplicateOf, errors, index) } as Record<Relation, Reading> } };
 }
+
+type Captured = Awaited<ReturnType<typeof captureCard>>;
+
+/** Reads the relations of every card, the blockers of all of them first: they are what a budget of pages is for. */
+async function readRelations(rows: Captured[], more: MorePages) {
+  for (const name of ['blockedBy', 'subIssues', 'blocking'] as const) {
+    for (const { source } of rows) {
+      if (!source) continue;
+      const { content, errors, index } = source;
+      // One after the other: a request is made only after the one before it was answered.
+      source.relations[name] = await relation(name, content[name], content.id, errors, index, more);
+    }
+  }
+  for (const { item, source } of rows) {
+    if (!source) continue;
+    const { blockedBy, blocking } = source.relations;
+    const summary = source.content.issueDependenciesSummary;
+    const total = summary?.totalBlockedBy;
+    if (total != null && total > blockedBy.entries.length && blockedBy.state === 'read') blockedBy.state = 'partial';
+    if ((summary?.totalBlocking ?? 0) > blocking.entries.length && blocking.state === 'read') blocking.state = 'partial';
+    // A count of none says that there are none, also when the blockers themselves could not be asked for.
+    if (blockedBy.state === 'partial' || (blockedBy.state === 'missing' && total !== 0)) {
+      item.fields.splice(source.blockedAt, 0, { id: DEPENDENCIES_FIELD, coverage: blockedBy.forbidden ? 'forbidden' : 'unknown' });
+      item.coverage = 'partial';
+    }
+  }
+}
+
+/** The relations of a card, once the cards of the capture are known: an Issue with a card is named by the card, and any
+ *  other by its repository and number. It is not read as part of the Project. */
+function withRelations(item: LifecycleItemV1, relations: Record<Relation, Reading> | undefined,
+  byContent: Map<string | undefined, string>): LifecycleItemV1 {
+  if (!relations) return item;
+  // Sorted, so that the order GitHub answers in does not change the revision of the capture.
+  const names = (issues: Related[]) => issues.map(issue => byContent.get(issue.id) ?? issueName(issue)).sort();
+  const links = linkList();
+  const kinds = [['duplicateOf', 'duplicate'], ['blocking', 'blocks'], ['subIssues', 'child']] as const;
+  for (const [field, kind] of kinds) for (const target of names(relations[field].entries)) links.add(kind, field, target);
+  const states = kinds.map(([field]) => relations[field].state);
+  return { ...item, dependencies: [...new Set(names(relations.blockedBy.entries))],
+    links: states.every(state => state === 'missing') ? unknownLinks() : links.result(states.every(state => state === 'read')) };
+}
+
+/** The item without its links: they are cut as a whole, so what is left never passes for all of them. */
+const withoutLinks = (item: LifecycleItemV1): LifecycleItemV1 =>
+  item.links?.entries.length ? { ...item, links: { coverage: 'partial', entries: [] } } : item;
+const byteLength = (value: unknown) => new TextEncoder().encode(snapshotJson(value)).length;
 
 /** Read queries only. A capture preserves field coverage and never delegates credentials to another host. */
 function checkPersonalProject(owner: string, number: string) {
@@ -231,21 +417,89 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   const operation = paced(fetcher);
   const read = (document: string, variables: object) => query(operation, token, document, variables);
   const seen = new Set<string>();
-  const cards = new Map<string, Awaited<ReturnType<typeof captureCard>>>();
+  const cards = new Map<string, Captured>();
   let after: string | undefined;
   let first: { id: string; updatedAt: string; totalCount: number } | undefined;
   let partial = false;
   let limited = false;
   const invalid: (string | undefined)[] = [];
   let characters = 0;
+  let plain = false;
+  let stopped = false;
+  let linkPages = 0;
+  /** A further page of a relation. After one that was refused, or that reports a rate limit, no more are asked for. */
+  const more = async (document: string, variables: object) => {
+    if (stopped || linkPages >= maxLinkPages) return undefined;
+    linkPages++;
+    try {
+      const response = await read(document, variables);
+      if (rateLimited(response.errors)) stopped = partial = true;
+      return response;
+    } catch (error) {
+      if (error instanceof LifecycleWaitError) throw error;
+      stopped = partial = true;
+      return undefined;
+    }
+  };
+  type Answer = Awaited<ReturnType<typeof read>>;
+  const nodesOf = (answer: Answer) => (answer.data.user as { projectV2?: { items?: { nodes?: unknown[] } } } | null)
+    ?.projectV2?.items?.nodes;
+  const nodeId = (node: unknown) => (node as { id?: unknown } | null)?.id;
+  const contentOf = (node: unknown) => (node as { content?: unknown } | null | undefined)?.content;
+  /** One page of cards, and which of them come from the query as it was before the type and the relations were asked for. A
+   *  token that cannot read them, or an answer too heavy to get, is asked for that way. */
+  const readPage = async (): Promise<{ response: Answer; unasked: (index: number) => boolean }> => {
+    const variables = { owner, number: Number(number), after };
+    const ask = (old: boolean) => read(projectQuery(Boolean(onExcluded), old), variables);
+    const before = async () => ({ response: await ask(true), unasked: () => true });
+    if (plain) return before();
+    let response: Answer;
+    try { response = await ask(false); }
+    catch (error) {
+      if (!lighterMayWork.has(error as Error)) throw error;
+      plain = true;
+      return before();
+    }
+    const extended = { response, unasked: () => false };
+    // A refused field that cannot be null takes its Issue, and so its content, with it.
+    const nodes = nodesOf(response) ?? [];
+    const lost = response.errors.filter(onlyAdded).some(error => !contentOf(nodes[pathError.parse(error).path[4] as number]));
+    if (!lost || rateLimited(response.errors)) return extended;
+    let old: Answer;
+    try { old = await ask(true); }
+    catch (error) {
+      if (error instanceof LifecycleWaitError) throw error;
+      return extended;
+    }
+    const merged = nodesOf(old);
+    if (!merged) return extended;
+    const places = new Map(merged.flatMap((node, index) => typeof nodeId(node) === 'string' ? [[nodeId(node), index] as const] : []));
+    const kept = new Set<number>();
+    for (const node of nodes) {
+      const at = places.get(nodeId(node));
+      if (at === undefined || !contentOf(node)) continue;
+      merged[at] = node;
+      kept.add(at);
+    }
+    // Every error stays. One about a card follows the card to its place; one about a card that is gone names no place.
+    const moved = response.errors.map(error => {
+      const data = pathError.safeParse(error).data;
+      if (!data || !under(data.path, ['user', 'projectV2', 'items', 'nodes']) || typeof data.path[4] !== 'number') return error;
+      const at = places.get(nodeId(nodes[data.path[4]]));
+      return at === undefined ? { type: data.type } : { type: data.type, path: [...data.path.slice(0, 4), at, ...data.path.slice(5)] };
+    });
+    const errors = [...old.errors, ...moved];
+    return { response: { ...old, errors, partial: errors.length > 0 }, unasked: index => !kept.has(index) };
+  };
   do {
-    let response: Awaited<ReturnType<typeof read>>;
-    try { response = await read(projectQuery(Boolean(onExcluded)), { owner, number: Number(number), after }); }
+    let answer: Awaited<ReturnType<typeof readPage>>;
+    try { answer = await readPage(); }
     catch (error) {
       if (!first || error instanceof LifecycleWaitError) throw error;
       partial = true;
       break;
     }
+    const { response, unasked } = answer;
     const user = z.object({ login: z.string(), projectV2: project }).safeParse(response.data.user);
     if (!user.success || user.data.login.toLowerCase() !== owner.toLowerCase()) {
       if (first && response.partial) { partial = true; break; }
@@ -255,7 +509,9 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     if (!first && current.all) onExcluded?.(Math.max(0, current.all.totalCount - current.items.totalCount));
     first ??= { id: current.id, updatedAt: current.updatedAt, totalCount: current.items.totalCount };
     if (first.id !== current.id) throw new Error('GitHub Project identity changed during capture.');
-    partial ||= current.updatedAt !== first.updatedAt || current.items.totalCount !== first.totalCount || response.partial;
+    // An error about a new field marks that field, and leaves the capture as it was before the field was asked for.
+    const marked = response.errors.length > 0 && response.errors.every(onlyAdded);
+    partial ||= current.updatedAt !== first.updatedAt || current.items.totalCount !== first.totalCount || (response.partial && !marked);
     for (const [index, node] of current.items.nodes.entries()) {
       const row = card.safeParse(node);
       if (!row.success) {
@@ -264,7 +520,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
         continue;
       }
       if (cards.has(row.data.id)) { partial = true; continue; }
-      const captured = await captureCard(row.data, current.updatedAt, read, nullParent(response.errors, index), onLimit);
+      const captured = await captureCard(row.data, current.updatedAt, read, response.errors, index, unasked(index), onLimit);
       cards.set(row.data.id, captured);
       characters += snapshotJson(captured.item).length;
     }
@@ -283,9 +539,11 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   } while (after);
   if (!first) throw new Error('Missing GitHub Project identity.');
   const identity = first;
-  const linked = (rows: Awaited<ReturnType<typeof captureCard>>[]) => {
+  await readRelations([...cards.values()], more);
+  const linked = (rows: Captured[]) => {
     const byContent = new Map(rows.filter(row => row.contentId).map(row => [row.contentId, row.item.id]));
-    return rows.map(({ item, parent }): LifecycleItemV1 => {
+    return rows.map(({ item: captured, parent, source }): LifecycleItemV1 => {
+      const item = withRelations(captured, source?.relations, byContent);
       if (!parent) return item;
       // Items are cards. A parent that is not among them has no ID that the capture could point to.
       const card = byContent.get(parent);
@@ -308,7 +566,8 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
       ...broken.map((id): LeftOut => ({ reason: 'not-received', id })), ...unnamed('not-received', notReceived - broken.length)]);
   };
   const snapshot = (items: LifecycleItemV1[]): SourceSnapshotV1 => {
-    const unread = leftOut(new Set(items.map(item => item.id)));
+    const held = new Set(items.map(item => item.id));
+    const unread = leftOut(held);
     const milestones = unreadMilestones();
     return {
       schemaVersion: '1.1', origin: 'export', mode: 'external-only', language,
@@ -316,19 +575,35 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
       capturedAt: new Date().toISOString(), // A filtered read is another scope: a card missing from it may only be closed.
       scope: owner.toLowerCase() + '#' + number + (onExcluded ? ' is:open' : ''),
       revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson({ items, milestones, unread })).digest('hex') },
-      coverage: !partial && !unread.length && items.length === identity.totalCount && items.every(item => item.coverage === 'observed')
+      coverage: !partial && !unread.length && items.length === identity.totalCount && items.every(item => item.coverage === 'observed' &&
+        item.dependencies.every(id => held.has(id)))
         ? 'complete' : items.length ? 'partial' : 'unknown',
       items, milestones, unread,
     };
   };
   let items = linked(rows);
-  // Without a caller to tell, a capture that does not fit is refused instead of cut.
-  if (onLimit && fittingItems(items, snapshot(items)) < items.length) {
-    // Measured again with every card named as cut, so that the names that are added also fit.
-    const kept = fittingItems(items, snapshot([]));
-    partial = true;
-    items = linked(rows.slice(0, kept));
-    onLimit({ kind: 'size', kept, total: identity.totalCount });
+  if (fittingItems(items, snapshot(items)) < items.length) {
+    // Links never leave a card out: they are dropped first, the largest of them before the others, until the cards fit.
+    let excess = byteLength(snapshot(items)) - LIFECYCLE_SNAPSHOT_LIMIT;
+    const largest = items.map((item, index) => ({ index, bytes: byteLength(item.links) })).sort((a, b) => b.bytes - a.bytes);
+    for (const { index, bytes } of largest) {
+      if (excess <= 0) break;
+      const cut = withoutLinks(items[index]);
+      if (cut === items[index]) continue;
+      items[index] = cut;
+      excess -= bytes - byteLength(cut.links);
+    }
+    // Without a caller to tell, a capture that still does not fit is refused instead of cut.
+    if (onLimit && fittingItems(items, snapshot(items)) < items.length) {
+      // Cards are named as left out, so the capture is not complete. Links alone, as their own errors, leave its coverage.
+      const held = (count: number) => linked(rows.slice(0, count)).map(withoutLinks);
+      // Measured again with every card named as cut, so that the names that are added also fit.
+      let kept = fittingItems(held(rows.length), snapshot([]));
+      items = held(kept);
+      // A link to a card that was cut names its Issue instead, which can be longer.
+      while (fittingItems(items, snapshot([])) < items.length) items = held(--kept);
+      onLimit({ kind: 'size', kept, total: identity.totalCount });
+    }
   }
   return parseSourceSnapshot(snapshotJson(snapshot(items.sort((a, b) => a.id.localeCompare(b.id, 'en')))));
 }
