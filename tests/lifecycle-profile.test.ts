@@ -58,8 +58,8 @@ test('an item absent from a complete capture is missing only when the capture is
   const snapshot = await readSourceSnapshot(currentFile);
   const profile = await readProfile();
   for (const [provider, scope, state] of [
-    ['jira-cloud', snapshot.scope, 'unknown'],
-    ['azure-devops', snapshot.scope, 'unknown'],
+    ['jira-cloud', 'owner#1', 'unknown'],
+    ['azure-devops', 'owner#1', 'unknown'],
     ['github-projects', 'owner#1 is:open', 'unknown'],
     ['github-projects', 'owner#1', 'missing'],
   ] as const) {
