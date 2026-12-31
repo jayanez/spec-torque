@@ -745,7 +745,7 @@ export const galleryShots = [
   { image: 'workbench/planning.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
   { image: 'workbench/sources.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
   { image: 'workbench/build.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
-  { image: 'workbench/connect.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
+  { image: 'workbench/connect.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.1' },
   { image: 'panels/claude.png', width: 2404, height: 1484, logo: 'claude.png', version: '0.6.0' },
   { image: 'panels/codex.png', width: 1520, height: 1230, logo: 'codex.png', version: '0.6.0' },
   { image: 'panels/opencode.png', width: 2404, height: 1484, logo: 'opencode.png', version: '0.6.0' },
