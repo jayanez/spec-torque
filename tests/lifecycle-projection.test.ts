@@ -239,3 +239,152 @@ test('long and deeply nested input is projected in linear time', () => {
   ] as const) lifecycleMarkdown(evidence(format, original));
   assert.ok(performance.now() - started < 4_000);
 });
+
+const content = (format: Format, original: string) => one(format, original).content;
+const codes = async (value: string, decisions?: { markers: string[]; headings: string[] }) =>
+  (await analyze({ name: 'x', decisions, artifacts: [{ path: 'external/x.md', content: value, role: 'spec', framework: 'generic', featureId: 'item', archived: false }] }))
+    .findings.map(finding => finding.code).sort();
+const run = (value: string, ...marks: object[]) => doc(para(text(value, ...marks)));
+
+test('emphasis hides no modal and no ID from the engine', async () => {
+  for (const [subject, must, mustNot, adverb, plain] of [
+    ['The system', 'MUST', 'MUST NOT', 'respond quickly.', 'FR-001'], ['El sistema', 'DEBE', 'NO DEBE', 'responder rápido.', 'RF-001'],
+  ]) for (const [format, original, local] of [
+    ['html', `<p>${subject} <em>${must}</em> ${adverb}</p>`, `${subject} *${must}* ${adverb}`],
+    ['html', `<p><em>${plain}</em>: ${subject} <i>${mustNot}</i> ${adverb}</p>`, `*${plain}*: ${subject} *${mustNot}* ${adverb}`],
+    ['adf-json', doc(para(text(`${plain}`, { type: 'em' }), text(`: ${subject} `), text(mustNot, { type: 'em' }), text(` ${adverb}`))), `*${plain}*: ${subject} *${mustNot}* ${adverb}`],
+  ] as const) {
+    const projected = content(format, original);
+    assert.equal(projected, local);
+    assert.deepEqual(await codes(projected), await codes(local.replaceAll('*', '')), local);
+    assert.ok((await codes(projected)).includes('E1.2.unbounded-wording'));
+  }
+});
+
+test('a link is written once around its text, and the output stays linear in the input', () => {
+  const url = 'https://e.com/a';
+  assert.equal(content('html', `<p>x <a href="${url}">a <strong>b</strong> <em>c</em><br>d</a> y</p>`), `x [a **b** *c*\nd](${url}) y`);
+  assert.equal(content('adf-json', doc(para(text('a ', { type: 'link', attrs: { href: url } }),
+    text('b', { type: 'strong' }, { type: 'link', attrs: { href: url } })))), `[a **b**](${url})`);
+  const long = url + 'z'.repeat(49_000);
+  for (const body of ['<b>x</b>y'.repeat(5_000), 'x<br>'.repeat(10_000)]) {
+    const original = `<p><a href="${long}">${body}</a></p>`;
+    const projected = content('html', original);
+    assert.ok(projected.length < 2 * original.length, String(projected.length));
+    assert.equal(projected.split(long).length, 2);
+  }
+});
+
+test('superscripts and subscripts keep their marks, so no quantity changes', () => {
+  const written = '10<sup>6</sup> requests of H<sub>2</sub>O';
+  assert.equal(content('html', '<p>10<sup>6</sup> requests of H<sub>2</sub>O</p>'), written);
+  assert.equal(content('adf-json', doc(para(text('10'), text('6', { type: 'subsup', attrs: { type: 'sup' } }), text(' requests of H'),
+    text('2', { type: 'subsup', attrs: { type: 'sub' } }), text('O')))), written);
+  assert.equal(content('html', '<p><sup>1</sup> Note.</p>'), '<sup>1</sup> Note.');
+  assert.equal(content('html', '<pre>10<sup>6</sup></pre>'), '```\n10<sup>6</sup>\n```');
+  assert.equal(partial(one('adf-json', run('6', { type: 'subsup', attrs: { type: 'other' } }))), true);
+});
+
+test('a code block keeps its blocks apart, drops scripts and marks what it cannot write', () => {
+  const blocks = one('html', '<pre><div>limit 3</div><div>0 retries</div>a<script>x()</script><style>p{}</style>b<o:p></o:p></pre>');
+  assert.equal(blocks.content, '```\nlimit 3\n0 retries\nab\n```');
+  assert.equal(partial(blocks), false);
+  for (const lost of ['<img src="x">', '<video src="x"></video>', '<input type="checkbox">']) {
+    assert.equal(partial(one('html', `<pre>a ${lost}</pre>`)), true, lost);
+  }
+});
+
+test('a paragraph that starts with a list marker and a requirement ID stays as the author typed it', async () => {
+  for (const line of ['- FR-001: Retry 3 times, MUST run quickly.', '- RF-001: Reintento de 3 veces', '* NFR-2: x y z', '+ REQ-3 text', '1. FR-004: text', '2) RF-005: texto', '- **FR-006**: text']) {
+    for (const projected of [content('html', `<p>${line.replaceAll('**', '')}</p>`), content('adf-json', run(line.replaceAll('**', '')))]) {
+      assert.equal(projected, line.replaceAll('**', ''));
+      assert.deepEqual(await codes(projected), await codes(line.replaceAll('**', '')));
+    }
+  }
+  assert.equal(content('html', '<p>- <strong>FR-006</strong>: text</p>'), '- **FR-006**: text');
+  for (const [line, escaped] of [['- see FR-001', '\\- see FR-001'], ['- [ ] FR-001 x', '\\- [ ] FR-001 x'], ['# FR-001', '\\# FR-001'], ['1. step', '1\\. step']]) {
+    assert.equal(content('adf-json', run(line)), escaped);
+  }
+});
+
+test('ordered lists and tasks keep the numbers and states that the author gave', () => {
+  assert.equal(content('html', '<ol start="0"><li>a</li><li value="7">b</li><li>c</li></ol>'), '0. a\n7. b\n8. c');
+  assert.equal(content('html', '<ol start="4"><li>a</li></ol>'), '4. a');
+  assert.equal(content('adf-json', doc(node('orderedList', [item(text('a'))], { order: 0 }))), '0. a');
+  assert.equal(content('adf-json', doc(node('orderedList', [item(text('a'))], { order: 4 }))), '4. a');
+  assert.equal(content('html', '<ul><li><input type="checkbox" checked> done</li></ul>'), '- [x] done');
+  assert.equal(content('html', '<ul><li>a<ul><li>b<br>c</li></ul></li><ul><li>d</li></ul></ul><ol><li>e<ul><li>f</li></ul></li></ol>'),
+    '- a\n  - b\n    c\n  - d\n\n1. e\n   - f');
+  for (const projected of [one('html', '<ul><li><input type="checkbox"><pre>x</pre></li></ul>'),
+    one('adf-json', doc(node('taskList', [node('blockTaskItem', [node('codeBlock', [text('x')])])])))]) {
+    assert.equal(projected.content, '- [ ]\n  ```\n  x\n  ```');
+    assert.ok(projected.lines[0]);
+  }
+});
+
+test('lines keep the field offset of their value', () => {
+  for (const [format, original] of [['markdown', 'a\nb'], ['html', '<p>a</p>\n<p>b</p>']] as const) {
+    const copy = snapshot([format, original]);
+    const field = copy.items[0].fields[1];
+    if (field.coverage === 'observed') field.evidence.firstLine = 40;
+    const [projected] = projectLifecycle(copy, profile('f0'));
+    const last = projected.lines.at(-1)!;
+    assert.deepEqual([projected.lines[0]!.firstLine, last.firstLine, last.lastLine], [40, 41, 41], format);
+    assert.deepEqual(projectedLines(projected, { fieldId: 'f0', line: 41 }), [projected.lines.length]);
+  }
+});
+
+test('table cells, expand titles and data addresses', () => {
+  assert.equal(content('html', '<table><tr><td>a|b</td></tr></table>'), '| a\\|b |');
+  assert.equal(content('adf-json', doc(node('expand', [para(text('in'))], { title: 'Notes' }))), 'Notes\n\nin');
+  assert.equal(content('html', '<p><img alt="a" src="data:image/png;base64,MUST"> <a href="data:text/plain,MUST">b</a></p>'), '![a]() b');
+});
+
+test('hidden content, unknown marks and depth limits are marked partial', () => {
+  const deep = (inner: string, depth = 70) => '<div>'.repeat(depth) + inner + '</div>'.repeat(depth);
+  let adfList = node('bulletList', [item(text('lost'))]);
+  for (let i = 0; i < 70; i++) adfList = node('bulletList', [node('listItem', [adfList])]);
+  let panel = para(text('lost'));
+  for (let i = 0; i < 70; i++) panel = node('panel', [panel]);
+  let tasks = node('taskList', [node('taskItem', [text('lost')])]);
+  for (let i = 0; i < 70; i++) tasks = node('taskList', [tasks]);
+  for (const [format, original] of [
+    ['html', '<ul><li hidden>secret</li></ul>'], ['html', '<table><tr><td hidden>secret</td></tr></table>'],
+    ['html', '<table><tr hidden><td>secret</td></tr></table>'], ['html', '<pre><span hidden>secret</span></pre>'],
+    ['html', deep('<p>lost</p>')], ['html', deep('<table><tr><td>lost</td></tr></table>', 64)],
+    ['adf-json', doc(panel)], ['adf-json', doc(adfList)], ['adf-json', doc(tasks)], ['adf-json', run('x', { type: 'unknownMark' })],
+  ] as const) {
+    const projected = one(format, original);
+    assert.doesNotMatch(projected.content, /secret|lost/, original);
+    assert.equal(partial(projected), true, original);
+  }
+});
+
+test('only the requirement and criteria fields of the item kind are projected', () => {
+  const copy = snapshot(['markdown', 'description'], ['markdown', 'state'], ['markdown', 'plan'], ['markdown', 'other kind']);
+  const mapped = profile('f0');
+  mapped.fields.push({ itemKind: 'requirement', fieldId: 'f1', role: 'state' }, { itemKind: 'requirement', fieldId: 'f2', role: 'plan' },
+    { itemKind: 'task', fieldId: 'f3', role: 'criteria' });
+  const [projected] = projectLifecycle(copy, mapped);
+  assert.equal(projected.content, 'description');
+  assert.deepEqual(projected.fields.map(field => field.fieldId), ['f0']);
+});
+
+test('a heading of one field does not govern the text of the next', async () => {
+  const decisions = { markers: [], headings: ['Open decisions'] };
+  for (const [heading, criteria, code] of [
+    ['## Open decisions\n\nWho pays?', 'The system MUST respond quickly.', 'E1.2.unbounded-wording'],
+    ['## FR-001 Booking\n\nBooking context.', 'The system MUST respond quickly.', 'I1.2.missing-identifier'],
+  ]) {
+    const projected = project(['markdown', heading], ['markdown', criteria]);
+    assert.equal(projected.content, `${criteria}\n\n${heading}`);
+    assert.ok((await codes(projected.content, decisions)).includes(code), heading);
+  }
+  // With headings in both, or in neither, the description stays first. A fenced `#` line is no heading.
+  assert.equal(project(['markdown', '# a'], ['markdown', '# b']).content, '# a\n\n# b');
+  assert.equal(project(['markdown', '```\n# a\n```'], ['markdown', 'b']).content, '```\n# a\n```\n\nb');
+  // Description, then criteria, whatever the order of the profile.
+  const mapped = profile('f0', 'f1');
+  mapped.fields.reverse();
+  assert.equal(projectLifecycle(snapshot(['markdown', 'a'], ['markdown', 'b']), mapped)[0].content, 'a\n\nb');
+});

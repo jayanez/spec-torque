@@ -1,5 +1,6 @@
 import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import { notEvaluatedIn, type NotEvaluated } from './analyze.js';
+import { definingId } from './line-start.js';
 import type { SourceEvidenceV1 } from './lifecycle.js';
 
 type Location =
@@ -198,14 +199,20 @@ export interface MarkdownLine { text: string; at?: TextPosition }
 export interface FieldMarkdown { lines: MarkdownLine[]; partial: boolean; readable: boolean }
 
 type Mark = { rank: number; open: string; close: string };
-type Piece = { text: string; marks: Mark[]; at?: TextPosition } | 'break';
+/** One object per link element: the pieces that share it are written inside one link. */
+type Link = { href: string };
+type Piece = { text: string; marks: Mark[]; link?: Link; at?: TextPosition } | 'break';
+type Run = Exclude<Piece, 'break'>;
 type Block = { list?: boolean; lines: MarkdownLine[] };
-const link = (href: string): Mark => ({ rank: 0, open: '[', close: `](${href})` });
 const strong: Mark = { rank: 1, open: '**', close: '**' };
-const emphasis: Mark = { rank: 2, open: '_', close: '_' };
+// Not `_`: it is a word character, which would hide a modal or an ID from the engine.
+const emphasis: Mark = { rank: 2, open: '*', close: '*' };
 const struck: Mark = { rank: 3, open: '~~', close: '~~' };
+// Kept as tags: without them `10<sup>6</sup>` would read as 106.
+const superscript: Mark = { rank: 4, open: '<sup>', close: '</sup>' };
+const subscript: Mark = { rank: 4, open: '<sub>', close: '</sub>' };
 /** Its delimiter depends on the text, so it is chosen when the line is written. */
-const code: Mark = { rank: 4, open: '`', close: '`' };
+const code: Mark = { rank: 5, open: '`', close: '`' };
 const maxDepth = 64;
 // The fence rule of the engine (`analyze.ts`): every such line opens or closes a fenced block.
 const fenceLine = /^\s*(?:```|~~~)/;
@@ -221,12 +228,14 @@ function merge(a: TextPosition | undefined, b: TextPosition | undefined): TextPo
 
 /** A paragraph that starts like Markdown structure is escaped, so that the engine reads it as a paragraph. */
 function protect(text: string, inItem: boolean): string {
-  if (/^(?:#|>|<|\||```|~~~|[-*+](?:[ \t]|$)|=+[ \t]*$|-+[ \t]*$|(?:[-_*][ \t]*){3,}$)/.test(text) || (inItem && /^\[[ xX]\]/.test(text))) return '\\' + text;
+  // A list marker before a requirement ID that the engine reads as defined stays, as the same line reads in a local file.
+  if (/^(?:[-*+]|\d+[.)])[ \t]+(?!\[)/.test(text) && definingId(text) !== undefined) return text;
+  if (/^(?:#|>|<(?!su[bp]>)|\||```|~~~|[-*+](?:[ \t]|$)|=+[ \t]*$|-+[ \t]*$|(?:[-_*][ \t]*){3,}$)/.test(text) || (inItem && /^\[[ xX]\]/.test(text))) return '\\' + text;
   return text.replace(/^(\d+)([.)])(?=[ \t]|$)/, '$1\\$2');
 }
 
 /** Runs of text with the same marks, as one line. Spaces stay outside the delimiters. */
-function markedText(pieces: Exclude<Piece, 'break'>[]): string {
+function markedText(pieces: Run[]): string {
   const key = (marks: Mark[]) => marks.map(mark => mark.open + mark.close).join('\n');
   const groups: { key: string; marks: Mark[]; parts: string[] }[] = [];
   for (const piece of pieces) {
@@ -251,31 +260,48 @@ function markedText(pieces: Exclude<Piece, 'break'>[]): string {
         close = mark.close + close;
       }
     }
-    return text.slice(0, text.length - text.trimStart().length) + open + core + close + text.slice(text.trimEnd().length);
-  }).join('').replace(/[ \t\r\n\f\u00a0]+/g, ' ').trim();
+    return wrap(text, open, close);
+  }).join('');
 }
 
-/** The lines of a run of inline content; empty lines are dropped. */
+/** Delimiters around a text, with its outer spaces left outside them. */
+const wrap = (text: string, open: string, close: string) =>
+  text.slice(0, text.length - text.trimStart().length) + open + text.trim() + close + text.slice(text.trimEnd().length);
+
+/** The lines of a run of inline content; empty lines are dropped. A link over several runs or lines is written once. */
 function paragraph(pieces: Piece[], escape: ((text: string) => string) | undefined): MarkdownLine[] {
-  const lines: MarkdownLine[] = [];
-  let run: Exclude<Piece, 'break'>[] = [];
-  let lineInBlock = 1;
-  const flush = () => {
-    const text = markedText(run);
-    if (text) {
-      let at: TextPosition | undefined;
-      for (const piece of run) if (piece.text.trim()) at = merge(at, piece.at);
-      if (at?.pointer !== undefined) at = { ...at, lineInBlock };
-      lines.push({ text: escape ? escape(text) : text, at });
-    }
-    run = [];
-    lineInBlock++;
-  };
+  const segments: Run[][] = [[]];
   for (const piece of pieces) {
-    if (piece === 'break') flush();
-    else run.push(piece);
+    if (piece === 'break') segments.push([]);
+    else segments[segments.length - 1].push(piece);
   }
-  flush();
+  const written = segments.map((run, index) => {
+    const spans: { link?: Link; pieces: Run[] }[] = [];
+    for (const piece of run) {
+      const last = spans.at(-1);
+      if (last && last.link === piece.link) last.pieces.push(piece);
+      else spans.push({ link: piece.link, pieces: [piece] });
+    }
+    let at: TextPosition | undefined;
+    for (const piece of run) if (piece.text.trim()) at = merge(at, piece.at);
+    if (at?.pointer !== undefined) at = { ...at, lineInBlock: index + 1 };
+    return { at, parts: spans.map(span => ({ link: span.link, text: markedText(span.pieces) })) };
+  });
+  const first = new Map<Link, object>(), last = new Map<Link, object>();
+  for (const { parts } of written) for (const part of parts) {
+    if (!part.link || !part.text.trim()) continue;
+    if (!first.has(part.link)) first.set(part.link, part);
+    last.set(part.link, part);
+  }
+  const lines: MarkdownLine[] = [];
+  for (const { at, parts } of written) {
+    const text = parts.map(part => {
+      const { link } = part;
+      if (!link || !part.text.trim()) return part.text;
+      return wrap(part.text, first.get(link) === part ? '[' : '', last.get(link) === part ? `](${link.href})` : '');
+    }).join('').replace(/[ \t\r\n\f\u00a0]+/g, ' ').trim();
+    if (text) lines.push({ text: escape ? escape(text) : text, at });
+  }
   return lines;
 }
 
@@ -298,7 +324,7 @@ function listItem(blocks: Block[], marker: string, task?: boolean): MarkdownLine
   const indent = ' '.repeat(marker.length);
   // A fence after a marker would not open the block for the engine, so it goes on its own line.
   const own = fenceLine.test(lines[0].text);
-  const result: MarkdownLine[] = own ? [{ text: head.trimEnd() }] : [];
+  const result: MarkdownLine[] = own ? [{ text: head.trimEnd(), ...task !== undefined && { at: lines[0].at } }] : [];
   for (const [index, line] of lines.entries()) {
     result.push({ ...line, text: !line.text ? '' : (index || own ? indent : head) + line.text });
   }
@@ -341,10 +367,13 @@ function table(rows: Row[]): Block {
   return { lines };
 }
 
+/** A list number as the author wrote it, or the one that follows. */
+const listNumber = (value: unknown, otherwise: number) => /^-?\d{1,9}$/.test(String(value)) ? Number(value) : otherwise;
+
 type HtmlElement = DefaultTreeAdapterTypes.Element;
 type HtmlNode = DefaultTreeAdapterTypes.ChildNode;
 const htmlMarks = new Map<string, Mark>([['strong', strong], ['b', strong], ['em', emphasis], ['i', emphasis],
-  ['s', struck], ['del', struck], ['strike', struck], ['code', code]]);
+  ['s', struck], ['del', struck], ['strike', struck], ['sup', superscript], ['sub', subscript], ['code', code]]);
 const htmlPlain = new Set([...htmlInline, 'font', 'kbd', 'samp', 'var', 'q', 'label']);
 const htmlBlocks = new Set([...htmlContainers, 'blockquote', 'pre', 'hr', 'caption', 'details', 'summary', 'figure',
   'figcaption', 'center', 'main', 'header', 'footer', 'aside', 'nav', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
@@ -371,20 +400,20 @@ function htmlMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
       startOffset: loc.startOffset, endOffset: loc.endOffset } : undefined;
   }
 
-  function inline(node: HtmlNode, marks: Mark[], out: Piece[], depth: number): boolean {
+  function inline(node: HtmlNode, marks: Mark[], out: Piece[], depth: number, link?: Link): boolean {
     if (depth > maxDepth) return false;
     if (defaultTreeAdapter.isCommentNode(node) || consumed.has(node)) return true;
     const at = position(node);
     if (defaultTreeAdapter.isTextNode(node)) {
-      if (at) out.push({ text: node.value, marks, at });
+      if (at) out.push({ text: node.value, marks, link, at });
       return Boolean(at);
     }
     if (!defaultTreeAdapter.isElementNode(node)) return false;
     if (!visible(node)) return !holdsContent(node);
     const tag = node.tagName;
     if (tag === 'br') out.push('break');
-    else if (tag === 'img') out.push({ text: image(attribute(node, 'alt') ?? '', attribute(node, 'src') ?? ''), marks, at });
-    else if (isCheckbox(node)) out.push({ text: attribute(node, 'checked') === undefined ? '[ ] ' : '[x] ', marks, at });
+    else if (tag === 'img') out.push({ text: image(attribute(node, 'alt') ?? '', attribute(node, 'src') ?? ''), marks, link, at });
+    else if (isCheckbox(node)) out.push({ text: attribute(node, 'checked') === undefined ? '[ ] ' : '[x] ', marks, link, at });
     else if (htmlPlain.has(tag) || htmlMarks.has(tag)) {
       let next = marks;
       const mark = htmlMarks.get(tag);
@@ -393,8 +422,8 @@ function htmlMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
       // A mention is written by its text, and an address written as its own text is not repeated.
       const [only] = node.childNodes;
       if (href && !/^(?:#|data:|javascript:)/i.test(href) && attribute(node, 'data-vss-mention') === undefined &&
-          !(node.childNodes.length === 1 && defaultTreeAdapter.isTextNode(only) && only.value === href)) next = [...next, link(href)];
-      for (const child of node.childNodes) if (!inline(child, next, out, depth + 1)) return false;
+          !(node.childNodes.length === 1 && defaultTreeAdapter.isTextNode(only) && only.value === href)) link = { href };
+      for (const child of node.childNodes) if (!inline(child, next, out, depth + 1, link)) return false;
     } else return !node.attrs.length && !node.childNodes.length;
     return true;
   }
@@ -459,11 +488,14 @@ function htmlMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
 
   function list(el: HtmlElement, depth: number, context: Context): Block {
     if (depth > maxDepth) { result.partial = true; return { lines: [] }; }
-    let number = Number.parseInt(attribute(el, 'start') ?? '1', 10) || 1;
+    let number = listNumber(attribute(el, 'start'), 1);
     const lines: MarkdownLine[] = [];
     let indent = '  ';
     for (const child of el.childNodes) {
       if (defaultTreeAdapter.isCommentNode(child) || (defaultTreeAdapter.isTextNode(child) && !child.value.trim())) continue;
+      if (el.tagName === 'ol' && defaultTreeAdapter.isElementNode(child) && child.tagName === 'li') {
+        number = listNumber(attribute(child, 'value'), number);
+      }
       const marker = el.tagName === 'ol' ? `${number}. ` : '- ';
       if (defaultTreeAdapter.isElementNode(child) && (child.tagName === 'ul' || child.tagName === 'ol')) {
         // A list directly inside a list is nested under the item before it.
@@ -481,12 +513,26 @@ function htmlMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
   function preformatted(el: HtmlElement, context: Context): Block {
     const lines: MarkdownLine[] = [{ text: '' }];
     let language = '';
-    const pending: HtmlNode[] = [...el.childNodes].reverse();
+    // A string closes a tag of the text; `null` ends a block element.
+    const pending: (HtmlNode | string | null)[] = [...el.childNodes].reverse();
+    const current = () => lines[lines.length - 1];
+    const endLine = () => { if (current().text) lines.push({ text: '' }); };
     for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-      if (defaultTreeAdapter.isElementNode(node)) {
+      if (node === null) endLine();
+      else if (typeof node === 'string') current().text += node;
+      else if (defaultTreeAdapter.isElementNode(node)) {
         if (!visible(node)) { if (holdsContent(node)) result.partial = true; continue; }
+        const tag = node.tagName;
+        if (htmlSilent.has(tag)) continue;
         language ||= /(?:^|\s)language-([\w+-]+)/.exec(attribute(node, 'class') ?? '')?.[1] ?? '';
-        if (node.tagName === 'br') lines.push({ text: '' });
+        if (tag === 'br') lines.push({ text: '' });
+        else if (htmlBlocks.has(tag)) {
+          endLine();
+          pending.push(null);
+        } else if ((tag === 'sup' || tag === 'sub') && holdsContent(node)) {
+          current().text += `<${tag}>`;
+          pending.push(`</${tag}>`);
+        } else if (!htmlPlain.has(tag) && !htmlMarks.has(tag) && (node.attrs.length || node.childNodes.length)) result.partial = true;
         for (let i = node.childNodes.length - 1; i >= 0; i--) pending.push(node.childNodes[i]);
       } else if (defaultTreeAdapter.isTextNode(node)) {
         const at = position(node);
@@ -496,9 +542,8 @@ function htmlMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
           if (!part) continue;
           // Counted from the end: the parser drops a newline that opens the block.
           const line = at && Math.max(at.firstLine, at.lastLine - parts.length + 1 + index);
-          const current = lines[lines.length - 1];
-          current.text += part;
-          current.at = merge(current.at, at && { ...at, firstLine: line!, lastLine: line! });
+          current().text += part;
+          current().at = merge(current().at, at && { ...at, firstLine: line!, lastLine: line! });
         }
       }
     }
@@ -523,6 +568,7 @@ function htmlMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
             return [];
           }) });
         } else if (level < maxDepth) collect(child.childNodes, level + 1);
+        else if (holdsContent(child)) result.partial = true;
       }
     }
     collect(el.childNodes, depth);
@@ -534,7 +580,7 @@ function htmlMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
   return result;
 }
 
-const adfPlainMarks = new Set(['underline', 'subsup', 'textColor', 'backgroundColor', 'annotation', 'border', 'fontSize']);
+const adfPlainMarks = new Set(['underline', 'textColor', 'backgroundColor', 'annotation', 'border', 'fontSize']);
 const adfMarks = new Map<string, Mark>([['strong', strong], ['em', emphasis], ['strike', struck], ['code', code]]);
 const adfGroups = new Set(['doc', 'panel', 'layoutSection', 'layoutColumn', 'mediaSingle', 'mediaGroup']);
 const adfAttributes = (node: unknown): Record<string, unknown> => {
@@ -577,23 +623,28 @@ function adfMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
   function inline(node: AdfNode, pointer: string, escape: ((text: string) => string) | undefined): MarkdownLine[] {
     const pieces: Piece[] = [];
     const at = position(pointer);
+    // Neighbouring text with one address is one link.
+    let previous: Link | undefined;
     for (const child of childNodes(node)) {
       if (!isAdfNode(child)) { result.partial = true; return []; }
       if (child.type === 'placeholder') continue;
       if (child.type === 'hardBreak') { pieces.push('break'); continue; }
       const marks: Mark[] = [];
+      let link: Link | undefined;
       let text = child.type === 'text' ? typeof child.text === 'string' ? child.text : undefined : adfInlineText(child);
       for (const mark of Array.isArray(child.marks) ? child.marks as unknown[] : child.marks === undefined ? [] : [undefined]) {
         const type = isAdfNode(mark) ? mark.type : undefined;
-        const known = type === undefined ? undefined : adfMarks.get(type);
+        const side = type === 'subsup' ? adfAttributes(mark).type : undefined;
+        const known = side === 'sup' ? superscript : side === 'sub' ? subscript : type === undefined ? undefined : adfMarks.get(type);
         const href = type === 'link' ? stringOf(adfAttributes(mark).href) : undefined;
         if (known) marks.push(known);
-        else if (href) { if (href !== text) marks.push(link(href)); }
+        else if (href) { if (href !== text) link = previous?.href === href ? previous : { href }; }
         else if (type === undefined || !adfPlainMarks.has(type)) text = undefined;
       }
       // A node that is missing could hold essential wording: the whole paragraph is left out.
       if (text === undefined) { result.partial = true; return []; }
-      pieces.push({ text, marks, at });
+      pieces.push({ text, marks, link, at });
+      previous = link;
     }
     return paragraph(pieces, escape);
   }
@@ -665,7 +716,7 @@ function adfMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
   }
 
   function list(node: AdfNode, pointer: string, depth: number, context: Context): Block {
-    let number = Math.trunc(Number(adfAttributes(node).order)) || 1;
+    let number = listNumber(adfAttributes(node).order, 1);
     const lines: MarkdownLine[] = [];
     let indent = '  ';
     for (const [index, child] of childNodes(node).entries()) {

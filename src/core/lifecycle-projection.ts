@@ -1,6 +1,6 @@
 import { LifecycleSnapshotError, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
-import { lifecycleMarkdown, type TextPosition } from './lifecycle-text.js';
+import { lifecycleMarkdown, type MarkdownLine, type TextPosition } from './lifecycle-text.js';
 
 /** Where a projected line comes from: its item, field, revision and original position. */
 export interface LineOrigin extends TextPosition {
@@ -35,12 +35,20 @@ const itemSegment = (id: string) => {
   return /^(?:agents|claude|gemini|copilot-instructions)$/i.test(name) ? encode(name) + name.slice(1) : name;
 };
 
+/** Whether the engine reads a heading in these lines: not one inside a fenced block. */
+function holdsHeading(lines: MarkdownLine[]): boolean {
+  let fenced = false;
+  return lines.some(({ text }) => {
+    if (/^\s*(?:```|~~~)/.test(text)) fenced = !fenced;
+    return !fenced && /^\s*#{1,6}[ \t]/.test(text);
+  });
+}
+
 function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item: LifecycleItemV1): ProjectedDocument {
   const { provider, origin, projectId } = snapshot.source;
   const observed = new Map(item.fields.map(field => [field.id, field]));
   const fields: ProjectedField[] = [];
-  const text: string[] = [];
-  const lines: (LineOrigin | null)[] = [];
+  const written: { role: Role; headings: boolean; text: string[]; lines: (LineOrigin | null)[] }[] = [];
   for (const mapping of profile.fields) {
     const { fieldId, role, itemKind } = mapping;
     if (itemKind !== item.kind || (role !== 'requirement' && role !== 'criteria')) continue;
@@ -56,12 +64,23 @@ function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item:
     }
     fields.push({ fieldId, role, read: true, partial: markdown.partial });
     if (!markdown.lines.some(line => line.text.trim())) continue;
-    if (text.length) { text.push(''); lines.push(null); }
     const { revision, format } = field.evidence;
-    for (const line of markdown.lines) {
-      text.push(line.text);
-      lines.push(line.at ? { itemId: item.id, fieldId, revision, format, ...line.at } : null);
-    }
+    written.push({
+      role, headings: holdsHeading(markdown.lines),
+      text: markdown.lines.map(line => line.text),
+      lines: markdown.lines.map(line => line.at ? { itemId: item.id, fieldId, revision, format, ...line.at } : null),
+    });
+  }
+  // The engine lets a heading govern what follows it, also the next field: fields without headings go first, and then
+  // the description before the criteria. Limit: when two fields have headings, the text of the second before its own
+  // first heading still falls under the last heading of the first.
+  written.sort((a, b) => Number(a.headings) - Number(b.headings) || Number(a.role === 'criteria') - Number(b.role === 'criteria'));
+  const text: string[] = [];
+  const lines: (LineOrigin | null)[] = [];
+  for (const field of written) {
+    if (text.length) { text.push(''); lines.push(null); }
+    for (const line of field.text) text.push(line);
+    for (const line of field.lines) lines.push(line);
   }
   const title = observed.get('title');
   return {
