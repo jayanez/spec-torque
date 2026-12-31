@@ -4,7 +4,7 @@
  * line a bounded number of times: the heading stack holds at most six levels, the list stack is searched by bisection, and
  * no pattern retries a run.
  */
-import { headingLevel, listItem, requirementId, thematicBreak, unrecognizedId } from './line-start.js';
+import { closedBlock, headingLevel, listItem, requirementId, thematicBreak, unrecognizedId } from './line-start.js';
 import { idRanges, qualifierLength, textBefore } from './references.js';
 
 /** What this module reads of an engine line: `heading`, `fenced`, the H5a `continuation` and `unit`. */
@@ -134,7 +134,7 @@ function readRequirements<L extends KiroLine>(lines: L[], defined: Set<L>, crite
   for (const requirement of requirements) if (!requirement.holds || requirement.unread) numbers.add(requirement.number);
 }
 
-/** R4: the text of an annotation line, or undefined when the line is none. Any white space may indent it; only spaces may end it. */
+/** R4: the text of an annotation line, or undefined when the line is none. Any white space may lead it; only spaces may end it. */
 function annotationBody(text: string): string | undefined {
   let end = text.length;
   while (text[end - 1] === ' ') end--;
@@ -154,18 +154,18 @@ function annotationsOf<L extends KiroLine>(lines: L[]): { line: L; body: string;
     return stack[low - 1]?.box;
   };
   let head: L | undefined; // the first line of the H5a unit
-  let afterFence = false; // the line above is fenced: the only one that cannot be wrapped onto and leaves `head` behind
+  let open = false; // whether the line above can be wrapped onto
   for (const line of lines) {
-    const fenceAbove = afterFence;
-    afterFence = line.fenced;
+    const wrappable = open;
+    open = line.text.trim() !== '' && !thematicBreak.test(line.text) && !closedBlock.test(line.text);
     if (line.heading) { stack.length = 0; head = line; continue; }
     if (line.fenced) continue;
     const isItem = itemMatch(line.text) !== null;
     const body = annotationBody(line.text);
-    // An annotation whose marker is behind other white space than spaces and tabs is no list item but wrapped text.
-    const wrapped = line.continuation || (body !== undefined && !fenceAbove && !isItem && listItem.test(line.text));
+    // A marker behind other white space than spaces and tabs starts no list item: the line is wrapped text.
+    const wrapped = line.continuation || (wrappable && !isItem && listItem.test(line.text) && !thematicBreak.test(line.text));
     if (!wrapped) head = line;
-    const indent = width((body === undefined ? /^[ \t]*/ : /^\s*/).exec(line.text)![0]);
+    const indent = width(/^[ \t]*/.exec(line.text)![0]);
     if (isItem) {
       while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
       stack.push({ indent, box: checkbox.test(line.text) ? line : stack[stack.length - 1]?.box });
@@ -228,7 +228,7 @@ const joinedId = new RegExp(`${requirementId.source}-$`, 'i');
 
 /**
  * A part that is no native citation: the recognized IDs to cite and whether it is unresolved. A part that holds more than
- * IDs and their ranges, a range with an ID of another specification, or both IDs of the feature and of another one, cites
+ * IDs and their ranges, a qualified range, or both IDs of the feature and of another specification, cites
  * nothing and takes nothing from the line's budget.
  */
 function idCitation(part: string, featureId: string, read: ReadId, range: RegExp, budget: { left: number }): { ids: string[]; unresolved: boolean } {
@@ -240,8 +240,10 @@ function idCitation(part: string, featureId: string, read: ReadId, range: RegExp
   // `RF-001-FR-003`: an ID hyphen-joined to another, outside a range, is neither two IDs nor a range.
   const starts = [...outside(matches, written), ...written].map(found => found.index!);
   if (starts.some(index => joinedId.test(textBefore(part, index)))) return broken;
+  // Only recognized IDs make ranges: a qualified one is none, also when its IDs are of the feature.
+  if (written.some(r => qualified(r.index, r.first) < r.index)) return broken;
   // What is left once every ID, range and qualifier is taken out.
-  const spans = [...written.map(r => [qualified(r.index, r.first), r.end]), ...matches.map(m => [qualified(m.index, m[0]), m.index + m[0].length])].sort((a, b) => a[0] - b[0]);
+  const spans = [...written.map(r => [r.index, r.end]), ...matches.map(m => [qualified(m.index, m[0]), m.index + m[0].length])].sort((a, b) => a[0] - b[0]);
   let rest = '', at = 0;
   for (const [start, end] of spans) {
     if (start > at) rest += part.slice(at, start) + ' ';
@@ -254,10 +256,8 @@ function idCitation(part: string, featureId: string, read: ReadId, range: RegExp
     const own = found.filter(r => !r.external).length;
     return own > 0 && (own < found.length || tokens.length > 0);
   };
-  // Only recognized IDs make ranges. What the written ends already show is rejected before any range is expanded: it would
-  // be read again on every part.
-  const bounds = written.flatMap(r => [readAt(r.index, r.first), readAt(r.index, r.last)]);
-  if (bounds.some(r => r.external) || mixed([...outside(matches, written).map(m => readAt(m.index!, m[0])), ...bounds])) return broken;
+  // What the written IDs already show is rejected before any range is expanded: it would be read again on every part.
+  if (mixed([...outside(matches, written).map(m => readAt(m.index!, m[0])), ...written.map(r => readAt(r.index, r.first))])) return broken;
   const ranges = idRanges(part, range, budget.left);
   const expanded = ranges.filter(r => r.covered.length);
   const ends = new Set(matches.map(m => m.index + m[0].length));

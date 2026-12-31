@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analyze } from '../src/core/analyze.js';
 import { classifyArtifact } from '../src/core/artifacts.js';
+import { kiroTrace } from '../src/core/kiro-trace.js';
+import { rangePattern } from '../src/core/references.js';
 
 const DIR = '.kiro/specs/demo/';
 const criteria = (...numbers: (number | string)[]) => '# Requirements\n\n## Requirement 1\n\n### Acceptance Criteria\n\n' + numbers.map(n => `${n}. WHEN x ${n}`).join('\n') + '\n';
@@ -78,7 +80,7 @@ test('R2: the text of an empty item starts one column after its marker and a spa
 
 test('R5: a list item is indented with spaces and tabs, not with a no-break space', async () => {
   const chain = await read(two, '# Tasks\n\n- [ ] 1. Do it\n\u00a0- plain\n   - _Requirements: 1.1, 1.2_\n');
-  assert.equal(chain.c13, 'missing unresolved-kiro-references 1.1, 1.2');
+  assert.equal(chain.c13, SUPPORTED);
   // The same in requirements.md: the line is no list item, so no criterion.
   assert.equal((await read(criteria(1) + '\u00a02. b\n', task('1.1'))).c13, SUPPORTED);
 });
@@ -151,12 +153,28 @@ test('R6: a native citation is no evidence of I2.3, with a design.md too', async
   assert.equal(native.of('I2.3').status, 'missing');
 });
 
-test('R5: any white space may indent an annotation, which then belongs to the item it is wrapped under', async () => {
-  for (const line of ['\u00a0\u00a0_Requirements: 1.1, 1.2_', '\u00a0\u00a0- _Requirements: 1.1, 1.2_', '\n\u00a0\u00a0_Requirements: 1.1, 1.2_']) {
-    assert.equal((await read(two, `# Tasks\n\n- [ ] 1. Do it\n${line}\n`)).c23, SUPPORTED, JSON.stringify(line));
+test('R5: an annotation behind no-break spaces is wrapped text of the item above', async () => {
+  for (const lines of ['\u00a0\u00a0_Requirements: 1.1, 1.2_', '\u00a0\u00a0- _Requirements: 1.1, 1.2_', '\u00a0\u00a0- do a\n\u00a0\u00a0- _Requirements: 1.1, 1.2_']) {
+    const got = await read(two, `# Tasks\n\n- [ ] 1. Do it\n${lines}\n`);
+    assert.deepEqual([got.c13, got.c23], [SUPPORTED, SUPPORTED], JSON.stringify(lines));
   }
-  // After a blank line the no-break space wraps nothing.
-  assert.equal((await read(two, '# Tasks\n\nprose\n\n\u00a0- _Requirements: 1.1, 1.2_\n')).c13, 'missing unresolved-kiro-references 1.1, 1.2');
+});
+
+test('R5: after a blank line, a rule, a heading or a fence there is nothing to wrap onto', async () => {
+  for (const above of ['', '---', '## Phase 2', '```\nx\n```']) {
+    for (const lead of ['\u00a0\u00a0', '\u00a0\u00a0- ']) {
+      const got = await read(two, `# Tasks\n\n- [ ] 1. Do it\n${above}\n${lead}_Requirements: 1.1, 1.2_\n`);
+      assert.equal(got.c13, 'missing unresolved-kiro-references 1.1, 1.2', JSON.stringify([above, lead]));
+    }
+  }
+  // The bullet there is a line of text of its own, so it ends the chain.
+  for (const above of ['', '---']) {
+    const got = await read(two, `# Tasks\n\n- [ ] 1. Do it\n${above}\n\u00a0- plain\n  - _Requirements: 1.1, 1.2_\n`);
+    assert.equal(got.c13, 'missing unresolved-kiro-references 1.1, 1.2', above);
+  }
+  // Nor onto a quote, so the bullet after it ends the chain.
+  const quoted = await read(two, '# Tasks\n\n- [ ] 1. Do it\n  > said\n\u00a0- plain\n  - _Requirements: 1.1, 1.2_\n');
+  assert.equal(quoted.c13, 'missing unresolved-kiro-references 1.1, 1.2');
 });
 
 test('R5: a wrapped annotation belongs to the item it is wrapped under, and nothing wraps onto a fence', async () => {
@@ -182,6 +200,25 @@ test('R4: an ID of another specification has no ranges; alone it is ignored', as
   for (const part of ['SPEC-2/FR-004..005', 'SPEC-2/FR-004..300', 'SPEC-2/FR-004-FR-005', 'OTHER-FR-001..003']) {
     assert.match((await read(two, task(`1.1, 1.2, ${part}`))).c13, /unresolved-kiro-references /, part);
   }
+});
+
+test('R4: a qualified range is unresolved, also when all its IDs are of the feature', async () => {
+  const requirements = two + fr('001', '002', '003');
+  for (const part of ['SPEC-2/FR-001..FR-003', 'SPEC-2/FR-001..003', 'SPEC-2 FR-001-FR-003']) {
+    const got = await read(requirements, task(`1.1, 1.2, ${part}`));
+    assert.match(got.c13, /unresolved-kiro-references /, part);
+    assert.match(got.c23, /^partial unresolved-kiro-references /, part);
+  }
+  assert.equal((await read(requirements, task('1.1, 1.2, FR-001..003'))).c13, SUPPORTED);
+});
+
+test('R4: a part repeated in two features is read in each', () => {
+  // Through `analyze`, several features give `reason.select-one-feature`, so the pass is called directly.
+  const lines = ['a', 'b'].flatMap(featureId => ['- [ ] 1. Do it', '  - _Requirements: FR-001_'].map(text =>
+    ({ text, artifact: { path: `${featureId}/tasks.md`, featureId, framework: 'kiro' }, heading: false, fenced: false, continuation: false, unit: {} })));
+  const trace = kiroTrace(lines, new Map(), (featureId, _prefix, id) => ({ id, resolved: featureId === 'a', external: false }), rangePattern('FR-', 'i', 'A-Za-z0-9_-'));
+  assert.deepEqual(trace.unresolved, ['FR-001']);
+  assert.deepEqual([...trace.reached], ['a:FR-001']);
 });
 
 test('R2: a definition on a heading gives its requirement something read', async () => {

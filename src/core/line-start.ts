@@ -11,6 +11,8 @@
 // Block shapes shared by the analysis and (H367) the Kiro trace.
 /** A list item, and its indentation (a tab counts four; H217b). */
 export const listItem = /^(\s*)(?:[-*+]|\d+[.)])(?:[ \t]|$)/;
+/** Lines that no wrapped line continues. */
+export const closedBlock = /^\s*(?:#{1,6}(?:[ \t]|$)|\||>|<|```|~~~)/;
 export const thematicBreak = /^\s*(?:[-*_=][ \t]*){3,}$/;
 export const headingLevel = (text: string) => /^\s*(#{1,6})[ \t]/.exec(text)?.[1].length ?? 0;
 

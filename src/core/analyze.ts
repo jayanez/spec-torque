@@ -2,7 +2,7 @@ import { LimitError } from './limits.js';
 import { byCodePoint, contentHash, inFeatureScope, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { decisionMatcher, type DecisionMatcher } from './decisions.js';
-import { afterMarkup, criterionDefiningId, criterionId, definedId, definingId, headingLevel, idFamilies, isSpanishId, listItem, requirementId, spanishDefinition, spanishFamilies, thematicBreak, unrecognizedDefiningId } from './line-start.js';
+import { closedBlock, afterMarkup, criterionDefiningId, criterionId, definedId, definingId, headingLevel, idFamilies, isSpanishId, listItem, requirementId, spanishDefinition, spanishFamilies, thematicBreak, unrecognizedDefiningId } from './line-start.js';
 import { kiroTrace, shownId, type KiroTrace, type ReadId } from './kiro-trace.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation, practiceSignals } from './linear-match.js';
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
@@ -39,9 +39,8 @@ interface Unit { defined: boolean }
  * that override, which the identifier machinery (definitions, resolution, own namespaces) keeps using.
  */
 interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirement: boolean; admitted: boolean; decision: boolean; heading: boolean; continuation: boolean; unit: Unit; fenced: boolean; section: string }
-// Lines that start a block (or are a fence run), and lines that cannot be continued.
+// Lines that start a block (or are a fence run).
 const blockStart = /^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/;
-const closedBlock = /^\s*(?:#{1,6}(?:[ \t]|$)|\||>|<|```|~~~)/;
 const fenceStart = /^\s*(?:```|~~~)/;
 function linesOf(artifact: Artifact, matcher?: DecisionMatcher): Line[] {
   const scope = lineScope(artifact.path);
