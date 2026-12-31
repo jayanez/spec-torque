@@ -60,14 +60,17 @@ En Jira, los permisos del proyecto y de cada incidencia pueden ser distintos.
 En GitHub, un proyecto visible puede contener tarjetas ocultas y la captura puede
 alcanzar un límite de paginación. Si a un token classic le falta `repo`, el resumen
 lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
-una pull request solo se leen el título y los campos del proyecto. Las dependencias de
+una pull request solo se leen el título y los campos del proyecto. Una pull request o
+una tarjeta archivada no formarán parte de una feature al evaluar una captura, algo que
+todavía no hace ningún comando ni pantalla; un borrador sí puede. Las dependencias de
 una issue no se leen: si otras la bloquean, abiertas o cerradas, queda como parcial. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
 criterios de aceptación de cada historia. Cada elemento registra además su tipo, su
 padre y sus enlaces cuando el proveedor los envía, y la captura nombra lo que no
 recogió: consulta [qué registra una captura en vivo](lifecycle-provider-feasibility.md#what-a-live-capture-records) (en inglés).
 No se leen otros campos de texto, como los que
-añade un equipo. Una descripción que Jira omite en su respuesta aparece como no recibida,
+añade un equipo. Un campo que no aplica al tipo del
+elemento cuenta como leído. Una descripción que Jira omite en su respuesta aparece como no recibida,
 nunca como vacía. Una captura
 contiene como máximo 1 MB: si el ámbito ocupa más, conserva los primeros elementos
 que caben e indica cuántos son. Con descripciones largas caben menos.

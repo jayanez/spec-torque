@@ -71,7 +71,9 @@ An assessment of a provider capture ([#276](https://github.com/jayanez/spec-torq
 | Items that the capture counts or cannot count without naming them, except those outside the scope | Specification, tasks, context |
 | A 1.0 capture that is not complete, which never recorded what it left out | Specification, tasks, context |
 
-A field that is absent or not applicable is known to hold no text. A named item that the capture left out and that is not a member is only listed, as is design or plan text of a member that is not the chosen plan.
+A field that is absent or not applicable is known to hold no text: it leaves its item read. A named item that the capture left out and that is not a member is only listed, as is design or plan text of a member that is not the chosen plan.
+
+A GitHub Projects card that is a pull request, or that is archived, was read and cannot be part of a feature, whether it is chosen as a member or as the plan. It gives no document, makes no role present, defines no ID for other items and is not unread text: the result lists it apart with its reason, and no status, dimension, total or finding changes. An archived card whose kind GitHub did not send, redacted ones included, stays unread text instead, which credits less. Drafts can be part of a feature.
 
 A practice looks in one of those documents when the catalog gives it one of those roles. Then:
 

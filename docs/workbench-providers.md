@@ -58,13 +58,16 @@ For Jira, project and issue visibility can differ. For GitHub, a visible Project
 can contain redacted cards, and the capture can reach a pagination limit. If a
 classic token does not have `repo`, the summary says so next to those cards.
 Draft cards are read with their description. For a pull request, only the title
-and the Project fields are read. The dependencies of an issue are not read: an issue
+and the Project fields are read. A pull request or an archived card will not be part
+of a feature when a capture is assessed, which no command or screen does yet; a draft
+can be. The dependencies of an issue are not read: an issue
 blocked by others, open or closed, is marked partial. For Azure and Jira, a capture
 holds the title, state and description of each item, and the acceptance criteria of each story.
 Each item also records its type,
 parent and links where the provider sends them, and the capture names what it did not
 capture: see [what a live capture records](lifecycle-provider-feasibility.md#what-a-live-capture-records).
-Other text fields, such as those a team adds, are not read. A description that Jira leaves out of its
+Other text fields, such as those a team adds, are not read. A field that does not apply to an item's
+type counts as read. A description that Jira leaves out of its
 answer is shown as not received, never as empty. A capture holds at most 1 MB: when the scope is
 larger, it keeps the first items that fit and says how many. Long descriptions fill it with fewer
 items. The CLI does the same when it writes a capture; `--account-id`, `--apply` and `--recover`

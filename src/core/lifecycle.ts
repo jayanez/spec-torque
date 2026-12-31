@@ -53,6 +53,17 @@ export const redactedCard = (provider: z.infer<typeof sourceIdentitySchema>['pro
 export const undisclosedCard = (provider: SourceSnapshotV1['source']['provider'], item: LifecycleItemV1 | undefined) =>
   redactedCard(provider, item) || provider === 'github-projects' && item?.kind === 'task' && Boolean(item.fields.some(field =>
     (field.id === 'content-id' || field.id === 'state') && (field.coverage === 'unknown' || field.coverage === 'forbidden')));
+
+/** Why a card that was read cannot be part of a feature: it is a pull request, or it is archived, by what the capture
+ *  records. A redacted or undisclosed card gets no reason, archived or not: it stays unread text, which credits less.
+ *  Drafts are eligible. */
+export function ineligibleCard(provider: SourceSnapshotV1['source']['provider'], item: LifecycleItemV1 | undefined) {
+  if (provider !== 'github-projects' || !item || undisclosedCard(provider, item)) return undefined;
+  const records = (id: string, value: string) =>
+    item.fields.some(field => field.id === id && field.coverage === 'observed' && field.evidence.original === value);
+  return records('project-item-type', 'PULL_REQUEST') ? 'pull-request' as const
+    : records('project-archived', 'true') ? 'archived' as const : undefined;
+}
 const uniqueIds = z.array(sourceIdentifier).max(LIFECYCLE_ITEM_LIMIT).refine(ids => new Set(ids).size === ids.length);
 const parent = z.discriminatedUnion('coverage', [
   z.strictObject({ coverage: z.literal('observed'), id: sourceIdentifier }),
