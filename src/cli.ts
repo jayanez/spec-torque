@@ -180,7 +180,7 @@ async function main() {
     const review = values['review-fields'] && profile && values.item
       ? await reviewLifecycleItem(snapshot, profile, values.item) : undefined;
     console.log(values.json ? snapshotJson(review ? { ...view, review } : view, 2)
-      : lifecycleInspectionText(view, language) + (review ? '\n' + lifecycleReviewText(review, language) : ''));
+      : lifecycleInspectionText(view, language, snapshot) + (review ? '\n' + lifecycleReviewText(review, language) : ''));
     return;
   }
   if (command === 'serve') {

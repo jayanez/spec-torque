@@ -8,7 +8,8 @@ import { parseSourceProfile } from '../src/core/lifecycle-profile.js';
 import { lifecycleReviewText, reviewLifecycleItem } from '../src/core/lifecycle-review.js';
 import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 
-/** A 1.0 capture or profile keeps its output byte for byte. The hashes were taken before contract 1.1 existed. */
+/** A 1.0 capture or profile keeps its output byte for byte. The hashes were taken before contract 1.1 existed, and
+ *  changed once since: an unknown binding reads "desconocido" in Spanish. */
 const read = (file: string) => readFile('fixtures/lifecycle/' + file, 'utf8');
 const sha = (parts: string[]) => createHash('sha256').update(parts.join('\n\u0000\n')).digest('hex');
 
@@ -19,7 +20,7 @@ async function outputs(provider: string): Promise<string[]> {
     parts.push(snapshotFile(snapshot));
     for (const id of [undefined, ...snapshot.items.map(item => item.id)]) {
       const view = inspectLifecycle(snapshot, id);
-      parts.push(snapshotJson(view), lifecycleInspectionText(view, language));
+      parts.push(snapshotJson(view), lifecycleInspectionText(view, language, snapshot));
     }
     // Impact against itself, with an edit, and a synchronization plan over the same capture.
     const edited: SourceSnapshotV1 = structuredClone(snapshot);
@@ -28,14 +29,14 @@ async function outputs(provider: string): Promise<string[]> {
     assert.equal(field.coverage, 'observed');
     field.evidence.original += '\n';
     const impact = inspectLifecycle(edited, undefined, undefined, snapshot);
-    parts.push(snapshotJson(impact), lifecycleInspectionText(impact, language));
+    parts.push(snapshotJson(impact), lifecycleInspectionText(impact, language, edited));
     const profile = parseSourceProfile(JSON.stringify({
       schemaVersion: '1.0', mode: 'hybrid', source: snapshot.source, scope: snapshot.scope,
       fields: [{ itemKind: first.kind, fieldId: field.id, role: 'criteria' }],
       bindings: snapshot.items.map(item => ({ itemId: item.id, localPath: `specs/${item.id}.md` })),
     }));
     const checked = inspectLifecycle({ ...snapshot, mode: 'hybrid' }, undefined, profile);
-    parts.push(snapshotJson(checked), lifecycleInspectionText(checked, language));
+    parts.push(snapshotJson(checked), lifecycleInspectionText(checked, language, snapshot));
     const review = await reviewLifecycleItem({ ...snapshot, mode: 'hybrid' }, profile, first.id);
     parts.push(snapshotJson(review), lifecycleReviewText(review, language));
     parts.push(snapshotJson(await planFieldUpdates(profile, { ...edited, mode: 'hybrid' }, snapshot, { ...snapshot, mode: 'hybrid' },
@@ -45,9 +46,9 @@ async function outputs(provider: string): Promise<string[]> {
 }
 
 const expected: Record<string, string> = {
-  'azure-devops': '8cc0e9fa547e42c735d064538369a251b6a08ab0655e8c256c331d8a40eed772',
-  'jira-cloud': '0fc4d0af4da22450c5cf01b16f3eb61dbca3979d83d2a6e507f1a8eac4e5c4fe',
-  'github-projects': '04ba6c273b8a328a9dc360b095cdd7d09d11b84a209a5ca08b39500a26aca0c2',
+  'azure-devops': '35e14435a7432ef04345329b82f23ad323e60892119fa9edac8af88a59019ef9',
+  'jira-cloud': 'fad22f0aa7707e05024a0099cfcb8a8609e373e9b2a6c893b9c45b7ceb799729',
+  'github-projects': '7f79216a1b50cb7f30f3b2c174149085af513c16def3578d46cf6f6bfef0bbce',
 };
 
 for (const provider of ['azure-devops', 'jira-cloud', 'github-projects']) {

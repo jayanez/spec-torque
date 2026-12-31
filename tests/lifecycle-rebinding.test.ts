@@ -205,7 +205,7 @@ test('chosen features report items in two features, absent items and a plan that
     const [alone, both] = checkFeatures({ ...twice, ...wholeProject }, { ...complete, coverage });
     assert.deepEqual([alone.state, alone.shared, both.items], [state, true, [{ itemId: '99999', state, shared: true }]]);
   }
-  const listed = lifecycleInspectionText(inspectLifecycle(complete, undefined, { ...twice, ...wholeProject }), 'en');
+  const listed = lifecycleInspectionText(inspectLifecycle(complete, undefined, { ...twice, ...wholeProject }), 'en', complete);
   assert.match(listed, /Feature "99999" missing from this scope · is in more than one feature/);
   const partial = checkFeatures(chosen, { ...snapshot, coverage: 'partial' });
   assert.equal(partial[0].plan && 'state' in partial[0].plan && partial[0].plan.state, 'unknown');
@@ -216,12 +216,38 @@ test('the inspection lists the chosen features in both languages, and only those
   const { snapshot, profile } = await read();
   const view = inspectLifecycle(snapshot, undefined, profile);
   assert.equal(view.profile?.features?.length, 2);
-  assert.match(lifecycleInspectionText(view, 'en'), /Chosen features\n- Feature "10015"/);
-  assert.match(lifecycleInspectionText(view, 'es'), /Features elegidas\n- Feature "10015"/);
+  assert.match(lifecycleInspectionText(view, 'en', snapshot), /Chosen features\n- Feature "10015"/);
+  assert.match(lifecycleInspectionText(view, 'es', snapshot), /Features elegidas\n- Feature "10015"/);
   assert.deepEqual(inspectLifecycle(snapshot, '10043', profile).profile?.features?.map(entry => entry.id), ['10015']);
   const plain = parseSourceProfile(await readLifecycleFile('fixtures/lifecycle/jira-profile.json'));
   const old = inspectLifecycle(await readSourceSnapshot('fixtures/lifecycle/jira-cloud-en.json'), undefined, plain);
   assert.equal('features' in old.profile!, false);
+});
+
+test('the text says whether an unknown item is out of the capture or captured without its content', async () => {
+  const { snapshot, profile } = await read();
+  // 10042 is captured without its content, and 99999 is not captured.
+  const items = snapshot.items.map(item => item.id === '10042' ? { ...item, coverage: 'unknown' as const } : item);
+  const capture = { ...snapshot, coverage: 'partial' as const, items };
+  const chosen: SourceProfileV1 = { ...profile, bindings: [{ itemId: '10042' }, { itemId: '99999' }], features: [
+    { id: '99999', items: ['10042', '99999', '10043'], plan: { from: 'item', itemId: '10042' } },
+    { id: '10042', plan: { from: 'item', itemId: '99999' } },
+  ] };
+  const view = inspectLifecycle(capture, undefined, chosen);
+  assert.deepEqual(view.profile?.bindings.map(entry => entry.state), ['unknown', 'unknown']);
+  for (const [language, gone, hidden, plan, both] of [
+    ['en', 'not in this capture; that does not prove it was removed', 'unknown', 'Plan: item', 'is in more than one feature'],
+    ['es', 'no está en esta captura; eso no prueba que se haya eliminado', 'desconocido', 'Plan: elemento', 'está en más de una feature'],
+  ] as const) {
+    const text = lifecycleInspectionText(view, language, capture);
+    for (const line of [`- "10042" · "BOOK-42" ${hidden}`, `- "99999" ${gone}`, `- Feature "99999" ${gone}`, `  - "10042" ${hidden} · ${both}`,
+      `  - "99999" ${gone}`, `  - ${plan} "10042" ${hidden}`, `- Feature "10042" ${hidden} · ${both}`, `  - ${plan} "99999" ${gone}`]) {
+      assert.ok(text.split('\n').includes(line), `${language}: ${line}\n${text}`);
+    }
+    // A selected item shows fewer items, not a smaller capture: another member of its feature is still captured.
+    const one = lifecycleInspectionText(inspectLifecycle(capture, '10043', chosen), language, capture);
+    assert.ok(one.split('\n').includes(`  - "10042" ${hidden} · ${both}`), one);
+  }
 });
 
 test('CLI proposes a rebinding without writing, and checks mapped files only with --root', async t => {
