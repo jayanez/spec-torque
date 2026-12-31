@@ -44,6 +44,7 @@
       "project": "Proyecto",
       "area": "Ruta de área",
       "criteria": "Campo de criterios de aceptación",
+      "noCriteriaField": "No se ha elegido un campo de criterios: solo se lee la descripción de cada incidencia.",
       "ids": "IDs de elementos, separados por comas",
       "authentication": "Tipo de credencial",
       "entra": "Token de acceso de Microsoft Entra",

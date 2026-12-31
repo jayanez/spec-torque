@@ -209,11 +209,14 @@ export async function jiraFields(get: ProviderRequest, base: string): Promise<Di
 
 /** One list of issues asks Jira for at most this many pages, whatever its tokens say. */
 const jiraListPages = 10;
-const jiraSearchPage = z.object({ isLast: z.boolean().optional(), nextPageToken: z.string().optional(), issues: z.array(z.object({
+const jiraSearchPage = z.object({ isLast: z.boolean().optional(), nextPageToken: z.string().nullish(), issues: z.array(z.object({
   key: z.string().min(1).max(100),
   fields: z.object({ summary: label.nullish(), status: z.object({ name: label }).nullish(),
     issuetype: z.object({ name: label, subtask: z.boolean() }).nullish() }),
 })).max(listLimit) });
+
+/** What the transport says of a server that failed or that could not be reached. A refusal or a limit is neither. */
+const jiraUnavailable = /^Lifecycle provider (?:returned HTTP 5\d\d\.|request failed\.)$/;
 
 /** The issues of a project, page by page up to the list limit. The list is incomplete unless Jira ended it. */
 export async function jiraItems(get: ProviderRequest, base: string, project: string): Promise<Discovery> {
@@ -223,13 +226,22 @@ export async function jiraItems(get: ProviderRequest, base: string, project: str
   let nextPageToken: string | undefined;
   let complete = false;
   for (let request = 0; request < jiraListPages && found.size < listLimit; request++) {
-    const page = jiraSearchPage.parse(await get(base + '/rest/api/3/search/jql', {
-      jql: 'project = "' + project + '" ORDER BY key ASC', maxResults: listLimit, fields: ['summary', 'issuetype', 'status'],
-      ...(nextPageToken ? { nextPageToken } : {}) }));
+    let answer: unknown;
+    try {
+      answer = await get(base + '/rest/api/3/search/jql', {
+        jql: 'project = "' + project + '" ORDER BY key ASC', maxResults: listLimit, fields: ['summary', 'issuetype', 'status'],
+        ...(nextPageToken ? { nextPageToken } : {}) });
+    } catch (error) {
+      // What was listed stays, as an incomplete list.
+      if (request && error instanceof Error && jiraUnavailable.test(error.message)) break;
+      throw error;
+    }
+    const page = jiraSearchPage.parse(answer);
     const before = found.size;
     for (const { key, fields } of page.issues) found.set(key, fields);
-    nextPageToken = page.nextPageToken;
-    if (nextPageToken === undefined) { complete = page.isLast !== false; break; }
+    // Jira sends a null token, or none, with the last page.
+    nextPageToken = page.nextPageToken ?? undefined;
+    if (page.isLast === true || nextPageToken === undefined) { complete = page.isLast !== false; break; }
     // An empty or repeated token, or a page that adds nothing, could go on for ever.
     if (!nextPageToken || tokens.has(nextPageToken) || found.size === before) break;
     tokens.add(nextPageToken);

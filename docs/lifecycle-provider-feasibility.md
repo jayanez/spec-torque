@@ -92,8 +92,9 @@ it; the Workbench form still requires one.
 The Workbench list of issues follows `nextPageToken` of
 [the JQL search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/)
 up to 200 issues, with at most 10 requests. It says that it is incomplete when
-there are more, when Jira does not end it, or when a token is empty or repeated or
-a page adds no issue. This rests on the published contract and has been tested with
+there are more, when Jira does not end it, when a token is empty or repeated or a
+page adds no issue, or when a later page meets a server or network failure. A null
+token or `isLast: true` ends the list, and a refusal or a rate limit fails it whole. This rests on the published contract and has been tested with
 fixtures only.
 Credentials and provider URLs are independent of any loaded file.
 

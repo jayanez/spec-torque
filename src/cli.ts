@@ -145,6 +145,10 @@ async function main() {
       : explicitSource === 'jira-cloud' && area === undefined
         ? { ...common, provider: 'jira-cloud' as const, criteriaField } : undefined;
     if (!request) throw new Error('Azure requires --area and takes no --criteria-field. Jira takes no --area.');
+    // On stderr, so the capture that scripts read on stdout keeps its shape.
+    if (request.provider === 'jira-cloud' && request.criteriaField === undefined && !values['account-id']) {
+      console.error(t(language, 'lifecycle.connection.noCriteriaField'));
+    }
     process.stdout.write(values['account-id'] ? snapshotJson({ accountId: (await connectLifecycleUpdates(request)).accountId }, 2) + '\n'
       : snapshotFile(await readLifecycleProvider(request, undefined, undefined, onLimit)));
     return;

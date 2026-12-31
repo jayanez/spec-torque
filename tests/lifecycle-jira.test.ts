@@ -8,6 +8,7 @@ import type { SourceProfileV1 } from '../src/core/lifecycle-profile.js';
 import { runLifecycleProviderSync } from '../src/node/lifecycle-provider-sync.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
 import { jiraFields, jiraItems } from '../src/node/lifecycle-jira.js';
+import { transport } from '../src/node/lifecycle-transport.js';
 import { lifecycleSessions } from '../src/node/lifecycle-session.js';
 
 const env = { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' };
@@ -122,6 +123,13 @@ test('lifecycle-read reads Jira without --criteria-field, and refuses an empty o
   const without = run();
   assert.equal(without.status, 0, without.stderr);
   assert.equal(parseSourceSnapshot(without.stdout).coverage, 'complete');
+  assert.equal(without.stderr, 'No criteria field was chosen: only the description of each issue is read.\n');
+  const spanish = run('--language', 'es');
+  assert.equal(spanish.stderr, 'No se ha elegido un campo de criterios: solo se lee la descripción de cada incidencia.\n');
+  assert.equal(run('--criteria-field', 'customfield_10042').stderr, '');
+  const area = run('--area', 'Lab');
+  assert.equal(area.status, 1);
+  assert.match(area.stderr, /Jira takes no --area/);
   const empty = run('--criteria-field', '');
   assert.equal(empty.status, 1);
   assert.match(empty.stderr, /Select a Jira custom field ID/);
@@ -146,7 +154,7 @@ test('the local session reads Jira with a scope that has no criteria field', asy
 });
 
 /** Answers the list of issues with these pages in turn, and keeps the body of each request. */
-function pages(...answers: { keys: string[]; next?: string; isLast?: boolean }[]) {
+function pages(...answers: { keys: string[]; next?: string | null; isLast?: boolean }[]) {
   const bodies: Record<string, unknown>[] = [];
   const get = async (_url: string, body?: object) => {
     bodies.push(body as Record<string, unknown>);
@@ -199,4 +207,74 @@ test('one list of issues never asks for more than 10 pages', async () => {
   const result = await run.list();
   assert.equal(run.bodies.length, 10);
   assert.deepEqual([result.options.length, result.limited], [10, true]);
+});
+
+test('lifecycle-read refuses a criteria field for Azure DevOps', () => {
+  const run = spawnSync(process.execPath, ['--import', 'tsx', '--import',
+    'data:text/javascript,' + encodeURIComponent("globalThis.fetch = async () => { throw new Error('no request'); };"),
+    'src/cli.ts', 'lifecycle-read', 'azure-devops', '--tenant', 'sandbox', '--project', 'Lab', '--ids', '4',
+    '--area', 'Lab', '--criteria-field', 'customfield_10042'], { encoding: 'utf8', timeout: 30_000, env: { PATH: process.env.PATH } });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /takes no --criteria-field/);
+});
+
+test('a page with a null token is the last one', async () => {
+  for (const answers of [[{ keys: keys(1, 2), next: null, isLast: true }], [{ keys: keys(1, 1), next: 'a' }, { keys: keys(2, 1), next: null }]]) {
+    const run = pages(...answers);
+    const result = await run.list();
+    assert.deepEqual([result.options.length, result.limited, run.bodies.length], [2, false, answers.length]);
+  }
+});
+
+test('the page that Jira says is the last ends the list, whatever token it carries', async () => {
+  const run = pages({ keys: keys(1, 1), next: 'a', isLast: true }, { keys: keys(2, 1) });
+  const result = await run.list();
+  assert.deepEqual([result.options.length, result.limited, run.bodies.length], [1, false, 1]);
+});
+
+/** The list of issues through the real transport: the first page has a token, and `second` answers the next request. */
+function failing(second: () => Response) {
+  let requests = 0;
+  return jiraItems(transport('Basic mock', async () => ++requests === 1
+    ? Response.json({ issues: [{ key: 'LAB-1', fields: {} }], nextPageToken: 'a' }) : second()), site, 'LAB');
+}
+
+test('a server or network failure after the first page keeps what was read, as an incomplete list', async () => {
+  for (const second of [() => new Response(null, { status: 500 }), () => new Response(null, { status: 503 }),
+    () => { throw new TypeError('fetch failed'); }]) {
+    const result = await failing(second);
+    assert.deepEqual([result.options.map(option => option.id), result.limited], [['LAB-1'], true]);
+  }
+});
+
+test('a refusal or a limit after the first page fails the whole list, and so does a failed first page', async () => {
+  for (const status of [401, 403, 429]) {
+    await assert.rejects(failing(() => new Response(null, { status })), { message: 'Lifecycle provider returned HTTP ' + status + '.' });
+  }
+  await assert.rejects(jiraItems(transport('Basic mock', async () => new Response(null, { status: 500 })), site, 'LAB'), /HTTP 500/);
+  // An answer that is not a list is not a failure of the server.
+  await assert.rejects(failing(() => Response.json({ errorMessages: [] })));
+});
+
+test('a sign-in page after the first page refuses the list, as it does on the first one', async (t: TestContext) => {
+  let searches = 0;
+  const sessions = lifecycleSessions(async input => {
+    const { pathname } = new URL(String(input));
+    if (pathname.endsWith('/myself')) return Response.json({ accountId: 'a1' });
+    if (pathname.endsWith('/project/search')) return Response.json({ isLast: true, values: [] });
+    return ++searches === 1 ? Response.json({ issues: [{ key: 'LAB-1', fields: {} }], nextPageToken: 'a' })
+      : new Response(null, { status: 302, headers: { Location: 'https://example.invalid/' } });
+  });
+  t.after(sessions.close);
+  const connected = await sessions.operation('connect', { provider: 'jira-cloud', tenant: 'sandbox', auth: 'classic',
+    email: 'reader@example.invalid', token: 'fixture-only-test-secret', language: 'en' });
+  const { connectionId } = connected.value as { connectionId: string };
+  const answer = await sessions.operation('discover', { connectionId, kind: 'items', project: 'LAB' });
+  assert.deepEqual([answer.status, (answer.value as { reason?: string }).reason], [403, 'provider-access-denied']);
+});
+
+test('the list of issues puts nothing but a project key in its query', async () => {
+  const run = pages({ keys: [] });
+  await assert.rejects(jiraItems(run.get, site, 'LAB" OR project != "LAB'), /Select a Jira project key/);
+  assert.equal(run.bodies.length, 0);
 });

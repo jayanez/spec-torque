@@ -222,3 +222,14 @@ test('--apply and --recover of a Jira plan are refused without --criteria-field,
   }
   assert.equal(await writes(), 0);
 });
+
+test('--apply needs exactly one scope, --area for an Azure plan', async t => {
+  const { cli, reconcile, writes } = await lab(t, '4');
+  const connection = ['--apply', '--tenant', 'sandbox', '--project', 'Lab', '--ids', '4'];
+  for (const scope of [[], ['--area', 'Lab', '--criteria-field', 'customfield_10042']]) {
+    const refused = await cli([...reconcile, ...connection, ...scope]);
+    assert.equal(refused.code, 1, refused.err);
+    assert.match(refused.err, /Applying a Lifecycle plan requires/);
+  }
+  assert.equal(await writes(), 0);
+});
