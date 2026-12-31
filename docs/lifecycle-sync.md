@@ -136,9 +136,10 @@ current and the new text and asks you to type `accept 1`, `accept 2` and so on
 (`aceptar 1` for a Spanish capture). It asks for the batch digest last. Any other
 answer, including Ctrl+D or a closed input, cancels the whole batch: the command
 says so, reports `declined` and exits 2. Ctrl+C stops the command. Nothing is
-written in either case. At the manual Jira step the batch has already started, so
-an input that ends there stops it and leaves that change unconfirmed, as Ctrl+C
-does. The booking change asks once per story, both to
+written in either case. At the manual Jira step the batch has already started:
+when input ends there, or on Ctrl+C, the issue is read back. The change stays
+`uncertain` and the batch stops, unless the saved edit is verified; then the batch
+goes on to its next operation. The booking change asks once per story, both to
 raise it to 60 minutes and to restore it. The `--plan-for` preview without
 `--apply` prints the same list on the error stream and leaves the plan on
 standard output unchanged. A pasted digest alone no longer approves such a batch.

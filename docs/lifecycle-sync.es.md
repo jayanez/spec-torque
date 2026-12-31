@@ -141,8 +141,9 @@ muestra el texto actual y el nuevo y pide escribir `aceptar 1`, `aceptar 2`, etc
 Cualquier otra respuesta, también Ctrl+D o una entrada cerrada, cancela todo el
 lote: el comando lo dice, informa `declined` y sale con código 2. Ctrl+C detiene
 el comando. En ambos casos no se escribe nada. En el paso manual de Jira el lote
-ya ha empezado, así que una entrada que termina ahí lo detiene y deja ese cambio
-sin confirmar, como Ctrl+C. El cambio de la reserva pregunta una
+ya ha empezado: si la entrada termina ahí, o con Ctrl+C, la incidencia se vuelve a
+leer. El cambio queda `uncertain` y el lote se detiene, salvo que la edición
+guardada se verifique; entonces el lote sigue con la operación siguiente. El cambio de la reserva pregunta una
 vez por historia, tanto al subirla a 60 minutos como al restaurarla. La vista
 previa de `--plan-for` sin `--apply` muestra la misma lista en la salida de error
 y no cambia el plan de la salida estándar. Pegar solo el digest ya no aprueba

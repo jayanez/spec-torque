@@ -1,6 +1,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -72,7 +73,12 @@ async function lab(t: TestContext, ids: string, language: keyof typeof booking =
     fields: [{ itemKind: 'requirement', fieldId: field, role: 'criteria' }], bindings: base.items.map((item: { id: string }) => ({ itemId: item.id })) }));
   const reconcile = ['lifecycle-reconcile', 'desired.json', 'base.json', '--profile', 'profile.json', '--base-snapshot', 'base.json', '--plan-for', account];
   const stored = async () => JSON.parse(await readFile(state, 'utf8')) as { html: string; writes: number };
-  return { cli, reconcile, read, directory, stored, writes: async () => (await stored()).writes };
+  /** The person saves the desired criteria in Jira while the command waits. */
+  const save = () => {
+    const desired = JSON.parse(readFileSync(join(directory, 'desired.json'), 'utf8'));
+    writeFileSync(state, JSON.stringify({ ...JSON.parse(readFileSync(state, 'utf8')), saved: desired.items[0].fields[0].evidence.original }));
+  };
+  return { cli, reconcile, read, save, directory, stored, writes: async () => (await stored()).writes };
 }
 const lastDigest = (shown: string) => [...shown.matchAll(/"digest": "([0-9a-f]{64})"/g)].at(-1)![1];
 
@@ -144,6 +150,19 @@ test('closed standard input at the manual Jira step is an interruption, not a su
     // One receipt and no leftover recovery lock.
     assert.match((await receipts(directory)).join(), /^[0-9a-f]{64}\.jsonl$/);
   }
+});
+
+test('input that ends at the manual Jira step still verifies an edit that was saved', async t => {
+  const { cli, reconcile, save } = await lab(t, '4', 'en', 'jira-cloud');
+  const result = await cli([...reconcile, '--apply'], (shown, asked) => {
+    if (asked < 2) return `accept ${asked + 1}`;
+    if (asked === 2) return lastDigest(shown);
+    save();
+    return undefined;
+  });
+  assert.equal(result.code, 0, result.err);
+  const report = JSON.parse(result.out) as { complete: boolean; operations: { outcome: string }[] };
+  assert.deepEqual([report.complete, report.operations.map(entry => entry.outcome)], [true, ['verified']]);
 });
 
 for (const language of ['en', 'es'] as const) {

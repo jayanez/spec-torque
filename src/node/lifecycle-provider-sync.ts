@@ -119,7 +119,8 @@ export async function runLifecycleProviderSync(request: LifecycleReadRequest, pr
         const target = plan.source.origin + '/browse/' + key;
         process.stderr.write('Compare the complete current field and revision with the approved original before saving. Cancel and re-plan on any mismatch.\n');
         process.stderr.write('Apply the approved value in Jira: ' + target + '\n');
-        // The batch has started, so there is nothing to cancel: the change stays unconfirmed, as after Ctrl+C.
+        // The batch has started, so there is nothing to cancel. As after Ctrl+C, the issue is read back: the change stays
+        // uncertain, and the batch stops, unless the saved edit is verified.
         if (await ask('Press Enter to reread the issue: ') === undefined) throw new Error('Input ended before the manual step was confirmed.');
       },
       verify: (operation, acknowledged) => operation.target.destination === 'local' ? localUpdates.verify(operation) : provider.verify(operation, acknowledged),
