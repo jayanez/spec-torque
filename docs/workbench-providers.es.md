@@ -70,6 +70,9 @@ la captura contiene el título, el estado y la descripción de cada elemento, y 
 criterios de aceptación de cada historia.
 Azure marca cuáles de esos textos son Markdown; los criterios de aceptación escritos en Markdown
 no se actualizan directamente. El contenido de Test Plans no se lee.
+Cuando no se puede probar el formato de un texto, el elemento nombra el campo e indica que se
+conserva como HTML y no se actualiza; el resumen cuenta esos elementos, aparte de otros datos que
+falten.
 En Jira el campo de criterios es opcional
 en la CLI: sin `--criteria-field`, la especificación es la descripción y nada dice
 que falten criterios. El formulario del Workbench todavía lo exige. La captura nunca

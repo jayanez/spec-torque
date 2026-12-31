@@ -425,9 +425,33 @@ test('the Workbench counts an unproven format apart, and keeps the other reasons
   both.fields.push({ id: 'dependencies', coverage: 'unknown' });
   assert.deepEqual([itemReading(only), itemReading(both)], ['format', 'extra']);
   const summary = summarize({ ...capture, items: [only, both] });
-  assert.deepEqual([summary.format, summary.extra, summary.status], [1, 1, 'content']);
+  assert.deepEqual([summary.format, summary.extra, summary.status], [2, 1, 'content']);
   assert.equal(summarize({ ...capture, items: [only] }).status, 'content');
   const unpaired = structuredClone(only);
   unpaired.fields.push({ id: 'format:notes', coverage: 'unknown' });
   assert.deepEqual(missingFields(unpaired).map(field => field.id), ['format:notes']);
+});
+
+const remoteBlocker = { relations: [{ rel: 'System.LinkTypes.Remote.Dependency-Reverse', url: 'https://dev.azure.com/other/_apis/wit/workItems/9' }] };
+const twoParents = { relations: [1, 2].map(id => ({ rel: 'System.LinkTypes.Hierarchy-Reverse', url: 'https://dev.azure.com/org/_apis/wit/workItems/' + id })) };
+
+test('dependencies that are not read are recorded, so that an unproven format does not hide them', async () => {
+  for (const relations of [remoteBlocker, { relations: [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'vstfs:///unreadable' }] }]) {
+    const capture = await read({ batch: refusePreview(400), rows: () => [row(4, {}, { ...marked(), ...relations })] }).capture;
+    assert.ok(capture.items[0].fields.some(field => field.id === 'dependencies' && field.coverage === 'unknown'));
+    assert.equal(itemReading(capture.items[0]), 'extra');
+    const summary = summarize(capture);
+    assert.deepEqual([summary.extra, summary.format, summary.status], [1, 1, 'content']);
+    const [item] = inspectLifecycle(capture, '4', undefined, undefined, 'status').status!.items;
+    assert.deepEqual([item.dependenciesRead, item.review], [false, 'unknown']);
+  }
+  const read4 = await read({ rows: () => [row(4)] }).capture;
+  assert.ok(!read4.items[0].fields.some(field => field.id === 'dependencies'));
+});
+
+test('every item with an unproven format is counted, also one with another gap', async () => {
+  const capture = await read({ batch: refusePreview(400), rows: () => [row(4, {}, marked()), row(5, {}, { ...marked(), ...twoParents })] },
+    ['4', '5']).capture;
+  assert.deepEqual(capture.items.map(itemReading), ['format', 'extra']);
+  assert.deepEqual([summarize(capture).format, summarize(capture).extra], [2, 1]);
 });

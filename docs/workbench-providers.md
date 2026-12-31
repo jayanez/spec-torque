@@ -67,6 +67,8 @@ blocked by others, open or closed, is marked partial. For Azure and Jira, a capt
 holds the title, state and description of each item, and the acceptance criteria of each story.
 Azure marks which of those texts are Markdown; acceptance criteria written in Markdown are not
 updated directly. Test Plans content is not read.
+When the format of a text cannot be proven, the item names the field and says that it is kept as
+HTML and is not updated; the summary counts those items, apart from other missing data.
 For Jira the criteria field is optional in the CLI: without `--criteria-field` the
 specification is the description, and nothing says that criteria are missing. The
 Workbench form still requires it. A capture never records that field as not

@@ -924,6 +924,30 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
+test('an unproven format beside another gap is counted, and the summary does not say that it is the only one', async ({ page, workspace: { url } }) => {
+  const base = await snapshotOf('azure-devops', 'en');
+  const text = { id: 'body', coverage: 'observed' as const, evidence: { format: 'html' as const, original: '<p>One.</p>', firstLine: 1,
+    revision: { kind: 'provider' as const, value: '1' } } };
+  const item = (number: number, more: SourceSnapshotV1['items'][number]['fields']): SourceSnapshotV1['items'][number] => ({
+    id: String(number), key: String(number), kind: 'requirement', coverage: 'partial', dependencies: [], parent: { coverage: 'absent' },
+    fields: [text, { id: 'format:body', coverage: 'unknown' }, ...more] });
+  const snapshot: SourceSnapshotV1 = { ...base, coverage: 'partial', unread: undefined,
+    items: [item(1, []), item(2, [{ id: 'dependencies', coverage: 'unknown' }])] };
+  await lifecycle(page, 'azure-devops', ({ path }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } } : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops', 'en');
+  await pick(page, words.en.project, 'Lab');
+  await page.getByRole('checkbox').first().check();
+  await page.getByRole('button', { name: words.en.read }).click();
+  await showSummary(page);
+  const gaps = page.locator('.reading-summary .reading-gaps li');
+  await expect(gaps.filter({ hasText: 'Unproven text format in 2 items' })).toHaveCount(1);
+  await expect(gaps.filter({ hasText: 'Additional data of 1 item' })).toHaveCount(1);
+  await showList(page);
+  await captureCard(page).locator('.hint-trigger').click();
+  await expect(page.getByText('Other provider data is missing, and the read does not record which.')).toBeVisible();
+});
+
 const descriptionWords = {
   en: { name: 'Description', empty: '1 without a description', missing: '1 with content not read', itemEmpty: 'At the source, the description is empty.', itemMissing: 'Not read: Description.', read: 'Read' },
   es: { name: 'Descripción', empty: '1 sin descripción', missing: '1 con contenido no leído', itemEmpty: 'En el origen, la descripción está vacía.', itemMissing: 'Sin leer: Descripción.', read: 'Leído' },

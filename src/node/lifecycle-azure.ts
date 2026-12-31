@@ -1,6 +1,6 @@
 // Azure DevOps: reading, discovery and field updates. Requests go through the transport that the caller built.
 import { z } from 'zod';
-import { formatFieldId, type LifecycleItemV1 } from '../core/lifecycle.js';
+import { DEPENDENCIES_FIELD, formatFieldId, type LifecycleItemV1 } from '../core/lifecycle.js';
 import {
   DESCRIPTION, field, fieldsObject, itemCoverage, itemType, LifecycleWaitError, label, linkList, list, listLimit, numericId, projectGuid,
   readableProject,
@@ -191,6 +191,8 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
       if (kind === 'requirement') fields.push(await rich(azureCriteria, azureCriteria));
       fields.push(...proofs);
       const { dependencies, dependenciesKnown, parent, links } = azureRelations(row.relations ?? []);
+      // Recorded as a field, as the GitHub reader does: the coverage of the item alone does not say which data is missing.
+      if (!dependenciesKnown) fields.push({ id: DEPENDENCIES_FIELD, coverage: 'unknown' });
       items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, dependenciesKnown && parent.coverage !== 'unknown'),
         dependencies, type: { name: String(type) }, parent, links, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
     }

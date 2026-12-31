@@ -73,7 +73,7 @@ export interface CaptureSummary {
   /** Left out because a person asked for it, so not missing. Undefined when the whole scope was asked for. */
   excluded?: number;
   extra: number;
-  /** Items whose only gap is the proof of a format. */
+  /** Items with a text whose format is not proven, whatever else they lack. */
   format: number;
   /** Which text is empty in the items of the `blank` filter. */
   blank: ReturnType<typeof blankText>;
@@ -91,7 +91,7 @@ export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'i
   // A live read already counts what it left out: as not returned for a selection, and by the limit that cut it.
   const leftOut = requested === undefined && Boolean(unread?.some(entry => entry.reason !== 'limit' || !(sizeLimit || cardLimit)));
   const extra = items.filter(item => itemReading(item) === 'extra').length;
-  const format = items.filter(item => itemReading(item) === 'format').length;
+  const format = items.filter(hasUnprovenFormat).length;
   const lost = tooBig || overLimit || notReturned || fieldLimited || leftOut || filters.content || filters.hidden || filters.unread;
   return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, format, blank: blankText(items), filters,
     status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !(extra || format) ? 'incomplete' : 'content' };
