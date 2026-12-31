@@ -43,6 +43,10 @@ const fieldV11 = z.discriminatedUnion('coverage', [
 /** A work item type as the provider calls it. `id` tells apart two types with the same name. The name `REDACTED`
  *  means that the provider did not disclose the type. */
 export const itemTypeSchema = z.strictObject({ name: sourceIdentifier, id: sourceIdentifier.optional() });
+/** A redacted card: GitHub discloses nothing of it, not even its kind, so the reader records a placeholder kind. */
+export const redactedCard = (provider: z.infer<typeof sourceIdentitySchema>['provider'], item: LifecycleItemV1 | undefined) =>
+  provider === 'github-projects' && item?.coverage === 'unknown' && item.fields.length > 0 &&
+  item.fields.every(field => field.coverage === 'forbidden');
 const uniqueIds = z.array(sourceIdentifier).max(LIFECYCLE_ITEM_LIMIT).refine(ids => new Set(ids).size === ids.length);
 const parent = z.discriminatedUnion('coverage', [
   z.strictObject({ coverage: z.literal('observed'), id: sourceIdentifier }),
@@ -182,6 +186,12 @@ export type SourceSnapshotV1 = Omit<z.infer<typeof snapshotSchema>, 'schemaVersi
   milestones?: z.infer<typeof captureMilestones>;
   unread?: z.infer<typeof unreadEntry>[];
 };
+
+/** Whether an item missing from a capture is gone. Only a complete read of a whole GitHub Project says so: its scope is
+ *  `owner#number`, and `owner#number is:open` leaves closed cards out. Jira and Azure DevOps read the requested IDs, and
+ *  do not tell a deleted item from one the account cannot see. */
+export const absenceProvesRemoval = (snapshot: SourceSnapshotV1) => snapshot.source.provider === 'github-projects' &&
+  snapshot.coverage === 'complete' && /^[^#\s]+#\d+$/.test(snapshot.scope);
 
 export const typeOf = (entry: LifecycleItemV1): ItemV11['type'] | undefined => entry.type;
 /** A 1.0 GitHub capture kept the parent as a field of the card. Anything else in 1.0 is unknown. */
