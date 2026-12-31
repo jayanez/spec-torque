@@ -4,7 +4,7 @@ import { PRACTICES } from './catalog.js';
 import { ConfirmationError, createConfirmation, type Confirmation, type ConfirmationInput } from './confirmation.js';
 import { render } from './i18n.js';
 import { LimitError } from './limits.js';
-import { unreadOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
+import { redactedCard, unreadOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import type { SourceProfileV1 } from './lifecycle-profile.js';
 import {
   holdsPlanFields, itemPath, PROJECTION_VERSION, projectLifecycle, projectPlan, sourcePath,
@@ -167,7 +167,9 @@ function unreadFields(document: ProjectedDocument, role: Role): UnreadText[] {
 
 async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV1, feature: FeatureChoice,
   projected: ReadonlyMap<string, ProjectedDocument>, specDefinitions: ReturnType<typeof definitionsIn>): Promise<() => Promise<LifecycleAssessment>> {
-  const items = new Map(snapshot.items.map(item => [item.id, item]));
+  // A redacted card discloses nothing, not even its kind: no item was seen, and the reason is that access is missing.
+  const cards = new Set(snapshot.items.filter(item => redactedCard(snapshot.source.provider, item)).map(item => item.id));
+  const items = new Map(snapshot.items.filter(item => !cards.has(item.id)).map(item => [item.id, item]));
   const featureId = `${itemPath(snapshot.source, feature.id)}`;
   const members = [...new Set([feature.id, ...feature.items ?? []])].sort(byCodePoint);
   const left = unreadOf(snapshot) ?? [];
@@ -177,6 +179,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   const parts: Part[] = [];
   const identities: AssessmentIdentity['members'] = [];
   const neverSeen = (itemId: string, roles: Role[]): UnreadText => {
+    if (cards.has(itemId)) return { roles, reason: 'forbidden', itemIds: [itemId] };
     const entry = left.find(candidate => candidate.itemIds.includes(itemId));
     return { roles, reason: entry?.reason ?? 'not-received', itemIds: [itemId], ...entry?.type && { type: entry.type } };
   };

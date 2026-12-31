@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analyze, ENGINE_VERSION } from '../src/core/analyze.js';
+import { PRACTICES } from '../src/core/catalog.js';
 import { creditFor } from '../src/core/confirmation.js';
 import {
   assessLifecycle, confirmLifecyclePractice, evidenceOrigin, type FeatureChoice, type LifecycleAssessment,
@@ -478,4 +479,39 @@ test('16. the engine and the local result are unchanged', async () => {
   assert.equal(ENGINE_VERSION, '0.1.40');
   const files = await local([['spec', 'spec', `${description}\n\n${criteria}`], ['plan', 'plan', planText], ['tasks', 'tasks', tasksText]]);
   assert.equal(files.summary.score, 11.5);
+});
+
+/** A card that GitHub does not disclose: its kind is a placeholder, and the profile maps nothing for it. */
+const redacted: LifecycleItemV1 = { id: 'card', kind: 'task', coverage: 'unknown', type: { name: 'REDACTED' }, dependencies: [],
+  fields: [{ id: 'title', coverage: 'forbidden' }, { id: 'body', coverage: 'forbidden' }] };
+const requirementsOnly = profileOf([mapping('requirement', 'body', 'requirement'), mapping('requirement', 'criteria', 'criteria'), mapping('requirement', 'design', 'design')]);
+const unreadCard = { roles: ['spec', 'tasks', 'context'], reason: 'forbidden', itemIds: ['card'] };
+
+test('a redacted card beside a fully read spec, plan and tasks is unread, whatever its placeholder kind', async () => {
+  for (const mappings of [requirementsOnly, profile]) {
+    const result = await assess(capture([booking(), design(), work(), redacted]), { ...feature, items: ['work', 'card'] }, mappings);
+    assert.deepEqual(result.unread.filter(entry => entry.itemIds.includes('card')), [unreadCard]);
+    assert.ok(result.documents.every(document => document.itemId !== 'card'));
+    assert.equal(result.assessment.summary.score, null);
+    for (const id of ['C1.1', 'C2.2']) assert.equal(status(result, id), 'unknown', id);
+    // The card could hold anything but a plan: no practice that looks there is missing or supported.
+    for (const practice of PRACTICES.filter(p => p.roles.some(role => role === 'spec' || role === 'tasks' || role === 'context')))
+      assert.doesNotMatch(status(result, practice.id), /missing|supported/, practice.id);
+  }
+});
+
+test('a redacted card as the only task does not make tasks present', async () => {
+  const result = await assess(capture([booking(), design(), redacted]), { ...feature, items: ['card'] }, requirementsOnly);
+  assert.deepEqual(result.unread, [unreadCard]);
+  assert.deepEqual(result.documents.map(document => document.itemId).sort(), ['booking', 'design']);
+  assert.equal(result.assessment.summary.score, null);
+  assert.equal(status(result, 'C2.2'), 'unknown');
+  assert.ok(result.assessment.artifacts.every(artifact => artifact.role !== 'tasks'));
+});
+
+test('a redacted card chosen as the plan leaves the plan unread', async () => {
+  const result = await assess(capture([booking(), redacted]), { id: 'booking', plan: { from: 'item', itemId: 'card' } });
+  assert.deepEqual(result.unread, [{ roles: ['plan'], reason: 'forbidden', itemIds: ['card'] }]);
+  assert.deepEqual(result.documents.map(document => document.itemId), ['booking']);
+  assert.deepEqual(result.missing, ['tasks']);
 });
