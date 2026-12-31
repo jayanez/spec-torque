@@ -185,8 +185,10 @@ test('chosen features report items in two features, absent items and a plan that
     { id: '99999', items: ['10043'], plan: { from: 'repository', path: 'specs/booking/plan.md' } },
     { id: '10052' },
   ] };
-  const complete = { ...snapshot, coverage: 'complete' as const };
-  const [first, second, third] = checkFeatures(chosen, complete, new Map([['specs/booking/plan.md', 'missing']]));
+  // Only a whole GitHub Project proves that an absent item is gone.
+  const wholeProject = { source: { ...snapshot.source, provider: 'github-projects' as const }, scope: 'owner#1' };
+  const complete = { ...snapshot, ...wholeProject, coverage: 'complete' as const };
+  const [first, second, third] = checkFeatures({ ...chosen, ...wholeProject }, complete, new Map([['specs/booking/plan.md', 'missing']]));
   assert.equal(first.state, 'matched');
   assert.deepEqual(first.items, [{ itemId: '10042', state: 'matched' }, { itemId: '10043', state: 'matched', shared: true }]);
   assert.deepEqual(first.plan, { from: 'item', itemId: '99999', state: 'missing' });
@@ -200,10 +202,10 @@ test('chosen features report items in two features, absent items and a plan that
   // Being in more than one feature does not hide that an item is missing or unknown.
   const twice: SourceProfileV1 = { ...profile, features: [{ id: '99999' }, { id: '10042', items: ['99999'] }] };
   for (const [coverage, state] of [['complete', 'missing'], ['partial', 'unknown']] as const) {
-    const [alone, both] = checkFeatures(twice, { ...snapshot, coverage });
+    const [alone, both] = checkFeatures({ ...twice, ...wholeProject }, { ...complete, coverage });
     assert.deepEqual([alone.state, alone.shared, both.items], [state, true, [{ itemId: '99999', state, shared: true }]]);
   }
-  const listed = lifecycleInspectionText(inspectLifecycle({ ...snapshot, coverage: 'complete' }, undefined, twice), 'en');
+  const listed = lifecycleInspectionText(inspectLifecycle(complete, undefined, { ...twice, ...wholeProject }), 'en');
   assert.match(listed, /Feature "99999" missing from this scope · is in more than one feature/);
   const partial = checkFeatures(chosen, { ...snapshot, coverage: 'partial' });
   assert.equal(partial[0].plan && 'state' in partial[0].plan && partial[0].plan.state, 'unknown');
