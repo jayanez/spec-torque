@@ -370,7 +370,10 @@ test('5. seeded: no kept status, dimension or undefined reference differs from w
       ...!base.plan && extra.chance(0.5) && { plan: { from: 'item' as const, itemId: others[0].id } },
     }, notMapped ? without : three);
     added += others.length;
-    assert.deepEqual({ ...withOthers.assessment, createdAt: actual.assessment.createdAt }, actual.assessment, context());
+    const { createdAt, id } = actual.assessment;
+    assert.deepEqual({ ...withOthers.assessment, createdAt, id }, actual.assessment, context());
+    // The ID covers what the result lists: it is another one exactly when some card is listed.
+    assert.equal(withOthers.assessment.id === id, !withOthers.ineligible.length, context());
     assert.deepEqual([withOthers.unread, withOthers.missing, withOthers.withheld], [actual.unread, actual.missing, actual.withheld], context());
   }
   assert.ok(added > 500, `${added}`);
@@ -478,7 +481,7 @@ test('10. what changes the assessment changes its identity, and nothing else doe
   const id = async (snapshot = base, choice = feature, mappings = profile) => (await assess(snapshot, choice, mappings)).assessment.id;
   const first = await id();
   const result = await assess(base);
-  assert.deepEqual(Object.keys(result.identity), ['projection', 'engine', 'rubric', 'source', 'scope', 'feature', 'members', 'plan', 'unread', 'outsideUnread', 'content']);
+  assert.deepEqual(Object.keys(result.identity), ['projection', 'engine', 'rubric', 'source', 'scope', 'feature', 'members', 'plan', 'unread', 'ineligible', 'outsideUnread', 'content']);
   const withBody = (make: (f: Field & { coverage: 'observed' }) => Field): SourceSnapshotV1 => ({ ...base, items: base.items.map(i => i.id !== 'booking' ? i
     : { ...i, fields: i.fields.map(f => f.id === 'body' && f.coverage === 'observed' ? make(f) : f) }) });
   const elsewhere = { ...source, projectId: 'PVT_y' };
@@ -984,4 +987,78 @@ test('24. eligibility changes nothing of the capture: its bytes and hash are tho
   // Read on develop, before eligibility existed.
   assert.equal(snapshot.revision.value, 'b14ed13ab453a36e3ad20abbaf76922a5149dea8cf76fa5085f3fb1602a2ef41');
   assert.equal(await contentHash(snapshotJson({ ...snapshot, capturedAt: time })), '277439850ef34ead9ddfdabd5fceebd12fe0ce919d40d510d766ff7290f3ac18');
+});
+
+const log = 'FR-001: The system MUST log.';
+const citesLog = () => item('work', 'task', field('body', 'markdown', '- [ ] T001 Log (FR-001)'));
+const why = () => only(field('body', 'markdown', 'Why.'));
+/** No body mapping for tasks: an archived Issue is read as a task, and what it defines still shows. */
+const noTaskBody = profileOf(baseFields.filter(m => m.itemKind !== 'task'));
+
+test('25. a card outside the feature that defines a cited, undefined ID is listed apart from the members', async () => {
+  for (const kind of ['requirement', 'task'] as const) for (const mappings of [profile, noTaskBody]) {
+    const old = ineligible('old', 'archived', kind, field('body', 'markdown', log));
+    const spare = ineligible('spare', 'archived', kind, field('body', 'markdown', 'FR-002: The system MUST log.'));
+    // The repository plan cites, so that the citation is read whatever the profile maps for tasks.
+    const result = await assess(capture([why(), old, spare]),
+      { id: 'booking', plan: { from: 'repository', path: 'docs/plan.md', content: '# Plan\n\n- Phase 1: log for FR-001.' } }, mappings);
+    assert.deepEqual(result.assessment.findings.map(f => f.code).filter(code => code.startsWith('I2.3')), ['I2.3.undefined-reference']);
+    assert.deepEqual(result.ineligible, [{ itemId: 'old', reason: 'archived', defines: ['FR-001'] }], `${kind} ${mappings === profile}`);
+  }
+  // A member keeps its mark; a card that defines an ID that the feature defines itself is not listed.
+  const old = ineligible('old', 'archived', 'requirement', field('body', 'markdown', log));
+  const member = await assess(capture([why(), old, citesLog()]), { id: 'booking', items: ['old', 'work'] });
+  assert.deepEqual(member.ineligible, [{ itemId: 'old', reason: 'archived' }]);
+  const defined = await assess(capture([only(field('body', 'markdown', log)), old, citesLog()]), { id: 'booking', items: ['work'] });
+  assert.deepEqual(defined.ineligible, []);
+  // Also when an item that can be part of the feature defines it too.
+  const other = item('other', 'requirement', field('body', 'markdown', log));
+  const both = await assess(capture([why(), old, other, citesLog()]), { id: 'booking', items: ['work'] });
+  assert.deepEqual(both.ineligible, [{ itemId: 'old', reason: 'archived', defines: ['FR-001'] }]);
+});
+
+test('25b. a card with its definitions under a task mapping only is listed too', async () => {
+  const old = ineligible('old', 'archived', 'task', field('notes', 'markdown', log));
+  const result = await assess(capture([why(), old, citesLog()]), { id: 'booking', items: ['work'] },
+    profileOf([...baseFields, mapping('task', 'notes', 'requirement')]));
+  assert.deepEqual(result.ineligible.map(entry => entry.itemId), ['old']);
+});
+
+test('26. the ID covers the excluded cards, and a confirmation still follows the cited text', async () => {
+  const snapshot = capture([booking(), design(), work(), ineligible('x', 'archived'), ineligible('p', 'pull-request')]);
+  const without = await assess(snapshot);
+  const archived = await assess(snapshot, { ...feature, items: ['work', 'x'] });
+  const other = await assess(capture([booking(), design(), work(), ineligible('x', 'pull-request')]), { ...feature, items: ['work', 'x'] });
+  assert.equal(new Set([without, archived, other].map(result => result.assessment.id)).size, 3);
+  const confirmation = await confirmLifecyclePractice(without, { practiceId: 'E1.2', evidence: [{ path: without.documents[0].path, line: 1 }],
+    reviewer: 'Ana', revision: without.assessment.id, confirmedAt: '2026-12-31T10:00:00Z' });
+  const state = (result: LifecycleAssessment) => creditFor(result.assessment, [confirmation]).records[0].state;
+  assert.notEqual(state(without), 'stale');
+  assert.equal(state(archived), state(without));
+});
+
+test('27. an imported pull request is known by its type, and an archived card without content is unread', async () => {
+  const of = (type: string, ...fields: Field[]) => ({ ...item('c', 'requirement', ...fields), type: { name: type } });
+  const is = (card: LifecycleItemV1) => ineligibleCard('github-projects', card);
+  assert.equal(is(of('PullRequest')), 'pull-request');
+  assert.equal(is(of('PullRequest', unknownField('project-item-type'))), 'pull-request');
+  // What the field records wins over the type.
+  assert.equal(is(of('PullRequest', value('project-item-type', 'text', 'ISSUE'))), undefined);
+  assert.equal(is(of('Issue')), undefined);
+  // A limit: an archive state that was not received leaves the card eligible.
+  assert.equal(is(of('Issue', unknownField('project-archived'))), undefined);
+  // Both: the pull request is named, as archiving can be undone.
+  assert.equal(is(ineligible('b', 'archived')), 'archived');
+  assert.equal(is(of('Issue', value('project-item-type', 'text', 'PULL_REQUEST'), value('project-archived', 'text', 'true'))), 'pull-request');
+  for (const kind of ['specification', 'requirement', 'task', 'decision'] as const) {
+    const blank = ineligible('old', 'archived', kind, unknownField('content-id'), field('body', 'markdown', log));
+    assert.equal(is(blank), undefined, kind);
+    const result = await assess(capture([why(), blank]), { id: 'booking', items: ['old'] });
+    assert.deepEqual([result.unread.map(entry => [entry.reason, entry.itemIds]), result.ineligible], [[['not-received', ['old']]], []], kind);
+    assert.ok(result.documents.every(document => document.itemId !== 'old'), kind);
+  }
+});
+
+test('28. a field that is forbidden leaves its item partial', () => {
+  assert.equal(itemCoverage([{ id: 'body', coverage: 'forbidden' }], true), 'partial');
 });
