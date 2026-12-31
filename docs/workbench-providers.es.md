@@ -70,7 +70,7 @@ en la CLI: sin `--criteria-field`, la especificación es la descripción y nada 
 que falten criterios. El formulario del Workbench todavía lo exige. La captura nunca
 marca ese campo como no aplicable: si Jira lo omite, queda desconocido. La lista de
 incidencias queda incompleta si Jira no la termina, repite o vacía el token de
-página una página no aporta incidencias o falla una página posterior. Cada elemento registra además su tipo, su
+página, una página no aporta incidencias o falla una página posterior. Cada elemento registra además su tipo, su
 padre y sus enlaces cuando el proveedor los envía, y la captura nombra lo que no
 recogió: consulta [qué registra una captura en vivo](lifecycle-provider-feasibility.md#what-a-live-capture-records) (en inglés).
 No se leen otros campos de texto, como los que
