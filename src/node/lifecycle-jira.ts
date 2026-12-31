@@ -66,7 +66,7 @@ export const jiraOrigin = (tenant: string) => 'https://' + tenant + '.atlassian.
 
 const jiraOffered: readonly string[] = offeredTypes['jira-cloud'];
 /** The type of an issue. `hierarchyLevel` is over 0 for an epic and what is above it, and under 0 for a subtask, in company-managed
- *  and team-managed projects alike: `IssueTypeDetails` in https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json */
+ *  and team-managed projects alike: `IssueTypeDetails` in the REST API of Jira Cloud. */
 const jiraType = z.object({ subtask: z.boolean(), name: z.string().min(1), id: z.string().optional().catch(undefined),
   hierarchyLevel: z.number().int().optional().catch(undefined) });
 

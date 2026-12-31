@@ -327,4 +327,3 @@ test('lifecycle-read --profile maps a type and writes nothing', t => {
   assert.deepEqual([missing.status, missing.stdout], [1, '']);
   assert.deepEqual(readdirSync(folder), ['profile.json']);
 });
-

@@ -64,11 +64,10 @@ const azureTypeFields = z.object({ value: z.array(z.object({ referenceName: z.st
 
 const backlogLevel = z.object({ workItemTypes: z.array(z.object({ name: z.string() })) });
 /** The backlog levels of the process of a project. Bugs are a category apart: a team decides where it shows them.
- *  https://learn.microsoft.com/en-us/rest/api/azure/devops/work/processconfiguration/get?view=azure-devops-rest-7.1 */
+ *  Its reference is in docs/lifecycle-provider-feasibility.md, as that of the states below. */
 const azureLevels = z.object({ taskBacklog: backlogLevel, requirementBacklog: backlogLevel,
   portfolioBacklogs: z.array(backlogLevel).nullish(), bugWorkItems: backlogLevel.nullish() });
-/** The category of each state of each type.
- *  https://learn.microsoft.com/en-us/rest/api/azure/devops/work/backlogconfiguration/get?view=azure-devops-rest-7.1 */
+/** The category of each state of each type. */
 const azureStates = z.object({ workItemTypeMappedStates: z.array(z.object({ workItemTypeName: z.string(), states: z.record(z.string(), z.unknown()) })) });
 const azureStateCategories = new Map<unknown, NonNullable<LifecycleItemV1['stateCategory']>>([
   ['Proposed', 'open'], ['InProgress', 'in-progress'], ['Resolved', 'in-progress'], ['Completed', 'closed'], ['Removed', 'removed'],

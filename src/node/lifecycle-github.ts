@@ -417,6 +417,9 @@ function checkPersonalProject(owner: string, number: string) {
     Number(number) > 2147483647) throw new Error('Provide a GitHub user login and a positive Project number.');
 }
 
+/** What the captures and profiles of a Project name as their source. */
+const sourceOf = (identity: { id: string }) => ({ source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id } } as const);
+
 /** `onExcluded` asks for the open cards only, and is told how many others the Project holds. */
 export async function readPersonalGitHubProject(owner: string, number: string, language: Language,
   env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch, onLimit?: (limit: CaptureLimit) => void,
@@ -524,7 +527,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     if (!first && current.all) onExcluded?.(Math.max(0, current.all.totalCount - current.items.totalCount));
     first ??= { id: current.id, updatedAt: current.updatedAt, totalCount: current.items.totalCount };
     if (first.id !== current.id) throw new Error('GitHub Project identity changed during capture.');
-    types = typesFor(profile, { provider: 'github-projects', origin: 'https://github.com', projectId: current.id });
+    types = typesFor(profile, sourceOf(current).source);
     // An error about a new field marks that field, and leaves the capture as it was before the field was asked for.
     const marked = response.errors.length > 0 && response.errors.every(onlyAdded);
     partial ||= current.updatedAt !== first.updatedAt || current.items.totalCount !== first.totalCount || (response.partial && !marked);
@@ -590,7 +593,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     const milestones = unreadMilestones();
     return {
       schemaVersion: '1.1', origin: 'export', mode: 'external-only', language,
-      source: { provider: 'github-projects', origin: 'https://github.com', projectId: identity.id },
+      ...sourceOf(identity),
       capturedAt: new Date().toISOString(), // A filtered read is another scope: a card missing from it may only be closed.
       scope: owner.toLowerCase() + '#' + number + (onExcluded ? ' is:open' : ''),
       revision: { kind: 'sha256', value: createHash('sha256').update(snapshotJson({ items, milestones, unread })).digest('hex') },
