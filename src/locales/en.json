@@ -186,6 +186,8 @@
     "binding-matched": "matched",
     "binding-ambiguous": "ambiguous binding",
     "binding-missing": "missing from this scope",
+    "binding-unknown": "unknown",
+    "binding-uncaptured": "not in this capture; that does not prove it was removed",
     "field-authority": "- {{field}} ({{itemKind}}) · {{authority}}",
     "features-heading": "Chosen features",
     "feature": "- Feature {{item}} {{state}}",

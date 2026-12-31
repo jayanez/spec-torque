@@ -1,3 +1,4 @@
+import type { Interface } from 'node:readline/promises';
 import { t } from '../core/i18n.js';
 import { snapshotJson, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import { meaningChanges } from '../core/lifecycle-meaning.js';
@@ -28,16 +29,37 @@ export function describeMeaningChanges(operations: Operations, language: Languag
   ].join('\n') + '\n');
 }
 
-/** Ask for each change, then for the batch digest. Any other answer approves nothing. */
+/**
+ * Every question of the CLI goes through this. It resolves to undefined when input ends, by a closed stream or by
+ * Ctrl+D: `rl.question` would stay pending on the first, and the process would end as if nothing had been asked.
+ * Ctrl+C still rejects.
+ */
+export function questioner(rl: Interface, onEnd: () => void) {
+  let ended = false;
+  rl.once('close', () => { ended = true; });
+  return (question: string) => new Promise<string | undefined>((done, fail) => {
+    const finish = () => { onEnd(); done(undefined); };
+    if (ended) return finish();
+    // Ctrl+C and Ctrl+D reject the question and then close the interface, so the rejection is handled first.
+    const closed = () => { setImmediate(finish); };
+    rl.once('close', closed);
+    rl.question(question).then(done, error => {
+      if (!(error instanceof Error && error.message === 'Aborted with Ctrl+D')) fail(error);
+    }).finally(() => { rl.off('close', closed); });
+  });
+}
+
+/** Ask for each change, then for the batch digest. Any other answer, and the end of input, approves nothing. */
 export async function confirmSyncBatch(batch: { digest: string; operations: Operations }, language: Language,
-  write: (text: string) => void, ask: (question: string) => Promise<string>): Promise<boolean> {
+  write: (text: string) => void, ask: (question: string) => Promise<string | undefined>): Promise<boolean> {
+  const cancel = () => {
+    write(t(language, 'lifecycle.meaning.cancelled') + '\n');
+    return false;
+  };
   for (const [index, change] of describeMeaningChanges(batch.operations, language).entries()) {
     write(change);
     const word = t(language, 'lifecycle.meaning.accept', { number: index + 1 });
-    if (await ask(t(language, 'lifecycle.meaning.prompt', { word }) + ' ') !== word) {
-      write(t(language, 'lifecycle.meaning.cancelled') + '\n');
-      return false;
-    }
+    if (await ask(t(language, 'lifecycle.meaning.prompt', { word }) + ' ') !== word) return cancel();
   }
-  return await ask('Approve exactly this batch by typing its digest: ') === batch.digest;
+  return await ask('Approve exactly this batch by typing its digest: ') === batch.digest || cancel();
 }

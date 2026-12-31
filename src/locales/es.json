@@ -186,6 +186,8 @@
     "binding-matched": "asociado",
     "binding-ambiguous": "asociación ambigua",
     "binding-missing": "ausente de este ámbito",
+    "binding-unknown": "desconocido",
+    "binding-uncaptured": "no está en esta captura; eso no prueba que se haya eliminado",
     "field-authority": "- {{field}} ({{itemKind}}) · {{authority}}",
     "features-heading": "Features elegidas",
     "feature": "- Feature {{item}} {{state}}",
