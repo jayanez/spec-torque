@@ -10,6 +10,12 @@ type Operations = readonly { target: { itemId: string; fieldId: string }; before
 const escaped = (params: Record<string, string>) =>
   Object.fromEntries(Object.entries(params).map(([name, value]) => [name, snapshotJson(value).slice(1, -1)]));
 
+/** Why missing access blocks, one line per blocked item or field. The plan keeps only the code. */
+export function describeMissingAccess(blockers: readonly { itemId: string; fieldId?: string; reason: string }[], language: Language) {
+  return blockers.filter(blocker => blocker.reason === 'forbidden').map(({ itemId, fieldId }) =>
+    `${[itemId, ...(fieldId === undefined ? [] : [fieldId])].map(id => snapshotJson(id)).join(' · ')}: ${t(language, 'lifecycle.reconcile.forbidden')}\n`).join('');
+}
+
 /** One text per change that needs an acknowledgement, the first with the heading. */
 export function describeMeaningChanges(operations: Operations, language: Language): string[] {
   const changes = operations.flatMap(({ target, before, after }) => meaningChanges(before, after).map(change => ({ ...change, target })));

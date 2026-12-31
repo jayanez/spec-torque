@@ -116,6 +116,17 @@ A predecessor whose description could not be read blocks the stories that depend
 not confirm that an empty one is empty, or when it is longer than 100,000 characters as
 captured. Inspect that item, correct its access or shorten its text, and capture again.
 
+A field that a capture records as `forbidden` (no permission) stays apart from an unknown
+one: it has its own state, blocks that item's operations with the reason `forbidden`, and
+the terminal says so. Only GitHub Projects captures can record it. Jira and Azure DevOps
+reads record missing access as unknown, or fail.
+
+A retirement cannot be confirmed without access or without a read. `--retire-item` with
+`--retire-field` needs a provider capture that records the field as empty, or a complete,
+unfiltered GitHub Project capture that does not contain the item. A Jira or Azure DevOps
+item that is gone cannot be confirmed as retired, because the provider does not distinguish
+deletion from lost access.
+
 ### Accept each change of meaning
 
 Since 0.6.1 the preservation guard also reads each selected update. For every

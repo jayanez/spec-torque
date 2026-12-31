@@ -40,8 +40,8 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
     }];
   }));
   const blockers = report.items.flatMap<{ itemId: string; fieldId?: string; reason: string }>(item => {
-    if (item.coverage === 'unknown') return [{ itemId: item.id, reason: 'unknown' }];
-    return item.fields.flatMap(field => ['unknown', 'conflict', 'unbound'].includes(field.state)
+    if (item.coverage !== 'mapped') return [{ itemId: item.id, reason: item.coverage }];
+    return item.fields.flatMap(field => ['unknown', 'forbidden', 'conflict', 'unbound'].includes(field.state)
       ? [{ itemId: item.id, fieldId: field.fieldId, reason: field.state }] : []);
   });
   const allDependencies = (itemId: string) => [...new Set([

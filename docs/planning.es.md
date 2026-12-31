@@ -84,9 +84,9 @@ spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-es-1.1.json --v
 - Los enlaces a commits, pull requests o pruebas se citan tal como constan. No verifican la implementación.
 - `roadmap` añade los niveles de dependencia, sin los elementos declarados hechos o cerrados; `--item` conserva el nivel de la captura completa. Un hito que cita un elemento y la captura no tiene se lista como no capturado. También agrupa los hitos capturados. El `milestone` del perfil deja solo ese objeto del proveedor.
 
-Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo todavía escriben 1.0.
+Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo escriben 1.1, pero algunos datos siguen siendo desconocidos por ahora: la categoría de estado de todos los elementos de Azure, por lo que su avance los cuenta como desconocidos; los hitos de todos los proveedores; y los enlaces de GitHub.
 
-Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1, y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias. Un enlace de bloqueo añadido o quitado alcanza al elemento que bloquea.
+Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1 (de enlaces, solo si ambas capturas los leyeron todos, lo que hoy solo hacen las de Azure), y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias. Un enlace de bloqueo añadido o quitado alcanza al elemento que bloquea.
 
 ### Versiones 1.0 y 1.1 del contrato
 
@@ -108,7 +108,7 @@ Un perfil 1.1 puede además asignar los tipos del proveedor a las clases de Spec
 
 Añade `--profile <archivo>` para comprobar un perfil de fuente contra el snapshot seleccionado. El perfil identifica un proveedor, proyecto, ámbito y modo de almacenamiento. Usa IDs estables para resolver asociaciones. Las claves antiguas sirven como historial y pueden cambiar. El perfil puede declarar qué fuente tiene autoridad sobre un campo, sin otorgar permisos de acceso al proveedor. No abre ninguna ruta asociada salvo que pases `--root <carpeta>`: entonces informa, sin leer el contenido, de si cada documento asociado y cada plan del repositorio es un archivo de esa carpeta (encontrado, no encontrado, por ejemplo en otra rama, o no comprobable, como una carpeta o un enlace que sale de ella). La asociación por ID de elemento no cambia con el archivo.
 
-Un perfil con `features` muestra además cada feature elegida, sus elementos y su plan. Se señalan un elemento que está en más de una feature, un elemento ausente de una captura completa y un documento de plan que no existe. En una captura parcial, un elemento ausente es desconocido. No se deducen los elementos de una feature sin `items`.
+Un perfil con `features` muestra además cada feature elegida, sus elementos y su plan. Se señalan un elemento que está en más de una feature, un elemento ausente de una captura completa y sin filtro de un GitHub Project y un documento de plan que no existe. En cualquier otra captura, un elemento ausente es desconocido, como asociación, elemento de una feature o elemento de plan: una captura parcial o filtrada puede dejarlo fuera, y Jira y Azure DevOps solo leen los identificadores pedidos. No se deducen los elementos de una feature sin `items`.
 
 ### Revincular un perfil con otra fuente
 

@@ -91,7 +91,7 @@ A 1.1 profile can also map provider types to kinds (`types`; two entries cannot 
 
 Pass `--profile <file>` to check a portable source profile against the selected snapshot. A profile identifies exactly one provider, project, scope and storage mode. It maps fields by item type and stable field ID. In hybrid mode technical design and planning default to local authority. Other mapped fields default to the external source. Override authority in the profile when needed. A binding can record former display keys and, in hybrid mode, a relative local path. Lookup uses the stable item ID. Ambiguous associations and omitted rows remain visible. This check parses no credentials and establishes no provider consent. It opens no mapped path unless you pass `--root <folder>`: then it reports, without reading content, whether each mapped document and repository plan is a file of that folder (found, not found, for example on another branch, or not checkable, such as a folder or a link that leads outside). The association by item ID does not change with the file.
 
-A profile with `features` also lists each chosen feature, its items and its plan. An item in more than one feature, an item absent from a complete capture and a plan document that does not exist are reported. In a partial capture an absent item is unknown. The members of a feature without `items` are not inferred.
+A profile with `features` also lists each chosen feature, its items and its plan. An item in more than one feature, an item absent from a complete, unfiltered GitHub Project capture and a plan document that does not exist are reported. In any other capture an absent item is unknown, as a binding, a feature member or a plan item: a partial or filtered capture may leave it out, and Jira and Azure DevOps read only the requested IDs. The members of a feature without `items` are not inferred.
 
 ### Rebind a profile to another source
 
@@ -133,9 +133,9 @@ spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-en-1.1.json --v
 - Links to commits, pull requests or tests are cited as recorded. They do not verify implementation.
 - `roadmap` adds the dependency levels, without the items declared done or closed; `--item` keeps the level of the whole capture. A milestone that an item cites and the capture lacks is listed as not captured. It also groups the captured milestones. A profile `milestone` keeps only that provider object.
 
-A 1.0 capture records no state category, type or links, so its items are reported as unknown. The live readers still write 1.0.
+A 1.0 capture records no state category, type or links, so its items are reported as unknown. The live readers write 1.1, but some data stays unknown for now: the state category of every Azure item, so Azure progress counts its items as unknown; the milestones of every provider; and the links of GitHub.
 
-With `--base-snapshot`, the comparison also reports changes of parent and of links between two 1.1 captures, and potential impact follows parents, child links and blocking links besides dependencies. A blocking link that is added or removed reaches the item that it blocks.
+With `--base-snapshot`, the comparison also reports changes of parent and of links between two 1.1 captures (of links only where both captures read all of them, which today only Azure captures do), and potential impact follows parents, child links and blocking links besides dependencies. A blocking link that is added or removed reaches the item that it blocks.
 
 ### Review wording in selected fields
 
@@ -166,10 +166,15 @@ spectorque lifecycle-reconcile local.json provider.json --profile hybrid.json --
 ```
 
 For an explicit first binding, use `--first-binding` in place of
-`--base-snapshot`. Missing observations remain unknown. For a confirmed
-retirement, select the previously observed field with `--retire-item` and
-`--retire-field`. Reconciliation prints a report. A proposal destination indicates
-that an edit came from the side that does not own the field.
+`--base-snapshot`. Missing observations remain unknown, and a field without
+permission is `forbidden`, which only GitHub Projects captures record. For a
+confirmed retirement, select the previously observed field with `--retire-item`
+and `--retire-field`; the provider snapshot must record the field as empty, or be
+a complete, unfiltered GitHub Project capture without the item. A Jira or Azure
+DevOps item that is gone cannot be confirmed as retired, because the provider
+does not distinguish deletion from lost access. Reconciliation prints a report.
+A proposal destination indicates that an edit came from the side that does not
+own the field.
 
 Add `--plan-for <account-id>` to preview field updates against the common snapshot.
 The plan includes the selected account, current workspace, source and mapping
