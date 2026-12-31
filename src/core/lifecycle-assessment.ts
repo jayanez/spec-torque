@@ -4,6 +4,7 @@ import { PRACTICES } from './catalog.js';
 import { ConfirmationError, createConfirmation, type Confirmation, type ConfirmationInput } from './confirmation.js';
 import { render } from './i18n.js';
 import { LimitError } from './limits.js';
+import { definedId } from './line-start.js';
 import { redactedCard, undisclosedCard, unreadOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import type { SourceProfileV1 } from './lifecycle-profile.js';
 import {
@@ -57,7 +58,7 @@ const MEMBER_ROLES: Role[] = ['spec', 'tasks', 'context'];
 
 /**
  * What becomes of a `partial` status when unread text meets the practice. `partial` is not safe by itself: unread text
- * can turn it into `supported` or `missing`, also in a line that is there, as a table row can lose a cell. So it is kept
+ * can turn it into `supported` or `missing`, also in a line that is there, as a table row, a heading or a code block can lose a part. So it is kept
  * only if the analyzer also gives `partial` without the documents that have a field read in part. A field that was never
  * received leaves the other lines as they are, but it may go between a field and the heading that ends it, so those
  * headings are left out too.
@@ -269,17 +270,23 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
       const document = parts.find(part => part.artifact.path === path)?.document;
       return Boolean(document?.fields.some(field => field.read && field.partial && field.fieldId === document.lines[line - 1]?.fieldId));
     };
+    const definedInPartialField = (id: string) => parts.some(({ role, artifact }) => role === 'spec' &&
+      artifact.content.split('\n').some((text, at) => definedId(text) === id && fromPartialField({ path: artifact.path, line: at + 1 })));
     // A definition of a requirement, or the ID of a heading, may be in the unread text, and a line of a field read in part
-    // may have lost what set it apart from another: what would deny either is withheld.
+    // may have lost what set it apart from another line, or what named another specification: what would deny either is
+    // withheld.
     const specUnread = unreadRoles.has('spec');
     const withheld: Record<string, number> = {};
     const findings = raw.findings.filter(finding => {
-      const contradicted = finding.code === 'I2.3.undefined-reference' && (specUnread || outsideUnread) ||
-        finding.code === 'I2.3.defined-outside-scope' && specUnread ||
-        finding.code === 'I1.2.missing-identifier' && holed.has(finding.evidence[0].path) ||
-        finding.code === 'I2.3.opposite-obligations' &&
-          [finding.evidence[0], finding.params as { path: string; line: number }].some(fromPartialField);
-      if (contradicted) withheld[finding.code] = (withheld[finding.code] ?? 0) + 1;
+      const { code, evidence: [evidence] } = finding;
+      const onCutLine = (code === 'I2.3.undefined-reference' || code === 'I2.3.defined-outside-scope') && fromPartialField(evidence);
+      const contradicted = onCutLine || code === 'I2.3.undefined-reference' && (specUnread || outsideUnread) ||
+        code === 'I2.3.defined-outside-scope' && specUnread ||
+        code === 'I1.2.duplicate-identifier' && definedInPartialField(String(finding.params!.id).toUpperCase()) ||
+        code === 'I1.2.missing-identifier' && holed.has(evidence.path) ||
+        code === 'I2.3.opposite-obligations' &&
+          [evidence, finding.params as { path: string; line: number }].some(fromPartialField);
+      if (contradicted) withheld[code] = (withheld[code] ?? 0) + 1;
       return !contradicted;
     });
     const assessment: Assessment = {

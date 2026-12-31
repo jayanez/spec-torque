@@ -830,3 +830,32 @@ test('the item chosen as the plan is not one outside the feature', async () => {
   assert.ok(result.assessment.findings.some(f => f.code === 'I2.3.undefined-reference' && f.params?.id === 'FR-009'));
   assert.equal(result.withheld['I2.3.undefined-reference'], undefined);
 });
+
+test('a duplicate identifier is withheld when a definition of it comes from a field read in part', async () => {
+  const body = value('body', 'html', '<h3>FR-001 Booking</h3><p>Why.</p><h3><div hidden>Not part of</div>FR-001 Refund</h3><p>Why.</p>');
+  const duplicates = (result: Awaited<ReturnType<typeof assess>>) => result.assessment.findings.filter(f => f.code === 'I1.2.duplicate-identifier');
+  const seen = await assess(capture([item('booking', 'requirement', body)]), { id: 'booking' });
+  assert.deepEqual(duplicates(seen), []);
+  assert.equal(seen.withheld['I1.2.duplicate-identifier'], 1);
+  // Two definitions in a field read in full: the duplicate stands, whatever else was not read.
+  const whole = await assess(capture([item('booking', 'requirement',
+    field('body', 'markdown', 'FR-001: Book.\n\nFR-001: Refund.'), value('criteria', 'html', '<h3>FR-002 Refund</h3><p hidden>Why.</p>'))]), { id: 'booking' });
+  assert.equal(duplicates(whole).length, 1);
+});
+
+test('a reference on a line of a field read in part is not denied', async () => {
+  const code = (content: object[]) => JSON.stringify({ type: 'doc', version: 1, content: [{ type: 'codeBlock', content }] });
+  // Each loses the words that qualify the ID as one of another specification.
+  const bodies = [
+    ['html', '<h3><div hidden>SPEC-7</div>FR-009 log</h3>'],
+    ['html', '<pre><span hidden>SPEC-7 </span>FR-009</pre>'],
+    ['adf-json', code([{ type: 'mention', attrs: { text: 'SPEC-7' } }, { type: 'text', text: ' FR-009' }])],
+  ] as const;
+  const other = item('other', 'requirement', field('body', 'markdown', 'FR-009: The system MUST log.'));
+  for (const [format, original] of bodies) for (const [items, finding] of [[[], 'I2.3.undefined-reference'], [[other], 'I2.3.defined-outside-scope']] as const) {
+    const result = await assess(capture([only(field('body', 'markdown', 'FR-001: The system MUST book.')),
+      item('work', 'task', value('body', format, original)), ...items]), { id: 'booking', items: ['work'] });
+    assert.deepEqual(result.assessment.findings.filter(f => f.code === finding), [], `${finding} ${original}`);
+    assert.equal(result.withheld[finding], 1, `${finding} ${original}`);
+  }
+});
