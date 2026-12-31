@@ -85,19 +85,29 @@ Azure leaves empty fields out of its answer. A missing description, or missing a
 
 ## What a live capture records
 
-A live capture is version 1.1 of the contract. It keeps what the provider already sends for the fields it asks for, and makes no additional request.
+A live capture is version 1.1 of the contract. It keeps what the provider already sends for the fields it asks for, and makes no additional request, except for the further pages of a GitHub relation.
 
 | | Azure DevOps | Jira Cloud | GitHub Projects |
 | --- | --- | --- | --- |
-| `type` | work item type name | issue type name and ID | `Issue`, `DraftIssue`, `PullRequest` or `REDACTED` |
+| `type` | work item type name | issue type name and ID | issue type name and ID; without one, `Issue`, `DraftIssue`, `PullRequest` or `REDACTED` |
 | `parent` | parent relation | `parent` field | the parent Issue, when its card is in the capture; otherwise unknown, or forbidden when GitHub says so |
-| `links` | every relation except attachments, parent and predecessors | issue links; partial, because subtasks and development links are not asked for | unknown |
+| `links` | every relation except attachments, parent and predecessors | issue links; partial, because subtasks and development links are not asked for | sub-issues (`child`), issues it blocks (`blocks`) and `duplicateOf` (`duplicate`); unknown for drafts and pull requests |
 | `stateCategory` | unknown | status category | open or closed Issue; otherwise unknown |
 | `milestones` | unknown | unknown | unknown (forbidden for a redacted card) |
 
 `blocks` means that the item blocks its `target`. "Depends on" stays in `dependencies` only. A link without a work item or issue, such as a branch, a commit or a hyperlink, keeps its address as the provider sends it. So do the Azure links to a work item of another organization (`System.LinkTypes.Remote.*`), and a remote predecessor leaves the item partial because `dependencies` cannot name it.
 
 What is missing from an answer is read as none only when the answer is whole. A Jira issue is asked for with `failFast=true`: the [REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-get) states that the whole request then fails if one field fails to load, and otherwise it answers without that field. This rests on the published contract and was not reproduced against a site. A GitHub Issue with a `null` parent in a page that carried errors has an unknown parent, or a forbidden one when a `FORBIDDEN` error names it.
+
+### GitHub relations
+
+The GitHub reader asks each Issue for [`issueType`, `subIssues`, `blockedBy`, `blocking` and `duplicateOf`](https://docs.github.com/en/graphql/reference/issues). `blockedBy` fills `dependencies`. A related Issue with a card in the capture is named by the card ID; any other one by `owner/repository#number`, and it is not read as part of the Project.
+
+Each connection has its own cursor: 50 entries with the card and at most two further pages, up to 100 per relation. An item holds at most 100 links. `links` is `observed` only when its three relations were read whole, `unknown` when none was received and `partial` otherwise: more entries than the limit, a `null` entry, a count larger than the entries received, an error of GitHub or a repeated cursor. Blockers that were not read whole add the `dependencies` field, `forbidden` when a `FORBIDDEN` error names them and `unknown` otherwise; `links` has no `forbidden` state, and neither records a reason beyond that. A count of no blockers keeps `dependencies` empty and known.
+
+When GitHub refuses the query, or a refused field takes its Issue with it, the page is asked for again as before these fields were read. A rate limit is not retried this way, and after a refused further page no more relations are asked for; the capture is then partial.
+
+The largest accepted Project, 500 cards, takes at most 4550 requests: 25 pages of cards, each possibly asked for twice, 3 further pages of fields and 6 of relations per card. A page of cards asks for at most 3,420 nodes, under the [limit of 500,000](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api). GitHub allows 5,000 points an hour; by its published formula each of these requests costs about one point. `rateLimit.cost` is not recorded: the capture contract has no member for it. Token permissions for the new fields are not published per field, and resource limits and the real cost can only be confirmed with a live read, which has not been made.
 
 `unread` names what the read did not capture: `type-not-mapped`, `outside-scope` and `limit`, and `not-received` for an item that was asked for and not returned. Azure and Jira do not say whether such an item was deleted or is hidden from the account, so it is never recorded as `forbidden`. A card that GitHub reports as `REDACTED` stays among the items, with unknown coverage and forbidden fields. A capture with something in `unread` is not complete.
 This CLI path covers explicitly selected items. Saved queries, JQL, Wiki, OAuth

@@ -62,8 +62,9 @@ alcanzar un límite de paginación. Si a un token classic le falta `repo`, el re
 lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
 una pull request solo se leen el título y los campos del proyecto. Una pull request o
 una tarjeta archivada no formarán parte de una feature al evaluar una captura, algo que
-todavía no hace ningún comando ni pantalla; un borrador sí puede. Las dependencias de
-una issue no se leen: si otras la bloquean, abiertas o cerradas, queda como parcial. En Azure y Jira,
+todavía no hace ningún comando ni pantalla; un borrador sí puede. Los bloqueos de una
+issue se leen como sus dependencias; si no se leyeron todos, queda como parcial. También
+se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
 criterios de aceptación de cada historia. Cada elemento registra además su tipo, su
 padre y sus enlaces cuando el proveedor los envía, y la captura nombra lo que no

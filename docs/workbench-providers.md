@@ -60,8 +60,9 @@ classic token does not have `repo`, the summary says so next to those cards.
 Draft cards are read with their description. For a pull request, only the title
 and the Project fields are read. A pull request or an archived card will not be part
 of a feature when a capture is assessed, which no command or screen does yet; a draft
-can be. The dependencies of an issue are not read: an issue
-blocked by others, open or closed, is marked partial. For Azure and Jira, a capture
+can be. The blockers of an issue are read as its dependencies; an issue
+whose blockers were not all read is marked partial. Its issue type, sub-issues, the issues
+it blocks and the one it duplicates are read too. For Azure and Jira, a capture
 holds the title, state and description of each item, and the acceptance criteria of each story.
 Each item also records its type,
 parent and links where the provider sends them, and the capture names what it did not
