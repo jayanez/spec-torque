@@ -236,3 +236,31 @@ summary keys. `scripts/precision/h217.ts` returns its report, so that the judge 
 
 **Twins.** The count above is that of the freeze. With this amendment `tests/precision-h367.test.ts` has 115 constructs in two languages; on B367, 214 of the 230 cases fail the candidate expectations, and the 16
 that pass are the same eight constructs as before.
+
+### A2, 2026-12-31, before the candidate and before any fresh content was read
+
+The same reviewer read A1 (`b9650614`) and asked for these changes, again before any candidate and any content of the fresh set. The source selection does not change. Each replaced sentence, all of A1, and its new
+text:
+
+**R2.** Replaced: "or an ordered list item in its section, outside every criteria heading, is not a recognized definition." New: "or an ordered list item in its section, outside every criteria heading and nested under
+no other list item, is not a recognized definition. An item is nested under another when it is indented at least to the text column of an earlier list item under the same heading."
+Replaced: "A list item above the least indentation is also unread, unless it is indented at least to the text column of an earlier item of the same own lines." New: "An ordered list item above the least indentation also
+makes it unread, unless it is indented at least to the text column of an earlier item of the same own lines."
+Added, for requirement headings and for criteria headings that no requirement heading holds: "An item among the own lines of an inner criteria heading is judged only there, by that heading's own rule, and never
+makes an outer requirement heading or criteria heading unread by itself. An item below a deeper heading that is not a criteria heading counts as before: anywhere below a deeper heading."
+
+**Recorded limits, added:**
+
+- A numbered list at the top level of a requirement's section, for example under `#### Notes`, makes the requirement unread although it may hold no criteria.
+- A bulleted line indented above the numbered criteria is accepted as a detail, even when it is meant as a criterion.
+
+**Gate 3.** Replaced: "it hardly exercises Kiro. The 30 earlier roots have no `.kiro/specs/` path, and the four Kiro features it judges are calibration fixtures." New: "it has no positive power over Kiro and is only a
+regression check: the 30 earlier roots have no `.kiro/specs/` path, the four Kiro features it judges are calibration fixtures, and the baseline with only its version changed passes it."
+
+**Gate 4, added:** the harness leaves out a file over 1 MB before any scope exists. An active `requirements.md` or `tasks.md` directly in a feature folder under `.kiro/specs/`, the only documents R1 reads, counts
+then as a feature skipped for size; any other such file under `.kiro/specs/` is printed and does not fail the gate. Only repositories of
+`fixtures/precision/h367-sources.json` count, for the 15 and for the features, and the selected ones that were not read are printed.
+
+**Harness.** `scripts/precision/sources.ts` names the files over 1 MB to a caller that asks; what it returns otherwise, and what the other harnesses do and print, do not change.
+
+**Twins.** With this amendment `tests/precision-h367.test.ts` has 137 constructs in two languages; on B367, 258 of the 274 cases fail the candidate expectations, and the 16 that pass are the same eight constructs as before.

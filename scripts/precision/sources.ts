@@ -29,8 +29,8 @@ export function lineageOf(path: string, framework: string, featureId: string) {
   return `spec-kit:${(kit?.[1] ?? path).toLowerCase()}`;
 }
 
-/** Committed Markdown files of a root at its pinned ref; the working tree is never read. */
-export function snapshot(root: Root) {
+/** Committed Markdown files of a root at its pinned ref; the working tree is never read. Files over 1 MB are left out and, for a caller that asks, named in `oversized` (H367). */
+export function snapshot(root: Root, oversized?: string[]) {
   // Capture stderr: git messages can contain restricted paths.
   const run = (...args: string[]) => execFileSync('git', ['-C', root.path, ...args], { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
   const sha = run('rev-parse', '--verify', '--end-of-options', `${root.ref}^{commit}`).toString().trim();
@@ -38,7 +38,7 @@ export function snapshot(root: Root) {
   const files = new Map<string, string>();
   for (const path of paths) {
     const bytes = run('cat-file', 'blob', `${sha}:${path}`);
-    if (bytes.length > 1_000_000) continue;
+    if (bytes.length > 1_000_000) { oversized?.push(path); continue; }
     files.set(path, new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes));
   }
   return { sha, files };

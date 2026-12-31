@@ -1,14 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { analyze, classifyArtifact, ENGINE_VERSION } from '../src/core.js';
 import type { Assessment, Evidence, MessageParams, Status } from '../src/core.js';
 import { render } from '../src/core/i18n.js';
 import { predictedTenths } from '../scripts/precision/h172-judge.js';
-import { annotationBody, annotationsIn, check, gate4Failures, judgeH367, readAnnotation, readKiro, readRequirements, requirementNumber, unread as unreadHeading } from '../scripts/precision/h367-judge.js';
+import { snapshot } from '../scripts/precision/sources.js';
+import { annotationBody, annotationsIn, check, gate4Failures, gate4Run, judgeH367, readAnnotation, readKiro, readRequirements, requirementNumber, unread as unreadHeading } from '../scripts/precision/h367-judge.js';
 
 // H367 (#367): in a feature under `.kiro/specs/`, C1.3 and C2.3 read the numbered acceptance criteria of `requirements.md` and the
 // `_Requirements: …_` annotations of `tasks.md` (docs/precision-h367.md). Frozen before the candidate. Every expectation is derived by hand
-// from R1–R10 and amendment A1. Every twin also pins what B367 (230667b8, engine 0.1.40) says; that pin runs with SPECTORQUE_H367_BASELINE=1 on a B367
+// from R1–R10 and amendments A1 and A2. Every twin also pins what B367 (230667b8, engine 0.1.40) says; that pin runs with SPECTORQUE_H367_BASELINE=1 on a B367
 // engine. The candidate expectations run from engine 0.1.41, or with SPECTORQUE_H367_TESTS=1.
 type Lang = 'en' | 'es';
 type Kind = 'unresolved' | 'uncited' | 'unread';
@@ -162,7 +167,7 @@ const constructs: Construct[] = [
   // Indentation drift: an item above the least indentation that reaches no earlier item's text column.
   ['drift-one-space', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, ` 2. ${words[l].c(2)}`]), cites(l, '1.1')), at(unread('Requirement 1'), met, 4)],
   ['drift-two-spaces', l => files(requirement(l, 1, [...items(l, 2), `  3. ${words[l].c(3)}`]), cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
-  ['drift-bullet', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, `  - ${words[l].note}`, `2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  ['drift-bullet', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, `  - ${words[l].note}`, `2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), supported(4)],
   ['nested-ordered', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, `   1. ${words[l].note}`, `2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), supported(4)],
   ['nested-tab', l => files(requirement(l, 1, [`1. ${words[l].c(1)}`, `\t- ${words[l].note}`, `2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), supported(4)],
   ['tab-counts-four', l => files(requirement(l, 1, [`    1. ${words[l].c(1)}`, `\t2. ${words[l].c(2)}`]), cites(l, '1.1, 1.2')), supported(4)],
@@ -197,6 +202,33 @@ const constructs: Construct[] = [
   ['repeated-part', l => basic(l, '1.9, 1.1, 1.2, 1.9'), at(unresolved('1.9'), unresolved('1.9'), 4)],
   ['five-hits', l => files(requirement(l, 1), ['1', '2', '3', '4', '5'].flatMap(n => [item(l, n), note(l, '1.1, 1.2')])), supported(4, 6, 8, 10)],
   ['definition-only-requirement', l => files([...requirement(l, 1), `### ${words[l].req} 2`, '', `- ${words[l].id}-001: ${words[l].must}`], cites(l, `1.1, 1.2, ${words[l].id}-001`)), supported(4)],
+  // ---- Amendment A2 ----
+  // A criterion that an inner heading reads leaves the criteria heading above the requirement as it is; a loose item does not.
+  ['criteria-heading-above-requirement', l => files([`## ${words[l].ac}`, '', ...requirement(l, 1)], cites(l, '1.1, 1.2')), supported(4)],
+  ['criteria-heading-above-with-loose', l => files([`## ${words[l].ac}`, '', `- ${words[l].note}`, '', ...requirement(l, 1)], cites(l, '1.1, 1.2')), l => at(unread('Requirements Document'), met, 4)],
+  // Outside the criteria headings, a number short of the text column of the item above is nested under nothing.
+  ['numbered-nested-outside', l => files([...requirement(l, 1), `#### ${words[l].note}`, '', `- ${words[l].note}`, `  1. ${words[l].c(3)}`], cites(l, '1.1, 1.2')), supported(4)],
+  ['numbered-short-of-bullet', l => files([...requirement(l, 1), `#### ${words[l].note}`, '', `- ${words[l].note}`, ` 1. ${words[l].c(3)}`], cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  ['numbered-notes', l => files([...requirement(l, 1), `#### ${words[l].note}`, '', `1. ${words[l].note}`], cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  // Forms that a wrong reading of the text would miss.
+  ['accented-singular', l => files([`### ${words[l].req} 1`, '', '#### Criterio de aceptación', '', ...items(l, 2)], cites(l, '1.1, 1.2')), supported(4)],
+  ['closing-marks', l => files([`### ${words[l].req} 1 ###`, '', `#### ${words[l].ac} ####`, '', ...items(l, 2)], cites(l, '1.1, 1.2')), supported(4)],
+  ['two-ids-only-part', l => files([...listed(l), ...requirement(l, 1)], cites(l, `${words[l].id}-001 SC-001`)), l => at(unresolved(`${words[l].id}-001 SC-001`), unresolved(`${words[l].id}-001 SC-001`), 4), at(met, signals, 4)],
+  ['external-beside', l => basic(l, `1.1, OTHER-${words[l].id}-009, 1.2`), supported(4), l => l === 'en' ? at(signals, signals, 4) : nothing],
+  ['chain-through-rule', l => files(requirement(l, 1), [item(l, '1'), '', '---', '', note(l, '1.1, 1.2')]), supported(7)],
+  ['unresolved-line-order', l => basic(l, '1.9, 1.1, 1.5, 1.2'), at(unresolved('1.9', '1.5'), unresolved('1.9', '1.5'), 4)],
+  ['unread-numeric-order', l => files([...requirement(l, 1), ...requirement(l, 10, [`- ${words[l].c(1)}`]), ...requirement(l, 2, [`- ${words[l].c(1)}`])], cites(l, '1.1, 1.2')), at(unread('Requirement 2', 'Requirement 10'), met, 4)],
+  ['trailing-spaces', l => files(requirement(l, 1), [item(l, '1'), `${note(l, '1.1, 1.2')}   `]), supported(4)],
+  ['ordered-annotation', l => files(requirement(l, 1), [...cites(l, '1.1'), `  1. ${words[l].label} 1.2_`]), at(uncited('1.2'), met, 4)],
+  ['capital-file-name', l => ({ [dir + 'Requirements.md']: doc('# Requirements Document', requirement(l, 1)), [dir + 'tasks.md']: doc('# Implementation Plan', cites(l, '1.1, 1.2')) }), supported(4)],
+  ['underscore-name', l => beside(l, '### data_export'), at(unread('data_export'), met, 4)],
+  // The items of an inner criteria heading are judged there alone.
+  ['inner-sub-bullet', l => files([`## ${words[l].ac}`, '', ...requirement(l, 1, [`1. ${words[l].c(1)}`, `   - ${words[l].note}`, `2. ${words[l].c(2)}`])], cites(l, '1.1, 1.2')), supported(4)],
+  ['inner-loose-bullet', l => files([`## ${words[l].ac}`, '', ...requirement(l, 1, [...items(l, 2), `- ${words[l].note}`])], cites(l, '1.1, 1.2')), at(unread('Requirement 1'), met, 4)],
+  ['inner-orphan-loose', l => files([`## ${words[l].ac}`, '', `### ${words[l].ac}`, '', `- ${words[l].note}`, '', ...requirement(l, 1)], cites(l, '1.1, 1.2')), l => at(unread(words[l].ac), met, 4)],
+  ['below-inner-notes', l => files([`## ${words[l].ac}`, '', ...requirement(l, 1, [...items(l, 2), `##### ${words[l].note}`, `- ${words[l].note}`])], cites(l, '1.1, 1.2')), at(unread('Requirement 1', 'Requirements Document'), met, 4)],
+  ['inner-requirement-sub-bullet', l => files([`## ${words[l].req} 1`, '', `### ${words[l].ac}`, '', ...items(l, 2), '', `#### ${words[l].req} 2`, '', `##### ${words[l].ac}`, '', `1. ${words[l].c(1)}`, `   - ${words[l].note}`], cites(l, '1.1, 1.2, 2.1')), supported(4)],
+  ['below-notes-two-orphans', l => files([`## ${words[l].ac}`, '', `### ${words[l].ac}`, '', `#### ${words[l].note}`, '', `- ${words[l].note}`, '', ...requirement(l, 1)], cites(l, '1.1, 1.2')), l => at(unread('Requirements Document', words[l].ac), met, 4)],
   // Controls: the same on B367 and on the candidate.
   ['numbers-in-prose', l => files(requirement(l, 1), [`- [ ] 1.1 ${words[l].task} v1.2 (1.1)`, `  - ${words[l].note}: 1.2`]), nothing],
   ['fenced-annotation', l => files(requirement(l, 1), [item(l, '1'), '```', note(l, '1.1, 1.2'), '```']), nothing],
@@ -323,6 +355,33 @@ test('the judge reads criteria headings outside a requirement and numbered lists
   const read = readRequirements(['## Acceptance Criteria', '- loose', '# Spec', '### 2. Export', '1. a', '#### Acceptance Criteria', '1. b', '##### Deeper', '- c'].join('\n'));
   assert.deepEqual(read.orphans.map(o => [o.name, o.bad]), [['Acceptance Criteria', true], ['2. Export', true]]);
   assert.deepEqual(read.lists, ['numbered heading']);
+});
+
+test('gate 4 counts only selected repositories, and skips what is over 1 MB', () => {
+  const root = (id: string) => ({ id, repository: `github.com/o/${id}` });
+  const run = gate4Run({ selected: ['github.com/o/a', 'github.com/o/b', 'github.com/o/c'], roots: [root('a'), root('b'), root('x')], unreadable: ['b'],
+    overLimit: ['a#.kiro/specs/f', 'a#specs/g'], oversized: ['a#.Kiro/specs/h/Tasks.md', 'a#x/.kiro/specs/h/requirements.md', 'a#.kiro/specs/h/design.md',
+      'a#.kiro/specs/h/sub/tasks.md', 'a#.kiro/specs/archive/tasks.md', 'x#docs/big.md'] });
+  assert.deepEqual(run, { repositoriesRead: 1, absent: ['github.com/o/b', 'github.com/o/c'],
+    kiroSkipped: ['a#.kiro/specs/f', 'a#.Kiro/specs/h/Tasks.md', 'a#x/.kiro/specs/h/requirements.md'],
+    otherOversized: ['a#.kiro/specs/h/design.md', 'a#.kiro/specs/h/sub/tasks.md', 'a#.kiro/specs/archive/tasks.md'] });
+});
+
+test('snapshot names the files over 1 MB when asked, and leaves them out either way', () => {
+  const path = mkdtempSync(join(tmpdir(), 'h367-snapshot-'));
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-C', path, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { stdio: 'ignore' });
+    git('init', '-q');
+    mkdirSync(join(path, '.kiro/specs/f'), { recursive: true });
+    writeFileSync(join(path, '.kiro/specs/f/tasks.md'), 'x'.repeat(1_000_001));
+    writeFileSync(join(path, 'a.md'), 'a');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'files');
+    const root = { id: 'r', repository: 'r', path, ref: 'HEAD', restricted: false }, oversized: string[] = [];
+    assert.deepEqual([...snapshot(root, oversized).files.keys()], ['a.md']);
+    assert.deepEqual(oversized, ['.kiro/specs/f/tasks.md']);
+    assert.deepEqual([...snapshot(root).files.keys()], ['a.md']);
+  } finally { rmSync(path, { recursive: true, force: true }); }
 });
 
 test('gate 4 holds only with every minimum', () => {

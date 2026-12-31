@@ -3,7 +3,7 @@
  * criteria of `requirements.md` and the `_Requirements: …_` annotations of `tasks.md` are read by C1.3 and C2.3; nothing else moves.
  *
  * The judge has its own reading of R1 to R5, scanned by hand, and predicts status, reason code, params, English text and evidence of both
- * practices (R6 to R9), with amendment A1. From the baseline engine it takes the definitions (`definitionsIn`), the references and their resolution
+ * practices (R6 to R9), with amendments A1 and A2. From the baseline engine it takes the definitions (`definitionsIn`), the references and their resolution
  * (`traceability`) and `lineScope`; unrecognized IDs and uncited success criteria come from the H429 judge's reader and the H217a task
  * items from its judge. The same prediction without the Kiro reading must reproduce what the baseline says (J0).
  *
@@ -120,22 +120,23 @@ export function readRequirements(content: string, defined: ReadonlySet<number> =
   /** The text of the nearest heading when it is neither a requirement nor a criteria heading, and whether its list was counted. */
   let other: { text: string | undefined } | undefined = { text: undefined };
   let counted = false;
+  /** The least text column of the earlier items under this heading: an item that reaches it is nested (A2). */
+  let textColumn = Infinity;
+  /** The nearest heading is a criteria heading that no requirement heading holds. */
+  let ownOrphan = false;
   const flush = () => {
     if (!current) return;
     const { owner, items } = current;
     const least = Math.min(...items.map(i => i.item.indent));
-    const outer = headings.slice(0, -1);
     let column = Infinity;
     for (const { line, item } of items) {
       const criterion = item.ordered && item.indent === least && item.rest.trim() !== '';
       if (criterion) { criteria.push({ line, id: `${owner.n}.${plain(item.number)}` }); owner.criteria++; }
-      // A1: an item above the least indentation that reaches no earlier item's text column is no sub-item.
-      if (item.indent > least && item.indent < column) owner.bad = true;
+      // A1, A2: an ordered item above the least indentation that reaches no earlier item's text column is no sub-item.
+      if (item.ordered && item.indent > least && item.indent < column) owner.bad = true;
       column = Math.min(column, item.column);
-      if (criterion || defined.has(line)) continue;
-      if (item.indent === least) owner.bad = true;
-      // Below a deeper heading of an outer criteria heading, at any indentation.
-      for (const h of outer) h.requirement.bad = true;
+      // A2: the items of a criteria heading are judged there alone; no outer requirement or criteria heading is unread by them.
+      if (!criterion && !defined.has(line) && item.indent === least) owner.bad = true;
     }
     current = undefined;
   };
@@ -151,6 +152,8 @@ export function readRequirements(content: string, defined: ReadonlySet<number> =
       const n = requirementNumber(line.heading);
       other = undefined;
       counted = false;
+      textColumn = Infinity;
+      ownOrphan = false;
       if (n !== undefined) {
         const requirement = { n, criteria: 0, definitions: 0, bad: false };
         requirements.push(requirement);
@@ -164,16 +167,20 @@ export function readRequirements(content: string, defined: ReadonlySet<number> =
         const orphan = { name: above.at(-1)?.text ?? line.heading, line: number, bad: false };
         orphans.push(orphan);
         outside.push({ level: line.level, orphan });
+        ownOrphan = true;
       }
       above.push({ level: line.level, text: line.heading });
     } else if (line.item) {
+      const nested = line.item.indent >= textColumn;
+      textColumn = Math.min(textColumn, line.item.column);
       if (current) current.items.push({ line: number, item: line.item });
       else if (!defined.has(number)) {
         for (const h of headings) h.requirement.bad = true;
-        // A1: a numbered item of a requirement's section, outside every criteria heading.
-        if (line.item.ordered && !headings.length && !outside.length && open.length) open.at(-1)!.requirement.bad = true;
+        // A1, A2: a numbered item of a requirement's section, outside every criteria heading and nested under no item.
+        if (line.item.ordered && !nested && !headings.length && !outside.length && open.length) open.at(-1)!.requirement.bad = true;
+        // A2: among its own lines an item is this heading's alone; below a deeper heading of another kind, every one above it.
+        for (const o of ownOrphan ? outside.slice(-1) : outside) o.orphan.bad = true;
       }
-      if (!defined.has(number)) for (const o of outside) o.orphan.bad = true;
       if (line.item.ordered && other && !counted) { lists.push(formOf(other.text)); counted = true; }
     }
     if (defined.has(number) && open.length) open.at(-1)!.requirement.definitions++;
@@ -572,6 +579,16 @@ export const power = {
   numberedListsUnderOtherHeadings: {} as Record<string, number>,
   gate4: { featuresWithCriterionAndAnnotation: 0, featuresWithResolvedNativeCitation: 0 },
 };
+/** A document that R1 reads: an active `requirements.md` or `tasks.md` directly in a Kiro feature folder. */
+const readByR1 = (path: string) => /(?:^|\/)\.kiro\/specs\/[^/]+\/(requirements|tasks)\.md$/i.test(path) && !/(?:^|\/)(archive|archives|archived)\//i.test(path);
+/** What gate 4 (A2) reads from a run over the fresh set: only its selected repositories count, and a document of R1 over 1 MB skips its feature. */
+export function gate4Run(run: { selected: readonly string[]; roots: readonly { id: string; repository: string }[]; unreadable: readonly string[]; overLimit: readonly string[]; oversized: readonly string[] }) {
+  const read = new Set(run.roots.filter(r => run.selected.includes(r.repository) && !run.unreadable.includes(r.id)).map(r => r.repository));
+  const kiro = (scope: string) => /\.kiro\/specs\//i.test(scope), path = (entry: string) => entry.slice(entry.indexOf('#') + 1);
+  return { repositoriesRead: read.size, absent: run.selected.filter(r => !read.has(r)),
+    kiroSkipped: [...run.overLimit.filter(kiro), ...run.oversized.filter(x => readByR1(path(x)))],
+    otherOversized: run.oversized.filter(x => kiro(x) && !readByR1(path(x))) };
+}
 /** Gate 4 (A1): what the fresh set must reach, beside 0 violations; the minimums it misses. */
 export function gate4Failures(run: { repositoriesRead: number; features: number; resolved: number; kiroSkipped: string[] }): string[] {
   return [
@@ -660,19 +677,19 @@ export const check: Check = {
 if (isMain(import.meta.url)) {
   const { values } = parseArgs({ strict: false, options: { roots: { type: 'string' } } });
   // The run is gate 4's when its roots are the fresh set's.
-  let fresh = false;
+  let fresh = false, roots: { id: string; repository: string }[] = [], selected: string[] = [];
   if (typeof values.roots === 'string') {
-    const roots = JSON.parse(readFileSync(values.roots, 'utf8')) as { id: string; repository: string }[];
-    for (const root of roots) rootIds.add(root.id);
+    roots = JSON.parse(readFileSync(values.roots, 'utf8')) as typeof roots;
     const sources = join(repository, 'fixtures/precision/h367-sources.json');
-    const selected = new Set(existsSync(sources) ? (JSON.parse(readFileSync(sources, 'utf8')) as { sources: { repository: string }[] }).sources.map(x => x.repository) : []);
-    fresh = values.roots.endsWith('h367-roots.json') || roots.some(r => selected.has(r.repository));
+    selected = existsSync(sources) ? [...new Set((JSON.parse(readFileSync(sources, 'utf8')) as { sources: { repository: string }[] }).sources.map(x => x.repository))] : [];
+    fresh = values.roots.endsWith('h367-roots.json') || roots.some(r => selected.includes(r.repository));
+    for (const root of roots) if (!fresh || selected.includes(root.repository)) rootIds.add(root.id);
   }
   const report = await runCheck(check, 'Use: h367-judge.ts --baseline <ref> [--candidate <ref>] [--roots <roots.json>] [--out <file>]');
   console.log(JSON.stringify({ kind: 'h367-power', ...power }, null, 2));
   if (fresh) {
-    const counts = { repositoriesRead: report.roots.read, features: power.gate4.featuresWithCriterionAndAnnotation, resolved: power.gate4.featuresWithResolvedNativeCitation,
-      kiroSkipped: report.overLimit.filter(scope => /\.kiro\/specs\//i.test(scope)) };
+    const counts = { ...gate4Run({ selected, roots, unreadable: report.roots.unreadable.map(r => r.id), overLimit: report.overLimit, oversized: report.oversized }),
+      features: power.gate4.featuresWithCriterionAndAnnotation, resolved: power.gate4.featuresWithResolvedNativeCitation };
     const failures = gate4Failures(counts);
     console.log(JSON.stringify({ kind: 'h367-gate4', ...counts, failures }, null, 2));
     if (failures.length) process.exitCode = 1;
