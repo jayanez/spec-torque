@@ -12,7 +12,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -24,7 +24,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Task/fields/System.Description?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Task/fields?api-version=7.1",
     "method": "GET",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -34,7 +34,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Product%20Backlog%20Item/fields/System.Description?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Product%20Backlog%20Item/fields?api-version=7.1",
     "method": "GET",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -44,17 +44,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Product%20Backlog%20Item/fields/Microsoft.VSTS.Common.AcceptanceCriteria?api-version=7.1",
-    "method": "GET",
-    "headers": {
-     "Authorization": "Basic Om1vY2s=",
-     "Accept": "application/json"
-    },
-    "redirect": "manual",
-    "timeout": 15000
-   },
-   {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -79,7 +69,7 @@
    "capturedAt": "2026-12-30T10:00:00.000Z",
    "revision": {
     "kind": "sha256",
-    "value": "2ce481ae3959e016d98cdaf0cadb7983a2799b2adb3a0145f10d52d6bf21d469"
+    "value": "ba40ec7381446bedc5206afe40da82516322b7c98cdb19dc21d8dd395b3686c9"
    },
    "scope": "Lab\\Booking",
    "coverage": "partial",
@@ -219,7 +209,7 @@
      "id": "3",
      "key": "3",
      "kind": "requirement",
-     "coverage": "partial",
+     "coverage": "observed",
      "fields": [
       {
        "id": "title",
@@ -253,7 +243,7 @@
       },
       {
        "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
-       "coverage": "unknown"
+       "coverage": "not-applicable"
       }
      ],
      "dependencies": [],
@@ -2002,14 +1992,14 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/My%20Lab/_apis/wit/wiql?$top=201&api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/My%20Lab/_apis/wit/wiql?$top=401&api-version=7.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic mock",
      "Accept": "application/json",
      "Content-Type": "application/json"
     },
-    "body": "{\"query\":\"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] = 'Lab\\\\O''Hara' AND [System.WorkItemType] IN ('User Story', 'Product Backlog Item', 'Requirement', 'Task') ORDER BY [System.Id]\"}",
+    "body": "{\"query\":\"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] = 'Lab\\\\O''Hara' ORDER BY [System.Id]\"}",
     "redirect": "manual",
     "timeout": 15000
    },
@@ -2061,7 +2051,8 @@
       "detail": "#4 · Task · New"
      }
     ],
-    "limited": false
+    "limited": false,
+    "unread": []
    }
   ]
  },
@@ -2233,7 +2224,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -2275,7 +2266,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -2307,7 +2298,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -2351,7 +2342,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -2395,7 +2386,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic Om1vY2s=",
@@ -2427,7 +2418,7 @@
     "timeout": 15000
    },
    {
-    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.1",
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
      "Authorization": "Basic Om1vY2s=",

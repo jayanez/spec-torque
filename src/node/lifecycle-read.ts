@@ -6,7 +6,8 @@ import {
 } from '../core/lifecycle-provider.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import {
-  azureBase, azureCredentials, azureIdentity, azureItemId, azureOrigin, azureUpdates, azureWritable, readAzure, type AzureReadRequest,
+  azureBase, azureCredentials, azureIdentity, azureItemId, azureOrigin, azureUpdates, azureWritable, readAzure, refuseUnprovenCriteria,
+  type AzureReadRequest,
 } from './lifecycle-azure.js';
 import {
   jiraCredentials, jiraCriteriaField, jiraIdentity, jiraItemId, jiraOrigin, jiraUpdates, jiraWritable, readJira, type JiraReadRequest,
@@ -30,7 +31,8 @@ export async function readLifecycleProvider(request: LifecycleReadRequest,
 }
 
 async function captureProvider(request: LifecycleReadRequest, env: NodeJS.ProcessEnv,
-  fetcher: typeof fetch, expectedAzureActor?: string, onLimit?: (limit: CaptureLimit) => void) {
+  fetcher: typeof fetch, expectedAzureActor?: string, onLimit?: (limit: CaptureLimit) => void,
+  onUnprovenCriteria?: (itemId: string) => void) {
   if (!webLabel.safeParse(request.tenant).success || !readableProject(request.project) ||
       !request.ids.length || request.ids.length > LIFECYCLE_ITEM_LIMIT || new Set(request.ids).size !== request.ids.length ||
       !request.ids.every(request.provider === 'azure-devops' ? azureItemId : jiraItemId)) {
@@ -40,7 +42,8 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
     throw new Error('Select a Jira custom field ID.');
   }
   const get = transport(credentials(request, env), paced(fetcher));
-  const { projectId, items, leftOut } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor) : await readJira(request, get);
+  const { projectId, items, leftOut } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor, onUnprovenCriteria)
+    : await readJira(request, get);
   const origin = request.provider === 'azure-devops' ? azureOrigin(request.tenant) : jiraOrigin(request.tenant);
   const all = [...items.values()];
   const snapshot = (entries: LifecycleItemV1[]): SourceSnapshotV1 => {
@@ -91,7 +94,11 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
 
   async function observe(operation: ProviderFieldUpdate, expectedAzureActor?: string) {
     if (!selectedIds.has(operation.target.itemId)) return undefined;
-    const capture = await captureProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher, expectedAzureActor);
+    const unproven = new Set<string>();
+    const capture = await captureProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher, expectedAzureActor, undefined,
+      id => unproven.add(id));
+    // A reread that verifies a write names its editor. Before a write, the format of the field must be proven.
+    if (expectedAzureActor === undefined) refuseUnprovenCriteria(operation.target.fieldId, unproven, operation.target.itemId);
     if (capture.source.projectId !== projectId || capture.scope !== snapshot.scope) return undefined;
     const field = capture.items.find(item => item.id === operation.target.itemId)?.fields
       .find(entry => entry.id === operation.target.fieldId);

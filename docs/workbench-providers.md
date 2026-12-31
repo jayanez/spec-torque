@@ -24,7 +24,9 @@ does not accept them. What was checked with real accounts is in
    preselects one named for acceptance criteria.
 4. **Select items.** Azure lists the items of that area path of type
    `User Story`, `Product Backlog Item`, `Requirement` or `Task`. It does not
-   list the `Issue` items of the Basic process. Items in an area below the
+   list the `Issue` items of the Basic process. For an area of up to 400 items
+   the answer also counts the types that were left out, by name; the Workbench
+   does not show that count yet. Items in an area below the
    chosen one are not included: choose that area to read them. Jira
    lists the first 200 issues of the project; only subtasks and issues of type
    `Story` or `Task`, or their Spanish names `Historia`, `Historia de usuario`
@@ -63,6 +65,8 @@ of a feature when a capture is assessed, which no command or screen does yet; a 
 can be. The dependencies of an issue are not read: an issue
 blocked by others, open or closed, is marked partial. For Azure and Jira, a capture
 holds the title, state and description of each item, and the acceptance criteria of each story.
+Azure marks which of those texts are Markdown; acceptance criteria written in Markdown are not
+updated directly. Test Plans content is not read.
 Each item also records its type,
 parent and links where the provider sends them, and the capture names what it did not
 capture: see [what a live capture records](lifecycle-provider-feasibility.md#what-a-live-capture-records).

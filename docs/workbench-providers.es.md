@@ -25,7 +25,9 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    de párrafo y preselecciona el que se llame como los criterios de aceptación.
 4. **Seleccionar elementos.** Azure lista los elementos de esa ruta de área de
    tipo `User Story`, `Product Backlog Item`, `Requirement` o `Task`. No lista
-   los elementos `Issue` del proceso Basic. Los elementos de un área inferior a
+   los elementos `Issue` del proceso Basic. En un área de hasta 400 elementos,
+   la respuesta cuenta además, por nombre, los tipos que quedaron fuera; el
+   Workbench todavía no muestra ese recuento. Los elementos de un área inferior a
    la elegida no se incluyen: elige esa área para leerlos. Jira lista las 200 primeras
    incidencias del proyecto; solo se pueden elegir las subtareas y las de tipo
    `Story` o `Task`, o `Historia`, `Historia de usuario` y `Tarea` en español.
@@ -65,7 +67,9 @@ una tarjeta archivada no formarán parte de una feature al evaluar una captura, 
 todavía no hace ningún comando ni pantalla; un borrador sí puede. Las dependencias de
 una issue no se leen: si otras la bloquean, abiertas o cerradas, queda como parcial. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
-criterios de aceptación de cada historia. Cada elemento registra además su tipo, su
+criterios de aceptación de cada historia.
+Azure marca cuáles de esos textos son Markdown; los criterios de aceptación escritos en Markdown
+no se actualizan directamente. El contenido de Test Plans no se lee. Cada elemento registra además su tipo, su
 padre y sus enlaces cuando el proveedor los envía, y la captura nombra lo que no
 recogió: consulta [qué registra una captura en vivo](lifecycle-provider-feasibility.md#what-a-live-capture-records) (en inglés).
 No se leen otros campos de texto, como los que

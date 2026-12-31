@@ -4,12 +4,18 @@ import type { LifecycleItemV1 } from '../core/lifecycle.js';
 import {
   DESCRIPTION, field, fieldsObject, itemCoverage, itemType, LifecycleWaitError, label, linkList, list, listLimit, numericId, projectGuid,
   readableProject,
-  type Account, type CommonRead, type Discovery, type DiscoveryOption, type LeftOut, type LifecycleLink, type ProviderFieldUpdate,
+  type Account, type CapturedField, type CommonRead, type Discovery, type DiscoveryOption, type LeftOut, type LifecycleLink, type ProviderFieldUpdate,
   type ProviderRequest, type ProviderUpdates, type UpdateSession,
 } from '../core/lifecycle-provider.js';
 
 const azureCriteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
 const azureDescription = 'System.Description';
+/** The only read that asks for a preview version: 7.2 documents which fields are Markdown. Every other request is 7.1. */
+const batchPreview = '7.2-preview.1';
+/** How the transport reports the only answer that is taken as a refusal of the version. */
+const refusedRequest = 'Lifecycle provider returned HTTP 400.';
+/** The types that the item list offers. */
+const azureListed = ['User Story', 'Product Backlog Item', 'Requirement', 'Task'];
 /** The link types that have a kind of their own. A predecessor is recorded in `dependencies` and the parent in `parent`. */
 const azureLinks = new Map<string, LifecycleLink['kind']>([
   ['System.LinkTypes.Hierarchy-Forward', 'child'], ['System.LinkTypes.Dependency-Forward', 'blocks'],
@@ -51,14 +57,18 @@ function azureRelations(relations: Array<{ rel: string; url: string; attributes?
   return { dependencies: [...dependencies], dependenciesKnown, parent, links: links.result(true) };
 }
 
+const notApplicable = Symbol('not-applicable');
+/** The fields of one work item type. An answer without any is not a definition. */
+const azureTypeFields = z.object({ value: z.array(z.object({ referenceName: z.string() })).min(1) });
+
 /** A batch holds `null`, or nothing, for an item that it omits. */
 const azureBatch = z.object({
   value: z.array(z.object({
     id: z.number().int().positive(),
     rev: z.number().int().positive(),
     fields: fieldsObject,
-    /** The multi-line fields that a person wrote in Markdown. Azure documents it for writes, and not in this answer: without it,
-     *  or with a value that is not known, a text is recorded as HTML, the default. To be confirmed with a real account. */
+    /** The format of the multi-line fields, which 7.2-preview.1 documents: a field without the Markdown mark is HTML.
+     *  7.1 does not document it, so there a field without a mark has an HTML format that nothing proves. */
     multilineFieldsFormat: fieldsObject.nullish().catch(undefined),
     relations: z.array(z.object({ rel: z.string(), url: z.string(),
       attributes: z.object({ name: z.string().optional().catch(undefined) }).optional().catch(undefined) })).optional(),
@@ -79,7 +89,8 @@ export const azureItemId = (id: string) => numericId.safeParse(id).success && Nu
 export const azureOrigin = (tenant: string) => 'https://' + tenant + '.visualstudio.com';
 export const azureBase = (tenant: string) => 'https://dev.azure.com/' + tenant;
 
-export async function readAzure(request: AzureReadRequest, get: ProviderRequest, expectedActor?: string) {
+export async function readAzure(request: AzureReadRequest, get: ProviderRequest, expectedActor?: string,
+  onUnprovenCriteria?: (itemId: string) => void) {
   const org = azureBase(request.tenant);
   const project = z.object({ id: projectGuid, name: z.string() }).safeParse(
     await get(org + '/_apis/projects/' + encodeURIComponent(request.project) + '?api-version=7.1'));
@@ -90,27 +101,41 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
   const items = new Map<string, LifecycleItemV1>();
   const leftOut: LeftOut[] = [];
   // Azure leaves an empty field out of the item, so an absent one is empty only where its type has the field.
-  const typeFields = new Map<string, boolean>();
-  /** What an item holds in a field: null when it is empty, and undefined when that is not known. A type that could not be asked
-   *  about, for any reason, leaves the field unknown for the rest of the read: it is one optional question, so it never stops the read. */
+  const typeFields = new Map<string, Set<string> | undefined>();
+  /** What an item holds in a field: null when it is empty, `notApplicable` when the definition of its type was read and
+   *  lacks the field, and undefined when that is not known. A definition that could not be read, for any reason, leaves
+   *  the fields of its type unknown for the rest of the read: it is one optional question, so it never stops the read. */
   const valueOf = async (fields: Record<string, unknown>, name: string) => {
     if (fields[name] !== undefined) return fields[name];
-    const path = encodeURIComponent(String(fields['System.WorkItemType'])) + '/fields/' + name;
-    let known = typeFields.get(path);
-    if (known === undefined) {
-      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + path + '?api-version=7.1').catch(error => {
-        if (error instanceof LifecycleWaitError) throw error;
-        return undefined;
-      });
-      known = z.object({ referenceName: z.literal(name) }).safeParse(defined).success;
-      typeFields.set(path, known);
+    const type = encodeURIComponent(String(fields['System.WorkItemType']));
+    if (!typeFields.has(type)) {
+      const defined = await get(org + '/' + project.data.id + '/_apis/wit/workitemtypes/' + type + '/fields?api-version=7.1')
+        .catch(error => {
+          if (error instanceof LifecycleWaitError) throw error;
+          return undefined;
+        });
+      const parsed = azureTypeFields.safeParse(defined);
+      typeFields.set(type, parsed.success ? new Set(parsed.data.value.map(entry => entry.referenceName)) : undefined);
     }
-    return known ? null : undefined;
+    const defined = typeFields.get(type);
+    return defined && (defined.has(name) ? null : notApplicable);
+  };
+  const recorded = (name: string, value: unknown, revision: string, format: 'html' | 'markdown'): CapturedField =>
+    value === notApplicable ? { id: name, coverage: 'not-applicable' } : field(name, value, revision, format);
+  // The preview version is asked for until Azure refuses it, and then the rest of this read uses 7.1.
+  let version: typeof batchPreview | '7.1' = batchPreview;
+  const readBatch = async (body: object): Promise<unknown> => {
+    const ask = () => get(org + '/' + project.data.id + '/_apis/wit/workitemsbatch?api-version=' + version, body);
+    try { return await ask(); }
+    catch (error) {
+      if (version === '7.1' || !(error instanceof Error && error.message === refusedRequest)) throw error;
+      version = '7.1';
+      return ask();
+    }
   };
   for (let offset = 0; offset < request.ids.length; offset += 200) {
     const ids = request.ids.slice(offset, offset + 200);
-    const result = azureBatch.safeParse(await get(org + '/' + project.data.id + '/_apis/wit/workitemsbatch?api-version=7.1',
-      { ids: ids.map(Number), $expand: 'Relations', errorPolicy: 'Omit' }));
+    const result = azureBatch.safeParse(await readBatch({ ids: ids.map(Number), $expand: 'Relations', errorPolicy: 'Omit' }));
     if (!result.success) throw new Error('Could not read the selected Azure work items.');
     const received = new Set<string>();
     for (const row of result.data.value) {
@@ -138,11 +163,23 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
         field('title', row.fields['System.Title'], revision, 'text'),
         field('state', row.fields['System.State'], revision, 'text'),
       ];
-      const markdown = String(row.multilineFieldsFormat?.[azureDescription]).toLowerCase() === 'markdown';
-      fields.push(field(DESCRIPTION, await valueOf(row.fields, azureDescription), revision, markdown ? 'markdown' : 'html'));
-      if (kind === 'requirement') fields.push(field(azureCriteria, await valueOf(row.fields, azureCriteria), revision, 'html'));
+      // `multilineFieldsFormat` names the fields by their reference name; the description is recorded as `body`.
+      let unproven = false;
+      const rich = async (name: string, id: string) => {
+        const mark = String(row.multilineFieldsFormat?.[name]).toLowerCase();
+        const entry = recorded(id, await valueOf(row.fields, name), revision, mark === 'markdown' ? 'markdown' : 'html');
+        if (version === '7.1' && entry.coverage === 'observed' && mark !== 'markdown' && mark !== 'html') {
+          unproven = true;
+          if (name === azureCriteria) onUnprovenCriteria?.(String(row.id));
+        }
+        return entry;
+      };
+      fields.push(await rich(azureDescription, DESCRIPTION));
+      if (kind === 'requirement') fields.push(await rich(azureCriteria, azureCriteria));
       const { dependencies, dependenciesKnown, parent, links } = azureRelations(row.relations ?? []);
-      items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, dependenciesKnown && parent.coverage !== 'unknown'),
+      // A text whose format is not proven is kept, and its item is not read in whole.
+      const coverage = unproven ? 'partial' as const : itemCoverage(fields, dependenciesKnown && parent.coverage !== 'unknown');
+      items.set(id, { id, key: id, kind, fields, coverage,
         dependencies, type: { name: String(type) }, parent, links, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
     }
     // Not returned: deleted or not visible to this account, and Azure does not say which.
@@ -201,28 +238,57 @@ export async function azureAreas(get: ProviderRequest, tenant: string, project: 
 export async function azureItems(get: ProviderRequest, tenant: string, project: string, area: string): Promise<Discovery> {
   const base = azureBase(tenant) + '/' + encodeURIComponent(project) + '/_apis/wit/';
   // The area is a WIQL string literal: a quote is doubled, and the query only reads what the credential can see.
-  const found = z.object({ workItems: z.array(z.object({ id: z.number().int().positive() })).max(20_000) }).parse(
-    await get(base + 'wiql?$top=' + (listLimit + 1) + '&api-version=7.1', { query:
+  const query = async (top: number, filter: string) => z.object({ workItems: z.array(z.object({ id: z.number().int().positive() })).max(20_000) })
+    .parse(await get(base + 'wiql?$top=' + top + '&api-version=7.1', { query:
       "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] = '" +
-      area.replaceAll("'", "''") + "' AND [System.WorkItemType] IN ('User Story', 'Product Backlog Item', 'Requirement', 'Task')" +
-      ' ORDER BY [System.Id]' }));
-  const ids = found.workItems.slice(0, listLimit).map(item => item.id);
-  if (!ids.length) return list([]);
-  const rows = z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) }).nullable()).max(listLimit) })
+      area.replaceAll("'", "''") + "'" + filter + ' ORDER BY [System.Id]' })).workItems.map(item => item.id);
+  const batch = async (ids: number[]) => z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) }).nullable()).max(listLimit) })
     .parse(await get(base + 'workitemsbatch?api-version=7.1',
-      { ids, fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' }));
+      { ids, fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' }))
+    .value.filter(row => row !== null).filter(row => ids.includes(row.id));
+  // The first query is not filtered by type. Up to two batches, the types of the whole area are read and the ones that
+  // are not offered are counted. A larger area is listed by the filter instead, and what it left out stays unknown.
+  // Either way there is at most one request more than a filtered list takes.
+  const whole = 2 * listLimit;
+  let ids = await query(whole + 1, '');
+  const counted = ids.length <= whole;
+  if (!counted) ids = await query(listLimit + 1, " AND [System.WorkItemType] IN ('" + azureListed.join("', '") + "')");
+  const rows: Awaited<ReturnType<typeof batch>> = [];
+  const asked = counted ? ids : ids.slice(0, listLimit);
+  for (let offset = 0; offset < asked.length; offset += listLimit) rows.push(...await batch(asked.slice(offset, offset + listLimit)));
   const text = (value: unknown) => typeof value === 'string' ? value : '';
+  // Azure returns the type of every row. One without it is offered, and the read names it if it is not captured.
+  const unread = new Map<string, number>();
+  const offered = rows.filter(row => {
+    const type = text(row.fields['System.WorkItemType']);
+    if (!type || azureListed.includes(type)) return true;
+    unread.set(type, (unread.get(type) ?? 0) + 1);
+    return false;
+  });
   // An item the provider leaves out of the batch is not offered, and the list says it is incomplete.
-  const readable = rows.value.filter(row => row !== null).filter(row => ids.includes(row.id));
-  return list(readable.map(row => ({
+  const listed = list(offered.map(row => ({
     id: String(row.id), name: text(row.fields['System.Title']) || String(row.id),
     detail: ['#' + row.id, text(row.fields['System.WorkItemType']), text(row.fields['System.State'])].filter(Boolean).join(' · '),
-  })), found.workItems.length > listLimit || readable.length < ids.length);
+  })), (!counted && ids.length > listLimit) || rows.length < asked.length);
+  return counted ? { ...listed, unread: [...unread].map(([type, count]) => ({ type, count })) } : listed;
 }
 
-/** Only the criteria of a work item are written, in HTML. */
-export const azureWritable = (operation: ProviderFieldUpdate) =>
-  operation.target.fieldId === azureCriteria && operation.before.format === 'html' && operation.after.format === 'html';
+const unprovenCriteria = 'Azure did not prove the format of these acceptance criteria: their read fell back to 7.1. ' +
+  'They are not updated directly. Edit them in Azure Boards.';
+export const azureMarkdownCriteria = 'These acceptance criteria are written in Markdown, and they are not updated directly. ' +
+  'Edit them in Azure Boards.';
+
+/** Only the criteria of a work item are written, in HTML. Markdown criteria are refused by name. */
+export function azureWritable(operation: ProviderFieldUpdate) {
+  if (operation.target.fieldId !== azureCriteria) return false;
+  if (operation.before.format === 'markdown' || operation.after.format === 'markdown') throw new Error(azureMarkdownCriteria);
+  return operation.before.format === 'html' && operation.after.format === 'html';
+}
+
+/** Why a change to an item with unproven criteria is refused. */
+export function refuseUnprovenCriteria(fieldId: string, unproven: ReadonlySet<string>, itemId: string) {
+  if (fieldId === azureCriteria && unproven.has(itemId)) throw new Error(unprovenCriteria);
+}
 
 /** A patch that the revision guards. Azure validates it first without saving it. */
 export function azureUpdates({ get, base, projectId, accountId, identity, observe, supported }: UpdateSession): ProviderUpdates {

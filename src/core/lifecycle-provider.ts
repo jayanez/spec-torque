@@ -98,7 +98,8 @@ export const unknownLinks = (): Links => ({ coverage: 'unknown', entries: [] });
 export const unreadMilestones = (): NonNullable<SourceSnapshotV1['milestones']> => ({ coverage: 'unknown', entries: [] });
 
 export interface DiscoveryOption { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean }
-export interface Discovery { options: DiscoveryOption[]; limited: boolean }
+/** `unread`: the types that a list does not offer, with their count. Without it, they are not known. */
+export interface Discovery { options: DiscoveryOption[]; limited: boolean; unread?: { type: string; count: number }[] }
 export interface Account { id: string; name: string }
 
 export const listLimit = DISCOVERY_LIMIT;
@@ -112,7 +113,8 @@ export const clip = (value: string, max = 200) => value.length > max ? value.sli
  */
 export function presentable(listing: Discovery): Discovery {
   return { limited: listing.limited, options: listing.options.map(option => ({ ...option, name: clip(option.name),
-    ...(option.detail === undefined ? {} : { detail: clip(option.detail) }) })) };
+    ...(option.detail === undefined ? {} : { detail: clip(option.detail) }) })),
+    ...(listing.unread ? { unread: listing.unread.map(entry => ({ ...entry, type: clip(entry.type) })) } : {}) };
 }
 
 export function list(options: DiscoveryOption[], limited = false): Discovery {
