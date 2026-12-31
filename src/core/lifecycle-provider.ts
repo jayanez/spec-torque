@@ -15,6 +15,9 @@ export const readableProject = (project: string) => Boolean(project.trim()) && p
   !/[\\/%\p{Cc}\p{Cf}]/u.test(project);
 
 /** One request to a provider: a read, a read that posts its question, or a patch. Undefined when the provider answers 404. */
+/** What the error of a request refused with HTTP 400 carries besides its message: the type that the answer names, only
+ *  when it is one plain name. No other provider text is kept. */
+export interface ProviderRefusal { refusal?: { typeKey?: string } }
 export type ProviderRequest = (url: string, body?: object, patch?: boolean) => Promise<unknown>;
 
 export interface CommonRead {

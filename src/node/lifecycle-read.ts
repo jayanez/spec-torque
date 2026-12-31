@@ -1,12 +1,12 @@
 // The Azure DevOps and Jira reads and writes, without the rules of either one: each provider has them in its own module.
 import { createHash } from 'node:crypto';
-import { fittingItems, LifecycleSnapshotError, parseSourceSnapshot, snapshotJson, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { fittingItems, LifecycleSnapshotError, parseSourceSnapshot, snapshotJson, unprovenFormat, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
 import {
   groupUnread, numericId, readableProject, unreadMilestones, webLabel, type ProviderFieldUpdate, type UpdateCapability, type UpdateSession,
 } from '../core/lifecycle-provider.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import {
-  azureBase, azureCredentials, azureIdentity, azureItemId, azureOrigin, azureUpdates, azureWritable, readAzure, refuseUnprovenCriteria,
+  azureBase, azureCredentials, azureIdentity, azureItemId, azureOrigin, azureUnprovenCriteria, azureUpdates, azureWritable, readAzure,
   type AzureReadRequest,
 } from './lifecycle-azure.js';
 import {
@@ -31,8 +31,7 @@ export async function readLifecycleProvider(request: LifecycleReadRequest,
 }
 
 async function captureProvider(request: LifecycleReadRequest, env: NodeJS.ProcessEnv,
-  fetcher: typeof fetch, expectedAzureActor?: string, onLimit?: (limit: CaptureLimit) => void,
-  onUnprovenCriteria?: (itemId: string) => void) {
+  fetcher: typeof fetch, expectedAzureActor?: string, onLimit?: (limit: CaptureLimit) => void) {
   if (!webLabel.safeParse(request.tenant).success || !readableProject(request.project) ||
       !request.ids.length || request.ids.length > LIFECYCLE_ITEM_LIMIT || new Set(request.ids).size !== request.ids.length ||
       !request.ids.every(request.provider === 'azure-devops' ? azureItemId : jiraItemId)) {
@@ -42,8 +41,7 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
     throw new Error('Select a Jira custom field ID.');
   }
   const get = transport(credentials(request, env), paced(fetcher));
-  const { projectId, items, leftOut } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor, onUnprovenCriteria)
-    : await readJira(request, get);
+  const { projectId, items, leftOut } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor) : await readJira(request, get);
   const origin = request.provider === 'azure-devops' ? azureOrigin(request.tenant) : jiraOrigin(request.tenant);
   const all = [...items.values()];
   const snapshot = (entries: LifecycleItemV1[]): SourceSnapshotV1 => {
@@ -94,11 +92,12 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
 
   async function observe(operation: ProviderFieldUpdate, expectedAzureActor?: string) {
     if (!selectedIds.has(operation.target.itemId)) return undefined;
-    const unproven = new Set<string>();
-    const capture = await captureProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher, expectedAzureActor, undefined,
-      id => unproven.add(id));
+    const capture = await captureProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher, expectedAzureActor);
     // A reread that verifies a write names its editor. Before a write, the format of the field must be proven.
-    if (expectedAzureActor === undefined) refuseUnprovenCriteria(operation.target.fieldId, unproven, operation.target.itemId);
+    if (expectedAzureActor === undefined &&
+        unprovenFormat(capture.items.find(item => item.id === operation.target.itemId), operation.target.fieldId)) {
+      throw new Error(azureUnprovenCriteria);
+    }
     if (capture.source.projectId !== projectId || capture.scope !== snapshot.scope) return undefined;
     const field = capture.items.find(item => item.id === operation.target.itemId)?.fields
       .find(entry => entry.id === operation.target.fieldId);

@@ -1,5 +1,5 @@
 import { contentHash } from './artifacts.js';
-import { sourceIdentifier, type SourceSnapshotV1 } from './lifecycle.js';
+import { sourceIdentifier, unprovenFormat, type SourceSnapshotV1 } from './lifecycle.js';
 import type { SourceProfileV1 } from './lifecycle-profile.js';
 import { sealSyncPlan } from './lifecycle-sync-batch.js';
 import { reconcileSnapshots } from './lifecycle-reconciliation.js';
@@ -44,6 +44,12 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
     return item.fields.flatMap(field => ['unknown', 'forbidden', 'conflict', 'unbound'].includes(field.state)
       ? [{ itemId: item.id, fieldId: field.fieldId, reason: field.state }] : []);
   });
+  // A text whose format is not proven is not offered to either side.
+  for (const { target: { itemId, fieldId } } of operations) {
+    if ([localItems, externalItems].some(items => unprovenFormat(items.get(itemId), fieldId))) {
+      blockers.push({ itemId, fieldId, reason: 'unproven-format' });
+    }
+  }
   const allDependencies = (itemId: string) => [...new Set([
     ...(localItems.get(itemId)?.dependencies ?? []),
     ...(externalItems.get(itemId)?.dependencies ?? []),

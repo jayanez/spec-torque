@@ -8,6 +8,10 @@ import { presentable } from '../src/core/lifecycle-provider.js';
 import { azureItems } from '../src/node/lifecycle-discover.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
 import { makeRoundTrip } from '../src/node/lifecycle-round-trip.js';
+import { snapshotText, inspectSourceSnapshot } from '../src/core/lifecycle.js';
+import { inspectLifecycle, lifecycleInspectionText } from '../src/core/lifecycle-inspection.js';
+import { describeMissingAccess } from '../src/node/lifecycle-sync-confirm.js';
+import { itemReading, missingFields } from '../src/web/capture-model.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
@@ -17,7 +21,9 @@ const azure = { provider: 'azure-devops', tenant: 'sandbox', project: 'Lab', are
 const env = { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' };
 const preview = '7.2-preview.1';
 const markdownRefusal = /Markdown.*not updated/;
-const unprovenRefusal = /format.*7\.1.*not updated/;
+const unprovenRefusal = /did not prove the format.*not updated/;
+const unproven = (capture: SourceSnapshotV1, id = '4') => capture.items.find(item => item.id === id)!.fields
+  .filter(field => field.id.startsWith('format:') && field.coverage === 'unknown').map(field => field.id);
 
 const row = (id: number, fields: object = {}, more: object = {}) => ({ id, rev: 3, fields: {
   'System.TeamProject': 'Lab', 'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story', 'System.Title': 'Booking',
@@ -62,8 +68,9 @@ const evidence = (capture: SourceSnapshotV1, field: string, id = '4') => {
   assert.ok(found.coverage === 'observed', field + ' is observed');
   return found.evidence;
 };
-const refusePreview = (status: number, headers: Record<string, string> = {}) => (version: string) =>
-  version === preview ? new Response('{"typeKey":"VssVersionOutOfRangeException"}', { status, headers }) : undefined;
+const refusal = (typeKey: string, status = 400) => Response.json({ typeKey, message: 'provider text' }, { status });
+const refusePreview = (status: number) => (version: string) =>
+  version === preview ? refusal('VssVersionOutOfRangeException', status) : undefined;
 
 test('criteria are Markdown when Azure marks them, and HTML when it does not', async () => {
   const text = '- a\n- b';
@@ -270,4 +277,99 @@ test('a larger area is listed by the filter, and what it left out stays unknown'
 test('an omitted row is not offered nor counted as a type, and the list is incomplete', async () => {
   const found = await listing([[1, 'Task'], [2, 'Bug']], [2]).list;
   assert.deepEqual([found.options.map(option => option.id), found.limited, found.unread], [['1'], true, []]);
+});
+
+test('on 7.2 only no mark or html is HTML, and only markdown is Markdown; anything else is unproven and never written', async () => {
+  const proven: [unknown, string][] = [[undefined, 'html'], [null, 'html'], [{}, 'html'], [{ 'Custom.Other': 'Plaintext' }, 'html'],
+    [{ [criteria]: ' HTML ' }, 'html'], [{ [criteria]: ' MarkDown ' }, 'markdown'], [{ [criteria.toLowerCase()]: 'markdown' }, 'markdown']];
+  for (const [map, format] of proven) {
+    const capture = await read({ rows: () => [row(4, {}, { multilineFieldsFormat: map })] }).capture;
+    assert.deepEqual([evidence(capture, criteria).format, unproven(capture), capture.coverage], [format, [], 'complete'], JSON.stringify(map));
+  }
+  const doubtful: unknown[] = [[], 'markdown', 7, true, { format: 'Markdown' }, { [criteria]: 0 }, { [criteria]: null },
+    { [criteria]: 'Plaintext' }, { [criteria]: '' }, { [criteria]: { format: 'Markdown' } }, { [criteria]: ['html'] },
+    { [criteria]: 'html', [criteria.toUpperCase()]: 'markdown' }];
+  for (const map of doubtful) {
+    const name = JSON.stringify(map);
+    const { session, operation, writes } = await connect(() => [row(4, {}, { multilineFieldsFormat: map })]);
+    assert.equal(evidence(session.snapshot, criteria).format, 'html', name);
+    assert.ok(unproven(session.snapshot).includes('format:' + criteria), name);
+    assert.deepEqual([session.snapshot.items[0].coverage, session.snapshot.coverage], ['partial', 'partial'], name);
+    await assert.rejects(session.capability(operation), unprovenRefusal, name);
+    await assert.rejects(session.apply(operation), unprovenRefusal, name);
+    assert.deepEqual(writes, [], name);
+  }
+});
+
+test('a text of unproven format is named in the capture and in its text, and the Workbench reads it as before', async () => {
+  const capture = await read({ batch: refusePreview(400), rows: () => [row(4, {}, marked())] }).capture;
+  assert.deepEqual(unproven(capture), ['format:body', 'format:' + criteria]);
+  // The list of items has no fields, and the view of one item has them: both give the reason, once.
+  for (const view of [inspectSourceSnapshot(capture), inspectSourceSnapshot(capture, '4')]) {
+    assert.equal(snapshotText(view, 'en').match(/format of "body" could not be proven/g)?.length, 1);
+    assert.match(snapshotText(view, 'es'), /no se pudo probar el formato de "body"/i);
+    assert.doesNotMatch(snapshotText(view, 'en'), /format:body/);
+  }
+  const status = inspectLifecycle(capture, undefined, undefined, undefined, 'status');
+  assert.match(lifecycleInspectionText(status, 'en', capture), /"4" The format of "body" could not be proven/);
+  assert.deepEqual([missingFields(capture.items[0]), itemReading(capture.items[0])], [[], 'extra']);
+});
+
+test('on 7.1 the criteria that are marked html are written, though the description is not proven', async () => {
+  const { session, operation } = await connect(() => [row(4, {}, { multilineFieldsFormat: { [criteria]: 'html' } })], refusePreview(400));
+  assert.deepEqual(unproven(session.snapshot), ['format:body']);
+  assert.equal(session.snapshot.items[0].coverage, 'partial');
+  assert.equal(await session.capability(operation), 'direct');
+});
+
+test('only a version error, or a 400 without a readable type, falls back', async () => {
+  const versions = ['VssVersionOutOfRangeException', 'VssVersionNotSupportedException', 'VssInvalidPreviewVersionException'];
+  const fallBack: (() => Response)[] = [...versions.map(key => () => refusal(key)), () => new Response(null, { status: 400 }),
+    () => new Response('<html>', { status: 400 }), () => Response.json({}, { status: 400 }), () => Response.json(null, { status: 400 }),
+    () => refusal('not a type name'), () => Response.json({ typeKey: 'VssServiceException', padding: 'x'.repeat(70_000) }, { status: 400 })];
+  for (const [index, answer] of fallBack.entries()) {
+    const mock = read({ batch: version => version === preview ? answer() : undefined });
+    await mock.capture;
+    assert.deepEqual(mock.batches, [preview, '7.1'], 'fallback ' + index);
+  }
+  const other = read({ batch: () => refusal('WorkItemFieldInvalidException') });
+  await assert.rejects(other.capture, { message: 'Lifecycle provider returned HTTP 400.' });
+  assert.deepEqual(other.batches, [preview]);
+});
+
+test('a synchronization plan does not offer a text of unproven format, in either direction', async () => {
+  const booking = 'FR-001: The system MUST hold a booking for 30 minutes. The system MUST NOT charge an expired booking.';
+  const html = '<p>' + booking + '</p>';
+  const capture = (rows: string, batch?: Options['batch']) => read({ rows: () => [row(4, { [criteria]: rows })], batch }).capture;
+  const proven = await capture(html);
+  const { profile, desired } = await makeRoundTrip(proven, ['4']);
+  const context = { accountId: 'operator', workspace: '/lab' };
+  const base = await capture(html, refusePreview(400));
+  const changed = await capture(html.replace('30', '45'), refusePreview(400));
+  // A local file that still holds the text as the capture recorded it.
+  const local = { ...desired, items: structuredClone(base.items) };
+  // Both sides unproven, only the capture, and only the local file.
+  const provenChange = await capture(html.replace('30', '45'));
+  for (const [mine, theirs, common] of [[local, changed, base], [desired, base, proven], [local, provenChange, proven]]) {
+    const plan = await planFieldUpdates(profile, mine, theirs, common, context);
+    assert.deepEqual(plan.operations, []);
+    assert.ok(plan.blockers.some(blocker => blocker.reason === 'unproven-format' && blocker.fieldId === criteria));
+    // The command says why on the error stream, as it does for a permission that is missing.
+    assert.match(describeMissingAccess(plan.blockers, 'en'), /"4" · .*format of "Microsoft\.VSTS\.Common\.AcceptanceCriteria" could not be proven/);
+  }
+  await assert.rejects(makeRoundTrip(base, ['4']), unprovenRefusal);
+  await assert.rejects(makeRoundTrip(proven, ['4'], base), unprovenRefusal);
+});
+
+test('the types of a list are cut for display', () => {
+  const found = presentable({ options: [], limited: false, unread: [{ type: 'x'.repeat(300), count: 2 }] });
+  assert.deepEqual(found.unread, [{ type: 'x'.repeat(199) + '…', count: 2 }]);
+});
+
+test('a failure that is not a 400 surfaces as it is and is not retried', async () => {
+  for (const status of [401, 403, 429, 500, 503]) {
+    const mock = read({ batch: () => refusal('VssVersionOutOfRangeException', status) });
+    await assert.rejects(mock.capture, new RegExp('HTTP ' + status));
+    assert.ok(mock.batches.every(version => version === preview), 'status ' + status);
+  }
 });

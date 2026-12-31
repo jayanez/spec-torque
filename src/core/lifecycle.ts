@@ -166,6 +166,17 @@ export const DEPENDENCIES_FIELD = 'dependencies';
 export const dependenciesUnread = (field: LifecycleItemV1['fields'][number]) =>
   field.id === DEPENDENCIES_FIELD && (field.coverage === 'unknown' || field.coverage === 'forbidden');
 
+/** A text that was read, and whose format the provider did not prove, goes with a field `format:<its id>` recorded as
+ *  unknown, so its item is partial. The text is kept as HTML, and it is never written over nor offered as an update. */
+export const formatFieldId = (fieldId: string) => 'format:' + fieldId;
+export const formatUnproven = (field: LifecycleItemV1['fields'][number]) =>
+  field.id.startsWith(formatFieldId('')) && field.coverage === 'unknown';
+export const unprovenFormat = (item: Pick<LifecycleItemV1, 'fields'> | undefined, fieldId: string) =>
+  item?.fields.some(field => field.id === formatFieldId(fieldId) && formatUnproven(field)) ?? false;
+/** The IDs of the texts of an item whose format is not proven. */
+export const unprovenFormats = (item: Pick<LifecycleItemV1, 'fields'>) =>
+  item.fields.filter(formatUnproven).map(field => field.id.slice(formatFieldId('').length));
+
 const snapshotShape = {
   schemaVersion: z.literal('1.0'),
   origin: z.enum(['synthetic', 'export']),
@@ -291,7 +302,11 @@ export function sourceExcerpt(evidence: SourceEvidenceV1, firstLine: number, las
 export function inspectSourceSnapshot(snapshot: SourceSnapshotV1, itemId?: string) {
   const { items, ...metadata } = snapshot;
   if (itemId === undefined) {
-    return { ...metadata, items: items.map(({ id, key, kind, coverage }) => ({ id, key, kind, coverage })) };
+    // A list has no fields: the texts whose format is not proven are named with their item, so that "partial" has a reason.
+    return { ...metadata, items: items.map(({ id, key, kind, coverage, fields }) => {
+      const formats = unprovenFormats({ fields });
+      return { id, key, kind, coverage, ...(formats.length && { unprovenFormats: formats }) };
+    }) };
   }
   const selected = items.find(entry => entry.id === itemId);
   if (selected === undefined) throw new LifecycleSnapshotError('item-unknown');
@@ -334,6 +349,9 @@ function unreadText({ reason, type, count, itemIds }: NonNullable<SourceSnapshot
   return parts.join(' · ');
 }
 
+export const formatUnprovenText = (fieldId: string, language: Language) =>
+  t(language, 'lifecycle.format-unproven', { field: snapshotJson(fieldId) });
+
 export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, language: Language, imported = true): string {
   const lines = [
     t(language, 'lifecycle.snapshot', { provider: view.source.provider, project: snapshotJson(view.source.projectId), origin: snapshotJson(view.source.origin) }),
@@ -347,12 +365,16 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
   for (const entry of view.items) {
     // An item is masculine in Spanish, as in the bindings; the scope coverage keeps its own word.
     lines.push(`- ${snapshotJson(entry.id)} ${t(language, entry.coverage === 'unknown' ? 'lifecycle.binding-unknown' : coverageKeys[entry.coverage])}`);
+    for (const id of 'fields' in entry ? unprovenFormats(entry) : entry.unprovenFormats ?? []) {
+      lines.push('  - ' + formatUnprovenText(id, language));
+    }
     if (!('fields' in entry)) continue;
     const parent = parentOf(entry);
     if (parent.coverage === 'observed') lines.push(`  ${t(language, 'lifecycle.reading.partOf')} ${snapshotJson(parent.id)}`);
     for (const target of entry.dependencies) lines.push(t(language, 'lifecycle.dependency', { id: snapshotJson(target) }));
     for (const field of entry.fields) {
       if (dependenciesUnread(field)) { lines.push('  - ' + t(language, 'lifecycle.dependencies-unread')); continue; }
+      if (formatUnproven(field)) continue;
       lines.push(`  - ${snapshotJson(field.id)} ${t(language, coverageKeys[field.coverage])}`);
       if (field.coverage === 'observed') {
         const { original, firstLine, revision } = field.evidence;

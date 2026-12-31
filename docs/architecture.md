@@ -67,6 +67,8 @@ Every surface reads the same `Credit` through `presentation` (`scoreText`, `summ
 
 For provider text, `confirmLifecyclePractice` (`src/core/lifecycle-assessment.ts`) builds the same record over the projected documents and adds the provider revision of each cited line. It refuses a line that only shapes a document. The record is bound to the text, so a new provider revision with the same text keeps it current, and changed text or a field that becomes read makes it stale. Nothing stores it yet.
 
+A limit ([#279](https://github.com/jayanez/spec-torque/issues/279)): `assessLifecycle` assesses a text whose format the provider did not prove as if it were HTML, the format the capture records, and says nothing about it. The capture alone tells: such an item holds a field `format:<field ID>` with coverage `unknown` (`unprovenFormat` in `src/core/lifecycle.ts`), next to the observed field `<field ID>`.
+
 ## Change report
 
 `spectorque changes [folder] --base <rev> [--feature id | --path prefix…] [--json] [--output file]` and the read-only MCP tool `verify_changes` (`base`, optional `feature` or `paths`) return the same `ChangeReport` object: the CLI prints `JSON.stringify` of it, MCP returns it as text and as `structuredContent.result`. It has no time, absolute path or random part, so the same input gives byte-identical JSON. The report is computed text, not a judgment: nothing is stored or written, and no model is called. The exit code is 0 whenever a report is produced; there is no gating code.

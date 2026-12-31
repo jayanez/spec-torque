@@ -14,7 +14,7 @@ import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t, type MessageKey } from '../core/i18n.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import {
-  dependenciesUnread, inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parentOf, parseSourceSnapshot,
+  dependenciesUnread, formatUnproven, inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parentOf, parseSourceSnapshot,
   snapshotText, type SourceSnapshotV1,
 } from '../core/lifecycle.js';
 import type { Language } from '../core/types.js';
@@ -166,7 +166,8 @@ function ItemDetail({ language, item, items, withoutRepo, onOpen, headingRef }: 
   const parent = parentOf(item);
   // What a person wrote comes first; identifiers and other provider data follow.
   const rank = (field: Field) => field.id === 'body' || isCriteria(field.id) ? 0 : field.id === 'state' ? 1 : isTechnical(field.id) ? 3 : 2;
-  const fields = item.fields.filter(field => field.id !== 'title' && field.id !== 'parent-project-item' && !dependenciesUnread(field)).sort((a, b) => rank(a) - rank(b));
+  const fields = item.fields.filter(field => field.id !== 'title' && field.id !== 'parent-project-item' &&
+    !dependenciesUnread(field) && !formatUnproven(field)).sort((a, b) => rank(a) - rank(b));
   const main = fields.filter(field => rank(field) < 3);
   const technical = fields.filter(field => rank(field) === 3);
   const row = (field: Field) => {

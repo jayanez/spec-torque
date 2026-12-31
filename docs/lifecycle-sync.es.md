@@ -193,8 +193,9 @@ Si Azure acepta la actualización pero pide, con `Retry-After`, una espera mayor
 
 Los criterios de aceptación escritos en Markdown no se actualizan directamente:
 prepararlos, aprobarlos y escribirlos se rechaza con ese motivo. Lo mismo ocurre
-cuando Azure rechazó la versión previa de la lectura y nada marca el formato de
-los criterios. Edítalos en Azure Boards.
+con los criterios cuyo formato Azure no demostró, porque la lectura volvió a la
+7.1 o la marca no es una que SpecTorque conozca: un plan los muestra bloqueados
+con `unproven-format`, en cualquier sentido. Edítalos en Azure Boards.
 
 Azure valida el parche y condiciona la escritura a la revisión del work item.
 Jira comprueba que el campo sea editable y espera a que el operador haga el cambio

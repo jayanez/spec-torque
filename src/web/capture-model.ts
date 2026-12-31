@@ -1,4 +1,4 @@
-import { dependenciesUnread, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { dependenciesUnread, formatUnproven, type SourceSnapshotV1 } from '../core/lifecycle.js';
 
 export type Item = SourceSnapshotV1['items'][number];
 export type Field = Item['fields'][number];
@@ -19,8 +19,8 @@ export interface CaptureLimits { paginationLimited: boolean; /** The GitHub toke
  */
 export type Reading = 'read' | 'extra' | 'content' | 'hidden' | 'unread';
 
-/** Dependencies are not part of the text of an item: they are named apart. */
-const missing = (field: Field) => !dependenciesUnread(field) && (field.coverage === 'unknown' || field.coverage === 'unsupported' || field.coverage === 'forbidden');
+/** Dependencies and the proof of a format are not part of the text of an item. */
+const missing = (field: Field) => !dependenciesUnread(field) && !formatUnproven(field) && (field.coverage === 'unknown' || field.coverage === 'unsupported' || field.coverage === 'forbidden');
 export const missingFields = (item: Item) => item.fields.filter(missing);
 
 export function itemReading(item: Item): Reading {

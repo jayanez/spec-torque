@@ -1,4 +1,4 @@
-import { LifecycleWaitError, type ProviderRequest } from '../core/lifecycle-provider.js';
+import { LifecycleWaitError, type ProviderRefusal, type ProviderRequest } from '../core/lifecycle-provider.js';
 import { RETRY_AFTER_LIMIT_SECONDS, RETRY_TOTAL_SECONDS, RETRY_WAIT_SECONDS } from '../core/limits.js';
 import { boundedJson } from './http.js';
 
@@ -91,6 +91,15 @@ export async function send(fetcher: typeof fetch, url: string, init: RequestInit
   }
 }
 
+/** The largest error answer that is read for its type. */
+const ERROR_LIMIT = 64_000;
+
+async function errorType(response: Response) {
+  const body = await boundedJson<{ typeKey?: unknown } | null>(response, ERROR_LIMIT).catch(() => null);
+  const typeKey = body?.typeKey;
+  return typeof typeKey === 'string' && /^[A-Za-z]{1,100}$/.test(typeKey) ? typeKey : undefined;
+}
+
 /** JSON requests with a credential, as Azure DevOps and Jira take them. */
 export function transport(authorization: string, fetcher: typeof fetch): ProviderRequest {
   return async (url: string, body?: object, patch = false): Promise<unknown> => {
@@ -113,8 +122,9 @@ export function transport(authorization: string, fetcher: typeof fetch): Provide
       return undefined;
     }
     if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error('Lifecycle provider returned HTTP ' + response.status + '.');
+      const refusal: ProviderRefusal | undefined = response.status === 400 ? { refusal: { typeKey: await errorType(response) } } : undefined;
+      if (!response.bodyUsed) await response.body?.cancel();
+      throw Object.assign(new Error('Lifecycle provider returned HTTP ' + response.status + '.'), refusal);
     }
     try { return await boundedJson(response, RESPONSE_LIMIT); }
     catch { throw new Error('Lifecycle provider response was invalid or exceeded the size limit.'); }

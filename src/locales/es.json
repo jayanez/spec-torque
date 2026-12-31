@@ -227,6 +227,7 @@
     "hybrid": "Snapshot híbrido",
     "dependency": "  Dependencia {{id}}",
     "dependencies-unread": "Sus dependencias no se han leído.",
+    "format-unproven": "No se pudo probar el formato de {{field}}: se conserva como HTML y no se actualiza.",
     "heading": "Inspeccionar un snapshot de Lifecycle",
     "localImport": "El archivo seleccionado se lee en esta sesión del navegador.",
     "file": "Archivo de snapshot",

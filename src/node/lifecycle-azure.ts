@@ -1,19 +1,19 @@
 // Azure DevOps: reading, discovery and field updates. Requests go through the transport that the caller built.
 import { z } from 'zod';
-import type { LifecycleItemV1 } from '../core/lifecycle.js';
+import { formatFieldId, type LifecycleItemV1 } from '../core/lifecycle.js';
 import {
   DESCRIPTION, field, fieldsObject, itemCoverage, itemType, LifecycleWaitError, label, linkList, list, listLimit, numericId, projectGuid,
   readableProject,
   type Account, type CapturedField, type CommonRead, type Discovery, type DiscoveryOption, type LeftOut, type LifecycleLink, type ProviderFieldUpdate,
-  type ProviderRequest, type ProviderUpdates, type UpdateSession,
+  type ProviderRefusal, type ProviderRequest, type ProviderUpdates, type UpdateSession,
 } from '../core/lifecycle-provider.js';
 
 const azureCriteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
 const azureDescription = 'System.Description';
 /** The only read that asks for a preview version: 7.2 documents which fields are Markdown. Every other request is 7.1. */
 const batchPreview = '7.2-preview.1';
-/** How the transport reports the only answer that is taken as a refusal of the version. */
-const refusedRequest = 'Lifecycle provider returned HTTP 400.';
+/** The error types of Azure that refuse a version. A 400 without a readable type is taken as one of them. */
+const versionErrors = new Set(['VssVersionOutOfRangeException', 'VssVersionNotSupportedException', 'VssInvalidPreviewVersionException']);
 /** The types that the item list offers. */
 const azureListed = ['User Story', 'Product Backlog Item', 'Requirement', 'Task'];
 /** The link types that have a kind of their own. A predecessor is recorded in `dependencies` and the parent in `parent`. */
@@ -67,13 +67,29 @@ const azureBatch = z.object({
     id: z.number().int().positive(),
     rev: z.number().int().positive(),
     fields: fieldsObject,
-    /** The format of the multi-line fields, which 7.2-preview.1 documents: a field without the Markdown mark is HTML.
-     *  7.1 does not document it, so there a field without a mark has an HTML format that nothing proves. */
-    multilineFieldsFormat: fieldsObject.nullish().catch(undefined),
+    /** The format of the multi-line fields, which 7.2-preview.1 documents. `textFormat` reads it. */
+    multilineFieldsFormat: z.unknown().optional(),
     relations: z.array(z.object({ rel: z.string(), url: z.string(),
       attributes: z.object({ name: z.string().optional().catch(undefined) }).optional().catch(undefined) })).optional(),
   }).nullable()).max(200),
 });
+
+/** The format of a text by `multilineFieldsFormat`, or undefined when nothing proves it. The reference of 7.2 does not
+ *  say that a field without a mark is HTML: that is our reading of it until a live read confirms it, and it is not
+ *  extended to 7.1, which does not document the member. Any other shape or value proves nothing. */
+function textFormat(marks: unknown, name: string, documented: boolean): 'html' | 'markdown' | undefined {
+  const unmarked = documented ? 'html' : undefined;
+  if (marks === undefined || marks === null) return unmarked;
+  if (typeof marks !== 'object' || Array.isArray(marks)) return undefined;
+  const entries = Object.entries(marks);
+  // Every reference name of Azure has a period: a map with another key is not a map of fields.
+  if (entries.some(([key]) => !key.includes('.'))) return undefined;
+  const found = entries.filter(([key]) => key.trim().toLowerCase() === name.toLowerCase())
+    .map(([, mark]) => typeof mark === 'string' ? mark.trim().toLowerCase() : undefined);
+  if (!found.length) return unmarked;
+  const [mark] = found;
+  return found.every(other => other === mark) && (mark === 'html' || mark === 'markdown') ? mark : undefined;
+}
 
 export type AzureReadRequest = CommonRead & { provider: 'azure-devops'; area: string };
 
@@ -89,8 +105,7 @@ export const azureItemId = (id: string) => numericId.safeParse(id).success && Nu
 export const azureOrigin = (tenant: string) => 'https://' + tenant + '.visualstudio.com';
 export const azureBase = (tenant: string) => 'https://dev.azure.com/' + tenant;
 
-export async function readAzure(request: AzureReadRequest, get: ProviderRequest, expectedActor?: string,
-  onUnprovenCriteria?: (itemId: string) => void) {
+export async function readAzure(request: AzureReadRequest, get: ProviderRequest, expectedActor?: string) {
   const org = azureBase(request.tenant);
   const project = z.object({ id: projectGuid, name: z.string() }).safeParse(
     await get(org + '/_apis/projects/' + encodeURIComponent(request.project) + '?api-version=7.1'));
@@ -128,7 +143,8 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
     const ask = () => get(org + '/' + project.data.id + '/_apis/wit/workitemsbatch?api-version=' + version, body);
     try { return await ask(); }
     catch (error) {
-      if (version === '7.1' || !(error instanceof Error && error.message === refusedRequest)) throw error;
+      const refusal = (error as ProviderRefusal).refusal;
+      if (version === '7.1' || !refusal || (refusal.typeKey && !versionErrors.has(refusal.typeKey))) throw error;
       version = '7.1';
       return ask();
     }
@@ -164,22 +180,18 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
         field('state', row.fields['System.State'], revision, 'text'),
       ];
       // `multilineFieldsFormat` names the fields by their reference name; the description is recorded as `body`.
-      let unproven = false;
+      const proofs: CapturedField[] = [];
       const rich = async (name: string, id: string) => {
-        const mark = String(row.multilineFieldsFormat?.[name]).toLowerCase();
-        const entry = recorded(id, await valueOf(row.fields, name), revision, mark === 'markdown' ? 'markdown' : 'html');
-        if (version === '7.1' && entry.coverage === 'observed' && mark !== 'markdown' && mark !== 'html') {
-          unproven = true;
-          if (name === azureCriteria) onUnprovenCriteria?.(String(row.id));
-        }
+        const format = textFormat(row.multilineFieldsFormat, name, version !== '7.1');
+        const entry = recorded(id, await valueOf(row.fields, name), revision, format ?? 'html');
+        if (!format && entry.coverage === 'observed') proofs.push({ id: formatFieldId(id), coverage: 'unknown' });
         return entry;
       };
       fields.push(await rich(azureDescription, DESCRIPTION));
       if (kind === 'requirement') fields.push(await rich(azureCriteria, azureCriteria));
+      fields.push(...proofs);
       const { dependencies, dependenciesKnown, parent, links } = azureRelations(row.relations ?? []);
-      // A text whose format is not proven is kept, and its item is not read in whole.
-      const coverage = unproven ? 'partial' as const : itemCoverage(fields, dependenciesKnown && parent.coverage !== 'unknown');
-      items.set(id, { id, key: id, kind, fields, coverage,
+      items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, dependenciesKnown && parent.coverage !== 'unknown'),
         dependencies, type: { name: String(type) }, parent, links, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
     }
     // Not returned: deleted or not visible to this account, and Azure does not say which.
@@ -273,7 +285,7 @@ export async function azureItems(get: ProviderRequest, tenant: string, project: 
   return counted ? { ...listed, unread: [...unread].map(([type, count]) => ({ type, count })) } : listed;
 }
 
-const unprovenCriteria = 'Azure did not prove the format of these acceptance criteria: their read fell back to 7.1. ' +
+export const azureUnprovenCriteria = 'Azure did not prove the format of these acceptance criteria. ' +
   'They are not updated directly. Edit them in Azure Boards.';
 export const azureMarkdownCriteria = 'These acceptance criteria are written in Markdown, and they are not updated directly. ' +
   'Edit them in Azure Boards.';
@@ -283,11 +295,6 @@ export function azureWritable(operation: ProviderFieldUpdate) {
   if (operation.target.fieldId !== azureCriteria) return false;
   if (operation.before.format === 'markdown' || operation.after.format === 'markdown') throw new Error(azureMarkdownCriteria);
   return operation.before.format === 'html' && operation.after.format === 'html';
-}
-
-/** Why a change to an item with unproven criteria is refused. */
-export function refuseUnprovenCriteria(fieldId: string, unproven: ReadonlySet<string>, itemId: string) {
-  if (fieldId === azureCriteria && unproven.has(itemId)) throw new Error(unprovenCriteria);
 }
 
 /** A patch that the revision guards. Azure validates it first without saving it. */

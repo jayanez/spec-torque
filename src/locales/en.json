@@ -227,6 +227,7 @@
     "hybrid": "Hybrid snapshot",
     "dependency": "  Dependency {{id}}",
     "dependencies-unread": "Its dependencies were not read.",
+    "format-unproven": "The format of {{field}} could not be proven: it is kept as HTML and is not updated.",
     "heading": "Inspect a Lifecycle snapshot",
     "localImport": "The selected file is read in this browser session.",
     "file": "Snapshot file",
