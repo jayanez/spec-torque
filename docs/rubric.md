@@ -64,24 +64,31 @@ An assessment of a provider capture ([#276](https://github.com/jayanez/spec-torq
 
 | Not read | Documents it could belong to |
 | --- | --- |
-| A mapped field that is unknown, forbidden or unsupported, or read only in part | The one of its item |
+| A mapped field that is unknown, forbidden or unsupported, or read in part: hidden or unknown content was left out, or the value is an excerpt that starts after line 1 | The one of its item |
 | An item for which the profile maps no assessed field | The one of its item |
-| A chosen member that the capture does not hold, or a card that GitHub does not disclose (its kind is unknown) | Specification, tasks, context |
+| A chosen member that the capture does not hold, or a card whose kind GitHub did not send: redacted, without content, or with an Issue that could not be read. Such a card gives no document and makes no role present | Specification, tasks, context |
+| A chosen plan item that the capture does not hold, such a card chosen as the plan, or a chosen repository plan without content | Plan |
 | Items that the capture counts or cannot count without naming them, except those outside the scope | Specification, tasks, context |
 | A 1.0 capture that is not complete, which never recorded what it left out | Specification, tasks, context |
-| A chosen plan without content | Plan |
 
-A field that is absent or not applicable is known to hold no text. A named item that is not a member was left out by the person, and is only listed, as is design or plan text of a member that is not the chosen plan.
+A field that is absent or not applicable is known to hold no text. A named item that the capture left out and that is not a member is only listed, as is design or plan text of a member that is not the chosen plan.
 
-For a practice that looks in one of those documents:
+A practice looks in one of those documents when the catalog gives it one of those roles. Then:
 
-- `missing` and `supported` become `unknown`, with the reason `reason.unread-text`.
-- `partial` stays for E1.2, E1.4, E2.1, I2.3, I2.4, I3.1 and C1.2.
+- `missing` and `supported` become `unknown`, with the reason `reason.unread-text`. A practice that the analyzer already leaves `unknown` takes that reason only when an unread role has no document at all.
 - `partial` becomes `unknown` for I1.1, C1.1, C1.3, C2.1, C2.2 and C2.3, which more text can make `supported`.
-- `partial` stays for I1.2, I2.2 and P2.1 only if the documents that were read in full also give `partial` by themselves.
-- For every other practice, `partial` stays if a line of its evidence stands whatever the unread text holds: a line of a document read in full, a line that is no heading, or a heading followed by text of the same field, read in full.
+- `partial` stays for I1.2, I2.2 and P2.1 only if the documents with no unread text also give `partial` by themselves.
+- `partial` stays for every other practice only if the analyzer also gives `partial` without the documents that have a field read in part, because any line of them can be incomplete: a table row can lose a cell. A field that was not received leaves the other lines as they are, but it could follow a heading that ends a field of the same item, so in that run such headings are left out.
 
-Dimensions and the total then follow the rules above. The references that a definition in unread specification text could satisfy are withheld and counted instead of reported, and so is a missing identifier in a document with unread text. A total still needs the specification, the plan and the tasks.
+Dimensions and the total then follow the rules above. A total still needs the specification, the plan and the tasks.
+
+Some findings are withheld and counted instead of reported:
+
+- `I2.3.undefined-reference`, when specification text of the feature is unread, or an item outside the feature may define the ID in text that was not read: a specification or requirement with unread text, a card without a known kind, or a named item that the capture left out for a reason other than its type or the scope.
+- `I2.3.defined-outside-scope`, when specification text of the feature is unread. The unresolved entries of `traceability` are then left out too.
+- `I1.2.missing-identifier`, in a document with unread text.
+
+Limits. A plan item whose kind maps a design or plan field, and leaves it empty, gives an empty plan, as a blank `plan.md` does: its description is not read as the plan. The other findings come from the lines as they were read, also from a line that lost a part of itself.
 
 ## Human confirmation of practices
 

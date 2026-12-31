@@ -4,7 +4,7 @@ import { PRACTICES } from './catalog.js';
 import { ConfirmationError, createConfirmation, type Confirmation, type ConfirmationInput } from './confirmation.js';
 import { render } from './i18n.js';
 import { LimitError } from './limits.js';
-import { redactedCard, unreadOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
+import { redactedCard, undisclosedCard, unreadOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import type { SourceProfileV1 } from './lifecycle-profile.js';
 import {
   holdsPlanFields, itemPath, PROJECTION_VERSION, projectLifecycle, projectPlan, sourcePath,
@@ -45,6 +45,7 @@ export interface AssessmentIdentity {
   members: [id: string, kind: string | null, fields: FieldIdentity[]][];
   plan: { from: 'item'; itemId: string; fields: FieldIdentity[] } | { from: 'repository'; path: string; hash: string | null } | null;
   unread: UnreadText[];
+  outsideUnread: boolean;
   content: string;
 }
 
@@ -55,64 +56,58 @@ const roleOfKind: Record<LifecycleItemV1['kind'], Role> = { specification: 'spec
 const MEMBER_ROLES: Role[] = ['spec', 'tasks', 'context'];
 
 /**
- * Whether a document makes its role present. Owner decision (#276): an item that was read but holds no text, such as a
- * task with only a title, does, as an empty local file does. To require text, return `document.content.trim() !== ''`.
- */
-const makesRolePresent = (_document: ProjectedDocument): boolean => true;
-
-/**
  * What becomes of a `partial` status when unread text meets the practice. `partial` is not safe by itself: unread text
- * can turn it into `supported` or `missing`.
+ * can turn it into `supported` or `missing`, also in a line that is there, as a table row can lose a cell. So it is kept
+ * only if the analyzer also gives `partial` without the documents that have a field read in part. A field that was never
+ * received leaves the other lines as they are, but it may go between a field and the heading that ends it, so those
+ * headings are left out too.
  */
-const ALWAYS_KEPT = new Set([
-  'E1.2', 'E1.4', 'E2.1', // A line with the fault and a line without it are already there.
-  'I2.3', 'I2.4', 'I3.1', 'C1.2',
-]);
-/** More text can make them `supported`. I1.1 too: the documents read in full can give `partial` without holding any
- *  specification, plan or tasks, whose shape is what it verifies. */
 const NEVER_KEPT = new Set(['I1.1', 'C1.1', 'C1.3', 'C2.1', 'C2.2', 'C2.3']);
-/** Kept only if the documents that were read in full also give `partial` by themselves. */
-const ASKED_AGAIN = new Set(['I1.2', 'I2.2', 'P2.1']);
+/** More text can make the ones above `supported`, I1.1 too: the documents read in full can give `partial` without holding
+ *  any specification, plan or tasks, whose shape is what it verifies. These compare units, so `partial` must come from the
+ *  documents that have no text at all unread. */
+const WHOLE_DOCUMENTS = new Set(['I1.2', 'I2.2', 'P2.1']);
 
 const rolesOf = new Map(PRACTICES.map(practice => [practice.id, practice.roles]));
 
-/**
- * Whether a line of evidence stands whatever the unread text holds: any line but a heading does, and so does a heading
- * whose text follows it in the same field, when that field was read in full. Every line of a document read in full does.
- */
-function stands(parts: readonly Part[], { path, line }: { path: string; line: number }): boolean {
-  const part = parts.find(candidate => candidate.artifact.path === path);
-  if (!part) return false;
-  if (!part.document || readInFull(part.document)) return true;
-  const lines = part.artifact.content.split('\n');
-  if (!/^\s*#/.test(lines[line - 1])) return true;
-  const origin = part.document.lines;
-  const next = lines.findIndex((text, index) => index >= line && text.trim());
-  const field = origin[line - 1]?.fieldId;
-  return next >= 0 && origin[next]?.fieldId === field && !part.document.fields.some(f => f.fieldId === field && f.read && f.partial);
-}
-const readInFull = (document: ProjectedDocument) => document.fields.length > 0 &&
+const readInFull = (document: ProjectedDocument) =>
   document.fields.every(field => field.read ? !field.partial : field.coverage === 'absent' || field.coverage === 'not-applicable');
 
-/** The practices and dimensions of `raw` without what the unread text could change. */
+/** A part without the headings that end a field of a document with a field that was not read: what follows may differ. */
+function withoutLooseHeadings(part: Part): Part {
+  const document = part.document;
+  if (!document || readInFull(document)) return part;
+  const lines = part.artifact.content.split('\n');
+  const loose = (text: string, index: number) => {
+    if (!/^\s*#/.test(text)) return false;
+    const next = lines.findIndex((other, at) => at > index && other.trim());
+    return next < 0 || document.lines[next]?.fieldId !== document.lines[index]?.fieldId;
+  };
+  const content = lines.map((text, index) => loose(text, index) ? '' : text).join('\n');
+  return { ...part, artifact: { ...part.artifact, content } };
+}
+
+/** The practices of `raw` without what the unread text could change. */
 async function withoutUnread(raw: Assessment, parts: readonly Part[], unreadRoles: ReadonlySet<Role>,
-  again: () => Promise<Assessment>): Promise<PracticeResult[]> {
+  run: (of: readonly Part[]) => Promise<Assessment>): Promise<PracticeResult[]> {
   const present = new Set(parts.map(part => part.artifact.role));
-  let second: Assessment | undefined;
+  const secondRead = () => run(parts.filter(part => !part.document?.fields.some(field => field.read && field.partial))
+    .map(withoutLooseHeadings));
+  let inFull: Assessment | undefined, whole: Assessment | undefined;
   const practices: PracticeResult[] = [];
   for (const practice of raw.practices) {
-    const needed = rolesOf.get(practice.id)!;
-    const roles = needed.filter(role => unreadRoles.has(role));
+    const roles = rolesOf.get(practice.id)!.filter(role => unreadRoles.has(role));
     let unknown = false;
     if (roles.length) {
       if (practice.status === 'missing' || practice.status === 'supported') unknown = true;
       else if (practice.status === 'unknown') unknown = roles.some(role => !present.has(role));
-      else if (practice.status === 'partial' && !ALWAYS_KEPT.has(practice.id)) {
+      else if (practice.status === 'partial') {
         if (NEVER_KEPT.has(practice.id)) unknown = true;
-        else if (ASKED_AGAIN.has(practice.id)) {
-          second ??= await again();
+        else {
+          const second = WHOLE_DOCUMENTS.has(practice.id) ? whole ??= await run(parts.filter(part => !part.document || readInFull(part.document)))
+            : inFull ??= await secondRead();
           unknown = second.practices.find(p => p.id === practice.id)!.status !== 'partial';
-        } else unknown = !practice.evidence.some(evidence => stands(parts, evidence));
+        }
       }
     }
     practices.push(!unknown ? practice : { ...practice, status: 'unknown', evidence: [],
@@ -167,8 +162,8 @@ function unreadFields(document: ProjectedDocument, role: Role): UnreadText[] {
 
 async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV1, feature: FeatureChoice,
   projected: ReadonlyMap<string, ProjectedDocument>, specDefinitions: ReturnType<typeof definitionsIn>): Promise<() => Promise<LifecycleAssessment>> {
-  // A redacted card discloses nothing, not even its kind: no item was seen, and the reason is that access is missing.
-  const cards = new Set(snapshot.items.filter(item => redactedCard(snapshot.source.provider, item)).map(item => item.id));
+  // A card whose kind was not received is no item that was seen: its placeholder kind gives it no role.
+  const cards = new Set(snapshot.items.filter(item => undisclosedCard(snapshot.source.provider, item)).map(item => item.id));
   const items = new Map(snapshot.items.filter(item => !cards.has(item.id)).map(item => [item.id, item]));
   const featureId = itemPath(snapshot.source, feature.id);
   const members = [...new Set([feature.id, ...feature.items ?? []])].sort(byCodePoint);
@@ -179,13 +174,16 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   const parts: Part[] = [];
   const identities: AssessmentIdentity['members'] = [];
   const neverSeen = (itemId: string, roles: Role[]): UnreadText => {
-    if (cards.has(itemId)) return { roles, reason: 'forbidden', itemIds: [itemId] };
+    if (cards.has(itemId)) return { roles, itemIds: [itemId], reason:
+      redactedCard(snapshot.source.provider, snapshot.items.find(item => item.id === itemId)) ? 'forbidden' : 'not-received' };
     const entry = left.find(candidate => candidate.itemIds.includes(itemId));
     return { roles, reason: entry?.reason ?? 'not-received', itemIds: [itemId], ...entry?.type && { type: entry.type } };
   };
 
   const chosen = feature.plan?.from === 'item' ? feature.plan.itemId : undefined;
   const chosenItem = chosen === undefined ? undefined : items.get(chosen);
+  // Limit: a plan item whose kind maps a design or plan field and leaves it empty gives an empty plan, as a blank
+  // `plan.md` does: its description is not read as the plan.
   /** A plan item without plan fields gives its description and criteria to the plan, so they leave the specification. */
   const moved = chosenItem && !holdsPlanFields(profile, chosenItem.kind) ? chosen : undefined;
   for (const id of members) {
@@ -232,10 +230,17 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   }
 
   // What the capture left out. A named member is above; a named item that is not a member was left out by the person.
+  // Whether an item outside the feature may hold specification text that was not read, so that it may define any ID.
+  let outsideUnread = snapshot.items.some(item => !members.includes(item.id) && item.id !== chosen &&
+    (cards.has(item.id) || roleOfKind[item.kind] === 'spec' && unreadFields(projected.get(item.id)!, 'spec').length > 0));
   for (const entry of left) {
     const type = entry.type && { type: entry.type };
     const others = entry.itemIds.filter(id => !members.includes(id) && id !== chosen).sort(byCodePoint);
-    if (others.length) unread.push({ roles: [], reason: entry.reason, itemIds: others, ...type });
+    if (others.length) {
+      unread.push({ roles: [], reason: entry.reason, itemIds: others, ...type });
+      // An item of another scope or of a type that is not read is no specification of this capture.
+      outsideUnread ||= entry.reason !== 'outside-scope' && entry.reason !== 'type-not-mapped';
+    }
     const unnamed = entry.count === undefined ? undefined : entry.count - entry.itemIds.length;
     if (unnamed === 0) continue;
     unread.push({ roles: entry.reason === 'outside-scope' ? [] : MEMBER_ROLES, reason: entry.reason, itemIds: [],
@@ -253,18 +258,18 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     refuse(`${document ? `item ${document.itemId}` : artifact.path} has a document of ${artifact.content.length} characters; the analysis limit is 1000000.`);
 
   return async () => {
-    const present = parts.filter(part => !part.document || makesRolePresent(part.document));
     const run = (of: readonly Part[]) =>
       analyze({ name: featureId, artifacts: of.map(part => part.artifact), ...outside.length && { outside } });
-    const raw = await run(present);
+    const raw = await run(parts);
     const unreadRoles = new Set(unread.flatMap(entry => entry.roles));
-    const holed = new Set(present.filter(part => part.document && !readInFull(part.document)).map(part => part.artifact.path));
-    const practices = await withoutUnread(raw, present, unreadRoles, () => run(present.filter(part => !holed.has(part.artifact.path))));
+    const holed = new Set(parts.filter(part => part.document && !readInFull(part.document)).map(part => part.artifact.path));
+    const practices = await withoutUnread(raw, parts, unreadRoles, run);
     // A definition of a requirement, or the ID of a heading, may be in the unread text: what would deny it is withheld.
     const specUnread = unreadRoles.has('spec');
     const withheld: Record<string, number> = {};
     const findings = raw.findings.filter(finding => {
-      const contradicted = specUnread && (finding.code === 'I2.3.undefined-reference' || finding.code === 'I2.3.defined-outside-scope') ||
+      const contradicted = finding.code === 'I2.3.undefined-reference' && (specUnread || outsideUnread) ||
+        finding.code === 'I2.3.defined-outside-scope' && specUnread ||
         finding.code === 'I1.2.missing-identifier' && holed.has(finding.evidence[0].path);
       if (contradicted) withheld[finding.code] = (withheld[finding.code] ?? 0) + 1;
       return !contradicted;
@@ -276,13 +281,13 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     const identity: AssessmentIdentity = {
       projection: PROJECTION_VERSION, engine: ENGINE_VERSION, rubric: RUBRIC_VERSION,
       source: { provider: snapshot.source.provider, origin: snapshot.source.origin, projectId: snapshot.source.projectId },
-      scope: snapshot.scope, feature: featureId, members: identities, plan, unread, content: raw.id,
+      scope: snapshot.scope, feature: featureId, members: identities, plan, unread, outsideUnread, content: raw.id,
     };
     return {
       featureId,
       assessment: { ...assessment, id: await contentHash(JSON.stringify(identity)) },
       identity,
-      missing: REQUIRED.filter(role => !present.some(part => part.role === role) && !unreadRoles.has(role)),
+      missing: REQUIRED.filter(role => !parts.some(part => part.role === role) && !unreadRoles.has(role)),
       unread,
       withheld,
       documents: parts.flatMap(part => part.document ? [part.document] : []),

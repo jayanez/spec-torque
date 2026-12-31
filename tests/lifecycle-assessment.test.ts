@@ -8,6 +8,7 @@ import {
 } from '../src/core/lifecycle-assessment.js';
 import type { LifecycleItemV1, SourceEvidenceV1, SourceSnapshotV1 } from '../src/core/lifecycle.js';
 import type { SourceProfileV1 } from '../src/core/lifecycle-profile.js';
+import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 import type { Artifact, Assessment } from '../src/core/types.js';
 
 type Format = Exclude<SourceEvidenceV1['format'], 'text'>;
@@ -189,15 +190,59 @@ const pool = [
   '- MUST encrypt personal data.', '- Phase 1: store bookings for FR-001.', '- [ ] T001 Store bookings (FR-001)', '- [ ] T002 Refuse (FR-002, RF-003)',
   '- [ ] T003 Test invalid input', '- Depends on T001.', '- item\n- FR-005: Retry 3 times.',
 ];
-type Member = { id: string; kind: Kind; fields: { id: string; format: Format; blocks: string[] }[] };
+/** A block of a field: a text, a table row of two cells, or a paragraph or list item of two inline parts. */
+type Block = string | { row: [string, string] } | { split: [string, string]; list: boolean };
+/** What of a block the reader leaves out: all of it, or its first or second cell or inline part. */
+type Hole = 'block' | 'first' | 'second';
+type Member = { id: string; kind: Kind; fields: { id: string; format: Format; blocks: Block[] }[] };
 
-test('5. seeded: no kept status or dimension differs from the one with the full text', async () => {
+const plain = (words: string) => words.replace(/^(#+ |- \[ \] |- )/, '').replaceAll('\n', ' ');
+const htmlHidden = (words: string) => `<div hidden>${words}</div>`;
+const adfHidden = (node: object) => ({ type: 'inlineExtension', attrs: { extensionKey: 'x' }, content: [node] });
+/** The full text when `holes` is empty. Markdown is always read in full. */
+function composed(format: Format, blocks: readonly Block[], holes: ReadonlyMap<number, Hole> = new Map()): string {
+  const out = blocks.map((block, i): string | object => {
+    const hole = holes.get(i);
+    if (typeof block === 'string') {
+      if (format === 'markdown') return block;
+      if (format === 'html') return hole ? htmlHidden(htmlBlock(block)) : htmlBlock(block);
+      return hole ? { type: 'extension', content: [adfBlock(block)] } : adfBlock(block);
+    }
+    const [first, second] = 'row' in block ? block.row : block.split;
+    const drop = (which: Hole) => hole === 'block' || hole === which;
+    if ('row' in block) {
+      if (format === 'markdown') return `| ${first} | ${second} |`;
+      if (format === 'html') return '<table><tr>' + [first, second].map((words, at) =>
+        `<td>${drop(at ? 'second' : 'first') ? htmlHidden(escapeHtml(words)) : escapeHtml(words)}</td>`).join('') + '</tr></table>';
+      return { type: 'table', content: [{ type: 'tableRow', content: [first, second].map((words, at) => ({ type: 'tableCell',
+        content: [drop(at ? 'second' : 'first') ? { type: 'extension', content: [para(words)] } : para(words)] })) }] };
+    }
+    if (format === 'markdown') return `${block.list ? '- ' : ''}${first} ${second}`;
+    if (format === 'html') {
+      const inner = [first + ' ', second].map((words, at) => drop(at ? 'second' : 'first') ? htmlHidden(escapeHtml(words)) : escapeHtml(words)).join('');
+      return block.list ? `<ul><li>${inner}</li></ul>` : `<p>${inner}</p>`;
+    }
+    const content = [first + ' ', second].map((words, at) => drop(at ? 'second' : 'first') ? adfHidden(text(words)) : text(words));
+    const paragraph = { type: 'paragraph', content };
+    return block.list ? { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph] }] } : paragraph;
+  });
+  if (format === 'markdown') return out.join('\n\n');
+  if (format === 'html') return out.join('\n');
+  return JSON.stringify({ type: 'doc', version: 1, content: out });
+}
+
+test('5. seeded: no kept status, dimension or undefined reference differs from what the full text gives', async () => {
   const without = profileOf(baseFields.filter(m => m.itemKind !== 'specification'));
   const rng = random(276);
   let kept = 0, numbers = 0, lost = 0;
   const seen = new Set<string>();
   for (let index = 0; index < 500; index++) {
-    const blocks = () => Array.from({ length: rng.below(5) + (rng.chance(0.9) ? 1 : 0) }, () => rng.pick(pool));
+    const block = (): Block => {
+      if (rng.chance(0.75)) return rng.pick(pool);
+      const pair: [string, string] = [plain(rng.pick(pool)), plain(rng.pick(pool))];
+      return rng.chance(0.5) ? { row: pair } : { split: pair, list: rng.chance(0.5) };
+    };
+    const blocks = () => Array.from({ length: rng.below(5) + (rng.chance(0.9) ? 1 : 0) }, block);
     const member = (id: string, kind: Kind, ...fields: string[]): Member =>
       ({ id, kind, fields: fields.map(name => ({ id: name, format: rng.pick(['markdown', 'html', 'adf-json'] as const), blocks: blocks() })) });
     const members: Member[] = [member('a', 'requirement', 'body', 'criteria')];
@@ -205,7 +250,9 @@ test('5. seeded: no kept status or dimension differs from the one with the full 
     if (rng.chance(0.8)) members.push(member('t', 'task', 'body'));
     if (rng.chance(0.3)) members.push(member('c', 'decision', 'body'));
     const planMember = member('p', 'requirement', 'design');
-    const repository = rng.chance(0.3) ? blocks().join('\n\n') : undefined;
+    // An item of the capture outside the feature, which may define what the feature cites.
+    const outside = rng.chance(0.4) ? [member('o', 'requirement', 'body')] : [];
+    const repository = rng.chance(0.3) ? composed('markdown', blocks()) : undefined;
     const hasPlan = repository !== undefined || rng.chance(0.8);
     // One in `rate` pieces of text is unread, so that some cases hide little and some hide a lot.
     const rate = rng.pick([0.05, 0.2, 0.5]);
@@ -214,8 +261,9 @@ test('5. seeded: no kept status or dimension differs from the one with the full 
     const unread: Unread[] = [];
     const chosen = new Set(members.map(m => m.id));
     let notMapped = false;
-    for (const m of [...members, ...hasPlan && repository === undefined ? [planMember] : []]) {
-      full.push(item(m.id, m.kind, ...m.fields.map(f => value(f.id, f.format, written(f.format, f.blocks) || ' '))));
+    for (const m of [...members, ...hasPlan && repository === undefined ? [planMember] : [], ...outside]) {
+      const whole = item(m.id, m.kind, ...m.fields.map(f => value(f.id, f.format, composed(f.format, f.blocks) || ' ')));
+      full.push(whole);
       if (m.id !== 'a' && chosen.has(m.id) && rng.chance(rate / 3)) {
         const named = rng.chance(0.5);
         if (!named) chosen.delete(m.id);
@@ -223,14 +271,35 @@ test('5. seeded: no kept status or dimension differs from the one with the full 
         seen.add(named ? 'absent' : 'unnamed');
         continue;
       }
+      // A card whose content GitHub did not send, or whose Issue could not be read: its kind is a placeholder.
+      if (m.id !== 'a' && rng.chance(rate / 3)) {
+        const [id, seenAs] = rng.chance(0.5) ? ['content-id', 'card without content'] : ['state', 'unreadable card'];
+        items.push({ ...item(m.id, 'task', { id, coverage: 'unknown' }), type: { name: 'Issue' } });
+        seen.add(seenAs);
+        continue;
+      }
       if (m.id === 'b' && rng.chance(rate)) { notMapped = true; seen.add('not-mapped'); }
       items.push(item(m.id, m.kind, ...m.fields.map((f): Field => {
-        if (!rng.chance(rate)) return value(f.id, f.format, written(f.format, f.blocks) || ' ');
-        if (f.format !== 'markdown' && f.blocks.length && rng.chance(0.7)) {
+        const original = composed(f.format, f.blocks) || ' ';
+        if (!rng.chance(rate)) return value(f.id, f.format, original);
+        if (f.format === 'markdown' && original.includes('\n') && rng.chance(0.6)) {
+          seen.add('excerpt');
+          const lines = original.split('\n'), from = 1 + rng.below(lines.length - 1);
+          return { id: f.id, coverage: 'observed', evidence: { format: f.format, original: lines.slice(from).join('\n'),
+            revision: { kind: 'provider', value: '1' }, firstLine: from + 1 } };
+        }
+        if (f.format !== 'markdown' && f.blocks.length && rng.chance(0.8)) {
           seen.add(`partial ${f.format}`);
-          const hidden = new Set([...f.blocks.keys()].filter(() => rng.chance(0.4)));
-          hidden.add(rng.below(f.blocks.length));
-          return value(f.id, f.format, written(f.format, f.blocks, hidden));
+          const holes = new Map<number, Hole>();
+          const hole = (at: number) => {
+            const written = f.blocks[at];
+            const which: Hole = typeof written === 'string' ? 'block' : rng.pick(['first', 'second'] as const);
+            if (typeof written !== 'string') seen.add('row' in written ? 'cell' : written.list ? 'list item' : 'inline');
+            holes.set(at, which);
+          };
+          for (const at of f.blocks.keys()) if (rng.chance(0.4)) hole(at);
+          hole(rng.below(f.blocks.length));
+          return value(f.id, f.format, composed(f.format, f.blocks, holes));
         }
         const coverage = rng.pick(['unknown', 'forbidden', 'unsupported'] as const);
         seen.add(coverage);
@@ -247,20 +316,28 @@ test('5. seeded: no kept status or dimension differs from the one with the full 
     const actual = await assess(capture(items, unread), choice(chosen, contentHidden ? undefined : repository), notMapped ? without : profile);
     const expected = await assess(capture(full), choice(members.map(m => m.id), repository));
     const all = statuses(expected.assessment), allScores = scores(expected.assessment);
+    const { practices, dimensions, summary } = actual.assessment;
+    for (const practice of practices) if (practice.reasonCode === 'reason.unread-text') assert.deepEqual(practice.evidence, []);
+    assert.equal(summary.assessedDimensions, dimensions.filter(d => d.score !== null).length);
+    const context = () => `case ${index}: ${JSON.stringify({ items, members, outside, repository })}`;
     for (const practice of actual.assessment.practices) {
       if (practice.status === 'unknown') { if (all[practice.id] !== 'unknown') lost++; continue; }
       kept++;
-      assert.equal(practice.status, all[practice.id], `case ${index} ${practice.id}: ${JSON.stringify({ items, members, repository })}`);
+      assert.equal(practice.status, all[practice.id], `${practice.id} ${context()}`);
     }
     for (const { id, score } of actual.assessment.dimensions) {
       if (score === null) continue;
       numbers++;
-      assert.equal(score, allScores[id], `case ${index} ${id}: ${JSON.stringify({ items, members, repository })}`);
+      assert.equal(score, allScores[id], `${id} ${context()}`);
     }
+    const undefinedIds = (result: LifecycleAssessment) => result.assessment.findings
+      .filter(f => f.code === 'I2.3.undefined-reference').map(f => String(f.params?.id));
+    for (const id of undefinedIds(actual)) assert.ok(undefinedIds(expected).includes(id), `${id} ${context()}`);
   }
   // The comparison is not empty: much is kept, much is hidden, and every way of hiding text appears.
   assert.ok(kept > 5_000 && numbers > 500 && lost > 2_000, `${kept} ${numbers} ${lost}`);
-  assert.deepEqual([...seen].sort(), ['absent', 'context', 'forbidden', 'not-mapped', 'partial adf-json', 'partial html', 'unknown', 'unnamed', 'unsupported']);
+  assert.deepEqual([...seen].sort(), ['absent', 'card without content', 'cell', 'context', 'excerpt', 'forbidden', 'inline', 'list item',
+    'not-mapped', 'partial adf-json', 'partial html', 'unknown', 'unnamed', 'unreadable card', 'unsupported']);
 });
 
 const unknownField = (id: string): Field => ({ id, coverage: 'unknown' });
@@ -361,7 +438,7 @@ test('10. what changes the assessment changes its identity, and nothing else doe
   const id = async (snapshot = base, choice = feature, mappings = profile) => (await assess(snapshot, choice, mappings)).assessment.id;
   const first = await id();
   const result = await assess(base);
-  assert.deepEqual(Object.keys(result.identity), ['projection', 'engine', 'rubric', 'source', 'scope', 'feature', 'members', 'plan', 'unread', 'content']);
+  assert.deepEqual(Object.keys(result.identity), ['projection', 'engine', 'rubric', 'source', 'scope', 'feature', 'members', 'plan', 'unread', 'outsideUnread', 'content']);
   const withBody = (make: (f: Field & { coverage: 'observed' }) => Field): SourceSnapshotV1 => ({ ...base, items: base.items.map(i => i.id !== 'booking' ? i
     : { ...i, fields: i.fields.map(f => f.id === 'body' && f.coverage === 'observed' ? make(f) : f) }) });
   const elsewhere = { ...source, projectId: 'PVT_y' };
@@ -376,7 +453,7 @@ test('10. what changes the assessment changes its identity, and nothing else doe
     plan: await id(base, { ...feature, plan: { from: 'repository', path: 'docs/plan.md', content: planText } }),
     planText: await id(base, { ...feature, plan: { from: 'repository', path: 'docs/plan.md', content: planText + '\n' } }),
     unread: await id({ ...base, unread: [{ reason: 'limit', count: 1, itemIds: [] }] }),
-    outside: await id({ ...base, items: [...base.items, item('elsewhere', 'requirement', field('body', 'markdown', 'FR-009: The system MUST log.'))] }),
+    outside: await id({ ...base, items: [...base.items, item('elsewhere', 'requirement', field('body', 'markdown', 'FR-009: The system MUST log.'), { id: 'criteria', coverage: 'absent' })] }),
   };
   assert.equal(new Set([first, ...Object.values(changed)]).size, Object.keys(changed).length + 1, JSON.stringify(changed));
   const titled = { ...base, items: [...base.items].reverse().map(i => ({ ...i, key: '7', fields: [value('title', 'text', 'A title'), ...[...i.fields].reverse()] })) };
@@ -544,4 +621,136 @@ test('what a plan item defines is not defined outside the feature that reads it 
   const cites = item('work', 'task', field('body', 'markdown', '- [ ] T001 Log (FR-005)'));
   const result = await assess(capture([only(field('body', 'markdown', 'Why.')), notes, cites]), { id: 'booking', items: ['work'], plan: { from: 'item', itemId: 'notes' } });
   assert.deepEqual(result.assessment.findings.map(f => f.code).filter(code => code.startsWith('I2.3')), ['I2.3.undefined-reference', 'I2.3.undefined-reference']);
+});
+
+/** A capture as the real GitHub reader writes it, from a fake response: a full Issue C0, C1 as given and a draft task. */
+const time = '2026-12-31T10:00:00Z';
+const pageInfo = { hasNextPage: false, endCursor: null };
+const issueContent = (id: string, body: string) => ({ __typename: 'Issue', id, number: 1, repository: { nameWithOwner: 'fixture/repo' }, title: id,
+  body, state: 'OPEN', updatedAt: time, parent: null, subIssues: { totalCount: 0 }, issueDependenciesSummary: { totalBlockedBy: 0 } });
+const c0 = 'FR-001: The system MUST store a booking within 2 seconds.';
+const c1 = '## Acceptance criteria\n\nThe user sees it.\n\nFR-002: The system MUST be fast.\n\nFR-003: availability';
+async function githubCapture(second: { content: unknown }) {
+  const cards = [{ id: 'C0', type: 'ISSUE', content: issueContent('I_0', c0) }, { id: 'C1', type: 'ISSUE', ...second },
+    { id: 'D', type: 'DRAFT_ISSUE', content: { __typename: 'DraftIssue', id: 'DI_1', title: 'Work', body: '- [ ] T001 Store (FR-001, FR-002)', updatedAt: time } }];
+  return readPersonalGitHubProject('fixture', '7', 'en', { SPECTORQUE_GITHUB_TOKEN: 'synthetic-read-token' }, async () =>
+    Response.json({ data: { user: { login: 'fixture', projectV2: { id: 'PVT_fixture', updatedAt: time, items: { totalCount: cards.length, pageInfo,
+      nodes: cards.map(card => ({ isArchived: false, fieldValues: { nodes: [], pageInfo }, ...card })) } } } } }));
+}
+const githubAssess = async (second: { content: unknown }) => {
+  const snapshot = await githubCapture(second);
+  const mappings: SourceProfileV1 = { schemaVersion: '1.1', mode: 'external-only', source: snapshot.source, scope: snapshot.scope, bindings: [],
+    fields: [mapping('requirement', 'body', 'requirement'), mapping('task', 'body', 'requirement')] };
+  return assess(snapshot, { id: 'C0', items: ['C1', 'D'], plan: { from: 'repository', path: 'docs/plan.md', content: planText } }, mappings);
+};
+
+/** What is kept of `seen` equals what the full text gives. */
+function agrees(seen: LifecycleAssessment, full: LifecycleAssessment) {
+  const [all, allScores] = [statuses(full.assessment), scores(full.assessment)];
+  for (const { id, status } of seen.assessment.practices) if (status !== 'unknown') assert.equal(status, all[id], id);
+  for (const { id, score } of seen.assessment.dimensions) if (score !== null) assert.equal(score, allScores[id], id);
+}
+
+for (const [name, content] of [['no access', null], ['unreadable Issue', { __typename: 'Issue', id: 'I_1', title: 'I_1' }]] as const) {
+  test(`an Issue card whose content was not received is unread whatever its placeholder kind: ${name}`, async () => {
+    const [seen, full] = [await githubAssess({ content }), await githubAssess({ content: issueContent('I_1', c1) })];
+    agrees(seen, full);
+    assert.deepEqual(seen.unread, [{ roles: ['spec', 'tasks', 'context'], reason: 'not-received', itemIds: ['C1'] }]);
+    assert.ok(seen.documents.every(document => document.itemId !== 'C1'));
+    assert.ok(!seen.assessment.findings.some(f => f.code === 'I2.3.undefined-reference'));
+  });
+}
+
+test('an Issue card with no content outside the feature withholds undefined references', async () => {
+  const snapshot = await githubCapture({ content: null });
+  const mappings: SourceProfileV1 = { schemaVersion: '1.1', mode: 'external-only', source: snapshot.source, scope: snapshot.scope, bindings: [],
+    fields: [mapping('requirement', 'body', 'requirement'), mapping('task', 'body', 'requirement')] };
+  const result = await assess(snapshot, { id: 'C0', items: ['D'] }, mappings);
+  assert.ok(!result.assessment.findings.some(f => f.code === 'I2.3.undefined-reference'));
+  assert.equal(result.withheld['I2.3.undefined-reference'], 1);
+});
+
+test('unread specification text outside the feature withholds undefined references', async () => {
+  const cites = item('work', 'task', field('body', 'markdown', '- [ ] T001 Log (FR-005)'));
+  const run = async (other: LifecycleItemV1[], left: Unread[] = []) =>
+    assess(capture([only(field('body', 'markdown', 'Why.')), cites, ...other], left), { id: 'booking', items: ['work'] });
+  const codes = (result: LifecycleAssessment) => result.assessment.findings.map(f => f.code).filter(code => code.startsWith('I2.3'));
+  const other = (kind: Kind) => [item('other', kind, unknownField('body'))];
+  for (const result of [await run(other('requirement')), await run([], [{ reason: 'forbidden', count: 1, itemIds: ['gone'] }])]) {
+    assert.deepEqual(codes(result), []);
+    assert.equal(result.withheld['I2.3.undefined-reference'], 1);
+  }
+  // Text that defines nothing, or items of a type that is not read, leave the finding.
+  for (const result of [await run(other('task')), await run([], [{ reason: 'type-not-mapped', count: 1, itemIds: ['gone'] }])])
+    assert.deepEqual(codes(result), ['I2.3.undefined-reference']);
+});
+
+/** A table of two cells per row, in HTML or ADF. A cell with `true` is written so that the reader leaves it out. */
+type Cell = string | [string, true];
+const cellsOf = (row: readonly Cell[], open: boolean) => row.map(cell => typeof cell === 'string' ? { words: cell, hidden: false } : { words: cell[0], hidden: !open });
+function table(format: 'html' | 'adf-json', before: readonly string[], rows: readonly (readonly Cell[])[], open = false): string {
+  if (format === 'html') return before.map(htmlBlock).join('') + '<table>' + rows.map(row => '<tr>' + cellsOf(row, open)
+    .map(({ words, hidden }) => hidden ? `<td><div hidden>${escapeHtml(words)}</div></td>` : `<td>${escapeHtml(words)}</td>`).join('') + '</tr>').join('') + '</table>';
+  return JSON.stringify({ type: 'doc', version: 1, content: [...before.map(adfBlock), { type: 'table', content: rows.map(row => ({ type: 'tableRow',
+    content: cellsOf(row, open).map(({ words, hidden }) => ({ type: 'tableCell', content: [hidden ? { type: 'extension', content: [para(words)] } : para(words)] })) })) }] });
+}
+
+test('a row that lost a cell does not keep a partial status that the whole row would change', async () => {
+  const before = ['Open questions: who pays?', 'States: open, closed.', 'Out of scope: refunds.'];
+  const cases: (readonly (readonly Cell[])[])[] = [
+    [['FR-001 MUST answer within 2 seconds', ['The system MUST be fast and easily used', true]], ['FR-002 MUST be fast', 'x'], ['FR-003 availability', 'y']],
+    [['FR-001 MUST answer within 2 seconds', 'x'], ['FR-002', ['The system MUST answer within 3 seconds.', true]]],
+  ];
+  for (const format of ['html', 'adf-json'] as const) for (const rows of cases) {
+    const run = (open: boolean) => assess(capture([only(value('body', format, table(format, before, rows, open)))]), { id: 'booking' });
+    agrees(await run(false), await run(true));
+  }
+});
+
+test('an excerpt is read in part: the lines before it were not captured', async () => {
+  const excerpt = value('body', 'markdown', 'FR-001: The system MUST answer within 2 seconds.') as Field & { coverage: 'observed' };
+  excerpt.evidence.firstLine = 4;
+  const result = await assess(capture([only(excerpt)]), { id: 'booking' });
+  assert.deepEqual(result.unread, [{ roles: ['spec'], reason: 'partial', itemIds: ['booking'], fieldId: 'body' }]);
+  assert.equal(status(result, 'E3.1'), 'unknown');
+  assert.equal(status(result, 'E1.4'), 'unknown');
+});
+
+test('a feature read in full keeps its unresolved references, and a task elsewhere defines nothing outside it', async () => {
+  const cites = item('work', 'task', field('body', 'markdown', '- [ ] T001 Log (FR-009)'));
+  const elsewhere = item('other', 'task', field('body', 'markdown', 'FR-009: The system MUST log.'));
+  const result = await assess(capture([only(field('body', 'markdown', 'Why.')), cites, elsewhere]), { id: 'booking', items: ['work'] });
+  assert.deepEqual(result.assessment.findings.map(f => f.code).filter(code => code.startsWith('I2.3')), ['I2.3.undefined-reference']);
+  assert.deepEqual(result.assessment.traceability.map(entry => entry.resolved), [false]);
+});
+
+test('unread text outside the feature changes its identity, though nothing else does', async () => {
+  const id = async (criteria: Field) => (await assess(capture([only(field('body', 'markdown', 'Why.')),
+    item('other', 'requirement', field('body', 'markdown', 'Why.'), criteria)]), { id: 'booking' })).assessment.id;
+  assert.notEqual(await id(unknownField('criteria')), await id({ id: 'criteria', coverage: 'absent' }));
+});
+
+test('a practice the engine cannot assess keeps its reason while the unread role has a document', async () => {
+  const reason = async (members: LifecycleItemV1[]) => (await assess(capture(members), { id: 'booking', items: members.slice(1).map(m => m.id) }))
+    .assessment.practices.find(p => p.id === 'C1.2')!.reasonCode;
+  const half = item('booking', 'requirement', field('body', 'markdown', description), unknownField('criteria'));
+  assert.equal(await reason([half]), 'reason.missing-roles');
+  assert.equal(await reason([half, item('work', 'task', unknownField('body'))]), 'reason.missing-roles');
+  const gone = await assess(capture([half]), { id: 'booking', items: ['gone'] });
+  assert.equal(gone.assessment.practices.find(p => p.id === 'C1.2')!.reasonCode, 'reason.unread-text');
+});
+
+test('a heading of an unread field can identify the lines of a read one, so identifiers need whole documents', async () => {
+  const later = field('criteria', 'markdown', 'The system MUST store it.\n\n## FR-001 Booking\n\nThe system MUST answer within 2 seconds.');
+  const run = async (body: Field) => assess(capture([item('booking', 'requirement', body, later)]), { id: 'booking' });
+  const full = await run(field('body', 'markdown', '## FR-005 Retry\n\nThe system MUST retry 3 times.'));
+  assert.equal(status(full, 'I1.2'), 'supported');
+  agrees(await run(unknownField('body')), full);
+});
+
+test('P2.1 is kept only from documents with no text unread', async () => {
+  const run = async (criteria: Field) => status(await assess(capture([item('booking', 'requirement',
+    field('body', 'markdown', 'The system MUST store it.\n\nThe operator reviews it.'), criteria)]), { id: 'booking' }), 'P2.1');
+  assert.equal(await run({ id: 'criteria', coverage: 'absent' }), 'partial');
+  assert.equal(await run(unknownField('criteria')), 'unknown');
 });

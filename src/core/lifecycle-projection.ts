@@ -13,7 +13,7 @@ const TEXT_ROLES: readonly Role[] = ['requirement', 'criteria'];
 export const PROJECTION_VERSION = '1';
 type Unread = Exclude<LifecycleItemV1['fields'][number]['coverage'], 'observed'>;
 /** A mapped field. `read` with no lines means that it holds markup without text. `partial`: hidden text or unknown
- *  content was left out. A field that was not read keeps its coverage; `unsupported` also when its value could not be
+ *  content was left out, or the value is an excerpt that does not start at line 1. A field that was not read keeps its coverage; `unsupported` also when its value could not be
  *  parsed. `absent` and `not-applicable` are known to hold no text. */
 export type ProjectedField = { fieldId: string; role: Role } & ({ read: true; partial: boolean } | { read: false; coverage: Unread });
 /** One item as a document for the analyzer. It is private to this process and is never written to disk. */
@@ -114,7 +114,8 @@ function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item:
       fields.push({ fieldId, role, read: false, coverage: 'unsupported' });
       continue;
     }
-    fields.push({ fieldId, role, read: true, partial: markdown.partial });
+    // An excerpt is read in part: the capture itself says that earlier lines are not in it.
+    fields.push({ fieldId, role, read: true, partial: markdown.partial || field.evidence.firstLine > 1 });
     if (!markdown.lines.some(line => line.text.trim())) continue;
     const { revision, format } = field.evidence;
     written.push({
