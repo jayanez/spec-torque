@@ -741,7 +741,7 @@ export const hostGroups: HostGroup[] = [
  * its pixel size, the product logo in site/logos shown on its tab and the product version it shows
  * (as in the table of docs/assets/README.md; a recaptured image takes its new version). */
 export const galleryShots = [
-  { image: 'workbench/analyze.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
+  { image: 'workbench/analyze.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.1' },
   { image: 'workbench/planning.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
   { image: 'workbench/sources.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
   { image: 'workbench/build.jpg', width: 2040, height: 1395, logo: 'spectorque.svg', version: '0.6.0' },
