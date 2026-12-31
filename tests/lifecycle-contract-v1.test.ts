@@ -9,7 +9,8 @@ import { lifecycleReviewText, reviewLifecycleItem } from '../src/core/lifecycle-
 import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 
 /** A 1.0 capture or profile keeps its output byte for byte. The hashes were taken before contract 1.1 existed, and
- *  changed once since: an unknown binding reads "desconocido" in Spanish. */
+ *  changed twice since: an unknown binding, and then an unknown item of the
+ *  list, read "desconocido" in Spanish. */
 const read = (file: string) => readFile('fixtures/lifecycle/' + file, 'utf8');
 const sha = (parts: string[]) => createHash('sha256').update(parts.join('\n\u0000\n')).digest('hex');
 
@@ -46,9 +47,9 @@ async function outputs(provider: string): Promise<string[]> {
 }
 
 const expected: Record<string, string> = {
-  'azure-devops': '35e14435a7432ef04345329b82f23ad323e60892119fa9edac8af88a59019ef9',
-  'jira-cloud': 'fad22f0aa7707e05024a0099cfcb8a8609e373e9b2a6c893b9c45b7ceb799729',
-  'github-projects': '7f79216a1b50cb7f30f3b2c174149085af513c16def3578d46cf6f6bfef0bbce',
+  'azure-devops': 'ea33ec0bc254bf875a4c5092ad705e7c0994db41e3c49bcc996c6180d4a3cf9f',
+  'jira-cloud': 'df2f5939eea2dbf0f1562e7ee7ba5e2b5f4128ae99bb02ea9f20f663fbaf4e11',
+  'github-projects': '5769c66e5d4c9bdc5b6798be7005033e6956517bd8eab03eb3c87bee0b47631d',
 };
 
 for (const provider of ['azure-devops', 'jira-cloud', 'github-projects']) {

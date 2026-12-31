@@ -235,6 +235,10 @@ test('the text says whether an unknown item is out of the capture or captured wi
   ] };
   const view = inspectLifecycle(capture, undefined, chosen);
   assert.deepEqual(view.profile?.bindings.map(entry => entry.state), ['unknown', 'unknown']);
+  // The item list agrees with the bindings below it, and the coverage of the scope with its own noun.
+  const spanish = lifecycleInspectionText(view, 'es', capture).split('\n');
+  assert.ok(spanish.includes('- "10042" desconocido'), spanish.join('\n'));
+  assert.ok(lifecycleInspectionText({ ...view, coverage: 'unknown' }, 'es', capture).includes('tiene cobertura desconocida.'));
   for (const [language, gone, hidden, plan, both] of [
     ['en', 'not in this capture; that does not prove it was removed', 'unknown', 'Plan: item', 'is in more than one feature'],
     ['es', 'no está en esta captura; eso no prueba que se haya eliminado', 'desconocido', 'Plan: elemento', 'está en más de una feature'],
