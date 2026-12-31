@@ -18,6 +18,7 @@ Set a separate publication timestamp for every surface because listings can be s
 | npm packages | 0.5.4: `spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque` | 2026-12-19 23:42:15 CET / 22:42:15Z (registry `time`, first package) | Pending | 2026-12-26 | 2027-01-18 |
 | npm packages | 0.5.5: `spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque` | 2026-12-20 07:32:52 CET / 06:32:52Z (registry `time`, first package) | Pending | 2026-12-27 | 2027-01-19 |
 | npm packages | 0.6.0: `spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque` | 2026-12-29 13:44:32 CET / 12:44:32Z (registry `time`, first package) | Pending | 2027-01-05 | 2027-01-28 |
+| npm packages | 0.6.1: `spectorque`, `spectorque-claude`, `spectorque-codex`, `opencode-spectorque`, `pi-spectorque` | 2026-12-31 16:02:13 CET / 15:02:13Z (registry `time`, first package) | Pending | 2027-01-07 | 2027-01-30 |
 | Codex repository catalog | 0.5.0 (`main` at `b7442c3`) | 2026-12-15 16:08:07 CET / 15:08:07Z (merge of #327) | Pending | 2026-12-22 | 2027-01-14 |
 | Claude Code repository catalog | 0.5.0 (`main` at `b7442c3`) | 2026-12-15 16:08:07 CET / 15:08:07Z (merge of #327) | Pending | 2026-12-22 | 2027-01-14 |
 | VS Code Marketplace | `jayanez.spectorque` 0.5.0 | 2026-12-15 16:28:43 CET / 15:28:43Z (gallery `lastUpdated`) | Pending | 2026-12-22 | 2027-01-14 |
@@ -27,6 +28,7 @@ Set a separate publication timestamp for every surface because listings can be s
 | VS Code Marketplace | `jayanez.spectorque` 0.5.4 | 2026-12-19 23:46:47 CET / 22:46:47Z (gallery `lastUpdated`) | Pending | 2026-12-26 | 2027-01-18 |
 | VS Code Marketplace | `jayanez.spectorque` 0.5.5 | 2026-12-20 07:37:52 CET / 06:37:52Z (gallery `lastUpdated`) | Pending | 2026-12-27 | 2027-01-19 |
 | VS Code Marketplace | `jayanez.spectorque` 0.6.0 | 2026-12-29 13:48:58 CET / 12:48:58Z (gallery `lastUpdated`) | Pending | 2027-01-05 | 2027-01-28 |
+| VS Code Marketplace | `jayanez.spectorque` 0.6.1 | 2026-12-31 16:08:01 CET / 15:08:01Z (gallery `lastUpdated`) | Pending | 2027-01-07 | 2027-01-30 |
 | Open VSX | `jayanez/spectorque` 0.5.0 | 2026-12-15 16:22:33 CET / 15:22:33Z (API `timestamp`) | Pending | 2026-12-22 | 2027-01-14 |
 | Open VSX | `jayanez/spectorque` 0.5.1 | 2026-12-16 11:00:59 CET / 10:00:59Z (API `timestamp`) | Pending | 2026-12-23 | 2027-01-15 |
 | Open VSX | `jayanez/spectorque` 0.5.2 | 2026-12-19 01:10:43 CET / 00:10:43Z (API `timestamp`) | Pending | 2026-12-26 | 2027-01-18 |
@@ -34,6 +36,7 @@ Set a separate publication timestamp for every surface because listings can be s
 | Open VSX | `jayanez/spectorque` 0.5.4 | 2026-12-19 23:40:39 CET / 22:40:39Z (API `timestamp`) | Pending | 2026-12-26 | 2027-01-18 |
 | Open VSX | `jayanez/spectorque` 0.5.5 | 2026-12-20 07:31:03 CET / 06:31:03Z (API `timestamp`) | Pending | 2026-12-27 | 2027-01-19 |
 | Open VSX | `jayanez/spectorque` 0.6.0 | 2026-12-29 13:41:08 CET / 12:41:08Z (API `timestamp`) | Pending | 2027-01-05 | 2027-01-28 |
+| Open VSX | `jayanez/spectorque` 0.6.1 | 2026-12-31 15:59:34 CET / 14:59:34Z (API `timestamp`) | Pending | 2027-01-07 | 2027-01-30 |
 | MCP Registry | `io.github.jayanez/spectorque` 0.5.0 | 2026-12-15 16:29:51 CET / 15:29:51Z (`publishedAt`) | Pending | 2026-12-22 | 2027-01-14 |
 | MCP Registry | `io.github.jayanez/spectorque` 0.5.1 | 2026-12-16 11:06:31 CET / 10:06:31Z (`publishedAt`) | Pending | 2026-12-23 | 2027-01-15 |
 | MCP Registry | `io.github.jayanez/spectorque` 0.5.2 | 2026-12-19 09:15:19 CET / 08:15:19Z (`publishedAt`) | Pending | 2026-12-26 | 2027-01-18 |
@@ -41,6 +44,7 @@ Set a separate publication timestamp for every surface because listings can be s
 | MCP Registry | `io.github.jayanez/spectorque` 0.5.4 | 2026-12-19 23:43:35 CET / 22:43:35Z (`publishedAt`) | Pending | 2026-12-26 | 2027-01-18 |
 | MCP Registry | `io.github.jayanez/spectorque` 0.5.5 | 2026-12-20 07:34:30 CET / 06:34:30Z (`publishedAt`) | Pending | 2026-12-27 | 2027-01-19 |
 | MCP Registry | `io.github.jayanez/spectorque` 0.6.0 | 2026-12-29 13:52:45 CET / 12:52:45Z (`publishedAt`) | Pending | 2027-01-05 | 2027-01-28 |
+| MCP Registry | `io.github.jayanez/spectorque` 0.6.1 | 2026-12-31 16:04:29 CET / 15:04:29Z (`publishedAt`) | Pending | 2027-01-07 | 2027-01-30 |
 | Pi package directory | `pi-spectorque` 0.5.0 (from npm) | 2026-12-15 16:26:40 CET / 15:26:40Z (npm `time`) | Pending | 2026-12-22 | 2027-01-14 |
 | Pi package directory | `pi-spectorque` 0.5.1 (from npm) | 2026-12-16 11:03:12 CET / 10:03:12Z (npm `time`) | Pending | 2026-12-23 | 2027-01-15 |
 | Pi package directory | `pi-spectorque` 0.5.2 (from npm) | 2026-12-19 01:12:58 CET / 00:12:58Z (npm `time`) | Pending | 2026-12-26 | 2027-01-18 |
@@ -48,6 +52,7 @@ Set a separate publication timestamp for every surface because listings can be s
 | Pi package directory | `pi-spectorque` 0.5.4 (from npm) | 2026-12-19 23:42:17 CET / 22:42:17Z (npm `time`) | Pending | 2026-12-26 | 2027-01-18 |
 | Pi package directory | `pi-spectorque` 0.5.5 (from npm) | 2026-12-20 07:33:39 CET / 06:33:39Z (npm `time`) | Pending | 2026-12-27 | 2027-01-19 |
 | Pi package directory | `pi-spectorque` 0.6.0 (from npm) | 2026-12-29 13:45:26 CET / 12:45:26Z (npm `time`) | Pending | 2027-01-05 | 2027-01-28 |
+| Pi package directory | `pi-spectorque` 0.6.1 (from npm) | 2026-12-31 16:02:13 CET / 15:02:13Z (npm `time`) | Pending | 2027-01-07 | 2027-01-30 |
 | ThinkRail gallery | Pending | Pending | Pending | Pending | Pending |
 | OpenAI public directory | Pending | Pending | Pending | Pending | Pending |
 | Claude public directory | Pending | Pending | Pending | Pending | Pending |
