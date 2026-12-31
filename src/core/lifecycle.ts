@@ -47,6 +47,12 @@ export const itemTypeSchema = z.strictObject({ name: sourceIdentifier, id: sourc
 export const redactedCard = (provider: z.infer<typeof sourceIdentitySchema>['provider'], item: LifecycleItemV1 | undefined) =>
   provider === 'github-projects' && item?.coverage === 'unknown' && item.fields.length > 0 &&
   item.fields.every(field => field.coverage === 'forbidden');
+
+/** A card whose real kind was not received, so that the kind the reader records is a placeholder: a redacted card, one
+ *  whose content GitHub did not send (no `content-id`) or one whose Issue could not be read (no `state`). */
+export const undisclosedCard = (provider: SourceSnapshotV1['source']['provider'], item: LifecycleItemV1 | undefined) =>
+  redactedCard(provider, item) || provider === 'github-projects' && item?.kind === 'task' && Boolean(item.fields.some(field =>
+    (field.id === 'content-id' || field.id === 'state') && (field.coverage === 'unknown' || field.coverage === 'forbidden')));
 const uniqueIds = z.array(sourceIdentifier).max(LIFECYCLE_ITEM_LIMIT).refine(ids => new Set(ids).size === ids.length);
 const parent = z.discriminatedUnion('coverage', [
   z.strictObject({ coverage: z.literal('observed'), id: sourceIdentifier }),

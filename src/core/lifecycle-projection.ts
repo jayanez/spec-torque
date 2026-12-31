@@ -6,10 +6,14 @@ import { lifecycleMarkdown, type TextPosition } from './lifecycle-text.js';
 export interface LineOrigin extends TextPosition {
   itemId: string; fieldId: string; revision: SourceEvidenceV1['revision']; format: SourceEvidenceV1['format'];
 }
-type Role = 'requirement' | 'criteria';
+type Role = 'requirement' | 'criteria' | 'design' | 'plan';
+/** The fields that make the specification or the tasks of an item. */
+const TEXT_ROLES: readonly Role[] = ['requirement', 'criteria'];
+/** The version of how text is projected. It is part of the identity of an assessment. */
+export const PROJECTION_VERSION = '1';
 type Unread = Exclude<LifecycleItemV1['fields'][number]['coverage'], 'observed'>;
 /** A mapped field. `read` with no lines means that it holds markup without text. `partial`: hidden text or unknown
- *  content was left out. A field that was not read keeps its coverage; `unsupported` also when its value could not be
+ *  content was left out, or the value is an excerpt that does not start at line 1. A field that was not read keeps its coverage; `unsupported` also when its value could not be
  *  parsed. `absent` and `not-applicable` are known to hold no text. */
 export type ProjectedField = { fieldId: string; role: Role } & ({ read: true; partial: boolean } | { read: false; coverage: Unread });
 /** One item as a document for the analyzer. It is private to this process and is never written to disk. */
@@ -86,14 +90,20 @@ function arrange(written: Written[]): Written[] {
   return [slice(host, 0, at), ...plain, slice(host, at), ...rest];
 }
 
-function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item: LifecycleItemV1): ProjectedDocument {
-  const { provider, origin, projectId } = snapshot.source;
+/** The namespace of a capture: every path and feature ID of one source starts with it. */
+export const sourcePath = ({ provider, origin, projectId }: SourceSnapshotV1['source']) =>
+  `external/${segment(provider)}/${segment(origin)}/${segment(projectId)}`;
+export const itemPath = (source: SourceSnapshotV1['source'], itemId: string) => `${sourcePath(source)}/${itemSegment(itemId)}`;
+
+function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item: LifecycleItemV1,
+  roles = TEXT_ROLES, path = `${itemPath(snapshot.source, item.id)}.md`): ProjectedDocument {
   const observed = new Map(item.fields.map(field => [field.id, field]));
   const fields: ProjectedField[] = [];
   const written: Written[] = [];
   for (const mapping of profile.fields) {
-    const { fieldId, role, itemKind } = mapping;
-    if (itemKind !== item.kind || (role !== 'requirement' && role !== 'criteria')) continue;
+    const { fieldId, itemKind } = mapping;
+    const role = roles.find(wanted => wanted === mapping.role);
+    if (itemKind !== item.kind || !role) continue;
     const field = observed.get(fieldId);
     if (field?.coverage !== 'observed') {
       fields.push({ fieldId, role, read: false, coverage: field?.coverage ?? 'unknown' });
@@ -104,7 +114,8 @@ function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item:
       fields.push({ fieldId, role, read: false, coverage: 'unsupported' });
       continue;
     }
-    fields.push({ fieldId, role, read: true, partial: markdown.partial });
+    // An excerpt is read in part: the capture itself says that earlier lines are not in it.
+    fields.push({ fieldId, role, read: true, partial: markdown.partial || field.evidence.firstLine > 1 });
     if (!markdown.lines.some(line => line.text.trim())) continue;
     const { revision, format } = field.evidence;
     written.push({
@@ -124,7 +135,7 @@ function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item:
   }
   const title = observed.get('title');
   return {
-    path: `external/${segment(provider)}/${segment(origin)}/${segment(projectId)}/${itemSegment(item.id)}.md`,
+    path,
     itemId: item.id,
     content: text.join('\n'),
     lines,
@@ -144,6 +155,21 @@ export function projectLifecycle(snapshot: SourceSnapshotV1, profile: SourceProf
     return projectItem(snapshot, profile, item);
   });
 }
+
+/**
+ * The plan that an item holds, at `<item>/plan.md`: its design and plan fields when the profile maps any for its kind,
+ * and otherwise its description and criteria, which the caller then takes out of the specification.
+ */
+export function projectPlan(snapshot: SourceSnapshotV1, profile: SourceProfileV1, itemId: string): ProjectedDocument {
+  requireMatchingSource(snapshot, profile);
+  const item = snapshot.items.find(candidate => candidate.id === itemId);
+  if (!item) throw new LifecycleSnapshotError('item-unknown');
+  return projectItem(snapshot, profile, item, holdsPlanFields(profile, item.kind) ? ['design', 'plan'] : TEXT_ROLES,
+    `${itemPath(snapshot.source, itemId)}/plan.md`);
+}
+/** Whether the profile maps a design or plan field for a kind of item, so that its plan is apart from its text. */
+export const holdsPlanFields = (profile: SourceProfileV1, kind: LifecycleItemV1['kind']) =>
+  profile.fields.some(mapping => mapping.itemKind === kind && (mapping.role === 'design' || mapping.role === 'plan'));
 
 /** The 1-based projected lines that come from a place of a field: a line of its value, or a JSON pointer of its ADF. */
 export function projectedLines(document: ProjectedDocument, at: { fieldId: string; line?: number; pointer?: string }): number[] {
