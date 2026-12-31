@@ -15,13 +15,19 @@ export interface CaptureLimits { paginationLimited: boolean; /** The GitHub toke
 /**
  * How much of one item was read, from what the capture records.
  * `extra`: all its text was read, and the provider holds more about it, such as labels, hierarchy or dependencies.
+ * `format`: all its text was read, and the only thing missing is the proof of the format of some of it.
  * `content`: part of its own text is missing. `hidden`: the provider gave no content. `unread`: nothing was observed.
  */
-export type Reading = 'read' | 'extra' | 'content' | 'hidden' | 'unread';
+export type Reading = 'read' | 'extra' | 'format' | 'content' | 'hidden' | 'unread';
 
 /** Dependencies and the proof of a format are not part of the text of an item. */
-const missing = (field: Field) => !dependenciesUnread(field) && !formatUnproven(field) && (field.coverage === 'unknown' || field.coverage === 'unsupported' || field.coverage === 'forbidden');
-export const missingFields = (item: Item) => item.fields.filter(missing);
+const missing = (field: Field, item: Item) => !dependenciesUnread(field) && !formatUnproven(field, item) &&
+  (field.coverage === 'unknown' || field.coverage === 'unsupported' || field.coverage === 'forbidden');
+export const missingFields = (item: Item) => item.fields.filter(field => missing(field, item));
+const hasUnprovenFormat = (item: Item) => item.fields.some(field => formatUnproven(field, item));
+/** Nothing else makes the item partial: its parent is known, and every other field was answered. */
+const onlyFormat = (item: Item) => hasUnprovenFormat(item) && item.parent?.coverage !== 'unknown' &&
+  item.fields.every(field => formatUnproven(field, item) || ['observed', 'absent', 'not-applicable'].includes(field.coverage));
 
 export function itemReading(item: Item): Reading {
   const content = item.fields.find(field => field.id === 'content-id')?.coverage;
@@ -29,8 +35,9 @@ export function itemReading(item: Item): Reading {
   if (content === 'forbidden') return 'hidden';
   if (item.coverage === 'unknown') return 'unread';
   if (content === 'unknown') return 'hidden';
-  if (item.fields.some(missing)) return 'content';
-  return item.coverage === 'partial' ? 'extra' : 'read';
+  if (missingFields(item).length) return 'content';
+  if (item.coverage !== 'partial') return 'read';
+  return onlyFormat(item) ? 'format' : 'extra';
 }
 
 export const isCriteria = (id: string) => id === 'Microsoft.VSTS.Common.AcceptanceCriteria' || id.startsWith('customfield_');
@@ -66,6 +73,8 @@ export interface CaptureSummary {
   /** Left out because a person asked for it, so not missing. Undefined when the whole scope was asked for. */
   excluded?: number;
   extra: number;
+  /** Items whose only gap is the proof of a format. */
+  format: number;
   /** Which text is empty in the items of the `blank` filter. */
   blank: ReturnType<typeof blankText>;
   filters: Record<Filter, number>;
@@ -82,9 +91,10 @@ export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'i
   // A live read already counts what it left out: as not returned for a selection, and by the limit that cut it.
   const leftOut = requested === undefined && Boolean(unread?.some(entry => entry.reason !== 'limit' || !(sizeLimit || cardLimit)));
   const extra = items.filter(item => itemReading(item) === 'extra').length;
+  const format = items.filter(item => itemReading(item) === 'format').length;
   const lost = tooBig || overLimit || notReturned || fieldLimited || leftOut || filters.content || filters.hidden || filters.unread;
-  return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, blank: blankText(items), filters,
-    status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !extra ? 'incomplete' : 'content' };
+  return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, format, blank: blankText(items), filters,
+    status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !(extra || format) ? 'incomplete' : 'content' };
 }
 
 export function observed(item: Item, id: string): string | undefined {

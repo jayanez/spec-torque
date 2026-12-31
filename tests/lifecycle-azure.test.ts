@@ -13,7 +13,7 @@ import { inspectLifecycle, lifecycleInspectionText } from '../src/core/lifecycle
 import { describeMissingAccess } from '../src/node/lifecycle-sync-confirm.js';
 import { transport } from '../src/node/lifecycle-transport.js';
 import { lifecycleImpact } from '../src/core/lifecycle-impact.js';
-import { itemReading, missingFields } from '../src/web/capture-model.js';
+import { itemReading, missingFields, summarize } from '../src/web/capture-model.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
@@ -303,7 +303,7 @@ test('on 7.2 only no mark or html is HTML, and only markdown is Markdown; anythi
   }
 });
 
-test('a text of unproven format is named in the capture and in its text, and the Workbench reads it as before', async () => {
+test('a text of unproven format is named in the capture and in its text, and the Workbench gives that reason', async () => {
   const capture = await read({ batch: refusePreview(400), rows: () => [row(4, {}, marked())] }).capture;
   assert.deepEqual(unproven(capture), ['format:body', 'format:' + criteria]);
   // The list of items has no fields, and the view of one item has them: both give the reason, once.
@@ -314,7 +314,7 @@ test('a text of unproven format is named in the capture and in its text, and the
   }
   const status = inspectLifecycle(capture, undefined, undefined, undefined, 'status');
   assert.match(lifecycleInspectionText(status, 'en', capture), /"4" The format of "body" could not be proven/);
-  assert.deepEqual([missingFields(capture.items[0]), itemReading(capture.items[0])], [[], 'extra']);
+  assert.deepEqual([missingFields(capture.items[0]), itemReading(capture.items[0])], [[], 'format']);
 });
 
 test('on 7.1 the criteria that are marked html are written, though the description is not proven', async () => {
@@ -417,4 +417,17 @@ test('the body of a refused request that is not read is cancelled', async () => 
     await assert.rejects(get('https://dev.azure.com/org/x'), new RegExp('HTTP ' + status));
     assert.equal(cancelled, true, 'status ' + status);
   }
+});
+
+test('the Workbench counts an unproven format apart, and keeps the other reasons of an item', async () => {
+  const capture = await read({ batch: refusePreview(400), rows: () => [row(4, {}, marked()), row(5, {}, marked())] }, ['4', '5']).capture;
+  const [only, both] = structuredClone(capture.items);
+  both.fields.push({ id: 'dependencies', coverage: 'unknown' });
+  assert.deepEqual([itemReading(only), itemReading(both)], ['format', 'extra']);
+  const summary = summarize({ ...capture, items: [only, both] });
+  assert.deepEqual([summary.format, summary.extra, summary.status], [1, 1, 'content']);
+  assert.equal(summarize({ ...capture, items: [only] }).status, 'content');
+  const unpaired = structuredClone(only);
+  unpaired.fields.push({ id: 'format:notes', coverage: 'unknown' });
+  assert.deepEqual(missingFields(unpaired).map(field => field.id), ['format:notes']);
 });

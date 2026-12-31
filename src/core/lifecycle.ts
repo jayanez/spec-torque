@@ -170,10 +170,10 @@ export const dependenciesUnread = (field: LifecycleItemV1['fields'][number]) =>
  *  unknown, so its item is partial. The text is kept as HTML, and it is never written over nor offered as an update. */
 export const formatFieldId = (fieldId: string) => 'format:' + fieldId;
 /** A field is that mark only when the text that it names is observed in the same item: otherwise it is a field like any
- *  other, which an imported file may hold. Without the item, only the name and the coverage are looked at. */
-export const formatUnproven = (field: LifecycleItemV1['fields'][number], item?: Pick<LifecycleItemV1, 'fields'>) =>
+ *  other, which an imported file may hold. */
+export const formatUnproven = (field: LifecycleItemV1['fields'][number], item: Pick<LifecycleItemV1, 'fields'>) =>
   field.id.startsWith(formatFieldId('')) && field.coverage === 'unknown' &&
-  (!item || item.fields.some(text => formatFieldId(text.id) === field.id && text.coverage === 'observed'));
+  item.fields.some(text => formatFieldId(text.id) === field.id && text.coverage === 'observed');
 export const unprovenFormat = (item: Pick<LifecycleItemV1, 'fields'> | undefined, fieldId: string) =>
   item?.fields.some(field => field.id === formatFieldId(fieldId) && formatUnproven(field, item)) ?? false;
 /** The IDs of the texts of an item whose format is not proven. */

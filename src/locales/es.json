@@ -402,6 +402,8 @@
         "other": "La fuente no devolvió todo",
         "extra_one": "Datos adicionales de {{count}} elemento",
         "extra_other": "Datos adicionales de {{count}} elementos",
+        "format_one": "Formato del texto sin probar en {{count}} elemento",
+        "format_other": "Formato del texto sin probar en {{count}} elementos",
         "blank_one": "{{count}} sin descripción o criterios",
         "blank_other": "{{count}} sin descripción o criterios",
         "blankBody_one": "{{count}} sin descripción",
@@ -416,11 +418,13 @@
         "fields": "Campos por tarjeta",
         "returned": "Seleccionados que no llegaron",
         "extra": "Datos adicionales no incluidos",
+        "format": "Formato del texto sin probar",
         "fieldStates": "Qué significa cada etiqueta"
       },
       "why": {
         "complete": "Se leyeron todos los elementos y campos de este ámbito.",
         "content": "El texto de todos los elementos de la lista está leído. Faltan otros datos del proveedor, y la lectura no registra cuáles.",
+        "contentFormat": "El texto de todos los elementos de la lista está leído. No se pudo probar el formato de parte de él: se conserva como HTML y no se actualiza.",
         "incomplete": "Faltan elementos o parte de su contenido. El resumen indica qué falta. SpecTorque nunca rellena lo que no pudo leer.",
         "none": "No se pudo leer nada de este ámbito.",
         "sizeProject": "Una lectura guarda como máximo {{size}} MB. Se incluyen las primeras tarjetas del Project que caben. Para hacer sitio, lee solo las abiertas, divide el Project o archiva las que no necesites.",
@@ -435,6 +439,7 @@
         "missing": "Algún campo no llegó del proveedor, supera el tamaño admitido o tiene un formato que no se puede leer. Cada elemento indica cuál.",
         "other": "Algunos elementos o datos no estaban disponibles. La lectura no registra cuáles.",
         "extra": "Su texto está leído. El proveedor guarda además otros datos, como etiquetas, hitos o jerarquía, que la lectura no incluye del todo.",
+        "format": "Su texto se ha leído, pero no se pudo probar su formato: se conserva como HTML y no se actualiza.",
         "blank": "El campo existe en el origen, pero está vacío. No es un fallo de lectura.",
         "fieldStates": "Leído: el texto original está guardado aquí. Vacío: en el origen no hay texto. No recibido: el proveedor no lo envió. No compatible: es demasiado largo o su formato no se puede leer. Sin permiso: el proveedor no dejó que esta cuenta lo viera. No aplica a este tipo: los elementos de este tipo no lo tienen.",
         "recorded": "La lectura registra por qué. Consulta «Evidencia como texto»."

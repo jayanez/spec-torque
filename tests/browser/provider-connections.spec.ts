@@ -870,6 +870,60 @@ test('the mark of an unproven format is not listed as a field of the item', asyn
   await expect(item.locator('.capture-fields li').filter({ hasText: 'format:body' })).toHaveCount(0);
 });
 
+const formatWords = {
+  en: {
+    notes: ['The format of Description could not be proven: it is kept as HTML and is not updated.', 'The format of Acceptance criteria could not be proven: it is kept as HTML and is not updated.'],
+    missing: 'Not read: Description.', gap: 'Unproven text format in 2 items', status: 'Content read',
+    hint: 'The text of every item in the list was read. The format of some of it could not be proven: it is kept as HTML and is not updated.',
+    gapHint: 'Its text was read, but its format could not be proven: it is kept as HTML and is not updated.',
+  },
+  es: {
+    notes: ['No se pudo probar el formato de Descripción: se conserva como HTML y no se actualiza.', 'No se pudo probar el formato de Criterios de aceptación: se conserva como HTML y no se actualiza.'],
+    missing: 'Sin leer: Descripción.', gap: 'Formato del texto sin probar en 2 elementos', status: 'Contenido leído',
+    hint: 'El texto de todos los elementos de la lista está leído. No se pudo probar el formato de parte de él: se conserva como HTML y no se actualiza.',
+    gapHint: 'Su texto se ha leído, pero no se pudo probar su formato: se conserva como HTML y no se actualiza.',
+  },
+} as const;
+for (const language of ['en', 'es'] as const) {
+  test(`${language} an unproven format is named field by field, and the summary says nothing else is missing`, async ({ page, workspace: { url } }) => {
+    const w = formatWords[language];
+    const base = await snapshotOf('azure-devops', language);
+    const criteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
+    const seen = (id: string, original: string) =>
+      ({ id, coverage: 'observed' as const, evidence: { format: 'html' as const, original, firstLine: 1, revision: { kind: 'provider' as const, value: '1' } } });
+    const mark = (id: string) => ({ id: 'format:' + id, coverage: 'unknown' as const });
+    const item = (number: number, fields: SourceSnapshotV1['items'][number]['fields']): SourceSnapshotV1['items'][number] => ({
+      id: String(number), key: String(number), kind: 'requirement', coverage: 'partial', dependencies: [], parent: { coverage: 'absent' },
+      fields: [seen('title', 'Item ' + number), ...fields] });
+    const snapshot: SourceSnapshotV1 = { ...base, coverage: 'partial', unread: undefined, items: [
+      item(1, [seen('body', '<p>One.</p>'), seen(criteria, '<p>Two.</p>'), mark('body'), mark(criteria)]),
+      item(2, [seen('body', '<p>One.</p>'), seen(criteria, '<p>Two.</p>'), mark(criteria)]),
+    ] };
+    await lifecycle(page, 'azure-devops', ({ path }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } } : undefined, language);
+    await openProvider(page, url, 'azure-devops', language);
+    await authenticate(page, 'azure-devops', language);
+    await pick(page, words[language].project, 'Lab');
+    await page.getByRole('checkbox').first().check();
+    await page.getByRole('button', { name: words[language].read }).click();
+    await showSummary(page);
+    const summary = page.locator('.reading-summary');
+    await expect(summary.locator('header .coverage')).toHaveText(w.status);
+    await expect(summary.locator('.reading-gaps li')).toContainText(w.gap);
+    await summary.locator('.reading-gaps .hint-trigger').click();
+    await expect(page.getByText(w.gapHint, { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await showList(page);
+    await captureCard(page).locator('.hint-trigger').click();
+    await expect(page.getByText(w.hint, { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await captured(page).filter({ hasText: 'Item 1' }).click();
+    const detail = page.locator('.capture-item');
+    await expect(detail.locator('.item-note')).toHaveText([...w.notes]);
+    await expect(detail.locator('.capture-fields li').filter({ hasText: 'format:' })).toHaveCount(0);
+    await noOverflow(page);
+  });
+}
+
 const descriptionWords = {
   en: { name: 'Description', empty: '1 without a description', missing: '1 with content not read', itemEmpty: 'At the source, the description is empty.', itemMissing: 'Not read: Description.', read: 'Read' },
   es: { name: 'Descripción', empty: '1 sin descripción', missing: '1 con contenido no leído', itemEmpty: 'En el origen, la descripción está vacía.', itemMissing: 'Sin leer: Descripción.', read: 'Leído' },
