@@ -3047,7 +3047,7 @@ npm run package:claude && claude plugin test integrations/claude
 
 **Readings fixed before the fresh set was read**, with the frozen text open:
 
-- only spaces and tabs are indentation, so a line that starts with a no-break space is not indented, and a bullet followed by a no-break space is wrapped text of the line above;
+- only spaces and tabs are indentation, so a line that starts with a no-break space is not indented, and a bullet preceded by a no-break space is wrapped text of the line above;
 - a range that carries another specification's prefix is left unresolved.
 
 **Known differences between the engine and the judge, written down before the fresh set was read:**
@@ -3067,8 +3067,8 @@ npm run package:claude && claude plugin test integrations/claude
 | no task | 4 | 4 | 0 |
 
 - Forms seen: prefixes (`AC3.2`) 10, semicolon lists 8, headings in other languages 6, numbering of another document 6, lines `N.k` 5, "All requirements" 5, a heading for each criterion 4, full-width colon 4,
-  `N.M.k` 3, trailing notes 3, external IDs 2, bullets 2, `- (done)` 2, `- [ ]*` 2, no criteria heading 1, trailing dot 1.
-- "All", by a pattern count: 70 of 264 features in 19 repositories; it is the only unresolved form in 47 (25 to 144 when the repositories are resampled).
+  `N.M.k` 3, trailing notes 3, external IDs 2, bullets 2, `- (done)` 2, the escaped `- [ ]\*` 2, no criteria heading 1, trailing dot 1.
+- "All", by a pattern count: 70 of 264 features (25 to 144 when the repositories are resampled), in 19 repositories; it is the only unresolved form in 47.
 - The total that went down and the C1.3 `supported` → `partial` are the same scope, and the move is right: 10 of its 78 criteria are cited by nothing.
 - 10 of 10 features that became `supported` are really traced.
 
