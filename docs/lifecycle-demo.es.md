@@ -69,7 +69,7 @@ sin soporte producen cobertura parcial. Genera otra captura para actualizar
 la observación. La ruta autenticada es de lectura para Projects personales
 en GitHub.com. #475 cubre los Projects de organización y #281 las relaciones.
 
-El Issue padre se identifica cuando también aparece en la captura. El recuento de subissues no acredita la cobertura de relaciones. Los Issues que bloquean a otro se cuentan, abiertos o cerrados, pero no se leen: un Issue con bloqueos, o sin ese recuento, queda como parcial. El recorrido de relaciones tipadas sigue abierto en #281.
+El Issue padre se identifica cuando también aparece en la captura. Cada Issue registra su tipo de issue y el ID del tipo como `type`, y lee sus subissues, los Issues que lo bloquean o a los que bloquea y el que duplica, hasta 100 por relación y 100 enlaces por elemento. Un Issue relacionado sin tarjeta en el Project se nombra por repositorio y número y no se lee. Una relación cortada, rechazada o no recibida queda parcial o desconocida, nunca vacía; un Issue cuyos bloqueos no se leyeron todos queda como parcial. La evidencia es sintética: ninguna lectura real ha usado todavía estos campos (#281).
 
 Para cualquiera de los tres proveedores, abre **Preparar una captura del
 proveedor** en el inspector Lifecycle del Workbench. Configura el ámbito y

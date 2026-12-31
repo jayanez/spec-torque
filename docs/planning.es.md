@@ -86,7 +86,7 @@ spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-es-1.1.json --v
 
 Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo escriben 1.1, pero algunos datos siguen siendo desconocidos por ahora: la categoría de estado de todos los elementos de Azure, por lo que su avance los cuenta como desconocidos; los hitos de todos los proveedores; y los enlaces de GitHub.
 
-Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1 (de enlaces, solo si ambas capturas los leyeron todos, lo que hoy solo hacen las de Azure), y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias. Un enlace de bloqueo añadido o quitado alcanza al elemento que bloquea.
+Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1 (de enlaces, solo si ambas capturas los leyeron todos, lo que las de Jira nunca hacen), y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias. Un enlace de bloqueo añadido o quitado alcanza al elemento que bloquea.
 
 ### Versiones 1.0 y 1.1 del contrato
 
