@@ -65,7 +65,10 @@ test('R4: a part that is neither only IDs nor a range is unresolved and cites no
 test('R4: a hyphen between two IDs of one family is a range, and between an ID and another is neither', async () => {
   const requirements = two + fr('001', '002', '003');
   assert.equal((await read(requirements, task('1.1, 1.2, FR-001-FR-003'))).c13, SUPPORTED);
-  for (const part of ['SC-001-FR-002', 'RF-001-FR-002..003']) assert.equal((await read(requirements, task(`1.1, 1.2, ${part}`))).c13, unresolved(part), part);
+  const part = 'RF-001-FR-002..003';
+  assert.equal((await read(requirements, task(`1.1, 1.2, ${part}`))).c13, unresolved(part));
+  // `SC-001` is the namespace of an ID of another specification there, as B367 reads it.
+  assert.equal((await read(two, task('1.1, 1.2, SC-001-FR-002'))).c13, SUPPORTED);
 });
 
 test('R2: the text of an empty item starts one column after its marker and a space', async () => {
@@ -74,8 +77,6 @@ test('R2: the text of an empty item starts one column after its marker and a spa
 });
 
 test('R5: a list item is indented with spaces and tabs, not with a no-break space', async () => {
-  const got = await read(two, '# Tasks\n\n- [ ] 1. Do it\n\u00a0\u00a0- _Requirements: 1.1, 1.2_\n');
-  assert.equal(got.c13, 'missing no-evidence');
   const chain = await read(two, '# Tasks\n\n- [ ] 1. Do it\n\u00a0- plain\n   - _Requirements: 1.1, 1.2_\n');
   assert.equal(chain.c13, 'missing unresolved-kiro-references 1.1, 1.2');
   // The same in requirements.md: the line is no list item, so no criterion.
@@ -114,9 +115,8 @@ test('the native and the recognized ranges of a line have their own budgets', as
   assert.equal((await read(requirements, task('FR-001..FR-150, 1.1-1.150'))).c13, SUPPORTED);
 });
 
-test('R4: the ends of a native range are joined with spaces, not tabs', async () => {
-  for (const part of ['1.1\t-\t1.2', '1.1\tto\t1.2']) assert.match((await read(two, task(part))).c13, /^missing unresolved-kiro-references /, JSON.stringify(part));
-  assert.equal((await read(two, task('1.1 to 1.2'))).c13, SUPPORTED);
+test('R4: spaces or tabs join the ends of a native range', async () => {
+  for (const part of ['1.1\t-\t1.2', '1.1\tto\t1.2', '1.1 to 1.2']) assert.equal((await read(two, task(part))).c13, SUPPORTED, JSON.stringify(part));
 });
 
 test('R2: a decomposed accent reads as the accented heading', async () => {
@@ -149,4 +149,66 @@ test('R6: a native citation is no evidence of I2.3, with a design.md too', async
   assert.deepEqual(got.of('I2.3').evidence.map(e => e.path), [DIR + 'design.md']);
   const native = await read(two, task('1.1, 1.2'), '# Design\n\nThe design.\n');
   assert.equal(native.of('I2.3').status, 'missing');
+});
+
+test('R5: any white space may indent an annotation, which then belongs to the item it is wrapped under', async () => {
+  for (const line of ['\u00a0\u00a0_Requirements: 1.1, 1.2_', '\u00a0\u00a0- _Requirements: 1.1, 1.2_', '\n\u00a0\u00a0_Requirements: 1.1, 1.2_']) {
+    assert.equal((await read(two, `# Tasks\n\n- [ ] 1. Do it\n${line}\n`)).c23, SUPPORTED, JSON.stringify(line));
+  }
+  // After a blank line the no-break space wraps nothing.
+  assert.equal((await read(two, '# Tasks\n\nprose\n\n\u00a0- _Requirements: 1.1, 1.2_\n')).c13, 'missing unresolved-kiro-references 1.1, 1.2');
+});
+
+test('R5: a wrapped annotation belongs to the item it is wrapped under, and nothing wraps onto a fence', async () => {
+  const plan = (between: string) => `# Tasks\n\n- [ ] 1. Do it\n  - _Requirements: 1.1_\n  - [ ] 1.1 Sub\n${between}\u00a0- _Requirements: 1.2_\n`;
+  assert.equal((await read(two, plan(''))).c23, SUPPORTED);
+  assert.match((await read(two, plan('```\nx\n```\n'))).c23, /^partial /);
+});
+
+test('R4: a repeated part is read again when the budget left differs, and charges it every time', async () => {
+  const numbers = Array.from({ length: 150 }, (_, i) => String(i + 1).padStart(3, '0')).filter(n => n !== '100');
+  const notes = async (...lines: string[]) => (await read(fr(...numbers), task(...lines))).c13;
+  assert.equal(await notes('FR-001..FR-099, FR-001..FR-150', 'FR-001..FR-150'), unresolved('FR-001..FR-150'));
+  assert.doesNotMatch(await notes('FR-001..FR-099', 'FR-001..FR-099, FR-001..FR-150'), /unresolved/);
+});
+
+test('R2: the text column of an empty item follows its trailing spaces', async () => {
+  assert.equal((await read(two + '\n### Notes\n\n-   \n  1. x\n', task('1.1, 1.2'))).c13, 'partial unread-kiro-criteria Requirement 1');
+  assert.equal((await read(two + '\n### Notes\n\n-   \n    1. x\n', task('1.1, 1.2'))).c13, SUPPORTED);
+});
+
+test('R4: an ID of another specification has no ranges; alone it is ignored', async () => {
+  assert.equal((await read(two, task('1.1, 1.2, SPEC-2/FR-004'))).c13, SUPPORTED);
+  for (const part of ['SPEC-2/FR-004..005', 'SPEC-2/FR-004..300', 'SPEC-2/FR-004-FR-005', 'OTHER-FR-001..003']) {
+    assert.match((await read(two, task(`1.1, 1.2, ${part}`))).c13, /unresolved-kiro-references /, part);
+  }
+});
+
+test('R2: a definition on a heading gives its requirement something read', async () => {
+  const got = await read(two + '\n## Requirement 2\n\n### FR-001: The system MUST x\n', task('1.1, 1.2, FR-001'));
+  assert.equal(got.c13, SUPPORTED);
+});
+
+test('R2: a heading starts the text columns anew', async () => {
+  const got = await read(two + '\n### Notes\n\n- n\n\n### More\n\n  1. x\n', task('1.1, 1.2'));
+  assert.equal(got.c13, 'partial unread-kiro-criteria Requirement 1');
+});
+
+test('R2: a definition as a numbered item outside the criteria leaves its requirement read', async () => {
+  const got = await read(two + '\n### Notes\n\n1. FR-001: The system MUST x\n', task('1.1, 1.2, FR-001'));
+  assert.equal(got.c13, SUPPORTED);
+});
+
+test('R3: a number shared by a definition and a plain criterion is a native unit that nothing reaches', async () => {
+  const requirements = criteria(2) + '1. FR-001: The system MUST x\n1. plain\n';
+  assert.equal((await read(requirements, task('1.2, FR-001'))).c13, 'partial uncited-kiro-criteria 1.1');
+  assert.equal((await read(requirements, task('1.1, 1.2, FR-001'))).c13, unresolved('1.1'));
+});
+
+test('R4: ranges may use up the budget of a line exactly', async () => {
+  const native = criteria(...Array.from({ length: 200 }, (_, i) => i + 1));
+  assert.equal((await read(native, task('1.1-1.150, 1.151-1.200'))).c13, SUPPORTED);
+  assert.equal((await read(native, task('1.1-1.150, 1.150-1.200'))).c13, unresolved('1.150-1.200'));
+  const numbers = Array.from({ length: 200 }, (_, i) => String(i + 1).padStart(3, '0'));
+  assert.equal((await read(fr(...numbers), task('FR-001..FR-150, FR-151..FR-200'))).c13, SUPPORTED);
 });

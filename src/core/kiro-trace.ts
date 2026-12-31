@@ -4,7 +4,7 @@
  * line a bounded number of times: the heading stack holds at most six levels, the list stack is searched by bisection, and
  * no pattern retries a run.
  */
-import { criterionId, headingLevel, listItem, requirementId, thematicBreak, unrecognizedId } from './line-start.js';
+import { headingLevel, listItem, requirementId, thematicBreak, unrecognizedId } from './line-start.js';
 import { idRanges, qualifierLength, textBefore } from './references.js';
 
 /** What this module reads of an engine line: `heading`, `fenced`, the H5a `continuation` and `unit`. */
@@ -40,7 +40,7 @@ const checkbox = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[^\n]\](?=$|[ \t*])/u;
 const orderedMarker = /^\s*(\d+)[.)]/;
 const annotationLead = /^_(?:requirements|requisitos|requerimientos):/i;
 const nativeId = /^(\d+)\.(\d+)$/;
-const nativeRange = /^(\d+)\.(\d+)(?: *(?:–|-|\.\.) *| +(?:to|a) +)(\d+)\.(\d+)$/i;
+const nativeRange = /^(\d+)\.(\d+)(?:[ \t]*(?:–|-|\.\.)[ \t]*|[ \t]+(?:to|a)[ \t]+)(\d+)\.(\d+)$/i;
 const successCriterion = /^SC-\d+$/i;
 /** At most this many criteria from the ranges of one line, and fewer than this apart. */
 const RANGE_BUDGET = 200;
@@ -73,8 +73,9 @@ function itemOf<L extends KiroLine>(line: L): Item<L> | undefined {
   let start = match[0].length;
   while (line.text[start] === ' ' || line.text[start] === '\t') start++;
   const hasText = line.text.slice(start).trim() !== '';
-  // The text of an empty item would start after its marker and one space.
-  const column = hasText ? width(line.text.slice(0, start)) : width(match[1]) + match[0].trim().length + 1;
+  // The text of an empty item would start after its trailing spaces, and at least one space after its marker.
+  const after = width(line.text.slice(0, start));
+  const column = hasText ? after : Math.max(after, width(match[1]) + match[0].trim().length + 1);
   return { line, indent: width(match[1]), column, ordinal: orderedMarker.exec(line.text)?.[1], hasText };
 }
 
@@ -133,11 +134,11 @@ function readRequirements<L extends KiroLine>(lines: L[], defined: Set<L>, crite
   for (const requirement of requirements) if (!requirement.holds || requirement.unread) numbers.add(requirement.number);
 }
 
-/** R4: the text of an annotation line, or undefined when the line is none. Only spaces may end it. */
+/** R4: the text of an annotation line, or undefined when the line is none. Any white space may indent it; only spaces may end it. */
 function annotationBody(text: string): string | undefined {
   let end = text.length;
   while (text[end - 1] === ' ') end--;
-  const line = text.slice(0, end).replace(/^[ \t]*(?:[-*+][ \t]+)?/, '');
+  const line = text.slice(0, end).replace(/^\s*(?:[-*+][ \t]+)?/, '');
   const lead = annotationLead.exec(line);
   return lead && line.length > lead[0].length && line.indexOf('_', 1) === line.length - 1 ? line.slice(lead[0].length, -1) : undefined;
 }
@@ -153,17 +154,23 @@ function annotationsOf<L extends KiroLine>(lines: L[]): { line: L; body: string;
     return stack[low - 1]?.box;
   };
   let head: L | undefined; // the first line of the H5a unit
+  let afterFence = false; // the line above is fenced: the only one that cannot be wrapped onto and leaves `head` behind
   for (const line of lines) {
+    const fenceAbove = afterFence;
+    afterFence = line.fenced;
     if (line.heading) { stack.length = 0; head = line; continue; }
     if (line.fenced) continue;
-    if (!line.continuation) head = line;
-    const indent = width(/^[ \t]*/.exec(line.text)![0]);
-    if (itemMatch(line.text)) {
+    const isItem = itemMatch(line.text) !== null;
+    const body = annotationBody(line.text);
+    // An annotation whose marker is behind other white space than spaces and tabs is no list item but wrapped text.
+    const wrapped = line.continuation || (body !== undefined && !fenceAbove && !isItem && listItem.test(line.text));
+    if (!wrapped) head = line;
+    const indent = width((body === undefined ? /^[ \t]*/ : /^\s*/).exec(line.text)![0]);
+    if (isItem) {
       while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
       stack.push({ indent, box: checkbox.test(line.text) ? line : stack[stack.length - 1]?.box });
-    } else if (!line.continuation && indent === 0 && line.text.trim() !== '' && !thematicBreak.test(line.text)) stack.length = 0;
-    const body = annotationBody(line.text);
-    if (body !== undefined) found.push({ line, body, item: line.continuation && itemMatch(head!.text) && checkbox.test(head!.text) ? head : above(indent) });
+    } else if (!wrapped && indent === 0 && line.text.trim() !== '' && !thematicBreak.test(line.text)) stack.length = 0;
+    if (body !== undefined) found.push({ line, body, item: wrapped && itemMatch(head!.text) && checkbox.test(head!.text) ? head : above(indent) });
   }
   return found;
 }
@@ -216,13 +223,13 @@ function outside(matches: RegExpMatchArray[], ranges: { index: number; end: numb
 }
 
 const broken = { ids: [] as string[], unresolved: true };
-/** A requirement or success-criterion ID and its hyphen, at the end of a text. */
-const joinedId = new RegExp(`(?:${requirementId.source}|${criterionId.source})-$`, 'i');
+/** A requirement ID and its hyphen, at the end of a text. */
+const joinedId = new RegExp(`${requirementId.source}-$`, 'i');
 
 /**
  * A part that is no native citation: the recognized IDs to cite and whether it is unresolved. A part that holds more than
- * IDs and their ranges, or both IDs of the feature and of another specification, cites nothing and takes nothing from the
- * line's budget.
+ * IDs and their ranges, a range with an ID of another specification, or both IDs of the feature and of another one, cites
+ * nothing and takes nothing from the line's budget.
  */
 function idCitation(part: string, featureId: string, read: ReadId, range: RegExp, budget: { left: number }): { ids: string[]; unresolved: boolean } {
   const readAt = (index: number, id: string) => read(featureId, textBefore(part, index), id);
@@ -247,8 +254,10 @@ function idCitation(part: string, featureId: string, read: ReadId, range: RegExp
     const own = found.filter(r => !r.external).length;
     return own > 0 && (own < found.length || tokens.length > 0);
   };
-  // What the written ends already show is rejected before any range is expanded: it would be read again on every part.
-  if (mixed([...outside(matches, written).map(m => readAt(m.index!, m[0])), ...written.map(r => readAt(r.index, r.first))])) return broken;
+  // Only recognized IDs make ranges. What the written ends already show is rejected before any range is expanded: it would
+  // be read again on every part.
+  const bounds = written.flatMap(r => [readAt(r.index, r.first), readAt(r.index, r.last)]);
+  if (bounds.some(r => r.external) || mixed([...outside(matches, written).map(m => readAt(m.index!, m[0])), ...bounds])) return broken;
   const ranges = idRanges(part, range, budget.left);
   const expanded = ranges.filter(r => r.covered.length);
   const ends = new Set(matches.map(m => m.index + m[0].length));
@@ -282,22 +291,36 @@ export function kiroTrace<L extends KiroLine>(lines: L[], definitions: Map<strin
   for (const document of documents(lines, 'requirements.md')) readRequirements(document, defined, criteria, numbers, names);
   const resolves = (key: string) => criteria.get(key)?.length === 1;
   const run = runs(resolves);
-  // The native ranges already added to `natively`: a file may repeat one on every line.
-  const added = new Set<string>();
+  // A file may repeat one part on every line: what was added to `natively` and `reached`, and each recognized part as read.
+  const added = new Set<unknown>();
+  const readings = new Map<string, ReturnType<typeof idCitation> & { taken: number }>();
+  const readPart = (part: string, featureId: string, budget: { left: number }) => {
+    const key = `${featureId}\n${budget.left}\n${part}`;
+    let reading = readings.get(key);
+    if (!reading) {
+      const before = budget.left;
+      const citation = idCitation(part, featureId, read, idRange, budget);
+      readings.set(key, reading = { ...citation, taken: before - budget.left });
+    } else budget.left -= reading.taken;
+    return reading;
+  };
   const cited = new Set<L>(), covered = new Set<object>(), reached = new Set<string>(), unresolved = new Set<string>(), natively = new Set<string>();
   for (const { line, body, item } of documents(lines, 'tasks.md').flatMap(document => annotationsOf(document))) {
     const { featureId } = line.artifact;
     const native = { left: RANGE_BUDGET }, recognized = { left: RANGE_BUDGET };
     for (const part of body.split(',').map(p => p.trim()).filter(Boolean)) {
       const numbered = nativeCitation(part, featureId, resolves, run, native);
-      const other = numbered === undefined ? idCitation(part, featureId, read, idRange, recognized) : undefined;
+      const other = numbered === undefined ? readPart(part, featureId, recognized) : undefined;
       const cites = Boolean(numbered || other?.ids.length);
       // An annotation without a checkbox item cites nothing, and whatever it would cite is unresolved.
       if (numbered === null || other?.unresolved || (!item && cites)) unresolved.add(part);
       if (!item || !cites) continue;
       cited.add(line);
       covered.add(item.unit);
-      for (const id of other?.ids ?? []) reached.add(`${featureId}:${id}`);
+      if (other && !added.has(other)) {
+        added.add(other);
+        for (const id of other.ids) reached.add(`${featureId}:${id}`);
+      }
       if (!numbered) continue;
       const scope = `${featureId}:${numbered.n}`, span = `${scope}.${numbered.first}+${numbered.count}`;
       if (added.has(span)) continue;
