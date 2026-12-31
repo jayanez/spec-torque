@@ -228,6 +228,7 @@
     "hybrid": "Hybrid snapshot",
     "dependency": "  Dependency {{id}}",
     "dependencies-unread": "Its dependencies were not read.",
+    "format-unproven": "The format of {{field}} could not be proven: it is kept as HTML and is not updated.",
     "heading": "Inspect a Lifecycle snapshot",
     "localImport": "The selected file is read in this browser session.",
     "file": "Snapshot file",
@@ -401,6 +402,8 @@
         "other": "The source did not return everything",
         "extra_one": "Additional data of {{count}} item",
         "extra_other": "Additional data of {{count}} items",
+        "format_one": "Unproven text format in {{count}} item",
+        "format_other": "Unproven text format in {{count}} items",
         "blank_one": "{{count}} without a description or criteria",
         "blank_other": "{{count}} without a description or criteria",
         "blankBody_one": "{{count}} without a description",
@@ -415,11 +418,13 @@
         "fields": "Fields per card",
         "returned": "Selected items that did not arrive",
         "extra": "Additional data not included",
+        "format": "Unproven text format",
         "fieldStates": "What each label means"
       },
       "why": {
         "complete": "Every item and field in this scope was read.",
         "content": "The text of every item in the list was read. Other provider data is missing, and the read does not record which.",
+        "contentFormat": "The text of every item in the list was read. The format of some of it could not be proven: it is kept as HTML and is not updated.",
         "incomplete": "Items, or part of their content, are missing. The summary says what. SpecTorque never fills in what it could not read.",
         "none": "Nothing in this scope could be read.",
         "sizeProject": "One read holds up to {{size}} MB. It includes the first cards of the Project that fit. To make room, read the open cards only, split the Project or archive the cards you do not need.",
@@ -434,6 +439,7 @@
         "missing": "A field did not arrive from the provider, is over the size limit, or has a format that cannot be read. Each item says which.",
         "other": "Some items or data were not available. The read does not record which.",
         "extra": "Its text was read. The provider also holds other data, such as labels, milestones or hierarchy, that the read does not fully include.",
+        "format": "Its text was read, but its format could not be proven: it is kept as HTML and is not updated.",
         "blank": "The field exists at the source, but it is empty. This is not a reading failure.",
         "fieldStates": "Read: the original text is kept here. Empty: the source holds no text. Not received: the provider did not send it. Not supported: it is too long or its format cannot be read. No permission: the provider did not let this account see it. Not part of this type: items of this type do not have it.",
         "recorded": "The read records why. See “Evidence as text”."

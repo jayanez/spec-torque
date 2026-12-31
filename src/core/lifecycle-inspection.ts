@@ -1,5 +1,7 @@
 import { t } from './i18n.js';
-import { inspectSourceSnapshot, snapshotJson, snapshotText, type SourceSnapshotV1 } from './lifecycle.js';
+import {
+  formatUnprovenText, inspectSourceSnapshot, snapshotJson, snapshotText, unprovenFormats, type SourceSnapshotV1,
+} from './lifecycle.js';
 import { checkSourceProfile, type FileStates, type rebindProfile, type SourceProfileV1 } from './lifecycle-profile.js';
 import { checkFeatures } from './lifecycle-features.js';
 import { lifecycleImpact } from './lifecycle-impact.js';
@@ -80,6 +82,12 @@ export function lifecycleInspectionText(view: ReturnType<typeof inspectLifecycle
   const lines = view.status
     ? [snapshotText({ ...view, items: [] }, language), lifecycleStatusText(view.status, language)]
     : [snapshotText(view, language)];
+  if (view.status) {
+    const reported = new Set(view.status.items.map(item => item.id));
+    for (const item of capture.items.filter(item => reported.has(item.id))) {
+      for (const id of unprovenFormats(item)) lines.push(`- ${snapshotJson(item.id)} ${formatUnprovenText(id, language)}`);
+    }
+  }
   if (view.profile) {
     lines.push(t(language, 'lifecycle.profile-heading'));
     for (const entry of view.profile.bindings) {

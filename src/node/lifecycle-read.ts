@@ -1,12 +1,13 @@
 // The Azure DevOps and Jira reads and writes, without the rules of either one: each provider has them in its own module.
 import { createHash } from 'node:crypto';
-import { fittingItems, LifecycleSnapshotError, parseSourceSnapshot, snapshotJson, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { fittingItems, LifecycleSnapshotError, parseSourceSnapshot, snapshotJson, unprovenFormat, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
 import {
   groupUnread, numericId, readableProject, unreadMilestones, webLabel, type ProviderFieldUpdate, type UpdateCapability, type UpdateSession,
 } from '../core/lifecycle-provider.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import {
-  azureBase, azureCredentials, azureIdentity, azureItemId, azureOrigin, azureUpdates, azureWritable, readAzure, type AzureReadRequest,
+  azureBase, azureCredentials, azureIdentity, azureItemId, azureOrigin, azureUnprovenCriteria, azureUpdates, azureWritable, readAzure,
+  type AzureReadRequest,
 } from './lifecycle-azure.js';
 import {
   jiraCredentials, jiraCriteriaField, jiraIdentity, jiraItemId, jiraOrigin, jiraUpdates, jiraWritable, readJira, type JiraReadRequest,
@@ -92,6 +93,11 @@ export async function connectLifecycleUpdates(request: LifecycleReadRequest,
   async function observe(operation: ProviderFieldUpdate, expectedAzureActor?: string) {
     if (!selectedIds.has(operation.target.itemId)) return undefined;
     const capture = await captureProvider({ ...request, ids: [operation.target.itemId] }, env, fetcher, expectedAzureActor);
+    // A reread that verifies a write names its editor. Before a write, the format of the field must be proven.
+    if (expectedAzureActor === undefined &&
+        unprovenFormat(capture.items.find(item => item.id === operation.target.itemId), operation.target.fieldId)) {
+      throw new Error(azureUnprovenCriteria);
+    }
     if (capture.source.projectId !== projectId || capture.scope !== snapshot.scope) return undefined;
     const field = capture.items.find(item => item.id === operation.target.itemId)?.fields
       .find(entry => entry.id === operation.target.fieldId);

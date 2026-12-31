@@ -141,10 +141,10 @@ test('Azure items double a single quote in the area literal and describe each it
   const found = await run('discover', { connectionId, kind: 'items', project: 'Lab', area: "Lab\\O'Brien' OR 1=1" });
   assert.equal(calls[0].body.query, "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project " +
     "AND [System.AreaPath] = 'Lab\\O''Brien'' OR 1=1' " +
-    "AND [System.WorkItemType] IN ('User Story', 'Product Backlog Item', 'Requirement', 'Task') ORDER BY [System.Id]");
+    "ORDER BY [System.Id]");
   assert.deepEqual(calls[1].body, { ids: [4, 5], fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' });
   assert.deepEqual(found, { status: 200, value: { connectionId, limited: false, options: [
-    { id: '4', name: 'Booking', detail: '#4 · User Story · New' }, { id: '5', name: '5', detail: '#5' }] } });
+    { id: '4', name: 'Booking', detail: '#4 · User Story · New' }, { id: '5', name: '5', detail: '#5' }], unread: [] } });
 });
 
 test('Azure items left out of the batch mark the list incomplete', async t => {
@@ -152,7 +152,7 @@ test('Azure items left out of the batch mark the list incomplete', async t => {
     [batchUrl]: { value: [{ id: 4, fields: { 'System.Title': 'Booking' } }] } });
   const connectionId = await connect(credentials.azure);
   assert.deepEqual(await run('discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' }),
-    { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }] } });
+    { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }], unread: [] } });
 });
 
 test('Azure areas flatten to backslash paths in tree order', async t => {
@@ -195,7 +195,8 @@ test('lists are capped at 200 options and say so', async t => {
       assert.equal(value.options.length, 200, kind);
       assert.equal(value.limited, limited, kind);
     }
-    assert.equal(azure.calls.at(-1)!.body.ids.length, 200);
+    // Above 200 items the list takes one more batch.
+    assert.equal(azure.calls.at(-1)!.body.ids.length, count - 200 || 200);
 
     // Jira pages hold 200 at most: its own page markers report the remainder.
     const jira = harness(t, { ...jiraRoutes,

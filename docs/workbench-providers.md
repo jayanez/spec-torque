@@ -24,7 +24,9 @@ does not accept them. What was checked with real accounts is in
    preselects one named for acceptance criteria.
 4. **Select items.** Azure lists the items of that area path of type
    `User Story`, `Product Backlog Item`, `Requirement` or `Task`. It does not
-   list the `Issue` items of the Basic process. Items in an area below the
+   list the `Issue` items of the Basic process. For an area of up to 400 items
+   the answer also counts the types that were left out, by name; the Workbench
+   does not show that count yet. Items in an area below the
    chosen one are not included: choose that area to read them. Jira
    lists up to 200 issues of the project, with at most 10 result pages; only subtasks and issues of type
    `Story` or `Task`, or their Spanish names `Historia`, `Historia de usuario`
@@ -70,6 +72,10 @@ check them before you share a capture. An issue type that was not received is sh
 at most 100 of the latter. At worst, 500 cards take 1,650 requests; the Workbench discards
 a read that lasts over 300 seconds, so select open cards or a smaller Project if it does. For Azure and Jira, a capture
 holds the title, state and description of each item, and the acceptance criteria of each story.
+Azure marks which of those texts are Markdown; acceptance criteria written in Markdown are not
+updated directly. Test Plans content is not read.
+When the format of a text cannot be proven, the item names the field and says that it is kept as
+HTML and is not updated; the summary counts those items, apart from other missing data.
 For Jira the criteria field is optional in the CLI: without `--criteria-field` the
 specification is the description, and nothing says that criteria are missing. The
 Workbench form still requires it. A capture never records that field as not

@@ -14,8 +14,8 @@ import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t, type MessageKey } from '../core/i18n.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import {
-  dependenciesUnread, inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parentOf, parseSourceSnapshot,
-  snapshotText, type SourceSnapshotV1,
+  dependenciesUnread, formatUnproven, inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parentOf, parseSourceSnapshot,
+  snapshotText, unprovenFormats, type SourceSnapshotV1,
 } from '../core/lifecycle.js';
 import type { Language } from '../core/types.js';
 import { LimitHint } from './LimitHint.js';
@@ -116,7 +116,7 @@ const whyHidden = (withoutRepo?: boolean) => withoutRepo ? 'lifecycle.reading.wh
 function ReadingSummary({ language, summary, github, withoutRepo, onFilter }: {
   language: Language; summary: CaptureSummary; github: boolean; withoutRepo?: boolean; onFilter: (filter: Filter) => void;
 }) {
-  const { count, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded, extra, blank, filters, status } = summary;
+  const { count, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded, extra, format, blank, filters, status } = summary;
   // A filter that keeps every item shows nothing new.
   const open = (filter: Filter) => filters[filter] < count ? () => onFilter(filter) : undefined;
   const size = LIFECYCLE_SNAPSHOT_LIMIT / 1_000_000;
@@ -142,6 +142,8 @@ function ReadingSummary({ language, summary, github, withoutRepo, onFilter }: {
     title={t(language, 'lifecycle.reading.status.incomplete')} why={t(language, 'lifecycle.reading.why.other')}/>);
   if (extra) gaps.push(<Gap key="extra" quiet language={language} text={t(language, 'lifecycle.reading.gap.extra', { count: extra })}
     title={t(language, 'lifecycle.reading.title.extra')} why={t(language, 'lifecycle.reading.why.extra')}/>);
+  if (format) gaps.push(<Gap key="format" quiet language={language} text={t(language, 'lifecycle.reading.gap.format', { count: format })}
+    title={t(language, 'lifecycle.reading.title.format')} why={t(language, 'lifecycle.reading.why.format')}/>);
   const noun = total === undefined ? 'lifecycle.reading.headline.items' : github ? 'lifecycle.reading.headline.cards' : 'lifecycle.reading.headline.selected';
   return <section className="reading-summary" aria-labelledby="reading-heading">
     <header><h2 id="reading-heading">{t(language, noun, { count, total: total ?? count })}</h2>
@@ -166,7 +168,8 @@ function ItemDetail({ language, item, items, withoutRepo, onOpen, headingRef }: 
   const parent = parentOf(item);
   // What a person wrote comes first; identifiers and other provider data follow.
   const rank = (field: Field) => field.id === 'body' || isCriteria(field.id) ? 0 : field.id === 'state' ? 1 : isTechnical(field.id) ? 3 : 2;
-  const fields = item.fields.filter(field => field.id !== 'title' && field.id !== 'parent-project-item' && !dependenciesUnread(field)).sort((a, b) => rank(a) - rank(b));
+  const fields = item.fields.filter(field => field.id !== 'title' && field.id !== 'parent-project-item' &&
+    !dependenciesUnread(field) && !formatUnproven(field, item)).sort((a, b) => rank(a) - rank(b));
   const main = fields.filter(field => rank(field) < 3);
   const technical = fields.filter(field => rank(field) === 3);
   const row = (field: Field) => {
@@ -189,6 +192,8 @@ function ItemDetail({ language, item, items, withoutRepo, onOpen, headingRef }: 
       <Hint language={language} title={t(language, 'lifecycle.reading.filter.content')}>{t(language, 'lifecycle.reading.why.missing')}</Hint></p>}
     {reading === 'extra' && <p className="item-note quiet">{t(language, 'lifecycle.reading.itemExtra')}
       <Hint language={language} title={t(language, 'lifecycle.reading.title.extra')}>{t(language, 'lifecycle.reading.why.extra')}</Hint></p>}
+    {unprovenFormats(item).map(id => <p key={id} className="item-note quiet">
+      {t(language, 'lifecycle.format-unproven', { field: fieldName(language, item.fields.find(field => field.id === id)!).name })}</p>)}
     {item.fields.some(dependenciesUnread) && <p className="item-note quiet">{t(language, 'lifecycle.dependencies-unread')}</p>}
     {isBlank(item) && <p className="item-note quiet">{t(language, blankNames[blankText([item])].item)}</p>}
     {parent.coverage === 'observed' && <p className="fine">{t(language, 'lifecycle.reading.partOf')} {related([parent.id])}</p>}
@@ -289,6 +294,8 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   // An Azure area path already starts with the project.
   const title = project && project !== scopeText && !snapshot.scope.startsWith(project) ? project : undefined;
   const [statusName, statusWhy] = statuses[summary.status];
+  // "Other provider data is missing" is not true when the only gap is the proof of a format.
+  const why = summary.status === 'content' && !summary.extra ? 'lifecycle.reading.why.contentFormat' : statusWhy;
   const amount = summary.total === undefined ? t(language, 'ui.source.items', { count: summary.count })
     : t(language, 'lifecycle.reading.shown', { shown: summary.count, count: summary.total });
   const Title = narrow ? 'h1' : 'h2';
@@ -302,7 +309,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
         status={live ? 'readOnly' : 'offline'} onChange={onChangeSource} facts={[
           { icon: 'scope', text: title ? <><strong>{title}</strong>{' '}<small>{scope}</small></> : scope },
           !live && { icon: 'clock', text: t(language, 'ui.source.capturedOn', { at: new Date(snapshot.capturedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' }) }) },
-          { icon: 'items', text: <span className="with-hint"><span>{amount} · {t(language, statusName)}</span><Hint language={language} title={t(language, statusName)}>{t(language, statusWhy)}</Hint></span> },
+          { icon: 'items', text: <span className="with-hint"><span>{amount} · {t(language, statusName)}</span><Hint language={language} title={t(language, statusName)}>{t(language, why)}</Hint></span> },
           live && { icon: 'account', text: expiresAt ? <>{account ? account + ' · ' : ''}<Countdown expiresAt={expiresAt}>{time => t(language, 'ui.source.sessionLeft', { time })}</Countdown></>
             : t(language, 'ui.source.sessionExpired') },
         ]}>

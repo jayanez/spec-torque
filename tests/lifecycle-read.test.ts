@@ -19,7 +19,7 @@ test('Azure sends one bounded batch, retains HTML and revisions, and excludes ou
     assert.equal(options?.redirect, 'manual');
     assert.equal(new Headers(options?.headers).get('authorization'), 'Bearer mock');
     if (String(input).includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
-    assert.equal(String(input), 'https://dev.azure.com/sandbox/' + projectId + '/_apis/wit/workitemsbatch?api-version=7.1');
+    assert.equal(String(input), 'https://dev.azure.com/sandbox/' + projectId + '/_apis/wit/workitemsbatch?api-version=7.2-preview.1');
     assert.deepEqual(JSON.parse(String(options?.body)), { ids: [4, 5, 6], $expand: 'Relations', errorPolicy: 'Omit' });
     const row = { id: 4, rev: 7, fields: {
       'System.TeamProject': 'Lab', 'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story',
@@ -42,7 +42,7 @@ test('Azure sends one bounded batch, retains HTML and revisions, and excludes ou
 
 test('criteria that Azure leaves out are empty where the type has the field, and otherwise not received', async () => {
   const criteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
-  let answer = () => Response.json({ referenceName: criteria, name: 'Acceptance Criteria' });
+  let answer = () => Response.json({ value: [{ referenceName: criteria, name: 'Acceptance Criteria' }] });
   let asked: string[] = [];
   const fetcher: typeof fetch = async input => {
     const url = new URL(String(input));
@@ -59,8 +59,11 @@ test('criteria that Azure leaves out are empty where the type has the field, and
   };
   assert.deepEqual(await read(), { coverage: 'complete', criteria: ['absent', 'absent', undefined] });
   // One question per type, and none for a task, which has no criteria to read.
-  assert.deepEqual(asked, ['/sandbox/' + projectId + '/_apis/wit/workitemtypes/User%20Story/fields/' + criteria]);
-  // A type without the field, a refusal or another answer never turns into "empty", nor stops the read.
+  assert.deepEqual(asked, ['/sandbox/' + projectId + '/_apis/wit/workitemtypes/User%20Story/fields']);
+  // A definition that lacks the field says that it does not apply.
+  answer = () => Response.json({ value: [{ referenceName: 'System.Title' }] });
+  assert.deepEqual(await read(), { coverage: 'complete', criteria: ['not-applicable', 'not-applicable', undefined] });
+  // A refusal or another answer never turns into "empty", nor stops the read.
   for (const other of [() => new Response(null, { status: 404 }), () => new Response(null, { status: 403 }), () => Response.json({ referenceName: 'System.Title' })]) {
     answer = other;
     assert.deepEqual(await read(), { coverage: 'partial', criteria: ['unknown', 'unknown', undefined] });
@@ -244,16 +247,16 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
 test('an Azure description that is left out is empty only where its type has the field, asked once per type', async () => {
   const source = described['azure-devops'];
   const asked: string[] = [];
-  const capture = await source.read({ type: 'task', definition: () => Response.json({ referenceName: 'System.Description' }) }, asked);
+  const capture = await source.read({ type: 'task', definition: () => Response.json({ value: [{ referenceName: 'System.Description' }] }) }, asked);
   assert.deepEqual(capture.items.map(item => item.fields.find(field => field.id === 'body')?.coverage), ['absent', 'absent']);
   assert.equal(capture.coverage, 'complete');
-  assert.deepEqual(asked, ['User Story', 'Task'].map(type => type + '/fields/System.Description?api-version=7.1'));
+  assert.deepEqual(asked, ['User Story', 'Task'].map(type => type + '/fields?api-version=7.1'));
 });
 
 test('an Azure description written in Markdown is kept as Markdown', async () => {
   const source = described['azure-devops'];
   const flag = (value: unknown) => ({ 'System.Description': value });
-  // Azure documents the flag for writes only: without it, or with a value that is not known, HTML is the default.
+  // Without the mark, or with a value that is not known, HTML is the default.
   for (const [declared, format] of [[flag('Markdown'), 'markdown'], [flag('markdown'), 'markdown'], [flag('html'), 'html'],
     [flag(null), 'html'], [flag('bad'), 'html'], [null, 'html'], ['bad', 'html'], [undefined, 'html']] as const) {
     const rows = { 'System.Description': '**MUST** hold' };

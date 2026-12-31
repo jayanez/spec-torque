@@ -25,7 +25,9 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    de párrafo y preselecciona el que se llame como los criterios de aceptación.
 4. **Seleccionar elementos.** Azure lista los elementos de esa ruta de área de
    tipo `User Story`, `Product Backlog Item`, `Requirement` o `Task`. No lista
-   los elementos `Issue` del proceso Basic. Los elementos de un área inferior a
+   los elementos `Issue` del proceso Basic. En un área de hasta 400 elementos,
+   la respuesta cuenta además, por nombre, los tipos que quedaron fuera; el
+   Workbench todavía no muestra ese recuento. Los elementos de un área inferior a
    la elegida no se incluyen: elige esa área para leerlos. Jira lista hasta 200
    incidencias del proyecto, con 10 peticiones como máximo; solo se pueden elegir las subtareas y las de tipo
    `Story` o `Task`, o `Historia`, `Historia de usuario` y `Tarea` en español.
@@ -73,7 +75,13 @@ adicional de valores de campos o de relaciones, y de estas como máximo 100. En 
 500 tarjetas requieren 1.650 peticiones; el Workbench descarta una lectura que dure más de
 300 segundos: si ocurre, elige solo las tarjetas abiertas o un Project más pequeño. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
-criterios de aceptación de cada historia. En Jira el campo de criterios es opcional
+criterios de aceptación de cada historia.
+Azure marca cuáles de esos textos son Markdown; los criterios de aceptación escritos en Markdown
+no se actualizan directamente. El contenido de Test Plans no se lee.
+Cuando no se puede probar el formato de un texto, el elemento nombra el campo e indica que se
+conserva como HTML y no se actualiza; el resumen cuenta esos elementos, aparte de otros datos que
+falten.
+En Jira el campo de criterios es opcional
 en la CLI: sin `--criteria-field`, la especificación es la descripción y nada dice
 que falten criterios. El formulario del Workbench todavía lo exige. La captura nunca
 marca ese campo como no aplicable: si Jira lo omite, queda desconocido. La lista de

@@ -1,6 +1,6 @@
 import type { Interface } from 'node:readline/promises';
 import { t } from '../core/i18n.js';
-import { snapshotJson, type SourceEvidenceV1 } from '../core/lifecycle.js';
+import { formatUnprovenText, snapshotJson, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import { meaningChanges } from '../core/lifecycle-meaning.js';
 import type { Language } from '../core/types.js';
 
@@ -13,8 +13,11 @@ const escaped = (params: Record<string, string>) =>
 
 /** Why missing access blocks, one line per blocked item or field. The plan keeps only the code. */
 export function describeMissingAccess(blockers: readonly { itemId: string; fieldId?: string; reason: string }[], language: Language) {
-  return blockers.filter(blocker => blocker.reason === 'forbidden').map(({ itemId, fieldId }) =>
-    `${[itemId, ...(fieldId === undefined ? [] : [fieldId])].map(id => snapshotJson(id)).join(' · ')}: ${t(language, 'lifecycle.reconcile.forbidden')}\n`).join('');
+  return blockers.flatMap(({ itemId, fieldId, reason }) => {
+    const why = reason === 'forbidden' ? t(language, 'lifecycle.reconcile.forbidden')
+      : reason === 'unproven-format' && fieldId !== undefined ? formatUnprovenText(fieldId, language) : undefined;
+    return why ? [`${[itemId, ...(fieldId === undefined ? [] : [fieldId])].map(id => snapshotJson(id)).join(' · ')}: ${why}\n`] : [];
+  }).join('');
 }
 
 /** One text per change that needs an acknowledgement, the first with the heading. */

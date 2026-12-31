@@ -198,6 +198,12 @@ En Azure, la verificación y la recuperación requieren el HTML exacto en la rev
 
 Si Azure acepta la actualización pero pide, con `Retry-After`, una espera mayor de la que admite la verificación, el resultado queda incierto: espera ese tiempo y ejecuta el mismo comando con `--recover`.
 
+Los criterios de aceptación escritos en Markdown no se actualizan directamente:
+prepararlos, aprobarlos y escribirlos se rechaza con ese motivo. Lo mismo ocurre
+con los criterios cuyo formato Azure no demostró, porque la lectura volvió a la
+7.1 o la marca no es una que SpecTorque conozca: un plan los muestra bloqueados
+con `unproven-format`, en cualquier sentido. Edítalos en Azure Boards.
+
 Azure valida el parche y condiciona la escritura a la revisión del work item.
 Jira comprueba que el campo sea editable y espera a que el operador haga el cambio
 manual. Después pulsa Enter para pedir la relectura independiente. El recibo solo
