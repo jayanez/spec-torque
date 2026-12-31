@@ -321,7 +321,8 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
   if (view.origin === 'synthetic') lines.push(t(language, 'lifecycle.synthetic'));
   for (const entry of view.unread ?? []) lines.push(unreadText(entry, language));
   for (const entry of view.items) {
-    lines.push(`- ${snapshotJson(entry.id)} ${t(language, coverageKeys[entry.coverage])}`);
+    // An item is masculine in Spanish, as in the bindings; the scope coverage keeps its own word.
+    lines.push(`- ${snapshotJson(entry.id)} ${t(language, entry.coverage === 'unknown' ? 'lifecycle.binding-unknown' : coverageKeys[entry.coverage])}`);
     if (!('fields' in entry)) continue;
     const parent = parentOf(entry);
     if (parent.coverage === 'observed') lines.push(`  ${t(language, 'lifecycle.reading.partOf')} ${snapshotJson(parent.id)}`);

@@ -1,4 +1,4 @@
-// Preloaded by tests/lifecycle-sync-cli.test.ts: an Azure lab kept in LAB_STATE, and piped input that counts as a terminal.
+// Preloaded by tests/lifecycle-sync-cli.test.ts: an Azure and a Jira lab kept in LAB_STATE, and piped input that counts as a terminal.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const criteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
@@ -7,6 +7,7 @@ process.stdin.isTTY = process.stderr.isTTY = true;
 globalThis.fetch = async (input, options) => {
   const url = new URL(String(input));
   const state = JSON.parse(readFileSync(process.env.LAB_STATE, 'utf8'));
+  if (url.hostname.endsWith('.atlassian.net')) return jira(url, state);
   if (url.pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: actor } });
   if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: project, name: 'Lab' });
   if (options?.method === 'PATCH') {
@@ -22,3 +23,18 @@ globalThis.fetch = async (input, options) => {
   } })).filter(({ id }) => JSON.parse(String(options.body)).ids.includes(id)) });
   return new Response('', { status: 404 });
 };
+
+/** Jira Cloud saves nothing through this lab: a test stands for the person who edits the issue by setting `saved`. */
+function jira(url, state) {
+  const updated = state.saved ? '2026-12-01T00:05:00.000+0000' : '2026-12-01T00:00:00.000+0000';
+  const value = JSON.parse(state.saved ?? state.html);
+  const history = state.saved ? [{ id: '900', created: updated, author: { accountId: actor }, items: [{ fieldId: 'customfield_10042' }] }] : [];
+  if (url.pathname.endsWith('/myself')) return Response.json({ accountId: actor, displayName: 'Operator' });
+  if (url.pathname.endsWith('/project/LAB')) return Response.json({ id: '100' });
+  if (url.pathname.endsWith('/changelog')) return Response.json({ startAt: 0, total: history.length, isLast: true, values: history });
+  if (url.pathname.endsWith('/editmeta')) return Response.json({ fields: { customfield_10042: { operations: ['set'] } } });
+  if (url.pathname.endsWith('/issue/4')) return Response.json({ id: '4', key: 'LAB-4', fields: { project: { id: '100' }, summary: 'Booking',
+    status: { name: 'To Do', statusCategory: { key: 'new' } }, issuetype: { id: '1', name: 'Story', subtask: false }, updated, issuelinks: [],
+    description: null, customfield_10042: value } });
+  return new Response('', { status: 404 });
+}
