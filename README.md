@@ -126,13 +126,13 @@ The [booking draft](fixtures/en-draft/specs/booking/spec.md#room-booking) starts
 
 **Before and after, with the score.** The same booking feature as an early draft and after the team settled its decisions. This draft is not `fixtures/en-draft` above: it is derived from [`fixtures/en-complete`](fixtures/en-complete/specs/booking/spec.md) with those decisions removed, by `npm run docs:capture -- --only difference`. In the draft, FR-001 says "fast" and there are no acceptance criteria, glossary, dependencies or verification steps: 16.4/30, with E3 Verifiability at 0. The refined spec, plan and tasks ([`fixtures/en-complete`](fixtures/en-complete/specs/booking/spec.md)) reach 22.2 of the 23.1 a full scope can reach. Both scopes are fully assessed (10/10 dimensions), so the total is shown; the score is a heuristic signal that points to evidence, not a quality verdict ([rubric](docs/rubric.md)).
 
-![Before: the workbench scores an early draft of the booking feature 16.4 out of 30, with an uneven radar and E3 Verifiability at 0, and selects the unbounded wording "fast" in FR-001](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-before.jpg)
+![Before: the workbench scores an early draft of the booking feature 16.4 out of 30, with an uneven radar and E3 Verifiability at 0, and selects the unbounded wording "fast" in FR-001](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/listing/booking-before.jpg)
 
-![After: the refined booking spec, plan and tasks score 22.2 out of 30, with every dimension between 2 and 2.8 on a fuller radar](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-after.jpg)
+![After: the refined booking spec, plan and tasks score 22.2 out of 30, with every dimension between 2 and 2.8 on a fuller radar](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/listing/booking-after.jpg)
 
-![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-difference.png)
+![The review difference shows a proposed measurable clarification while the original source remains unchanged](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/listing/booking-difference.png)
 
-Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/listing/booking-review.mp4) for the full local workflow, followed by the status and roadmap reports. It uses the public booking fixture and a synthetic Spec Kit project; the capture is in English.
+Download the [silent review demonstration (MP4)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/listing/booking-review.mp4) for the full local workflow, followed by the status and roadmap reports. It uses the public booking fixture and a synthetic Spec Kit project; the capture is in English.
 
 Once the team answers, it can write a testable requirement. For example, if the team chooses booking confirmation, a 500 ms limit at the 95th percentile and a load of 50 concurrent users, the requirement could read:
 
@@ -160,7 +160,7 @@ Expand a view to read its description and see the capture. Click the image for t
 
 Inspect findings at their exact source lines and see which dimensions are still unknown.
 
-[![Analyze view with the EPIC radar, dimension scores and findings](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/analyze.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/analyze.jpg)
+[![Analyze view with the EPIC radar, dimension scores and findings](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/analyze.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/analyze.jpg)
 
 </details>
 
@@ -169,7 +169,7 @@ Inspect findings at their exact source lines and see which dimensions are still 
 
 Choose what the workbench reads: the local repository, a project folder, files, a pasted draft, a saved Lifecycle snapshot, a public GitHub repository or an example. In the standalone workbench you can also connect Azure Boards, Jira Cloud or a personal GitHub Project, read-only and with a credential kept in memory for up to 30 minutes. See [provider sources](docs/workbench-providers.md).
 
-[![Sources page with local and online sources and the steps to connect Azure Boards](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/sources.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/sources.jpg)
+[![Sources page with local and online sources and the steps to connect Azure Boards](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/sources.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/sources.jpg)
 
 </details>
 
@@ -187,7 +187,7 @@ Read each captured item with its original fields and whether each was read. An i
 
 Open the **Planning** tab in the Analyze view to see what needs review, the order from declared dependencies and what a change reaches, each with the line it cites. See [planning reports](docs/planning.md).
 
-[![Planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/planning.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/planning.jpg)
+[![Planning on the Roadmap view, with dependency levels and the cited roadmap lines of each item](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/planning.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/planning.jpg)
 
 </details>
 
@@ -214,7 +214,7 @@ Revisit earlier assessments, check their revision and rubric version, and export
 
 Find the host integration guides and copy the local MCP configuration for your project.
 
-[![Integration cards and local MCP configuration](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/connect.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/dea91049c4c7afe3778587feffa762402723f63d/docs/assets/workbench/connect.jpg)
+[![Integration cards and local MCP configuration](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/connect.jpg)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/workbench/connect.jpg)
 
 </details>
 
@@ -281,7 +281,7 @@ ThinkRail runs Pi natively and uses the same `pi-spectorque` package. Installed 
 
 The shared workbench opens in an editor tab, with findings that jump to source. The capture is the end of the automated extension-host walkthrough, after a reviewed change was applied. [Install for VS Code](docs/integrations.md#vs-code-workbench)
 
-[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/b8aec700634260fef92f69a87eab3cf222a2827d/docs/assets/panels/vscode.png)
+[![SpecTorque workbench in a VS Code editor tab with a finding open at its source line](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/panels/vscode.png)](https://raw.githubusercontent.com/jayanez/spec-torque/0ac657c0205a7a1c4d6fc40c6d7ab5e46c28e81f/docs/assets/panels/vscode.png)
 
 </details>
 
