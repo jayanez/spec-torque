@@ -3056,6 +3056,31 @@ npm run package:claude && claude plugin test integrations/claude
 - the engine is stricter on `PERF-1-RNF-02` and `PERF-1-RF-001`;
 - the engine is stricter at the limit of 200 IDs with a mixed part (`RF-33–34 1.103..1.304, 1.102 to 1.252, RF-21..RF-219`: 3 against 2).
 
+**Sample of unresolved citations (after gate 4).** 104 parts, seed 367, drawn by feature; the counts are not weighted by part. Its extraction leaves out the calibration and golden scopes, so it counts
+264 features with unresolved references where the gate's figures count 265. No part read contradicts the frozen text.
+
+| Unresolved form | Parts read | Valid for a person, outside the rule | Not a resolvable citation |
+|---|---|---|---|
+| missing criterion | 45 | 28 | 17 |
+| other | 40 | 32 | 8 |
+| whole requirement | 15 | 15 | 0 |
+| no task | 4 | 4 | 0 |
+
+- Forms seen: prefixes (`AC3.2`) 10, semicolon lists 8, headings in other languages 6, numbering of another document 6, lines `N.k` 5, "All requirements" 5, a heading for each criterion 4, full-width colon 4,
+  `N.M.k` 3, trailing notes 3, external IDs 2, bullets 2, `- (done)` 2, `- [ ]*` 2, no criteria heading 1, trailing dot 1.
+- "All", by a pattern count: 70 of 264 features in 19 repositories; it is the only unresolved form in 47 (25 to 144 when the repositories are resampled).
+- The total that went down and the C1.3 `supported` → `partial` are the same scope, and the move is right: 10 of its 78 criteria are cited by nothing.
+- 10 of 10 features that became `supported` are really traced.
+
+**Limit: false credit.** A specification that cites the numbers of a central document is credited for the local criterion with the same number. Seen in four of five features inspected in one repository, none of
+them `supported`. The follow-up is [#514](https://github.com/jayanez/spec-torque/issues/514), which also covers reading more citation forms.
+
+**Correction after gate 4, by decision of the owner.** The text of `reason.unresolved-kiro-references` said "resolve to no single criterion, or belong to no task … Correct them in tasks.md". Most sampled
+citations are valid for a person, so asking to correct them was wrong. It now reads: "Kiro requirement references that SpecTorque could not match to a single criterion or to a task: {count} (up to five shown:
+{ids}). Check that they exist, and write each number in full, for example 1.2, 1.3." (and in Spanish accordingly). The rule, every status, score and evidence item are unchanged: the golden set of #367 changes
+only in that sentence, and the judge's scopes, moves and totals on the known roots are the same. The frozen text of [precision H367](precision-h367.md) and the frozen judge keep the old sentence, so a run of
+the judge on an engine with the new one reports the reason's text, and nothing else, as a difference in the scopes that carry that reason.
+
 **Decision.** H367 lands: engine 0.1.41, rubric `epic-heuristic-2` unchanged. A Kiro specification can now rise or fall in C1.3 and C2.3, and most of what moves from `missing` ends `partial`. The gates show
 that the engine and an independent judge read the frozen rule alike on these files; a pass cannot reveal a blind spot that they share. The fresh set is not labelled, so it does not show that a trace is
 good, that a move is right, or how often a citation in another form is missed. The limits recorded in [precision H367](precision-h367.md#amendments) stand.

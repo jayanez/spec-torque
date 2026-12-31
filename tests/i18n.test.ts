@@ -186,7 +186,7 @@ const ENGLISH: Record<string, string> = {
   // H429 (#429, engine 0.1.40).
   'reason.uncited-success-criteria': 'Success criteria with a normative modal that no task cites: 2 (up to five shown: PERF-1, SEC-1). Cite them in the tasks that meet or verify them.',
   // H367 (#367, engine 0.1.41).
-  'reason.unresolved-kiro-references': 'Kiro requirement references that resolve to no single criterion, or belong to no task: 2 (up to five shown: PERF-1, SEC-1). Correct them in tasks.md.',
+  'reason.unresolved-kiro-references': 'Kiro requirement references that SpecTorque could not match to a single criterion or to a task: 2 (up to five shown: PERF-1, SEC-1). Check that they exist, and write each number in full, for example 1.2, 1.3.',
   'reason.uncited-kiro-criteria': 'Acceptance criteria that no task cites: 2 (up to five shown: PERF-1, SEC-1). Cite them in the tasks that implement them.',
   'reason.unread-kiro-criteria': 'Requirements whose acceptance criteria could not be read in full: 2 (up to five shown: PERF-1, SEC-1). Number them under one Acceptance Criteria heading.',
   'reason.unread-text': 'Not assessed: some plan, tasks text was not read.',

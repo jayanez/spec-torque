@@ -23,12 +23,15 @@ type Reading = readonly [Status, Reason];
 interface Expected { c13: Reading; c23: Reading; hits: number[] }
 interface Twin { id: string; lang: Lang; files: Record<string, string>; want: Expected; was: Expected }
 
-// The three new texts, as R9 writes them.
+// The three new texts, as R9 writes them, except `unresolved`: after gate 4 the owner corrected its wording (docs/precision-decisions.md,
+// H367). The judge stays frozen, so what it is given carries the text R9 froze (`FROZEN_UNRESOLVED`).
 const TEXT: Record<Kind, [code: string, text: (count: number, ids: string) => string]> = {
-  unresolved: ['reason.unresolved-kiro-references', (count, ids) => `Kiro requirement references that resolve to no single criterion, or belong to no task: ${count} (up to five shown: ${ids}). Correct them in tasks.md.`],
+  unresolved: ['reason.unresolved-kiro-references', (count, ids) => `Kiro requirement references that SpecTorque could not match to a single criterion or to a task: ${count} (up to five shown: ${ids}). Check that they exist, and write each number in full, for example 1.2, 1.3.`],
   uncited: ['reason.uncited-kiro-criteria', (count, ids) => `Acceptance criteria that no task cites: ${count} (up to five shown: ${ids}). Cite them in the tasks that implement them.`],
   unread: ['reason.unread-kiro-criteria', (count, ids) => `Requirements whose acceptance criteria could not be read in full: ${count} (up to five shown: ${ids}). Number them under one Acceptance Criteria heading.`],
 };
+
+const FROZEN_UNRESOLVED = (count: number, ids: string) => `Kiro requirement references that resolve to no single criterion, or belong to no task: ${count} (up to five shown: ${ids}). Correct them in tasks.md.`;
 
 const words = {
   en: { req: 'Requirement', ac: 'Acceptance Criteria', story: '**User Story:** As a user, I want a summary.', c: (i: number) => `WHEN case ${i} happens THEN the system SHALL handle it.`, label: '_Requirements:', task: 'Do the work', id: 'FR', must: 'The system MUST show the summary.', all: 'All', and: 'and', to: 'to', note: 'Notes', reqs: 'Requirements', one: 'Acceptance Criterion', plain: 'Acceptance Criteria' },
@@ -289,9 +292,12 @@ function withReadings(raw: Assessment, engineVersion: string, c13: object, c23: 
   const count = (status: Status) => practices.filter(p => p.status === status).length;
   return { ...raw, engineVersion, practices, dimensions, summary: { ...raw.summary, score, supported: count('supported'), partial: count('partial'), missing: count('missing'), unknown: count('unknown') } };
 }
+/** A reading as the frozen judge words it. */
+const asFrozen = (p: ReturnType<typeof shownOf>) => p.reasonCode === TEXT.unresolved[0]
+  ? { ...p, reason: FROZEN_UNRESOLVED((p.reasonParams as { count: number }).count, (p.reasonParams as { ids: string }).ids) } : p;
 /** The B367 assessment (from the pin) and the candidate's (from the expectation) of one twin, on whatever engine runs. */
 async function sides(twin: Twin) {
-  const raw = await run(twin.files), was = both(twin, twin.was), want = both(twin, twin.want);
+  const raw = await run(twin.files), was = both(twin, twin.was), now = both(twin, twin.want), want = { c13: asFrozen(now.c13), c23: asFrozen(now.c23) };
   return { selection: selectionOf(twin.files), before: withReadings(raw, '0.1.40', was.c13, was.c23), after: withReadings(raw, '0.1.41', want.c13, want.c23), want };
 }
 
