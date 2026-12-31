@@ -34,7 +34,7 @@
 
 SpecTorque is a local workbench for writing and reviewing software specifications. It takes you from a rough idea or an existing Markdown workspace to a spec, plan and tasks with traceable requirements, reviewable changes and explicit open decisions.
 
-[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-061) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
+[Website and interactive example](https://jayanez.github.io/spec-torque/) · [Try it](#try-it-in-one-command) · [Install](#install) · [Quickstart](#quickstart) · [What's new](#whats-new-in-070) · [How the engine works](#how-the-engine-works) · [Research basis](#why-wording-matters) · [Tested compatibility](docs/compatibility.md) · [Guía en español](docs/es.md)
 
 **40 EPIC practice checks · 10 quality dimensions · English and Spanish · One deterministic engine**
 
@@ -105,12 +105,14 @@ Azure DevOps and Jira Cloud labs, with explicit approval, independent readback
 and restoration.
 Start with the [offline booking demo](docs/lifecycle-demo.md) ([español](docs/lifecycle-demo.es.md)).
 
-## What's new in 0.6.1
+## What's new in 0.7.0
 
-- **Descriptions in Azure Boards and Jira captures.** Captures now include the description of stories and tasks. Large selections may hold fewer items. Capture again before applying a plan saved with 0.6.0. See [provider sources](docs/workbench-providers.md).
-- **Synchronization asks before it changes meaning.** A change that removes a sentence or alters an obligation, a quantity, a prohibition or an identifier needs its own typed acknowledgement before the batch digest. The check compares words, not meaning; see [what is not reported](docs/lifecycle-sync.md#accept-each-change-of-meaning).
-- **What was not checked is named.** The CLI review of a captured item counts the quotes, code blocks and headings it did not evaluate, and a GitHub capture says when the dependencies of an issue were not read, so such an item is partial.
-- **Smaller fixes.** **Mark clarification** keeps a sentence with an exclusion word for word, an empty workspace offers a provider connection, and the Connect tab says how ThinkRail gets `/spectorque`.
+This section describes the 0.7.0 candidate, which is in development and not published; the [stable release](https://github.com/jayanez/spec-torque/releases/tag/v0.6.1) is 0.6.1.
+
+- **Captures say more, and say what is missing.** A capture from Azure DevOps, Jira Cloud or GitHub Projects records each item's type, parent, links and state category where the provider sends them, and names what was not read. SpecTorque 0.6.x cannot open these captures.
+- **Status and roadmap of a capture.** `lifecycle-snapshot --view status` or `--view roadmap` shows declared state, progress, proven and unknown blockers and the next step. In an Azure capture, progress is unknown for now.
+- **Move a source profile.** `lifecycle-rebind` proposes a profile for another provider, project, domain or scope without writing it. Another provider, project or Jira site removes the file bindings and the chosen features.
+- **Provider limits are respected.** Reads wait as long as the provider asks with `Retry-After`, within a limit. Writes are never repeated.
 
 ## See the difference
 

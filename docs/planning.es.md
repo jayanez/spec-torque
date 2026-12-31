@@ -84,9 +84,9 @@ spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-es-1.1.json --v
 - Los enlaces a commits, pull requests o pruebas se citan tal como constan. No verifican la implementación.
 - `roadmap` añade los niveles de dependencia, sin los elementos declarados hechos o cerrados; `--item` conserva el nivel de la captura completa. Un hito que cita un elemento y la captura no tiene se lista como no capturado. También agrupa los hitos capturados. El `milestone` del perfil deja solo ese objeto del proveedor.
 
-Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo todavía escriben 1.0.
+Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo escriben 1.1, pero algunos datos siguen siendo desconocidos por ahora: la categoría de estado de todos los elementos de Azure, por lo que su avance los cuenta como desconocidos; los hitos de todos los proveedores; y los enlaces de GitHub.
 
-Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1, y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias. Un enlace de bloqueo añadido o quitado alcanza al elemento que bloquea.
+Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1 (de enlaces, solo si ambas capturas los leyeron todos, lo que hoy solo hacen las de Azure), y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias. Un enlace de bloqueo añadido o quitado alcanza al elemento que bloquea.
 
 ### Versiones 1.0 y 1.1 del contrato
 
