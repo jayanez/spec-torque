@@ -30,7 +30,9 @@ does not accept them. What was checked with real accounts is in
    chosen one are not included: choose that area to read them. Jira
    lists up to 200 issues of the project, with at most 10 result pages; only subtasks and issues of type
    `Story` or `Task`, or their Spanish names `Historia`, `Historia de usuario`
-   and `Tarea`, can be selected. A type with any other name is not read.
+   and `Tarea`, can be selected. An epic, a feature or a bug is read when you add
+   its identifier by hand; [other types](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind)
+   are not, and the capture names them.
    Filter the list and select the items to read, or add identifiers by hand.
    **Reload list** asks the provider again and keeps your selection. A
    personal GitHub Project is read whole.
@@ -66,12 +68,14 @@ can be. The blockers of an issue are read as its dependencies; an issue
 whose blockers were not all read is marked partial. Its issue type, sub-issues, the issues
 it blocks and the one it duplicates are read too. These relations can put into a capture the
 names of repositories outside the Project, private ones included, that the token can read;
-check them before you share a capture. An issue type that was not received is shown as
-`REDACTED`; the rest of the issue is read as usual. A read takes one request for every 20 cards (5 for
+check them before you share a capture. The issue type says what an issue is: `Feature` a specification,
+`Bug` or no type a requirement, and `Task` a task. An issue with any other type, or whose type
+was not received (`REDACTED`), is not read. The CLI can read it with a mapping in the profile;
+the Workbench cannot yet. A read takes one request for every 20 cards (5 for
 100 cards, 25 for 500), one more for each further page of field values or of relations, and
 at most 100 of the latter. At worst, 500 cards take 1,650 requests; the Workbench discards
 a read that lasts over 300 seconds, so select open cards or a smaller Project if it does. For Azure and Jira, a capture
-holds the title, state and description of each item, and the acceptance criteria of each story.
+holds the title, state and description of each item, and the acceptance criteria of each one that is not a task.
 Azure marks which of those texts are Markdown; acceptance criteria written in Markdown are not
 updated directly. Test Plans content is not read.
 When the format of a text cannot be proven, the item names the field and says that it is kept as

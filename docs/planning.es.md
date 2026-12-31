@@ -84,7 +84,7 @@ spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-es-1.1.json --v
 - Los enlaces a commits, pull requests o pruebas se citan tal como constan. No verifican la implementación.
 - `roadmap` añade los niveles de dependencia, sin los elementos declarados hechos o cerrados; `--item` conserva el nivel de la captura completa. Un hito que cita un elemento y la captura no tiene se lista como no capturado. También agrupa los hitos capturados. El `milestone` del perfil deja solo ese objeto del proveedor.
 
-Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo escriben 1.1, pero algunos datos siguen siendo desconocidos por ahora: la categoría de estado de todos los elementos de Azure, por lo que su avance los cuenta como desconocidos; los hitos de todos los proveedores; y los enlaces de GitHub.
+Una captura 1.0 no registra categoría de estado, tipo ni enlaces, así que sus elementos aparecen como desconocidos. Los lectores en vivo escriben 1.1, pero algunos datos siguen siendo desconocidos por ahora: la categoría de estado de un elemento de Azure cuando Azure no da los estados de su tipo; los hitos de todos los proveedores; y los enlaces de GitHub.
 
 Con `--base-snapshot`, la comparación informa además de los cambios de padre y de enlaces entre dos capturas 1.1 (de enlaces, solo si ambas capturas los leyeron todos, lo que las de Jira nunca hacen), y el impacto potencial sigue los padres, los enlaces a hijos y los de bloqueo además de las dependencias. Un enlace de bloqueo añadido o quitado alcanza al elemento que bloquea.
 
@@ -102,7 +102,7 @@ Un snapshot 1.1 registra más datos y dice cuándo no los conoce:
 - Un elemento es `observed` cuando se han leído sus campos de texto, su padre y sus dependencias. Los enlaces y los hitos tienen su propia cobertura. Una captura es `complete` solo si, además, `unread` está vacío.
 - En 1.0 todo lo anterior es desconocido, salvo el padre que una captura de GitHub registró como `parent-project-item`. Comparar una captura 1.0 con una 1.1 no señala ningún cambio en los datos nuevos.
 
-Un perfil 1.1 puede además asignar los tipos del proveedor a las clases de SpecTorque (`types`; dos entradas no pueden tener el mismo `id` de tipo), guardar los elementos elegidos como cada feature y dónde está su plan (`features`) e indicar el objeto que hace de hito (`milestone`). El plan puede ser un documento del repositorio o un elemento, también en modo externo.
+Un perfil 1.1 puede además asignar los tipos del proveedor a las clases de SpecTorque (`types`; dos entradas no pueden tener el mismo `id` de tipo; `lifecycle-read --profile` [lee con ellas](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind), en inglés), guardar los elementos elegidos como cada feature y dónde está su plan (`features`) e indicar el objeto que hace de hito (`milestone`). El plan puede ser un documento del repositorio o un elemento, también en modo externo.
 
 ### Comprobar asociaciones y comparar revisiones
 

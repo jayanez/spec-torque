@@ -72,6 +72,8 @@ spectorque lifecycle-read jira-cloud --tenant sandbox --project LAB \
   --criteria-field customfield_10042 --ids LAB-1,LAB-3,LAB-5 --language en
 ```
 
+Add `--profile <file>` to read types that the provider's rule does not cover, or to read one as another kind: see [how a type becomes a kind](#how-a-type-becomes-a-kind). The profile must be of the same provider, origin and project; its scope and mode are not checked. The command only reads it.
+
 For Azure DevOps, supply a delegated bearer token in `SPECTORQUE_AZURE_ACCESS_TOKEN`
 or a PAT in `AZURE_DEVOPS_PAT`. Use the token for the selected organization. For
 Jira use `SPECTORQUE_JIRA_EMAIL` and `SPECTORQUE_JIRA_API_TOKEN` from the local
@@ -112,27 +114,55 @@ Test Plans content is not read: a link to it, such as a test result, is kept as 
 
 ## What a live capture records
 
-A live capture is version 1.1 of the contract. It keeps what the provider already sends for the fields it asks for, and makes no additional request, except for the further pages of a GitHub relation.
+A live capture is version 1.1 of the contract. It keeps what the provider already sends for the fields it asks for, and makes no additional request, except for the further pages of a GitHub relation and the two questions about the [Azure process](#how-a-type-becomes-a-kind).
 
 | | Azure DevOps | Jira Cloud | GitHub Projects |
 | --- | --- | --- | --- |
 | `type` | work item type name | issue type name and ID | issue type name and ID; without one, `Issue`, `DraftIssue`, `PullRequest` or `REDACTED` |
 | `parent` | parent relation | `parent` field | the parent Issue, when its card is in the capture; otherwise unknown, or forbidden when GitHub says so |
 | `links` | every relation except attachments, parent and predecessors | issue links; partial, because subtasks and development links are not asked for | sub-issues (`child`), issues it blocks (`blocks`) and `duplicateOf` (`duplicate`); unknown for drafts and pull requests |
-| `stateCategory` | unknown | status category | open or closed Issue; otherwise unknown |
+| `stateCategory` | category of the state in the process: `Proposed` is open, `InProgress` and `Resolved` are in progress, `Completed` is closed and `Removed` is removed; otherwise unknown | status category | open or closed Issue; otherwise unknown |
 | `milestones` | unknown | unknown | unknown (forbidden for a redacted card) |
 
 `blocks` means that the item blocks its `target`. "Depends on" stays in `dependencies` only. A link without a work item or issue, such as a branch, a commit or a hyperlink, keeps its address as the provider sends it. So do the Azure links to a work item of another organization (`System.LinkTypes.Remote.*`), and a remote predecessor leaves the item partial because `dependencies` cannot name it.
 
 What is missing from an answer is read as none only when the answer is whole. A Jira issue is asked for with `failFast=true`: the [REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-get) states that the whole request then fails if one field fails to load, and otherwise it answers without that field. This rests on the published contract and was not reproduced against a site. A GitHub Issue with a `null` parent in a page that carried errors has an unknown parent, or a forbidden one when a `FORBIDDEN` error names it.
 
+### How a type becomes a kind
+
+An item is read as a `specification`, a `requirement`, a `decision` or a `task`. The first answer counts:
+
+1. The `types` of the profile: an entry with the ID of the type, and otherwise an entry without an ID that has its name. An entry with an ID never matches by name.
+2. The rule of the provider, in the table.
+3. No answer: the item is not read, and `unread` gives its type and how many there are, as `type-not-mapped`. A type that was not received is treated so too.
+
+| | `specification` | `requirement` | `task` |
+| --- | --- | --- | --- |
+| Azure DevOps | a type on a portfolio backlog | a type on the requirement backlog, or in the bug category | a type on the iteration backlog |
+| Jira Cloud | `hierarchyLevel` of 1 or more | level 0 named `Story`, `Historia`, `Historia de usuario`, `Bug` or `Error` | subtasks, a level under 0, and level 0 named `Task` or `Tarea` |
+| GitHub Projects | issue type `Feature` | issue type `Bug`, or an issue without a type | issue type `Task`, and drafts |
+
+Azure DevOps answers with the levels of the project in [`processconfiguration`](https://learn.microsoft.com/en-us/rest/api/azure/devops/work/processconfiguration/get?view=azure-devops-rest-7.1), so a custom process follows its own levels. `Issue` is on the requirement backlog of the Basic process and [on no backlog in Agile or CMMI](https://learn.microsoft.com/en-us/azure/devops/organizations/settings/work/customize-process-backlogs-boards?view=azure-devops): there it is read only with a mapping. A bug is a requirement whatever backlog a team shows it on. The levels are asked for once, only when the profile does not cover every type that was found; if they cannot be read, the capture stops, because no type could be told from another. The states come from [`backlogconfiguration`](https://learn.microsoft.com/en-us/rest/api/azure/devops/work/backlogconfiguration/get?view=azure-devops-rest-7.1), asked for once without a team. If that fails, the categories are unknown and the capture goes on. Both need the same `vso.work` scope as the items.
+
+Jira sends the [level of the type](https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json) (`IssueTypeDetails`) with each issue, in company-managed and team-managed projects. When it is missing, only the names of level 0 are used, so an epic is not read. GitHub's [default types](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-types-in-an-organization) can be renamed; one with another name needs a mapping. None of this has been confirmed with a live read.
+
+Only an issue that GitHub shows, and that is not archived, has the kind of its type. A pull request, an archived card or a card that was not disclosed stays a `task` that cannot be part of a feature, and no mapping changes it. A mapping of `DraftIssue` applies to drafts. An issue whose type is not read leaves the capture, but the parent and dependencies of other issues still name it by its card.
+
+A token that cannot read issue types gives every issue the type `REDACTED`. To read them as before 0.7.0, map that name:
+
+```json
+"types": [{ "type": { "name": "REDACTED" }, "kind": "requirement" }]
+```
+
+The acceptance criteria are read for every kind except `task`. A synchronization uses the mappings of its profile each time it reads the provider. The Workbench has no profile yet, so it applies the rule of the provider.
+
 ### GitHub relations
 
 The GitHub reader asks each Issue for [`issueType`, `subIssues`, `blockedBy`, `blocking` and `duplicateOf`](https://docs.github.com/en/graphql/reference/issues). `blockedBy` fills `dependencies`. A related Issue with a card in the capture is named by the card ID; any other one by `owner/repository#number`, and it is not read as part of the Project.
 
-Each connection has its own cursor: 50 entries with the card and at most two further pages, up to 100 per relation, and at most 100 further pages in one capture, those of `blockedBy` first. An item holds at most 100 links. `links` is `observed` only when its three relations were read whole, `unknown` when none was received and `partial` otherwise: a limit, a `null` entry, a count larger than the entries received, an error of GitHub or a repeated cursor. Links carry no reason. Blockers that were not read whole add the `dependencies` field, `forbidden` when a `FORBIDDEN` error names them and `unknown` otherwise. A count of no blockers keeps `dependencies` empty and known. An issue type that was not received is the type `REDACTED` without an ID; it does not change the coverage of the item, and the capture does not record why. When the items do not fit in 1 MB, links are cut before any card and marked `partial`; cutting only links changes no coverage of an item or of the capture, and no notice says so.
+Each connection has its own cursor: 50 entries with the card and at most two further pages, up to 100 per relation, and at most 100 further pages in one capture, those of `blockedBy` first. An item holds at most 100 links. `links` is `observed` only when its three relations were read whole, `unknown` when none was received and `partial` otherwise: a limit, a `null` entry, a count larger than the entries received, an error of GitHub or a repeated cursor. Links carry no reason. Blockers that were not read whole add the `dependencies` field, `forbidden` when a `FORBIDDEN` error names them and `unknown` otherwise. A count of no blockers keeps `dependencies` empty and known. An issue type that was not received is the type `REDACTED` without an ID, also when an error that names no field leaves in doubt whether the issue has none; the capture does not record why. Without a mapping of that name the issue is not read. When the items do not fit in 1 MB, links are cut before any card and marked `partial`; cutting only links changes no coverage of an item or of the capture, and no notice says so.
 
-When GitHub refuses the query, or answers it with a 502, a 504 or more than 4 MB, or does not answer it within 15 seconds, the page and the rest are read as before these fields were asked for. A refused field that takes its Issue with it has that page read both ways, and every error of both answers stays; if the second read fails, the first is kept. A 401, a 403 or a rate limit, primary or secondary, is not retried this way, and after a refused or limited further page no more relations are asked for; the capture is then partial.
+When GitHub refuses the query, the page and the rest are read as before these fields were asked for. When it answers with a 502, a 504 or more than 4 MB, or does not answer within 15 seconds, they are read without the relations and with the issue type. A refused field that takes its Issue with it has that page read both ways, without the issue type only when that is the refused field, and every error of both answers stays; if the second read fails, the first is kept. A 401, a 403 or a rate limit, primary or secondary, is not retried this way, and after a refused or limited further page no more relations are asked for; the capture is then partial.
 
 A read takes one request per 20 cards, 5 for 100 and 25 for 500, plus one per further page of fields or relations. The worst case for 500 cards is 1,650 requests, without counting the repeats that a `Retry-After` asks for: 25 pages of cards, each asked for twice, 3 further pages of fields per card and 100 of relations. The Workbench discards a read that lasts over 300 seconds, so the worst case fits only below 0.18 seconds per request, which has not been measured. A page of cards asks for at most 3,420 nodes, under the [limit of 500,000](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api). GitHub allows 5,000 points an hour; by its published formula each of these requests costs about one point. `rateLimit.cost` is not recorded: the capture contract has no member for it. Token permissions for the new fields are not published per field, and resource limits and the real cost can only be confirmed with a live read, which has not been made.
 
