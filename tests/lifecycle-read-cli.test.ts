@@ -15,6 +15,8 @@ globalThis.fetch = async (input, init) => {
       content: { __typename: 'Issue', id: 'I_' + i, number: i + 1, repository: { nameWithOwner: 'fixture/repo' }, title: 'Card', body, state: 'OPEN', updatedAt: at, parent: null, subIssues: { totalCount: 0 }, issueDependenciesSummary: { totalBlockedBy: 0 } } })) } } } } });
   if (url.hostname !== 'dev.azure.com') throw new Error('blocked');
   if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: '00000000-0000-4000-8000-000000000001', name: 'Lab' });
+  if (url.pathname.endsWith('/processconfiguration')) return Response.json({ taskBacklog: { workItemTypes: [{ name: 'Task' }] }, requirementBacklog: { workItemTypes: [{ name: 'User Story' }] } });
+  if (url.pathname.endsWith('/backlogconfiguration')) return Response.json({ workItemTypeMappedStates: [] });
   return Response.json({ value: JSON.parse(init.body).ids.map(id => ({ id, rev: 1, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab', 'System.WorkItemType': 'User Story',
     'System.Title': 'Booking', 'System.State': 'New', 'Microsoft.VSTS.Common.AcceptanceCriteria': body }, relations: [] })) });
 };`;

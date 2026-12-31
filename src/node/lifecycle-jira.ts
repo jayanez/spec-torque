@@ -1,6 +1,8 @@
 // Jira Cloud: reading, discovery and field updates. Requests go through the shared transport.
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { itemKind, offeredTypes } from '../core/lifecycle-kinds.js';
+import { typesFor } from '../core/lifecycle-profile.js';
 import type { LifecycleItemV1, SourceEvidenceV1 } from '../core/lifecycle.js';
 import {
   LifecycleWaitError,
@@ -62,14 +64,11 @@ export const jiraCriteriaField = /^customfield_[1-9][0-9]{0,14}$/;
 export const jiraProjectKeyPattern = /^[A-Z][A-Z0-9_]{0,63}$/;
 export const jiraOrigin = (tenant: string) => 'https://' + tenant + '.atlassian.net';
 
-/** An issue names its type as the project does, so the name can be in Spanish. Its other type fields do not tell a story from a task. */
-const jiraKinds = new Map<string, LifecycleItemV1['kind']>([
-  ['Story', 'requirement'], ['Historia', 'requirement'], ['Historia de usuario', 'requirement'],
-  ['Task', 'task'], ['Tarea', 'task'],
-]);
-
-/** What a Jira issue is read as. Undefined for a type that is not read, such as an epic or a bug. */
-export const jiraKind = (type: { name: string; subtask: boolean }) => type.subtask ? 'task' : jiraKinds.get(type.name);
+const jiraOffered: readonly string[] = offeredTypes['jira-cloud'];
+/** The type of an issue. `hierarchyLevel` is over 0 for an epic and what is above it, and under 0 for a subtask, in company-managed
+ *  and team-managed projects alike: `IssueTypeDetails` in https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json */
+const jiraType = z.object({ subtask: z.boolean(), name: z.string().min(1), id: z.string().optional().catch(undefined),
+  hierarchyLevel: z.number().int().optional().catch(undefined) });
 
 const jiraHistory = z.object({ startAt: z.literal(0), total: z.number().int().min(0).max(100),
   isLast: z.boolean(), values: z.array(z.object({ id: z.string().min(1).max(512), created: z.string(),
@@ -84,6 +83,7 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
   const project = z.object({ id: numericId }).safeParse(
     await get(base + '/project/' + encodeURIComponent(request.project)));
   if (!project.success) throw new Error('Could not resolve the selected Jira project.');
+  const types = typesFor(request.profile, { provider: 'jira-cloud', origin: jiraOrigin(request.tenant), projectId: project.data.id });
   const { criteriaField } = request;
   const fields = ['project', 'summary', 'status', 'issuetype', 'updated', 'parent', 'issuelinks', 'description',
     ...(criteriaField ? [criteriaField] : [])];
@@ -105,11 +105,10 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
     }
     const updated = z.string().min(1).max(64).safeParse(values.updated);
     if (!updated.success) throw new Error('Missing Jira update timestamp.');
-    const issueType = z.object({ subtask: z.boolean(), name: z.string().min(1), id: z.string().optional().catch(undefined) })
-      .safeParse(values.issuetype);
-    const kind = issueType.success ? jiraKind(issueType.data) : undefined;
+    const issueType = jiraType.safeParse(values.issuetype);
     const type = issueType.success ? itemType(issueType.data.name, issueType.data.id) : undefined;
-    if (!issueType.success || !kind) {
+    const kind = issueType.success ? itemKind(type, { provider: 'jira-cloud', ...issueType.data }, types) : undefined;
+    if (!issueType.success || !type || !kind) {
       leftOut.push({ reason: 'type-not-mapped', id: requested, ...(type ? { type } : {}) });
       continue;
     }
@@ -123,7 +122,7 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
       field(DESCRIPTION, values.description, updated.data, 'adf-json'),
     ];
     // The history is only proof of a change to the criteria, so without that field neither is read.
-    if (kind === 'requirement' && criteriaField) {
+    if (kind !== 'task' && criteriaField) {
       observed.push(field(criteriaField, values[criteriaField], updated.data, 'adf-json'));
       try {
         const history = jiraHistory.safeParse(await get(base + '/issue/' + id + '/changelog?startAt=0&maxResults=100'));
@@ -150,7 +149,7 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
     const dependenciesKnown = links.success && links.data.every(link => Boolean(link.inwardIssue || link.outwardIssue));
     const parent = jiraParent(values.parent, issueType.data.subtask);
     items.set(id, { id, key, kind, fields: observed, coverage: itemCoverage(observed, dependenciesKnown && parent.coverage !== 'unknown'),
-      dependencies: [...dependencies], type: type ?? { name: 'REDACTED' }, parent,
+      dependencies: [...dependencies], type, parent,
       links: links.success ? jiraItemLinks(links.data) : unknownLinks(),
       stateCategory: jiraStateCategories.get(status.success ? status.data.statusCategory?.key ?? '' : '') ?? 'unknown',
       milestones: { coverage: 'unknown' } });
@@ -250,8 +249,8 @@ export async function jiraItems(get: ProviderRequest, base: string, project: str
     const type = fields.issuetype;
     return { id: key, name: fields.summary || key,
       detail: [key, type?.name, fields.status?.name].filter(Boolean).join(' · '),
-      // The reader observes stories, tasks and subtasks. Other types stay visible, not selectable.
-      ...(type && jiraKind(type) ? {} : { disabled: true }) };
+      // Stories, tasks and subtasks. Other types stay visible, not selectable, also the ones that the reader takes.
+      ...(type && (type.subtask || jiraOffered.includes(type.name)) ? {} : { disabled: true }) };
   }), !complete);
 }
 

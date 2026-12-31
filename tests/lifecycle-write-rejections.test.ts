@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { connectLifecycleUpdates } from '../src/node/lifecycle-read.js';
+import { azureProcess } from './azure-process.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
@@ -17,6 +18,8 @@ function azureProvider() {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: state.account } });
     if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+    const process = azureProcess(input);
+    if (process) return process;
     if (url.pathname.includes('/workitemtypes/')) return new Response(null, { status: 404 });
     if (init?.method === 'PATCH') {
       state.patches++;

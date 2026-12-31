@@ -97,6 +97,14 @@ export function parseSourceProfile(text: string): SourceProfileV1 {
   return parsed.data;
 }
 
+/** The mappings of a profile that a read may use: type names and IDs belong to a project. Its scope and mode do not matter
+ *  here, because they do not change what a type is. */
+export function typesFor(profile: Pick<SourceProfileV1, 'source' | 'types'> | undefined, source: SourceProfileV1['source']) {
+  if (profile && (profile.source.provider !== source.provider || profile.source.origin !== source.origin ||
+      profile.source.projectId !== source.projectId)) throw new LifecycleProfileError('profile-scope-mismatch');
+  return profile?.types ?? [];
+}
+
 export function requireMatchingSource(snapshot: SourceSnapshotV1, expected: Pick<SourceProfileV1, 'source' | 'mode' | 'scope'>) {
   const { source } = expected;
   if (snapshot.mode !== expected.mode || snapshot.scope !== expected.scope ||

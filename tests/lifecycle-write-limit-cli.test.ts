@@ -36,6 +36,8 @@ globalThis.fetch = async (input, init) => {
   if (hostname === 'dev.azure.com') {
     if (pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: actor } });
     if (pathname.includes('/_apis/projects/')) return Response.json({ id: '00000000-0000-4000-8000-000000000001', name: 'Lab' });
+    if (pathname.endsWith('/processconfiguration')) return Response.json({ taskBacklog: { workItemTypes: [{ name: 'Task' }] }, requirementBacklog: { workItemTypes: [{ name: 'User Story' }] } });
+    if (pathname.endsWith('/backlogconfiguration')) return Response.json({ workItemTypeMappedStates: [] });
     return Response.json({ value: JSON.parse(init.body).ids.map(id => ({ id, rev: edited(id) ? 2 : 1, relations: [], fields: { 'System.TeamProject': 'Lab',
       'System.AreaPath': 'Lab', 'System.WorkItemType': 'User Story', 'System.Title': 'Story', 'System.State': 'New', 'System.ChangedBy': { id: actor },
       'System.Description': '<p>' + text + '</p>', 'Microsoft.VSTS.Common.AcceptanceCriteria': criteria(id).map(line => '<p>' + line + '</p>').join('') } })) });

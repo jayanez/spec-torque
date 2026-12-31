@@ -5,6 +5,7 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
+import { azureProcess } from './azure-process.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 import {
   azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraAccount, jiraFields, jiraItems, jiraProjects,
@@ -60,6 +61,8 @@ const azureRow = (id: number, type: string, fields: object = {}, more: object = 
 
 const azureCapture: Answer = (url, init) => {
   if (url.pathname.includes('/_apis/projects/')) return { id: projectId, name: 'Lab' };
+  const process = azureProcess(url);
+  if (process) return process;
   if (url.pathname.includes('/workitemtypes/')) return url.pathname.endsWith('/fields') ? { value: [{ referenceName: 'System.Description' }] } : undefined;
   const { ids } = JSON.parse(String(init.body)) as { ids: number[] };
   if (!ids.includes(1)) return { value: [] };
@@ -137,6 +140,8 @@ function azureUpdates(): Answer {
   return (url, init) => {
     if (url.pathname.endsWith('/connectionData')) return { authenticatedUser: { id: actor } };
     if (url.pathname.includes('/_apis/projects/')) return { id: projectId, name: 'Lab' };
+    const process = azureProcess(url);
+    if (process) return process;
     if (url.pathname.includes('/workitemtypes/')) return undefined;
     if (init.method === 'PATCH') {
       const { value } = (JSON.parse(String(init.body)) as { value: string }[])[1];

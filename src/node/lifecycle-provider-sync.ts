@@ -13,9 +13,11 @@ import { recoverSyncBatch } from './lifecycle-sync-recovery.js';
 import { confirmSyncBatch, questioner } from './lifecycle-sync-confirm.js';
 import { executeSyncBatch } from './lifecycle-sync-execution.js';
 
-export async function runLifecycleProviderSync(request: LifecycleReadRequest, profile: SourceProfileV1,
+export async function runLifecycleProviderSync(source: LifecycleReadRequest, profile: SourceProfileV1,
   local: SourceSnapshotV1, external: SourceSnapshotV1, common: SourceSnapshotV1,
   accountId: string, selection?: readonly string[], recover = false) {
+  // Each read of the source uses the types of the profile, as the capture that was reviewed did.
+  const request: LifecycleReadRequest = { ...source, profile };
   // Reading works without it. A write goes to that field, and `--recover` rereads it.
   if (request.provider === 'jira-cloud' && !request.criteriaField) {
     throw new Error('A Jira write needs the acceptance criteria field. Add --criteria-field with its custom field ID.');
