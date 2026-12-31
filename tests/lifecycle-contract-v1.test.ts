@@ -2,15 +2,19 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { ENGINE_VERSION } from '../src/core/analyze.js';
 import { parseSourceSnapshot, snapshotFile, snapshotJson, type SourceSnapshotV1 } from '../src/core/lifecycle.js';
 import { inspectLifecycle, lifecycleInspectionText } from '../src/core/lifecycle-inspection.js';
 import { parseSourceProfile } from '../src/core/lifecycle-profile.js';
 import { lifecycleReviewText, reviewLifecycleItem } from '../src/core/lifecycle-review.js';
 import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 
-/** A 1.0 capture or profile keeps its output byte for byte. The hashes were taken before contract 1.1 existed. */
+/**
+ * A 1.0 capture or profile keeps its output byte for byte. The hashes were taken before contract 1.1 existed, on engine 0.1.40: a
+ * review names its engine, so that name alone is replaced before hashing.
+ */
 const read = (file: string) => readFile('fixtures/lifecycle/' + file, 'utf8');
-const sha = (parts: string[]) => createHash('sha256').update(parts.join('\n\u0000\n')).digest('hex');
+const sha = (parts: string[]) => createHash('sha256').update(parts.join('\n\u0000\n').replaceAll(ENGINE_VERSION, '0.1.40')).digest('hex');
 
 async function outputs(provider: string): Promise<string[]> {
   const parts: string[] = [];

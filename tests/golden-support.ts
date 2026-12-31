@@ -80,10 +80,24 @@ export async function goldenSets(): Promise<ArtifactSet[]> {
     'specs/001-summary/spec.md': '# Summary\n\n## Requirements\n\n- FR-001: The system MUST show the summary.\n\n## Success Criteria\n\n- SC-001: 95% of responses MUST arrive in under 2 seconds.\n- SC-002: Users complete sign-up in under 2 minutes.\n',
     'specs/001-summary/tasks.md': '# Tasks\n\n- [ ] T001 Show the summary (FR-001)\n',
   }));
+  // H367 (#367): Kiro criteria and the annotations that cite them: a trace that holds (EN), then one set per new reason.
+  const kiro = (name: string, requirements: string, tasks: string) => set(name, {
+    '.kiro/specs/001-summary/requirements.md': '# Requirements Document\n\n### Requirement 1\n\n#### Acceptance Criteria\n\n' + requirements,
+    '.kiro/specs/001-summary/tasks.md': '# Implementation Plan\n\n' + tasks,
+  });
+  const two = '1. WHEN the page opens THEN the system SHALL show the summary.\n2. WHEN there is no data THEN the system SHALL say so.\n';
+  sets.push(kiro('kiro-traced', two, '- [ ] 1. Implement summary\n  - _Requirements: 1.1–1.2_\n'));
+  sets.push(kiro('kiro-uncited', two, '- [ ] 1. Implement summary\n  - _Requirements: 1.1_\n'));
+  sets.push(kiro('kiro-unresolved', two, '- [ ] 1. Implement summary\n  - _Requirements: 1.1, 1.2, 1.9_\n'));
+  sets.push(kiro('kiro-unread', two + '\n### Requirement 2\n\n#### Acceptance Criteria\n\n- WHEN x THEN the system SHALL y.\n', '- [ ] 1. Implement summary\n  - _Requirements: 1.1, 1.2_\n'));
   return sets;
 }
-/** H366, H366a (#366) and H429 (#429): golden sets added after the earlier pins; their outputs are captured last, in the order of 366.json, 366a.json and 429.json (fixtures/golden). */
+/**
+ * H366, H366a (#366), H429 (#429) and H367 (#367): golden sets added after the earlier pins; their outputs are captured last, in the
+ * order of 366.json, 366a.json, 429.json and 367.json (fixtures/golden).
+ */
 const UNRECOGNIZED_SET = 'unrecognized-requirements', WRAPPED_SET = 'unrecognized-wrapped', CRITERIA_SET = 'success-criteria';
+export const KIRO_SETS = ['kiro-traced', 'kiro-uncited', 'kiro-unresolved', 'kiro-unread'];
 
 export async function goldenAnswers(): Promise<BuilderAnswers[]> {
   const en = JSON.parse(await readFile(join(root, 'fixtures/builder-en.json'), 'utf8')) as BuilderAnswers;
@@ -125,7 +139,7 @@ export async function capture() {
   out.builderErrors = (['en', 'es'] as const).map(language => { try { buildArtifacts({ ...emptyAnswers, language }); return null; } catch (e) { return (e as Error).message; } });
   out.workbench = [workbenchLine('http://127.0.0.1:4317/'), workbenchLine('http://127.0.0.1:4317/', 'specs/001-a')];
   // Sets added after the earlier pins come last, as their pin files add them to the golden outputs.
-  for (const name of [UNRECOGNIZED_SET, WRAPPED_SET, CRITERIA_SET]) {
+  for (const name of [UNRECOGNIZED_SET, WRAPPED_SET, CRITERIA_SET, ...KIRO_SETS]) {
     const later = out[name];
     delete out[name];
     out[name] = later;

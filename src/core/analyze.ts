@@ -2,12 +2,13 @@ import { LimitError } from './limits.js';
 import { byCodePoint, contentHash, inFeatureScope, lineScope, type LineScope } from './artifacts.js';
 import { DIMENSIONS, PRACTICES } from './catalog.js';
 import { decisionMatcher, type DecisionMatcher } from './decisions.js';
-import { afterMarkup, criterionDefiningId, criterionId, definedId, definingId, idFamilies, isSpanishId, requirementId, spanishDefinition, spanishFamilies, unrecognizedDefiningId } from './line-start.js';
+import { afterMarkup, criterionDefiningId, criterionId, definedId, definingId, headingLevel, idFamilies, isSpanishId, listItem, requirementId, spanishDefinition, spanishFamilies, thematicBreak, unrecognizedDefiningId } from './line-start.js';
+import { kiroTrace, shownId, type KiroTrace, type ReadId } from './kiro-trace.js';
 import { boundedQuantity, compoundObligation, conjoinedObligation, practiceSignals } from './linear-match.js';
 import { idRanges, isOwnSpec, namespaceOf, qualifierOf, rangePattern, textBefore } from './references.js';
 import { render, type FindingCode, type ReasonCode } from './i18n.js';
 import type { AnalyzeOptions, Artifact, ArtifactSet, Assessment, Evidence, Finding, MessageParams, OutsideDefinition, PracticeResult, Role, Status } from './types.js';
-export const ENGINE_VERSION = '0.1.40';
+export const ENGINE_VERSION = '0.1.41';
 export const RUBRIC_VERSION = 'epic-heuristic-2';
 // H171 (#171): RF and RNF (requisito funcional and no funcional) are read like FR and NFR everywhere but in admission (below), where
 // H171b admits them only in a definition.
@@ -41,7 +42,6 @@ interface Line extends Evidence { artifact: Artifact; scope: LineScope; requirem
 // Lines that start a block (or are a fence run), and lines that cannot be continued.
 const blockStart = /^\s*(?:#{1,6}(?:[ \t]|$)|(?:[-*+]|\d+[.)])(?:[ \t]|$)|\||>|<|```|~~~)/;
 const closedBlock = /^\s*(?:#{1,6}(?:[ \t]|$)|\||>|<|```|~~~)/;
-const thematicBreak = /^\s*(?:[-*_=][ \t]*){3,}$/;
 const fenceStart = /^\s*(?:```|~~~)/;
 function linesOf(artifact: Artifact, matcher?: DecisionMatcher): Line[] {
   const scope = lineScope(artifact.path);
@@ -111,7 +111,6 @@ export function notEvaluatedIn(content: string): NotEvaluated {
 // (scenario steps, prose without a modal). R- also numbers risks and releases; a second ID names a
 // range or a cross-reference; a removal word marks a requirement that no longer applies.
 const removalWord = /(?<!\p{L})(?:removed|deprecated|superseded|withdrawn|obsolete|(?:eliminad|obsolet|retirad|reemplazad)[oa]s?)(?!\p{L})/iu;
-const headingLevel = (text: string) => /^\s*(#{1,6})[ \t]/.exec(text)?.[1].length ?? 0;
 function requirementHeadings(lines: Line[]): Line[] {
   return lines.filter((line, i) => {
     if (!line.heading || line.artifact.role !== 'spec' || line.scope !== 'all') return false;
@@ -256,7 +255,7 @@ interface Resolution { line: Line; reference: Reference; id: string; resolved: b
  * task is no undefined reference; the other families resolve from admitted lines only. H9: namespaces that the feature's own spec
  * lines join to an ID qualify a reference as the feature's own.
  */
-function resolveReferences(lines: Line[], references: Map<Line, Reference[]>, definitions: Map<string, Line[]>): Resolution[] {
+function resolveReferences(lines: Line[], references: Map<Line, Reference[]>, definitions: Map<string, Line[]>): { resolutions: Resolution[]; read: ReadId } {
   const resolvable = new Set(definitions.keys());
   for (const line of lines.filter(l => l.artifact.role === 'spec')) {
     for (const raw of line.text.match(line.admitted ? requirementId : spanishId) ?? []) resolvable.add(line.artifact.featureId + ':' + raw.toUpperCase());
@@ -272,11 +271,14 @@ function resolveReferences(lines: Line[], references: Map<Line, Reference[]>, de
     const qualifier = qualifierOf(prefix, id);
     return qualifier !== undefined && !ownNamespaces.has(featureId + ':' + familyOfId(id) + qualifier) && !isOwnSpec(qualifier, featureId);
   };
-  return [...references].flatMap(([line, cited]) => cited.map(reference => {
-    const id = reference.id.toUpperCase();
-    const resolved = resolvable.has(line.artifact.featureId + ':' + id);
-    return { line, reference, id, resolved, external: !resolved && external(line.artifact.featureId, textBefore(line.text, reference.index), reference.id) };
-  }));
+  const read: ReadId = (featureId, prefix, raw) => {
+    const id = raw.toUpperCase();
+    const resolved = resolvable.has(featureId + ':' + id);
+    return { id, resolved, external: !resolved && external(featureId, prefix, raw) };
+  };
+  const resolutions = [...references].flatMap(([line, cited]) => cited.map(reference =>
+    ({ line, reference, ...read(line.artifact.featureId, textBefore(line.text, reference.index), reference.id) })));
+  return { resolutions, read };
 }
 const evidenceOf = (line: Evidence): Evidence => ({ path: line.path, line: line.line, text: line.text.slice(0, 300) });
 const vagueTerms = /\b(fast|quickly|easily|user-friendly|scalable|etc\.?|as needed|rápid[oa]s?|fácilmente|amigable|escalable|etcétera|cuando sea necesario)\b/giu;
@@ -355,9 +357,10 @@ function namesActor(line: Line): boolean {
 
 /**
  * What the trace checks read: the defining positions per feature-qualified ID, every reference with its resolution, (H366) the
- * unrecognized requirement IDs per feature and (H429) the success criteria with a normative modal that no task cites.
+ * unrecognized requirement IDs per feature, (H429) the success criteria with a normative modal that no task cites and (H367) what
+ * the Kiro criteria and annotations say.
  */
-interface Trace { definitions: Map<string, Line[]>; resolutions: Resolution[]; unrecognized: Map<string, string[]>; uncited: Map<string, string[]> }
+interface Trace { definitions: Map<string, Line[]>; resolutions: Resolution[]; unrecognized: Map<string, string[]>; uncited: Map<string, string[]>; kiro: KiroTrace<Line> }
 // H217a (#217): a task is a checkbox list item.
 const taskItem = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+\S/;
 /**
@@ -366,21 +369,23 @@ const taskItem = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+\S/;
  * defines is named by a reference that resolves on a tasks line. A plan citation, a heading above a task and a sub-item below it
  * cover nothing; an unresolved or other-specification citation counts for neither. H366 (#366): a requirement with an unrecognized
  * ID cannot be reached, so C1.3 does not hold while one exists. H429 (#429): nor while a success criterion with a normative modal is
- * cited by no task; criteria alone do not verify it, because at least one requirement must be defined.
+ * cited by no task; criteria alone do not verify it, because at least one requirement must be defined. H367 (#367): a Kiro criterion
+ * is a unit too, an annotation covers the checkbox item it belongs to, and neither practice holds with an unresolved part, nor C1.3
+ * with criteria that were not read.
  */
-function traceHolds(id: string, lines: Line[], { definitions, resolutions, unrecognized, uncited }: Trace): boolean {
+function traceHolds(id: string, lines: Line[], { definitions, resolutions, unrecognized, uncited, kiro }: Trace): boolean {
+  if (kiro.unresolved.length) return false;
   const cited = resolutions.filter(r => r.resolved && r.line.artifact.role === 'tasks');
   if (id === 'C1.3') {
-    const reached = new Set(cited.map(r => r.line.artifact.featureId + ':' + r.id));
-    return definitions.size > 0 && unrecognized.size === 0 && uncited.size === 0 && [...definitions.keys()].every(key => reached.has(key));
+    const reached = new Set([...kiro.reached, ...cited.map(r => r.line.artifact.featureId + ':' + r.id)]);
+    return definitions.size + kiro.natives > 0 && unrecognized.size === 0 && uncited.size === 0 && !kiro.uncited.length && !kiro.unread.length &&
+      [...definitions.keys()].every(key => reached.has(key));
   }
-  const covered = new Set(cited.map(r => r.line.unit));
+  const covered = new Set([...kiro.covered, ...cited.map(r => r.line.unit)]);
   const tasks = lines.filter(l => l.artifact.role === 'tasks' && !l.continuation && !l.fenced && taskItem.test(l.text));
   return tasks.length > 0 && tasks.every(l => covered.has(l.unit));
 }
 
-// H217b (#217): a list item, and its indentation (a tab counts four).
-const listItem = /^(\s*)(?:[-*+]|\d+[.)])(?:[ \t]|$)/;
 /**
  * H217b (#217): the tasks documents are organized into checkable tasks when every top-level list item (the items at the least
  * indentation of their document; wrapped lines, fenced lines and nested items are no units) is a checkbox task, and there is one.
@@ -445,9 +450,12 @@ function contextStated(lines: Line[]): boolean {
 /** The checks that raise a practice from `partial` to `supported`, by practice ID, over the lines of every active document. */
 const VERIFIERS: Record<string, (lines: Line[]) => boolean> = { 'C2.2': tasksOrganized, 'I1.1': structureStandard, 'C1.1': behaviorSpecified, 'C2.1': contextStated };
 
-/** Why C1.3 cannot be verified, most fundamental first: the reason code and the IDs it names. */
-type Blocker = readonly ['reason.unrecognized-requirements' | 'reason.uncited-success-criteria', string[]];
-/** A special practice's status and hits; `blockers` (C1.3 only): the unrecognized requirement IDs (H366), then the uncited success criteria (H429). */
+/** Why C1.3 or C2.3 cannot be verified, most fundamental first: the reason code and the IDs it names. */
+type Blocker = readonly ['reason.unrecognized-requirements' | 'reason.uncited-success-criteria' | 'reason.unresolved-kiro-references' | 'reason.unread-kiro-criteria' | 'reason.uncited-kiro-criteria', string[]];
+/**
+ * A special practice's status and hits; `blockers` (C1.3 and C2.3): the unrecognized requirement IDs (H366), the uncited success
+ * criteria (H429), then (H367) the unresolved annotation parts, the unread headings and the uncited native criteria.
+ */
 interface Special { status: Status; hits: Line[]; blockers?: Blocker[] }
 function evaluateSpecial(id: string, lines: Line[], requirements: Line[], references: Map<Line, Reference[]>, trace: Trace): Special | undefined {
   const specRequirements = requirements.filter(l => l.artifact.role === 'spec');
@@ -471,10 +479,14 @@ function evaluateSpecial(id: string, lines: Line[], requirements: Line[], refere
     return { status: !units ? 'unknown' : identified === units && unique ? 'supported' : identified ? 'partial' : 'missing', hits: [...specRequirements.filter(l => requirementIdIn(l.text)), ...headings] };
   }
   if (['I2.3', 'C1.3', 'C2.3'].includes(id)) {
-    const hits = lines.filter(l => references.get(l)?.length);
+    const hits = lines.filter(l => references.get(l)?.length || (id !== 'I2.3' && trace.kiro.cited.has(l)));
     const named = (ids: Map<string, string[]>) => [...ids.values()].flat().sort(byCodePoint);
-    const blockers: Blocker[] | undefined = id === 'C1.3'
-      ? [['reason.unrecognized-requirements', named(trace.unrecognized)], ['reason.uncited-success-criteria', named(trace.uncited)]] : undefined;
+    const { unresolved, unread, uncited } = trace.kiro;
+    const unfound: Blocker = ['reason.unresolved-kiro-references', unresolved];
+    // Without a hit, only the unresolved parts say more than that there is no evidence.
+    const blockers: Blocker[] | undefined = id === 'I2.3' ? undefined : !hits.length || id === 'C2.3' ? [unfound]
+      : [['reason.unrecognized-requirements', named(trace.unrecognized)], ['reason.uncited-success-criteria', named(trace.uncited)], unfound,
+        ['reason.unread-kiro-criteria', unread], ['reason.uncited-kiro-criteria', uncited]];
     return { status: !hits.length ? 'missing' : id !== 'I2.3' && traceHolds(id, lines, trace) ? 'supported' : 'partial', hits, blockers };
   }
   if (id === 'C1.2') {
@@ -512,7 +524,8 @@ export const FINDING_CODES = ['E1.2.unbounded-wording', 'E1.3.pronoun-subject', 
   'I1.2.duplicate-identifier', 'I2.3.undefined-reference', 'I2.3.defined-outside-scope', 'I2.3.opposite-obligations'] as const satisfies readonly FindingCode[];
 /** Every practice reason code the engine can emit (98b, #98). */
 export const REASON_CODES = ['reason.not-applicable', 'reason.select-one-feature', 'reason.missing-roles', 'reason.check-satisfied',
-  'reason.signals-found', 'reason.no-evidence', 'reason.unrecognized-requirements', 'reason.uncited-success-criteria'] as const satisfies readonly ReasonCode[];
+  'reason.signals-found', 'reason.no-evidence', 'reason.unrecognized-requirements', 'reason.uncited-success-criteria',
+  'reason.unresolved-kiro-references', 'reason.uncited-kiro-criteria', 'reason.unread-kiro-criteria'] as const satisfies readonly ReasonCode[];
 /** The practice a finding code belongs to: its first two dot-separated parts (`I2.3.undefined-reference` → `I2.3`). */
 const practiceOf = (code: string) => code.split('.').slice(0, 2).join('.');
 /** Practices that compare companion documents of one feature. */
@@ -531,7 +544,8 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
   const requirements = lines.filter(l => l.requirement);
   const references = referencesOf(lines);
   const definitions = definitionsOf(lines);
-  const trace: Trace = { definitions, resolutions: resolveReferences(lines, references, definitions), unrecognized: unrecognizedOf(lines), uncited: uncitedCriteriaOf(lines) };
+  const { resolutions, read } = resolveReferences(lines, references, definitions);
+  const trace: Trace = { definitions, resolutions, unrecognized: unrecognizedOf(lines), uncited: uncitedCriteriaOf(lines), kiro: kiroTrace(lines, definitions, read, idRange) };
   const roles = new Set(active.map(a => a.role));
   const multipleFeatures = new Set(active.filter(a => a.role === 'spec').map(a => a.featureId)).size > 1;
   const practices: PracticeResult[] = PRACTICES.map(def => {
@@ -570,9 +584,10 @@ export async function analyze(set: ArtifactSet, options: AnalyzeOptions = {}): P
     if (status === 'supported' && !def.supportable) throw new Error(`Practice ${def.id} reported supported but is not marked supportable in the catalog (#125).`);
     // The reason follows the hits, not the status: C1.2, for one, is `missing` with hits.
     const reasonCode = status === 'supported' ? 'reason.check-satisfied' : hits.length ? 'reason.signals-found' : 'reason.no-evidence';
-    // H366 (#366), H429 (#429): a signal that cannot be verified because of some requirement IDs or success criteria says which.
-    const [blocker, ids] = (reasonCode === 'reason.signals-found' && special?.blockers?.find(([, named]) => named.length)) || [reasonCode, []];
-    const why = reasonOf(blocker, ids.length ? { count: ids.length, ids: ids.slice(0, 5).join(', ') } : {});
+    // H366 (#366), H429 (#429), H367 (#367): a trace that cannot be verified because of some IDs, parts or headings says which.
+    const [blocker, ids] = (status !== 'supported' && special?.blockers?.find(([, named]) => named.length)) || [reasonCode, []];
+    const shown = blocker.includes('-kiro-') ? shownId : String;
+    const why = reasonOf(blocker, ids.length ? { count: ids.length, ids: ids.slice(0, 5).map(id => shown(id)).join(', ') } : {});
     return { ...base, status, evidence: hits.slice(0, 4).map(evidenceOf), ...why };
   });
   const findings: Finding[] = [];

@@ -8,6 +8,12 @@
 // every part has matched greedily. Every part is optional, so the greedy prefix always matches; it is
 // matched once and the rest is read at its end only.
 
+// Block shapes shared by the analysis and (H367) the Kiro trace.
+/** A list item, and its indentation (a tab counts four; H217b). */
+export const listItem = /^(\s*)(?:[-*+]|\d+[.)])(?:[ \t]|$)/;
+export const thematicBreak = /^\s*(?:[-*_=][ \t]*){3,}$/;
+export const headingLevel = (text: string) => /^\s*(#{1,6})[ \t]/.exec(text)?.[1].length ?? 0;
+
 // H3a (#83): an ID defines a requirement only in a defining position: first on the line after an
 // optional heading marker, list marker, task checkbox and bold or code markup. Table cells restate
 // IDs (traceability), and a dotted sub-ID such as REQ-2.1 does not define its parent REQ-2.
@@ -43,7 +49,9 @@ export const definedId = (text: string) => definingId(text)?.toUpperCase();
 
 // H366 (#366): an ID-shaped token outside the recognized families (`PERF-1`, `SEC-1`, `NF-1.2`), with optional closing markup, then
 // `:` or a dash followed by a space or tab. Upper case only, and only with the separator, so that not every uppercase token is a requirement.
-const unrecognizedToken = /([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+(?:\.\d+)*)(?:\*\*|__|`)?[ \t]*(?::|[-–—][ \t])/y;
+const idShape = String.raw`[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+(?:\.\d+)*`;
+const unrecognizedToken = new RegExp(String.raw`(${idShape})(?:\*\*|__|${'`'})?[ \t]*(?::|[-–—][ \t])`, 'y');
+const wholeToken = new RegExp(`^${idShape}$`);
 const recognizedFamily = new RegExp(String.raw`^(?:${idFamilies})-\d`, 'i');
 // Amendment H366-3: a recognized ID behind a hyphen-joined namespace (`VPC-REQ-01`, `SRS-RF-01`, `SPEC-12-FR-3`) is in its family
 // too, as references.ts reads it (H9, H171a): the family is what follows the namespace.
@@ -54,11 +62,15 @@ const criterion = /^SC-\d+$/;
 /** A success criterion's ID wherever it stands on a line: the citations C1.3 reads. */
 export const criterionId = /\bSC-\d+\b/gi;
 
+const outsideFamilies = (id: string) => !recognizedFamily.test(id) && !namespacedFamily.test(id);
+/** H367 (#367): whether a whole token is an ID of H366's shape outside the recognized families (`PERF-1`). */
+export const unrecognizedId = (token: string) => wholeToken.test(token) && outsideFamilies(token);
+
 /** The ID-shaped token outside the recognized families in a line's defining position, or undefined. */
 function definingToken(text: string): string | undefined {
   unrecognizedToken.lastIndex = definingPosition(text).at;
   const id = unrecognizedToken.exec(text)?.[1];
-  return id && !recognizedFamily.test(id) && !namespacedFamily.test(id) ? id : undefined;
+  return id && outsideFamilies(id) ? id : undefined;
 }
 
 /** H366 (#366): the ID in a line's defining position when it is ID-shaped but in no recognized family and (H429) no success criterion. */
