@@ -169,13 +169,16 @@ export const dependenciesUnread = (field: LifecycleItemV1['fields'][number]) =>
 /** A text that was read, and whose format the provider did not prove, goes with a field `format:<its id>` recorded as
  *  unknown, so its item is partial. The text is kept as HTML, and it is never written over nor offered as an update. */
 export const formatFieldId = (fieldId: string) => 'format:' + fieldId;
-export const formatUnproven = (field: LifecycleItemV1['fields'][number]) =>
-  field.id.startsWith(formatFieldId('')) && field.coverage === 'unknown';
+/** A field is that mark only when the text that it names is observed in the same item: otherwise it is a field like any
+ *  other, which an imported file may hold. Without the item, only the name and the coverage are looked at. */
+export const formatUnproven = (field: LifecycleItemV1['fields'][number], item?: Pick<LifecycleItemV1, 'fields'>) =>
+  field.id.startsWith(formatFieldId('')) && field.coverage === 'unknown' &&
+  (!item || item.fields.some(text => formatFieldId(text.id) === field.id && text.coverage === 'observed'));
 export const unprovenFormat = (item: Pick<LifecycleItemV1, 'fields'> | undefined, fieldId: string) =>
-  item?.fields.some(field => field.id === formatFieldId(fieldId) && formatUnproven(field)) ?? false;
+  item?.fields.some(field => field.id === formatFieldId(fieldId) && formatUnproven(field, item)) ?? false;
 /** The IDs of the texts of an item whose format is not proven. */
 export const unprovenFormats = (item: Pick<LifecycleItemV1, 'fields'>) =>
-  item.fields.filter(formatUnproven).map(field => field.id.slice(formatFieldId('').length));
+  item.fields.filter(field => formatUnproven(field, item)).map(field => field.id.slice(formatFieldId('').length));
 
 const snapshotShape = {
   schemaVersion: z.literal('1.0'),
@@ -374,7 +377,7 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
     for (const target of entry.dependencies) lines.push(t(language, 'lifecycle.dependency', { id: snapshotJson(target) }));
     for (const field of entry.fields) {
       if (dependenciesUnread(field)) { lines.push('  - ' + t(language, 'lifecycle.dependencies-unread')); continue; }
-      if (formatUnproven(field)) continue;
+      if (formatUnproven(field, entry)) continue;
       lines.push(`  - ${snapshotJson(field.id)} ${t(language, coverageKeys[field.coverage])}`);
       if (field.coverage === 'observed') {
         const { original, firstLine, revision } = field.evidence;

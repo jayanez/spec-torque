@@ -855,6 +855,21 @@ for (const [language, text] of [['en', 'Its dependencies were not read.'], ['es'
   });
 }
 
+test('the mark of an unproven format is not listed as a field of the item', async ({ page, workspace: { url } }) => {
+  const snapshot = manyCards(5);
+  const card = snapshot.items.find(item => item.id === 'card-2')!;
+  card.coverage = 'partial';
+  card.fields.push({ id: 'format:body', coverage: 'unknown' });
+  await lifecycle(page, 'github-projects', ({ path }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } } : undefined);
+  await openProvider(page, url, 'github-projects', 'en');
+  await readGitHub(page, 'en');
+  await showList(page);
+  await captured(page).filter({ hasText: 'Requirement 2#' }).click();
+  const item = page.locator('.capture-item');
+  await expect(item.locator('.capture-fields li').filter({ hasText: 'Description' })).toHaveCount(1);
+  await expect(item.locator('.capture-fields li').filter({ hasText: 'format:body' })).toHaveCount(0);
+});
+
 const descriptionWords = {
   en: { name: 'Description', empty: '1 without a description', missing: '1 with content not read', itemEmpty: 'At the source, the description is empty.', itemMissing: 'Not read: Description.', read: 'Read' },
   es: { name: 'Descripción', empty: '1 sin descripción', missing: '1 con contenido no leído', itemEmpty: 'En el origen, la descripción está vacía.', itemMissing: 'Sin leer: Descripción.', read: 'Leído' },

@@ -11,6 +11,8 @@ import { makeRoundTrip } from '../src/node/lifecycle-round-trip.js';
 import { snapshotText, inspectSourceSnapshot } from '../src/core/lifecycle.js';
 import { inspectLifecycle, lifecycleInspectionText } from '../src/core/lifecycle-inspection.js';
 import { describeMissingAccess } from '../src/node/lifecycle-sync-confirm.js';
+import { transport } from '../src/node/lifecycle-transport.js';
+import { lifecycleImpact } from '../src/core/lifecycle-impact.js';
 import { itemReading, missingFields } from '../src/web/capture-model.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
@@ -371,5 +373,48 @@ test('a failure that is not a 400 surfaces as it is and is not retried', async (
     const mock = read({ batch: () => refusal('VssVersionOutOfRangeException', status) });
     await assert.rejects(mock.capture, new RegExp('HTTP ' + status));
     assert.ok(mock.batches.every(version => version === preview), 'status ' + status);
+  }
+});
+
+test('a field named like a format mark is one only when its text is observed', async () => {
+  const capture = await read({ batch: refusePreview(400), rows: () => [row(4, {}, marked())] }).capture;
+  const seen = capture.items[0].fields.find(field => field.id === 'body')!;
+  for (const other of [[], [{ id: 'notes', coverage: 'unknown' as const }], [{ id: 'notes', coverage: 'absent' as const }]]) {
+    const imported = structuredClone(capture);
+    imported.items[0].fields = [seen, { id: 'format:notes', coverage: 'unknown' }, ...other];
+    const view = inspectSourceSnapshot(imported, '4');
+    assert.match(snapshotText(view, 'en'), /"format:notes"/);
+    assert.doesNotMatch(snapshotText(view, 'en'), /could not be proven/);
+    assert.equal(inspectSourceSnapshot(imported).items[0].hasOwnProperty('unprovenFormats'), false);
+    assert.ok(lifecycleImpact(imported, imported).fields.some(field => field.fieldId === 'format:notes'));
+  }
+  const paired = structuredClone(capture);
+  paired.items[0].fields = [{ ...seen, id: 'notes' }, { id: 'format:notes', coverage: 'unknown' }];
+  assert.match(snapshotText(inspectSourceSnapshot(paired, '4'), 'en'), /format of "notes" could not be proven/);
+});
+
+test('the impact between captures does not list a format mark', async () => {
+  const unprovenRead = await read({ batch: refusePreview(400), rows: () => [row(4, {}, marked())] }).capture;
+  const provenRead = await read({ rows: () => [row(4)] }).capture;
+  for (const [current, base] of [[unprovenRead, unprovenRead], [unprovenRead, provenRead], [provenRead, unprovenRead]]) {
+    assert.deepEqual(lifecycleImpact(current, base).fields.filter(field => field.fieldId.startsWith('format:')), []);
+  }
+});
+
+test('the report of one item names the formats of that item only', async () => {
+  const capture = await read({ batch: refusePreview(400), rows: () => [row(4, {}, marked()), row(5, {}, marked())] }, ['4', '5']).capture;
+  const text = lifecycleInspectionText(inspectLifecycle(capture, '4', undefined, undefined, 'status'), 'en', capture);
+  assert.match(text, /"4" The format of "body"/);
+  assert.doesNotMatch(text, /"5" The format/);
+});
+
+test('the body of a refused request that is not read is cancelled', async () => {
+  const answers: [number, Record<string, string>][] = [[403, {}], [500, {}], [400, { 'content-length': '70000' }]];
+  for (const [status, headers] of answers) {
+    let cancelled = false;
+    const body = new ReadableStream({ cancel: () => { cancelled = true; } });
+    const get = transport('Basic x', async () => new Response(body, { status, headers }));
+    await assert.rejects(get('https://dev.azure.com/org/x'), new RegExp('HTTP ' + status));
+    assert.equal(cancelled, true, 'status ' + status);
   }
 });

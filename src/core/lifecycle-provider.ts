@@ -14,10 +14,10 @@ export const fieldsObject = z.record(z.string(), z.unknown());
 export const readableProject = (project: string) => Boolean(project.trim()) && project.length <= 100 && project !== '.' && project !== '..' &&
   !/[\\/%\p{Cc}\p{Cf}]/u.test(project);
 
-/** One request to a provider: a read, a read that posts its question, or a patch. Undefined when the provider answers 404. */
 /** What the error of a request refused with HTTP 400 carries besides its message: the type that the answer names, only
  *  when it is one plain name. No other provider text is kept. */
 export interface ProviderRefusal { refusal?: { typeKey?: string } }
+/** One request to a provider: a read, a read that posts its question, or a patch. Undefined when the provider answers 404. */
 export type ProviderRequest = (url: string, body?: object, patch?: boolean) => Promise<unknown>;
 
 export interface CommonRead {
