@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import type { CaptureLimit, SourceSnapshotV1 } from '../src/core/lifecycle.js';
 import { LifecycleWaitError } from '../src/core/lifecycle-provider.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
+import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
+import { readLifecycleProvider } from '../src/node/lifecycle-read.js';
 
 const env = { SPECTORQUE_GITHUB_TOKEN: 'synthetic-read-token' };
 const time = '2026-12-31T10:00:00Z';
@@ -63,7 +65,7 @@ test('a sub-issue in another repository keeps its repository and is not read as 
   const { result, requests } = await capture(() => page([card('a', 1, { subIssues: connection([ref('other', 3), ref('a', 2)]) }), card('a', 2)]));
   assert.equal(requests.length, 1);
   assert.deepEqual(result.items.map(entry => entry.id), ['PVTI_a1', 'PVTI_a2']);
-  assert.deepEqual(links(result, 'PVTI_a1'), [['child', 'subIssues', 'fixture/other#3'], ['child', 'subIssues', 'PVTI_a2']]);
+  assert.deepEqual(links(result, 'PVTI_a1'), [['child', 'subIssues', 'PVTI_a2'], ['child', 'subIssues', 'fixture/other#3']]);
   assert.equal(item(result, 'PVTI_a1').links?.coverage, 'observed');
   assert.deepEqual(result.unread, []);
   assert.equal(result.coverage, 'complete');
@@ -168,18 +170,19 @@ test('the issue type is recorded with its ID and does not decide the kind', asyn
     card('a', 3, { issueType: { id: 'IT_x', name: ' ' } })]));
   assert.deepEqual(item(result, 'PVTI_a1').type, { name: 'Task', id: 'IT_task' });
   assert.equal(item(result, 'PVTI_a1').kind, 'requirement');
-  assert.deepEqual(item(result, 'PVTI_a2').type, { name: 'Issue' });
-  assert.deepEqual(item(result, 'PVTI_a3').type, { name: 'Issue' });
+  assert.deepEqual([item(result, 'PVTI_a2').type, item(result, 'PVTI_a2').coverage], [{ name: 'Issue' }, 'observed']);
+  // A type that GitHub sent and the capture cannot hold is not "no type".
+  assert.deepEqual([item(result, 'PVTI_a3').type, item(result, 'PVTI_a3').coverage], [{ name: 'REDACTED' }, 'partial']);
 });
 
-test('a token refused one nullable field gives the same capture, with that field unknown', async () => {
+test('a refused issue type is recorded as not received, never as no type', async () => {
   const { result, requests } = await capture(() => ({ ...page([card('a', 1)]),
     errors: [{ type: 'FORBIDDEN', path: at(0, 'issueType') }] }));
   assert.equal(requests.length, 1);
-  assert.deepEqual(item(result, 'PVTI_a1').type, { name: 'Issue' });
+  assert.deepEqual(item(result, 'PVTI_a1').type, { name: 'REDACTED' });
   assert.deepEqual(item(result, 'PVTI_a1').parent, { coverage: 'absent' });
-  assert.equal(item(result, 'PVTI_a1').coverage, 'observed');
-  assert.equal(result.coverage, 'complete');
+  assert.equal(item(result, 'PVTI_a1').coverage, 'partial');
+  assert.equal(result.coverage, 'partial');
   const duplicate = await capture(() => ({ ...page([card('a', 1)]), errors: [{ type: 'FORBIDDEN', path: at(0, 'duplicateOf') }] }));
   assert.equal(item(duplicate.result, 'PVTI_a1').links?.coverage, 'partial');
 });
@@ -198,12 +201,14 @@ test('a refused field that takes the whole Issue with it is read again without t
       errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }] });
   assert.equal(requests.length, 2);
   const lost = item(result, 'PVTI_a1');
-  assert.equal(lost.coverage, 'observed');
+  assert.equal(lost.coverage, 'partial');
+  assert.deepEqual(lost.type, { name: 'REDACTED' });
+  assert.deepEqual(item(result, 'PVTI_a2').type, { name: 'Issue' });
   assert.equal(lost.kind, 'requirement');
   assert.deepEqual(lost.links, { coverage: 'unknown', entries: [] });
   assert.deepEqual(dependencies(result, 'PVTI_a1'), []);
   assert.deepEqual(links(result, 'PVTI_a2'), [['blocks', 'blocking', 'PVTI_a1']]);
-  assert.equal(result.coverage, 'complete');
+  assert.equal(result.coverage, 'partial');
 });
 
 test('a token that cannot run the new query gets the capture of today, and the old query for the rest', async () => {
@@ -214,7 +219,7 @@ test('a token that cannot run the new query gets the capture of today, and the o
   assert.equal(requests.length, 3);
   assert.deepEqual(requests.map(request => isBefore(request.query)), [false, true, true]);
   for (const entry of result.items) assert.deepEqual(entry.links, { coverage: 'unknown', entries: [] });
-  assert.equal(item(result, 'PVTI_a1').coverage, 'observed');
+  for (const entry of result.items) assert.deepEqual([entry.type, entry.coverage], [{ name: 'REDACTED' }, 'partial']);
   assert.deepEqual(dependencies(result, 'PVTI_a2'), [{ id: 'dependencies', coverage: 'unknown' }]);
 });
 
@@ -235,25 +240,29 @@ test('a link to a card that does not fit names its Issue by repository and numbe
   assert.deepEqual(item(result, 'PVTI_big10').dependencies, ['fixture/big#21']);
 });
 
-test('the largest accepted Project stays within 4525 requests and the node limit', async () => {
-  let queryText = '', requests = 0, pages = 0, cursors = 0;
-  const cards = (from: number) => Array.from({ length: 20 }, (_, index) => {
-    const row = card('n', from + index, { subIssues: connection([], more('s'), 3), blockedBy: connection([], more('b'), 3),
-      blocking: connection([], more('k'), 3), issueDependenciesSummary: { totalBlockedBy: 3 } });
-    return { ...row, fieldValues: { nodes: [], pageInfo: more('f') } };
+test('the largest accepted Project stays within 1650 requests and the node limit', async () => {
+  let queryText = '', requests = 0, extended = 0, further = 0, cursors = 0;
+  const lists = () => ({ subIssues: connection([], more('s'), 3), blockedBy: connection([], more('b'), 3),
+    blocking: connection([], more('k'), 3), issueDependenciesSummary: { totalBlockedBy: 3 } });
+  const cards = (from: number, old: boolean) => Array.from({ length: 20 }, (_, index) => {
+    const row = old ? before('n', from + index) : card('n', from + index, lists());
+    return { ...row, content: !old && index === 0 ? null : row.content, fieldValues: { nodes: [], pageInfo: more('f') } };
   });
   const { result } = await capture(({ query, variables }) => {
     requests++;
     const relation = asked(query);
-    if (relation) return node(variables.id!, relation, connection([], more('r' + ++cursors), 3));
+    if (relation) { further++; return node(variables.id!, relation, connection([], more('r' + ++cursors), 3)); }
     if (variables.id) return { data: { node: { id: variables.id, fieldValues: { nodes: [], pageInfo: more('f' + ++cursors) } } } };
-    queryText = query;
-    pages++;
-    return page(cards((pages - 1) * 20 + 1), more('p' + pages), 1000);
+    const old = isBefore(query);
+    if (!old) { queryText = query; extended++; }
+    const value = page(cards((extended - 1) * 20 + 1, old), more('p' + extended), 1000);
+    // Every page loses an Issue, so every page is asked for twice.
+    return old ? value : { ...value, errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }] };
   }, () => {});
   assert.equal(result.items.length, 500);
-  // 25 pages, 3 more pages of fields per card and 2 more of each of 3 relations. Under GitHub's 5,000 points an hour.
-  assert.equal(requests, 25 + 500 * 3 + 500 * 3 * 2);
+  // 25 pages asked for twice, 3 more pages of fields per card and 100 further pages of relations in all.
+  assert.equal(further, 100);
+  assert.equal(requests, 25 * 2 + 500 * 3 + 100);
   // https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api
   const [items, fields, ...relations] = [...queryText.matchAll(/first:(\d+)/g)].map(match => Number(match[1]));
   assert.equal(items + items * (fields + relations.reduce((sum, value) => sum + value, 0)), 3420);
@@ -274,4 +283,181 @@ test('a further page that overshoots 100 is cut', async () => {
     : page([card('a', 1, blockers(many(50), more('cut-2'), 150))]));
   assert.equal(item(result, 'PVTI_a1').dependencies.length, 100);
   assert.deepEqual(dependencies(result, 'PVTI_a1'), [{ id: 'dependencies', coverage: 'unknown' }]);
+});
+
+test('a further page of cards without a node at a lost place does not crash the merge', async () => {
+  const { result } = await capture(({ query }) => isBefore(query) ? page([before('a', 1), null], last, 2)
+    : { ...page([{ ...card('a', 1), content: null }, null], last, 2), errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }] });
+  assert.deepEqual(result.items.map(entry => entry.id), ['PVTI_a1']);
+  assert.equal(result.coverage, 'partial');
+});
+
+test('no error is lost when a page is read twice, and one without a place leaves every relation partial', async () => {
+  const { result } = await capture(({ query }) => isBefore(query) ? page([before('a', 1), before('a', 2)])
+    : { ...page([{ ...card('a', 1), content: null }, card('a', 2, { blocking: connection([ref('a', 1)]) })]),
+      errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }, { message: 'resource limits exceeded' }] });
+  assert.equal(result.coverage, 'partial');
+  assert.equal(item(result, 'PVTI_a2').links?.coverage, 'partial');
+});
+
+test('the errors of a page read twice still name the card that they named', async () => {
+  const { result } = await capture(({ query }) => isBefore(query) ? page([before('a', 2), before('a', 1)])
+    : { ...page([{ ...card('a', 1, blockers([ref('a', 9)])), content: null },
+      card('a', 2, { blocking: connection([ref('a', 1)]) })]),
+    errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }, { type: 'FORBIDDEN', path: at(1, 'blocking', 'nodes', 0) }] });
+  assert.equal(item(result, 'PVTI_a2').links?.coverage, 'partial');
+  assert.deepEqual(links(result, 'PVTI_a2'), [['blocks', 'blocking', 'PVTI_a1']]);
+  assert.deepEqual(item(result, 'PVTI_a1').links, { coverage: 'unknown', entries: [] });
+});
+
+test('the old query keeps the extended page when it fails itself', async () => {
+  const { result, requests } = await capture(({ query }) => isBefore(query) ? new Response('private', { status: 500 })
+    : { ...page([{ ...card('a', 1), content: null }, card('a', 2, { blocking: connection([ref('a', 1)]) })]),
+      errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }] });
+  assert.equal(requests.length, 2);
+  assert.deepEqual(links(result, 'PVTI_a2'), [['blocks', 'blocking', 'fixture/a#1']]);
+  assert.equal(item(result, 'PVTI_a1').coverage, 'partial');
+});
+
+for (const [name, heavy] of [['502', () => new Response('private', { status: 502 })], ['504', () => new Response('private', { status: 504 })],
+  ['an answer over 4 MB', () => new Response('x', { headers: { 'content-length': '4000001' } })]] as const) {
+  test(name + ' on the new query reads that page and the rest with the old one', async () => {
+    const { result, requests } = await capture(({ query, variables }) => !isBefore(query) ? heavy()
+      : variables.after ? page([before('a', 2)], last, 2) : page([before('a', 1)], more('next'), 2));
+    assert.deepEqual(requests.map(request => isBefore(request.query)), [false, true, true]);
+    assert.equal(result.items.length, 2);
+    for (const entry of result.items) assert.deepEqual([entry.type, entry.links?.coverage], [{ name: 'REDACTED' }, 'unknown']);
+  });
+}
+
+test('401, 403, a rate limit and a secondary limit are never asked again as before', async () => {
+  const limited = { message: 'You have exceeded a secondary rate limit. Please wait.' };
+  for (const answer of [() => new Response(null, { status: 401 }), () => new Response(null, { status: 403 }),
+    () => ({ errors: [limited] }), () => ({ data: null, errors: [limited] }), () => ({ message: limited.message })]) {
+    let calls = 0;
+    await assert.rejects(capture(() => { calls++; return answer(); }));
+    assert.equal(calls, 1);
+  }
+  const { requests } = await capture(() => ({ ...page([{ ...card('a', 1), content: null }]),
+    errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }, limited] }));
+  assert.equal(requests.length, 1);
+});
+
+test('a further page that says it was limited is the last one asked for', async () => {
+  const { requests } = await capture(({ query }) => asked(query) ? { data: { node: null }, errors: [{ type: 'RATE_LIMITED' }] }
+    : page([card('a', 1, blockers([], more('b'), 2)), card('a', 2, blockers([], more('b'), 2))]));
+  assert.equal(requests.length, 2);
+});
+
+test('an error on a further page marks the relation, and FORBIDDEN makes blockers forbidden', async () => {
+  for (const [type, coverage] of [['FORBIDDEN', 'forbidden'], ['SERVICE_UNAVAILABLE', 'unknown']] as const) {
+    const { result } = await capture(({ query, variables }) => asked(query)
+      ? { ...node(variables.id!, asked(query)!, connection([ref('b', 2)], last, 2)), errors: [{ type, path: ['node', 'blockedBy', 'nodes', 0] }] }
+      : page([card('a', 1, blockers([ref('b', 1)], more('b'), 2))]));
+    assert.deepEqual(dependencies(result, 'PVTI_a1'), [{ id: 'dependencies', coverage }]);
+    assert.equal(item(result, 'PVTI_a1').dependencies.length, 2);
+  }
+});
+
+test('a further page that answers for another Issue is not taken', async () => {
+  const { result } = await capture(({ query }) => asked(query) ? node('I_other', asked(query)!, connection([ref('b', 2)]))
+    : page([card('a', 1, blockers([ref('b', 1)], more('b'), 2))]));
+  assert.deepEqual(item(result, 'PVTI_a1').dependencies, ['fixture/b#1']);
+  assert.deepEqual(dependencies(result, 'PVTI_a1'), [{ id: 'dependencies', coverage: 'unknown' }]);
+});
+
+test('a blocker named twice is one dependency', async () => {
+  const { result } = await capture(() => page([card('a', 1, blockers([ref('b', 1), ref('b', 1), { ...ref('b', 1), id: 'I_moved' }]))]));
+  assert.deepEqual(item(result, 'PVTI_a1').dependencies, ['fixture/b#1']);
+});
+
+test('blockers are followed before any other relation of any card', async () => {
+  const cut = { ...blockers([ref('z', 1)], more('b'), 2), subIssues: connection([ref('z', 2)], more('s'), 2) };
+  const { result, requests } = await capture(({ query, variables }) => {
+    if (asked(query)) return node(variables.id!, asked(query)!, connection([ref('z', 3)], last, 2));
+    const number = Number(variables.after ?? 0);
+    return page(Array.from({ length: 20 }, (_, index) => card('a', number * 20 + index + 1, cut)), number < 2 ? more(String(number + 1)) : last, 60);
+  });
+  const names = requests.map(request => asked(request.query)).filter(Boolean);
+  assert.deepEqual(names, [...Array(60).fill('blockedBy'), ...Array(40).fill('subIssues')]);
+  assert.equal(result.items.filter(entry => entry.links?.coverage === 'partial').length, 20);
+  assert.equal(result.items.flatMap(entry => entry.fields).filter(field => field.id === 'dependencies').length, 0);
+});
+
+test('the order that GitHub answers in does not change the revision of a capture', async () => {
+  const read = async (order: (entries: object[]) => object[]) => (await capture(() => page([card('a', 1, {
+    ...blockers(order([ref('b', 1), ref('b', 2)])), subIssues: connection(order([ref('s', 1), ref('s', 2)])),
+    blocking: connection(order([ref('k', 1), ref('k', 2)])) })]))).result;
+  const first = await read(entries => entries);
+  const second = await read(entries => [...entries].reverse());
+  assert.equal(second.revision.value, first.revision.value);
+  assert.deepEqual(item(second, 'PVTI_a1').dependencies, ['fixture/b#1', 'fixture/b#2']);
+});
+
+test('an Issue that blocks more than were listed has partial links', async () => {
+  const { result, requests } = await capture(() => page([card('a', 1, { issueDependenciesSummary: { totalBlockedBy: 0, totalBlocking: 2 },
+    blocking: connection([ref('b', 1)]) })]));
+  assert.match(requests[0].query, /totalBlocking/);
+  assert.equal(item(result, 'PVTI_a1').links?.coverage, 'partial');
+});
+
+test('links are dropped before any card, whole relations and marked partial', async () => {
+  const long = 'r'.repeat(200);
+  const limits: CaptureLimit[] = [];
+  const { result } = await capture(() => page(Array.from({ length: 20 }, (_, index) => card('a', index + 1,
+    { body: 'é'.repeat(20_000), ...(index < 10 ? { subIssues: connection(many(50, long)), blocking: connection(many(50, long + 'k')) }
+      : { subIssues: connection([ref('few', 1)]) }) }))), limit => limits.push(limit));
+  assert.equal(result.items.length, 20);
+  assert.deepEqual(limits, []);
+  assert.ok(result.items.some(entry => entry.links?.coverage === 'partial' && !entry.links.entries.length));
+  assert.ok(result.items.some(entry => entry.links?.entries.length === 100));
+  // The largest go first: a card with one link keeps it.
+  assert.equal(result.items.filter(entry => entry.links?.coverage === 'observed' && entry.links.entries.length === 1).length, 10);
+  assert.equal(result.coverage, 'partial');
+});
+
+test('cards are cut when they do not fit without links, until the longer names also fit', async () => {
+  const long = 'r'.repeat(200);
+  const outside = (number: number) => ({ id: 'I_far' + number, number, repository: { nameWithOwner: 'fixture/' + long } });
+  const limits: CaptureLimit[] = [];
+  const { result } = await capture(({ variables }) => {
+    const number = Number(variables.after ?? 0);
+    const rows = Array.from({ length: 20 }, (_, index) => {
+      const at = number * 20 + index;
+      // Eight cards wait for the last fifty, so that naming those by repository, once cut, adds more than one card.
+      const content = at < 8 ? blockers(Array.from({ length: 50 }, (_, last) => outside(90 + last))) : {};
+      const row = card('c', at, { body: 'é'.repeat(4000), ...content, ...(at >= 90 ? { ...outside(at) } : {}) });
+      return row;
+    });
+    return page(rows, number < 6 ? more(String(number + 1)) : last, 140);
+  }, limit => limits.push(limit));
+  assert.ok(result.items.length < 140);
+  assert.deepEqual(limits.map(limit => limit.kind), ['size']);
+  assert.ok(item(result, 'PVTI_c0').dependencies.every(name => name.startsWith('fixture/')));
+});
+
+/** Verified, not changed: a predecessor that is not in the capture blocks an update in the three providers. */
+test('a predecessor outside the capture blocks the update in Azure, Jira and GitHub', async () => {
+  const project = 'c9743f14-119f-4f66-95a7-18812c303e18';
+  const azure = await readLifecycleProvider({ provider: 'azure-devops', tenant: 'sandbox', project: 'Lab', area: 'Lab', ids: ['4'], language: 'en' },
+    { SPECTORQUE_AZURE_ACCESS_TOKEN: 'synthetic' }, async input => Response.json(String(input).includes('/_apis/projects/') ? { id: project, name: 'Lab' }
+      : { value: [{ id: 4, rev: 1, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab', 'System.WorkItemType': 'User Story',
+        'System.Title': 'Booking', 'System.State': 'New', 'Microsoft.VSTS.Common.AcceptanceCriteria': '<p>30</p>' },
+      relations: [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/99' }] }] }));
+  const document = { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: '30' }] }] };
+  const jira = await readLifecycleProvider({ provider: 'jira-cloud', tenant: 'sandbox', project: 'LAB', criteriaField: 'customfield_10042',
+    ids: ['4'], language: 'en' }, { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'synthetic' },
+  async input => Response.json(new URL(String(input)).pathname.endsWith('/project/LAB') ? { id: '10' } : { id: '4', key: 'LAB-4', fields: {
+    project: { id: '10' }, issuetype: { name: 'Story', subtask: false }, summary: 'Booking', status: { name: 'To Do' }, description: null,
+    updated: '2026-12-31T10:00:00.000+0000', customfield_10042: document, issuelinks: [{ type: { name: 'Blocks' }, inwardIssue: { id: '99' } }] } }));
+  const github = (await capture(() => page([card('a', 1, blockers([ref('other', 9)]))]))).result;
+  for (const [external, id, field] of [[azure, '4', 'Microsoft.VSTS.Common.AcceptanceCriteria'], [jira, '4', 'customfield_10042'],
+    [github, 'PVTI_a1', 'body']] as const) {
+    const local: SourceSnapshotV1 = { ...external, mode: 'hybrid', items: external.items.map(entry => ({ ...entry, fields: entry.fields.map(value =>
+      value.id === field && value.coverage === 'observed' ? { ...value, evidence: { ...value.evidence, original: value.evidence.original + ' changed' } } : value) })) };
+    const plan = await planFieldUpdates({ schemaVersion: '1.0', mode: 'hybrid', source: external.source, scope: external.scope,
+      fields: [{ itemKind: 'requirement', fieldId: field, role: 'criteria' }], bindings: [{ itemId: id }] }, local, external, external,
+    { accountId: 'operator', workspace: '/lab' });
+    assert.deepEqual([plan.operations.length, plan.blockers], [0, [{ itemId: id, reason: 'unobserved-predecessor' }]]);
+  }
 });

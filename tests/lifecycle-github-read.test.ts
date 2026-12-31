@@ -149,7 +149,7 @@ for (const [name, dependencies, coverage] of [
       coverage === 'observed' ? [] : [{ id: 'dependencies', coverage: 'unknown' }]);
     // Its own text was read either way: what is missing is additional data.
     assert.equal(itemReading(capture.items[0]), coverage === 'observed' ? 'read' : 'extra');
-    assert.match(query, /issueDependenciesSummary \{ totalBlockedBy \}/);
+    assert.match(query, /issueDependenciesSummary \{ totalBlockedBy( totalBlocking)? \}/);
   });
 }
 

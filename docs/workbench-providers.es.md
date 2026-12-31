@@ -64,7 +64,14 @@ una pull request solo se leen el título y los campos del proyecto. Una pull req
 una tarjeta archivada no formarán parte de una feature al evaluar una captura, algo que
 todavía no hace ningún comando ni pantalla; un borrador sí puede. Los bloqueos de una
 issue se leen como sus dependencias; si no se leyeron todos, queda como parcial. También
-se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. En Azure y Jira,
+se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. Estas
+relaciones pueden meter en una captura nombres de repositorios ajenos al Project, privados
+incluidos, que el token pueda leer; revísalos antes de compartir una captura. Un tipo de
+issue no recibido se muestra como `REDACTED` y deja la issue parcial. Una lectura hace una
+petición por cada 20 tarjetas (5 para 100 tarjetas, 25 para 500), una más por cada página
+adicional de valores de campos o de relaciones, y de estas como máximo 100. En el peor caso,
+500 tarjetas requieren 1.650 peticiones; el Workbench descarta una lectura que dure más de
+300 segundos: si ocurre, elige solo las tarjetas abiertas o un Project más pequeño. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
 criterios de aceptación de cada historia. Cada elemento registra además su tipo, su
 padre y sus enlaces cuando el proveedor los envía, y la captura nombra lo que no
