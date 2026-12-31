@@ -48,8 +48,8 @@ export interface AssessmentIdentity {
   content: string;
 }
 
-type Required = 'spec' | 'plan' | 'tasks';
-const REQUIRED: readonly Required[] = ['spec', 'plan', 'tasks'];
+type RequiredRole = 'spec' | 'plan' | 'tasks';
+const REQUIRED: readonly RequiredRole[] = ['spec', 'plan', 'tasks'];
 const roleOfKind: Record<LifecycleItemV1['kind'], Role> = { specification: 'spec', requirement: 'spec', task: 'tasks', decision: 'context' };
 /** Where the text of a member that was never seen could belong. */
 const MEMBER_ROLES: Role[] = ['spec', 'tasks', 'context'];
@@ -170,7 +170,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   // A redacted card discloses nothing, not even its kind: no item was seen, and the reason is that access is missing.
   const cards = new Set(snapshot.items.filter(item => redactedCard(snapshot.source.provider, item)).map(item => item.id));
   const items = new Map(snapshot.items.filter(item => !cards.has(item.id)).map(item => [item.id, item]));
-  const featureId = `${itemPath(snapshot.source, feature.id)}`;
+  const featureId = itemPath(snapshot.source, feature.id);
   const members = [...new Set([feature.id, ...feature.items ?? []])].sort(byCodePoint);
   const left = unreadOf(snapshot) ?? [];
   const asArtifact = (path: string, content: string, role: Role): Artifact =>

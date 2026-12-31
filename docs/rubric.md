@@ -58,6 +58,31 @@ A practice is verified automatically when it is `supported`, which means a deter
 
 The Markdown report, terminal summaries, host panels and the workbench show this reachable maximum next to the score, and draw each dimension as a segmented bar: signal (the first two points), verified (the third point) and missing. The text hosts draw 15 cells, 5 per point (`▓` signal, `█` verified, `░` missing), followed by the score; the workbench draws the same segments in color and names them for assistive technology. The reachable maximum is computed from the catalog for the assessed scope (`summary.reachable` in the assessment, null when a dimension has no applicable practice), so a practice marked not applicable can change it. Choose a CI `--min` at or below it.
 
+## Unread provider text
+
+An assessment of a provider capture ([#276](https://github.com/jayanez/spec-torque/issues/276)) never lets text that was not read move a score. It runs the same engine and rubric, and then takes out what that text could change.
+
+| Not read | Documents it could belong to |
+| --- | --- |
+| A mapped field that is unknown, forbidden or unsupported, or read only in part | The one of its item |
+| An item for which the profile maps no assessed field | The one of its item |
+| A chosen member that the capture does not hold, or a card that GitHub does not disclose (its kind is unknown) | Specification, tasks, context |
+| Items that the capture counts or cannot count without naming them, except those outside the scope | Specification, tasks, context |
+| A 1.0 capture that is not complete, which never recorded what it left out | Specification, tasks, context |
+| A chosen plan without content | Plan |
+
+A field that is absent or not applicable is known to hold no text. A named item that is not a member was left out by the person, and is only listed, as is design or plan text of a member that is not the chosen plan.
+
+For a practice that looks in one of those documents:
+
+- `missing` and `supported` become `unknown`, with the reason `reason.unread-text`.
+- `partial` stays for E1.2, E1.4, E2.1, I2.3, I2.4, I3.1 and C1.2.
+- `partial` becomes `unknown` for I1.1, C1.1, C1.3, C2.1, C2.2 and C2.3, which more text can make `supported`.
+- `partial` stays for I1.2, I2.2 and P2.1 only if the documents that were read in full also give `partial` by themselves.
+- For every other practice, `partial` stays if a line of its evidence stands whatever the unread text holds: a line of a document read in full, a line that is no heading, or a heading followed by text of the same field, read in full.
+
+Dimensions and the total then follow the rules above. The references that a definition in unread specification text could satisfy are withheld and counted instead of reported, and so is a missing identifier in a document with unread text. A total still needs the specification, the plan and the tasks.
+
 ## Human confirmation of practices
 
 Increment 2 of #172 (#216) lets a person verify what no deterministic check can: a reviewer confirms a practice in the workbench. A confirmation is a person's act, never a model's, and it changes no automatic result: an assessment without confirmations scores exactly as before, so neither `ENGINE_VERSION` nor `RUBRIC_VERSION` changed for it.

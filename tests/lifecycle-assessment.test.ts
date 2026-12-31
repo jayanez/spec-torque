@@ -515,3 +515,33 @@ test('a redacted card chosen as the plan leaves the plan unread', async () => {
   assert.deepEqual(result.documents.map(document => document.itemId), ['booking']);
   assert.deepEqual(result.missing, ['tasks']);
 });
+
+test('a heading of a field that was read in part does not keep a partial status', async () => {
+  const blocks = ['## Acceptance criteria', 'The booking is stored.', 'Hidden.'];
+  const result = await assess(capture([only(value('body', 'html', written('html', blocks, new Set([2]))))]), { id: 'booking' });
+  assert.equal(status(result, 'E3.1'), 'unknown');
+});
+
+test('the identifier finding of a document read in full stays beside one with unread text', async () => {
+  const line = field('body', 'markdown', 'The system MUST store it.');
+  const result = await assess(capture([only(line), item('other', 'requirement', line, unknownField('criteria'))]), { id: 'booking', items: ['other'] });
+  assert.equal(result.assessment.findings.filter(f => f.code === 'I1.2.missing-identifier').length, 1);
+  assert.equal(result.withheld['I1.2.missing-identifier'], 1);
+});
+
+test('the order of the profile, the items and the features does not change the identity, and a known absence does', async () => {
+  const choice: FeatureChoice = { ...feature, items: ['work', 'design'] };
+  const first = await assess(shared(), choice);
+  assert.deepEqual(first.documents.map(d => d.path), first.documents.map(d => d.path).sort());
+  assert.equal((await assess(shared(), { ...choice, items: ['design', 'work'] }, profileOf([...baseFields].reverse()))).assessment.id, first.assessment.id);
+  const id = async (coverage: 'absent' | 'not-applicable') =>
+    (await assess(capture([item('booking', 'requirement', field('body', 'markdown', description), { id: 'criteria', coverage })]), { id: 'booking' })).assessment.id;
+  assert.notEqual(await id('absent'), await id('not-applicable'));
+});
+
+test('what a plan item defines is not defined outside the feature that reads it as its plan', async () => {
+  const notes = item('notes', 'specification', field('body', 'markdown', 'FR-005: The system MUST log.'), { id: 'criteria', coverage: 'absent' });
+  const cites = item('work', 'task', field('body', 'markdown', '- [ ] T001 Log (FR-005)'));
+  const result = await assess(capture([only(field('body', 'markdown', 'Why.')), notes, cites]), { id: 'booking', items: ['work'], plan: { from: 'item', itemId: 'notes' } });
+  assert.deepEqual(result.assessment.findings.map(f => f.code).filter(code => code.startsWith('I2.3')), ['I2.3.undefined-reference', 'I2.3.undefined-reference']);
+});
