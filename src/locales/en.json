@@ -421,6 +421,7 @@
         "complete": "Every item and field in this scope was read.",
         "content": "The text of every item in the list was read. Other provider data is missing, and the read does not record which.",
         "contentFormat": "The text of every item in the list was read. The format of some of it could not be proven: it is kept as HTML and is not updated.",
+        "contentRelations": "The text of every item in the list was read. Some relations were not read in full: the summary or the item names them.",
         "incomplete": "Items, or part of their content, are missing. The summary says what. SpecTorque never fills in what it could not read.",
         "none": "Nothing in this scope could be read.",
         "sizeProject": "One read holds up to {{size}} MB. It includes the first cards of the Project that fit. To make room, read the open cards only, split the Project or archive the cards you do not need.",
@@ -467,7 +468,40 @@
       "unnamedField": "Unnamed field",
       "card": "Card",
       "originProject": "Project field",
-      "outsideNumbered": "Item {{number}} outside this capture"
+      "outsideNumbered": "Item {{number}} outside this capture",
+      "titleUnread": "Title not read",
+      "unnamedProject": {
+        "azure-devops": "Azure DevOps project",
+        "jira-cloud": "Jira project",
+        "github-projects": "GitHub Project"
+      },
+      "relations": {
+        "notRead": "Relations not read: {{list}}",
+        "inPart": "Relations read in part: {{list}}",
+        "both": "Relations not read: {{list}}; read in part: {{part}}",
+        "dependencies": "dependencies",
+        "parent": "parent",
+        "links": "other links",
+        "forbidden": "{{name}} (no permission)"
+      },
+      "allItems": {
+        "dependencies": {
+          "unknown": "Dependencies not read in any item",
+          "forbidden": "Dependencies not read in any item (no permission)"
+        },
+        "parent": {
+          "unknown": "Parent not read in any item",
+          "forbidden": "Parent not read in any item (no permission)"
+        },
+        "links": {
+          "unknown": "Other links not read in any item",
+          "partial": "Other links read in part in all items"
+        }
+      },
+      "relationCause": {
+        "unknown": "The read did not receive this relation. It may exist at the source.",
+        "partial": "Only some of these links were read. The source may have more."
+      }
     }
   },
   "ui": {

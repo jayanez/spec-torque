@@ -46,6 +46,14 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    procedencia, el ámbito guarda el identificador del proyecto, la fecha de
    captura guarda la revisión, y una tarjeta sin clave muestra su tipo, que
    guarda su identificador. **Evidencia como texto** lo muestra todo.
+   Encima de los campos, una línea del elemento indica qué relaciones
+   (dependencias, elemento principal, otros enlaces) no se leyeron o se leyeron
+   en parte. Una falta que todos los elementos de la captura tienen igual se dice
+   una sola vez, en el resumen, en **Qué falta**. Si solo faltan
+   esas relaciones, el elemento no lleva nota de datos adicionales y el resumen no
+   lo cuenta. Un título que no se leyó no se
+   muestra como inexistente. Un ámbito sin nombre legible se llama por su
+   proveedor, por ejemplo **Proyecto de Jira**.
 6. La tarjeta de fuente, arriba en el panel izquierdo, muestra el ámbito, la
    cobertura, la cuenta y el tiempo restante. **Actualizar** toma una nueva
    captura. **Cambiar** vuelve a Fuentes, donde puedes desconectar o retomar la

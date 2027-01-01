@@ -836,7 +836,7 @@ test('a selection that did not arrive whole says how many are missing', async ({
   expect(await explained(page, gap)).toContain('Comprueba sus IDs y tus permisos.');
 });
 
-for (const [language, text] of [['en', 'Its dependencies were not read.'], ['es', 'Sus dependencias no se han leído.']] as const) {
+for (const [language, text] of [['en', 'Relations not read: dependencies'], ['es', 'Relaciones no leídas: dependencias']] as const) {
   test(`${language} an Issue says that its dependencies were not read, and one without them does not`, async ({ page, workspace: { url } }) => {
     const snapshot = manyCards(5);
     // Requirement 5 also has a body that is too long to be captured.

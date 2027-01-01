@@ -18,16 +18,22 @@ export interface CaptureLimits { paginationLimited: boolean; /** The GitHub toke
  * `format`: all its text was read, and the only thing missing is the proof of the format of some of it.
  * `content`: part of its own text is missing. `hidden`: the provider gave no content. `unread`: nothing was observed.
  */
-export type Reading = 'read' | 'extra' | 'format' | 'content' | 'hidden' | 'unread';
+export type Reading = 'read' | 'extra' | 'relations' | 'format' | 'content' | 'hidden' | 'unread';
 
 /** Dependencies and the proof of a format are not part of the text of an item. */
 const missing = (field: Field, item: Item) => !dependenciesUnread(field) && !formatUnproven(field, item) &&
   (field.coverage === 'unknown' || field.coverage === 'unsupported' || field.coverage === 'forbidden');
 export const missingFields = (item: Item) => item.fields.filter(field => missing(field, item));
 const hasUnprovenFormat = (item: Item) => item.fields.some(field => formatUnproven(field, item));
-/** Nothing else makes the item partial: its parent is known, and every other field was answered. */
-const onlyFormat = (item: Item) => hasUnprovenFormat(item) && item.parent?.coverage !== 'unknown' &&
-  item.fields.every(field => formatUnproven(field, item) || ['observed', 'absent', 'not-applicable'].includes(field.coverage));
+/** What can be said of why an item is partial, when no text of it is missing. `extra`: nothing names the cause. A 1.0 item
+ *  does not record which relations were read, so its dependencies alone never explain it. */
+function partialReading(item: Item): 'format' | 'relations' | 'extra' {
+  const explained = item.fields.every(field => formatUnproven(field, item) || (item.parent && dependenciesUnread(field)) ||
+    ['observed', 'absent', 'not-applicable'].includes(field.coverage));
+  if (!explained) return 'extra';
+  if (hasUnprovenFormat(item)) return 'format';
+  return item.parent && relationGaps(item).length ? 'relations' : 'extra';
+}
 
 export function itemReading(item: Item): Reading {
   const content = item.fields.find(field => field.id === 'content-id')?.coverage;
@@ -37,7 +43,7 @@ export function itemReading(item: Item): Reading {
   if (content === 'unknown') return 'hidden';
   if (missingFields(item).length) return 'content';
   if (item.coverage !== 'partial') return 'read';
-  return onlyFormat(item) ? 'format' : 'extra';
+  return partialReading(item);
 }
 
 export const isCriteria = (id: string) => id === 'Microsoft.VSTS.Common.AcceptanceCriteria' || id.startsWith('customfield_');
@@ -98,6 +104,29 @@ export interface CaptureSummary {
   /** Which text is empty in the items of the `blank` filter. */
   blank: ReturnType<typeof blankText>;
   filters: Record<Filter, number>;
+  /** What of the relations no item has: said in the summary and not in each item. */
+  relations: RelationGap[];
+}
+
+export interface RelationGap { relation: 'dependencies' | 'parent' | 'links'; coverage: 'unknown' | 'forbidden' | 'partial' }
+
+/** The relations of an item that were not read whole. What a 1.0 capture never recorded is not one of them. */
+export function relationGaps(item: Item): RelationGap[] {
+  const dependencies = item.fields.find(dependenciesUnread)?.coverage as 'unknown' | 'forbidden' | undefined;
+  const parent = item.parent?.coverage;
+  const links = item.links?.coverage;
+  return [
+    ...dependencies ? [{ relation: 'dependencies', coverage: dependencies } as const] : [],
+    ...parent === 'unknown' || parent === 'forbidden' ? [{ relation: 'parent', coverage: parent } as const] : [],
+    ...links === 'unknown' || links === 'partial' ? [{ relation: 'links', coverage: links } as const] : [],
+  ];
+}
+export const sameGap = (a: RelationGap) => (b: RelationGap) => a.relation === b.relation && a.coverage === b.coverage;
+/** The gaps that every item has alike: the summary says them once. A single item keeps its own. */
+function sharedRelationGaps(items: Item[]): RelationGap[] {
+  if (items.length < 2) return [];
+  const [first, ...rest] = items.map(relationGaps);
+  return first.filter(gap => rest.every(gaps => gaps.some(sameGap(gap))));
 }
 
 export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'items' | 'coverage' | 'unread'>, limits?: CaptureLimits): CaptureSummary {
@@ -112,9 +141,11 @@ export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'i
   const leftOut = requested === undefined && Boolean(unread?.some(entry => entry.reason !== 'limit' || !(sizeLimit || cardLimit)));
   const extra = items.filter(item => itemReading(item) === 'extra').length;
   const format = items.filter(hasUnprovenFormat).length;
+  const relationsOnly = items.some(item => itemReading(item) === 'relations');
   const lost = tooBig || overLimit || notReturned || fieldLimited || leftOut || filters.content || filters.hidden || filters.unread;
   return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, format, blank: blankText(items), filters,
-    status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !(extra || format) ? 'incomplete' : 'content' };
+    relations: sharedRelationGaps(items),
+    status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !(extra || format || relationsOnly) ? 'incomplete' : 'content' };
 }
 
 export function observed(item: Item, id: string): string | undefined {

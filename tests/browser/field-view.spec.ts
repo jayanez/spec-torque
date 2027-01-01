@@ -32,10 +32,11 @@ const keys = { 'azure-devops': '1', 'jira-cloud': 'LAB-1', 'github-projects': 'l
 const item = (id: string, key: string | undefined, fields: Field[], dependencies: string[] = []): Item => ({
   id, ...(key && { key }), kind: 'requirement', dependencies, fields, type: { name: 'Story' }, parent: { coverage: 'absent' },
   coverage: fields.every(field => ['observed', 'absent', 'not-applicable'].includes(field.coverage)) ? 'observed' : 'partial',
-  links: { coverage: 'unknown', entries: [] }, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
+  links: { coverage: 'observed', entries: [] }, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
 
-async function open(page: Page, url: string, provider: Provider, fields: Field[] = captures[provider].fields, language = 'en', key?: null, items?: Item[]) {
-  const { scope, projectId, origin, outside } = captures[provider];
+async function open(page: Page, url: string, provider: Provider, fields: Field[] = captures[provider].fields, language = 'en', key?: null, items?: Item[], unnamedScope?: string) {
+  const { projectId, origin, outside } = captures[provider];
+  const scope = unnamedScope ?? captures[provider].scope;
   const snapshot: SourceSnapshotV1 = { schemaVersion: '1.1', milestones: { coverage: 'unknown', entries: [] }, unread: [], origin: 'synthetic', mode: 'external-only', language: 'en', scope,
     source: { provider, origin, projectId }, capturedAt: '2026-12-31T10:00:00Z', revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage: 'partial',
     items: items ?? [item('1', key === null ? undefined : keys[provider], [seen('title', 'Hold a booking'), ...fields], [outside])] };
@@ -136,12 +137,25 @@ test('the capture date opens the revision in Spanish too', async ({ page, worksp
   await expect(page.locator('.provenance .hint-card:popover-open code')).toHaveText('ab12'.repeat(16));
 });
 
-test('a scope without a readable name keeps its identifier in sight', async ({ page, workspace: { url } }) => {
-  await open(page, url, 'jira-cloud', undefined, 'en', null);
-  if (page.viewportSize()!.width <= 760) await page.locator('.capture-summary-row').click();
-  await expect(page.locator('.provenance')).toContainText('10000');
-  await expect(page.locator('.provenance').getByRole('button')).toHaveCount(1);
-});
+for (const [provider, language, label] of [['jira-cloud', 'en', 'Jira project'], ['jira-cloud', 'es', 'Proyecto de Jira'],
+  ['azure-devops', 'en', 'Azure DevOps project'], ['github-projects', 'es', 'Proyecto de GitHub']] as const) {
+  test(`${provider} a scope without a readable name shows words, and its identifier waits in a card (${language})`, async ({ page, workspace: { url } }) => {
+    const { projectId } = captures[provider];
+    await open(page, url, provider, [], language, null, undefined, projectId);
+    const narrow = page.viewportSize()!.width <= 760;
+    const source = page.locator('.capture-items .source-card');
+    expect(await source.innerText()).not.toContain(projectId);
+    await source.getByRole('button', { name: label, exact: true }).click();
+    await expect(source.locator('.hint-card:popover-open code')).toHaveText(projectId);
+    await page.keyboard.press('Escape');
+    if (narrow) await page.locator('.capture-summary-row').click();
+    const provenance = page.locator('.provenance');
+    expect(await provenance.innerText()).not.toContain(projectId);
+    await provenance.getByRole('button', { name: label, exact: true }).click();
+    await expect(provenance.locator('.hint-card:popover-open code')).toHaveText(projectId);
+    await noOverflow(page);
+  });
+}
 
 const states = [
   ['Acceptance criteria', 'unknown', 'Not received', 'The provider did not send this value.'],
@@ -244,7 +258,168 @@ test('a text of unproven format is marked on its field, and no note repeats a fi
 test('relations that were not read are said once', async ({ page, workspace: { url } }) => {
   await open(page, url, 'azure-devops', [seen('body', 'Text.'), gap('dependencies', 'unknown')]);
   await openItem(page);
-  await expect(page.locator('.capture-item .item-note')).toHaveText(['Its dependencies were not read.']);
+  await expect(page.locator('.capture-item .item-note')).toHaveText(['Relations not read: dependencies']);
+});
+
+const notes = (page: Page) => page.locator('.capture-item .item-note');
+const one = (changes: Partial<Item>, fields: Field[] = [seen('title', 'Hold a booking'), seen('body', 'Text.')], id = '1'): Item =>
+  ({ ...item(id, id, fields), ...changes });
+
+// One line for each item says what of its relations was not read, and how.
+const line = (dependencies: string, parent: string, links: string) => {
+  const name = (relation: string, coverage: string) => coverage === 'forbidden' ? relation + ' (no permission)' : relation;
+  const unread = [dependencies !== 'read' && name('dependencies', dependencies), (parent === 'unknown' || parent === 'forbidden') && name('parent', parent),
+    links === 'unknown' && 'other links'].filter(Boolean).join(', ');
+  if (links !== 'partial') return unread ? ['Relations not read: ' + unread] : [];
+  return [unread ? `Relations not read: ${unread}; read in part: other links` : 'Relations read in part: other links'];
+};
+const related = (id: string, dependencies: 'read' | 'unknown' | 'forbidden', parent: 'absent' | 'unknown' | 'forbidden', links: 'observed' | 'partial' | 'unknown') => {
+  const fields = [seen('title', 'Item ' + id), seen('body', 'Text.'), ...dependencies === 'read' ? [] : [gap('dependencies', dependencies)]];
+  return one({ parent: { coverage: parent }, links: { coverage: links, entries: [] }, coverage: dependencies === 'read' && parent === 'absent' ? 'observed' : 'partial' }, fields, id);
+};
+const combos = (['read', 'unknown', 'forbidden'] as const).flatMap(dependencies => (['absent', 'unknown', 'forbidden'] as const)
+  .flatMap(parent => (['observed', 'partial', 'unknown'] as const).map(links => ({ dependencies, parent, links }))));
+const missing = (page: Page) => page.locator('.reading-gaps li');
+async function expectNoAxeViolations(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)));
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(violations.map(({ id, nodes }) => id + ' ' + nodes.map(node => node.target.join(' ')).join())).toEqual([]);
+}
+const option = (page: Page, name: string) => page.locator('.capture-list [role=option]').filter({ has: page.getByText(name, { exact: true }) });
+const summary = (page: Page) => page.locator('.capture-summary-row').click();
+const back = async (page: Page) => { const list = page.getByRole('button', { name: /^‹ ?(List|Lista)$|^(List|Lista)$/ }); if (await list.isVisible()) await list.click(); };
+
+test('each combination of unread relations is one line of its item', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects', [], 'en', undefined, combos.map(({ dependencies, parent, links }, index) => related(String(index + 1), dependencies, parent, links)));
+  for (const [index, { dependencies, parent, links }] of combos.entries()) {
+    await back(page);
+    await option(page, 'Item ' + (index + 1)).click();
+    await expect(page.locator('.capture-item h2')).toHaveText('Item ' + (index + 1));
+    await expect(page.locator('.capture-item .item-note.relations')).toHaveText(line(dependencies, parent, links));
+    // The relation line says it all: no other note repeats it.
+    await expect(notes(page).filter({ hasNotText: 'Relations' })).toHaveCount(0);
+  }
+});
+
+const shared = [
+  ['en', 'unknown', 'forbidden', 'partial', ['Dependencies not read in any item', 'Parent not read in any item (no permission)', 'Other links read in part in all items'], 'Only some of these links were read'],
+  ['en', 'forbidden', 'unknown', 'unknown', ['Dependencies not read in any item (no permission)', 'Parent not read in any item', 'Other links not read in any item'], 'did not receive this relation'],
+  ['es', 'unknown', 'forbidden', 'partial', ['Dependencias no leídas en ningún elemento', 'Elemento principal no leído en ningún elemento (sin permiso)', 'Otros enlaces leídos en parte en todos los elementos'], 'solo contiene algunos'],
+] as const;
+for (const [language, dependencies, parent, links, texts, why] of shared) {
+  test(`a gap that all items share is said once in the summary (${language}, ${dependencies}, ${parent}, ${links})`, async ({ page, workspace: { url } }) => {
+    await open(page, url, 'github-projects', [], language, undefined, [related('1', dependencies, parent, links), related('2', dependencies, parent, links)]);
+    await summary(page);
+    for (const text of texts) await expect(missing(page).filter({ hasText: text })).toHaveCount(1);
+    await missing(page).filter({ hasText: texts[2] }).getByRole('button').click();
+    await expect(page.locator('.hint-card:popover-open')).toContainText(why);
+    await page.keyboard.press('Escape');
+    await noOverflow(page);
+    await expectNoAxeViolations(page);
+    await back(page);
+    await option(page, 'Item 1').click();
+    await expect(page.locator('.capture-item h2')).toHaveText('Item 1');
+    await expect(notes(page)).toHaveCount(0);
+  });
+}
+
+test('a gap that one item lacks stays in the items that have it', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [related('1', 'unknown', 'absent', 'partial'), related('2', 'read', 'absent', 'partial')]);
+  await summary(page);
+  await expect(missing(page).filter({ hasText: 'Other links read in part in all items' })).toHaveCount(1);
+  await expect(missing(page).filter({ hasText: 'Dependencies' })).toHaveCount(0);
+  await back(page);
+  await option(page, 'Item 1').click();
+  await expect(notes(page)).toHaveText(['Relations not read: dependencies']);
+  await expectNoAxeViolations(page);
+  await noOverflow(page);
+});
+
+test('a single item keeps its line, and the summary does not repeat it', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects', [], 'en', undefined, [related('1', 'unknown', 'forbidden', 'unknown')]);
+  await summary(page);
+  await expect(missing(page).filter({ hasText: /all items|any item/ })).toHaveCount(0);
+  await back(page);
+  await option(page, 'Item 1').click();
+  await expect(notes(page)).toHaveText(['Relations not read: dependencies, parent (no permission), other links']);
+});
+
+// The general note and its count are for what nothing else names.
+const contentHelp = async (page: Page) => {
+  await page.locator('.source-panel .with-hint button').click();
+  return page.locator('.hint-card:popover-open');
+};
+test('items that miss only relations have no note on additional data', async ({ page, workspace: { url } }) => {
+  const partial = { coverage: 'partial' as const, links: { coverage: 'partial' as const, entries: [] } };
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [one(partial, undefined, '1'), one(partial, undefined, '2')]);
+  await summary(page);
+  await expect(missing(page)).toHaveText([/^Other links read in part in all items/]);
+  await expect(await contentHelp(page)).toContainText('Some relations were not read in full');
+  await page.keyboard.press('Escape');
+  await back(page);
+  await page.locator('.capture-list [role=option]').first().click();
+  await expect(notes(page)).toHaveCount(0);
+});
+
+test('a partial item with no named cause keeps the note, and only it is counted', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects', [], 'en', undefined, [related('1', 'read', 'unknown', 'observed'),
+    one({ coverage: 'partial' }, [seen('title', 'Item 2'), seen('body', 'Text.')], '2')]);
+  await summary(page);
+  await expect(missing(page).filter({ hasText: 'Additional data of 1 item' })).toHaveCount(1);
+  await back(page);
+  await option(page, 'Item 1').click();
+  await expect(notes(page)).toHaveText(['Relations not read: parent']);
+  await back(page);
+  await option(page, 'Item 2').click();
+  await expect(notes(page)).toHaveText([/^Its text was read\. Not all of its additional data is included\./]);
+});
+
+test('a card without access keeps its own text, with one line for its relations', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects', [], 'es', undefined, [{ ...item('PVTI_hidden', undefined,
+    [gap('content-id', 'forbidden'), gap('body', 'forbidden')]), coverage: 'unknown', parent: { coverage: 'forbidden' },
+    links: { coverage: 'unknown', entries: [] } }]);
+  await page.locator('.capture-list [role=option]').first().click();
+  await expect(notes(page)).toHaveText([/^El proveedor no entregó el contenido/, 'Relaciones no leídas: elemento principal (sin permiso), otros enlaces']);
+});
+
+test('a title that was not received says so, and its field is shown', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [item('10001', undefined, [gap('title', 'unknown')], ['10002', '10003']),
+    item('10002', undefined, [gap('title', 'forbidden')]), item('10003', undefined, [gap('title', 'absent')])]);
+  const options = page.locator('.capture-list [role=option] strong');
+  await expect(options).toHaveText(['Title not read 1', 'Title not read 2', 'Item without a title']);
+  await page.locator('.capture-list [role=option]').first().click();
+  await expect(page.locator('.capture-item h2')).toHaveText('Title not read 1');
+  await expect(trigger(page, 'Title, Not received')).toBeVisible();
+  await expect(page.locator('.capture-item > p.fine').filter({ hasText: 'Depends on' })).toHaveText('Depends on Title not read 2, Item without a title');
+  expect(await page.locator('.capture-workspace').innerText()).not.toMatch(/1000\d/);
+});
+
+test('an Azure item without a key is named by its number', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'azure-devops', [], 'en', undefined, [item('101', '101', [seen('title', 'Hold a booking')], ['205']),
+    item('205', undefined, [gap('title', 'unknown')])]);
+  await openItem(page);
+  await page.locator('.capture-item').getByRole('button', { name: '#205', exact: true }).click();
+  await expect(page.locator('.capture-item h2')).toHaveText('#205');
+});
+
+test('an outside parent is named without its identifier', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [one({ parent: { coverage: 'observed', id: '10777' } }, undefined, 'LAB-1')]);
+  await openItem(page);
+  const line = page.locator('.capture-item > p.fine').filter({ hasText: 'Part of' });
+  await expect(line).toHaveText('Part of Item outside this capture');
+  await trigger(page, 'Item outside this capture').click();
+  await expect(line.locator('.hint-card code')).toHaveText('10777');
+});
+
+test('a Project field with an empty name is an unnamed field, and a very long name does not overflow', async ({ page, workspace: { url } }) => {
+  const name = 'N'.repeat(400);
+  await open(page, url, 'github-projects', [project('PVTF_empty', '', 'One'), project('PVTF_long', name, 'Two')]);
+  await openItem(page);
+  await expect(trigger(page, 'Unnamed field')).toBeVisible();
+  await noOverflow(page);
+  await trigger(page, name).click();
+  const card = page.locator('.hint-card:popover-open');
+  expect(await card.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test('a missing technical field marks the closed section', async ({ page, workspace: { url } }) => {

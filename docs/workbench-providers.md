@@ -44,7 +44,14 @@ does not accept them. What was checked with real accounts is in
    or by a number, and items outside the capture are numbered. In the provenance, the scope holds
    the project identifier and the capture date holds the revision,
    and a card without a key shows its type, which holds its identifier.
-   **Evidence as text** lists everything.
+   **Evidence as text** lists everything. Above the fields, one line of the item
+   says which relations (dependencies, parent, other links) were not read or were
+   read in part. A gap that every item of the capture has alike is said once, in
+   the summary under **What is missing**. When only
+   such relations are missing, the item carries no note about additional data
+   and the summary does not count it. A title
+   that was not read is not shown as missing. A scope without a readable name is
+   called by its provider, for example **Jira project**.
 6. The source card at the top of the left panel shows the scope, coverage,
    account and time left. **Refresh** takes a new observation. **Change** reopens
    Sources, where you can disconnect or return to the previous review. The
