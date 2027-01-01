@@ -70,10 +70,11 @@ An assessment of a provider capture ([#276](https://github.com/jayanez/spec-torq
 | A chosen plan item that the capture does not hold, such a card chosen as the plan, or a chosen repository plan without content | Plan |
 | Items that the capture counts or cannot count without naming them, except those outside the scope | Specification, tasks, context |
 | A 1.0 capture that is not complete, which never recorded what it left out | Specification, tasks, context |
+| The parent of an item that is a feature by default, when the capture does not know it: a specification above it may exist | Specification, tasks, context |
 
-A field that is absent or not applicable is known to hold no text: it leaves its item read. A named item that the capture left out and that is not a member is only listed, as is design or plan text of a member that is not the chosen plan.
+A field that is absent or not applicable is known to hold no text: it leaves its item read. A named item that the capture left out and that is not a member is only listed, as is design or plan text of a member that is not the chosen plan, and a card without a known kind that is not a member.
 
-A GitHub Projects card that is a pull request, or that is archived, was read and cannot be part of a feature, whether it is chosen as a member or as the plan. It gives no document, makes no role present, defines no ID for other items and is not unread text: the result lists it apart with its reason, and no status, dimension, total or finding differs from those of a capture without the card. They can differ from those of the same card before it was archived, which counted then. A card outside the feature is listed too, with the IDs, when it defines an ID that the feature cites and does not define; the finding stays. An archived card whose content GitHub did not send, redacted ones included, stays unread text instead, which credits less. Drafts can be part of a feature. An imported capture without the card's item type is read by its type name. A limit: a card whose archive state was not received can be part of a feature.
+A GitHub Projects card that is a pull request, or that is archived, was read and cannot be part of a feature, whether it is chosen as a member or as the plan. It gives no document, makes no role present, defines no ID for other items and is not unread text: the result lists it apart with its reason, and no status, dimension, total or finding differs from those of a capture without the card. They can differ from those of the same card before it was archived, which counted then. A card outside the feature is listed too, with the IDs, when it defines an ID that the feature cites and does not define; the finding stays. While specification text of the feature is unread, what it does not define is not known, so no card is listed for that reason. An archived card whose content GitHub did not send, redacted ones included, stays unread text instead, which credits less. Drafts can be part of a feature. An imported capture without the card's item type is read by its type name. A limit: a card whose archive state was not received can be part of a feature.
 
 A practice looks in one of those documents when the catalog gives it one of those roles. Then:
 
@@ -94,6 +95,21 @@ Some findings are withheld and counted instead of reported:
 - `I2.3.opposite-obligations`, when either of its two lines comes from a field read in part: what was lost may set them apart, as two table rows that differ in a lost cell.
 
 Limits. A plan item whose kind maps a design or plan field, and leaves it empty, gives an empty plan, as a blank `plan.md` does: its description is not read as the plan. The findings that name words on a line are reported also from a field read in part, although a table row, a heading or a code block can lose a part of its line: `E1.2.unbounded-wording` and `E2.1.compound-obligation` name words of a requirement line that were read, and `E1.3.pronoun-subject` needs a line that opens with the pronoun, while a row opens with `|`, a heading with `#` and a line of code is no requirement. The exception is a `[NEEDS CLARIFICATION: …]` marker split over two cells: if the cell that opens it or the one that closes it is lost, what is left of the marker is read as text, which can give a false `E1.2.unbounded-wording` or `E2.1.compound-obligation` warning, with no change of status or score.
+
+### The default features of a capture
+
+A person can choose the items of a feature and its plan. Until then ([#488](https://github.com/jayanez/spec-torque/issues/488)):
+
+- A feature is the nearest specification (an epic or a feature) above its items. An item with none above is its own feature, with what is under it. There is no plan.
+- A parent that the capture names and does not hold is the feature of its children, and counts as unread. A child that only its parent names is a member, unread too.
+- An item that was not read, or a card without access, whose place is not known is a member of each feature whose children are not all known: one with an unread member, or a member whose links were not read in full. Jira never sends all the links of an issue, so there it is a member of every feature. An item outside the scope is a member only if a member names it as a child.
+- A pull request or an archived card is in no feature. What is under it belongs to what is above it.
+
+The default profile reads the description of every kind of item and the acceptance criteria that the capture holds. A description that a capture never recorded is unread. Titles are shown and not assessed, so a task with only a title makes the tasks present and gives no evidence, as a blank `tasks.md` does.
+
+### Practices that depend on the form of a file
+
+I1.1, I1.2, I1.3, I2.4, I3.1, I3.2, C1.3, C2.2 and C2.3 look for headings, an ID on each line, a declared template, links to `.md` files, `- [ ]` tasks and IDs cited in tasks. A backlog says some of that with its own IDs, types and links, which are not evidence here. They are scored as in a local file, so the same text gives the same result in both places, and carry a label. The `I1.2.missing-identifier` findings of one item are one group that names its stable ID.
 
 ## Human confirmation of practices
 
