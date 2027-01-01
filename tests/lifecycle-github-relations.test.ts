@@ -268,6 +268,8 @@ test('a type left in doubt by an error without a place is settled by one more re
   // No doubt, no second read; and none after a rate limit.
   assert.equal((await capture(() => ({ ...page([card('a', 1, { issueType: { id: 'IT_bug', name: 'Bug' } })]), errors: [limits] }))).requests.length, 1);
   assert.equal((await capture(() => ({ ...page([card('a', 1)]), errors: [{ type: 'RATE_LIMITED' }] }))).requests.length, 1);
+  // An archived card keeps its kind whatever its type is, so its doubt is not worth a second read.
+  assert.equal((await capture(() => ({ ...page([{ ...card('a', 1), isArchived: true }]), errors: [limits] }))).requests.length, 1);
 });
 
 test('an Issue lost to its own type is read again without the type', async () => {
