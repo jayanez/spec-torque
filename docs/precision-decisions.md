@@ -2988,3 +2988,101 @@ repository already numbers its criteria (elsewhere the builder gives them no ID)
 
 **Independent review** of `dc77a1c` by a model other than the author: approve with changes, no blocker. It reran gates 2 and 3 with the same figures and found 0 violations on 36,900 generated scopes. Resolutions in
 [Amendment H429-2](precision-h429.md#amendment-h429-2-2026-12-22-independent-review).
+
+### H367: Kiro acceptance criteria and their citations count for C1.3 and C2.3 — **holds every gate; engine 0.1.41**
+
+Tracking: [#367](https://github.com/jayanez/spec-torque/issues/367). Pre-registered in [docs/precision-h367.md](precision-h367.md), frozen in `48906992` (fresh sources `563e989c`) against
+B367 = `develop` at `230667b8852142192d896a7bf2b6a4c7180fdcb5` (engine 0.1.40), amended in `b9650614` (A1) and `94abbc3f` (A2), all before the candidate and before any content of the fresh set was read.
+Candidate `0740078de7304e43b4953f01f7bb03965b62d828` (engine 0.1.41): in `.kiro/specs/`, numbered acceptance criteria and the `_Requirements: …_` annotations that cite them are read, so they count for
+C1.3 and C2.3, with three new public reasons, `reason.uncited-kiro-criteria`, `reason.unread-kiro-criteria` and `reason.unresolved-kiro-references`. The candidate was first `4e1d813d`; `22b0f039`,
+`880b9349` and `0740078d` revised it before the fresh set was read. Gate 4 ran once, on the last of them.
+
+| Gate | Result |
+|---|---|
+| 1. Twins and checks | holds: 137 constructs, EN/ES: on B367 every case reads as its pin says and the candidate expectations fail; on the candidate all pass; the H217a, H366, H366a and H429 twins pass; `npm run check` 1,734 tests, 1,678 pass, 0 fail, 56 skipped; `package:integrations` passes; `claude plugin test integrations/claude` 31/31 |
+| 2. History | holds: 0 of 36 observations and 0 of 220 metric groups changed; synthetic replay 0 changed rows, 0 regressions |
+| 3. Earlier scopes | holds: 1,232 scopes (102 calibration and golden, 1,130 features of the 30 earlier roots), 30 of 30 roots read, 0 violations of P1–P4, 0 invalid evidence, 0 moves outside `.kiro/specs/`; the four scopes that change are the golden sets of #367, and no total moves |
+| 4. Fresh Kiro scopes | holds: 0 violations; 936 scopes (102 of them calibration and golden), 40 of 40 repositories read, 516 features with a native criterion and an annotation, 479 with a native citation that resolves, no Kiro feature skipped for size |
+
+```sh
+SPECTORQUE_H367_BASELINE=1 npx tsx --test tests/precision-h367.test.ts     # on a B367 engine
+SPECTORQUE_H367_TESTS=1 npx tsx --test tests/precision-h367.test.ts
+npx tsx --test tests/precision-h217a.test.ts tests/precision-h366.test.ts tests/precision-h366a.test.ts tests/precision-h429.test.ts tests/precision-h367.test.ts
+npm run corpus:report -- --baseline 230667b8
+npm run precision:replay -- synthetic --baseline 230667b8 --candidate 0740078d
+npx tsx scripts/precision/h188-roots.ts
+npx tsx scripts/precision/h367-judge.ts --baseline 230667b8 --candidate 0740078d --roots .spec-torque/precision/h188-roots.json
+npx tsx scripts/precision/h188-roots.ts --sets h367
+npx tsx scripts/precision/h367-judge.ts --baseline 230667b8 --candidate 0740078d --roots .spec-torque/precision/h367-roots.json
+npm run check
+npm run package:integrations
+npm run package:claude && claude plugin test integrations/claude
+```
+
+**Power (fresh set).**
+
+- Scopes: 936, of which 480 change; 760 scored before and after.
+- Moves: C1.3 `missing` → `supported` 141 and → `partial` 337, `supported` → `partial` 1, `partial` → `supported` 1; C2.3 `missing` → `supported` 43 and → `partial` 435.
+- Totals: 474 raised, 1 lowered, none from no total; distinct totals 107 → 114, maximum 22.2 → 22.2.
+- The total that went down is `3fn__DesignerPunk#.kiro/specs/044-badge-base`, 15.8 → 15.5: its C1.3 goes from `supported` to `partial`, the one move of that kind.
+- Features: 516 with a native criterion and an annotation, 479 with a native citation that resolves, in 40 repositories.
+
+| Reason before → after | C1.3 | C2.3 |
+|---|---|---|
+| `no-evidence` → `check-satisfied` | 141 | 43 |
+| `no-evidence` → `signals-found` | 1 | 279 |
+| `no-evidence` → `uncited-kiro-criteria` | 178 | |
+| `no-evidence` → `unresolved-kiro-references` | 264 | 264 |
+| `no-evidence` → `unread-kiro-criteria` | 2 | |
+| `signals-found` → `check-satisfied` | 1 | |
+| `signals-found` → `uncited-kiro-criteria` | 1 | |
+| `signals-found` → `unread-kiro-criteria` | 2 | |
+| `signals-found` → `unresolved-kiro-references` | 1 | 1 |
+| `check-satisfied` → `uncited-kiro-criteria` | 1 | |
+
+- Unresolved parts by form: missing criterion 6,166, other 3,782, whole requirement 489, no task 233, range 221, all 52, ambiguous 13.
+- Annotation-like lines that R4 does not read: `Validates` 1,260, other underscores 80, on the checkbox line 56, no underscores 52, bold 16.
+- Unread requirement and criteria headings: criteria heading outside a requirement 974, no criterion and no definition 274, list item not read 177.
+- Numbered lists under headings the rule does not recognize: other heading 344, another requirement form 38, another criteria form 25, numbered heading 19, no heading 1.
+
+**Readings fixed before the fresh set was read**, with the frozen text open:
+
+- only spaces and tabs are indentation, so a line that starts with a no-break space is not indented, and a bullet preceded by a no-break space is wrapped text of the line above;
+- a range that carries another specification's prefix is left unresolved.
+
+**Known differences between the engine and the judge, written down before the fresh set was read:**
+
+- the engine is more lenient: it ignores hyphen-chained IDs that start with an external ID, which the judge counts as unresolved (`SC-001-1.1`, `SC-001-PERF-1`, `AUTH-FR-001-PERF-1-NFR-1`, `SPEC-2/RF-9-OTHER-FR-009`);
+- the engine is stricter on `PERF-1-RNF-02` and `PERF-1-RF-001`;
+- the engine is stricter at the limit of 200 IDs with a mixed part (`RF-33–34 1.103..1.304, 1.102 to 1.252, RF-21..RF-219`: 3 against 2).
+
+**Sample of unresolved citations (after gate 4).** 104 parts, seed 367, drawn by feature; the counts are not weighted by part. Its extraction leaves out the calibration and golden scopes, so it counts
+264 features with unresolved references where the gate's figures count 265. No part read contradicts the frozen text.
+
+| Unresolved form | Parts read | Valid for a person, outside the rule | Not a resolvable citation |
+|---|---|---|---|
+| missing criterion | 45 | 28 | 17 |
+| other | 40 | 32 | 8 |
+| whole requirement | 15 | 15 | 0 |
+| no task | 4 | 4 | 0 |
+
+- Forms seen: prefixes (`AC3.2`) 10, semicolon lists 8, headings in other languages 6, numbering of another document 6, lines `N.k` 5, "All requirements" 5, a heading for each criterion 4, full-width colon 4,
+  `N.M.k` 3, trailing notes 3, external IDs 2, bullets 2, `- (done)` 2, the escaped `- [ ]\*` 2, no criteria heading 1, trailing dot 1.
+- "All", by a pattern count: 70 of 264 features (25 to 144 when the repositories are resampled), in 19 repositories; it is the only unresolved form in 47.
+- The total that went down and the C1.3 `supported` → `partial` are the same scope, and the move is right: 10 of its 78 criteria are cited by nothing.
+- 10 of 10 features that became `supported` are really traced.
+
+**Limit: false credit.** A specification that cites the numbers of a central document is credited for the local criterion with the same number. Seen in four of five features inspected in one repository, none of
+them `supported`. The follow-up is [#514](https://github.com/jayanez/spec-torque/issues/514), which also covers reading more citation forms.
+
+**Correction after gate 4, by decision of the owner.** The text of `reason.unresolved-kiro-references` said "resolve to no single criterion, or belong to no task … Correct them in tasks.md". Most sampled
+citations are valid for a person, so asking to correct them was wrong. It now reads: "Kiro requirement references that SpecTorque could not match to a single criterion or to a task: {count} (up to five shown:
+{ids}). Check that they exist, and write each number in full, for example 1.2, 1.3." (and in Spanish accordingly). The rule, every status, score and evidence item are unchanged: the golden set of #367 changes
+only in that sentence, and the judge's scopes, moves and totals on the known roots are the same. The frozen text of [precision H367](precision-h367.md) and the frozen judge keep the old sentence, so a run of
+the judge on an engine with the new one reports the reason's text, and nothing else, as a difference in the scopes that carry that reason.
+
+**Decision.** H367 lands: engine 0.1.41, rubric `epic-heuristic-2` unchanged. A Kiro specification can now rise or fall in C1.3 and C2.3, and most of what moves from `missing` ends `partial`. The gates show
+that the engine and an independent judge read the frozen rule alike on these files; a pass cannot reveal a blind spot that they share. The fresh set is not labelled, so it does not show that a trace is
+good, that a move is right, or how often a citation in another form is missed. The limits recorded in [precision H367](precision-h367.md#amendments) stand.
+
+**Reviews before the PR:** see the pull request body for each reviewer's findings and their outcomes.

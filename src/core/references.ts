@@ -30,6 +30,12 @@ export function qualifierOf(prefix: string, following = ''): string | undefined 
   return spec === undefined ? undefined : `SPEC-${spec}`;
 }
 
+/** How many characters at the end of the text before an ID qualify it (H367). */
+export function qualifierLength(prefix: string, following = ''): number {
+  const namespace = namespaceOf(prefix, following);
+  return namespace ? namespace.length + 1 : specQualifier.exec(prefix)?.[0].length ?? 0;
+}
+
 /** Whether `SPEC-<n>` is the feature itself by its folder number (`specs/028-…`). */
 export const isOwnSpec = (qualifier: string, featureId: string) => {
   const spec = /^SPEC-(\d+)$/.exec(qualifier)?.[1];

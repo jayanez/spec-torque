@@ -1,0 +1,412 @@
+{
+  "version": 1,
+  "selectedAt": "2026-12-31",
+  "purpose": "Fresh Kiro set of H367 (#367). Selected by scripts/precision/h367-sources.ts as frozen in docs/precision-h367.md, before the candidate, from repository metadata and code-search hits only: no file content was read.",
+  "queries": [
+    "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+    "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md"
+  ],
+  "rule": "GitHub REST code search, queries in order, search order, up to 30 and 10 repositories for them; public, non-fork, not archived, MIT or Apache-2.0; every repository and owner in an earlier fixtures/precision/*-sources.json file and the maintainer as owner excluded; one repository per owner across the set; pinned to the default-branch head SHA.",
+  "unfilled": [],
+  "incompleteResults": [],
+  "skippedRepositories": {
+    "evrignaud/fim": "ineligible (license GPL-3.0)",
+    "sebsto/wispr": "earlier source or owner",
+    "soc221b/zod-schema-faker": "earlier source or owner",
+    "chara-codes/chara": "ineligible (license NOASSERTION)",
+    "darko-mesaros/shuk": "ineligible (license none)",
+    "stolinski/invoicer": "ineligible (license none)",
+    "harpita-p/kiro-interactionkit": "earlier source or owner",
+    "binarysword/kiro-project-template": "earlier source or owner",
+    "xtergo/robotframework-trace-report": "ineligible (license NOASSERTION)",
+    "comamoca/blog": "ineligible (license none)",
+    "shettydev/mukti": "earlier source or owner",
+    "yoshidashingo/getting-started-with-kiro": "ineligible (license none)",
+    "pavanbadempet/ai-recommendation-system": "ineligible (license AGPL-3.0)",
+    "lxcario/nora": "ineligible (license NOASSERTION)",
+    "aelios-project/aelios-desktop": "ineligible (license AGPL-3.0)",
+    "btajp/isms-guide": "ineligible (license NOASSERTION)",
+    "mojomast/swarmussy": "ineligible (license NOASSERTION)",
+    "diagnijmegen/rse-django-lambda-tasks": "ineligible (license none)",
+    "binghamchris/paddelbuch": "ineligible (license NOASSERTION)",
+    "vicmaho/spine-hero": "earlier source or owner",
+    "jbearak/sight": "ineligible (license GPL-3.0)",
+    "eristoddle/mdquery": "ineligible (license none)",
+    "aws-samples/sample-emoji-puzzle-game-nextjs": "ineligible (license MIT-0)",
+    "muibeabuchi/classync": "ineligible (license NOASSERTION)",
+    "michaellady/roxas": "ineligible (license none)",
+    "blorpleapp/echogen.ai": "ineligible (license none)",
+    "guruvardhan-tech-village/aws_kiro_ai_snake_game": "ineligible (license none)",
+    "redblackgaming/metagross-calculator": "ineligible (license none)",
+    "krishnapaul242/gati": "ineligible (license none)",
+    "toluwagbemiga/kiroween": "ineligible (license NOASSERTION)",
+    "hakobujs/hakobu": "earlier source or owner",
+    "zubalr/inboxzero": "ineligible (license AGPL-3.0)",
+    "mdraf1/git-sensei": "ineligible (license GPL-3.0)",
+    "nextmed-main/main": "ineligible (license none)",
+    "orlando-villanueva/delight": "ineligible (license GPL-3.0)",
+    "carlosjcastro/entiscore": "earlier source or owner",
+    "minorbonillagomez/neven": "ineligible (license none)",
+    "anacunha/calaveritas": "ineligible (license none)",
+    "roxsross/kiro-space-invaders": "ineligible (license none)",
+    "mrtngrsbch/sibom-ia": "ineligible (license none)",
+    "iyov/cuidoamitata.cl": "earlier source or owner",
+    "meny2211/ubikt": "ineligible (license none)",
+    "slylem0/barbery_shop": "ineligible (license none)",
+    "magno593/agent-ec2": "earlier source or owner",
+    "hectorhiguita/picaflor_ink": "ineligible (license GPL-3.0)",
+    "christopherdev2319/ihatepdf": "ineligible (license none)",
+    "saisho137/arka": "ineligible (license none)",
+    "nexis-oaxaca/via-libre": "ineligible (license none)",
+    "carlosmantillac/sanalejokiro": "ineligible (license none)",
+    "jdavidcor23/aws_island": "ineligible (license none)",
+    "cesar-ortiz/kiro-cv": "ineligible (license none)",
+    "tulatraes25/catgis-desktop": "ineligible (license NOASSERTION)",
+    "daxnaimsanchezlopez/snac-hunters": "ineligible (license none)",
+    "dracero/mueva_test": "ineligible (license none)",
+    "alejossss/telematica-2026-2": "ineligible (license none)",
+    "burgos092/examen_videojuegos": "ineligible (license none)",
+    "cayuro/kiroday": "ineligible (license none)",
+    "enghyn/integradorbdc4": "ineligible (license none)",
+    "vask8s/gatorbot": "ineligible (license none)",
+    "franqzd/tutienditaaws": "ineligible (license none)",
+    "angeldal/fluidgaming": "earlier source or owner",
+    "glimo17/botpulse": "ineligible (license none)",
+    "armandomoreiras/assistant-mobile": "ineligible (license none)",
+    "sebastian-tunjuelo/pqrs": "ineligible (license none)",
+    "josemariana/preverix-josemarianapanaparcana": "ineligible (license none)",
+    "aldokar/capital-one-agua-de-laravel": "ineligible (license none)",
+    "crizjimz/flyblitz_nfl_big_data_bowl": "ineligible (license none)",
+    "pauldobson/kombat-id": "ineligible (license none)",
+    "jorgepinedalm/dacodesdesk": "ineligible (license none)",
+    "derocox-cloud/kirologo": "earlier source or owner",
+    "caliche008/empleo-plus-40": "ineligible (license none)",
+    "heartattack35/action-52": "ineligible (license none)",
+    "sergiochavesmosquera/unigrades": "ineligible (license none)",
+    "leonardogbm/fronthers": "ineligible (license none)",
+    "mayratineo27-art/alling-b2b": "ineligible (license none)",
+    "anthonnymejia2004/flujos-de-trabajo-": "earlier source or owner"
+  },
+  "sources": [
+    {
+      "family": "spec",
+      "repository": "github.com/izumin5210/gqlkit",
+      "commit": "5246d50f822ccce57321624bf4de28973370ee0c",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 6
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/3fn/DesignerPunk",
+      "commit": "3f44ea527f2a96a1dd4f0df5eff4b593d6410c85",
+      "license": "Apache-2.0",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 8
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/VincentChuWaiChow/vanguard-frontier-agentic",
+      "commit": "1328f3899a653aac0d5bcda638eaad7c1afda399",
+      "license": "Apache-2.0",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 12
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/yu9824/ternary-diagram",
+      "commit": "39d6013a00db28ed28f4bcf55a9f9fe5ed1a1d05",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 13
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Madan2248c/shellock",
+      "commit": "b541e55892530aa648b035ebf3d494b59dad843b",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 14
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/khuepm/LumiBase",
+      "commit": "36ced03eebca0aea8b289c12afb59be43f26550a",
+      "license": "Apache-2.0",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 17
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/REXREUS/Graveyard",
+      "commit": "c1e6df734924b4486c38077803daa01aa1f0f984",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 22
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/nomagicln/open-bridge",
+      "commit": "6378155ed1e7c67733534c35ee257d961e9446a3",
+      "license": "Apache-2.0",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 23
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/GetPullRequest/Sia",
+      "commit": "778b23ebd767ba60ef8c1f57ec8fe6c1bf40c604",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 27
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/mikeartee/kiro-recall",
+      "commit": "5ddeb25b86d16796c70f623f589af7b87b45435d",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 28
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/facka/tomation",
+      "commit": "6964cc51841809b98405b57d731bd199f8b8ca81",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 30
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/myself659/spicex",
+      "commit": "447fabf65c599900b9f694cd001aaa40b0614e44",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 32
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/tokeira/tokeira",
+      "commit": "305da049fe42a928e7d3ba94ba34c5da02d71eda",
+      "license": "Apache-2.0",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 33
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/ggiallo28/skye",
+      "commit": "0c41d43d4ef1d52389b0ae771f62ddc97bc82d4d",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 38
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/SB0LTD/zpm",
+      "commit": "8ef7babfa853e7ee299d151a15270994dbc595fc",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 39
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/kevinl95/BlueKai",
+      "commit": "86a97786b16ab18f9d732bcf6a598a83b18c0cef",
+      "license": "Apache-2.0",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 41
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/AlanYN/FlowFlex",
+      "commit": "53e889a0b116f76937586b547f5963660d851331",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 44
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/BlackWolf0x/type-to-death",
+      "commit": "f25efe3cf6c2769fc3b1d5f8338dc247bbc6f1af",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 51
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/ArjenSchwarz/strata",
+      "commit": "0dc04c87381a916e20a32f30a46cc969717bf025",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 55
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Eminence-bit/Nexus",
+      "commit": "3e09077c95d31f6346acb4f93dffe4ee69b97436",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 56
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Xuefeng-Zhu/PromptDock",
+      "commit": "07c72eb521093c89dadc14ae142bdd1a7413bfcf",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 57
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/JamesHu6657/agent-mesh-kiroween",
+      "commit": "30aea31c39c5c1b90875cde1a2c5f0b3752ab013",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 62
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/oasmobile/php-doctrine-addon",
+      "commit": "27afe0b2dcbb1141602f48779521ae9d9e921915",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 65
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/ianjamesburke/fido",
+      "commit": "8b5dcb5ea11236925d7b2052d4910fc51d5db9cc",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 66
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/snicmakino/kolt",
+      "commit": "edd6544bdd190c962e3b5c3845cfb0d6b8ef268d",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 70
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/AstaadDahiya/Necro-OS",
+      "commit": "c9a430cb07d6d77122aed9337628fa5f7f8a7682",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 71
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/sihuangtech/grok-studio",
+      "commit": "6a158fb8b924b486c85181ff2c1b53799da7ef7c",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 72
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/midnight480/saga-bus-navigator",
+      "commit": "7f4ba29c850969db07830dd0db26ddfd0385ca78",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 75
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/devkan/FirstAidVox",
+      "commit": "10dba55840cea31a8d74e5ddead8892dc5a31d9b",
+      "license": "MIT",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 80
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/trkbt10/pdf_mbt",
+      "commit": "62771ac2c3637a1c5d6190a164f6c517ad1c2704",
+      "license": "Apache-2.0",
+      "query": "\"_Requirements:\" path:.kiro/specs filename:tasks.md",
+      "rank": 81
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/YonierGomez/ksw",
+      "commit": "124d26ca6d8f351ae91e39a4a6e0eabbdb6c7f3f",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 3
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/NativoLink/shadcn-zod-formkit",
+      "commit": "0356ffba46de63c581daace22b603eb5c8951712",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 6
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Dictadoor/obituarios",
+      "commit": "e8533350403a81076df6ccf4c2720d897fbbdc65",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 9
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/iJKENNEDY/hackernews-report",
+      "commit": "29e5de465e6105347ef0189b5aab76927f625d3b",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 18
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/JonaRivera-RB/-Super-Fitness-Coach-App",
+      "commit": "8ad6df740f1e4a73bc7aa09ae547de7b1c7252ed",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 26
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/DavPz/project-game-x",
+      "commit": "d73365cde227f56e1a89bd37a909cb32a6be1d79",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 32
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/Arcay322/Sumaq_Uywa",
+      "commit": "d8332ce12290690ad65fe3e6082cd391b08d43e2",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 36
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/ali-cirujano-as/agente_notion",
+      "commit": "53a8725cd7a2748d1afbb73f4fc5713ae46ff177",
+      "license": "Apache-2.0",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 46
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/alvarongg/serverless-datalake-aws",
+      "commit": "0836e82b82eb78b44ec39fe5161ec4b199b5b76c",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 57
+    },
+    {
+      "family": "spec",
+      "repository": "github.com/unlimitechcloud/devlink",
+      "commit": "e9eae11134dc36113140ddd1884d88580b785554",
+      "license": "MIT",
+      "query": "\"Criterios de aceptación\" path:.kiro/specs filename:requirements.md",
+      "rank": 64
+    }
+  ]
+}
