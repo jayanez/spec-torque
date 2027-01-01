@@ -2056,7 +2056,9 @@ test('Lifecycle snapshot cites original fields locally and preserves an unknown 
   await expect(evidence).toContainText('NO DEBE cobrar');
   await expect(capture.locator('.capture-fields')).toContainText('NO DEBE cobrar');
   await openCapturePane(page, 'list');
-  await capture.getByRole('option', { name: /#10093/ }).click();
+  // The number that Jira gives an issue inside is not a name: without a key or a title, the item says so.
+  await capture.getByRole('option', { name: /Elemento sin título/ }).last().click();
+  await expect(capture.locator('.capture-item .capture-fields')).toContainText('No recibido');
   await expect(evidence).toContainText('desconocida');
   await expect(evidence).not.toContainText('NO DEBE cobrar');
   await expect(capture.locator('.capture-item')).not.toContainText('NO DEBE cobrar');

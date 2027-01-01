@@ -358,12 +358,12 @@
         "unread": "No leído"
       },
       "field": {
-        "observed": "Leído",
         "absent": "Vacío",
         "unknown": "No recibido",
         "unsupported": "No compatible",
         "forbidden": "Sin permiso",
-        "not-applicable": "No aplica a este tipo"
+        "not-applicable": "No aplica a este tipo",
+        "format": "Formato sin probar"
       },
       "status": {
         "complete": "Lectura completa",
@@ -378,11 +378,7 @@
         "selected": "{{count}} de {{total}} seleccionados en esta lectura"
       },
       "itemHidden": "El proveedor no entregó el contenido de esta tarjeta.",
-      "itemMissing": "Sin leer: {{fields}}.",
       "itemExtra": "Su texto está leído. No incluye todos sus datos adicionales.",
-      "itemBlank": "En el origen, la descripción o los criterios están vacíos.",
-      "itemBlankBody": "En el origen, la descripción está vacía.",
-      "itemBlankCriteria": "En el origen, los criterios están vacíos.",
       "gap": {
         "size_one": "{{count}} no cabe en {{size}} MB",
         "size_other": "{{count}} no caben en {{size}} MB",
@@ -419,7 +415,7 @@
         "returned": "Seleccionados que no llegaron",
         "extra": "Datos adicionales no incluidos",
         "format": "Formato del texto sin probar",
-        "fieldStates": "Qué significa cada etiqueta"
+        "fieldStates": "Cómo leer los campos"
       },
       "why": {
         "complete": "Se leyeron todos los elementos y campos de este ámbito.",
@@ -441,9 +437,37 @@
         "extra": "Su texto está leído. El proveedor guarda además otros datos, como etiquetas, hitos o jerarquía, que la lectura no incluye del todo.",
         "format": "Su texto se ha leído, pero no se pudo probar su formato: se conserva como HTML y no se actualiza.",
         "blank": "El campo existe en el origen, pero está vacío. No es un fallo de lectura.",
-        "fieldStates": "Leído: el texto original está guardado aquí. Vacío: en el origen no hay texto. No recibido: el proveedor no lo envió. No compatible: es demasiado largo o su formato no se puede leer. Sin permiso: el proveedor no dejó que esta cuenta lo viera. No aplica a este tipo: los elementos de este tipo no lo tienen.",
+        "fieldStates": "Un campo sin marca se ha leído. Un aviso marca un valor que falta o cuyo formato no está probado; «Vacío» y «No aplica a este tipo» no son fallos. Selecciona el nombre de un campo para ver su identificador y, si tiene aviso, el motivo.",
         "recorded": "La lectura registra por qué. Consulta «Evidencia como texto»."
-      }
+      },
+      "fieldContentId": "Identificador del contenido",
+      "fieldCardType": "Tipo de tarjeta",
+      "fieldArchived": "Tarjeta archivada",
+      "outside": "Elemento fuera de esta captura",
+      "value": "Valor",
+      "revisionName": "{{date}}, abre la revisión",
+      "identifier": {
+        "azure": "Campo de Azure DevOps",
+        "jira": "Campo de Jira",
+        "github": "Campo de GitHub Project",
+        "spectorque": "Campo de SpecTorque",
+        "unknown": "Identificador del campo",
+        "unknownItem": "Identificador del elemento",
+        "project": "Identificador del proyecto en {{provider}}",
+        "revision": "Revisión de {{provider}}"
+      },
+      "cause": {
+        "unknown": "El proveedor no envió este valor. Vuelve a leer o abre el elemento en el origen.",
+        "unsupported": "Es demasiado largo o su formato no se puede leer. Abre el elemento en el origen para verlo.",
+        "forbidden": "El proveedor no permitió que esta cuenta lo viera. Revisa los permisos de la cuenta.",
+        "format": "No se pudo probar su formato: se conserva como HTML y no se actualiza."
+      },
+      "untitled": "Elemento sin título",
+      "fieldParent": "Elemento principal",
+      "unnamedField": "Campo sin nombre",
+      "card": "Tarjeta",
+      "originProject": "Campo del Project",
+      "outsideNumbered": "Elemento {{number}} fuera de esta captura"
     }
   },
   "ui": {

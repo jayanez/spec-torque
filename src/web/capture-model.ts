@@ -54,6 +54,26 @@ export function blankText(items: Item[]): 'body' | 'criteria' | 'both' {
   return fields.every(field => isCriteria(field.id)) ? 'criteria' : 'both';
 }
 
+/** Names that SpecTorque gives to what it records: they are not the provider's. */
+const OUR_FIELDS = new Set(['title', 'body', 'state', 'content-id', 'project-item-type', 'project-archived', 'parent-project-item']);
+
+/** Whose name the identifier of a field is, and the identifier. `unknown` when the capture does not say. */
+export function fieldIdentifier(provider: string, id: string): { source: 'azure' | 'jira' | 'github' | 'spectorque' | 'unknown'; value: string } {
+  if (OUR_FIELDS.has(id)) return { source: 'spectorque', value: id };
+  if (provider === 'github-projects' && id.startsWith('project-field:')) return { source: 'github', value: id.slice('project-field:'.length) };
+  if (provider === 'azure-devops' && id.startsWith('Microsoft.')) return { source: 'azure', value: id };
+  if (provider === 'jira-cloud' && id.startsWith('customfield_')) return { source: 'jira', value: id };
+  return { source: 'unknown', value: id };
+}
+
+/** How people call an item that the capture does not hold, when its identifier says it: a number of Azure, a key of Jira,
+ *  or a repository and number of GitHub. Any other identifier is the provider's own. */
+export function outsideName(provider: string, id: string): string | undefined {
+  if (provider === 'azure-devops') return /^\d+$/.test(id) ? '#' + id : undefined;
+  if (provider === 'jira-cloud') return /^[A-Z][A-Z0-9_]*-\d+$/.test(id) ? id : undefined;
+  return /^[^\s/#]+\/[^\s/#]+#\d+$/.test(id) ? id : undefined;
+}
+
 /** A narrower view of the list. Each one names something a person may need to act on. */
 export const FILTERS = ['content', 'hidden', 'unread', 'blank'] as const;
 export type Filter = typeof FILTERS[number];
@@ -119,13 +139,15 @@ export function jiraProjectKey({ source, items }: Pick<SourceSnapshotV1, 'source
 }
 
 /** What people call an item: its key, or the number of an Azure work item. A card without either has none. */
-export const itemKey = (item: Item) => {
+export const itemKey = (item: Item, provider?: string) => {
+  // A Jira item without its key has only the internal number of the issue, which nobody calls it by.
+  if (!item.key && provider === 'jira-cloud') return undefined;
   const key = item.key ?? item.id;
   return /^\d+$/.test(key) ? '#' + key : item.key;
 };
 
 /** Keys as short as they stay distinct: `#12` in one repository, `repo#12` in several, and whole when two owners share a name. */
-export function shortKeys(items: Item[]): Map<string, string> {
+export function shortKeys(items: Item[], provider?: string): Map<string, string> {
   const repositories = new Set<string>();
   const parsed = items.map(item => {
     const match = item.key ? /^((?:[^/#]+\/)?([^/#]+))(#\d+)$/.exec(item.key) : null;
@@ -134,7 +156,7 @@ export function shortKeys(items: Item[]): Map<string, string> {
   });
   const names = new Set([...repositories].map(name => name.split('/').at(-1)));
   return new Map(parsed.flatMap(({ item, match }) => {
-    const key = itemKey(item);
+    const key = itemKey(item, provider);
     if (!key) return [];
     return [[item.id, !match ? key : repositories.size === 1 ? match[3] : names.size === repositories.size ? match[2] + match[3] : key]];
   }));

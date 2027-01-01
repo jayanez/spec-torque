@@ -36,7 +36,16 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    la pide de nuevo al proveedor y conserva tu selección. Un Project
    personal de GitHub se lee completo.
 5. Pulsa **Leer y abrir en Analizar**. Consulta el resumen de procedencia o elige
-   un elemento para ver sus campos capturados, su revisión y cobertura.
+   un elemento para ver sus campos capturados. Un campo sin marca se ha leído; un
+   aviso y un texto breve señalan el que no se ha recibido, no es compatible, la
+   cuenta no puede ver o no tiene el formato probado. **Vacío** y **No aplica a
+   este tipo** no son fallos. Selecciona el nombre de un campo, o deja el puntero
+   encima, para ver su identificador y el motivo del aviso. La línea no muestra
+   identificadores: dos campos con la misma etiqueta se distinguen por su origen
+   o por un número, y los elementos fuera de la captura se numeran. En la
+   procedencia, el ámbito guarda el identificador del proyecto, la fecha de
+   captura guarda la revisión, y una tarjeta sin clave muestra su tipo, que
+   guarda su identificador. **Evidencia como texto** lo muestra todo.
 6. La tarjeta de fuente, arriba en el panel izquierdo, muestra el ámbito, la
    cobertura, la cuenta y el tiempo restante. **Actualizar** toma una nueva
    captura. **Cambiar** vuelve a Fuentes, donde puedes desconectar o retomar la
@@ -78,9 +87,9 @@ la captura contiene el título, el estado y la descripción de cada elemento, y 
 criterios de aceptación de cada historia.
 Azure marca cuáles de esos textos son Markdown; los criterios de aceptación escritos en Markdown
 no se actualizan directamente. El contenido de Test Plans no se lee.
-Cuando no se puede probar el formato de un texto, el elemento nombra el campo e indica que se
-conserva como HTML y no se actualiza; el resumen cuenta esos elementos, aparte de otros datos que
-falten.
+Cuando no se puede probar el formato de un texto, su campo lleva la marca **Formato sin
+probar**, y su ficha indica que se conserva como HTML y no se actualiza; el resumen cuenta esos
+elementos, aparte de otros datos que falten.
 En Jira el campo de criterios es opcional
 en la CLI: sin `--criteria-field`, la especificación es la descripción y nada dice
 que falten criterios. El formulario del Workbench todavía lo exige. La captura nunca

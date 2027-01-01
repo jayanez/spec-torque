@@ -182,6 +182,14 @@ function manyCards(count: number): SourceSnapshotV1 {
   };
 }
 
+/** The whole revision is in the card of the capture date. */
+async function expectRevision(page: Page, value: string, language = 'en') {
+  const provenance = page.locator('.provenance');
+  await provenance.getByRole('button', { name: language === 'es' ? /, abre la revisión$/ : /, opens the revision$/ }).click();
+  await expect(provenance.locator('.hint-card:popover-open code')).toHaveText(value);
+  await page.keyboard.press('Escape');
+}
+
 for (const language of ['en', 'es'] as const) {
   test(`${language} selects a source, connects explicitly, reads and discards late results`, async ({ page, workspace: { url } }) => {
     const es = language === 'es';
@@ -244,7 +252,7 @@ for (const language of ['en', 'es'] as const) {
       await showSummary(page);
       const provenance = page.locator('.provenance');
       await expect(provenance).toContainText('GitHub Projects');
-      await expect(provenance).toContainText(snapshot.revision.value);
+      await expectRevision(page, snapshot.revision.value, language);
       await expect(provenance).toContainText('fixture-viewer');
       const raw = page.locator('.capture-raw');
       await expect(raw.locator('pre')).toBeHidden();
@@ -260,7 +268,7 @@ for (const language of ['en', 'es'] as const) {
       await noOverflow(page);
       await page.getByRole('button', { name: es ? 'Actualizar y abrir en Analizar' : 'Refresh and open in Analyze' }).click();
       await showSummary(page);
-      await expect(provenance.locator(`code[title="${revised}"]`)).toBeVisible();
+      await expectRevision(page, revised, language);
       expect(paths()).toEqual(['connect', 'read', 'read', 'disconnect', 'connect', 'read', 'read']);
       await noOverflow(page);
     } finally {
@@ -845,7 +853,8 @@ for (const [language, text] of [['en', 'Its dependencies were not read.'], ['es'
       await expect(line).toHaveCount(shown);
       // Said in words, and not listed again as a field with a technical name.
       await expect(item.locator('.capture-fields li').filter({ hasText: 'dependencies' })).toHaveCount(0);
-      await expect(item.locator('.item-note')).toHaveCount(1 + shown);
+      // Requirement 5 says on its description row what was not read. These 1.0 items record no parent, so the other note stays.
+      await expect(item.locator('.item-note')).toHaveCount((number === 5 ? 0 : 1) + shown);
       if (!shown) continue;
       await expect(line).toBeVisible();
       const [first, own] = await Promise.all([item.locator('.item-note').first().boundingBox(), line.boundingBox()]);
@@ -872,14 +881,14 @@ test('the mark of an unproven format is not listed as a field of the item', asyn
 
 const formatWords = {
   en: {
-    notes: ['The format of Description could not be proven: it is kept as HTML and is not updated.', 'The format of Acceptance criteria could not be proven: it is kept as HTML and is not updated.'],
-    missing: 'Not read: Description.', gap: 'Unproven text format in 2 items', status: 'Content read',
+    fields: ['Description, Format not proven', 'Acceptance criteria, Format not proven'], cause: 'Its format could not be proven: it is kept as HTML and is not updated.',
+    gap: 'Unproven text format in 2 items', status: 'Content read',
     hint: 'The text of every item in the list was read. The format of some of it could not be proven: it is kept as HTML and is not updated.',
     gapHint: 'Its text was read, but its format could not be proven: it is kept as HTML and is not updated.',
   },
   es: {
-    notes: ['No se pudo probar el formato de Descripción: se conserva como HTML y no se actualiza.', 'No se pudo probar el formato de Criterios de aceptación: se conserva como HTML y no se actualiza.'],
-    missing: 'Sin leer: Descripción.', gap: 'Formato del texto sin probar en 2 elementos', status: 'Contenido leído',
+    fields: ['Descripción, Formato sin probar', 'Criterios de aceptación, Formato sin probar'], cause: 'No se pudo probar su formato: se conserva como HTML y no se actualiza.',
+    gap: 'Formato del texto sin probar en 2 elementos', status: 'Contenido leído',
     hint: 'El texto de todos los elementos de la lista está leído. No se pudo probar el formato de parte de él: se conserva como HTML y no se actualiza.',
     gapHint: 'Su texto se ha leído, pero no se pudo probar su formato: se conserva como HTML y no se actualiza.',
   },
@@ -918,7 +927,12 @@ for (const language of ['en', 'es'] as const) {
     await page.keyboard.press('Escape');
     await captured(page).filter({ hasText: 'Item 1' }).click();
     const detail = page.locator('.capture-item');
-    await expect(detail.locator('.item-note')).toHaveText([...w.notes]);
+    await expect(detail.locator('.item-note')).toHaveCount(0);
+    for (const name of w.fields) await expect(detail.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);
+    await expect(detail.locator('.capture-fields blockquote')).toHaveText(['One.', 'Two.']);
+    await detail.getByRole('button', { name: w.fields[0], exact: true }).click();
+    await expect(page.locator('.hint-card:popover-open')).toContainText(w.cause);
+    await page.keyboard.press('Escape');
     await expect(detail.locator('.capture-fields li').filter({ hasText: 'format:' })).toHaveCount(0);
     await noOverflow(page);
   });
@@ -949,8 +963,8 @@ test('an unproven format beside another gap is counted, and the summary does not
 });
 
 const descriptionWords = {
-  en: { name: 'Description', empty: '1 without a description', missing: '1 with content not read', itemEmpty: 'At the source, the description is empty.', itemMissing: 'Not read: Description.', read: 'Read' },
-  es: { name: 'Descripción', empty: '1 sin descripción', missing: '1 con contenido no leído', itemEmpty: 'En el origen, la descripción está vacía.', itemMissing: 'Sin leer: Descripción.', read: 'Leído' },
+  en: { name: 'Description', empty: '1 without a description', missing: '1 with content not read', itemEmpty: 'Empty', itemMissing: 'Not received', read: 'Read' },
+  es: { name: 'Descripción', empty: '1 sin descripción', missing: '1 con contenido no leído', itemEmpty: 'Vacío', itemMissing: 'No recibido', read: 'Leído' },
 } as const;
 for (const language of ['en', 'es'] as const) for (const provider of ['azure-devops', 'jira-cloud'] as const) {
   test(`${language} ${provider} shows the description of an item, and tells an empty one from one that did not arrive`, async ({ page, workspace: { url } }) => {
@@ -982,13 +996,15 @@ for (const language of ['en', 'es'] as const) for (const provider of ['azure-dev
     await open(1);
     const row = detail.locator('.capture-fields li').filter({ hasText: w.name });
     await expect(row.locator('blockquote')).toHaveText(written);
-    await expect(row.locator('.coverage')).toHaveText(w.read);
+    await expect(row.locator('.field-state')).toHaveCount(0);
+    await expect(row.getByText(w.read, { exact: true })).toHaveCount(0);
     await expect(detail.locator('.item-note')).toHaveCount(0);
     await open(2);
-    await expect(detail.locator('.item-note')).toHaveText(w.itemEmpty);
+    await expect(row.locator('.field-state')).toHaveText(w.itemEmpty);
+    await expect(detail.locator('.item-note')).toHaveCount(0);
     await open(3);
-    await expect(detail.locator('.item-note')).toContainText(w.itemMissing);
-    await expect(detail.getByText(w.itemEmpty)).toHaveCount(0);
+    await expect(row.locator('.field-state')).toHaveText(w.itemMissing);
+    await expect(detail.locator('.item-note')).toHaveCount(0);
     await noOverflow(page);
   });
 }
@@ -1079,8 +1095,7 @@ test('the summary leads to the items that need attention', async ({ page, worksp
   await expect(page.getByRole('listbox', { name: 'Items' })).toBeFocused();
   await expect(captured(page)).toHaveText(['Requirement 5#5 · IssueIncomplete']);
   await page.keyboard.press('Enter');
-  await expect(page.locator('.item-note').first()).toContainText('Not read: Description.');
-  await expect(page.locator('.capture-fields .coverage').first()).toHaveText('Not supported');
+  await expect(page.locator('.capture-fields .field-state').first()).toHaveText('Not supported');
   await showList(page);
   // The filter is a control of the list, so it is there while an item is open, and pressing it again clears it.
   await page.locator('.capture-filters').getByRole('button', { name: /^Incomplete/ }).click();
@@ -1505,7 +1520,7 @@ test('the source card of a capture shows scope, coverage and session, and refres
   await expect.poll(paths).toEqual(['connect', 'read', 'read']);
   await expect(page.locator('.capture-workspace h1')).toBeFocused();
   await showSummary(page);
-  await expect(page.locator('.provenance code')).toHaveText('fixture-3');
+  await expectRevision(page, 'fixture-3');
   await showList(page);
 
   // A refresh that fails out of view brings the assistant forward with the reason.
@@ -1519,7 +1534,7 @@ test('the source card of a capture shows scope, coverage and session, and refres
   await page.clock.runFor(61_000);
   await expect(session).toHaveText('Session ended');
   await showSummary(page);
-  await expect(page.locator('.provenance code')).toHaveText('fixture-3');
+  await expectRevision(page, 'fixture-3');
   await showList(page);
   await card.getByRole('button', { name: 'Reconnect', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('The session ended.');
@@ -1537,7 +1552,10 @@ test('a captured item shows its fields as readable text with their identifiers',
   await captured(page).first().click();
   await expect(page.locator('.capture-item > .fine').first()).toHaveText('#42 · Requirement');
   const criteria = page.locator('.capture-fields li').filter({ hasText: 'Acceptance criteria' });
-  await expect(criteria.locator('code')).toHaveText('Microsoft.VSTS.Common.AcceptanceCriteria');
+  await expect(criteria.locator('code')).toHaveCount(0);
+  await criteria.getByRole('button', { name: 'Acceptance criteria', exact: true }).click();
+  await expect(criteria.locator('.hint-card code')).toHaveText('Microsoft.VSTS.Common.AcceptanceCriteria');
+  await page.keyboard.press('Escape');
   await expect(criteria.locator('blockquote')).toHaveText(
     'FR-001: The system MUST hold a booking for 60 minutes.\nThe system MUST NOT charge an expired booking.', { useInnerText: true });
   // The markup captured from the provider stays available, unchanged.
@@ -1939,11 +1957,15 @@ test('a Jira capture is named by its project key, and only the empty criteria ar
   await expect(captureCard(page)).toContainText('› LAB');
   await expect(captureCard(page)).not.toContainText('10002');
   await showSummary(page);
-  // The internal number is kept once, as evidence.
-  expect((await page.locator('.provenance').innerText()).match(/10002/g)).toHaveLength(1);
+  // The internal number waits in the card of the scope.
+  expect(await page.locator('.provenance').innerText()).not.toContain('10002');
+  await page.locator('.provenance').getByRole('button', { name: 'LAB', exact: true }).click();
+  await expect(page.locator('.provenance .hint-card:popover-open code')).toHaveText('10002');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '1 without criteria' }).click();
   await captured(page).filter({ hasText: 'Story 2' }).click();
-  await expect(page.locator('.item-note')).toHaveText('At the source, the criteria are empty.');
+  await expect(page.locator('.capture-item').getByRole('button', { name: 'Acceptance criteria, Empty', exact: true })).toBeVisible();
+  await expect(page.locator('.item-note')).toHaveCount(0);
 });
 
 // The message said that the choices are kept: a refused attempt in between does not clear them.

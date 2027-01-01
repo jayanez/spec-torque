@@ -1,0 +1,369 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { noOverflow, test } from './workspace-fixture.js';
+import AxeBuilder from '@axe-core/playwright';
+import type { SourceSnapshotV1 } from '../../src/core/lifecycle.js';
+
+// A value that was read carries no label, only the exception is marked, and identifiers wait in a card.
+type Field = SourceSnapshotV1['items'][number]['fields'][number];
+type Provider = 'azure-devops' | 'jira-cloud' | 'github-projects';
+const revision = { kind: 'provider' as const, value: '1' };
+const seen = (id: string, original: string): Field => ({ id, coverage: 'observed', evidence: { format: 'text', original, firstLine: 1, revision } });
+const gap = (id: string, coverage: 'absent' | 'unknown' | 'unsupported' | 'forbidden' | 'not-applicable'): Field => ({ id, coverage });
+const project = (node: string, name: string, value: string) => seen('project-field:' + node, JSON.stringify({ name, value }));
+const long = 'PVTSSF_lAHOBbQx9M4BXa1rzgPmQ7c0f3d9a1e5b7c2d4f6a8b0c2e4f6a8b0d1e3f5a7';
+const guid = '1f0c6a52-7d3e-4b8a-9c21-5e4f8a9b0c11';
+
+const captures: Record<Provider, { scope: string; projectId: string; origin: string; outside: string; fields: Field[]; named: [string, string, string][] }> = {
+  'azure-devops': { scope: 'Lab\\Booking', projectId: guid, origin: 'https://dev.azure.com', outside: '999',
+    fields: [seen('body', 'The guest keeps the room.'), gap('Microsoft.VSTS.Common.AcceptanceCriteria', 'unknown'), seen('state', 'Active'),
+      gap('System.History', 'unsupported'), gap('Custom.Risk', 'forbidden'), gap('Custom.Note', 'absent'), gap('Custom.Value', 'not-applicable')],
+    named: [['Description', 'SpecTorque field', 'body'], ['State', 'SpecTorque field', 'state'], ['Acceptance criteria', 'Azure DevOps field', 'Microsoft.VSTS.Common.AcceptanceCriteria']] },
+  'jira-cloud': { scope: '10000', projectId: '10000', origin: 'https://lab.atlassian.net', outside: '10999',
+    fields: [seen('body', 'The guest keeps the room.'), gap('customfield_12345', 'unknown'), seen('state', 'Open')],
+    named: [['Description', 'SpecTorque field', 'body'], ['State', 'SpecTorque field', 'state'], ['Acceptance criteria', 'Jira field', 'customfield_12345']] },
+  'github-projects': { scope: 'lab#1', projectId: 'PVT_kwHOAbc123', origin: 'https://github.com', outside: 'PVTI_lAHOoutside',
+    fields: [seen('project-item-type', 'ISSUE'), seen('content-id', 'I_kwDOAbc123'), seen('body', 'The guest keeps the room.'), seen('state', 'OPEN'),
+      project(long, 'Priority', 'High')],
+    named: [['Description', 'SpecTorque field', 'body'], ['State', 'SpecTorque field', 'state'], ['Priority', 'GitHub Project field', long]] },
+};
+
+type Item = SourceSnapshotV1['items'][number];
+const keys = { 'azure-devops': '1', 'jira-cloud': 'LAB-1', 'github-projects': 'lab/booking#1' };
+const item = (id: string, key: string | undefined, fields: Field[], dependencies: string[] = []): Item => ({
+  id, ...(key && { key }), kind: 'requirement', dependencies, fields, type: { name: 'Story' }, parent: { coverage: 'absent' },
+  coverage: fields.every(field => ['observed', 'absent', 'not-applicable'].includes(field.coverage)) ? 'observed' : 'partial',
+  links: { coverage: 'unknown', entries: [] }, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
+
+async function open(page: Page, url: string, provider: Provider, fields: Field[] = captures[provider].fields, language = 'en', key?: null, items?: Item[]) {
+  const { scope, projectId, origin, outside } = captures[provider];
+  const snapshot: SourceSnapshotV1 = { schemaVersion: '1.1', milestones: { coverage: 'unknown', entries: [] }, unread: [], origin: 'synthetic', mode: 'external-only', language: 'en', scope,
+    source: { provider, origin, projectId }, capturedAt: '2026-12-31T10:00:00Z', revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage: 'partial',
+    items: items ?? [item('1', key === null ? undefined : keys[provider], [seen('title', 'Hold a booking'), ...fields], [outside])] };
+  await page.goto(url + '?lang=' + language);
+  await page.getByRole('button', { name: language === 'es' ? 'Fuentes' : 'Sources', exact: true }).click();
+  await page.locator('[data-source-option="snapshot"]').click();
+  await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles({ name: 'capture.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(snapshot)) });
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+}
+
+async function openItem(page: Page) {
+  await page.locator('.capture-list [role=option]').first().click();
+  await expect(page.locator('.capture-item h2')).toHaveText('Hold a booking');
+}
+
+const rows = (page: Page) => page.locator('.capture-item .capture-fields li');
+const trigger = (page: Page, name: string) => page.locator('.capture-item').getByRole('button', { name, exact: true });
+const overlaps = async (first: Locator, second: Locator) => {
+  const [a, b] = [(await first.boundingBox())!, (await second.boundingBox())!];
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+};
+for (const provider of Object.keys(captures) as Provider[]) {
+  test(`${provider} a read field has no state label and keeps its identifier in a card`, async ({ page, workspace: { url } }) => {
+    await open(page, url, provider);
+    await openItem(page);
+    const detail = page.locator('.capture-item');
+    await expect(detail.getByText('Read', { exact: true })).toHaveCount(0);
+    for (const [label, kind, id] of captures[provider].named) {
+      const row = rows(page).filter({ has: page.locator('.field-name', { hasText: new RegExp(`^${label}$`) }) });
+      const button = row.locator('button.hint-text');
+      await expect(button).toHaveCount(1);
+      await expect(row.locator('button')).toHaveCount(1);
+      // The line shows no identifier: it is in the card, which exists only while open.
+      expect(await row.innerText()).not.toContain(id);
+      await button.click();
+      const card = row.locator('.hint-card');
+      await expect(card).toBeVisible();
+      await expect(card).toContainText(kind);
+      await expect(card.locator('code')).toHaveText(id);
+      expect(await overlaps(card, button)).toBe(false);
+      await noOverflow(page);
+      await page.keyboard.press('Escape');
+      await expect(card).toBeHidden();
+      await expect(button).toBeFocused();
+    }
+  });
+
+  test(`${provider} keeps the project identifier, the revision and an item outside the capture in cards`, async ({ page, workspace: { url } }) => {
+    const { projectId, outside, scope } = captures[provider];
+    await open(page, url, provider);
+    if (page.viewportSize()!.width <= 760) await page.locator('.capture-summary-row').click();
+    const provenance = page.locator('.provenance');
+    // The Jira capture records the number of the project; its key, which people use, comes from its items.
+    expect(await provenance.innerText()).not.toContain(projectId);
+    await provenance.getByRole('button', { name: provider === 'jira-cloud' ? 'LAB' : scope, exact: true }).click();
+    await expect(provenance.locator('.hint-card:popover-open code')).toHaveText(projectId);
+    await page.keyboard.press('Escape');
+    expect(await provenance.innerText()).not.toContain('ab12ab12');
+    await expect(provenance.locator('dt', { hasText: 'Revision' })).toHaveCount(0);
+    const captured = provenance.getByRole('button', { name: /2026.*, opens the revision$/ });
+    await expect(captured).toContainText('2026');
+    await captured.click();
+    await expect(provenance.locator('.hint-card:popover-open')).toContainText('SHA-256');
+    await expect(provenance.locator('.hint-card:popover-open code')).toHaveText('ab12'.repeat(16));
+    await page.keyboard.press('Escape');
+    if (page.viewportSize()!.width <= 760) await page.locator('.capture-steps button').first().click();
+    await openItem(page);
+    const reference = page.locator('.capture-item > p.fine').filter({ hasText: 'Depends on' });
+    if (provider === 'azure-devops') await expect(reference).toHaveText('Depends on #999');
+    else {
+      await expect(reference).toHaveText('Depends on Item outside this capture');
+      await trigger(page, 'Item outside this capture').click();
+      await expect(reference.locator('.hint-card code')).toHaveText(outside);
+    }
+  });
+}
+
+test('the first line of each value of the provenance sits at the same height', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'azure-devops');
+  if (page.viewportSize()!.width <= 760) await page.locator('.capture-summary-row').click();
+  // The distance from each heading to the middle of the first line of its value.
+  const offsets = await page.locator('.provenance dl > div').evaluateAll(cells => cells.map(cell => {
+    const walker = document.createTreeWalker(cell.querySelector('dd')!, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    range.selectNodeContents(walker.nextNode()!);
+    const line = range.getClientRects()[0]!;
+    return (line.top + line.bottom) / 2 - cell.querySelector('dt')!.getBoundingClientRect().bottom;
+  }));
+  expect(offsets.length).toBeGreaterThan(2);
+  expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1);
+});
+
+test('the capture date opens the revision in Spanish too', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'azure-devops', undefined, 'es');
+  if (page.viewportSize()!.width <= 760) await page.locator('.capture-summary-row').click();
+  await page.locator('.provenance').getByRole('button', { name: /2026.*, abre la revisión$/ }).click();
+  await expect(page.locator('.provenance .hint-card:popover-open code')).toHaveText('ab12'.repeat(16));
+});
+
+test('a scope without a readable name keeps its identifier in sight', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'jira-cloud', undefined, 'en', null);
+  if (page.viewportSize()!.width <= 760) await page.locator('.capture-summary-row').click();
+  await expect(page.locator('.provenance')).toContainText('10000');
+  await expect(page.locator('.provenance').getByRole('button')).toHaveCount(1);
+});
+
+const states = [
+  ['Acceptance criteria', 'unknown', 'Not received', 'The provider did not send this value.'],
+  ['Unnamed field 1', 'unsupported', 'Not supported', 'It is too long or its format cannot be read.'],
+  ['Unnamed field 2', 'forbidden', 'No permission', 'The provider did not let this account see it.'],
+] as const;
+
+test('only a missing value is marked, with an icon and words, and its card says why', async ({ page, browserName, workspace: { url } }) => {
+  await open(page, url, 'azure-devops');
+  await openItem(page);
+  for (const [label, , word, cause] of states) {
+    const button = trigger(page, `${label}, ${word}`);
+    await expect(button).toContainText(word);
+    await expect(button.locator('svg')).toHaveCount(1);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const card = button.locator('xpath=..').locator('.hint-card');
+    await expect(card).toContainText(cause);
+    expect(await overlaps(card, button)).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(button).toBeFocused();
+  }
+  for (const [label, word] of [['Unnamed field 3', 'Empty'], ['Unnamed field 4', 'Not part of this type']] as const) {
+    const button = trigger(page, `${label}, ${word}`);
+    await expect(button).toContainText(word);
+    await expect(button.locator('svg')).toHaveCount(0);
+    await expect(button.locator('.field-state')).not.toHaveClass(/problem/);
+  }
+  await expect(page.locator('.capture-item .coverage')).toHaveCount(0);
+  await trigger(page, 'Unnamed field 2, No permission').click();
+  if (browserName !== 'firefox') {
+    await page.locator('.hint-card:popover-open').evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(violations.map(({ id, nodes }) => id + ' ' + nodes.map(node => node.target.join(' ')).join())).toEqual([]);
+  }
+  await noOverflow(page);
+});
+
+test('two fields with one label are told apart by where they come from, without an identifier', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects', [seen('project-item-type', 'ISSUE'), seen('state', 'OPEN'), project(long, 'State', 'Ready'), project('PVTF_other', 'Size', 'M')]);
+  await openItem(page);
+  await expect(trigger(page, 'State · Issue')).toHaveText('State · Issue');
+  await expect(trigger(page, 'State · Project field')).toHaveText('State · Project field');
+  await expect(trigger(page, 'Size')).toHaveCount(1);
+  await expect(page.locator('.capture-item code:visible')).toHaveCount(0);
+  await trigger(page, 'State · Project field').click();
+  await expect(page.locator('.hint-card:popover-open code')).toHaveText(long);
+});
+
+test('a card of unknown type is called a card, and two fields of one origin are numbered', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects', [seen('state', 'OPEN'), project('PVTF_a', 'State', 'Ready'),
+    gap('project-field:PVTF_b', 'unsupported'), gap('project-field:PVTF_c', 'unknown')]);
+  await openItem(page);
+  await expect(trigger(page, 'State · Card')).toHaveCount(1);
+  await expect(trigger(page, 'State · Project field')).toHaveCount(1);
+  await expect(trigger(page, 'Unnamed field 1, Not supported')).toHaveCount(1);
+  await expect(trigger(page, 'Unnamed field 2, Not received')).toHaveCount(1);
+});
+
+test('two criteria fields of Jira are numbered in the order shown', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'jira-cloud', [{ id: 'customfield_1', coverage: 'unknown' }, seen('customfield_2', 'Hold it.')]);
+  await openItem(page);
+  const first = trigger(page, 'Acceptance criteria 1, Not received');
+  await expect(first).toHaveText('Acceptance criteria 1 Not received');
+  await expect(trigger(page, 'Acceptance criteria 2')).toHaveCount(1);
+  await first.click();
+  await expect(page.locator('.hint-card:popover-open code')).toHaveText('customfield_1');
+});
+
+test('items that the capture cannot name are numbered', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [item('1', 'LAB-1', [seen('title', 'Hold a booking')], ['10998', 'LAB-9', '10999'])]);
+  await openItem(page);
+  const line = page.locator('.capture-item > p.fine').filter({ hasText: 'Depends on' });
+  await expect(line).toHaveText('Depends on Item 1 outside this capture, LAB-9, Item 2 outside this capture');
+  await trigger(page, 'Item 2 outside this capture').click();
+  await expect(line.locator('.hint-card:popover-open code')).toHaveText('10999');
+});
+
+test('a card without a key shows its type, and its identifier in the card of the type', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects', [], 'en', undefined,
+    [item('PVTI_lAHOdraft', undefined, [seen('project-item-type', 'DRAFT_ISSUE'), seen('title', 'Hold a booking'), seen('body', 'Text.')])]);
+  await openItem(page);
+  await expect(page.locator('.capture-item > p.fine')).toHaveText('Draft');
+  await trigger(page, 'Draft').click();
+  await expect(page.locator('.capture-item > p.fine .hint-card code')).toHaveText('PVTI_lAHOdraft');
+});
+
+test('a text of unproven format is marked on its field, and no note repeats a field', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'azure-devops', [seen('body', 'The guest keeps the room.'), gap('format:body', 'unknown'),
+    gap('Microsoft.VSTS.Common.AcceptanceCriteria', 'absent'), gap('state', 'unknown')]);
+  await openItem(page);
+  const marked = trigger(page, 'Description, Format not proven');
+  await expect(marked.locator('svg')).toHaveCount(1);
+  await expect(page.locator('.capture-item blockquote')).toHaveText('The guest keeps the room.');
+  await expect(page.locator('.capture-item .item-note')).toHaveCount(0);
+  await marked.click();
+  await expect(page.locator('.hint-card:popover-open')).toContainText('it is kept as HTML and is not updated');
+});
+
+test('relations that were not read are said once', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'azure-devops', [seen('body', 'Text.'), gap('dependencies', 'unknown')]);
+  await openItem(page);
+  await expect(page.locator('.capture-item .item-note')).toHaveText(['Its dependencies were not read.']);
+});
+
+test('a missing technical field marks the closed section', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects', [seen('project-item-type', 'ISSUE'), gap('project-archived', 'unknown'), seen('body', 'Text.')]);
+  await openItem(page);
+  const summary = page.locator('.capture-technical summary');
+  await expect(page.locator('.capture-technical')).not.toHaveAttribute('open');
+  await expect(summary).toHaveText(/Technical data\s+Not received/);
+  await expect(summary.locator('svg')).toHaveCount(1);
+});
+
+// Every identifier that a capture can hold, in each place where the view could print it.
+const rich: Record<Provider, { items: Item[]; secrets: string[] }> = {
+  'azure-devops': {
+    items: [item('1', '1', [seen('title', 'Hold a booking'), seen('body', 'Text.'), gap('format:body', 'unknown'),
+      gap('Microsoft.VSTS.Common.AcceptanceCriteria', 'unknown'), gap('System.History', 'unsupported'), gap('Custom.Risk', 'forbidden')], ['999'])],
+    secrets: [guid, 'Microsoft.VSTS', 'System.History', 'Custom.Risk', 'format:'],
+  },
+  'jira-cloud': {
+    items: [item('10101', 'LAB-1', [seen('title', 'Hold a booking'), gap('customfield_12345', 'unknown'), seen('customfield_22222', 'Text.')], ['10998', '10999']),
+      item('10102', undefined, [seen('body', 'Text.')], ['10101'])],
+    secrets: ['10101', '10102', '10998', '10999', '10000', 'customfield_'],
+  },
+  'github-projects': {
+    items: [item('PVTI_lAHOfirst', 'lab/booking#1', [seen('project-item-type', 'ISSUE'), seen('content-id', 'I_kwDOfirst'), gap('project-archived', 'unknown'),
+      seen('title', 'Hold a booking'), seen('state', 'OPEN'), project(long, 'State', 'Ready'), gap('project-field:PVTF_unnamed', 'unsupported')],
+    ['PVTI_lAHOoutside', 'PVTI_lAHOother']),
+      item('PVTI_lAHOdraft', undefined, [seen('project-item-type', 'DRAFT_ISSUE'), seen('body', 'Text.')], ['PVTI_lAHOfirst']),
+      { ...item('PVTI_lAHOhidden', undefined, [gap('content-id', 'forbidden'), gap('body', 'forbidden'), gap('title', 'forbidden')]), coverage: 'unknown' }],
+    secrets: ['PVT', 'I_kwDO', 'content-id', 'project-item-type', 'project-archived', 'project-field', 'format:'],
+  },
+};
+for (const provider of Object.keys(rich) as Provider[]) for (const language of ['en', 'es']) {
+  test(`${provider} shows no identifier outside Evidence as text (${language})`, async ({ page, workspace: { url } }) => {
+    const { items, secrets } = rich[provider];
+    // The Jira capture is named by a key, so its scope is readable.
+    await open(page, url, provider, [], language, undefined, items);
+    const narrow = page.viewportSize()!.width <= 760;
+    const clean = async (place: string) => {
+      const text = await page.locator('.capture-workspace').evaluate(root => {
+        const raw = root.querySelector<HTMLElement>('.capture-raw');
+        if (raw) raw.style.display = 'none';
+        const shown = (root as HTMLElement).innerText;
+        if (raw) raw.style.display = '';
+        // What a screen reader is told of a control is visible text too.
+        return [shown, ...[...root.querySelectorAll('[aria-label]')].map(element => element.getAttribute('aria-label'))].join('\n');
+      });
+      for (const secret of [...secrets, 'ab12ab12']) expect(text, `${place}: ${secret}`).not.toContain(secret);
+    };
+    await clean('list');
+    if (narrow) await page.locator('.capture-summary-row').click();
+    await clean('summary');
+    for (let index = 0; index < items.length; index++) {
+      if (narrow) await page.locator('.capture-steps button').first().click();
+      await page.locator('.capture-list [role=option]').nth(index).click();
+      await page.locator('.capture-item details').evaluateAll(all => all.forEach(element => { (element as HTMLDetailsElement).open = true; }));
+      await clean('item ' + index);
+      await noOverflow(page);
+    }
+  });
+}
+
+test('the card data of GitHub is named for people, and the content identifier is in its card', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'github-projects');
+  await openItem(page);
+  await page.locator('.capture-technical summary').click();
+  const technical = page.locator('.capture-technical');
+  expect(await technical.innerText()).not.toMatch(/content-id|project-item-type|I_kwDO/);
+  await trigger(page, 'Content identifier').click();
+  await expect(technical.locator('.hint-card:popover-open')).toContainText('I_kwDOAbc123');
+});
+
+test('a resting mouse opens the card of a field and Evidence as text keeps every identifier', async ({ page, workspace: { url } }, info) => {
+  test.skip(info.project.name.endsWith('-375'), 'a phone has no mouse');
+  await open(page, url, 'azure-devops');
+  await openItem(page);
+  const button = trigger(page, 'Description');
+  await button.focus();
+  await page.waitForTimeout(300);
+  await expect(page.locator('.hint-card:popover-open')).toHaveCount(0);
+  await button.hover();
+  await expect(page.locator('.hint-card:popover-open')).toContainText('body');
+  await page.mouse.move(2, 2);
+  await expect(page.locator('.hint-card:popover-open')).toHaveCount(0);
+  await page.locator('.capture-raw summary').click();
+  await expect(page.locator('.capture-raw pre')).toContainText('"body"');
+  await expect(page.locator('.capture-raw pre')).toContainText('999');
+});
+
+test.describe('by touch', () => {
+  test.use({ hasTouch: true });
+  test('a field label opens and closes its card with a tap', async ({ page, workspace: { url } }) => {
+    await open(page, url, 'jira-cloud');
+    await openItem(page);
+    const button = trigger(page, 'Acceptance criteria, Not received');
+    await button.tap();
+    await expect(page.locator('.hint-card:popover-open')).toContainText('customfield_12345');
+    await button.tap();
+    await expect(page.locator('.hint-card:popover-open')).toHaveCount(0);
+  });
+});
+
+test('the help beside Fields explains the new view', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'azure-devops');
+  await openItem(page);
+  await page.getByRole('button', { name: 'More information: How to read the fields' }).click();
+  await expect(page.locator('.hint-card:popover-open')).toContainText('A field with no mark was read.');
+});
+
+test('the marks and the cards are written in Spanish too', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'azure-devops', undefined, 'es');
+  await page.locator('.capture-list [role=option]').first().click();
+  await expect(page.locator('.capture-item').getByText('Leído', { exact: true })).toHaveCount(0);
+  await trigger(page, 'Criterios de aceptación, No recibido').click();
+  const card = page.locator('.hint-card:popover-open');
+  await expect(card).toContainText('Campo de Azure DevOps');
+  await expect(card).toContainText('El proveedor no envió este valor.');
+  await expect(page.locator('.capture-item .item-note')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(trigger(page, 'Campo sin nombre 3, Vacío')).toBeVisible();
+  await noOverflow(page);
+});

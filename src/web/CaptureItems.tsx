@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type 
 import { t, type MessageKey } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 import {
-  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemReading, observed, projectField, searchItems, type CaptureSummary, type Filter, type Item, type Match,
+  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemKey, itemReading, observed, projectField, searchItems, type CaptureSummary, type Field, type Filter, type Item, type Match,
 } from './capture-model.js';
 
 const filterNames: Record<Filter, MessageKey> = {
@@ -24,15 +24,25 @@ export function itemType(language: Language, item: Item): string | undefined {
   return Object.hasOwn(types, type) ? t(language, types[type]) : type;
 }
 export function itemTitle(language: Language, item: Item): string {
-  return observed(item, 'title') ?? (itemReading(item) === 'hidden' ? t(language, 'lifecycle.reading.hiddenCard') : item.key ?? item.id);
+  return observed(item, 'title') ?? (itemReading(item) === 'hidden' ? t(language, 'lifecycle.reading.hiddenCard')
+    : item.key ? itemKey(item)! : t(language, 'lifecycle.reading.untitled'));
+}
+
+const knownFields: Record<string, MessageKey> = {
+  title: 'lifecycle.reading.fieldTitle', body: 'lifecycle.connection.fieldBody', state: 'lifecycle.connection.fieldState',
+  'content-id': 'lifecycle.reading.fieldContentId', 'project-item-type': 'lifecycle.reading.fieldCardType',
+  'project-archived': 'lifecycle.reading.fieldArchived', 'parent-project-item': 'lifecycle.reading.fieldParent',
+};
+/** What a person calls a field. An identifier is never its name. */
+export function fieldName(language: Language, field: Field) {
+  const known = Object.hasOwn(knownFields, field.id) ? knownFields[field.id] : isCriteria(field.id) ? 'lifecycle.connection.fieldCriteria' : undefined;
+  return known ? t(language, known) : projectField(field)?.name ?? t(language, 'lifecycle.reading.unnamedField');
 }
 
 function foundIn(language: Language, { item, found }: Match) {
   if (!found) return undefined;
   const field = item.fields.find(entry => entry.id === found)!;
-  const name = found === 'body' ? t(language, 'lifecycle.connection.fieldBody') : isCriteria(found) ? t(language, 'lifecycle.connection.fieldCriteria')
-    : projectField(field)?.name ?? found;
-  return t(language, 'lifecycle.reading.foundIn', { field: name });
+  return t(language, 'lifecycle.reading.foundIn', { field: fieldName(language, field) });
 }
 
 export interface CaptureView { query: string; filter?: Filter }
