@@ -122,7 +122,7 @@ export async function runCheck(check: Check, usage: string) {
   const arms = { baseline: await archiveEngine(revisions.baseline, join(temp, 'b')), candidate: await archiveEngine(revisions.candidate, join(temp, 'c')) };
   const results: ScopeResult[] = [];
   const invalid = { baseline: 0, candidate: 0 };
-  const overLimit: string[] = [];
+  const overLimit: string[] = [], oversized: string[] = [];
   const compare = async (scope: string, selections: { baseline: Selection; candidate: Selection }, files?: Map<string, string>) => {
     if ([selections.baseline, selections.candidate].some(s => s.artifacts.length > LIMIT || s.artifacts.some(a => a.content.length > 1_000_000))) { overLimit.push(scope); return; }
     const [before, after] = [await arms.baseline.analyze(selections.baseline), await arms.candidate.analyze(selections.candidate)];
@@ -157,8 +157,10 @@ export async function runCheck(check: Check, usage: string) {
     for (const root of rootSchema.parse(JSON.parse(await readFile(values.roots, 'utf8')))) {
       if (root.restricted) throw new Error('Restricted roots are not supported: the detail names paths.');
       let snap: ReturnType<typeof snapshot>;
-      try { snap = snapshot(root); } catch (error) { roots.unreadable.push({ id: root.id, error: error instanceof Error ? error.message.split('\n')[0] : String(error) }); continue; }
+      const dropped: string[] = [];
+      try { snap = snapshot(root, dropped); } catch (error) { roots.unreadable.push({ id: root.id, error: error instanceof Error ? error.message.split('\n')[0] : String(error) }); continue; }
       roots.read++;
+      oversized.push(...dropped.map(path => `${root.id}#${path}`));
       const discovered = (engine: Engine) => ({ name: root.id, artifacts: [...snap.files.keys()].filter(p => engine.isSpecCandidate(p, true) && !excludedPath(p)).map(p => engine.classifyArtifact(p, snap.files.get(p)!)) });
       const sets = both(discovered);
       for (const feature of arms.baseline.listFeatures(sets.baseline.artifacts)) {
@@ -172,6 +174,8 @@ export async function runCheck(check: Check, usage: string) {
   const { results: _r, ...printed } = report;
   console.log(JSON.stringify(printed, null, 2));
   process.exitCode = !results.length || report.violations.length || roots.unreadable.length ? 1 : 0;
+  // H367 (#367): its gate 4 also reads the unreadable roots, the scopes over the limit and the files over 1 MB; the printed report does not change.
+  return { ...report, oversized };
 }
 
 /** Whether the file is the process entry point, compared as real paths. */

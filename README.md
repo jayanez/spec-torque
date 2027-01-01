@@ -24,7 +24,7 @@
 
 <p align="center">
   <a href="https://github.com/jayanez/spec-torque/actions/workflows/check.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/jayanez/spec-torque/check.yml?branch=develop&amp;label=checks&amp;labelColor=173f4f&amp;logo=githubactions&amp;logoColor=white" alt="Repository checks on develop"></a>
-  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.40-196d83?labelColor=173f4f&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIzIj48cGF0aCBkPSJNMjMgOEExMSAxMSAwIDEgMCAyNCAxOCIvPjxwYXRoIGQ9Ik0xNCAzdjEwbDcgNCIvPjwvc3ZnPg%3D%3D" alt="Engine version 0.1.40"></a>
+  <a href="#how-the-engine-works"><img src="https://img.shields.io/badge/engine-0.1.41-196d83?labelColor=173f4f&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIzIj48cGF0aCBkPSJNMjMgOEExMSAxMSAwIDEgMCAyNCAxOCIvPjxwYXRoIGQ9Ik0xNCAzdjEwbDcgNCIvPjwvc3ZnPg%3D%3D" alt="Engine version 0.1.41"></a>
   <a href="docs/rubric.md"><img src="https://img.shields.io/badge/rubric-epic--heuristic--2-196d83?labelColor=173f4f&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIzIj48cGF0aCBkPSJNMjMgOEExMSAxMSAwIDEgMCAyNCAxOCIvPjxwYXRoIGQ9Ik0xNCAzdjEwbDcgNCIvPjwvc3ZnPg%3D%3D" alt="Rubric epic-heuristic-2"></a>
   <a href=".nvmrc"><img src="https://img.shields.io/badge/Node.js-%E2%89%A522.20-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=nodedotjs" alt="Node.js 22.20 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-196d83?labelColor=173f4f&amp;logoColor=white&amp;logo=apache" alt="Apache-2.0 license"></a>
@@ -113,6 +113,7 @@ This section describes the 0.7.0 candidate, which is in development and not publ
 - **Status and roadmap of a capture.** `lifecycle-snapshot --view status` or `--view roadmap` shows declared state, progress, proven and unknown blockers and the next step. In an Azure capture, progress is unknown for now.
 - **Move a source profile.** `lifecycle-rebind` proposes a profile for another provider, project, domain or scope without writing it. Another provider, project or Jira site removes the file bindings and the chosen features.
 - **Provider limits are respected.** Reads wait as long as the provider asks with `Retry-After`, within a limit. Writes are never repeated.
+- **Kiro acceptance criteria count.** C1.3 and C2.3 read numbered acceptance criteria and their `_Requirements: …_` citations, so in Kiro specs both can rise or fall. Expect more `partial` than `supported` where they read `missing` before: one task without a citation, or one criterion that is uncited or unread, is enough.
 
 ## See the difference
 

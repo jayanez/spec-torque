@@ -596,7 +596,7 @@ test('15. equal duplicates, a missing identifier and 30 against 60 give the find
 });
 
 test('16. the engine and the local result are unchanged', async () => {
-  assert.equal(ENGINE_VERSION, '0.1.40');
+  assert.equal(ENGINE_VERSION, '0.1.41');
   const files = await local([['spec', 'spec', `${description}\n\n${criteria}`], ['plan', 'plan', planText], ['tasks', 'tasks', tasksText]]);
   assert.equal(files.summary.score, 11.5);
 });

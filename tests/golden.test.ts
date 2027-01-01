@@ -18,9 +18,10 @@ import en from '../src/locales/en.json' with { type: 'json' };
 // #217 (H217c, I1.1 supportable) moved it to 22.4: 217c.json (scripts/capture-golden-217c.ts) pins what that changed.
 // #217 (H217d, C1.1 supportable) moved it to 22.8: 217d.json (scripts/capture-golden-217d.ts) pins what that changed.
 // #217 (H217e, C2.1 supportable) moved it to 23.1: 217e.json (scripts/capture-golden-217e.ts) pins what that changed.
+// #367 (H367, Kiro criteria) adds four sets: 367.json (scripts/capture-golden-367.ts) pins them.
 const golden98b = readGolden('98b'), golden165 = readGolden('165'), golden191 = readGolden('191');
 const golden: Record<string, unknown> = { ...golden98b, ...golden165, ...golden191 };
-for (const file of ['188', '172', '217a', '217b', '217c', '217d', '217e', '366', '366a', '429']) for (const [key, outputs] of Object.entries(readGolden(file))) golden[key] = { ...golden[key] as object, ...outputs as object };
+for (const file of ['188', '172', '217a', '217b', '217c', '217d', '217e', '366', '366a', '429', '367']) for (const [key, outputs] of Object.entries(readGolden(file))) golden[key] = { ...golden[key] as object, ...outputs as object };
 
 test('every golden output is reproduced byte for byte', async () => {
   const now = await normalizedCapture();

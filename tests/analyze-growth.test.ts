@@ -16,9 +16,9 @@ const fill = (unit: string, length: number) => unit.repeat(Math.ceil(length / un
 const line = (unit: string) => (length: number) => `# Spec\n\n- ${fill(unit, length)}\n`;
 
 /** Fastest of five warm runs of `analyze` on each size (a specification, or the tasks of `spec`), alternating the sizes: the test files run in parallel, so a slow run says little about growth. */
-async function fastestPair(small: string, large: string, spec?: string): Promise<[number, number, string?]> {
-  const sets = [small, large].map(text => ({ name: 'growth', artifacts: spec === undefined ? [classifyArtifact('specs/001-growth/spec.md', text)]
-    : [classifyArtifact('specs/001-growth/spec.md', spec), classifyArtifact('specs/001-growth/tasks.md', text)] }));
+async function fastestPair(small: string, large: string, spec?: string, folder = 'specs/001-growth/', specName = 'spec.md'): Promise<[number, number, string?]> {
+  const sets = [small, large].map(text => ({ name: 'growth', artifacts: spec === undefined ? [classifyArtifact(folder + specName, text)]
+    : [classifyArtifact(folder + specName, spec), classifyArtifact(folder + 'tasks.md', text)] }));
   const best = [Infinity, Infinity];
   // The small input runs alone first: if even that run is over the small threshold, the large input is not run in this attempt (a lost cubic evaluator takes about 40 s on it).
   const probeStart = performance.now();
@@ -45,10 +45,10 @@ async function fastestPair(small: string, large: string, spec?: string): Promise
 }
 
 /** The failure of one shape, or undefined when it grows about linearly. */
-async function growthFailure(name: string, make: (length: number) => string, floored: string[], spec?: string): Promise<string | undefined> {
+async function growthFailure(name: string, make: (length: number) => string, floored: string[], spec?: string, folder?: string, specName?: string): Promise<string | undefined> {
   const small = make(SMALL), large = make(LARGE), attempts: string[] = [];
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    const [fast, slow, aborted] = await fastestPair(small, large, spec);
+    const [fast, slow, aborted] = await fastestPair(small, large, spec, folder, specName);
     if (aborted) {
       attempts.push(aborted);
       if (aborted.endsWith('[far over]')) break;
@@ -66,10 +66,10 @@ async function growthFailure(name: string, make: (length: number) => string, flo
 }
 
 /** Measures every shape and fails once with all the failures, so that one run shows which shapes grow. */
-async function assertLinear(t: TestContext, shapes: Record<string, (length: number) => string>, spec?: string) {
+async function assertLinear(t: TestContext, shapes: Record<string, (length: number) => string>, spec?: string, folder?: string, specName?: string) {
   const failures: string[] = [], floored: string[] = [];
   for (const [name, make] of Object.entries(shapes)) {
-    const failure = await growthFailure(name, make, floored, spec);
+    const failure = await growthFailure(name, make, floored, spec, folder, specName);
     if (failure) failures.push(failure);
   }
   if (floored.length) t.diagnostic(`under the ${FLOOR_MS} ms floor at ${LARGE / 1024} KB, so the ratio was not judged: ${floored.join(', ')}`);
@@ -124,4 +124,28 @@ test('analyze grows linearly on generated documents of other shapes', { timeout:
     };
   }
   await assertLinear(t, random);
+});
+
+// H367 (#367): the Kiro criteria, annotations and their tasks.
+test('analyze grows linearly on Kiro criteria, annotations and deep nesting', { timeout: 120_000 }, async t => {
+  const lines = (unit: string, head = '') => (length: number) => head + fill(unit, length);
+  const numbered = (head: string, item: (i: number) => string) => (length: number) => head + Array.from({ length: length / 16 }, (_, i) => item(i + 1)).join('\n');
+  const requirement = '# R\n\n## Requirement 1\n\n### Acceptance Criteria\n\n';
+  await assertLinear(t, {
+    criteria: numbered(requirement, i => `${i}. WHEN x ${i}`), repeatedCriteria: lines('1. WHEN x\n', requirement), drifted: lines('  2. x\n- y\n', requirement),
+    requirements: numbered('# R\n', i => `## Requirement ${i}`), criteriaHeadings: lines('## Acceptance Criteria\n- x\n', '# R\n'),
+    nestedHeadings: lines('## Acceptance Criteria\n### Requirement 1\n#### Acceptance Criteria\n##### Notes\n- x\n', '# R\n'),
+    deepItems: numbered(requirement, i => `${' '.repeat(i % 64)}1. x`), longHeading: length => '# R\n\n## Requirement' + ' '.repeat(length) + 'x\n',
+    longNumber: length => '# R\n\n## Requirement ' + '1'.repeat(length) + 'x\n', closingMarks: length => '# R\n\n## ' + '#'.repeat(length) + 'x\n',
+  }, undefined, '.kiro/specs/growth/', 'requirements.md');
+  const spec = requirement + Array.from({ length: 200 }, (_, i) => `${i + 1}. WHEN x`).join('\n') + '\n';
+  const note = (parts: (length: number) => string) => (length: number) => `- [ ] 1. x\n  - _Requirements: ${parts(length)}_\n`;
+  await assertLinear(t, {
+    annotations: lines('  - _Requirements: 1.1, 1.999_\n', '- [ ] 1. x\n'), looseAnnotations: lines('- _Requirements: 1.1_\n'),
+    deepTasks: numbered('', i => `${' '.repeat(i % 200)}- [ ] x\n${' '.repeat(i % 200 + 2)}- _Requirements: 1.1_`), deepening: numbered('', i => `${' '.repeat(Math.min(i, 400))}- x`),
+    manyParts: note(length => fill('1.1, ', length)), ranges: note(length => fill('1.1-1.200, ', length)), longPart: note(length => fill('a ', length)),
+    idParts: note(length => fill('FR-1, ', length)), idsInOnePart: note(length => fill('FR-1 ', length)), shapeToken: note(length => 'A' + fill('-1', length) + 'x'),
+    rangeSpaces: note(length => '1.1' + ' '.repeat(length) + 'x'), rangeDigits: note(length => '1.' + '1'.repeat(length)), idRanges: note(length => fill('FR-1..FR-9 ', length)),
+    qualified: note(length => fill('SPEC-2 FR-7, OTHER-FR-8 ', length)), leadingSpaces: length => ' '.repeat(length) + 'x\n', underscores: note(length => fill('_', length)),
+  }, spec, '.kiro/specs/growth/', 'requirements.md');
 });
