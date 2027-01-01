@@ -12,8 +12,8 @@ import { contentHash } from '../src/core/artifacts.js';
 import type { SourceProfileV1 } from '../src/core/lifecycle-profile.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 import type { Artifact, Assessment } from '../src/core/types.js';
+import { adfBlock, escapeHtml, htmlBlock, para, text, written, type Format } from './lifecycle-written.js';
 
-type Format = Exclude<SourceEvidenceV1['format'], 'text'>;
 type Kind = LifecycleItemV1['kind'];
 type Field = LifecycleItemV1['fields'][number];
 type Unread = NonNullable<SourceSnapshotV1['unread']>[number];
@@ -39,32 +39,6 @@ const capture = (items: LifecycleItemV1[], unread: Unread[] = []): SourceSnapsho
   revision: { kind: 'provider', value: 'c1' }, scope: 'all', coverage: 'partial', items, unread, milestones: { coverage: 'unknown', entries: [] },
 });
 
-/** The blocks of a Markdown text with headings, lists, task lists and one-line paragraphs, in another format. */
-const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-const htmlBlock = (block: string): string => {
-  const heading = /^(#+) (.*)$/.exec(block);
-  if (heading) return `<h${heading[1].length}>${escapeHtml(heading[2])}</h${heading[1].length}>`;
-  if (!block.startsWith('- ')) return `<p>${escapeHtml(block)}</p>`;
-  return '<ul>' + block.split('\n').map(line => line.startsWith('- [ ] ')
-    ? `<li><input type="checkbox"> ${escapeHtml(line.slice(6))}</li>` : `<li>${escapeHtml(line.slice(2))}</li>`).join('') + '</ul>';
-};
-const text = (value: string) => ({ type: 'text', text: value });
-const para = (value: string) => ({ type: 'paragraph', content: [text(value)] });
-const adfBlock = (block: string): object => {
-  const heading = /^(#+) (.*)$/.exec(block);
-  if (heading) return { type: 'heading', attrs: { level: heading[1].length }, content: [text(heading[2])] };
-  if (!block.startsWith('- ')) return para(block);
-  const lines = block.split('\n');
-  return block.startsWith('- [ ] ')
-    ? { type: 'taskList', content: lines.map(line => ({ type: 'taskItem', attrs: { state: 'TODO' }, content: [text(line.slice(6))] })) }
-    : { type: 'bulletList', content: lines.map(line => ({ type: 'listItem', content: [para(line.slice(2))] })) };
-};
-/** The blocks of `hidden` are written so that the reader leaves them out and says that the field is partial. */
-function written(format: Format, blocks: readonly string[], hidden: ReadonlySet<number> = new Set()): string {
-  if (format === 'markdown') return blocks.join('\n\n');
-  if (format === 'html') return blocks.map((b, i) => hidden.has(i) ? `<div hidden>${htmlBlock(b)}</div>` : htmlBlock(b)).join('\n');
-  return JSON.stringify({ type: 'doc', version: 1, content: blocks.map((b, i) => hidden.has(i) ? { type: 'extension', content: [adfBlock(b)] } : adfBlock(b)) });
-}
 const field = (id: string, format: Format, markdown: string, revision?: string) =>
   value(id, format, written(format, markdown.split('\n\n')), revision);
 
