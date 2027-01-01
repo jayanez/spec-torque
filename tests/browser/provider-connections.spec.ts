@@ -956,10 +956,11 @@ test('an unproven format beside another gap is counted, and the summary does not
   await showSummary(page);
   const gaps = page.locator('.reading-summary .reading-gaps li');
   await expect(gaps.filter({ hasText: 'Unproven text format in 2 items' })).toHaveCount(1);
-  await expect(gaps.filter({ hasText: 'Additional data of 1 item' })).toHaveCount(1);
+  // The other gap is a relation, which its item names: it is not counted again as additional data.
+  await expect(gaps.filter({ hasText: 'Additional data' })).toHaveCount(0);
   await showList(page);
   await captureCard(page).locator('.hint-trigger').click();
-  await expect(page.getByText('Other provider data is missing, and the read does not record which.')).toBeVisible();
+  await expect(page.getByText('Some relations were not read in full')).toBeVisible();
 });
 
 const descriptionWords = {

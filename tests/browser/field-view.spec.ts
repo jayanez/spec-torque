@@ -352,10 +352,11 @@ const contentHelp = async (page: Page) => {
 test('items that miss only relations have no note on additional data', async ({ page, workspace: { url } }) => {
   const partial = { coverage: 'partial' as const, links: { coverage: 'partial' as const, entries: [] } };
   await open(page, url, 'jira-cloud', [], 'en', undefined, [one(partial, undefined, '1'), one(partial, undefined, '2')]);
-  await summary(page);
-  await expect(missing(page)).toHaveText([/^Other links read in part in all items/]);
+  // The help is on the source card, which a narrow window shows with the list.
   await expect(await contentHelp(page)).toContainText('Some relations were not read in full');
   await page.keyboard.press('Escape');
+  await summary(page);
+  await expect(missing(page)).toHaveText([/^Other links read in part in all items/]);
   await back(page);
   await page.locator('.capture-list [role=option]').first().click();
   await expect(notes(page)).toHaveCount(0);

@@ -397,7 +397,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   const [statusName, statusWhy] = statuses[summary.status];
   // "Other provider data is missing" is not true when the only gaps are the proof of a format, or relations that are named.
   const why = summary.status !== 'content' || summary.extra ? statusWhy
-    : summary.format && !items.some(entry => itemReading(entry) === 'relations') ? 'lifecycle.reading.why.contentFormat' : 'lifecycle.reading.why.contentRelations';
+    : summary.format && !items.some(entry => relationGaps(entry).length) ? 'lifecycle.reading.why.contentFormat' : 'lifecycle.reading.why.contentRelations';
   const amount = summary.total === undefined ? t(language, 'ui.source.items', { count: summary.count })
     : t(language, 'lifecycle.reading.shown', { shown: summary.count, count: summary.total });
   const Title = narrow ? 'h1' : 'h2';
