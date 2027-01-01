@@ -1,5 +1,6 @@
 // Azure DevOps: reading, discovery and field updates. Requests go through the transport that the caller built.
 import { z } from 'zod';
+import { t } from '../core/i18n.js';
 import { itemKind, mappedKind, offeredTypes, type TypeRule } from '../core/lifecycle-kinds.js';
 import { typesFor } from '../core/lifecycle-profile.js';
 import { DEPENDENCIES_FIELD, formatFieldId, type LifecycleItemV1 } from '../core/lifecycle.js';
@@ -135,8 +136,14 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
   /** Without the levels no type can be told from another, so a read that needs them and does not get them stops. */
   const levelOf = async (type: string) => {
     if (!known.levels) {
-      const answer = azureLevels.safeParse(await get(org + '/' + project.data.id + '/_apis/work/processconfiguration?api-version=7.1'));
-      if (!answer.success) throw new Error('Could not read the backlog levels of the Azure process.');
+      let status: string | undefined;
+      const answer = azureLevels.safeParse(await get(org + '/' + project.data.id + '/_apis/work/processconfiguration?api-version=7.1').catch(error => {
+        if (error instanceof LifecycleWaitError) throw error;
+        status = /HTTP \d{3}/.exec((error as Error).message)?.[0];
+      }));
+      if (!answer.success) {
+        throw new Error(t(request.language, 'lifecycle.azureLevels', { answer: status ?? t(request.language, 'lifecycle.azureLevelsNoAnswer') }));
+      }
       const { taskBacklog, requirementBacklog, portfolioBacklogs, bugWorkItems } = answer.data;
       const levels: NonNullable<AzureProcess['levels']> = new Map();
       for (const [level, backlogs] of [['task', [taskBacklog]], ['requirement', [requirementBacklog]], ['portfolio', portfolioBacklogs ?? []],

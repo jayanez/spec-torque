@@ -49,7 +49,7 @@ async function main() {
   if (values.issues && !isPlanningView(command)) throw Error('--issues is only available for planning reports.');
   if (command !== 'lifecycle-snapshot' && command !== 'lifecycle-reconcile' && command !== 'lifecycle-rebind' &&
       (values.item !== undefined || (values.profile !== undefined && command !== 'lifecycle-read') || values['base-snapshot'] !== undefined || values['review-fields'] || values.view !== undefined))
-    throw Error('--item, --profile, --base-snapshot, --review-fields and --view require lifecycle-snapshot.');
+    throw Error('--item, --review-fields and --view require lifecycle-snapshot; --base-snapshot requires lifecycle-snapshot or lifecycle-reconcile; --profile requires lifecycle-read, lifecycle-snapshot, lifecycle-reconcile or lifecycle-rebind.');
   const reconciliationOptions = ['recover', 'select-operation', 'plan-for', 'first-binding', 'retire-item', 'retire-field'];
   if (command !== 'lifecycle-reconcile' && Object.keys(values).some(option => reconciliationOptions.includes(option))) {
     throw new Error('Reconciliation options require lifecycle-reconcile.');

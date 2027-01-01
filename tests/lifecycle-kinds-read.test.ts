@@ -123,9 +123,15 @@ test('a failed question about the states leaves them unknown, and the capture wh
 
 test('levels that were not read stop the capture, because no type could be told', async () => {
   for (const process of [() => new Response(null, { status: 404 }), {}, { taskBacklog: { workItemTypes: 'odd' } }]) {
-    await assert.rejects(readAzure([row(4, 'User Story')], { process }), /backlog levels/);
+    await assert.rejects(readAzure([row(4, 'User Story')], { process }), /backlog levels.*maps the types.*`types`.*--profile/);
   }
-  await assert.rejects(readAzure([row(4, 'User Story')], { process: () => new Response('private', { status: 403 }) }), /HTTP 403/);
+  for (const status of [401, 403, 500]) await assert.rejects(readAzure([row(4, 'User Story')], { process: () => new Response('private', { status }) }),
+    (error: Error) => /backlog levels/.test(error.message) && error.message.includes('HTTP ' + status) && !error.message.includes('private'));
+  const lab = azureLab([row(4, 'User Story')], { process: () => new Response(null, { status: 500 }) });
+  await assert.rejects(readLifecycleProvider({ ...lab.request, language: 'es', ids: ['4'] }, lab.env, lab.fetcher), /niveles de backlog.*HTTP 500.*asigne los tipos/);
+  // A wait keeps its own message.
+  await assert.rejects(readAzure([row(4, 'User Story')],
+    { process: () => new Response(null, { status: 429, headers: { 'retry-after': '3600' } }) }), LifecycleWaitError);
   // A profile that maps every type that was found needs no level.
   const { capture, asked } = await readAzure([row(4, 'User Story')], { process: {},
     profile: profileOf('azure-devops', [{ type: { name: 'User Story' }, kind: 'requirement' }]) });
@@ -250,6 +256,20 @@ test('a GitHub type that was not received is unread, never "no type"', async () 
   assert.deepEqual([kinds(mapped.capture), mapped.capture.coverage], [{ 'card-1': 'requirement', 'card-2': 'requirement' }, 'complete']);
 });
 
+test('the text of a capture says which type was not sent and how to read a type', async () => {
+  const text = (capture: SourceSnapshotV1, language: 'en' | 'es') => snapshotText(inspectSourceSnapshot(capture), language);
+  const errors = [{ type: 'FORBIDDEN', path: ['user', 'projectV2', 'items', 'nodes', 0, 'content', 'issueType'] }];
+  const { capture } = await readGitHub([card(1, null), card(2, type('Riesgo'))], { errors });
+  assert.match(text(capture, 'en'), /type not sent by the provider \(recorded as "REDACTED"\) · "card-1"/);
+  assert.match(text(capture, 'en'), /type "Riesgo" · "card-2"\nTo read a type, map its name in `types` of a source profile/);
+  assert.match(text(capture, 'es'), /tipo no enviado por el proveedor \(registrado como "REDACTED"\) · "card-1"/);
+  assert.match(text(capture, 'es'), /Para leer un tipo, asigna su nombre en `types` de un perfil de fuente/);
+  // A type without any name cannot be mapped, and other reasons need no mapping.
+  const nameless = (await readAzure([row(5, undefined), row(6, 'Task', { 'System.AreaPath': 'Lab\\Other' })])).capture;
+  assert.match(text(nameless, 'en'), /type not mapped · 1 item · type not sent by the provider · "5"/);
+  assert.doesNotMatch(text(nameless, 'en'), /To read a type/);
+});
+
 test('pull requests and archived or undisclosed cards keep their kind, whatever their type or the profile says', async () => {
   const nodes = [card(1, type('Feature'), {}, { isArchived: true }), card(2, type('Riesgo'), {}, { isArchived: true }),
     card(3, null, {}, { type: 'PULL_REQUEST', content: { __typename: 'PullRequest', id: 'PR_3', title: 'PR' } }), card(4, null, {}, { content: null }),
@@ -282,7 +302,7 @@ test('a profile that bound a typed Issue keeps its plan and its retirement with 
 });
 
 test('the types of a profile are used only for the project they were written for', async () => {
-  const mismatch = { code: 'profile-scope-mismatch' };
+  const mismatch = { code: 'profile-source-mismatch' };
   await assert.rejects(readAzure([row(4, 'Riesgo')], { profile: profileOf('azure-devops', [], { projectId: actor }) }), mismatch);
   await assert.rejects(readAzure([row(4, 'Riesgo')], { profile: profileOf('jira-cloud', []) }), mismatch);
   await assert.rejects(readJira([undefined], { profile: profileOf('jira-cloud', [], { origin: 'https://other.atlassian.net' }) }), mismatch);
@@ -318,11 +338,14 @@ test('lifecycle-read --profile maps a type and writes nothing', t => {
     assert.deepEqual(parseSourceSnapshot(mapped.stdout).items.map(entry => entry.kind), ['requirement']);
   }
   // The profile is now the one of GitHub.
-  for (const [language, message] of [['en', /share provider, origin, project/], ['es', /compartir proveedor, origen, proyecto/]] as const) {
+  for (const [language, message] of [['en', /profile is for another provider, origin or project/], ['es', /perfil es de otro proveedor, origen o proyecto/]] as const) {
     const other = run([...azure, '--profile', path, '--language', language]);
     assert.deepEqual([other.status, other.stdout], [1, '']);
     assert.match(other.stderr, message);
+    assert.doesNotMatch(other.stderr, /scope|ámbito/);
   }
+  const elsewhere = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'analyze', '--profile', path], { encoding: 'utf8', timeout: 30_000 });
+  assert.match(elsewhere.stderr, /--profile requires lifecycle-read, lifecycle-snapshot, lifecycle-reconcile or lifecycle-rebind/);
   const missing = run([...azure, '--profile', join(folder, 'none.json')]);
   assert.deepEqual([missing.status, missing.stdout], [1, '']);
   assert.deepEqual(readdirSync(folder), ['profile.json']);

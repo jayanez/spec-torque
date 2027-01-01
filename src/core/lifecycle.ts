@@ -347,7 +347,10 @@ function unreadText({ reason, type, count, itemIds }: NonNullable<SourceSnapshot
     : itemIds.length ? t(language, 'lifecycle.notRead.atLeast', { count: itemIds.length })
       : t(language, 'lifecycle.notRead.unknownCount');
   const parts = [t(language, 'lifecycle.notRead.line', { reason: t(language, unreadReasonKeys[reason]), amount })];
-  if (type) parts.push(t(language, 'lifecycle.notRead.type', { type: snapshotJson(type.name) }));
+  // The name of a type that was not sent, which is also the name that a profile maps.
+  if (type?.name === 'REDACTED') parts.push(t(language, 'lifecycle.notRead.typeNotSentAs', { type: snapshotJson(type.name) }));
+  else if (type) parts.push(t(language, 'lifecycle.notRead.type', { type: snapshotJson(type.name) }));
+  else if (reason === 'type-not-mapped') parts.push(t(language, 'lifecycle.notRead.typeNotSent'));
   if (itemIds.length) parts.push(itemIds.map(id => snapshotJson(id)).join(', '));
   return parts.join(' · ');
 }
@@ -365,6 +368,7 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
   ];
   if (view.origin === 'synthetic') lines.push(t(language, 'lifecycle.synthetic'));
   for (const entry of view.unread ?? []) lines.push(unreadText(entry, language));
+  if (view.unread?.some(entry => entry.reason === 'type-not-mapped' && entry.type)) lines.push(t(language, 'lifecycle.notRead.mapType'));
   for (const entry of view.items) {
     // An item is masculine in Spanish, as in the bindings; the scope coverage keeps its own word.
     lines.push(`- ${snapshotJson(entry.id)} ${t(language, entry.coverage === 'unknown' ? 'lifecycle.binding-unknown' : coverageKeys[entry.coverage])}`);
