@@ -227,18 +227,18 @@ test('Jira asks for a whole issue or none, so a field that fails is never read a
 test('Jira gives no type to an unread issue whose type it did not send', async () => {
   const capture = await readJira(['1', '2', '3'], { 1: jiraIssue('1'), 2: jiraIssue('2', { issuetype: undefined }),
     3: jiraIssue('3', { issuetype: { name: 'Story' } }) });
-  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', count: 2, itemIds: ['2', '3'] }]);
+  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', count: 2, itemIds: ['2', '3'], keys: [{ id: '2', key: 'LAB-2' }, { id: '3', key: 'LAB-3' }] }]);
 });
 
-test('Jira names what it was asked for and did not capture, by the identifier that was requested', async () => {
+test('Jira names what it was asked for and did not capture, by its ID, and by what was requested when nothing was received', async () => {
   const capture = await readJira(['LAB-1', 'LAB-2', 'LAB-3', 'LAB-4'], {
     'LAB-1': jiraIssue('1'),
     'LAB-2': jiraIssue('2', {}, { id: '10000', name: 'Improvement', subtask: false }),
     'LAB-3': jiraIssue('3', { project: { id: '11' } }),
   });
   assert.deepEqual(capture.unread, [
-    { reason: 'type-not-mapped', type: { name: 'Improvement', id: '10000' }, count: 1, itemIds: ['LAB-2'], parents: [{ coverage: 'absent', itemIds: ['LAB-2'] }] },
-    { reason: 'outside-scope', count: 1, itemIds: ['LAB-3'], parents: [{ coverage: 'absent', itemIds: ['LAB-3'] }] },
+    { reason: 'type-not-mapped', type: { name: 'Improvement', id: '10000' }, count: 1, itemIds: ['2'], parents: [{ coverage: 'absent', itemIds: ['2'] }], keys: [{ id: '2', key: 'LAB-2' }] },
+    { reason: 'outside-scope', count: 1, itemIds: ['3'], parents: [{ coverage: 'absent', itemIds: ['3'] }], keys: [{ id: '3', key: 'LAB-3' }] },
     { reason: 'not-received', count: 1, itemIds: ['LAB-4'] },
   ]);
 });

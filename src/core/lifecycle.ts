@@ -111,11 +111,12 @@ const captureMilestones = z.strictObject({
   entries: z.array(milestone).max(LIFECYCLE_ITEM_LIMIT),
 }).refine(value => value.coverage === 'observed' || value.coverage === 'partial' || !value.entries.length);
 const placeIds = uniqueIds.min(1);
-/** What a read left out, and why. It names only items that are not in `items`, each once, by the identifier that was
- *  requested: a redacted card stays among the items with what was forbidden. `count` can exceed the identifiers, as
+/** What a read left out, and why. It names only items that are not in `items`, each once, by the identifier that it
+ *  would have there, or by the one that was requested when no other was received: a redacted card stays among the items with what was forbidden. `count` can exceed the identifiers, as
  *  some items are only counted; without it there are at least the listed items and the total is unknown.
  *  `parents`: where the listed items go, for those whose parent the provider sent. "absent" is no parent. One that is
- *  not there has an unknown parent, as every item of a file without `parents`. */
+ *  not there has an unknown parent, as every item of a file without `parents`. `keys`: what people call the items whose
+ *  identifier says nothing to them. */
 const unreadEntry = z.strictObject({
   reason: z.enum(['type-not-mapped', 'outside-scope', 'not-received', 'forbidden', 'limit']),
   type: itemTypeSchema.optional(),
@@ -125,10 +126,14 @@ const unreadEntry = z.strictObject({
     z.strictObject({ coverage: z.literal('observed'), id: sourceIdentifier, itemIds: placeIds }),
     z.strictObject({ coverage: z.literal('absent'), itemIds: placeIds }),
   ])).min(1).max(LIFECYCLE_ITEM_LIMIT).optional(),
+  keys: z.array(z.strictObject({ id: sourceIdentifier, key: sourceIdentifier })).min(1).max(LIFECYCLE_ITEM_LIMIT).optional(),
 }).refine(value => value.count === undefined || value.itemIds.length <= value.count).refine(({ itemIds, parents }) => {
   const named = new Set(itemIds);
   // Each item is named once, and has one parent at most.
   return !parents || parents.every(entry => entry.itemIds.every(id => named.delete(id)));
+}).refine(({ itemIds, keys }) => {
+  const named = new Set(itemIds);
+  return !keys || keys.every(({ id }) => named.delete(id));
 });
 
 // The order of these members is the order of the parsed output: 1.1 only appends.
@@ -359,7 +364,7 @@ const unreadReasonKeys = {
   limit: 'lifecycle.notRead.reason.limit',
 } as const satisfies Record<NonNullable<SourceSnapshotV1['unread']>[number]['reason'], MessageKey>;
 
-function unreadText({ reason, type, count, itemIds }: NonNullable<SourceSnapshotV1['unread']>[number], language: Language): string {
+function unreadText({ reason, type, count, itemIds, keys }: NonNullable<SourceSnapshotV1['unread']>[number], language: Language): string {
   const amount = count !== undefined ? t(language, 'lifecycle.notRead.items', { count })
     : itemIds.length ? t(language, 'lifecycle.notRead.atLeast', { count: itemIds.length })
       : t(language, 'lifecycle.notRead.unknownCount');
@@ -368,7 +373,8 @@ function unreadText({ reason, type, count, itemIds }: NonNullable<SourceSnapshot
   if (type?.name === 'REDACTED') parts.push(t(language, 'lifecycle.notRead.typeNotSentAs', { type: snapshotJson(type.name) }));
   else if (type) parts.push(t(language, 'lifecycle.notRead.type', { type: snapshotJson(type.name) }));
   else if (reason === 'type-not-mapped') parts.push(t(language, 'lifecycle.notRead.typeNotSent'));
-  if (itemIds.length) parts.push(itemIds.map(id => snapshotJson(id)).join(', '));
+  const names = new Map(keys?.map(({ id, key }) => [id, key]));
+  if (itemIds.length) parts.push(itemIds.map(id => snapshotJson(names.get(id) ?? id)).join(', '));
   return parts.join(' · ');
 }
 

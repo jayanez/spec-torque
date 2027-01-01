@@ -89,8 +89,6 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
     ...(criteriaField ? [criteriaField] : [])];
   const items = new Map<string, LifecycleItemV1>();
   const leftOut: LeftOut[] = [];
-  /** The names that were asked for, by ID: what is left out keeps its name, and a parent comes as an ID. */
-  const names = new Map<string, string>();
   for (const requested of request.ids) {
     // Jira would otherwise answer without a field that it failed to load, and a missing `parent` or `issuetype` would be
     // read as the issue having none. With `failFast` the request fails instead.
@@ -103,10 +101,8 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
     const projectRef = linkedIssue.safeParse(values.project);
     const issueType = jiraType.safeParse(values.issuetype);
     const parent = jiraParent(values.parent, issueType.data?.subtask ?? true);
-    const leave = (reason: LeftOut['reason'], type?: LeftOut['type']) => {
-      names.set(id, requested);
-      leftOut.push({ reason, id: requested, ...(type ? { type } : {}), parent });
-    };
+    // By its ID, as the items are and as Jira names a parent, whether it was asked for by ID or by key.
+    const leave = (reason: LeftOut['reason'], type?: LeftOut['type']) => leftOut.push({ reason, id, key, ...(type ? { type } : {}), parent });
     if (!projectRef.success || projectRef.data.id !== project.data.id) { leave('outside-scope'); continue; }
     if ((numericId.safeParse(requested).success ? id : key) !== requested || items.has(id)) {
       throw new Error('Unexpected Jira issue identity. Read renamed issues by stable ID.');
@@ -162,7 +158,6 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
       stateCategory: jiraStateCategories.get(status.success ? status.data.statusCategory?.key ?? '' : '') ?? 'unknown',
       milestones: { coverage: 'unknown' } });
   }
-  for (const { parent } of leftOut) if (parent?.coverage === 'observed') parent.id = names.get(parent.id) ?? parent.id;
   return { projectId: project.data.id, items, leftOut };
 }
 

@@ -58,7 +58,8 @@
       "withheld_other": "No se muestran {{count}} hallazgos de {{practice}}: el texto sin leer podría contradecirlos."
     },
     "reconcile": {
-      "forbidden": "Sin acceso: una captura indica que no había permiso para leerlo. Recupera el acceso y vuelve a capturar."
+      "forbidden": "Sin acceso: una captura indica que no había permiso para leerlo. Recupera el acceso y vuelve a capturar.",
+      "readOnly": "Este campo solo se lee: un plan nunca lo cambia. Edítalo en el proveedor. Los demás campos se planifican como siempre."
     },
     "meaning": {
       "heading_one": "Este lote quita o cambia una obligación, cantidad, prohibición, identificador o frase entera en {{count}} lugar. No se ha escrito nada.",

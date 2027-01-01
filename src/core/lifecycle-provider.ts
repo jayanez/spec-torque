@@ -64,7 +64,7 @@ type Links = NonNullable<LifecycleItemV1['links']>;
 export type LifecycleLink = Links['entries'][number];
 
 /** One thing that a read was asked for, or found, and did not capture. Without `id` it can only be counted. */
-export interface LeftOut { reason: Unread['reason']; id?: string; type?: ItemType; parent?: LifecycleItemV1['parent'] }
+export interface LeftOut { reason: Unread['reason']; id?: string; type?: ItemType; parent?: LifecycleItemV1['parent']; key?: string }
 
 /** A type as the provider names it. Undefined when it gave none that can be recorded. */
 export function itemType(name: unknown, id?: unknown): ItemType | undefined {
@@ -80,7 +80,7 @@ export function groupUnread(rows: LeftOut[]): Unread[] {
   const groups = new Map<string, Unread>();
   const places = new Map<string, NonNullable<Unread['parents']>[number]>();
   const named = new Set<string>();
-  for (const { reason, id, type, parent } of rows) {
+  for (const { reason, id, type, parent, key: shown } of rows) {
     if (id !== undefined && named.has(id)) continue;
     const key = JSON.stringify([reason, type?.name, type?.id]);
     let group = groups.get(key);
@@ -89,6 +89,7 @@ export function groupUnread(rows: LeftOut[]): Unread[] {
     if (id === undefined) continue;
     named.add(id);
     group.itemIds.push(id);
+    if (shown !== undefined) (group.keys ??= []).push({ id, key: shown });
     if (parent?.coverage !== 'observed' && parent?.coverage !== 'absent') continue;
     const at = JSON.stringify([key, parent]);
     const place = places.get(at);

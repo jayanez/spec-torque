@@ -84,11 +84,14 @@ export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
   }
 
   const unplaced: string[] = [];
-  const missed = new Set([...undisclosed, ...(unreadOf(snapshot) ?? []).filter(entry => entry.reason !== 'outside-scope').flatMap(entry => entry.itemIds)]);
+  const left = unreadOf(snapshot) ?? [];
+  const missed = new Set([...undisclosed, ...left.filter(entry => entry.reason !== 'outside-scope').flatMap(entry => entry.itemIds)]);
+  // One of another scope is in no feature, and what is under it may be: nobody knows what is above it either.
+  const notRead = new Set([...missed, ...left.flatMap(entry => entry.itemIds)]);
   /** The item that a chain ends at was left out as well, and nobody knows what is above it. */
   const endsUnknown = (top: string) => {
     const parent = above.get(top);
-    return missed.has(top) && (parent === undefined ? !alone.has(top) : !ineligible.has(parent));
+    return notRead.has(top) && (parent === undefined ? !alone.has(top) : !ineligible.has(parent));
   };
   for (const id of new Set([...named.filter(target => !read.has(target) && !ineligible.has(target)), ...missed])) {
     if (alone.has(id)) continue;

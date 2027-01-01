@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { analyze } from '../src/core/analyze.js';
 import { assessLifecycle, evidenceOrigin, type FeatureChoice, type LifecycleAssessment } from '../src/core/lifecycle-assessment.js';
 import { defaultFeatures, defaultProfile } from '../src/core/lifecycle-defaults.js';
@@ -417,4 +419,35 @@ test('Project fields that were not received are listed by name and change no sta
   assert.deepEqual([statuses(marked.assessment), marked.assessment.summary], [statuses(whole.assessment), whole.assessment.summary]);
   assert.match(assessmentGaps(marked, 'en').listed.join('\n'), /^Project fields/m);
   assert.match(assessmentGaps(marked, 'es').listed.join('\n'), /^Campos del Project/m);
+});
+
+test('features share the list of what was not read, and each one leaves out its own items', async () => {
+  setFlagsFromString('--expose_gc');
+  const gc = runInNewContext('gc') as () => void;
+  const ids = Array.from({ length: 50_000 }, (_, index) => 'u' + index), count = 100;
+  const items = Array.from({ length: count }, (_, index) => ({ ...item('s' + index, 'requirement', undefined, [], body('Why.')), links: { coverage: 'partial' as const, entries: [] } }));
+  // Half of them have no known place, and the rest are spread over the features.
+  const parents = items.map(({ id }, at) => ({ coverage: 'observed' as const, id, itemIds: ids.filter((_, index) => index % 2 === 0 && index / 2 % count === at) }));
+  const snapshot = capture(items, undefined, [{ reason: 'type-not-mapped', type: { name: 'Risk' }, count: ids.length, itemIds: ids, parents }]);
+  const features = defaultFeatures(snapshot), profile = defaultProfile(snapshot);
+  gc();
+  const before = process.memoryUsage().heapUsed;
+  const results = await assessLifecycle(snapshot, profile, features);
+  gc();
+  const kept = (process.memoryUsage().heapUsed - before) / 1e6;
+  assert.ok(kept < 14, `${Math.round(kept)} MB`);
+  for (const at of [0, 99]) {
+    const listed = results[at].unread.filter(entry => !entry.roles.length);
+    const own = new Set(parents[at].itemIds);
+    assert.deepEqual(listed.map(entry => [...entry.itemIds].sort()), [ids.filter((id, index) => index % 2 === 0 && !own.has(id)).sort()]);
+  }
+});
+
+test('the Project fields of the chosen plan are listed once, whether it is a member or not', async () => {
+  const mark = { id: 'project-fields', coverage: 'unknown' } as const;
+  const snapshot = capture([item('1', 'requirement', undefined, [], body('Why.')), item('2', 'requirement', undefined, [], body('Plan.'), mark)]);
+  for (const items of [[], ['2']]) {
+    const result = await assess(snapshot, { items, plan: { from: 'item', itemId: '2' } });
+    assert.deepEqual(result.unread.filter(entry => entry.fieldId === 'project-fields').map(entry => entry.itemIds), [['2']]);
+  }
 });

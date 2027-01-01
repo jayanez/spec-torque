@@ -304,6 +304,14 @@ test('the text of a capture has one line for each thing that was not read', asyn
   ]);
 });
 
+test('an unread entry can give the key of its items, each once', async () => {
+  const next: Raw = await read('jira-cloud-en-1.1.json');
+  const entry = (keys: unknown) => { next.unread = [{ reason: 'type-not-mapped', count: 2, itemIds: ['901', '902'], keys }]; return next; };
+  const good = [{ id: '901', key: 'LAB-901' }];
+  assert.deepEqual(parse(entry(good)).unread![0].keys, good);
+  for (const bad of [[], [{ id: '904', key: 'LAB-904' }], [good[0], good[0]], [{ id: '901' }]]) assert.throws(() => parse(entry(bad)), JSON.stringify(bad));
+});
+
 test('an unread entry places its items once each, and a file without parents reads as before', async () => {
   const next: Raw = await read('jira-cloud-en-1.1.json');
   const entry = (parents?: unknown) => { next.unread = [{ reason: 'type-not-mapped', count: 3, itemIds: ['901', '902', '903'], ...parents !== undefined && { parents } }]; return next; };

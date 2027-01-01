@@ -685,7 +685,7 @@
    "capturedAt": "2026-12-30T10:00:00.000Z",
    "revision": {
     "kind": "sha256",
-    "value": "e3ffc2ea436410afa10b845c2b6fe71822255d54a0dae3afd5148cdb6e968972"
+    "value": "60405d079c6e2f0de646ce85b092bb8fdcbc8cba9e8f1e8d4fed4613d5991e88"
    },
    "scope": "10",
    "coverage": "partial",
@@ -890,6 +890,12 @@
         "4"
        ]
       }
+     ],
+     "keys": [
+      {
+       "id": "4",
+       "key": "LAB-4"
+      }
      ]
     },
     {
@@ -904,6 +910,12 @@
        "itemIds": [
         "5"
        ]
+      }
+     ],
+     "keys": [
+      {
+       "id": "5",
+       "key": "LAB-5"
       }
      ]
     },

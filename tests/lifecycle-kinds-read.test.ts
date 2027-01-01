@@ -5,8 +5,13 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inspectSourceSnapshot, parseSourceSnapshot, snapshotJson, snapshotText, type SourceSnapshotV1 } from '../src/core/lifecycle.js';
+import { inspectSourceSnapshot, parseSourceSnapshot, snapshotJson, snapshotText, type CaptureLimit, type SourceSnapshotV1 } from '../src/core/lifecycle.js';
 import type { SourceProfileV1 } from '../src/core/lifecycle-profile.js';
+import { assessLifecycle } from '../src/core/lifecycle-assessment.js';
+import { defaultFeatures, defaultProfile } from '../src/core/lifecycle-defaults.js';
+import { assessmentGaps } from '../src/core/lifecycle-report.js';
+import { reviewLifecycleItem } from '../src/core/lifecycle-review.js';
+import { describeMissingAccess } from '../src/node/lifecycle-sync-confirm.js';
 import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { reconcileSnapshots } from '../src/core/lifecycle-reconciliation.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
@@ -159,18 +164,19 @@ test('a connection asks for the levels and the states once, also when it rereads
 });
 
 const document = { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: '30 minutes' }] }] };
-async function readJira(types: (object | undefined)[], options: { profile?: SourceProfileV1; fields?: object } = {}) {
+async function readJira(types: (object | undefined)[], options: { profile?: SourceProfileV1; fields?: object | ((id: string) => object); byKey?: boolean } = {}) {
   const asked: string[] = [];
   const capture = await readLifecycleProvider({ provider: 'jira-cloud', tenant: 'sandbox', project: 'LAB', criteriaField: 'customfield_10042', language: 'en',
-    ids: types.map((_, index) => String(index + 1)), profile: options.profile }, { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' },
+    ids: types.map((_, index) => (options.byKey ? 'LAB-' : '') + (index + 1)), profile: options.profile }, { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' },
   async input => {
     const { pathname } = new URL(String(input));
     asked.push(pathname.split('/rest/api/3/')[1]);
     if (pathname.endsWith('/project/LAB')) return Response.json({ id: '10' });
     if (pathname.endsWith('/changelog')) return Response.json({ startAt: 0, total: 0, isLast: true, values: [] });
-    const id = pathname.split('/').at(-1)!;
+    const id = pathname.split('/').at(-1)!.replace('LAB-', '');
     return Response.json({ id, key: 'LAB-' + id, fields: { project: { id: '10' }, issuetype: types[Number(id) - 1], summary: 'Item', description: document,
-      updated: '2026-12-17T10:00:00.000+0000', status: { name: 'To Do' }, issuelinks: [], customfield_10042: document, ...options.fields } });
+      updated: '2026-12-17T10:00:00.000+0000', status: { name: 'To Do' }, issuelinks: [], customfield_10042: document,
+      ...typeof options.fields === 'function' ? options.fields(id) : options.fields } });
   });
   return { asked, capture };
 }
@@ -202,9 +208,9 @@ test('a Jira type of level 0 that is not known is unread, each ID with its own c
   const risk = (id: string) => ({ id, name: 'Riesgo', subtask: false, hierarchyLevel: 0 });
   const { capture } = await readJira([risk('7'), risk('8'), risk('7'), undefined, { id: '9', name: 'Error', subtask: false, hierarchyLevel: 0 }]);
   assert.deepEqual(kinds(capture), { 5: 'requirement' });
-  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: { name: 'Riesgo', id: '7' }, count: 2, itemIds: ['1', '3'], parents: [{ coverage: 'absent', itemIds: ['1', '3'] }] },
-    { reason: 'type-not-mapped', type: { name: 'Riesgo', id: '8' }, count: 1, itemIds: ['2'], parents: [{ coverage: 'absent', itemIds: ['2'] }] },
-    { reason: 'type-not-mapped', count: 1, itemIds: ['4'] }]);
+  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: { name: 'Riesgo', id: '7' }, count: 2, itemIds: ['1', '3'], parents: [{ coverage: 'absent', itemIds: ['1', '3'] }], keys: [{ id: '1', key: 'LAB-1' }, { id: '3', key: 'LAB-3' }] },
+    { reason: 'type-not-mapped', type: { name: 'Riesgo', id: '8' }, count: 1, itemIds: ['2'], parents: [{ coverage: 'absent', itemIds: ['2'] }], keys: [{ id: '2', key: 'LAB-2' }] },
+    { reason: 'type-not-mapped', count: 1, itemIds: ['4'], keys: [{ id: '4', key: 'LAB-4' }] }]);
 });
 
 const time = '2026-12-31T10:00:00Z';
@@ -215,13 +221,14 @@ const card = (number: number, issueType: object | null, content: object = {}, mo
     title: 'Card', body: 'Text', state: 'OPEN', updatedAt: time, parent: null, issueType, subIssues: none, blockedBy: none, blocking: none, duplicateOf: null,
     issueDependenciesSummary: { totalBlockedBy: 0, totalBlocking: 0 }, ...content }, ...more });
 const type = (name: string, id = 'IT_' + name) => ({ id, name });
-async function readGitHub(nodes: unknown[], options: { profile?: SourceProfileV1; errors?: unknown[] } = {}) {
+async function readGitHub(nodes: unknown[], options: { profile?: SourceProfileV1; errors?: unknown[]; onLimit?: (limit: CaptureLimit) => void } = {}) {
   let requests = 0;
-  const capture = await readPersonalGitHubProject('fixture', '7', 'en', { SPECTORQUE_GITHUB_TOKEN: 'mock' }, async () => {
+  const capture = await readPersonalGitHubProject('fixture', '7', 'en', { SPECTORQUE_GITHUB_TOKEN: 'mock' }, async (_, init) => {
     requests++;
+    const from = Number((JSON.parse(String(init?.body)) as { variables: { after?: string } }).variables.after ?? 0), to = from + 20;
     return Response.json({ data: { user: { login: 'fixture', projectV2: { id: 'PVT_fixture', updatedAt: time,
-      items: { totalCount: nodes.length, pageInfo: last, nodes } } } }, ...(options.errors ? { errors: options.errors } : {}) });
-  }, undefined, undefined, options.profile);
+      items: { totalCount: nodes.length, pageInfo: to < nodes.length ? { hasNextPage: true, endCursor: String(to) } : last, nodes: nodes.slice(from, to) } } } }, ...(options.errors ? { errors: options.errors } : {}) });
+  }, options.onLimit, undefined, options.profile);
   return { requests, capture };
 }
 
@@ -447,4 +454,77 @@ test('the repro steps are never planned, retired nor written, also when a profil
   const operation = { target: { itemId: '4', fieldId: repro, destination: 'external' as const }, before: before.evidence, after: { ...before.evidence, original: '<p>2</p>' } };
   await assert.rejects(Promise.resolve().then(() => session.apply(operation)));
   assert.ok(!lab.asked.some(path => path.startsWith('wit/workitems/')));
+});
+
+test('Jira issues asked for by key have one identity, read or not, and keep their key to be shown', async () => {
+  const epic = { id: '1', name: 'Epic', subtask: false, hierarchyLevel: 1 }, risk = { id: '7', name: 'Riesgo', subtask: false, hierarchyLevel: 0 };
+  const subtask = { id: '8', name: 'Subtask', subtask: true, hierarchyLevel: -1 };
+  // LAB-1 is the epic; LAB-2 and LAB-3 are not read, one under the other, and the subtask LAB-4 is under the last one.
+  const types = [epic, risk, risk, subtask];
+  const fields = (id: string) => ({ parent: id === '1' ? undefined : { id: String(Number(id) - 1) } });
+  const { capture, asked } = await readJira(types, { fields, byKey: true });
+  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: { name: 'Riesgo', id: '7' }, count: 2, itemIds: ['2', '3'],
+    parents: [{ coverage: 'observed', id: '1', itemIds: ['2'] }, { coverage: 'observed', id: '2', itemIds: ['3'] }], keys: [{ id: '2', key: 'LAB-2' }, { id: '3', key: 'LAB-3' }] }]);
+  assert.deepEqual(defaultFeatures(capture).map(({ id, items }) => [id, [...items!].sort()]), [['1', ['2', '3', '4']]]);
+  assert.equal(asked.length, (await readJira(types, { fields })).asked.length);
+  // The same identity and the same key, whichever of them was asked for.
+  assert.deepEqual((await readJira(types, { fields })).capture.unread, capture.unread);
+  assert.match(snapshotText(inspectSourceSnapshot(capture), 'en'), /type "Riesgo" · "LAB-2", "LAB-3"/);
+  const [result] = await assessLifecycle(capture, defaultProfile(capture), defaultFeatures(capture));
+  assert.match(assessmentGaps(result, 'en').incomplete.join('\n'), /type "Riesgo"\): "LAB-2"[^]*Parent of "LAB-4" not read \(type not mapped, type "Riesgo"\): "LAB-3"/);
+});
+
+test('an empty text of a type in the bug category is asked about, whatever its name', async () => {
+  const repro = 'Microsoft.VSTS.TCM.ReproSteps';
+  const process = { ...processes.agile, bugWorkItems: { workItemTypes: [{ name: 'Defecto' }] } };
+  const { capture } = await readAzure([row(4, 'Defecto', { [repro]: '' })], { process });
+  const absent = await readAzure([row(4, 'Defecto')], { process });
+  assert.deepEqual(item(capture, '4').fields.find(entry => entry.id === repro), { id: repro, coverage: 'absent' });
+  assert.equal(item(absent.capture, '4').fields.find(entry => entry.id === repro)?.coverage, 'unknown');
+});
+
+test('a profile that maps the repro steps is told that they are only read, and nothing else is blocked', async () => {
+  const repro = 'Microsoft.VSTS.TCM.ReproSteps';
+  const at = async (minutes: number) => (await readAzure([row(4, 'Bug', { [repro]: '<p>' + minutes + '</p>', [criteria]: '<p>' + minutes + ' minutes</p>' }), row(5, 'User Story')])).capture;
+  const [base, changed] = [await at(30), await at(45)];
+  const profile: SourceProfileV1 = { ...profileOf('azure-devops', []), source: base.source, scope: base.scope, bindings: [{ itemId: '4' }, { itemId: '5' }],
+    fields: [{ itemKind: 'requirement', fieldId: repro, role: 'requirement' }, { itemKind: 'requirement', fieldId: criteria, role: 'criteria' }] };
+  const plan = (profile: SourceProfileV1) => planFieldUpdates(profile, { ...changed, mode: 'hybrid' }, base, base, { accountId: 'operator', workspace: '/lab' });
+  const { operations, blockers } = await plan(profile);
+  assert.deepEqual(operations.map(operation => [operation.target.itemId, operation.target.fieldId]), [['4', criteria]]);
+  assert.deepEqual(blockers, [{ itemId: '4', fieldId: repro, reason: 'read-only' }]);
+  assert.match(describeMissingAccess(blockers, 'en'), /^"4" · "Microsoft\.VSTS\.TCM\.ReproSteps": .*only read/);
+  assert.match(describeMissingAccess(blockers, 'es'), /^"4" · "Microsoft\.VSTS\.TCM\.ReproSteps": .*solo se lee/);
+  assert.deepEqual((await plan({ ...profile, fields: profile.fields.slice(1) })).blockers, []);
+});
+
+test('the review of an Azure bug reads its repro steps as its description', async () => {
+  const repro = 'Microsoft.VSTS.TCM.ReproSteps';
+  const { capture } = await readAzure([row(4, 'Bug', { [repro]: '<p>The system MUST respond quickly.</p>', 'System.Description': '' }), row(5, 'User Story')]);
+  const review = await reviewLifecycleItem(capture, defaultProfile(capture), '4');
+  assert.deepEqual(review.coverage.map(field => [field.fieldId, field.state]), [['body', 'absent'], [repro, 'reviewed'], [criteria, 'reviewed']]);
+  assert.ok(review.findings.some(finding => finding.evidence[0].fieldId === repro));
+  assert.ok(!(await reviewLifecycleItem(capture, defaultProfile(capture), '5')).coverage.some(field => field.fieldId === repro));
+});
+
+test('the parents of unread GitHub cards go before any link or card, and come back when they fit', async () => {
+  const parentOf = Array.from({ length: 60 }, (_, index) => card(100 + index, type('Riesgo'), { parent: { id: 'I_' + (100 + index - 1) } }));
+  const big = (size: number, count: number) => Array.from({ length: count }, (_, index) => card(index + 1, null, { body: 'x'.repeat(size),
+    ...index === 0 && { subIssues: { totalCount: 1, nodes: [{ id: 'I_2', number: 2, repository: { nameWithOwner: 'fixture/lab' } }], pageInfo: last } } }));
+  const read = async (size: number, count: number) => {
+    const limits: unknown[] = [];
+    const { capture } = await readGitHub([...big(size, count), ...parentOf], { onLimit: limit => limits.push(limit) });
+    return { capture, limits, bytes: Buffer.byteLength(snapshotJson(capture)), parents: capture.unread!.reduce((sum, entry) => sum + (entry.parents?.length ?? 0), 0) };
+  };
+  const small = await read(1_000, 12);
+  assert.ok(small.parents > 50);
+  // Without the parents everything fits, so nothing else is dropped.
+  const exact = 1_000 + Math.ceil((1_000_000 - small.bytes) / 12) + 50;
+  const tight = await read(exact, 12);
+  assert.deepEqual([tight.parents, tight.limits, tight.capture.items.length], [0, [], 12]);
+  assert.equal(item(tight.capture, 'card-1').links!.entries.length, 1);
+  // No further page is read once the cards fill a snapshot. Cards are cut because they do not fit, and then there is room for the parents.
+  const cut = await read(95_000, 12);
+  assert.deepEqual([cut.limits.length, cut.capture.items.length < 12, cut.parents > 5], [1, true, true]);
+  assert.ok(cut.bytes <= 1_000_000);
 });

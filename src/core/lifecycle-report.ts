@@ -45,7 +45,8 @@ const ineligibleKeys = {
 
 /** What people call an item: its key, or its ID. */
 const namesOf = (result: LifecycleAssessment) =>
-  new Map([...result.documents.map(document => document.display), ...result.named].map(({ itemId, key }) => [itemId, key ?? itemId]));
+  new Map([...result.unreadKeys.map(({ id, key }) => [id, key] as const),
+    ...[...result.documents.map(document => document.display), ...result.named].map(({ itemId, key }) => [itemId, key ?? itemId] as const)]);
 
 /**
  * Why a result has no total or an unknown practice, and what moves neither: what was left out, and the fields read as HTML

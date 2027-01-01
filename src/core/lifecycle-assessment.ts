@@ -51,6 +51,8 @@ export interface LifecycleAssessment {
   identity: AssessmentIdentity;
   missing: ('spec' | 'plan' | 'tasks')[];
   unread: UnreadText[];
+  /** What people call the items of the capture that were not read, when it is not their ID. */
+  unreadKeys: readonly { id: string; key: string }[];
   /** Cards that were read and cannot be part of a feature: they are no part of the assessment. */
   ineligible: IneligibleCard[];
   /** Findings that unread text could contradict: code and number. */
@@ -170,6 +172,11 @@ function totals(raw: Assessment, practices: PracticeResult[]): Pick<Assessment, 
 }
 
 const NOBODY: readonly string[] = [];
+/** What is only listed of a shared list: all of it but the items that have a place in the feature. It keeps the list and
+ *  not a copy, as each feature leaves out a few of many. `placed` is shared too. */
+function listed(entry: Omit<UnreadText, 'itemIds' | 'roles'>, ids: string[], own: ReadonlySet<string>, placed: ReadonlySet<string>): UnreadText {
+  return { roles: [], ...entry, get itemIds() { return ids.filter(id => !own.has(id) && !placed.has(id)); } };
+}
 /** Apart from its caller, whose functions outlive it: they would keep these texts, as long as the lists, for each feature. */
 function sortUnread(unread: UnreadText[]) {
   const keys = new Map(unread.map(entry => [entry, JSON.stringify(entry)]));
@@ -244,7 +251,8 @@ function captureIndex(snapshot: SourceSnapshotV1) {
     if (!set) sets.set(ids, set = new Set(ids));
     return set;
   };
-  return { cards, excluded, items, left, neverSeen, unplaced, setOf };
+  const unreadKeys = left.flatMap(entry => entry.keys ?? []);
+  return { cards, excluded, items, left, neverSeen, unplaced, setOf, unreadKeys };
 }
 
 async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV1, feature: FeatureChoice, index: ReturnType<typeof captureIndex>,
@@ -333,11 +341,9 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   for (const id of [...cards.keys()].sort(byCodePoint)) if (!elsewhere(id) && id !== chosen) unread.push(neverSeen(id, []));
   for (const entry of left) {
     const type = entry.type && { type: entry.type };
-    const named = entry.itemIds.filter(id => !elsewhere(id) && id !== chosen);
-    // The list of the capture itself when it is whole, so that the features share it.
-    const others = named.length === entry.itemIds.length ? entry.itemIds : named;
-    if (others.length) {
-      unread.push({ roles: [], reason: entry.reason, itemIds: others, ...type });
+    const own = new Set(entry.itemIds.filter(id => memberIds.has(id) || id === chosen));
+    if (entry.itemIds.some(id => !own.has(id) && !mayBelong.has(id))) {
+      unread.push(listed({ reason: entry.reason, ...type }, entry.itemIds, own, mayBelong));
       // An item of another scope or of a type that is not read is no specification of this capture.
       outsideUnread ||= entry.reason !== 'outside-scope' && entry.reason !== 'type-not-mapped';
     }
@@ -436,6 +442,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
       identity,
       missing: REQUIRED.filter(role => !parts.some(part => part.role === role) && !unreadRoles.has(role)),
       unread,
+      unreadKeys: index.unreadKeys,
       ineligible,
       withheld,
       unprovenFormats,

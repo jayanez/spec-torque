@@ -212,3 +212,11 @@ test('a chain of 60,000 items that were not read is walked once', () => {
   assert.equal(feature.items!.length, 60_000);
   assert.ok(performance.now() - started < 5_000);
 });
+
+test('an unread item under one of another scope, whose own parent nobody knows, may belong to a feature', () => {
+  const items = [item('b', 'specification'), item('c', 'specification', undefined, closed)];
+  const under = placed('type-not-mapped', [{ coverage: 'observed', id: 'o', itemIds: ['x'] }]);
+  assert.deepEqual(defaultFeatures(capture(items, [under, missed('outside-scope', 'o')])), [{ id: 'b', unplaced: ['x'] }, { id: 'c' }]);
+  // With a known end the place of both is known.
+  assert.deepEqual(defaultFeatures(capture(items, [under, placed('outside-scope', [{ coverage: 'absent', itemIds: ['o'] }])])), [{ id: 'b' }, { id: 'c' }]);
+});
