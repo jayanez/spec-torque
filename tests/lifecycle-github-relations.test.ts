@@ -8,6 +8,8 @@ import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { reconcileSnapshots } from '../src/core/lifecycle-reconciliation.js';
 import { lifecycleStatus } from '../src/core/lifecycle-status.js';
 import { readLifecycleProvider } from '../src/node/lifecycle-read.js';
+import { azureProcess } from './azure-process.js';
+import type { ReadProfile } from '../src/core/lifecycle-provider.js';
 
 const env = { SPECTORQUE_GITHUB_TOKEN: 'synthetic-read-token' };
 const time = '2026-12-31T10:00:00Z';
@@ -28,14 +30,20 @@ const page = (nodes: unknown[], pageInfo: object = last, totalCount = nodes.leng
 const asked = (query: string) => /node\(id:\$id\)\{\.\.\. on Issue \{ id (\w+)\(/.exec(query)?.[1];
 const node = (id: string, relation: string, value: object) => ({ data: { node: { id, [relation]: value } } });
 
-async function capture(answer: (request: Request) => unknown, onLimit?: (limit: CaptureLimit) => void) {
+/** What a person writes in the profile to keep reading the Issues whose type a token cannot see. */
+const unseen = (kind: 'requirement' | 'task' = 'requirement') => ({ source: { provider: 'github-projects' as const, origin: 'https://github.com',
+  projectId: 'PVT_fixture' }, types: [{ type: { name: 'REDACTED' }, kind }] });
+/** GitHub answers only what was asked for: without `issueType` in the query there is none in the cards. */
+const answered = (query: string, value: unknown) => query.includes('issueType') ? value
+  : JSON.parse(JSON.stringify(value, (key, member) => key === 'issueType' ? undefined : member));
+async function capture(answer: (request: Request) => unknown, onLimit?: (limit: CaptureLimit) => void, profile?: ReadProfile) {
   const requests: Request[] = [];
   const result = await readPersonalGitHubProject('fixture', '7', 'en', env, async (_, init) => {
     const request = JSON.parse(String(init?.body)) as Request;
     requests.push(request);
     const value = await answer(request);
-    return value instanceof Response ? value : Response.json(value);
-  }, onLimit);
+    return value instanceof Response ? value : Response.json(answered(request.query, value));
+  }, onLimit, undefined, profile);
   return { result, requests };
 }
 const item = (snapshot: SourceSnapshotV1, id: string) => snapshot.items.find(entry => entry.id === id)!;
@@ -101,7 +109,7 @@ test('a connection that is silent about what it left out is partial, not read', 
 });
 
 test('an error that names no field leaves every relation of the page partial', async () => {
-  const { result } = await capture(() => ({ ...page([card('a', 1)]), errors: [{ message: 'resource limits were exceeded' }] }));
+  const { result } = await capture(() => ({ ...page([card('a', 1)]), errors: [{ message: 'resource limits were exceeded' }] }), undefined, unseen());
   assert.equal(item(result, 'PVTI_a1').links?.coverage, 'partial');
   assert.equal(result.coverage, 'partial');
 });
@@ -167,11 +175,11 @@ test('a wait longer than the operation allows stops the capture', async () => {
     : page([card('a', 1, { subIssues: connection([], more('sub-2'), 1) })])), LifecycleWaitError);
 });
 
-test('the issue type is recorded with its ID and does not decide the kind', async () => {
+test('the issue type is recorded with its ID and decides the kind', async () => {
   const { result } = await capture(() => page([card('a', 1, { issueType: { id: 'IT_task', name: 'Task' } }), card('a', 2),
-    card('a', 3, { issueType: { id: 'IT_x', name: ' ' } })]));
+    card('a', 3, { issueType: { id: 'IT_x', name: ' ' } })]), undefined, unseen());
   assert.deepEqual(item(result, 'PVTI_a1').type, { name: 'Task', id: 'IT_task' });
-  assert.equal(item(result, 'PVTI_a1').kind, 'requirement');
+  assert.deepEqual(result.items.map(entry => entry.kind), ['task', 'requirement', 'requirement']);
   assert.deepEqual([item(result, 'PVTI_a2').type, item(result, 'PVTI_a2').coverage], [{ name: 'Issue' }, 'observed']);
   // A type that GitHub sent and the capture cannot hold is not "no type".
   assert.deepEqual([item(result, 'PVTI_a3').type, item(result, 'PVTI_a3').coverage], [{ name: 'REDACTED' }, 'observed']);
@@ -179,7 +187,7 @@ test('the issue type is recorded with its ID and does not decide the kind', asyn
 
 test('a refused issue type is recorded as not received, never as no type', async () => {
   const { result, requests } = await capture(() => ({ ...page([card('a', 1)]),
-    errors: [{ type: 'FORBIDDEN', path: at(0, 'issueType') }] }));
+    errors: [{ type: 'FORBIDDEN', path: at(0, 'issueType') }] }), undefined, unseen());
   assert.equal(requests.length, 1);
   assert.deepEqual(item(result, 'PVTI_a1').type, { name: 'REDACTED' });
   assert.deepEqual(item(result, 'PVTI_a1').parent, { coverage: 'absent' });
@@ -189,22 +197,22 @@ test('a refused issue type is recorded as not received, never as no type', async
   assert.equal(item(duplicate.result, 'PVTI_a1').links?.coverage, 'partial');
 });
 
-/** The card as the query without the new fields answers it. */
+/** The card as a query without the relations answers it. */
 const before = (repo: string, number: number, content: object = {}) => {
   const full = card(repo, number, content);
-  const { issueType, blockedBy, blocking, duplicateOf, ...rest } = full.content as Record<string, unknown>;
+  const { blockedBy, blocking, duplicateOf, ...rest } = full.content as Record<string, unknown>;
   return { ...full, content: { ...rest, subIssues: { totalCount: 0 } } };
 };
 const isBefore = (query: string) => !query.includes('blockedBy(');
 
-test('a refused field that takes the whole Issue with it is read again without the new fields', async () => {
+test('a refused field that takes the whole Issue with it is read again without the relations, and keeps its type', async () => {
   const { result, requests } = await capture(({ query }) => isBefore(query) ? page([before('a', 1), before('a', 2)])
     : { ...page([{ ...card('a', 1), content: null }, card('a', 2, { blocking: connection([ref('a', 1)]) })]),
       errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }] });
   assert.equal(requests.length, 2);
   const lost = item(result, 'PVTI_a1');
   assert.equal(lost.coverage, 'observed');
-  assert.deepEqual(lost.type, { name: 'REDACTED' });
+  assert.deepEqual(lost.type, { name: 'Issue' });
   assert.deepEqual(item(result, 'PVTI_a2').type, { name: 'Issue' });
   assert.equal(lost.kind, 'requirement');
   assert.deepEqual(lost.links, { coverage: 'unknown', entries: [] });
@@ -213,26 +221,84 @@ test('a refused field that takes the whole Issue with it is read again without t
   assert.equal(result.coverage, 'complete');
 });
 
+const refusedWhole = { data: null, errors: [{ message: 'Something went wrong while executing your query.' }] };
+const typedCards = (answer: (repo: string, number: number, content?: object) => object) => [answer('a', 1, { issueType: { id: 'IT_task', name: 'Task' } }), answer('a', 2),
+  answer('a', 3, { issueType: { id: 'IT_feature', name: 'Feature' } })];
+
+test('a query refused without a place is asked without the relations before it is asked without the type', async () => {
+  const { result, requests } = await capture(({ query }) => isBefore(query) ? page(typedCards(before)) : refusedWhole);
+  assert.deepEqual(result.items.map(entry => entry.kind), ['task', 'requirement', 'specification']);
+  assert.deepEqual([result.unread, result.coverage, requests.length], [[], 'complete', 2]);
+});
+
+test('a page refused after another was read without the relations is asked without the type', async () => {
+  const { requests } = await capture(({ query, variables }) => !isBefore(query) || (variables.after && query.includes('issueType')) ? refusedWhole
+    : variables.after ? page([before('a', 2)], last, 2) : page([before('a', 1)], more('next'), 2), undefined, unseen());
+  assert.deepEqual(requests.map(({ query }) => [isBefore(query), query.includes('issueType')]), [[false, true], [true, true], [true, true], [true, false]]);
+});
+
+test('a refusal that names the issue type is asked at once without it', async () => {
+  const { requests } = await capture(({ query }) => query.includes('issueType') ? { data: null, errors: [{ type: 'FORBIDDEN', path: at(0, 'issueType') }] }
+    : page([before('a', 1)]), undefined, unseen());
+  assert.equal(requests.length, 2);
+});
+
+test('a heavy query is not asked without the type when it stays heavy', async () => {
+  let calls = 0;
+  await assert.rejects(capture(() => { calls++; return new Response(null, { status: 502 }); }), /HTTP 502/);
+  assert.equal(calls, 2);
+});
+
+test('a type left in doubt by an error without a place is settled by one more read of the page', async () => {
+  const limits = { message: 'Resource limits for this query exceeded.' };
+  const blocked = blockers([ref('a', 2)]);
+  const extended = [card('a', 1, { issueType: { id: 'IT_task', name: 'Task' } }), card('a', 2), card('a', 3, blocked)];
+  const { result, requests } = await capture(({ query }) => isBefore(query) ? page(typedCards(before)) : { ...page(extended), errors: [limits] });
+  assert.equal(requests.length, 2);
+  // What the first answer held is kept: its relations, and that it was not whole.
+  assert.deepEqual(result.items.map(entry => [entry.kind, entry.type!.name]), [['task', 'Task'], ['requirement', 'Issue'], ['specification', 'Feature']]);
+  assert.deepEqual(item(result, 'PVTI_a3').dependencies, ['PVTI_a2']);
+  assert.deepEqual([result.unread, result.coverage], [[], 'partial']);
+  // The second answer settles nothing if it has such an error too, and a type refused by name stays refused.
+  const doubtful = await capture(() => ({ ...page([card('a', 1)]), errors: [limits] }));
+  assert.deepEqual([doubtful.requests.length, doubtful.result.unread![0].type], [2, { name: 'REDACTED' }]);
+  const named = await capture(({ query }) => isBefore(query) ? page([before('a', 1), before('a', 2)])
+    : { ...page([card('a', 1), card('a', 2)]), errors: [limits, { type: 'FORBIDDEN', path: at(0, 'issueType') }] });
+  assert.deepEqual([named.result.items.map(entry => entry.id), named.result.unread![0].itemIds], [['PVTI_a2'], ['PVTI_a1']]);
+  // No doubt, no second read; and none after a rate limit.
+  assert.equal((await capture(() => ({ ...page([card('a', 1, { issueType: { id: 'IT_bug', name: 'Bug' } })]), errors: [limits] }))).requests.length, 1);
+  assert.equal((await capture(() => ({ ...page([card('a', 1)]), errors: [{ type: 'RATE_LIMITED' }] }))).requests.length, 1);
+  // An archived card keeps its kind whatever its type is, so its doubt is not worth a second read.
+  assert.equal((await capture(() => ({ ...page([{ ...card('a', 1), isArchived: true }]), errors: [limits] }))).requests.length, 1);
+});
+
+test('an Issue lost to its own type is read again without the type', async () => {
+  const { result, requests } = await capture(({ query }) => query.includes('issueType')
+    ? { ...page([{ ...card('a', 1), content: null }]), errors: [{ type: 'FORBIDDEN', path: at(0, 'issueType') }] }
+    : page([before('a', 1)]), undefined, unseen());
+  assert.deepEqual(requests.map(({ query }) => query.includes('issueType')), [true, false]);
+  assert.deepEqual([item(result, 'PVTI_a1').kind, item(result, 'PVTI_a1').coverage], ['requirement', 'observed']);
+});
+
 test('a token that cannot run the new query gets the capture of today, and the old query for the rest', async () => {
-  const { result, requests } = await capture(({ query, variables }) => !isBefore(query)
+  const { result, requests } = await capture(({ query, variables }) => query.includes('issueType')
     ? { errors: [{ type: 'INSUFFICIENT_SCOPES', message: 'private upstream detail' }] }
     : variables.after ? page([before('a', 2, { issueDependenciesSummary: { totalBlockedBy: 1 } })], last, 2)
-      : page([before('a', 1)], more('next'), 2));
-  assert.equal(requests.length, 3);
-  assert.deepEqual(requests.map(request => isBefore(request.query)), [false, true, true]);
+      : page([before('a', 1)], more('next'), 2), undefined, unseen());
+  assert.deepEqual(requests.map(request => isBefore(request.query)), [false, true, true, true]);
   for (const entry of result.items) assert.deepEqual(entry.links, { coverage: 'unknown', entries: [] });
   for (const entry of result.items) assert.deepEqual(entry.type, { name: 'REDACTED' });
   assert.equal(item(result, 'PVTI_a1').coverage, 'observed');
   assert.deepEqual(dependencies(result, 'PVTI_a2'), [{ id: 'dependencies', coverage: 'unknown' }]);
 });
 
-test('a rate limit is not retried with the old query, and a refusal of both queries fails as before', async () => {
+test('a rate limit is not retried with the old query, and a refusal of every query fails as before', async () => {
   let calls = 0;
   await assert.rejects(capture(() => { calls++; return { errors: [{ type: 'RATE_LIMITED' }] }; }), /did not return capture data/);
   assert.equal(calls, 1);
   calls = 0;
   await assert.rejects(capture(() => { calls++; return { errors: [{ type: 'INSUFFICIENT_SCOPES' }] }; }), /did not return capture data/);
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
 });
 
 test('a link to a card that does not fit names its Issue by repository and number', async () => {
@@ -298,7 +364,7 @@ test('a further page of cards without a node at a lost place does not crash the 
 test('no error is lost when a page is read twice, and one without a place leaves every relation partial', async () => {
   const { result } = await capture(({ query }) => isBefore(query) ? page([before('a', 1), before('a', 2)])
     : { ...page([{ ...card('a', 1), content: null }, card('a', 2, { blocking: connection([ref('a', 1)]) })]),
-      errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }, { message: 'resource limits exceeded' }] });
+      errors: [{ type: 'FORBIDDEN', path: at(0, 'blockedBy') }, { message: 'resource limits exceeded' }] }, undefined, unseen());
   assert.equal(result.coverage, 'partial');
   assert.equal(item(result, 'PVTI_a2').links?.coverage, 'partial');
 });
@@ -325,12 +391,12 @@ test('the old query keeps the extended page when it fails itself', async () => {
 for (const [name, heavy] of [['502', () => new Response('private', { status: 502 })], ['504', () => new Response('private', { status: 504 })],
   ['an answer over 4 MB', () => new Response('x', { headers: { 'content-length': '4000001' } })],
   ['no answer within 15 seconds', () => { throw new DOMException('private', 'TimeoutError'); }]] as const) {
-  test(name + ' on the new query reads that page and the rest with the old one', async () => {
+  test(name + ' on the new query reads that page and the rest without the relations, and keeps the types', async () => {
     const { result, requests } = await capture(({ query, variables }) => !isBefore(query) ? heavy()
       : variables.after ? page([before('a', 2)], last, 2) : page([before('a', 1)], more('next'), 2));
     assert.deepEqual(requests.map(request => isBefore(request.query)), [false, true, true]);
     assert.equal(result.items.length, 2);
-    for (const entry of result.items) assert.deepEqual([entry.type, entry.links?.coverage], [{ name: 'REDACTED' }, 'unknown']);
+    for (const entry of result.items) assert.deepEqual([entry.type, entry.links?.coverage], [{ name: 'Issue' }, 'unknown']);
   });
 }
 
@@ -447,7 +513,7 @@ test('cards are cut when they do not fit without links, until the longer names a
 test('a predecessor outside the capture blocks the update in Azure, Jira and GitHub', async () => {
   const project = 'c9743f14-119f-4f66-95a7-18812c303e18';
   const azure = await readLifecycleProvider({ provider: 'azure-devops', tenant: 'sandbox', project: 'Lab', area: 'Lab', ids: ['4'], language: 'en' },
-    { SPECTORQUE_AZURE_ACCESS_TOKEN: 'synthetic' }, async input => Response.json(String(input).includes('/_apis/projects/') ? { id: project, name: 'Lab' }
+    { SPECTORQUE_AZURE_ACCESS_TOKEN: 'synthetic' }, async input => azureProcess(input) ?? Response.json(String(input).includes('/_apis/projects/') ? { id: project, name: 'Lab' }
       : { value: [{ id: 4, rev: 1, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab', 'System.WorkItemType': 'User Story',
         'System.Title': 'Booking', 'System.State': 'New', 'Microsoft.VSTS.Common.AcceptanceCriteria': '<p>30</p>' },
       relations: [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/99' }] }] }));
@@ -494,23 +560,23 @@ test('a long wait asked of the old query during the merge stops the capture', as
 
 test('the errors of the old query stay in the merge', async () => {
   const { result } = await capture(({ query }) => isBefore(query) ? { ...page([before('a', 1), before('a', 2)]), errors: [{ message: 'partial' }] }
-    : lostFirst([{ ...card('a', 1), content: null }, card('a', 2)]));
+    : lostFirst([{ ...card('a', 1), content: null }, card('a', 2)]), undefined, unseen());
   assert.equal(result.coverage, 'partial');
   assert.equal(item(result, 'PVTI_a2').links?.coverage, 'partial');
 });
 
 test('an error about a card that the old query no longer brings marks the whole page and no other card', async () => {
   const { result } = await capture(({ query }) => isBefore(query) ? page([before('a', 1), before('a', 3)])
-    : lostFirst([{ ...card('a', 1), content: null }, card('a', 2), card('a', 3)], [{ type: 'FORBIDDEN', path: at(1, 'parent') }]));
+    : lostFirst([{ ...card('a', 1), content: null }, card('a', 2), card('a', 3)], [{ type: 'FORBIDDEN', path: at(1, 'parent') }]), undefined, unseen());
   assert.deepEqual(item(result, 'PVTI_a3').parent, { coverage: 'unknown' });
   assert.equal(item(result, 'PVTI_a3').links?.coverage, 'partial');
   assert.equal(result.coverage, 'partial');
 });
 
-/** What 0.6.1 gave for this token, checked against its reader: the type was not read, and nothing else changes with it. */
-test('a token that cannot read the new fields plans, retires and reports as before them', async () => {
-  const read = async (numbers: number[]) => (await capture(({ query }) => isBefore(query)
-    ? page(numbers.map(number => before('a', number))) : { errors: [{ type: 'INSUFFICIENT_SCOPES' }] })).result;
+/** What 0.6.1 gave for this token, checked against its reader, once a person maps the type that it cannot read. */
+test('a token that cannot read the new fields plans, retires and reports as before them with a mapping', async () => {
+  const read = async (numbers: number[]) => (await capture(({ query }) => !query.includes('issueType')
+    ? page(numbers.map(number => before('a', number))) : { errors: [{ type: 'INSUFFICIENT_SCOPES' }] }, undefined, unseen())).result;
   const base = await read([1, 2, 3]);
   const external = await read([1, 2]);
   assert.equal(base.coverage, 'complete');

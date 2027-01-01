@@ -9,6 +9,7 @@ import { executeSyncBatch } from '../src/node/lifecycle-sync-execution.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 import { lifecycleSessions } from '../src/node/lifecycle-session.js';
+import { azureProcess } from './azure-process.js';
 
 const start = Date.parse('2026-12-30T10:00:00.000Z');
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
@@ -23,7 +24,7 @@ function answer(url: URL, revision = 7) {
   if (url.pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: actor } });
   if (url.pathname.endsWith('/_apis/projects')) return Response.json({ value: [{ id: projectId, name: 'Lab' }] });
   if (url.pathname.endsWith('/projects/Lab')) return Response.json({ id: projectId, name: 'Lab' });
-  return Response.json({ value: [{ id: 4, rev: revision, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab',
+  return azureProcess(url) ?? Response.json({ value: [{ id: 4, rev: revision, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab',
     'System.WorkItemType': 'User Story', 'System.Title': 'Booking', 'System.State': 'New', 'System.Description': '',
     [criteria]: '<p>30 minutes</p>', 'System.ChangedBy': { id: actor } } }] });
 }
@@ -118,8 +119,8 @@ test('a success that carries the header delays the next request and is not repea
   const { calls, fetcher } = provider((call, url) => call === 1 ? holding(answer(url), '7') : undefined);
   const snapshot = await run(t, read(fetcher));
   assert.equal(snapshot.items.length, 1);
-  assert.equal(calls.length, 2);
-  assert.deepEqual(times(calls), [0, 7]);
+  // The project, the items, the levels of the process and the states.
+  assert.deepEqual(times(calls), [0, 7, 7, 7]);
 });
 
 test('a success asking for more than the bound stops before the next request', async t => {
@@ -187,7 +188,7 @@ test('a Workbench session waits, keeps the delay for its next operation and name
   let target = 1;
   const { sessions, connectionId, calls } = await session(t, (call, url) => call === target ? holding(answer(url), value) : undefined);
   assert.equal((await run(t, sessions.operation('read', { connectionId, scope }))).status, 200);
-  assert.deepEqual(times(calls), [0, 20]);
+  assert.deepEqual(times(calls), [0, 20, 20, 20]);
   // The answer that ended this discovery asked for a wait: the next operation of the session observes it.
   calls.length = 0;
   value = '600';

@@ -24,6 +24,16 @@
     "timeout": 15000
    },
    {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/work/processconfiguration?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
     "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Task/fields?api-version=7.1",
     "method": "GET",
     "headers": {
@@ -44,6 +54,16 @@
     "timeout": 15000
    },
    {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemtypes/Bug/fields?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
     "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/wit/workitemsbatch?api-version=7.2-preview.1",
     "method": "POST",
     "headers": {
@@ -52,6 +72,16 @@
      "Content-Type": "application/json"
     },
     "body": "{\"ids\":[201],\"$expand\":\"Relations\",\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/work/backlogconfiguration?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
     "redirect": "manual",
     "timeout": 15000
    }
@@ -69,7 +99,7 @@
    "capturedAt": "2026-12-30T10:00:00.000Z",
    "revision": {
     "kind": "sha256",
-    "value": "ba40ec7381446bedc5206afe40da82516322b7c98cdb19dc21d8dd395b3686c9"
+    "value": "b7996e61e915076d0cc4d2e5ffb25455d58eb3305b5a9769a76066e655f59367"
    },
    "scope": "Lab\\Booking",
    "coverage": "partial",
@@ -261,6 +291,63 @@
      "milestones": {
       "coverage": "unknown"
      }
+    },
+    {
+     "id": "5",
+     "key": "5",
+     "kind": "requirement",
+     "coverage": "observed",
+     "fields": [
+      {
+       "id": "title",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "Reserva 5",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "state",
+       "coverage": "observed",
+       "evidence": {
+        "format": "text",
+        "revision": {
+         "kind": "provider",
+         "value": "7"
+        },
+        "original": "New",
+        "firstLine": 1
+       }
+      },
+      {
+       "id": "body",
+       "coverage": "absent"
+      },
+      {
+       "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
+       "coverage": "not-applicable"
+      }
+     ],
+     "dependencies": [],
+     "type": {
+      "name": "Bug"
+     },
+     "parent": {
+      "coverage": "absent"
+     },
+     "links": {
+      "coverage": "observed",
+      "entries": []
+     },
+     "stateCategory": "unknown",
+     "milestones": {
+      "coverage": "unknown"
+     }
     }
    ],
    "milestones": {
@@ -273,16 +360,6 @@
      "count": 1,
      "itemIds": [
       "4"
-     ]
-    },
-    {
-     "reason": "type-not-mapped",
-     "type": {
-      "name": "Bug"
-     },
-     "count": 1,
-     "itemIds": [
-      "5"
      ]
     },
     {
@@ -2236,6 +2313,26 @@
     "timeout": 15000
    },
    {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/work/processconfiguration?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/c9743f14-119f-4f66-95a7-18812c303e18/_apis/work/backlogconfiguration?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic Om1vY2s=",
+     "Accept": "application/json"
+    },
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
     "url": "https://dev.azure.com/sandbox/_apis/connectionData",
     "method": "GET",
     "headers": {
@@ -3373,7 +3470,7 @@
      "Content-Type": "application/json",
      "Accept": "application/json"
     },
-    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
+    "body": "{\"query\":\"query($owner:String!,$number:Int!,$after:String){\\n  user(login:$owner){login projectV2(number:$number){id updatedAt\\n    items(first:20,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes {\\n      id type isArchived\\n      fieldValues(first:20){ nodes {\\n  __typename\\n  ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }\\n  ... on ProjectV2ItemFieldIterationValue { title field { ... on ProjectV2FieldCommon { id name } } }\\n} pageInfo { hasNextPage endCursor } }\\n      content {\\n        __typename\\n        ... on Issue { id number repository { nameWithOwner } title body state updatedAt parent { id } issueType { id name } subIssues(first:1) { totalCount } issueDependenciesSummary { totalBlockedBy } }\\n        ... on DraftIssue { id title body updatedAt }\\n        ... on PullRequest { id title }\\n      }\\n    }}\\n  }}\\n}\",\"variables\":{\"owner\":\"fixture\",\"number\":7}}",
     "redirect": "manual",
     "timeout": 15000
    }

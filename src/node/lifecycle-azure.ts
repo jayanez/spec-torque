@@ -1,5 +1,8 @@
 // Azure DevOps: reading, discovery and field updates. Requests go through the transport that the caller built.
 import { z } from 'zod';
+import { t } from '../core/i18n.js';
+import { itemKind, mappedKind, offeredTypes, type TypeRule } from '../core/lifecycle-kinds.js';
+import { typesFor } from '../core/lifecycle-profile.js';
 import { DEPENDENCIES_FIELD, formatFieldId, type LifecycleItemV1 } from '../core/lifecycle.js';
 import {
   DESCRIPTION, field, fieldsObject, itemCoverage, itemType, LifecycleWaitError, label, linkList, list, listLimit, numericId, projectGuid,
@@ -14,8 +17,7 @@ const azureDescription = 'System.Description';
 const batchPreview = '7.2-preview.1';
 /** The error types of Azure that refuse a version. A 400 without a readable type is taken as one of them. */
 const versionErrors = new Set(['VssVersionOutOfRangeException', 'VssVersionNotSupportedException', 'VssInvalidPreviewVersionException']);
-/** The types that the item list offers. */
-const azureListed = ['User Story', 'Product Backlog Item', 'Requirement', 'Task'];
+const azureListed: readonly string[] = offeredTypes['azure-devops'];
 /** The link types that have a kind of their own. A predecessor is recorded in `dependencies` and the parent in `parent`. */
 const azureLinks = new Map<string, LifecycleLink['kind']>([
   ['System.LinkTypes.Hierarchy-Forward', 'child'], ['System.LinkTypes.Dependency-Forward', 'blocks'],
@@ -61,6 +63,23 @@ const notApplicable = Symbol('not-applicable');
 /** The fields of one work item type. An answer without any is not a definition. */
 const azureTypeFields = z.object({ value: z.array(z.object({ referenceName: z.string() })).min(1) });
 
+const backlogLevel = z.object({ workItemTypes: z.array(z.object({ name: z.string() })) });
+/** The backlog levels of the process of a project. Bugs are a category apart: a team decides where it shows them.
+ *  Its reference is in docs/lifecycle-provider-feasibility.md, as that of the states below. */
+const azureLevels = z.object({ taskBacklog: backlogLevel, requirementBacklog: backlogLevel,
+  portfolioBacklogs: z.array(backlogLevel).nullish(), bugWorkItems: backlogLevel.nullish() });
+/** The category of each state of each type. */
+const azureStates = z.object({ workItemTypeMappedStates: z.array(z.object({ workItemTypeName: z.string(), states: z.record(z.string(), z.unknown()) })) });
+const azureStateCategories = new Map<unknown, NonNullable<LifecycleItemV1['stateCategory']>>([
+  ['Proposed', 'open'], ['InProgress', 'in-progress'], ['Resolved', 'in-progress'], ['Completed', 'closed'], ['Removed', 'removed'],
+]);
+
+/** What the process of the project says, asked for once by a read, or by all the reads of one connection. */
+export interface AzureProcess {
+  levels?: Map<string, Extract<TypeRule, { provider: 'azure-devops' }>['level']>;
+  states?: Map<string, Map<string, unknown>>;
+}
+
 /** A batch holds `null`, or nothing, for an item that it omits. */
 const azureBatch = z.object({
   value: z.array(z.object({
@@ -105,7 +124,7 @@ export const azureItemId = (id: string) => numericId.safeParse(id).success && Nu
 export const azureOrigin = (tenant: string) => 'https://' + tenant + '.visualstudio.com';
 export const azureBase = (tenant: string) => 'https://dev.azure.com/' + tenant;
 
-export async function readAzure(request: AzureReadRequest, get: ProviderRequest, expectedActor?: string) {
+export async function readAzure(request: AzureReadRequest, get: ProviderRequest, expectedActor?: string, known: AzureProcess = {}) {
   const org = azureBase(request.tenant);
   const project = z.object({ id: projectGuid, name: z.string() }).safeParse(
     await get(org + '/_apis/projects/' + encodeURIComponent(request.project) + '?api-version=7.1'));
@@ -113,6 +132,39 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
   if (request.area !== project.data.name && !request.area.startsWith(project.data.name + '\\')) {
     throw new Error('Select an exact area within the Azure project.');
   }
+  const types = typesFor(request.profile, { provider: 'azure-devops', origin: azureOrigin(request.tenant), projectId: project.data.id });
+  /** Without the levels no type can be told from another, so a read that needs them and does not get them stops. */
+  const levelOf = async (type: string) => {
+    if (!known.levels) {
+      let status: string | undefined;
+      const answer = azureLevels.safeParse(await get(org + '/' + project.data.id + '/_apis/work/processconfiguration?api-version=7.1').catch(error => {
+        if (error instanceof LifecycleWaitError) throw error;
+        status = /HTTP \d{3}/.exec((error as Error).message)?.[0];
+      }));
+      if (!answer.success) {
+        throw new Error(t(request.language, 'lifecycle.azureLevels', { answer: status ?? t(request.language, 'lifecycle.azureLevelsNoAnswer') }));
+      }
+      const { taskBacklog, requirementBacklog, portfolioBacklogs, bugWorkItems } = answer.data;
+      const levels: NonNullable<AzureProcess['levels']> = new Map();
+      for (const [level, backlogs] of [['task', [taskBacklog]], ['requirement', [requirementBacklog]], ['portfolio', portfolioBacklogs ?? []],
+        ['bug', bugWorkItems ? [bugWorkItems] : []]] as const) {
+        for (const { name } of backlogs.flatMap(backlog => backlog.workItemTypes)) levels.set(name, level);
+      }
+      known.levels = levels;
+    }
+    return known.levels.get(type);
+  };
+  /** An optional question: when it fails, the categories stay unknown and the capture goes on. */
+  const statesByType = async () => {
+    if (!known.states) {
+      const answer = azureStates.safeParse(await get(org + '/' + project.data.id + '/_apis/work/backlogconfiguration?api-version=7.1').catch(error => {
+        if (error instanceof LifecycleWaitError) throw error;
+        return undefined;
+      }));
+      known.states = new Map(answer.data?.workItemTypeMappedStates.map(entry => [entry.workItemTypeName, new Map(Object.entries(entry.states))]));
+    }
+    return known.states;
+  };
   const items = new Map<string, LifecycleItemV1>();
   const leftOut: LeftOut[] = [];
   // Azure leaves an empty field out of the item, so an absent one is empty only where its type has the field.
@@ -168,11 +220,10 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
         if (!editor.success || editor.data.id !== expectedActor) continue;
       }
       const revision = String(row.rev);
-      const type = row.fields['System.WorkItemType'];
-      const kind = type === 'Task' ? 'task' :
-        type === 'User Story' || type === 'Product Backlog Item' || type === 'Requirement' ? 'requirement' : undefined;
-      if (!kind) {
-        leftOut.push({ reason: 'type-not-mapped', id, type: itemType(type) });
+      const type = itemType(row.fields['System.WorkItemType']);
+      const kind = itemKind(type, { provider: 'azure-devops', level: type && !mappedKind(type, types) ? await levelOf(type.name) : undefined }, types);
+      if (!type || !kind) {
+        leftOut.push({ reason: 'type-not-mapped', id, type });
         continue;
       }
       const fields = [
@@ -188,16 +239,22 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
         return entry;
       };
       fields.push(await rich(azureDescription, DESCRIPTION));
-      if (kind === 'requirement') fields.push(await rich(azureCriteria, azureCriteria));
+      if (kind !== 'task') fields.push(await rich(azureCriteria, azureCriteria));
       fields.push(...proofs);
       const { dependencies, dependenciesKnown, parent, links } = azureRelations(row.relations ?? []);
       // Recorded as a field, as the GitHub reader does: the coverage of the item alone does not say which data is missing.
       if (!dependenciesKnown) fields.push({ id: DEPENDENCIES_FIELD, coverage: 'unknown' });
       items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, dependenciesKnown && parent.coverage !== 'unknown'),
-        dependencies, type: { name: String(type) }, parent, links, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
+        dependencies, type, parent, links, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
     }
     // Not returned: deleted or not visible to this account, and Azure does not say which.
     leftOut.push(...ids.filter(id => !received.has(id)).map(id => ({ reason: 'not-received' as const, id })));
+  }
+  const states = items.size ? await statesByType() : undefined;
+  for (const item of items.values()) {
+    const state = item.fields.find(entry => entry.id === 'state');
+    if (state?.coverage !== 'observed') continue;
+    item.stateCategory = azureStateCategories.get(states?.get(item.type!.name)?.get(state.evidence.original)) ?? 'unknown';
   }
   return { projectId: project.data.id, items, leftOut };
 }

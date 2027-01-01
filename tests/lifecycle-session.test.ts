@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { SourceSnapshotV1 } from '../src/core/lifecycle.js';
 import { lifecycleSessions } from '../src/node/lifecycle-session.js';
 import { startServer } from '../src/node/server.js';
+import { azureProcess } from './azure-process.js';
 
 const secret = 'fixture-only-test-secret';
 const azure = { provider: 'azure-devops', tenant: 'sandbox', auth: 'entra', token: secret, language: 'es' };
@@ -33,6 +34,8 @@ function fixture(input: RequestInfo | URL, title = 'Reservas') {
   }
   if (url.pathname.endsWith('/_apis/projects')) return Response.json({ value: [{ id: projectId, name: 'Lab' }] });
   if (url.pathname.endsWith('/projects/Lab')) return Response.json({ id: projectId, name: 'Lab' });
+  const process = azureProcess(url);
+  if (process) return process;
   assert.match(url.pathname, /\/workitemsbatch$/);
   return Response.json({ value: [{ id: 4, rev: 7, fields: {
     'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab', 'System.WorkItemType': 'User Story',

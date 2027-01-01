@@ -2,6 +2,7 @@
 // picks a scope from and the shape of a field update. Host-independent; nothing here makes a request.
 import { z } from 'zod';
 import { sourceIdentifier, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
+import type { SourceProfileV1 } from './lifecycle-profile.js';
 import { DISCOVERY_LIMIT } from './limits.js';
 import type { Language } from './types.js';
 
@@ -20,11 +21,16 @@ export interface ProviderRefusal { refusal?: { typeKey?: string } }
 /** One request to a provider: a read, a read that posts its question, or a patch. Undefined when the provider answers 404. */
 export type ProviderRequest = (url: string, body?: object, patch?: boolean) => Promise<unknown>;
 
+/** What a read takes of a profile. */
+export type ReadProfile = Pick<SourceProfileV1, 'source' | 'types'>;
+
 export interface CommonRead {
   tenant: string;
   project: string;
   ids: string[];
   language: Language;
+  /** Says what the types of its project are read as. It must be the profile of the source that is read. */
+  profile?: ReadProfile;
 }
 
 export type CapturedField = LifecycleItemV1['fields'][number];
