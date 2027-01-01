@@ -195,8 +195,9 @@ criteria whose format Azure did not prove, because the read fell back to 7.1 or
 the mark is not one that SpecTorque knows: a plan lists them as blocked with
 `unproven-format`, in either direction. Edit them in Azure Boards.
 
-The repro steps of a bug are only read. A plan leaves them out, also when the
-profile maps them, and they cannot be retired. Edit them in Azure Boards.
+The repro steps of a bug are only read. When the profile maps them, a plan names
+them as `read-only`, which holds back no other field, and they cannot be
+retired. Edit them in Azure Boards.
 
 Azure validates its criteria patch and guards the write with the current work
 item revision. Jira checks field editability and pauses for the operator's manual
