@@ -5,10 +5,10 @@ import { ConfirmationError, createConfirmation, type Confirmation, type Confirma
 import { render } from './i18n.js';
 import { LimitError } from './limits.js';
 import { definedId } from './line-start.js';
-import { ineligibleCard, redactedCard, undisclosedCard, unprovenFormat, unreadOf, parentOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
+import { ineligibleCard, projectFieldsUnread, redactedCard, undisclosedCard, unprovenFormat, unreadOf, parentOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import type { SourceProfileV1 } from './lifecycle-profile.js';
 import {
-  holdsPlanFields, itemPath, PROJECTION_VERSION, projectLifecycle, projectPlan, sourcePath,
+  holdsPlanFields, itemPath, mappingsOf, PROJECTION_VERSION, projectLifecycle, projectPlan, sourcePath,
   type LineOrigin, type ProjectedDocument,
 } from './lifecycle-projection.js';
 import type { Artifact, Assessment, PracticeResult, Role } from './types.js';
@@ -199,6 +199,11 @@ function unreadFields(document: ProjectedDocument, role: Role): UnreadText[] {
   });
 }
 
+/** The fields of a GitHub Project that were not received for an item. They are listed and change no status: none of them is
+ *  text that the profile maps, as a mapped one that was not received is named by itself. */
+const unreadProjectFields = (item: LifecycleItemV1): UnreadText[] => item.fields.filter(projectFieldsUnread)
+  .map(field => ({ roles: [], reason: field.coverage as 'unknown' | 'forbidden', itemIds: [item.id], fieldId: field.id }));
+
 /** What every feature of a capture asks of it, indexed once by item. */
 function captureIndex(snapshot: SourceSnapshotV1) {
   const { provider } = snapshot.source;
@@ -277,8 +282,9 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
       continue;
     }
     const document = projected.get(id)!;
-    for (const mapping of profile.fields) {
-      if (id === chosen || mapping.itemKind !== item.kind || (mapping.role !== 'design' && mapping.role !== 'plan')) continue;
+    unread.push(...unreadProjectFields(item));
+    for (const mapping of mappingsOf(snapshot.source.provider, profile, item)) {
+      if (id === chosen || (mapping.role !== 'design' && mapping.role !== 'plan')) continue;
       const field = item.fields.find(candidate => candidate.id === mapping.fieldId);
       if (field && field.coverage !== 'absent' && field.coverage !== 'not-applicable')
         unread.push({ roles: [], reason: 'not-mapped', itemIds: [id], fieldId: field.id });
@@ -305,7 +311,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     if (!chosenItem) unread.push(neverSeen(chosen, ['plan']));
     else {
       const document = projectPlan(snapshot, profile, chosen);
-      unread.push(...unreadFields(document, 'plan'));
+      unread.push(...unreadFields(document, 'plan'), ...memberIds.has(chosen) ? [] : unreadProjectFields(chosenItem));
       parts.push({ role: 'plan', document, artifact: asArtifact(document.path, document.content, 'plan') });
       fields = await fieldIdentities(chosenItem, document);
     }

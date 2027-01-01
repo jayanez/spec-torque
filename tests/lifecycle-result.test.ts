@@ -372,3 +372,49 @@ test('501 documents without a plan are refused for their number, and no plan is 
   await assert.rejects(assessLifecycle(snapshot, defaultProfile(snapshot), [{ id: '1', items: ids.slice(1) }]),
     (error: LimitError) => error instanceof LimitError && error.message === 'Feature 1: 501 documents; the analysis limit is 500.');
 });
+
+const REPRO_STEPS = 'Microsoft.VSTS.TCM.ReproSteps';
+const bug = (...fields: Field[]): LifecycleItemV1 => ({ ...item('1', 'requirement', undefined, [], ...fields), type: { name: 'Bug' } });
+
+test('the repro steps of an Azure bug count as its description does, and each text keeps its own evidence', async () => {
+  const text = words.en.description.split('\n\n');
+  const html = written('html', text);
+  const empty = { coverage: 'absent' } as const;
+  const run = (...fields: Field[]) => assess(capture([bug(...fields)], providers[0]));
+  const described = await run(observed('body', html, 'html'), { id: REPRO_STEPS, ...empty });
+  const repro = await run({ id: 'body', ...empty }, observed(REPRO_STEPS, html, 'html'));
+  assert.deepEqual([statuses(repro.assessment), repro.unread], [statuses(described.assessment), described.unread]);
+  assert.ok(repro.assessment.summary.partial + repro.assessment.summary.supported > 0);
+  const finding = repro.assessment.findings[0].evidence[0];
+  assert.equal(evidenceOrigin(repro, finding)?.fieldId, REPRO_STEPS);
+  // Both are the text of the author: none replaces the other.
+  const both = await run(observed('body', '<p>Seen in booking.</p>', 'html', '3'), observed(REPRO_STEPS, html, 'html', '4'));
+  assert.match(both.documents[0].content, /Seen in booking\.[^]*FR-001/);
+  assert.deepEqual(both.documents[0].fields.map(field => [field.fieldId, field.role, field.read]),
+    [['body', 'requirement', true], [REPRO_STEPS, 'requirement', true], ...both.documents[0].fields.slice(2).map(field => [field.fieldId, field.role, field.read])]);
+});
+
+test('repro steps that were not received are unknown, and another type or provider lacks nothing', async () => {
+  const described = observed('body', '<p>Why.</p>', 'html');
+  const unread = async (entry: LifecycleItemV1, source = providers[0]) => (await assess(capture([entry], source))).unread
+    .filter(row => row.fieldId === REPRO_STEPS).map(row => row.reason);
+  assert.deepEqual(await unread(bug(described, { id: REPRO_STEPS, coverage: 'unknown' })), ['unknown']);
+  // A capture of a bug that says nothing of them did not read them.
+  assert.deepEqual(await unread(bug(described)), ['unknown']);
+  for (const coverage of ['absent', 'not-applicable'] as const) assert.deepEqual(await unread(bug(described, { id: REPRO_STEPS, coverage })), []);
+  assert.deepEqual(await unread(item('1', 'requirement', undefined, [], described)), []);
+  assert.deepEqual(await unread(bug(body('Why.')), providers[2]), []);
+  const gaps = (language: 'en' | 'es') => assess(capture([bug(described, { id: REPRO_STEPS, coverage: 'unknown' })], providers[0]))
+    .then(result => assessmentGaps(result, language).incomplete.join('\n'));
+  assert.match(await gaps('en'), /Repro steps/);
+  assert.match(await gaps('es'), /Pasos para reproducir/);
+});
+
+test('Project fields that were not received are listed by name and change no status', async () => {
+  const run = (...fields: Field[]) => assess(capture([item('1', 'requirement', undefined, [], body(words.en.description), ...fields)]));
+  const [marked, whole] = [await run({ id: 'project-fields', coverage: 'unknown' }), await run()];
+  assert.deepEqual(marked.unread.filter(row => row.fieldId), [{ roles: [], reason: 'unknown', itemIds: ['1'], fieldId: 'project-fields' }]);
+  assert.deepEqual([statuses(marked.assessment), marked.assessment.summary], [statuses(whole.assessment), whole.assessment.summary]);
+  assert.match(assessmentGaps(marked, 'en').listed.join('\n'), /^Project fields/m);
+  assert.match(assessmentGaps(marked, 'es').listed.join('\n'), /^Campos del Project/m);
+});

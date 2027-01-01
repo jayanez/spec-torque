@@ -1,5 +1,6 @@
 import { absenceProvesRemoval, redactedCard, type LifecycleItemV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { fieldAuthority, requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
+import { REPRO_STEPS } from './lifecycle-provider.js';
 
 /** A missing observation never proves that a provider or local field was deleted. `forbidden`: the provider said that
  *  the account cannot see it. */
@@ -83,7 +84,8 @@ export function reconcileSnapshots(profile: SourceProfileV1, local: SourceSnapsh
     const captured = [currentLocal, currentExternal, common];
     const kinds = new Set(captured.flatMap(item => item && !redacted(item) ? [item.kind] : []));
     const kind = kinds.size === 1 ? kinds.values().next().value : undefined;
-    const mappings = profile.fields.filter(field => field.itemKind === kind)
+    // The repro steps of a bug are only read, also when a profile maps them: no plan or retirement can name them.
+    const mappings = profile.fields.filter(field => field.itemKind === kind && field.fieldId !== REPRO_STEPS)
       .sort((a, b) => a.fieldId < b.fieldId ? -1 : a.fieldId === b.fieldId ? 0 : 1);
     const fields = mappings.map(mapping => {
       const fieldId = mapping.fieldId;

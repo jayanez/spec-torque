@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { itemKind, mappedKind, type TypeMapping } from '../core/lifecycle-kinds.js';
 import { typesFor } from '../core/lifecycle-profile.js';
-import { DEPENDENCIES_FIELD, fittingItems, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, snapshotJson, sourceIdentifier, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { DEPENDENCIES_FIELD, fittingItems, LIFECYCLE_SNAPSHOT_LIMIT, parseSourceSnapshot, PROJECT_FIELDS_FIELD, snapshotJson, sourceIdentifier, type CaptureLimit, type LifecycleItemV1, type SourceSnapshotV1 } from '../core/lifecycle.js';
 import { groupUnread, itemType, label, LifecycleWaitError, linkList, list, unknownLinks, unreadMilestones, type LeftOut, type ReadProfile } from '../core/lifecycle-provider.js';
 import { DISCOVERY_PROJECT_LIMIT, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import type { Language } from '../core/types.js';
@@ -35,6 +35,8 @@ const fieldValue = z.object({
   date: z.string().nullish(),
   title: z.string().nullish(),
 });
+/** The kinds of value that the query reads. Of any other, such as the labels or the assignees, GitHub sends only the kind. */
+const readValues = new Set(['Text', 'SingleSelect', 'Number', 'Date', 'Iteration'].map(kind => `ProjectV2ItemField${kind}Value`));
 const valuesPage = z.object({ nodes: z.array(fieldValue.nullable()).max(pageSize), pageInfo });
 const issue = z.object({
   id: sourceIdentifier, number: z.number().int().positive(),
@@ -325,19 +327,28 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
   // request or an archived card cannot be part of a feature (`ineligibleCard`), and the rest gave no content.
   const kind = row.isArchived ? 'task' : content ? itemKind(added.type, { provider: 'github-projects' }, types)
     : isDraft ? mappedKind(added.type, types) ?? 'task' : 'task';
-  if (!kind) return { unread: { reason: 'type-not-mapped', id: row.id, type: added.type } satisfies LeftOut, contentId: content?.id };
+  // A draft or a pull request has no parent. That of an Issue is linked to its card once the whole Project is read.
+  const parent = !isIssue ? 'absent' : !content ? 'unknown' : content.parent ? 'absent' : missingParent;
+  if (!kind) return { unread: { reason: 'type-not-mapped', id: row.id, type: added.type, parent: { coverage: parent } } satisfies LeftOut,
+    contentId: content?.id, parent: content?.parent?.id };
   // Where the field for unread blockers goes, once the relations are read.
   const blockedAt = fields.length;
-  let partial = !row.fieldValues || (isIssue && !content);
+  let partial = isIssue && !content;
+  // Values of Project fields that did not arrive, were not asked for or cannot be recorded.
+  let dropped = !row.fieldValues;
   let page = row.fieldValues;
   const seen = new Set<string>();
   const capturedFields = new Set<string>();
   for (let pageNumber = 1; page; pageNumber++) {
     for (const value of page.nodes) {
       const stored = value?.text ?? value?.name ?? value?.number ?? value?.date ?? value?.title;
-      if (!value?.field || stored == null) { partial = true; continue; }
+      if (!value?.field || stored == null) {
+        partial = true;
+        dropped ||= !value || readValues.has(value.__typename);
+        continue;
+      }
       const id = 'project-field:' + value.field.id;
-      if (!sourceIdentifier.safeParse(id).success || capturedFields.has(id)) { partial = true; continue; }
+      if (!sourceIdentifier.safeParse(id).success || capturedFields.has(id)) { dropped = true; continue; }
       capturedFields.add(id);
       fields.push(observation(id, JSON.stringify({ name: value.field.name, value: stored }), revision));
     }
@@ -345,23 +356,22 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
     if (after === undefined) break;
     if (after === null || pageNumber >= maxFieldPages) {
       if (after !== null) onLimit?.({ kind: 'fields' });
-      partial = true;
+      dropped = true;
       break;
     }
     try {
       const next = await read(fieldQuery, { id: row.id, after });
       const parsed = z.object({ id: z.literal(row.id), fieldValues: valuesPage }).safeParse(next.data.node);
-      if (!parsed.success) { partial = true; break; }
-      partial ||= next.partial;
+      if (!parsed.success) { dropped = true; break; }
+      dropped ||= next.partial;
       page = parsed.data.fieldValues;
     } catch (error) {
       if (error instanceof LifecycleWaitError) throw error;
-      partial = true;
+      dropped = true;
       break;
     }
   }
-  // A draft or a pull request has no parent. That of an Issue is linked to its card once the whole Project is read.
-  const parent = !isIssue ? 'absent' : !content ? 'unknown' : content.parent ? 'absent' : missingParent;
+  if (dropped) fields.push({ id: PROJECT_FIELDS_FIELD, coverage: 'unknown' });
   partial ||= parent !== 'absent';
   const item: LifecycleItemV1 = { id: row.id, ...(key && key.success ? { key: key.data } : {}),
     kind, coverage: partial || fields.some(field => field.coverage !== 'observed' &&
@@ -441,7 +451,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   const seen = new Set<string>();
   const cards = new Map<string, Captured>();
   /** The cards of an Issue whose type is not read, by the ID of the card. */
-  const untyped = new Map<string, { unread: LeftOut; contentId?: string }>();
+  const untyped = new Map<string, { unread: LeftOut; contentId?: string; parent?: string }>();
   let types: readonly TypeMapping[] = [];
   let after: string | undefined;
   let first: { id: string; updatedAt: string; totalCount: number } | undefined;
@@ -600,10 +610,11 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
   if (!first) throw new Error('Missing GitHub Project identity.');
   const identity = first;
   await readRelations([...cards.values()], more);
+  // A card that is named as unread by its type is still named by its ID where another one points to it.
+  const cardsByContent = (rows: Captured[]) => new Map([...[...untyped].map(([id, card]) => [card.contentId, id] as const),
+    ...rows.filter(row => row.contentId).map(row => [row.contentId, row.item.id] as const)]);
   const linked = (rows: Captured[]) => {
-    // A card that is named as unread by its type is still named by its ID where another one points to it.
-    const byContent = new Map([...[...untyped].map(([id, card]) => [card.contentId, id] as const),
-      ...rows.filter(row => row.contentId).map(row => [row.contentId, row.item.id] as const)]);
+    const byContent = cardsByContent(rows);
     return rows.map(({ item: captured, parent, source }): LifecycleItemV1 => {
       const item = withRelations(captured, source?.relations, byContent);
       if (!parent) return item;
@@ -614,17 +625,28 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     });
   };
   const rows = [...cards.values()];
+  const everyCard = cardsByContent(rows);
+  /** The parent of a card that is left out, which can be another one that is. Without a card it has no ID, as in an item. */
+  const parentOf = (content: string | undefined, otherwise: LeftOut['parent']): LeftOut['parent'] => {
+    if (!content) return otherwise;
+    const id = everyCard.get(content);
+    return id ? { coverage: 'observed', id } : { coverage: 'unknown' };
+  };
+  // The parents of what was not read never leave a card or a link out: without them those parents are unknown.
+  let withParents = true;
   /** The cards of the scope that are not in the capture: cut by a limit, or not received. */
   const leftOut = (held: Set<string>) => {
-    const cut = rows.filter(row => !held.has(row.item.id)).map(row => row.item.id);
+    const cut = rows.filter(row => !held.has(row.item.id));
     const broken = invalid.filter((id): id is string => id !== undefined && !held.has(id));
     // Cards that no page brought, or that could not be read.
     const missing = Math.max(0, identity.totalCount - rows.length - untyped.size);
-    const byLimit: LeftOut[] = cut.map(id => ({ reason: 'limit', id }));
+    const byLimit: LeftOut[] = cut.map(({ item, parent }) => ({ reason: 'limit', id: item.id, parent: parentOf(parent, item.parent) }));
+    const byType: LeftOut[] = [...untyped.values()].map(({ unread, parent }) => ({ ...unread, parent: parentOf(parent, unread.parent) }));
+    const named = withParents ? [...byType, ...byLimit] : [...byType, ...byLimit].map(row => ({ ...row, parent: undefined }));
     const unnamed = (reason: LeftOut['reason'], count: number): LeftOut[] => Array.from({ length: Math.max(0, count) }, () => ({ reason }));
     // Beyond a limit no page is asked for, so what was not brought is left out by it. Cards that could not be read are not.
     const notReceived = limited ? invalid.length : missing;
-    return groupUnread([...[...untyped.values()].map(card => card.unread), ...byLimit, ...unnamed('limit', limited ? missing - invalid.length : 0),
+    return groupUnread([...named, ...unnamed('limit', limited ? missing - invalid.length : 0),
       ...broken.map((id): LeftOut => ({ reason: 'not-received', id })), ...unnamed('not-received', notReceived - broken.length)]);
   };
   const snapshot = (items: LifecycleItemV1[]): SourceSnapshotV1 => {
@@ -644,6 +666,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     };
   };
   let items = linked(rows);
+  if (fittingItems(items, snapshot(items)) < items.length) withParents = false;
   if (fittingItems(items, snapshot(items)) < items.length) {
     // Links never leave a card out: they are dropped first, the largest of them before the others, until the cards fit.
     let excess = byteLength(snapshot(items)) - LIFECYCLE_SNAPSHOT_LIMIT;
@@ -665,6 +688,8 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
       // A link to a card that was cut names its Issue instead, which can be longer.
       while (fittingItems(items, snapshot([])) < items.length) items = held(--kept);
       onLimit({ kind: 'size', kept, total: identity.totalCount });
+      withParents = true;
+      withParents = fittingItems(items, snapshot(items)) === items.length;
     }
   }
   return parseSourceSnapshot(snapshotJson(snapshot(items.sort((a, b) => a.id.localeCompare(b.id, 'en')))));

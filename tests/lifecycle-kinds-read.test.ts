@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspectSourceSnapshot, parseSourceSnapshot, snapshotJson, snapshotText, type SourceSnapshotV1 } from '../src/core/lifecycle.js';
 import type { SourceProfileV1 } from '../src/core/lifecycle-profile.js';
+import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { reconcileSnapshots } from '../src/core/lifecycle-reconciliation.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
@@ -68,7 +69,7 @@ test('Issue is a requirement in Basic, and in Agile it is not read until a profi
   assert.deepEqual(kinds((await readAzure(issue, { process: processes.basic })).capture), { 4: 'requirement' });
   const agile = (await readAzure(issue)).capture;
   assert.deepEqual([agile.items, agile.coverage, agile.unread],
-    [[], 'unknown', [{ reason: 'type-not-mapped', type: { name: 'Issue' }, count: 1, itemIds: ['4'] }]]);
+    [[], 'unknown', [{ reason: 'type-not-mapped', type: { name: 'Issue' }, count: 1, itemIds: ['4'], parents: [{ coverage: 'absent', itemIds: ['4'] }] }]]);
   const mapped = await readAzure(issue, { profile: profileOf('azure-devops', [{ type: { name: 'Issue' }, kind: 'requirement' }]) });
   assert.deepEqual([kinds(mapped.capture), mapped.capture.unread], [{ 4: 'requirement' }, []]);
 });
@@ -76,7 +77,7 @@ test('Issue is a requirement in Basic, and in Agile it is not read until a profi
 test('a type "Riesgo" is counted by name before it is mapped, and read with its texts after', async () => {
   const rows = [row(4, 'User Story'), row(5, 'Riesgo'), row(6, 'Riesgo')];
   const before = (await readAzure(rows)).capture;
-  assert.deepEqual(before.unread, [{ reason: 'type-not-mapped', type: { name: 'Riesgo' }, count: 2, itemIds: ['5', '6'] }]);
+  assert.deepEqual(before.unread, [{ reason: 'type-not-mapped', type: { name: 'Riesgo' }, count: 2, itemIds: ['5', '6'], parents: [{ coverage: 'absent', itemIds: ['5', '6'] }] }]);
   for (const [language, line] of [['en', 'type "Riesgo"'], ['es', 'tipo "Riesgo"']] as const) {
     assert.match(snapshotText(inspectSourceSnapshot(before), language).toLowerCase(), new RegExp(line.toLowerCase()));
   }
@@ -91,14 +92,14 @@ test('an epic is read with its description and criteria, and a type that Azure d
   const { capture } = await readAzure([row(4, 'Epic'), row(5, undefined), row(6, 'Task')]);
   assert.deepEqual(item(capture, '4').fields.map(field => field.id), ['title', 'state', 'body', criteria]);
   assert.deepEqual(item(capture, '6').fields.map(field => field.id), ['title', 'state', 'body']);
-  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', count: 1, itemIds: ['5'] }]);
+  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', count: 1, itemIds: ['5'], parents: [{ coverage: 'absent', itemIds: ['5'] }] }]);
 });
 
 test('a parent outside the area is kept by its ID, and is named as left out when it was asked for', async () => {
   const parent = [{ rel: 'System.LinkTypes.Hierarchy-Reverse', url: 'https://dev.azure.com/sandbox/_apis/wit/workItems/9' }];
   const { capture } = await readAzure([row(4, 'User Story', {}, parent), row(9, 'Epic', { 'System.AreaPath': 'Lab\\Other' })]);
   assert.deepEqual(item(capture, '4').parent, { coverage: 'observed', id: '9' });
-  assert.deepEqual(capture.unread, [{ reason: 'outside-scope', count: 1, itemIds: ['9'] }]);
+  assert.deepEqual(capture.unread, [{ reason: 'outside-scope', count: 1, itemIds: ['9'], parents: [{ coverage: 'absent', itemIds: ['9'] }] }]);
 });
 
 test('Azure records the category of a state, for the type of the item', async () => {
@@ -201,8 +202,8 @@ test('a Jira type of level 0 that is not known is unread, each ID with its own c
   const risk = (id: string) => ({ id, name: 'Riesgo', subtask: false, hierarchyLevel: 0 });
   const { capture } = await readJira([risk('7'), risk('8'), risk('7'), undefined, { id: '9', name: 'Error', subtask: false, hierarchyLevel: 0 }]);
   assert.deepEqual(kinds(capture), { 5: 'requirement' });
-  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: { name: 'Riesgo', id: '7' }, count: 2, itemIds: ['1', '3'] },
-    { reason: 'type-not-mapped', type: { name: 'Riesgo', id: '8' }, count: 1, itemIds: ['2'] },
+  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: { name: 'Riesgo', id: '7' }, count: 2, itemIds: ['1', '3'], parents: [{ coverage: 'absent', itemIds: ['1', '3'] }] },
+    { reason: 'type-not-mapped', type: { name: 'Riesgo', id: '8' }, count: 1, itemIds: ['2'], parents: [{ coverage: 'absent', itemIds: ['2'] }] },
     { reason: 'type-not-mapped', count: 1, itemIds: ['4'] }]);
 });
 
@@ -237,7 +238,7 @@ test('a custom GitHub type is unread until it is mapped, and what names its card
     blockedBy: { totalCount: 1, nodes: [reference(1)], pageInfo: last }, issueDependenciesSummary: { totalBlockedBy: 1, totalBlocking: 0 } })];
   const { capture, requests } = await readGitHub(nodes);
   assert.deepEqual(kinds(capture), { 'card-2': 'requirement' });
-  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: type('Riesgo'), count: 1, itemIds: ['card-1'] }]);
+  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: type('Riesgo'), count: 1, itemIds: ['card-1'], parents: [{ coverage: 'absent', itemIds: ['card-1'] }] }]);
   assert.equal(capture.coverage, 'partial');
   assert.deepEqual([item(capture, 'card-2').parent, item(capture, 'card-2').dependencies], [{ coverage: 'observed', id: 'card-1' }, ['card-1']]);
   // Nothing more is asked about a card that is not read.
@@ -251,7 +252,7 @@ test('a GitHub type that was not received is unread, never "no type"', async () 
   const nodes = [card(1, null), card(2, null)];
   const { capture } = await readGitHub(nodes, { errors });
   assert.deepEqual(kinds(capture), { 'card-2': 'requirement' });
-  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: { name: 'REDACTED' }, count: 1, itemIds: ['card-1'] }]);
+  assert.deepEqual(capture.unread, [{ reason: 'type-not-mapped', type: { name: 'REDACTED' }, count: 1, itemIds: ['card-1'], parents: [{ coverage: 'absent', itemIds: ['card-1'] }] }]);
   const mapped = await readGitHub(nodes, { errors, profile: profileOf('github-projects', [{ type: { name: 'REDACTED' }, kind: 'requirement' }]) });
   assert.deepEqual([kinds(mapped.capture), mapped.capture.coverage], [{ 'card-1': 'requirement', 'card-2': 'requirement' }, 'complete']);
 });
@@ -349,4 +350,101 @@ test('lifecycle-read --profile maps a type and writes nothing', t => {
   const missing = run([...azure, '--profile', join(folder, 'none.json')]);
   assert.deepEqual([missing.status, missing.stdout], [1, '']);
   assert.deepEqual(readdirSync(folder), ['profile.json']);
+});
+
+test('each reader records the parent of what it leaves out, with no request more', async () => {
+  const up = (id: number) => [{ rel: 'System.LinkTypes.Hierarchy-Reverse', url: 'https://example.invalid/_apis/wit/workItems/' + id }];
+  const rows = [row(1, 'Epic'), row(2, 'Riesgo', {}, up(1)), row(3, 'Riesgo', {}, up(1)), row(4, 'Riesgo'),
+    row(5, 'Task', { 'System.AreaPath': 'Lab\\Other' }, up(2))];
+  const azure = await readAzure(rows);
+  assert.deepEqual(azure.capture.unread!.map(entry => [entry.reason, entry.parents]), [
+    ['type-not-mapped', [{ coverage: 'observed', id: '1', itemIds: ['2', '3'] }, { coverage: 'absent', itemIds: ['4'] }]],
+    ['outside-scope', [{ coverage: 'observed', id: '2', itemIds: ['5'] }]]]);
+  assert.equal(azure.asked.length, (await readAzure([row(1, 'Epic'), row(2, 'Task')])).asked.length);
+  // Relations that could not be read say nothing of the parent.
+  const broken = await readAzure([row(2, 'Riesgo', {}, [{ rel: 'System.LinkTypes.Hierarchy-Reverse', url: 'odd' }])]);
+  assert.equal(broken.capture.unread![0].parents, undefined);
+
+  const risk = { id: '7', name: 'Riesgo', subtask: false, hierarchyLevel: 0 };
+  const jira = await readJira([risk], { fields: { parent: { id: '900' } } });
+  assert.deepEqual(jira.capture.unread![0].parents, [{ coverage: 'observed', id: '900', itemIds: ['1'] }]);
+  assert.deepEqual(jira.asked, ['project/LAB', 'issue/1']);
+
+  const github = await readGitHub([card(1, null), card(2, type('Riesgo'), { parent: { id: 'I_1' } }), card(3, type('Riesgo'), { parent: { id: 'I_2' } }),
+    card(4, type('Riesgo'), { parent: { id: 'I_elsewhere' } })]);
+  // A parent that has no card has no ID in the capture: it stays unknown.
+  assert.deepEqual([github.capture.unread![0].parents, github.capture.unread![0].count, github.requests],
+    [[{ coverage: 'observed', id: 'card-1', itemIds: ['card-2'] }, { coverage: 'observed', id: 'card-2', itemIds: ['card-3'] }], 3, 1]);
+});
+
+test('the parents of what was not read leave out no item of a capture that is cut', async () => {
+  const up = [{ rel: 'System.LinkTypes.Hierarchy-Reverse', url: 'https://example.invalid/_apis/wit/workItems/1' }];
+  const size = (relations: object[], text: number) => azureLab(Array.from({ length: 12 }, (_, index) => row(index + 1, 'User Story', { [criteria]: 'x'.repeat(100_000), 'System.Description': 'x'.repeat(text) }, index ? relations : [])));
+  const run = async (relations: object[], text: number) => {
+    const { request, env, fetcher } = size(relations, text);
+    return readLifecycleProvider({ ...request, ids: [...request.ids] }, env, fetcher, () => {});
+  };
+  const cut = await run(up, 1_000);
+  assert.deepEqual(cut.unread, [{ reason: 'limit', count: 3, itemIds: ['10', '11', '12'], parents: [{ coverage: 'observed', id: '1', itemIds: ['10', '11', '12'] }] }]);
+  // At a size where the parents (some 80 bytes) do not fit, they are dropped and the same items are kept.
+  const base = Buffer.byteLength(snapshotJson({ ...cut, unread: [{ reason: 'limit', count: 3, itemIds: ['10', '11', '12'] }] }));
+  const text = 1_000 + Math.floor((1_000_000 - 40 - base) / 9);
+  const tight = await run(up, text);
+  assert.deepEqual([tight.items.length, tight.unread], [9, [{ reason: 'limit', count: 3, itemIds: ['10', '11', '12'] }]]);
+  assert.ok(Buffer.byteLength(snapshotJson(tight)) <= 1_000_000);
+});
+
+test('the repro steps of an Azure bug are read with their name and format, whatever holds the description', async () => {
+  const repro = 'Microsoft.VSTS.TCM.ReproSteps';
+  const field = (capture: SourceSnapshotV1, id = '4') => item(capture, id).fields.find(entry => entry.id === repro);
+  for (const process of [processes.agile, processes.scrum, processes.cmmi]) {
+    const both = (await readAzure([Object.assign(row(4, 'Bug', { [repro]: '1. Open' }), { multilineFieldsFormat: { [repro]: 'Markdown' } })], { process })).capture;
+    const found = field(both);
+    assert.ok(found?.coverage === 'observed');
+    assert.deepEqual([found.evidence.format, found.evidence.original, item(both, '4').fields.filter(entry => entry.id === 'body').map(entry => entry.coverage)],
+      ['markdown', '1. Open', ['observed']]);
+    const html = field((await readAzure([row(4, 'Bug', { [repro]: '<p>1</p>', 'System.Description': undefined })], { process })).capture);
+    assert.ok(html?.coverage === 'observed' && html.evidence.format === 'html');
+  }
+  // Empty is absent. A bug that does not send it is asked about by its type, which was not served here: unknown.
+  assert.deepEqual(field((await readAzure([row(4, 'Bug', { [repro]: '' })])).capture), { id: repro, coverage: 'absent' });
+  assert.equal(field((await readAzure([row(4, 'Bug')])).capture)?.coverage, 'unknown');
+  // Another type has no record of it, unless it holds a text.
+  assert.equal(field((await readAzure([row(4, 'User Story')])).capture), undefined);
+  assert.equal(field((await readAzure([row(4, 'User Story', { [repro]: '<p>1</p>' })])).capture)?.coverage, 'observed');
+});
+
+test('an unproven format of the repro steps is marked, and a type without the field is not asked to have it', async () => {
+  const repro = 'Microsoft.VSTS.TCM.ReproSteps';
+  const lab = azureLab([row(4, 'Bug', { [repro]: '<p>1</p>' }), row(5, 'Bug')]);
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/workitemsbatch') && url.searchParams.get('api-version') !== '7.1') return new Response(null, { status: 400 });
+    if (url.pathname.includes('/workitemtypes/')) return Response.json({ value: [{ referenceName: 'System.Description' }] });
+    return lab.fetcher(input, init);
+  };
+  const capture = await readLifecycleProvider({ ...lab.request, ids: ['4', '5'] }, lab.env, fetcher);
+  assert.ok(item(capture, '4').fields.some(entry => entry.id === 'format:' + repro && entry.coverage === 'unknown'));
+  assert.deepEqual(item(capture, '5').fields.find(entry => entry.id === repro), { id: repro, coverage: 'not-applicable' });
+});
+
+test('the repro steps are never planned, retired nor written, also when a profile maps them', async () => {
+  const repro = 'Microsoft.VSTS.TCM.ReproSteps';
+  const at = async (text: string) => (await readAzure([row(4, 'Bug', { [repro]: text })])).capture;
+  const [base, changed] = [await at('<p>1</p>'), await at('<p>2</p>')];
+  const profile: SourceProfileV1 = { ...profileOf('azure-devops', []), source: base.source, scope: base.scope, bindings: [{ itemId: '4', localPath: 'bug.md' }],
+    fields: [{ itemKind: 'requirement', fieldId: repro, role: 'requirement' }, { itemKind: 'requirement', fieldId: 'body', role: 'requirement' }] };
+  const local = (capture: SourceSnapshotV1): SourceSnapshotV1 => ({ ...capture, mode: 'hybrid' });
+  const context = { accountId: 'operator', workspace: '/lab' };
+  for (const [mine, theirs] of [[changed, base], [base, changed]])
+    assert.deepEqual((await planFieldUpdates(profile, local(mine), theirs, base, context)).operations, []);
+  assert.throws(() => reconcileSnapshots(profile, local(base), { ...base, items: [{ ...base.items[0], fields: [{ id: repro, coverage: 'absent' }] }] }, base,
+    { itemId: '4', fieldId: repro }), /Retirement must target a mapped field/);
+  const lab = azureLab([row(4, 'Bug', { [repro]: '<p>1</p>' })]);
+  const session = await connectLifecycleUpdates({ ...lab.request, ids: ['4'] }, lab.env, lab.fetcher);
+  const before = session.snapshot.items[0].fields.find(entry => entry.id === repro)!;
+  assert.ok(before.coverage === 'observed');
+  const operation = { target: { itemId: '4', fieldId: repro, destination: 'external' as const }, before: before.evidence, after: { ...before.evidence, original: '<p>2</p>' } };
+  await assert.rejects(Promise.resolve().then(() => session.apply(operation)));
+  assert.ok(!lab.asked.some(path => path.startsWith('wit/workitems/')));
 });
